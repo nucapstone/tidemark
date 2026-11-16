@@ -1,5 +1,7 @@
 import shipped from '../../rendered/tides.json' with { type: 'json' }
 
+import { rowsOf } from '../common/columns.ts'
+
 /**
  * The fit less NOAA's constant at one station for one constituent, the
  * amplitude in millimeters and the Greenwich phase lag in degrees.
@@ -46,7 +48,7 @@ export const CHECKED = shipped.checked as readonly Checked[]
  * Every short record's departure `tidemark compare` shipped, by the record's
  * length.
  */
-export const SHORT = shipped.short as readonly Short[]
+export const SHORT: readonly Short[] = rowsOf<Short>(shipped.short)
 
 /**
  * Every gap's miss `tidemark compare` shipped, from the shortest gap.
@@ -56,7 +58,7 @@ export const GAPS = shipped.gaps as readonly Gap[]
 /**
  * The constituents the fit is checked on, in the order the tables set them.
  */
-export const CONSTITUENTS: readonly string[] = [...new Set(CHECKED.map(each => each.constituent))].sort()
+export const CONSTITUENTS: readonly string[] = [...new Set(CHECKED.map(each => each.constituent))].toSorted()
 
 /**
  * What raises each constituent the fit is checked on, in plain words, beside
@@ -80,7 +82,7 @@ export const describedOf = (name: string): string =>
 /**
  * The NOAA stations the fit is checked at, in the order the tables set them.
  */
-export const STATIONS: readonly string[] = [...new Set(CHECKED.map(each => each.label))].sort()
+export const STATIONS: readonly string[] = [...new Set(CHECKED.map(each => each.label))].toSorted()
 
 /**
  * One record length's departures, every gauge sharing that length named

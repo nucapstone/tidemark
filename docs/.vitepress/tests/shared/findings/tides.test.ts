@@ -4,7 +4,7 @@ import * as tides from '../../../lib/shared/findings/tides.ts'
 
 describe('the constituents the tide figures name', () => {
   it('describes each constituent checked against NOAA, and no other', () => {
-    expect(Object.keys(tides.DESCRIBED).sort()).toStrictEqual([...tides.CONSTITUENTS])
+    expect(Object.keys(tides.DESCRIBED).toSorted()).toStrictEqual([...tides.CONSTITUENTS])
   })
 
   it.each([
@@ -21,8 +21,8 @@ describe('the constituents the tide figures name', () => {
 describe('the record lengths the short records figure draws', () => {
   it('groups every gauge sharing a length into one, shortest first', () => {
     const days = tides.LENGTHS.map(length => length.days)
-    expect(days).toStrictEqual([...new Set(tides.SHORT.map(row => row.days))].sort((one, other) => one - other))
-    expect(tides.LENGTHS.flatMap(length => length.gauges).sort()).toStrictEqual([...new Set(tides.SHORT.map(row => row.label))].sort())
+    expect(days).toStrictEqual([...new Set(tides.SHORT.map(row => row.days))].toSorted((one, other) => one - other))
+    expect(tides.LENGTHS.flatMap(length => length.gauges).toSorted()).toStrictEqual([...new Set(tides.SHORT.map(row => row.label))].toSorted())
   })
 
   it('holds a departure of every constituent at every length', () => {
@@ -40,6 +40,6 @@ describe('the gaps the gap figure names', () => {
   })
 
   it('names one station per row the check sets, in the order the table sets them', () => {
-    expect(tides.STATIONS).toStrictEqual([...new Set(tides.CHECKED.map(row => row.label))].sort())
+    expect(tides.STATIONS).toStrictEqual([...new Set(tides.CHECKED.map(row => row.label))].toSorted())
   })
 })

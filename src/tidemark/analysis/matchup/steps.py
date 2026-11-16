@@ -347,7 +347,7 @@ def pairings(
     The screens count every reading of a gauge the lab does not trust and,
     at every other gauge, each reading a QARTOD test failed and each other
     reading at the level the gauge reports when its sensor measures no
-    distance. `TidePairs.over` reads the gauge from its tide and sets the
+    distance. `TidePairs.fitted` reads the gauge from its tide and sets the
     error the anchors measure on each reading.
 
     Args:
@@ -360,18 +360,23 @@ def pairings(
         stations : Every gauge the catalog holds, its latitude and whether
                    it is an anchor.
     """
-    pairings = Pairing.over(config, heights, ratings, series)
-    placed   = Placement.placed(stations)
-    gauges   = gathered(read=attrgetter("pairs", "removed", "station"), gauges=pairings)
-    tides    = TidePairs.over(config=config, pairings=pairings, placed=placed)
-    keys     = [KEY, "cycle_number", "pass_number"]
-    tidal    = [*READ, "tide_error"]
+    placed = Placement.placed(stations)
+    gauges = gathered(
+        read = lambda pairing: (
+            pairing.pairs, pairing.removed, pairing.station,
+            TidePairs.fitted(config, pairing, placed)
+        ),
+        gauges = Pairing.over(config, heights, ratings, series)
+    )
+    tides = TidePairs.joined(fit for *_, fit in gauges)
+    keys  = [KEY, "cycle_number", "pass_number"]
+    tidal = [*READ, "tide_error"]
 
     return {
         "constituents" : tides.constituents,
         "gaps"         : tides.gaps.frame,
         "outages"      : tides.outages(config.window_minutes),
-        "pairs"        : PairSchema.stacked(pairs for pairs, _, _ in gauges)
+        "pairs"        : PairSchema.stacked(pairs for pairs, *_ in gauges)
         .drop(tidal)
         .join(
             tides.read.select(*keys, *tidal),
@@ -383,7 +388,7 @@ def pairings(
         "screens"      : DataFrame(
             [
                 {"removed": count, "screen": screen, KEY: station}
-                for _, removed, station in gauges
+                for _, removed, station, _ in gauges
                 for screen, count in removed.items()
             ],
             schema = ScreenSchema.empty().schema

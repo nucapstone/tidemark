@@ -177,7 +177,9 @@ class Tides(ComparedTables):
 
         Returns:
             The entries under `checked`, `short`, and `gaps`, each to a
-            tenth but the phase less NOAA's, to a hundredth.
+            tenth but the phase less NOAA's, to a hundredth, `short` as one
+            list per column, since its rows run past the size Vite reads an
+            array at as a literal.
         """
         checked = (
             self.compared(catalog)
@@ -199,7 +201,7 @@ class Tides(ComparedTables):
         return {
             "checked" : checked.to_dicts(),
             "gaps"    : gaps.to_dicts(),
-            "short"   : short.to_dicts()
+            "short"   : short.to_dict(as_series=False)
         }
 
     @staticmethod

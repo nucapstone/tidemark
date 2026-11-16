@@ -88,16 +88,16 @@ export const TwoCauses = defineAsyncComponent(async () =>
  * the record's length, loaded apart from the page holding it.
  */
 export const ShortRecords = defineAsyncComponent(async () =>
-  (await import('../findings/tides.tsx')).ShortRecords)
+  (await import('../findings/short.tsx')).ShortRecords)
 /**
  * The tide page's figure of the miss across each hidden gap, loaded apart
  * from the page holding it.
  */
 export const GapMiss = defineAsyncComponent(async () =>
-  (await import('../findings/tides.tsx')).GapMiss)
+  (await import('../findings/gaps.tsx')).GapMiss)
 /**
  * The tide page's figure of the fit less NOAA at each station, loaded apart
  * from the page holding it.
  */
 export const NoaaCheck = defineAsyncComponent(async () =>
-  (await import('../findings/tides.tsx')).NoaaCheck)
+  (await import('../findings/check.tsx')).NoaaCheck)

@@ -196,13 +196,13 @@
         },
         {
             "hours"  : 2.0,
-            "line"   : 13.2,
+            "line"   : 13.3,
             "tide"   : 1.9,
             "trials" : 2994
         },
         {
             "hours"  : 3.0,
-            "line"   : 27.0,
+            "line"   : 26.9,
             "tide"   : 2.2,
             "trials" : 2999
         },
@@ -214,841 +214,183 @@
         },
         {
             "hours"  : 12.0,
-            "line"   : 181.4,
-            "tide"   : 6.4,
+            "line"   : 180.9,
+            "tide"   : 6.5,
             "trials" : 2997
         },
         {
             "hours"  : 24.0,
-            "line"   : 179.4,
-            "tide"   : 7.4,
+            "line"   : 179.1,
+            "tide"   : 7.2,
             "trials" : 2997
         },
         {
             "hours"  : 48.0,
-            "line"   : 179.5,
+            "line"   : 179.0,
             "tide"   : 9.4,
             "trials" : 2997
         },
         {
             "hours"  : 96.0,
-            "line"   : 165.6,
-            "tide"   : 11.5,
+            "line"   : 164.7,
+            "tide"   : 11.4,
             "trials" : 3000
         },
         {
             "hours"  : 168.0,
-            "line"   : 147.1,
-            "tide"   : 12.8,
+            "line"   : 145.6,
+            "tide"   : 13.0,
             "trials" : 2999
         },
         {
             "hours"  : 336.0,
-            "line"   : 177.4,
-            "tide"   : 13.4,
+            "line"   : 175.7,
+            "tide"   : 13.1,
             "trials" : 3000
         }
     ],
-    "short"   : [
-        {
-            "amplitude"   : 153.3,
-            "constituent" : "K1",
-            "days"        : 57,
-            "label"       : "Lindsey Brook, Rockland",
-            "phase"       : 15.0,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 22.2,
-            "constituent" : "M2",
-            "days"        : 57,
-            "label"       : "Lindsey Brook, Rockland",
-            "phase"       : 1.9,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 55.3,
-            "constituent" : "N2",
-            "days"        : 57,
-            "label"       : "Lindsey Brook, Rockland",
-            "phase"       : 12.7,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 195.0,
-            "constituent" : "O1",
-            "days"        : 57,
-            "label"       : "Lindsey Brook, Rockland",
-            "phase"       : 9.0,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 50.8,
-            "constituent" : "S2",
-            "days"        : 57,
-            "label"       : "Lindsey Brook, Rockland",
-            "phase"       : 14.2,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 153.3,
-            "constituent" : "K1",
-            "days"        : 57,
-            "label"       : "Rockland Public Landing, Rockland",
-            "phase"       : 15.0,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 22.2,
-            "constituent" : "M2",
-            "days"        : 57,
-            "label"       : "Rockland Public Landing, Rockland",
-            "phase"       : 1.9,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 55.3,
-            "constituent" : "N2",
-            "days"        : 57,
-            "label"       : "Rockland Public Landing, Rockland",
-            "phase"       : 12.7,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 195.0,
-            "constituent" : "O1",
-            "days"        : 57,
-            "label"       : "Rockland Public Landing, Rockland",
-            "phase"       : 9.0,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 50.8,
-            "constituent" : "S2",
-            "days"        : 57,
-            "label"       : "Rockland Public Landing, Rockland",
-            "phase"       : 14.2,
-            "stretches"   : 32
-        },
-        {
-            "amplitude"   : 4.1,
-            "constituent" : "K1",
-            "days"        : 246,
-            "label"       : "Fort Popham, Phippsburg",
-            "phase"       : 1.7,
-            "stretches"   : 7
-        },
-        {
-            "amplitude"   : 12.1,
-            "constituent" : "M2",
-            "days"        : 246,
-            "label"       : "Fort Popham, Phippsburg",
-            "phase"       : 0.4,
-            "stretches"   : 7
-        },
-        {
-            "amplitude"   : 11.3,
-            "constituent" : "N2",
-            "days"        : 246,
-            "label"       : "Fort Popham, Phippsburg",
-            "phase"       : 1.3,
-            "stretches"   : 7
-        },
-        {
-            "amplitude"   : 2.9,
-            "constituent" : "O1",
-            "days"        : 246,
-            "label"       : "Fort Popham, Phippsburg",
-            "phase"       : 1.7,
-            "stretches"   : 7
-        },
-        {
-            "amplitude"   : 12.2,
-            "constituent" : "S2",
-            "days"        : 246,
-            "label"       : "Fort Popham, Phippsburg",
-            "phase"       : 1.1,
-            "stretches"   : 7
-        },
-        {
-            "amplitude"   : 3.6,
-            "constituent" : "K1",
-            "days"        : 279,
-            "label"       : "Apprenticeshop, Rockland",
-            "phase"       : 1.3,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 12.5,
-            "constituent" : "M2",
-            "days"        : 279,
-            "label"       : "Apprenticeshop, Rockland",
-            "phase"       : 0.3,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 11.1,
-            "constituent" : "N2",
-            "days"        : 279,
-            "label"       : "Apprenticeshop, Rockland",
-            "phase"       : 1.3,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 2.6,
-            "constituent" : "O1",
-            "days"        : 279,
-            "label"       : "Apprenticeshop, Rockland",
-            "phase"       : 1.5,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 8.4,
-            "constituent" : "S2",
-            "days"        : 279,
-            "label"       : "Apprenticeshop, Rockland",
-            "phase"       : 1.2,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 3.5,
-            "constituent" : "K1",
-            "days"        : 281,
-            "label"       : "Back River Bridge, Arrowsic",
-            "phase"       : 1.3,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 12.5,
-            "constituent" : "M2",
-            "days"        : 281,
-            "label"       : "Back River Bridge, Arrowsic",
-            "phase"       : 0.3,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 10.9,
-            "constituent" : "N2",
-            "days"        : 281,
-            "label"       : "Back River Bridge, Arrowsic",
-            "phase"       : 1.3,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 2.7,
-            "constituent" : "O1",
-            "days"        : 281,
-            "label"       : "Back River Bridge, Arrowsic",
-            "phase"       : 1.5,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 8.1,
-            "constituent" : "S2",
-            "days"        : 281,
-            "label"       : "Back River Bridge, Arrowsic",
-            "phase"       : 1.2,
-            "stretches"   : 6
-        },
-        {
-            "amplitude"   : 2.7,
-            "constituent" : "K1",
-            "days"        : 384,
-            "label"       : "Damariscotta River, East Boothbay",
-            "phase"       : 1.1,
-            "stretches"   : 4
-        },
-        {
-            "amplitude"   : 10.7,
-            "constituent" : "M2",
-            "days"        : 384,
-            "label"       : "Damariscotta River, East Boothbay",
-            "phase"       : 0.2,
-            "stretches"   : 4
-        },
-        {
-            "amplitude"   : 10.6,
-            "constituent" : "N2",
-            "days"        : 384,
-            "label"       : "Damariscotta River, East Boothbay",
-            "phase"       : 1.1,
-            "stretches"   : 4
-        },
-        {
-            "amplitude"   : 2.0,
-            "constituent" : "O1",
-            "days"        : 384,
-            "label"       : "Damariscotta River, East Boothbay",
-            "phase"       : 1.0,
-            "stretches"   : 4
-        },
-        {
-            "amplitude"   : 2.8,
-            "constituent" : "S2",
-            "days"        : 384,
-            "label"       : "Damariscotta River, East Boothbay",
-            "phase"       : 0.5,
-            "stretches"   : 4
-        },
-        {
-            "amplitude"   : 2.5,
-            "constituent" : "K1",
-            "days"        : 483,
-            "label"       : "Kennebunkport",
-            "phase"       : 1.1,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 10.5,
-            "constituent" : "M2",
-            "days"        : 483,
-            "label"       : "Kennebunkport",
-            "phase"       : 0.2,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 10.1,
-            "constituent" : "N2",
-            "days"        : 483,
-            "label"       : "Kennebunkport",
-            "phase"       : 1.1,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.0,
-            "constituent" : "O1",
-            "days"        : 483,
-            "label"       : "Kennebunkport",
-            "phase"       : 1.1,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 3.0,
-            "constituent" : "S2",
-            "days"        : 483,
-            "label"       : "Kennebunkport",
-            "phase"       : 0.4,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.7,
-            "constituent" : "K1",
-            "days"        : 519,
-            "label"       : "Stonington Harbor",
-            "phase"       : 1.2,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 9.9,
-            "constituent" : "M2",
-            "days"        : 519,
-            "label"       : "Stonington Harbor",
-            "phase"       : 0.2,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 10.6,
-            "constituent" : "N2",
-            "days"        : 519,
-            "label"       : "Stonington Harbor",
-            "phase"       : 1.1,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.2,
-            "constituent" : "O1",
-            "days"        : 519,
-            "label"       : "Stonington Harbor",
-            "phase"       : 1.0,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.7,
-            "constituent" : "S2",
-            "days"        : 519,
-            "label"       : "Stonington Harbor",
-            "phase"       : 0.5,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.8,
-            "constituent" : "K1",
-            "days"        : 529,
-            "label"       : "Jordan's Pier, Milbridge",
-            "phase"       : 1.2,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 9.3,
-            "constituent" : "M2",
-            "days"        : 529,
-            "label"       : "Jordan's Pier, Milbridge",
-            "phase"       : 0.2,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 10.7,
-            "constituent" : "N2",
-            "days"        : 529,
-            "label"       : "Jordan's Pier, Milbridge",
-            "phase"       : 1.2,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.2,
-            "constituent" : "O1",
-            "days"        : 529,
-            "label"       : "Jordan's Pier, Milbridge",
-            "phase"       : 1.0,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.6,
-            "constituent" : "S2",
-            "days"        : 529,
-            "label"       : "Jordan's Pier, Milbridge",
-            "phase"       : 0.5,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.3,
-            "constituent" : "K1",
-            "days"        : 579,
-            "label"       : "Town Pier, Jonesport",
-            "phase"       : 1.0,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 8.8,
-            "constituent" : "M2",
-            "days"        : 579,
-            "label"       : "Town Pier, Jonesport",
-            "phase"       : 0.1,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 10.4,
-            "constituent" : "N2",
-            "days"        : 579,
-            "label"       : "Town Pier, Jonesport",
-            "phase"       : 1.0,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 1.7,
-            "constituent" : "O1",
-            "days"        : 579,
-            "label"       : "Town Pier, Jonesport",
-            "phase"       : 1.1,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 2.7,
-            "constituent" : "S2",
-            "days"        : 579,
-            "label"       : "Town Pier, Jonesport",
-            "phase"       : 0.6,
-            "stretches"   : 3
-        },
-        {
-            "amplitude"   : 1.3,
-            "constituent" : "K1",
-            "days"        : 872,
-            "label"       : "Scarborough River",
-            "phase"       : 0.8,
-            "stretches"   : 2
-        },
-        {
-            "amplitude"   : 6.6,
-            "constituent" : "M2",
-            "days"        : 872,
-            "label"       : "Scarborough River",
-            "phase"       : 0.1,
-            "stretches"   : 2
-        },
-        {
-            "amplitude"   : 9.9,
-            "constituent" : "N2",
-            "days"        : 872,
-            "label"       : "Scarborough River",
-            "phase"       : 0.9,
-            "stretches"   : 2
-        },
-        {
-            "amplitude"   : 1.3,
-            "constituent" : "O1",
-            "days"        : 872,
-            "label"       : "Scarborough River",
-            "phase"       : 0.8,
-            "stretches"   : 2
-        },
-        {
-            "amplitude"   : 1.7,
-            "constituent" : "S2",
-            "days"        : 872,
-            "label"       : "Scarborough River",
-            "phase"       : 0.5,
-            "stretches"   : 2
-        },
-        {
-            "amplitude"   : 1.3,
-            "constituent" : "K1",
-            "days"        : 944,
-            "label"       : "GMRI Pier, Portland",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 6.2,
-            "constituent" : "M2",
-            "days"        : 944,
-            "label"       : "GMRI Pier, Portland",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 9.3,
-            "constituent" : "N2",
-            "days"        : 944,
-            "label"       : "GMRI Pier, Portland",
-            "phase"       : 0.9,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.2,
-            "constituent" : "O1",
-            "days"        : 944,
-            "label"       : "GMRI Pier, Portland",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.8,
-            "constituent" : "S2",
-            "days"        : 944,
-            "label"       : "GMRI Pier, Portland",
-            "phase"       : 0.4,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.2,
-            "constituent" : "K1",
-            "days"        : 1084,
-            "label"       : "Port Clyde, St. George",
-            "phase"       : 0.7,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.8,
-            "constituent" : "M2",
-            "days"        : 1084,
-            "label"       : "Port Clyde, St. George",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 8.0,
-            "constituent" : "N2",
-            "days"        : 1084,
-            "label"       : "Port Clyde, St. George",
-            "phase"       : 0.9,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.3,
-            "constituent" : "O1",
-            "days"        : 1084,
-            "label"       : "Port Clyde, St. George",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 2.1,
-            "constituent" : "S2",
-            "days"        : 1084,
-            "label"       : "Port Clyde, St. George",
-            "phase"       : 0.4,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.2,
-            "constituent" : "K1",
-            "days"        : 1111,
-            "label"       : "Machias, radar",
-            "phase"       : 0.7,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.3,
-            "constituent" : "M2",
-            "days"        : 1111,
-            "label"       : "Machias, radar",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 7.6,
-            "constituent" : "N2",
-            "days"        : 1111,
-            "label"       : "Machias, radar",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.1,
-            "constituent" : "O1",
-            "days"        : 1111,
-            "label"       : "Machias, radar",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.6,
-            "constituent" : "S2",
-            "days"        : 1111,
-            "label"       : "Machias, radar",
-            "phase"       : 0.4,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.2,
-            "constituent" : "K1",
-            "days"        : 1111,
-            "label"       : "Machias, ultrasonic",
-            "phase"       : 0.7,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.3,
-            "constituent" : "M2",
-            "days"        : 1111,
-            "label"       : "Machias, ultrasonic",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 7.6,
-            "constituent" : "N2",
-            "days"        : 1111,
-            "label"       : "Machias, ultrasonic",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.1,
-            "constituent" : "O1",
-            "days"        : 1111,
-            "label"       : "Machias, ultrasonic",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.6,
-            "constituent" : "S2",
-            "days"        : 1111,
-            "label"       : "Machias, ultrasonic",
-            "phase"       : 0.4,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.0,
-            "constituent" : "K1",
-            "days"        : 1126,
-            "label"       : "Fore River, Portland",
-            "phase"       : 0.7,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.2,
-            "constituent" : "M2",
-            "days"        : 1126,
-            "label"       : "Fore River, Portland",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 7.5,
-            "constituent" : "N2",
-            "days"        : 1126,
-            "label"       : "Fore River, Portland",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.0,
-            "constituent" : "O1",
-            "days"        : 1126,
-            "label"       : "Fore River, Portland",
-            "phase"       : 0.9,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.6,
-            "constituent" : "S2",
-            "days"        : 1126,
-            "label"       : "Fore River, Portland",
-            "phase"       : 0.3,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.0,
-            "constituent" : "K1",
-            "days"        : 1138,
-            "label"       : "Cape Neddick River at Shore Road, York",
-            "phase"       : 0.6,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.1,
-            "constituent" : "M2",
-            "days"        : 1138,
-            "label"       : "Cape Neddick River at Shore Road, York",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 7.4,
-            "constituent" : "N2",
-            "days"        : 1138,
-            "label"       : "Cape Neddick River at Shore Road, York",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.0,
-            "constituent" : "O1",
-            "days"        : 1138,
-            "label"       : "Cape Neddick River at Shore Road, York",
-            "phase"       : 0.9,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.6,
-            "constituent" : "S2",
-            "days"        : 1138,
-            "label"       : "Cape Neddick River at Shore Road, York",
-            "phase"       : 0.3,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 0.8,
-            "constituent" : "K1",
-            "days"        : 1153,
-            "label"       : "Chebeague Island",
-            "phase"       : 0.6,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.4,
-            "constituent" : "M2",
-            "days"        : 1153,
-            "label"       : "Chebeague Island",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 7.2,
-            "constituent" : "N2",
-            "days"        : 1153,
-            "label"       : "Chebeague Island",
-            "phase"       : 0.7,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.0,
-            "constituent" : "O1",
-            "days"        : 1153,
-            "label"       : "Chebeague Island",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.4,
-            "constituent" : "S2",
-            "days"        : 1153,
-            "label"       : "Chebeague Island",
-            "phase"       : 0.3,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.1,
-            "constituent" : "K1",
-            "days"        : 1199,
-            "label"       : "Department of Marine Resources, Boothbay Harbor",
-            "phase"       : 0.6,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.1,
-            "constituent" : "M2",
-            "days"        : 1199,
-            "label"       : "Department of Marine Resources, Boothbay Harbor",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 6.7,
-            "constituent" : "N2",
-            "days"        : 1199,
-            "label"       : "Department of Marine Resources, Boothbay Harbor",
-            "phase"       : 0.7,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 0.8,
-            "constituent" : "O1",
-            "days"        : 1199,
-            "label"       : "Department of Marine Resources, Boothbay Harbor",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.3,
-            "constituent" : "S2",
-            "days"        : 1199,
-            "label"       : "Department of Marine Resources, Boothbay Harbor",
-            "phase"       : 0.3,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.1,
-            "constituent" : "K1",
-            "days"        : 1199,
-            "label"       : "Maine Maritime Museum, Bath",
-            "phase"       : 0.6,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 3.1,
-            "constituent" : "M2",
-            "days"        : 1199,
-            "label"       : "Maine Maritime Museum, Bath",
-            "phase"       : 0.1,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 6.7,
-            "constituent" : "N2",
-            "days"        : 1199,
-            "label"       : "Maine Maritime Museum, Bath",
-            "phase"       : 0.7,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 0.8,
-            "constituent" : "O1",
-            "days"        : 1199,
-            "label"       : "Maine Maritime Museum, Bath",
-            "phase"       : 0.8,
-            "stretches"   : 1
-        },
-        {
-            "amplitude"   : 1.3,
-            "constituent" : "S2",
-            "days"        : 1199,
-            "label"       : "Maine Maritime Museum, Bath",
-            "phase"       : 0.3,
-            "stretches"   : 1
-        }
-    ]
+    "short"   : {
+        "amplitude": [
+            30.7, 21.4, 54.4, 7.9, 49.1, 30.7, 21.4, 54.4,
+            7.9, 49.1, 4.1, 12.1, 11.3, 2.9, 12.2, 3.6,
+            12.4, 11.0, 2.6, 8.3, 3.5, 12.5, 10.9, 2.7,
+            8.1, 2.7, 10.7, 10.6, 2.0, 2.8, 2.4, 10.8,
+            10.2, 2.1, 3.2, 2.7, 9.3, 10.5, 2.1, 2.6,
+            2.7, 9.3, 10.5, 2.1, 2.6, 2.3, 8.7, 10.6,
+            1.8, 2.6, 1.3, 6.6, 9.9, 1.3, 1.7, 1.3,
+            6.2, 9.3, 1.2, 1.8, 1.2, 3.8, 8.0, 1.3,
+            2.1, 1.2, 3.3, 7.6, 1.1, 1.6, 1.2, 3.3,
+            7.6, 1.1, 1.6, 1.0, 3.2, 7.5, 1.0,
+            1.6, 0.9, 3.4, 7.2, 1.1, 1.5, 0.8,
+            3.4, 7.2, 1.0, 1.4, 1.1, 3.1, 6.7,
+            0.8, 1.3, 1.1, 3.1, 6.7, 0.8, 1.3
+        ],
+
+        "constituent": [
+            "K1", "M2", "N2", "O1", "S2", "K1", "M2", "N2",
+            "O1", "S2", "K1", "M2", "N2", "O1", "S2", "K1",
+            "M2", "N2", "O1", "S2", "K1", "M2", "N2", "O1",
+            "S2", "K1", "M2", "N2", "O1", "S2", "K1", "M2",
+            "N2", "O1", "S2", "K1", "M2", "N2", "O1", "S2",
+            "K1", "M2", "N2", "O1", "S2", "K1", "M2", "N2",
+            "O1", "S2", "K1", "M2", "N2", "O1", "S2", "K1",
+            "M2", "N2", "O1", "S2", "K1", "M2", "N2", "O1",
+            "S2", "K1", "M2", "N2", "O1", "S2", "K1", "M2",
+            "N2", "O1", "S2", "K1", "M2", "N2", "O1",
+            "S2", "K1", "M2", "N2", "O1", "S2", "K1",
+            "M2", "N2", "O1", "S2", "K1", "M2", "N2",
+            "O1", "S2", "K1", "M2", "N2", "O1", "S2"
+        ],
+
+        "days": [
+            58, 58, 58, 58, 58, 58, 58, 58,
+            58, 58, 246, 246, 246, 246, 246, 280,
+            280, 280, 280, 280, 281, 281, 281, 281,
+            281, 384, 384, 384, 384, 384, 494, 494,
+            494, 494, 494, 531, 531, 531, 531, 531,
+            531, 531, 531, 531, 531, 581, 581, 581,
+            581, 581, 872, 872, 872, 872, 872, 944,
+            944, 944, 944, 944, 1084, 1084, 1084, 1084,
+            1084, 1111, 1111, 1111, 1111, 1111, 1111, 1111,
+            1111, 1111, 1111, 1126, 1126, 1126, 1126,
+            1126, 1149, 1149, 1149, 1149, 1149, 1153,
+            1153, 1153, 1153, 1153, 1199, 1199, 1199,
+            1199, 1199, 1199, 1199, 1199, 1199, 1199
+        ],
+
+        "label": [
+            "Lindsey Brook, Rockland", "Lindsey Brook, Rockland",
+            "Lindsey Brook, Rockland", "Lindsey Brook, Rockland",
+            "Lindsey Brook, Rockland", "Rockland Public Landing, Rockland",
+            "Rockland Public Landing, Rockland", "Rockland Public Landing, Rockland",
+            "Rockland Public Landing, Rockland", "Rockland Public Landing, Rockland",
+            "Fort Popham, Phippsburg", "Fort Popham, Phippsburg",
+            "Fort Popham, Phippsburg", "Fort Popham, Phippsburg",
+            "Fort Popham, Phippsburg", "Apprenticeshop, Rockland",
+            "Apprenticeshop, Rockland", "Apprenticeshop, Rockland",
+            "Apprenticeshop, Rockland", "Apprenticeshop, Rockland",
+            "Back River Bridge, Arrowsic", "Back River Bridge, Arrowsic",
+            "Back River Bridge, Arrowsic", "Back River Bridge, Arrowsic",
+            "Back River Bridge, Arrowsic", "Damariscotta River, East Boothbay",
+            "Damariscotta River, East Boothbay", "Damariscotta River, East Boothbay",
+            "Damariscotta River, East Boothbay", "Damariscotta River, East Boothbay",
+            "Kennebunkport", "Kennebunkport",
+            "Kennebunkport", "Kennebunkport",
+            "Kennebunkport", "Jordan's Pier, Milbridge",
+            "Jordan's Pier, Milbridge", "Jordan's Pier, Milbridge",
+            "Jordan's Pier, Milbridge", "Jordan's Pier, Milbridge",
+            "Stonington Harbor", "Stonington Harbor",
+            "Stonington Harbor", "Stonington Harbor",
+            "Stonington Harbor", "Town Pier, Jonesport",
+            "Town Pier, Jonesport", "Town Pier, Jonesport",
+            "Town Pier, Jonesport", "Town Pier, Jonesport",
+            "Scarborough River", "Scarborough River",
+            "Scarborough River", "Scarborough River",
+            "Scarborough River", "GMRI Pier, Portland",
+            "GMRI Pier, Portland", "GMRI Pier, Portland",
+            "GMRI Pier, Portland", "GMRI Pier, Portland",
+            "Port Clyde, St. George", "Port Clyde, St. George",
+            "Port Clyde, St. George", "Port Clyde, St. George",
+            "Port Clyde, St. George", "Machias, radar",
+            "Machias, radar", "Machias, radar",
+            "Machias, radar", "Machias, radar",
+            "Machias, ultrasonic", "Machias, ultrasonic",
+            "Machias, ultrasonic", "Machias, ultrasonic",
+            "Machias, ultrasonic", "Fore River, Portland",
+            "Fore River, Portland", "Fore River, Portland",
+            "Fore River, Portland", "Fore River, Portland",
+            "Cape Neddick River at Shore Road, York",
+            "Cape Neddick River at Shore Road, York",
+            "Cape Neddick River at Shore Road, York",
+            "Cape Neddick River at Shore Road, York",
+            "Cape Neddick River at Shore Road, York",
+            "Chebeague Island",
+            "Chebeague Island",
+            "Chebeague Island",
+            "Chebeague Island",
+            "Chebeague Island",
+            "Department of Marine Resources, Boothbay Harbor",
+            "Department of Marine Resources, Boothbay Harbor",
+            "Department of Marine Resources, Boothbay Harbor",
+            "Department of Marine Resources, Boothbay Harbor",
+            "Department of Marine Resources, Boothbay Harbor",
+            "Maine Maritime Museum, Bath",
+            "Maine Maritime Museum, Bath",
+            "Maine Maritime Museum, Bath",
+            "Maine Maritime Museum, Bath",
+            "Maine Maritime Museum, Bath"
+        ],
+
+        "phase": [
+            13.2, 0.9, 8.6, 3.7, 10.2, 13.2, 0.9, 8.6,
+            3.7, 10.2, 1.7, 0.4, 1.3, 1.7, 1.1, 1.4,
+            0.3, 1.3, 1.6, 1.1, 1.3, 0.3, 1.3, 1.5,
+            1.2, 1.1, 0.2, 1.1, 1.0, 0.5, 1.1, 0.2,
+            1.1, 1.0, 0.5, 1.1, 0.2, 1.2, 1.0, 0.5,
+            1.1, 0.2, 1.2, 1.0, 0.5, 1.0, 0.1, 1.0,
+            1.1, 0.6, 0.8, 0.1, 0.9, 0.8, 0.5, 0.8,
+            0.1, 0.9, 0.8, 0.4, 0.7, 0.1, 0.9, 0.8,
+            0.4, 0.7, 0.1, 0.8, 0.8, 0.4, 0.7, 0.1,
+            0.8, 0.8, 0.4, 0.7, 0.1, 0.8, 0.9,
+            0.3, 0.6, 0.1, 0.8, 0.9, 0.3, 0.6,
+            0.1, 0.7, 0.8, 0.3, 0.6, 0.1, 0.7,
+            0.8, 0.3, 0.6, 0.1, 0.7, 0.8, 0.3
+        ],
+
+        "stretches": [
+            31, 31, 31, 31, 31, 31, 31, 31,
+            31, 31, 7, 7, 7, 7, 7, 6,
+            6, 6, 6, 6, 6, 6, 6, 6,
+            6, 4, 4, 4, 4, 4, 3, 3,
+            3, 3, 3, 3, 3, 3, 3, 3,
+            3, 3, 3, 3, 3, 3, 3, 3,
+            3, 3, 2, 2, 2, 2, 2, 1,
+            1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1
+        ]
+    }
 }

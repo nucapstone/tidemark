@@ -154,10 +154,10 @@ def test_the_drawing_reads_the_numbers_the_tables_set_out(
     checked = Table.read(tides.checked(catalog)).rows
     short   = Table.read(tides.short(True, catalog)).rows
     missed  = Table.read(tides.missed).rows
-    first   = drawn["short"][0]
+    first   = {column: values[0] for column, values in drawn["short"].items()}
 
     assert len(drawn["checked"]) == len(checked)
-    assert len(drawn["short"]) == len(short) * len(CHECKED)
+    assert len(drawn["short"]["label"]) == len(short) * len(CHECKED)
     assert len(drawn["gaps"]) == len(missed)
     assert f"{drawn['checked'][0]['amplitude']:.1f}".replace(
         "-",

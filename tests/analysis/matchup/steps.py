@@ -9,6 +9,7 @@ ships.
 
 from common.matchup import BATH, FAIL, GOOD, Measuring, Paired, flagged
 from common.series  import utc
+from common.tides   import TIDED, tidal
 from contextlib     import nullcontext
 from datetime       import timedelta
 from math           import inf, nextafter
@@ -373,6 +374,34 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
 
     assert {condition for condition, _ in found} == set(Condition)
     assert [found["all", corrected]["samples"] for corrected in (False, True)] == [4, 4]
+
+
+def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: object):
+    """
+    Asserts that `pairings` fits each gauge's tide from the same one pass
+    over the gauges that pairs it, so the gauge keeps its constituents and
+    each pass the tide's reading.
+    """
+    series, _ = tidal()
+    instants  = [utc(2025, 6, 1, 1), utc(2025, 6, 15, 7, 12), utc(2025, 6, 30, 23)]
+    matched   = steps.pairings(
+        config  = PipelineConfig(gap_hours=[1], gap_trials=5),
+        heights = DataFrame(
+            {
+                "cycle_number"       : 1,
+                "height_navd88_2010" : 0.5,
+                "pass_number"        : range(len(instants)),
+                "time"               : instants,
+                KEY: TIDED
+            }
+        ),
+        ratings  = Ratings(ratings=[]),
+        series   = [Snapshot.of(series)],
+        stations = DataFrame({"anchor": [True], "latitude": [43.9], KEY: [TIDED]})
+    )
+
+    assert "M2" in matched["constituents"]["constituent"].to_list()
+    assert matched["pairs"]["tide_navd88"].null_count() == 0
 
 
 def test_traces_set_each_pair_beside_its_height_heading_and_screen():
