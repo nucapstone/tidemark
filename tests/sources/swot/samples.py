@@ -6,6 +6,7 @@ file's footer reads, the one scan the table is read through, and the samples
 it reads near each gauge.
 """
 
+from ast                import parse
 from collections.abc    import Callable
 from common.granules    import listed, parted, rewritten
 from common.samples     import kept, sample
@@ -683,6 +684,36 @@ def test_the_sources_a_read_runs_change_only_with_the_code_it_runs(
     assert (
         (digests["before"], digests["before:read"])
         == (digests["after"], digests["after:read"])
+    ) is kept
+
+
+@mark.parametrize(
+    ("changed", "kept"),
+    [
+        param({"value": 2.5}, True, id="a method"),
+        param({"member": "level3"}, False, id="a class body outside its methods"),
+        param({"imported": "ceil"}, False, id="an import")
+    ]
+)
+def test_a_module_digest_changes_with_its_classes_and_imports(
+    changed : dict[str, object],
+    kept    : bool
+):
+    """
+    Asserts that the digest of a module stays the same across an edit to a
+    method of a class it defines, whose code is its own, and changes with
+    what the class defines outside its methods and with what it imports.
+    """
+    module = (
+        "from enum import StrEnum\nfrom math import {imported} as rounding\n\n\n"
+        'class Level(StrEnum):\n    L3 = "{member}"\n\n'
+        "    def read(self) -> int:\n        return rounding({value})\n"
+    ).format
+    held = {"imported": "floor", "member": "l3", "value": 1.5}
+
+    assert (
+        Sampling.digest(parse(module(**held)))
+        == Sampling.digest(parse(module(**held | changed)))
     ) is kept
 
 

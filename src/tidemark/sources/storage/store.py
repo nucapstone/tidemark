@@ -1164,7 +1164,9 @@ class Store(BaseModel, extra="forbid"):
         the files this one wrote, which the next block for the same request
         finds. A `directory` that is a folder rather than a link first moves
         to the name `generation` gives what its `manifest.json` records,
-        with a link written in its place.
+        with a link written in its place. A missing `directory` beside one
+        folder `generation` placed holding a `manifest.json`, which a move
+        stopped before its link leaves, is first linked to that folder.
 
         Yields:
             The folder to fill.
@@ -1174,6 +1176,15 @@ class Store(BaseModel, extra="forbid"):
                        refuses, before anything in `directory` is moved.
         """
         built = Store.generation(directory, request.manifest)
+
+        held = [
+            folder
+            for folder in directory.parent.glob(f"{directory.name}.*")
+            if folder.is_dir(follow_symlinks=False) and Store.manifest(folder).is_file()
+        ]
+
+        if not directory.exists(follow_symlinks=False) and len(held) == 1:
+            directory.symlink_to(held[0].name)
 
         if directory.is_dir(follow_symlinks=False):
             written = Store.manifest(directory)

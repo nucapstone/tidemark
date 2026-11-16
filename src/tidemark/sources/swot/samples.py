@@ -8,8 +8,8 @@ what one file of it records, and `Sampling`, what every file is read with.
 steps read it, as `docs:render` does to draw the methods page's passes.
 """
 
-from ast                import AsyncFunctionDef, ClassDef, Constant, Expr as Standalone, FunctionDef, Import, ImportFrom
-from ast                import Module, dump, parse, stmt, walk
+from ast                import AsyncFunctionDef, ClassDef, Constant, Expr as Standalone, FunctionDef, Module, dump
+from ast                import parse, stmt, walk
 from collections.abc    import Collection, Iterable, Iterator, Mapping
 from concurrent.futures import Executor
 from copy               import deepcopy
@@ -180,9 +180,8 @@ class Sampling(Request):
     )
     """
     The digest of the code of each definition `definitions` names, under
-    its name, and of the statements of each module holding one outside
-    every definition and import, under the module's name, as `digest`
-    reads each one.
+    its name, and of each module holding one with its functions and
+    methods left out, under the module's name, as `digest` reads each one.
     """
 
     versions: frozendict[str, str] = Field(
@@ -212,8 +211,8 @@ class Sampling(Request):
         """
         Hashes the tree of `node` through SHA-256, as `ast.dump` writes it
         once every string standing alone as a statement is left out, which
-        removes every docstring, and once a class leaves out its methods and
-        a module every definition and import.
+        removes every docstring, and once each class leaves out its methods
+        and a module its functions, unless `node` is a function.
 
         A comment and the layout of the code play no part, since the tree
         holds neither.
@@ -222,10 +221,7 @@ class Sampling(Request):
             The digest, in hexadecimal.
         """
         kept   = deepcopy(node)
-        nested = {
-            ClassDef : AsyncFunctionDef | FunctionDef,
-            Module   : AsyncFunctionDef | ClassDef | FunctionDef | Import | ImportFrom
-        }.get(type(kept), ())
+        nested = ClassDef | Module if isinstance(kept, ClassDef | Module) else ()
 
         for inner in walk(kept):
             if isinstance(body := getattr(inner, "body", None), list):
@@ -237,20 +233,20 @@ class Sampling(Request):
                         and isinstance(statement.value, Constant)
                         and isinstance(statement.value.value, str)
                     )
+                    and not (
+                        isinstance(inner, nested)
+                        and isinstance(statement, AsyncFunctionDef | FunctionDef)
+                    )
                 ]
-
-        kept.body = [
-            statement for statement in kept.body if not isinstance(statement, nested)
-        ]
 
         return sha256(dump(kept).encode()).hexdigest()
 
     @classmethod
     def sourced(cls) -> frozendict[str, str]:
         """
-        Reads the digest of each definition `definitions` names and of the
-        statements outside every definition of each module holding one, as
-        `digest` hashes each, from the source of each module.
+        Reads the digest of each definition `definitions` names and of each
+        module holding one, as `digest` hashes each, from the source of
+        each module.
 
         Returns:
             Each digest, under the definition's name or the module's.
