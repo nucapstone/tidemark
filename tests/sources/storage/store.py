@@ -403,6 +403,122 @@ def test_a_pin_lays_out_only_the_items_a_column_of_lists_holds():
     )
 
 
+def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
+    tmp_path: Path
+):
+    """
+    Asserts that a rebuild for the request the link's folder already records
+    fills that same folder, keeping each file an earlier rebuild wrote.
+    """
+    link  = tmp_path / "samples"
+    gauge = Gauge(station="8418150")
+
+    with Store.rebuilding(link, gauge) as built:
+        (built / "kept.parquet").write_bytes(b"kept")
+
+    with Store.rebuilding(link, gauge) as again:
+        assert again == built
+        assert (link / "kept.parquet").read_bytes() == b"kept"
+
+
+def test_a_rebuild_refusing_its_request_moves_nothing(tmp_path: Path):
+    """
+    Asserts that a rebuild whose request holds a value JSON has no type for
+    raises before it moves the folder standing where its link belongs.
+    """
+    link = tmp_path / "samples"
+    Store.prepare(link, Gauge(station="8418150"))
+
+    with raises(TypeError), Store.rebuilding(link, Loose(variables={"time"})):
+        pass
+
+    assert link.is_dir(follow_symlinks=False)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["samples"]
+
+
+def test_a_rebuild_replaces_a_link_a_swap_stopped_before_its_rename_left(
+    tmp_path: Path
+):
+    """
+    Asserts that a rebuild finding the link a stopped swap wrote under its
+    `.part` name writes its own there and renames it over the link.
+    """
+    link = tmp_path / "samples"
+    link.with_suffix(Store.incomplete).symlink_to("elsewhere")
+
+    with Store.rebuilding(link, Gauge(station="8418150")) as built:
+        (built / "kept.parquet").write_bytes(b"kept")
+
+    assert (link / "kept.parquet").read_bytes() == b"kept"
+    assert sorted(path.name for path in tmp_path.iterdir()) == sorted(
+        ["samples", built.name]
+    )
+
+
+def test_a_rebuild_stopped_partway_leaves_the_folder_it_replaces_whole(tmp_path: Path):
+    """
+    Asserts that a rebuild for another request stopped partway leaves the
+    link pointing at the earlier folder, its files and its `manifest.json`
+    as they were, while the next rebuild for that request finds the file the
+    stopped one wrote and, once it ends, points the link at its own folder
+    and removes the earlier one.
+    """
+    link   = tmp_path / "samples"
+    second = Gauge(station="8413320")
+
+    with Store.rebuilding(link, Gauge(station="8418150")) as built:
+        (built / "kept.parquet").write_bytes(b"kept")
+
+    held = {path.name: path.read_bytes() for path in link.iterdir()}
+
+    with raises(KeyboardInterrupt), Store.rebuilding(link, second) as built:
+        (built / "staged.parquet").write_bytes(b"staged")
+        raise KeyboardInterrupt
+
+    assert {path.name: path.read_bytes() for path in link.iterdir()} == held
+    assert held.keys() == {"kept.parquet", "manifest.json"}
+
+    with Store.rebuilding(link, second) as built:
+        assert (built / "staged.parquet").read_bytes() == b"staged"
+
+    assert link.readlink() == Path(Store.generation(link, second.manifest).name)
+    assert Store.matches(link, second)
+    assert sorted(path.name for path in tmp_path.iterdir()) == sorted(
+        ["samples", built.name]
+    )
+
+
+@mark.parametrize(
+    "written",
+    [
+        param('{\n  "station": "8418150"\n}\n', id="trailing newline"),
+        param('{"station":"8418150"}', id="compact"),
+        param('{\n    "station"   :   "8418150"\n}', id="spaced")
+    ]
+)
+def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_text(
+    tmp_path : Path,
+    written  : str
+):
+    """
+    Asserts that `prepare` reads a manifest recording the same request in
+    other text as matching it, keeping every file an earlier fetch wrote,
+    and rewrites the manifest as the text it writes itself.
+    """
+    gauge = Gauge(station="8418150")
+    Store.prepare(tmp_path, gauge)
+    canonical = (tmp_path / "manifest.json").read_text(encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(written, encoding="utf-8")
+    (tmp_path / "month.parquet").touch()
+
+    assert Store.matches(tmp_path, gauge)
+
+    Store.prepare(tmp_path, gauge)
+
+    assert (tmp_path / "month.parquet").exists()
+    assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
+
+
 def test_a_request_reads_back_the_manifest_prepare_wrote(tmp_path: Path):
     """
     Asserts that the request `prepare` recorded reads back equal to itself.
@@ -411,6 +527,32 @@ def test_a_request_reads_back_the_manifest_prepare_wrote(tmp_path: Path):
     Store.prepare(tmp_path, named)
 
     assert Named.recorded(tmp_path) == named
+
+
+@mark.parametrize(
+    "value",
+    [
+        param({"ssh_karin", "ssha_karin"}, id="set"),
+        param(frozenset({"ssh_karin", "ssha_karin"}), id="frozenset"),
+        param(object(), id="object")
+    ]
+)
+def test_prepare_refuses_a_value_json_has_no_type_for(
+    tmp_path : Path,
+    value    : object
+):
+    """
+    Asserts that `prepare` raises an error naming the field that holds a
+    value JSON has no type for, leaving the files an earlier request wrote
+    in place.
+    """
+    Store.prepare(tmp_path, Gauge(station="8418150"))
+    (tmp_path / "pass.nc").touch()
+
+    with raises(TypeError, match="dict item 'variables'"):
+        Store.prepare(tmp_path, Loose(variables=value))
+
+    assert (tmp_path / "pass.nc").exists()
 
 
 def test_a_request_refuses_a_set_for_a_list_of_names():
@@ -461,127 +603,6 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
         [*Store.records(tmp_path), tmp_path / "a.nc"]
     )
     assert snapshot.record is record
-
-
-@mark.parametrize(
-    "written",
-    [
-        param('{\n  "station": "8418150"\n}\n', id="trailing newline"),
-        param('{"station":"8418150"}', id="compact"),
-        param('{\n    "station"   :   "8418150"\n}', id="spaced")
-    ]
-)
-def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_text(
-    tmp_path : Path,
-    written  : str
-):
-    """
-    Asserts that `prepare` reads a manifest recording the same request in
-    other text as matching it, keeping every file an earlier fetch wrote,
-    and rewrites the manifest as the text it writes itself.
-    """
-    gauge = Gauge(station="8418150")
-    Store.prepare(tmp_path, gauge)
-    canonical = (tmp_path / "manifest.json").read_text(encoding="utf-8")
-    (tmp_path / "manifest.json").write_text(written, encoding="utf-8")
-    (tmp_path / "month.parquet").touch()
-
-    assert Store.matches(tmp_path, gauge)
-
-    Store.prepare(tmp_path, gauge)
-
-    assert (tmp_path / "month.parquet").exists()
-    assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
-
-
-def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path: Path):
-    """
-    Asserts that a block writing a file under its temporary name that stops
-    on an error renames nothing over the file, which keeps its bytes.
-    """
-    held = tmp_path / "revisions.json"
-    held.write_text("held", encoding="utf-8")
-
-    with raises(OSError), Store.replacing(held) as partial:
-        partial.write_text("half", encoding="utf-8")
-        raise OSError("stopped")
-
-    assert held.read_text(encoding="utf-8") == "held"
-
-
-@mark.parametrize(
-    "value",
-    [
-        param({"ssh_karin", "ssha_karin"}, id="set"),
-        param(frozenset({"ssh_karin", "ssha_karin"}), id="frozenset"),
-        param(object(), id="object")
-    ]
-)
-def test_prepare_refuses_a_value_json_has_no_type_for(
-    tmp_path : Path,
-    value    : object
-):
-    """
-    Asserts that `prepare` raises an error naming the field that holds a
-    value JSON has no type for, leaving the files an earlier request wrote
-    in place.
-    """
-    Store.prepare(tmp_path, Gauge(station="8418150"))
-    (tmp_path / "pass.nc").touch()
-
-    with raises(TypeError, match="dict item 'variables'"):
-        Store.prepare(tmp_path, Loose(variables=value))
-
-    assert (tmp_path / "pass.nc").exists()
-
-
-def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
-    """
-    Asserts that `clean` removes every fetched directory and stray file
-    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
-    in place.
-    """
-    for name in [
-        ".gitkeep", "provided/survey.csv", "runs/json_cache",
-        "stray.txt", "swot/pass.nc"
-    ]:
-        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
-        (data.root / name).touch()
-    data.clean()
-
-    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
-
-    assert left == {
-        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
-    }
-
-
-def test_clean_unlinks_a_linked_directory(
-    data             : Store,
-    tmp_path_factory : TempPathFactory
-):
-    """
-    Asserts that `clean` removes a symlinked source directory as a link,
-    leaving the files it points to in place.
-    """
-    external = tmp_path_factory.mktemp("external")
-    (external / "pass.nc").touch()
-    data.directory(Source.SWOT).symlink_to(external)
-    data.clean()
-
-    assert list(data.root.iterdir()) == []
-    assert (external / "pass.nc").exists()
-
-
-def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
-    """
-    Asserts that `prepare` removes the files in a directory no manifest
-    describes before writing its own.
-    """
-    (tmp_path / "stray.nc").touch()
-    Store.prepare(tmp_path, Gauge(station="8418150"))
-
-    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
 @mark.parametrize(
@@ -678,38 +699,40 @@ def test_replacements_add_each_one_once_in_the_order_fetched(
     ) == (recorded, bool(recorded))
 
 
-def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
+def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path: Path):
     """
-    Asserts that `prepare` treats a request whose mapping holds its keys in
-    another order as the same request, keeping the files an earlier fetch
-    wrote.
+    Asserts that a block writing a file under its temporary name that stops
+    on an error renames nothing over the file, which keeps its bytes.
     """
-    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
-    Store.prepare(tmp_path, Window(station="8418150", temporal=temporal))
-    (tmp_path / "pass.nc").touch()
-    Store.prepare(
-        tmp_path,
-        Window(station="8418150", temporal=dict(reversed(temporal.items())))
-    )
+    held = tmp_path / "revisions.json"
+    held.write_text("held", encoding="utf-8")
 
-    assert (tmp_path / "pass.nc").exists()
+    with raises(OSError), Store.replacing(held) as partial:
+        partial.write_text("half", encoding="utf-8")
+        raise OSError("stopped")
+
+    assert held.read_text(encoding="utf-8") == "held"
 
 
-def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
+def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
-    Asserts that `prepare` refuses a `set` inside a request nested in
-    another, naming the top-level field that holds it, and creates no
-    directory for a request it refuses.
+    Asserts that `clean` removes every fetched directory and stray file
+    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
+    in place.
     """
-    directory = tmp_path / "swot"
+    for name in [
+        ".gitkeep", "provided/survey.csv", "runs/json_cache",
+        "stray.txt", "swot/pass.nc"
+    ]:
+        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
+        (data.root / name).touch()
+    data.clean()
 
-    with raises(TypeError, match="dict item 'subset'"):
-        Store.prepare(
-            directory,
-            Nested(subset=Loose(variables=["ssh_karin", {"ssha_karin"}]))
-        )
+    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
 
-    assert not directory.exists()
+    assert left == {
+        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
+    }
 
 
 @mark.parametrize(
@@ -740,25 +763,21 @@ def test_the_records_of_a_directory_are_its_manifest_and_its_revisions(
     assert Store.records(tmp_path) == [tmp_path / name for name in records]
 
 
-def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
+def test_clean_unlinks_a_linked_directory(
+    data             : Store,
+    tmp_path_factory : TempPathFactory
+):
     """
-    Asserts that `prepare` writes a span as its first and last day, into the
-    directory it prepares.
+    Asserts that `clean` removes a symlinked source directory as a link,
+    leaving the files it points to in place.
     """
-    directory = tmp_path / "series"
+    external = tmp_path_factory.mktemp("external")
+    (external / "pass.nc").touch()
+    data.directory(Source.SWOT).symlink_to(external)
+    data.clean()
 
-    Store.prepare(
-        directory,
-        Series(
-            span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
-            station = "Hohonu_tide_Bath_ME"
-        )
-    )
-
-    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "station" : "Hohonu_tide_Bath_ME",
-        "span"    : ["2026-01-01", "2026-06-30"]
-    }
+    assert list(data.root.iterdir()) == []
+    assert (external / "pass.nc").exists()
 
 
 @mark.parametrize(
@@ -855,27 +874,15 @@ def test_readings_pin_alike_wherever_they_hold_the_same_values(
     assert (Pinned.read(readings) == Pinned.read(READINGS.lazy())) is same
 
 
-def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
     """
-    Asserts that `prepare` creates the directory with its parents and writes
-    the request's fields as JSON, a tuple as a list and a date or a datetime
-    as its `str`.
+    Asserts that `prepare` removes the files in a directory no manifest
+    describes before writing its own.
     """
-    directory = tmp_path / "swot" / "l2" / "expert"
-    Store.prepare(
-        directory,
-        Swath(
-            box   = Box(-71.2, 43.0, -66.8, 45.2),
-            start = date(2024, 1, 1),
-            stop  = datetime(2024, 2, 1, tzinfo=UTC)
-        )
-    )
+    (tmp_path / "stray.nc").touch()
+    Store.prepare(tmp_path, Gauge(station="8418150"))
 
-    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "start" : "2024-01-01",
-        "stop"  : "2024-02-01 00:00:00+00:00",
-        "box"   : [-71.2, 43.0, -66.8, 45.2]
-    }
+    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
 VARIED = DataFrame(
@@ -983,17 +990,21 @@ def test_readings_of_any_column_pin_alike_wherever_they_hold_the_same_values(
     assert (Pinned.read(readings.lazy()) == Pinned.read(VARIED.lazy())) is same
 
 
-def test_readings_pin_through_the_newest_and_none_pins_nothing():
+def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
     """
-    Asserts that a pin runs through the instant of the newest reading, and
-    that a series holding none pins nothing.
+    Asserts that `prepare` treats a request whose mapping holds its keys in
+    another order as the same request, keeping the files an earlier fetch
+    wrote.
     """
-    pinned = Pinned.read(READINGS.lazy())
-
-    assert (pinned and pinned.through, Pinned.read(READINGS.clear().lazy())) == (
-        datetime(2025, 6, 1, 2, tzinfo=UTC),
-        None
+    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
+    Store.prepare(tmp_path, Window(station="8418150", temporal=temporal))
+    (tmp_path / "pass.nc").touch()
+    Store.prepare(
+        tmp_path,
+        Window(station="8418150", temporal=dict(reversed(temporal.items())))
     )
+
+    assert (tmp_path / "pass.nc").exists()
 
 
 @mark.parametrize(
@@ -1036,6 +1047,116 @@ def test_a_pin_names_how_the_readings_now_differ(now: DataFrame | None, words: s
         words.format("2025-06-01 02:00:00 UTC"),
         False
     )
+
+
+def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
+    """
+    Asserts that `prepare` refuses a `set` inside a request nested in
+    another, naming the top-level field that holds it, and creates no
+    directory for a request it refuses.
+    """
+    directory = tmp_path / "swot"
+
+    with raises(TypeError, match="dict item 'subset'"):
+        Store.prepare(
+            directory,
+            Nested(subset=Loose(variables=["ssh_karin", {"ssha_karin"}]))
+        )
+
+    assert not directory.exists()
+
+
+def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
+    """
+    Asserts that `prepare` writes a span as its first and last day, into the
+    directory it prepares.
+    """
+    directory = tmp_path / "series"
+
+    Store.prepare(
+        directory,
+        Series(
+            span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
+            station = "Hohonu_tide_Bath_ME"
+        )
+    )
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "station" : "Hohonu_tide_Bath_ME",
+        "span"    : ["2026-01-01", "2026-06-30"]
+    }
+
+
+def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+    """
+    Asserts that `prepare` creates the directory with its parents and writes
+    the request's fields as JSON, a tuple as a list and a date or a datetime
+    as its `str`.
+    """
+    directory = tmp_path / "swot" / "l2" / "expert"
+    Store.prepare(
+        directory,
+        Swath(
+            box   = Box(-71.2, 43.0, -66.8, 45.2),
+            start = date(2024, 1, 1),
+            stop  = datetime(2024, 2, 1, tzinfo=UTC)
+        )
+    )
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "start" : "2024-01-01",
+        "stop"  : "2024-02-01 00:00:00+00:00",
+        "box"   : [-71.2, 43.0, -66.8, 45.2]
+    }
+
+
+def test_readings_pin_through_the_newest_and_none_pins_nothing():
+    """
+    Asserts that a pin runs through the instant of the newest reading, and
+    that a series holding none pins nothing.
+    """
+    pinned = Pinned.read(READINGS.lazy())
+
+    assert (pinned and pinned.through, Pinned.read(READINGS.clear().lazy())) == (
+        datetime(2025, 6, 1, 2, tzinfo=UTC),
+        None
+    )
+
+
+@mark.parametrize(
+    ("recorded", "kept"),
+    [
+        param(Gauge(station="8418150"), True, id="same request"),
+        param(Gauge(station="8413320"), False, id="other request"),
+        param(None, False, id="no manifest")
+    ]
+)
+def test_a_rebuild_moves_a_folder_in_place_of_the_link_behind_one(
+    kept     : bool,
+    recorded : Gauge | None,
+    tmp_path : Path
+):
+    """
+    Asserts that a rebuild finding a folder where its link belongs moves
+    that folder aside behind a link, so a read through the link finds its
+    files until the rebuild ends, and keeps its files where its manifest
+    records the same request.
+    """
+    link  = tmp_path / "samples"
+    gauge = Gauge(station="8418150")
+
+    if recorded is None:
+        link.mkdir()
+    else:
+        Store.prepare(link, recorded)
+    (link / "held.parquet").write_bytes(b"held")
+
+    with Store.rebuilding(link, gauge):
+        assert link.is_symlink()
+        assert (link / "held.parquet").read_bytes() == b"held"
+
+    assert (link / "held.parquet").exists() is kept
+    assert Store.matches(link, gauge)
 
 
 def test_replacements_leave_a_file_recording_each_one_as_it_stands(tmp_path: Path):
