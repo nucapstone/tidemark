@@ -13,8 +13,8 @@ from datetime        import UTC, timedelta
 from math            import radians
 from pathlib         import Path
 from polars          import DataFrame, lit
-from pstats          import Stats
 from sys             import modules
+from types           import CodeType
 
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, Variant
@@ -156,13 +156,15 @@ def surrounding(
 
 def traced(read: Callable[[], object]) -> set[str]:
     """
-    Runs `read` once, which loads each module it imports lazily, and
-    then again under the standard library's profiler, which records every
-    function the second read calls on any thread under the file defining it,
-    read back as the module loaded from that file.
+    Runs `read` once, which loads each module it imports lazily, and then
+    again under the standard library's profiler, which records the code of
+    every function the second read calls on any thread, each named for the
+    definition holding it, a lambda, a comprehension, or a nested function
+    standing for the definition it sits in.
 
     Returns:
-        The names of the `tidemark` modules among them.
+        The name of each `tidemark` definition among them, written as
+        `module:qualname`.
     """
     read()
 
@@ -175,7 +177,11 @@ def traced(read: Callable[[], object]) -> set[str]:
         if name.startswith("tidemark.")
     }
 
-    return {loaded[file] for file, _, _ in Stats(profiler).stats if file in loaded}
+    return {
+        f"{loaded[code.co_filename]}:{code.co_qualname.partition('.<')[0]}"
+        for code in (entry.code for entry in profiler.getstats())
+        if isinstance(code, CodeType) and code.co_filename in loaded
+    }
 
 
 def written(samples: DataFrame) -> Path:
