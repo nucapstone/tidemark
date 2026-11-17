@@ -241,10 +241,12 @@ export class Session {
 
   /**
    * The tide's color at cell `cell` of the strip, from Toronto at its left
-   * end to Seacaller at its right, as the script's integer steps set it.
+   * end to Seacaller at its right, each channel stepping from its shoal value
+   * by a step truncated toward zero, as the script's integer arithmetic sets it.
    */
   #tide(cell: number): number[] {
-    const share = Math.min(total - 1, Math.max(0, cell)) / (total - 1)
-    return this.ink.shoal.map((value, rgb) => Math.trunc(value + (this.ink.deep[rgb]! - value) * share))
+    const at = Math.min(total - 1, Math.max(0, cell))
+    return this.ink.shoal.map((value, rgb) =>
+      value + Math.trunc((this.ink.deep[rgb]! - value) * at / (total - 1)))
   }
 }

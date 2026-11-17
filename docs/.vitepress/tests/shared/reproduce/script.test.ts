@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { type Inks, PALETTES } from '../../../lib/shared/reproduce/script.ts'
+import { Session }             from '../../../lib/shared/reproduce/session.ts'
 import { publicDir }           from '../../../lib/shared/site/paths.ts'
 
 /**
@@ -30,5 +31,14 @@ function toned(): Inks[] {
 describe('the setup script’s palette', () => {
   it('draws the session in the colors the script sets on a light ground and a dark one', () => {
     expect([PALETTES.light, PALETTES.dark]).toStrictEqual(toned())
+  })
+})
+
+describe('the setup script’s strip', () => {
+  it('labels each segment as the script’s `labeled` does on a Mac', () => {
+    const script = fs.readFileSync(`${publicDir(import.meta.url)}/start`, 'utf8')
+    const labels = [...script.matchAll(/^ {4}\d\) label=(\S+) ;;$/gmu)]
+      .map(([, label]) => label!.replace('$machine', 'Mac'))
+    expect(new Session('light', '1.3.0').steps.map(step => step.label)).toStrictEqual(labels)
   })
 })

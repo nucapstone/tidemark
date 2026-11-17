@@ -1,8 +1,12 @@
+import { execFileSync } from 'node:child_process'
+import fs               from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { COLS, PALETTES, PHASES } from '../../../lib/shared/reproduce/script.ts'
-import { Session }                from '../../../lib/shared/reproduce/session.ts'
-import { type Tape, Screen }      from '../../../lib/shared/reproduce/tty.ts'
+import { COLS, type Inks, PALETTES, PHASES } from '../../../lib/shared/reproduce/script.ts'
+import { Session }                           from '../../../lib/shared/reproduce/session.ts'
+import { type Tape, Screen }                 from '../../../lib/shared/reproduce/tty.ts'
+import { publicDir }                         from '../../../lib/shared/site/paths.ts'
 
 /**
  * The screen a terminal `COLS` wide shows once it reads every chunk of
@@ -15,6 +19,23 @@ const played = (tape: Tape): Screen => Screen.of(tape, COLS)
  */
 const texts = (screen: Screen): string[] =>
   screen.rows.map(cells => cells.map(([glyph]) => glyph).join('').trimEnd())
+
+/**
+ * Each color of the tide the setup script works out for `inks` on a terminal
+ * `COLS` wide, as `/bin/sh` prints it running the script's own lines for the
+ * red, green, and blue of each cell.
+ */
+function stepped(inks: Inks): string[] {
+  const script = fs.readFileSync(`${publicDir(import.meta.url)}/start`, 'utf8')
+  const lines  = script.match(/^ *red=.*\n *green=.*\n *blue=.*$/mu)![0].replaceAll('\n', ';')
+  const total  = Math.floor((COLS - 7) / 7) * 7
+  const loop   = `total=${total} cell=0; while [ "$cell" -lt "$total" ]; do ${lines}; `
+               + 'echo "$red;$green;$blue"; cell=$((cell + 1)); done'
+  const ends   = [...inks.shoal, ...inks.deep].map(String)
+  return execFileSync('/bin/sh', ['-c', loop, 'sh', ...ends], { encoding: 'utf8' })
+    .trimEnd()
+    .split('\n')
+}
 
 describe('the session the setup script prints', () => {
   it.each(['dark', 'light'] as const)(
@@ -71,6 +92,23 @@ describe('the tape the session plays', () => {
     const [still, moving] = [session.tape(true), session.tape()]
     expect(still.length).toBeLessThan(moving.length / 4)
     expect(texts(played(still))).toStrictEqual(texts(played(moving)))
+  })
+
+  it.each(['dark', 'light'] as const)(
+    'draws the finished strip in each color of the tide the script works out, in the %s scheme',
+    scheme => {
+      const session = new Session(scheme, '1.3.0')
+      const printed = session.tape(true).map(([, text]) => text).join('')
+      expect(stepped(session.ink).filter(rgb => !printed.includes(`\u001B[38;2;${rgb}m▄`)))
+        .toStrictEqual([])
+    }
+  )
+
+  it('shows each step’s commands beneath the strip while it runs', () => {
+    const session = new Session('light', '1.3.0')
+    const printed = session.tape().map(([, text]) => text).join('')
+    expect(session.steps.flatMap(step => step.shows).filter(show => !printed.includes(`$ ${show}`)))
+      .toStrictEqual([])
   })
 
   it('takes the same tape each time it plays', () => {

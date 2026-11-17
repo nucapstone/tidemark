@@ -19,8 +19,9 @@ from pydantic     import BaseModel
 from pytest       import FixtureRequest, fixture, mark, param
 from re           import search, sub
 from shutil       import which
+from struct       import pack
 from subprocess   import DEVNULL, Popen, run
-from termios      import ECHO, ICANON, TIOCSCTTY, tcgetattr
+from termios      import ECHO, ICANON, TIOCSCTTY, TIOCSWINSZ, tcgetattr
 from tomllib      import loads
 from typing       import Protocol
 
@@ -50,12 +51,14 @@ class Starting(Protocol):
     def __call__(
         self,
         *argv    : str,
+        cols     : int  = 0,
         terminal : bool = False,
         **posed  : str
     ) -> Started:
         """
         Runs the script with `argv` under the variables `posed` names, its
-        output going to a terminal where `terminal` is set.
+        output going to a terminal where `terminal` is set, `cols` columns
+        wide where that is set.
         """
         ...
 
@@ -127,11 +130,17 @@ def started(
     for tool in ("cat", "cp", "grep", "mkdir", "mktemp", "rm", "sh", "sleep", "tee"):
         (tools / tool).symlink_to(which(tool))
 
-    def start(*argv: str, terminal: bool = False, **posed: str) -> Started:
+    def start(
+        *argv    : str,
+        cols     : int  = 0,
+        terminal : bool = False,
+        **posed  : str
+    ) -> Started:
         """
         Runs the script with `argv` under the variables `posed` names, its
         output going to a terminal where `terminal` is set, that terminal
-        being the one `/dev/tty` opens.
+        being the one `/dev/tty` opens, `cols` columns wide where that is
+        set.
         """
         calls.write_text("", encoding="utf-8")
         command = [shell, str(ROOT / "docs/public/start"), *argv]
@@ -159,6 +168,7 @@ def started(
             )
 
         lead, follower = openpty()
+        ioctl(follower, TIOCSWINSZ, pack("HHHH", 24, cols, 0, 0))
 
         with Popen(
             command,
@@ -298,22 +308,26 @@ def test_a_command_failing_on_a_terminal_shows_its_output(started: Starting):
     assert "FAILED tests/sources/gauges.py" in ran.stdout
 
 
-def test_a_failed_replay_on_a_terminal_skips_the_closing_sweep(started: Starting):
+def test_a_failed_replay_on_a_narrow_terminal_names_its_step_in_red(
+    started  : Starting,
+    tmp_path : Path
+):
     """
-    Asserts that on a color terminal a failed replay ends on the strip as
-    it stands, with no crest swept across the first cell as a passing run
-    draws.
+    Asserts that on a color terminal too narrow to label each segment, a
+    failed replay ends the strip on a cross naming the replay in red.
     """
+    (tmp_path / "tools" / "stty").symlink_to(which("stty"))
+
     ran = started(
         "--replay",
         "1.3.0",
         REPLAYS  = "1",
         TERM     = "xterm-256color",
+        cols     = 40,
         terminal = True
     )
 
-    assert ran.returncode == 1
-    assert "\x1b[38;2;206;213;249m▄" not in ran.stdout
+    assert "\x1b[1m\x1b[38;2;255;143;133m✗ 7 of 7  Replay" in ran.stdout
 
 
 @mark.parametrize(
@@ -345,6 +359,26 @@ def test_a_failed_replay_on_a_terminal_draws_its_step_in_red(
 
     assert f"\x1b[1;38;2;{ink};48;2;{red}m FAILED" in ran.stdout
     assert f"\x1b[38;2;{red}m▄▄" in ran.stdout
+    assert f"\x1b[38;2;{red}m7 Replay" in ran.stdout
+    assert search(rf"\x1b\[38;2;{red}m\d+s\x1b\[0m\r\n", ran.stdout)
+
+
+def test_a_failed_replay_on_a_terminal_skips_the_closing_sweep(started: Starting):
+    """
+    Asserts that on a color terminal a failed replay ends on the strip as
+    it stands, with no crest swept across the first cell as a passing run
+    draws.
+    """
+    ran = started(
+        "--replay",
+        "1.3.0",
+        REPLAYS  = "1",
+        TERM     = "xterm-256color",
+        terminal = True
+    )
+
+    assert ran.returncode == 1
+    assert "\x1b[38;2;206;213;249m▄" not in ran.stdout
 
 
 @mark.parametrize(
@@ -626,6 +660,10 @@ def test_a_port_the_replay_finds_taken_stands_in_place_of_ready(
         "  NEXT        Serve the release's site beside its rebuild with:"
     ]
     assert "READY" not in ran.stdout
+    assert (
+        "\x1b[1;38;2;26;26;26;48;2;255;143;133m FAILED    \x1b[0m  Port 4173"
+        in ran.stdout
+    ) == terminal
 
 
 def test_a_run_ends_on_the_next_commands_naming_the_newest_release(started: Starting):
