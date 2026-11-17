@@ -1,0 +1,124 @@
+import { useEventListener }                                                        from '@vueuse/core'
+import { tv } from 'tailwind-variants/lite'
+import { type Component, type FunctionalComponent, type VNode, defineComponent, onMounted, ref } from 'vue'
+
+/**
+ * The section of the site a step links, and what its preview draws of it for
+ * the release and the widgets `Shown` names.
+ */
+export interface Preview {
+  body   : (shown: Shown) => VNode
+  href   : string
+  title  : string
+  titled : boolean
+}
+
+/**
+ * The release a preview draws for, and the widgets it draws live.
+ */
+export interface Shown {
+  tag     : string
+  widgets : Widgets
+}
+
+/**
+ * The widgets the previews draw live, each by the name a step gives it.
+ */
+export type Widgets = Readonly<Record<'heights' | 'residuals' | 'shelf', Component>>
+/**
+ * The classes of the arrow `Onward` draws, moving on a little as the link is
+ * pointed at.
+ */
+const ONWARD = 'size-16 flex-none fill-none stroke-current stroke-1.5 group-hover:translate-x-3 '
+             + 'motion-safe:transition-transform motion-safe:duration-hover motion-safe:ease-glide'
+/**
+ * The pieces of a step's preview window: the card, its bar holding the dots,
+ * the page's address, and the link stretched over the whole card, and the
+ * body beneath the bar.
+ */
+const WINDOW = tv({
+  slots: {
+    address : 'min-w-0 flex-1 truncate font-numerals text-12 leading-1.5 text-quiet group-hover:text-ink',
+    bar     : 'flex min-w-0 items-center gap-10 border-b border-rule bg-elevated px-12 py-6',
+    body    : 'grid min-w-0 gap-6 px-12 pt-10 pb-12 group-data-open:motion-safe:animate-preview-rises '
+            + 'group-data-open:motion-safe:under-wave',
+    card    : 'group relative grid overflow-hidden rounded-8 border border-rule bg-page text-ink '
+            + 'shadow-miniature '
+            + 'hover:border-link hover:shadow-lift has-focus-visible:focus-ring motion-safe:transition '
+            + 'motion-safe:duration-hover motion-safe:ease-glide',
+    dot     : 'block size-8 rounded-pill bg-muted-shown',
+    dots    : 'inline-flex flex-none gap-4 @max-600:hidden',
+    open    : 'inline-flex flex-none items-center gap-6 caps text-12 font-500 text-link no-underline '
+            + 'outline-none '
+            + 'after:absolute after:inset-0',
+    title   : 'font-title text-17/1.3 text-ink'
+  }
+})
+
+/**
+ * The arrow a link out to a page ends on, which moves on a little as the link
+ * is pointed at.
+ */
+export const Onward: FunctionalComponent = () => (
+  <svg aria-hidden='true' class={ONWARD} viewBox='0 0 16 16'>
+    <path d='M3 8h10M9 4l4 4-4 4' />
+  </svg>
+)
+/**
+ * The widget its default slot holds, drawn live at the width `laid`, 640 where
+ * not given, and shrunk to the frame's width, `tall` of its width shown, out
+ * of reach of the pointer, the keyboard, and assistive technology, so the
+ * preview is one picture inside the window linking to its page. The scale
+ * follows the window's width rather than an observer on the frame, since an
+ * observer on a frame holding a live widget raises WebKit's "ResizeObserver
+ * loop completed" page error.
+ */
+export const Shrunk = defineComponent({
+  name: 'ReproduceShrunk',
+
+  props: {
+    laid : { default: 640, type: Number },
+    tall : { required: true, type: Number }
+  },
+
+  setup(props, { slots }) {
+    const frame   = ref<HTMLElement>()
+    const scale   = ref(0)
+    const measure = (): void => { scale.value = (frame.value?.clientWidth ?? 0) / props.laid }
+    useEventListener('resize', measure, { passive: true })
+    onMounted(measure)
+    return (): VNode => (
+      <span aria-hidden='true' class='relative block overflow-hidden fade-foot' ref={frame}
+        style={{ aspectRatio: `1 / ${props.tall}` }}>
+        <span class='vp-doc pointer-events-none absolute top-0 left-0 block origin-top-left' inert
+          style={{ transform: `scale(${scale.value})`, width: `${props.laid}px` }}>
+          {slots.default?.()}
+        </span>
+      </span>
+    )
+  }
+})
+/**
+ * A step's preview in a window whose bar holds the page's address and the one
+ * link to that page, stretched over the whole window.
+ */
+export const Window: FunctionalComponent<{ preview: Preview, shown: Shown }> = ({ preview, shown }) => {
+  const parts = WINDOW()
+  return (
+    <div class={parts.card()}>
+      <span class={parts.bar()}>
+        <span aria-hidden='true' class={parts.dots()}>
+          <i class={parts.dot()} /><i class={parts.dot()} /><i class={parts.dot()} />
+        </span>
+        <span class={parts.address()}>{`tidemark.fyi${preview.href}`}</span>
+        <a aria-label={`${preview.title}, the page this previews`} class={parts.open()} href={preview.href}>
+          Open<Onward />
+        </a>
+      </span>
+      <span class={parts.body()}>
+        {preview.titled ? <span class={parts.title()}>{preview.title}</span> : null}
+        {preview.body(shown)}
+      </span>
+    </div>
+  )
+}

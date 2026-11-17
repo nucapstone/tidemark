@@ -572,13 +572,16 @@
   --tm-time-move: 180ms;
   --tm-time-poster: 3200ms;
   --tm-time-pulse: 1100ms;
+  --tm-time-ride: 2600ms;
   --tm-time-rise: 450ms;
+  --tm-time-roll: 3200ms;
   --tm-time-settle: 480ms;
   --tm-time-shake: 320ms;
   --tm-time-stagger: 120ms;
   --tm-time-travel: 900ms;
   --tm-time-turn: 620ms;
   --tm-time-type: 28ms;
+  --tm-time-unveil: 1000ms;
   --tm-time-zoom: 680ms;
   --tm-pause-aim: 450ms;
   --tm-pause-beat: 150ms;
@@ -613,13 +616,16 @@
     --tm-time-move: 1ms;
     --tm-time-poster: 1ms;
     --tm-time-pulse: 1ms;
+    --tm-time-ride: 1ms;
     --tm-time-rise: 1ms;
+    --tm-time-roll: 1ms;
     --tm-time-settle: 1ms;
     --tm-time-shake: 1ms;
     --tm-time-stagger: 1ms;
     --tm-time-travel: 1ms;
     --tm-time-turn: 1ms;
     --tm-time-type: 1ms;
+    --tm-time-unveil: 1ms;
     --tm-time-zoom: 1ms;
   }
 }

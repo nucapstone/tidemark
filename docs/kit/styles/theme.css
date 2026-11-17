@@ -160,13 +160,16 @@
   --transition-duration-move: var(--tm-time-move);
   --transition-duration-poster: var(--tm-time-poster);
   --transition-duration-pulse: var(--tm-time-pulse);
+  --transition-duration-ride: var(--tm-time-ride);
   --transition-duration-rise: var(--tm-time-rise);
+  --transition-duration-roll: var(--tm-time-roll);
   --transition-duration-settle: var(--tm-time-settle);
   --transition-duration-shake: var(--tm-time-shake);
   --transition-duration-stagger: var(--tm-time-stagger);
   --transition-duration-travel: var(--tm-time-travel);
   --transition-duration-turn: var(--tm-time-turn);
   --transition-duration-type: var(--tm-time-type);
+  --transition-duration-unveil: var(--tm-time-unveil);
   --transition-duration-zoom: var(--tm-time-zoom);
   --border-width-0\.75: var(--tm-stroke-0\.75);
   --border-width-0\.9: var(--tm-stroke-0\.9);
@@ -991,6 +994,7 @@
   --breakpoint-48: 48rem;
   --breakpoint-60: 60rem;
   --breakpoint-80: 80rem;
+  --container-352: 352px;
   --container-380: 380px;
   --container-460: 460px;
   --container-480: 480px;
@@ -1000,6 +1004,7 @@
   --container-660: 660px;
   --container-784: 784px;
   --container-832: 832px;
+  --container-1000: 1000px;
   --grid-template-columns-banded: auto 1fr;
   --grid-template-rows-banded: auto 1fr;
   --grid-template-columns-bar: var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64);

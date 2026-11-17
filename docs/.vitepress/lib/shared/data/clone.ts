@@ -40,6 +40,11 @@ export interface Step {
 }
 
 /**
+ * The stamp a tile of the clone takes, by whether the release ships its data.
+ */
+export type Stamped = Readonly<Record<'false' | 'true', string>>
+
+/**
  * The words the figure of a fresh clone sets beside the facts it reads: the
  * instrument each side of the comparison reads, where its data starts, and the
  * palette color it is drawn in, the name of each step a fetch takes, the stamp

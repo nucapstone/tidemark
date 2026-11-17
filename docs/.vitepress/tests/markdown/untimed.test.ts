@@ -6,6 +6,11 @@ import { rendering } from '../../lib/config/rendering.ts'
 import { untimed }   from '../../lib/markdown/untimed.ts'
 import { pagesDir }  from '../../lib/shared/site/paths.ts'
 
+vi.mock(import('../../lib/config/visuals.ts'), async original => ({
+  ...await original(),
+  replayable: () => [{ bytes: 5.3e9, tag: '1.3.0' }]
+}))
+
 /**
  * The block `rendering` highlights, in a language whose grammar splits the line
  * into tokens.

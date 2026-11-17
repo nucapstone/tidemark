@@ -210,8 +210,16 @@ lacking() {
 
 ledgered() {
   took=$(clocked "$started")
+  badge=$chip
+  if [ "$1" = FAILED ]; then
+    badge=$fault broke=1 bar=$alert cell=0
+    while [ "$cell" -lt "$span" ]; do
+      bar="$bar▄" cell=$((cell + 1))
+    done
+    eval "mid_$at=\$alert seg_$at=\"\$bar\$z\""
+  fi
   eval "tone=\$mid_$at"
-  lead=" $(chipped "$1" "$chip")  $b$2$z"
+  lead=" $(chipped "$1" "$badge")  $b$2$z"
   cleared
   if [ $((cols - 16 - ${#2} - ${#took} - 2)) -lt 10 ]; then
     say "$lead"
@@ -357,7 +365,7 @@ painted() {
   cr=$(printf '\r')
   at=0 cols=80 doing= fancy= log= region=0 saved= spinner= sweep= ticks=0
   indent='              '
-  b= chip= guide= headb= link= quiet= ready= timed= z=
+  alert= b= broke= chip= fault= guide= headb= link= quiet= ready= timed= z=
   if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
     fancy=1
     size=$(stty size 2> /dev/null < /dev/tty || true)
@@ -480,7 +488,7 @@ replayed() {
     addressed Release http://127.0.0.1:4173/
     addressed Rebuild http://127.0.0.1:4174/
   elif taken; then
-    lead=" $(chipped FAILED "$chip")  "
+    lead=" $(chipped FAILED "$fault")  "
     grep "$held" "$log" | while IFS= read -r line; do
       rowed "$lead" 14 "$line" ''
       lead=$indent
@@ -587,6 +595,9 @@ striped() {
   if [ "$at" -lt "$steps" ]; then
     labeled "$at"
     labels=" $headb$spin $((at + 1)) of $steps  $label$z"
+  elif [ -n "$broke" ]; then
+    labeled $((steps - 1))
+    labels=" $b$alert✗ $steps of $steps  $label$z"
   else
     labels=" $timed✓ $steps of $steps$z"
   fi
@@ -634,13 +645,16 @@ toned() {
   if [ -n "$light" ]; then
     set -- '55;73;123' '83;83;83' '59;105;108' '248;248;246' '90;83;135' \
       '248;248;246' '107;107;106' 66 86 160 45 120 119
+    alarm='180;35;24'
   else
     set -- '155;171;211' '165;165;165' '120;162;165' '26;26;26' '158;151;213' \
       '26;26;26' '133;133;133' 148 163 242 79 184 156
+    alarm='255;143;133'
   fi
   b="$e[1m" z="$e[0m"
   headb="$e[1;38;2;${1}m" link="$e[4;38;2;${1}m" quiet="$e[38;2;${2}m"
   chip="$e[1;38;2;$4;48;2;${3}m" timed="$e[1;38;2;${3}m"
+  alert="$e[38;2;${alarm}m" fault="$e[1;38;2;$4;48;2;${alarm}m"
   guide="$e[1;38;2;$6;48;2;${5}m" ready="$e[1;38;2;248;248;246;48;2;80;105;173m"
   bed="$e[38;2;${7}m"
   cell=0

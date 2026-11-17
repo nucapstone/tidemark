@@ -109,11 +109,23 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     spread from its station.
     """
 
+    ride: PositiveInt = 2600
+    """
+    How long the water in the open step's buoy on the Reproduce overview
+    takes to ride up or down once.
+    """
+
     rise: PositiveInt = 450
     """
     How long water takes to rise from a link's underline to the top of its
     words, or of a button, under the pointer or the focus, and to drain away
     once the reader leaves it.
+    """
+
+    roll: PositiveInt = 3200
+    """
+    How long the water in the open step's buoy on the Reproduce overview
+    takes to roll on by one wavelength.
     """
 
     settle: PositiveInt = 480
@@ -151,6 +163,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     How long the analysis graph's command line takes to type each letter of
     a step's name.
+    """
+
+    unveil: PositiveInt = 1000
+    """
+    How long a step's preview on the Reproduce overview takes to rise into
+    view behind a wave as the step opens.
     """
 
     zoom: PositiveInt = 680
@@ -1667,7 +1685,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return cls(
             breakpoints = [40, 48, 60, 80],
-            containers  = [380, 460, 480, 520, 600, 640, 660, 784, 832],
+            containers  = [352, 380, 460, 480, 520, 600, 640, 660, 784, 832, 1000],
             ems         = [
                 0.04, 0.05, 0.1, 0.2, 0.22, 0.24, 0.28, 0.3,
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,

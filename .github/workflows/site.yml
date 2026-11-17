@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build:
     name            : ${{ matrix.name }}
-    env             : { CACHES: bun, TOOLS: &tools "aqua:lycheeverse/lychee bun node" }
+    env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", TOOLS: &tools "aqua:lycheeverse/lychee bun gh node" }
     runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 

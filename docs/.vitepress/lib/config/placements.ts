@@ -36,6 +36,9 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('data', 'swot')]          : [{ after: 'Finding the Window', draw: 'window' }, { draw: 'held', region: 'tables-passes' }],
   [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
+  [sectionPage('reproduce', 'index')]    : [
+    { after: 'Starting from Zero', draw: 'walkthrough', wraps: true }
+  ],
   [SANDBOX_PAGE]                         : [{ after: 'The Cabinet', draw: 'sandbox' }],
 
   [sectionPage('data', 'index')]: [

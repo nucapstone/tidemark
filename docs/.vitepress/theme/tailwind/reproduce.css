@@ -1,0 +1,130 @@
+/* The motions and frames of the Reproduce overview's walkthrough. A release's figure flashes the
+   link's wash as a pick changes it, the water in an open step's buoy rolls on and rides up and down,
+   an open step's words surface and its preview rises from under a wave, and a step's body unfolds
+   from nothing to its own height and folds back. The chart the steps stand on is ruled twice, its
+   inner rule ticked along every edge, and a preview fades out at its foot. */
+@theme {
+  --animate-buoy-ride      : buoy-ride var(--tm-time-ride) var(--tm-sine) infinite alternate;
+  --animate-buoy-roll      : buoy-roll var(--tm-time-roll) linear infinite;
+  --animate-pick-changed   : pick-changed var(--tm-time-fill) var(--tm-glide);
+  --animate-preview-rises  : preview-rises var(--tm-time-unveil) var(--tm-glide) var(--tm-time-stagger)
+                             backwards;
+  --animate-prose-surfaces : prose-surfaces var(--tm-time-fill) var(--tm-glide) var(--tm-time-lag) backwards;
+
+  @keyframes buoy-ride {
+    from { translate: 0 var(--tm-space-1\.5); }
+    to   { translate: 0 calc(-1 * var(--tm-space-2\.4)); }
+  }
+
+  @keyframes buoy-roll {
+    to { translate: calc(-1 * var(--tm-space-24)) 0; }
+  }
+
+  @keyframes pick-changed {
+    from { background-color: color-mix(in srgb, var(--tm-link) var(--tm-share-30), transparent); }
+    to   { background-color: transparent; }
+  }
+
+  @keyframes preview-rises {
+    from { mask-position: 0 0; }
+  }
+
+  @keyframes prose-surfaces {
+    from {
+      opacity   : 0;
+      translate : 0 var(--tm-space-8);
+    }
+  }
+}
+
+/* The chart's frame: a rule inside its border, ticked along its top and bottom edges by the rule and
+   along its sides by the frame's foot, in dashes a tick apart. */
+@utility chart-ticks {
+  position: relative;
+
+  &::before, &::after {
+    position       : absolute;
+    inset          : var(--tm-space-4);
+    content        : '';
+    pointer-events : none;
+  }
+
+  &::before {
+    --dashes   : repeating-linear-gradient(to right, var(--tm-muted-shown) 0 var(--tm-space-24),
+                 transparent var(--tm-space-24) var(--tm-space-48));
+    border     : var(--tm-stroke-1) solid light-dark(var(--tm-grid), var(--tm-ground));
+    background : var(--dashes) 0 0 / 100% var(--tm-space-3) no-repeat,
+                 var(--dashes) 0 100% / 100% var(--tm-space-3) no-repeat;
+  }
+
+  &::after {
+    --dashes   : repeating-linear-gradient(to bottom, var(--tm-muted-shown) 0 var(--tm-space-24),
+                 transparent var(--tm-space-24) var(--tm-space-48));
+    background : var(--dashes) 0 0 / var(--tm-space-3) 100% no-repeat,
+                 var(--dashes) 100% 0 / var(--tm-space-3) 100% no-repeat;
+  }
+}
+
+/* A preview fading out over the last part of its height. */
+@utility fade-foot { mask-image: linear-gradient(to bottom, var(--tm-ink) 84%, transparent); }
+
+/* A step's body, folded to no height until its step opens, when it unfolds to its own height over
+   the time a turn takes, staying out of reach while folded. Visibility shows at once as the body
+   opens and hides only once it has folded, since a transition holds it visible throughout. */
+@utility fold-shell {
+  display            : grid;
+  grid-template-rows : 0fr;
+  visibility         : hidden;
+
+  @variant motion-safe {
+    transition-duration        : var(--tm-time-turn);
+    transition-property        : grid-template-rows, visibility;
+    transition-timing-function : var(--tm-glide);
+  }
+
+  &[data-open] {
+    grid-template-rows : 1fr;
+    visibility         : visible;
+  }
+}
+
+/* An open step's preview, set under a wave that sinks through it as it rises into view. */
+@utility under-wave {
+  mask-image    : url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 300' preserveAspectRatio='none'%3E%3Cpath d='M0 100q6.25-6 12.5 0t12.5 0 12.5 0 12.5 0 12.5 0 12.5 0 12.5 0 12.5 0V300H0Z'/%3E%3C/svg%3E");
+  mask-position : 0 60%;
+  mask-repeat   : no-repeat;
+  mask-size     : 100% 300%;
+}
+
+/* The water in an open step's buoy, rolling on along its wave and riding up and down, each holding
+   where it stands while the site's drawings are paused. */
+@utility buoy-rolls {
+  animation: var(--animate-buoy-roll);
+
+  @variant paused { animation-play-state: paused; }
+}
+
+@utility buoy-rides {
+  animation: var(--animate-buoy-ride);
+
+  @variant paused { animation-play-state: paused; }
+}
+
+/* A digit set over water, its stroke drawn beneath its fill so the stroke rings it in the page's
+   color. */
+@utility paint-stroke { paint-order: stroke; }
+
+/* The Data overview's clone as a replay seeds it, its instruments, their wires, and the card
+   beneath its tiles set aside, since nothing is fetched. */
+@utility seed-shelf {
+  & figure, & [data-shelf] { margin: 0; }
+
+  & figure > * > :not([data-shelf]), & [data-shelf] > :not([data-tiles]) { display: none; }
+}
+
+/* The setup script's terminal window, as wide as its frame and a little over half as tall, on the
+   grounds the script's palette is set for. */
+@utility terminal-window {
+  aspect-ratio : 1 / 0.56;
+  background   : light-dark(var(--tm-ground-lift), var(--tm-dark));
+}

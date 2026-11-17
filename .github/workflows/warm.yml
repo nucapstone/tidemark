@@ -58,7 +58,7 @@ jobs:
           - name  : 🎒 Package Kit
             tools : python uv
           - name  : 🎒 Site Kit
-            tools : aqua:lycheeverse/lychee bun node
+            tools : aqua:lycheeverse/lychee bun gh node
           - name  : 🎒 Workflow Kit
             tools : zizmor
 

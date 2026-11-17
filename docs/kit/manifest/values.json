@@ -9,7 +9,7 @@
     },
 
     "breakpoints" : [40, 48, 60, 80],
-    "containers"  : [380, 460, 480, 520, 600, 640, 660, 784, 832],
+    "containers"  : [352, 380, 460, 480, 520, 600, 640, 660, 784, 832, 1000],
 
     "contents": {
         "aim"    : "'\\203A'",
@@ -34,13 +34,16 @@
         "move"    : 180,
         "poster"  : 3200,
         "pulse"   : 1100,
+        "ride"    : 2600,
         "rise"    : 450,
+        "roll"    : 3200,
         "settle"  : 480,
         "shake"   : 320,
         "stagger" : 120,
         "travel"  : 900,
         "turn"    : 620,
         "type"    : 28,
+        "unveil"  : 1000,
         "zoom"    : 680
     },
 
@@ -794,13 +797,16 @@
         "time-move"    : "180ms",
         "time-poster"  : "3200ms",
         "time-pulse"   : "1100ms",
+        "time-ride"    : "2600ms",
         "time-rise"    : "450ms",
+        "time-roll"    : "3200ms",
         "time-settle"  : "480ms",
         "time-shake"   : "320ms",
         "time-stagger" : "120ms",
         "time-travel"  : "900ms",
         "time-turn"    : "620ms",
         "time-type"    : "28ms",
+        "time-unveil"  : "1000ms",
         "time-zoom"    : "680ms",
 
         "tint":

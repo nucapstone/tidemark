@@ -12,13 +12,16 @@
         "move"    : 180,
         "poster"  : 3200,
         "pulse"   : 1100,
+        "ride"    : 2600,
         "rise"    : 450,
+        "roll"    : 3200,
         "settle"  : 480,
         "shake"   : 320,
         "stagger" : 120,
         "travel"  : 900,
         "turn"    : 620,
         "type"    : 28,
+        "unveil"  : 1000,
         "zoom"    : 680
     },
 

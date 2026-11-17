@@ -2,12 +2,12 @@ import { flag } from '@tidemark/kit/drawing'
 import { tv }   from 'tailwind-variants/lite'
 import { type PropType, type SlotsType, type VNode, defineComponent } from 'vue'
 
-import { type Holding, KEPT }                       from '../../../lib/shared/data/holdings.ts'
-import { CHAINS, CLONE, type Chain, SIDED, sideOf } from '../../../lib/shared/data/clone.ts'
-import { INSIDE, SCENES }                           from '../../../lib/shared/data/drawings.ts'
-import { iconed }                                   from '../../shared/glyph.tsx'
-import { cards }                                    from './cards.tsx'
-import { Wiring }                                   from './wiring.ts'
+import { KEPT }           from '../../../lib/shared/data/holdings.ts'
+import { CHAINS, CLONE, type Chain, SIDED, type Stamped, sideOf } from '../../../lib/shared/data/clone.ts'
+import { INSIDE, SCENES } from '../../../lib/shared/data/drawings.ts'
+import { iconed }         from '../../shared/glyph.tsx'
+import { cards }          from './cards.tsx'
+import { Wiring }         from './wiring.ts'
 
 /**
  * The parts of the clone. Each side's instrument stands over the services it
@@ -202,45 +202,36 @@ function edge(wiring: Wiring): VNode | null {
 }
 
 /**
- * The tile a kind of data stands as in the clone: the drawing of what it holds
- * in a well, which a fresh clone empties out of a place a fetch fills, beside
- * its name and its stamp.
- *
- * Args:
- *   holding : The kind of data the tile stands for.
- *   empty   : Whether the clone holds none of it yet.
- */
-function tile(holding: Holding, empty: boolean): VNode[] {
-  const parts = PARTS({ empty })
-  return [
-    <span class={parts.well()} data-well=''>
-      <span aria-hidden='true' class={parts.drawn()} innerHTML={INSIDE[holding.key]} />
-      <span aria-hidden={!empty} class={parts.blank()}>{CLONE.blank}</span>
-    </span>,
-    <span class={parts.words()}>
-      <span class={parts.title()}>{holding.name}</span>
-      <span class={parts.stamp()}>{CLONE.stamped[`${holding.ships}`]}</span>
-    </span>
-  ]
-}
-
-/**
  * The tiles of every place the clone keeps its data in, each side's under its
  * instrument, the satellite's first standing past the gutter on a wide column.
+ * Each tile holds the drawing of what it holds in a well, which a fresh clone
+ * empties out of a place a fetch fills, beside its name and the stamp
+ * `stamped` gives it by whether its data ships.
  */
-const tiles = (wiring: Wiring): VNode => (
+const tiles = (wiring: Wiring, stamped: Stamped): VNode => (
   <div class={PARTS().tiles()} data-tiles=''>
-    {CHAINS.flatMap(chain => chain.holdings.map((holding, index) => (
-      <button
-        {...wiring.reach(holding.key)}
-        class={[PARTS().tile(), { '@min-600:col-start-4': chain.side === 'satellite' && index === 0 }]}
-        data-empty={flag(wiring.empty(holding.key))}
-        data-lit={flag(wiring.shown.value === holding.key)}
-        {...SIDED[holding.side]}
-      >
-        {tile(holding, wiring.empty(holding.key))}
-      </button>
-    )))}
+    {CHAINS.flatMap(chain => chain.holdings.map((holding, index) => {
+      const empty = wiring.empty(holding.key)
+      const parts = PARTS({ empty })
+      return (
+        <button
+          {...wiring.reach(holding.key)}
+          class={[parts.tile(), { '@min-600:col-start-4': chain.side === 'satellite' && index === 0 }]}
+          data-empty={flag(empty)}
+          data-lit={flag(wiring.shown.value === holding.key)}
+          {...SIDED[holding.side]}
+        >
+          <span class={parts.well()} data-well=''>
+            <span aria-hidden='true' class={parts.drawn()} innerHTML={INSIDE[holding.key]} />
+            <span aria-hidden={!empty} class={parts.blank()}>{CLONE.blank}</span>
+          </span>
+          <span class={parts.words()}>
+            <span class={parts.title()}>{holding.name}</span>
+            <span class={parts.stamp()}>{stamped[`${holding.ships}`]}</span>
+          </span>
+        </button>
+      )
+    }))}
   </div>
 )
 
@@ -271,13 +262,15 @@ function top(chain: Chain, wiring: Wiring): VNode {
  * from those services, and the card sunk into the clone beneath the place or
  * the service a reader reaches, under whatever the figure sets at the clone's
  * foot. `fetched` says which of the places a fetch fills the clone holds now,
- * and a place the clone comes to hold runs its wires full for a beat.
+ * and a place the clone comes to hold runs its wires full for a beat under
+ * the stamp `stamped` gives it.
  */
 export const Shelf = defineComponent({
   name  : 'Shelf',
   props : {
     blocks  : { required: true, type: Object as PropType<Readonly<Record<string, string>>> },
-    fetched : { required: true, type: Array as PropType<readonly string[]> }
+    fetched : { required: true, type: Array as PropType<readonly string[]> },
+    stamped : { default: () => CLONE.stamped, type: Object as PropType<Stamped> }
   },
   slots : Object as SlotsType<{ default: () => VNode[] }>,
 
@@ -289,7 +282,7 @@ export const Shelf = defineComponent({
           {drawing(wiring)}
           <div class={PARTS().tops()}>{CHAINS.map(chain => top(chain, wiring))}</div>
           <div class={PARTS().shelf()} data-shelf=''>
-            {tiles(wiring)}
+            {tiles(wiring, props.stamped)}
             <div class={PARTS().hollow()}>{edge(wiring)}{cards(wiring.shown.value, props.blocks)}</div>
             {slots.default()}
           </div>

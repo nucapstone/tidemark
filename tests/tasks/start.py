@@ -317,6 +317,37 @@ def test_a_failed_replay_on_a_terminal_skips_the_closing_sweep(started: Starting
 
 
 @mark.parametrize(
+    "posed, red, ink",
+    [
+        param({}, "255;143;133", "26;26;26", id="dark"),
+        param({"COLORFGBG": "0;15"}, "180;35;24", "248;248;246", id="light")
+    ]
+)
+def test_a_failed_replay_on_a_terminal_draws_its_step_in_red(
+    ink     : str,
+    posed   : dict[str, str],
+    red     : str,
+    started : Starting
+):
+    """
+    Asserts that on a color terminal a failed replay sets FAILED on a red
+    badge in the ink of the ground, and draws its segment of the strip and
+    the time it took in that red, in the palette of the terminal's ground.
+    """
+    ran = started(
+        "--replay",
+        "1.3.0",
+        REPLAYS  = "1",
+        TERM     = "xterm-256color",
+        terminal = True,
+        **posed
+    )
+
+    assert f"\x1b[1;38;2;{ink};48;2;{red}m FAILED" in ran.stdout
+    assert f"\x1b[38;2;{red}m▄▄" in ran.stdout
+
+
+@mark.parametrize(
     "gh_at",
     [
         param("/opt/gh bin/gh", id="spaced path"),
