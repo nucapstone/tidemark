@@ -1,4 +1,4 @@
-min_version = "2026.11.4"
+min_version = "2026.11.9"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
@@ -120,8 +120,8 @@ locked = true
 [tools]
 "aqua:lycheeverse/lychee" = "0.24.2"
 bun                       = "1.4.4"
-gh                        = "2.103.3"
-node                      = "26.13.0"
+gh                        = "2.104.0"
+node                      = "26.13.1"
 python                    = "3.15.2"
-uv                        = "0.13.7"
+uv                        = "0.13.8"
 zizmor                    = "1.32.0"

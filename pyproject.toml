@@ -59,7 +59,7 @@ license-files   = ["LICENSE.md", "src/tidemark/site/identity/fonts/*/OFL.txt", "
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.15"
-version         = "1.4.0"
+version         = "5.2.0"
 
 [project.scripts]
 tidemark = "tidemark.tooling.cli:app"
@@ -185,4 +185,4 @@ build-constraint-dependencies = [
 preview-features              = ["audit-command"]
 python-downloads              = "never"
 python-preference             = "only-system"
-required-version              = "==0.13.7"
+required-version              = "==0.13.8"
