@@ -144,6 +144,7 @@
   --stroke-width-mark-trace: var(--tm-stroke-2\.5);
   --text-fit-sample: var(--tm-fit-sample);
   --text-fit-terminal: var(--tm-fit-terminal);
+  --text-fit-windowed: var(--tm-fit-windowed);
   --tint-band: var(--tm-tint-band);
   --tint-card: var(--tm-tint-card);
   --tint-cloth: var(--tm-tint-cloth);

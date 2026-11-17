@@ -3,7 +3,7 @@ import { tv }                                                  from 'tailwind-va
 import { type DefaultTheme, useData }                          from 'vitepress'
 import { type Ref, type VNode, type WatchSource, defineComponent, nextTick, onMounted, ref, watch } from 'vue'
 
-import { usePlayed }             from '../../../lib/shared/reproduce/playback.ts'
+import { PLAYBACK, usePlayed }   from '../../../lib/shared/reproduce/playback.ts'
 import { Session }               from '../../../lib/shared/reproduce/session.ts'
 import type { Replayable }       from '../../../lib/shared/sandbox/schemas.ts'
 import { lights }                from '../../shared/lights.tsx'
@@ -15,12 +15,13 @@ import { strokes }               from '../../shared/strokes.tsx'
  * the install again, over its screen, which scrolls back through everything
  * printed in it and sideways along a row wider than the window, each row
  * standing whole so the setup script's strip keeps its shape, and the
- * terminal's steady block cursor ending the row it stands on. In a window 600
- * px wide or wider, the type sets at a fiftieth of the window's width, up to 14
- * px, so the 80 columns fit and no row scrolls sideways, whereas in a narrower
- * window it stands at 14 px and the rows scroll. On a page the desk stands
- * about twenty rows tall, and on First Soundings it fills the window it stands
- * in. The control that plays the install again stands quiet at the bar's right
+ * terminal's steady block cursor ending the row it stands on. On a page the
+ * screen holds 80 columns and the desk stands about twenty rows tall, and on
+ * First Soundings it holds 64 and fills the window it stands in. In a window
+ * wide enough to set its columns at 11 px, 600 px on a page and 460 px on
+ * First Soundings, the type shrinks with the window, up to 14 px, so the
+ * columns fit beside the widest scrollbar and no row scrolls sideways, whereas
+ * in a narrower window it stands at 14 px and the rows scroll. The control that plays the install again stands quiet at the bar's right
  * end, an arrow turning back on itself, and darkens under a pointer.
  */
 const PARTS = tv({
@@ -41,15 +42,22 @@ const PARTS = tv({
     ],
 
     screen: [
-      'min-h-0 flex-1 scrollbar-thin overflow-auto overscroll-contain px-10 pt-8 pb-10 font-numerals text-14/1.5 text-ink @min-600:text-fit-terminal/1.5',
+      'min-h-0 flex-1 scrollbar-thin overflow-auto overscroll-contain px-10 pt-8 pb-10 font-numerals text-14/1.5 text-ink',
       'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link'
     ]
   },
 
   variants: {
-    windowed: { false: { base: 'my-24 h-480' }, true: { base: 'm-12 h-auto flex-1' } }
+    windowed: {
+      false : { base: 'my-24 h-480', screen: '@min-600:text-fit-terminal/1.5' },
+      true  : { base: 'm-12 h-auto flex-1', screen: '@min-460:text-fit-windowed/1.5' }
+    }
   }
 })
+/**
+ * The columns the screen holds on a page and on First Soundings.
+ */
+const COLUMNS = { false: 80, true: 64 } as const
 /**
  * How long before the session starts the shell last logged in, in minutes,
  * and the terminal it was made on.
@@ -134,9 +142,11 @@ export const InstallTerminal = defineComponent({
     const element                     = ref<HTMLElement>()
     const visible                     = useElementVisibility(root)
     const going                       = (): boolean => props.shown && visible.value
+    const cols                        = COLUMNS[`${props.windowed}`]
     const { again, playing, screen }  = usePlayed(
-      still => new Session(isDark.value ? 'dark' : 'light', tag).tape(still),
-      going
+      still => new Session(isDark.value ? 'dark' : 'light', tag, cols).tape(still),
+      going,
+      { ...PLAYBACK, cols }
     )
     const playedAgain                 = (): void => {
       again()
@@ -153,7 +163,7 @@ export const InstallTerminal = defineComponent({
           <div class={parts.window()}>
             <div class={parts.bar()}>
               <span aria-hidden='true' class={parts.lights()}>{lights(parts.light())}</span>
-              <span class={parts.title()}>{`you — ${playing.value ? 'sh' : '-zsh'} — 80×24`}</span>
+              <span class={parts.title()}>{`you — ${playing.value ? 'sh' : '-zsh'} — ${cols}×24`}</span>
               {againOf(playedAgain)}
             </div>
             <div aria-label='Terminal, showing a fresh install' class={parts.screen()} ref={element} tabindex={0}>

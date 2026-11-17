@@ -60,8 +60,9 @@
     ],
 
     "fits": {
-        "sample"   : {"share": 4.6, "size": 27},
-        "terminal" : {"share": 2.0, "size": 14}
+        "sample"   : {"inset": 0, "share": 4.6, "size": 27},
+        "terminal" : {"inset": 38, "share": 2.0833333333333335, "size": 14},
+        "windowed" : {"inset": 38, "share": 2.604166666666667, "size": 14}
     },
 
     "glide": [0.32, 0.72, 0, 1],
@@ -288,7 +289,8 @@
         "em-5"           : "5em",
         "eureka"         : "#e8c840",
         "fit-sample"     : "min(var(--tm-text-27), 4.6cqi)",
-        "fit-terminal"   : "min(var(--tm-text-14), 2cqi)",
+        "fit-terminal"   : "min(var(--tm-text-14), calc((100cqi - 38px) * 0.0208333))",
+        "fit-windowed"   : "min(var(--tm-text-14), calc((100cqi - 38px) * 0.0260417))",
         "flood"          : "999px",
         "font-system"    : "system-ui, -apple-system, 'Segoe UI', sans-serif",
         "formula"        : "1.21em",

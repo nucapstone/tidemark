@@ -53,6 +53,11 @@ def theme() -> str:
         param("sine", "cubic-bezier(0.37, 0, 0.63, 1)", id="sine"),
         param("time-turn", "620ms", id="turn"),
         param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
+        param(
+            "fit-terminal",
+            "min(var(--tm-text-14), calc((100cqi - 38px) * 0.0208333))",
+            id = "fitted-size-inset"
+        ),
         param("formula", "1.21em", id="formula"),
         param("pennant-gap", "3px", id="pennant-length"),
         param("pennant-inset", "calc((13px - 1cap) / 2)", id="pennant-inset-by-cap"),

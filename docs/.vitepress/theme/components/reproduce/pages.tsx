@@ -131,7 +131,7 @@ export const Split = defineComponent({
   }
 })
 /**
- * A visual on the Sandbox's glass, drawn live from `widget` with `tall` of it
+ * A visual on the Sandbox's glass, drawn from `widget` with `tall` of it
  * shown, over each file `data` names that it reads, each ringed as the replay
  * matched it.
  */

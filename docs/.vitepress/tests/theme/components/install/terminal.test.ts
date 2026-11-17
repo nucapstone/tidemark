@@ -25,6 +25,10 @@ const TYPED = 'you@Mac ~ % curl -fsSL https://tidemark.fyi/start | sh -s -- --re
  * Longer than the session takes from the command to its verdict.
  */
 const PLAYED = 60_000
+/**
+ * The columns the terminal shows on a page and in First Soundings' window.
+ */
+const WINDOWS = [{ cols: 80, windowed: false }, { cols: 64, windowed: true }]
 
 /**
  * The terminal mounted, and what tells it whether it is on the screen, which
@@ -57,12 +61,14 @@ describe('the install’s terminal', () => {
     expect(rows(terminal).slice(-2)).toStrictEqual(['Replay of 1.3.0 passed', 'you@Mac ~ %'])
   })
 
-  test('names sh in the window’s title while the script runs, and the shell once it ends', async () => {
-    const { terminal } = await mounted()
+  test.for(WINDOWS)('titles its $cols columns and keeps each row in them', async ({ cols, windowed }) => {
+    const { terminal } = await mounted({ windowed })
     await after(100)
     const running = terminal.get('.truncate').text()
     await after(PLAYED)
-    expect([running, terminal.get('.truncate').text()]).toStrictEqual(['you — sh — 80×24', 'you — -zsh — 80×24'])
+    const held    = rows(terminal).slice(1).every(row => row.length <= cols)
+    expect([running, terminal.get('.truncate').text(), held])
+      .toStrictEqual([`you — sh — ${cols}×24`, `you — -zsh — ${cols}×24`, true])
   })
 
   test('stands each row whole, so the strip keeps its shape and the screen scrolls sideways', async () => {

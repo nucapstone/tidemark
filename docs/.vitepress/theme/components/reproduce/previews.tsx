@@ -14,7 +14,7 @@ export interface Preview {
 }
 
 /**
- * The release a preview draws for, and the widgets it draws live.
+ * The release a preview draws for, and the widgets it draws.
  */
 export interface Shown {
   tag     : string
@@ -22,7 +22,7 @@ export interface Shown {
 }
 
 /**
- * The widgets the previews draw live, each by the name a step gives it.
+ * The widgets the previews draw, each by the name a step gives it.
  */
 export type Widgets = Readonly<Record<'heights' | 'residuals' | 'shelf', Component>>
 /**
@@ -65,13 +65,11 @@ export const Onward: FunctionalComponent = () => (
   </svg>
 )
 /**
- * The widget its default slot holds, drawn live at the width `laid`, 640 where
- * not given, and shrunk to the frame's width, `tall` of its width shown, out
- * of reach of the pointer, the keyboard, and assistive technology, so the
- * preview is one picture inside the window linking to its page. The scale
- * follows the window's width rather than an observer on the frame, since an
- * observer on a frame holding a live widget raises WebKit's "ResizeObserver
- * loop completed" page error.
+ * The widget its default slot holds, drawn at the width `laid`, 640 where not
+ * given, and shrunk to the frame's width, `tall` of its width shown, out of
+ * reach of the pointer, the keyboard, and assistive technology, so the preview
+ * is one picture inside the window linking to its page. The scale follows the
+ * window's width, measured again on each resize.
  */
 export const Shrunk = defineComponent({
   name: 'ReproduceShrunk',

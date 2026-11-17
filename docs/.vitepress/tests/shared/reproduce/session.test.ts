@@ -69,6 +69,13 @@ describe('the session the setup script prints', () => {
     expect(texts(played(new Session('light', tag).tape()))).toContain(`              ${tag}`)
   })
 
+  it.each([80, 64])('sets its strip and every row inside a terminal %i columns wide', cols => {
+    const rows  = texts(Screen.of(new Session('light', '1.3.0', cols).tape(), cols))
+    const strip = rows.findLast(row => row.includes('▄'))!
+    expect([strip.length, rows.every(row => row.length <= cols)])
+      .toStrictEqual([(Math.floor((cols - 7) / 7) + 1) * 7, true])
+  })
+
   it('shows the cursor again once the script ends', () => {
     expect(played(new Session('light', '1.3.0').tape()).cursor).toBe(true)
   })

@@ -27,7 +27,7 @@ export interface Played {
 /**
  * The way a tape plays on the site.
  */
-const PLAYBACK: Playback = { cols: COLS, every: 40 }
+export const PLAYBACK: Playback = { cols: COLS, every: 40 }
 
 /**
  * Plays the tape `taped` writes once the component mounts and while `going`

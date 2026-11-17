@@ -50,6 +50,5 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'tide-gaps'       : findings.tideGaps,
   'tide-short'      : findings.tideShort,
   'traced'          : findings.traced,
-  'walkthrough'     : anchors.residualsOf,
   'window'          : search
 }

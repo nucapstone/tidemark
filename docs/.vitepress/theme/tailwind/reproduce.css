@@ -114,12 +114,9 @@
    color. */
 @utility paint-stroke { paint-order: stroke; }
 
-/* The Data overview's clone as a replay seeds it, its instruments, their wires, and the card
-   beneath its tiles set aside, since nothing is fetched. */
+/* The still of the Data overview's clone as a replay seeds it, set flush with its frame. */
 @utility seed-shelf {
   & figure, & [data-shelf] { margin: 0; }
-
-  & figure > * > :not([data-shelf]), & [data-shelf] > :not([data-tiles]) { display: none; }
 }
 
 /* The setup script's terminal window, as wide as its frame and a little over half as tall, on the

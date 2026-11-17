@@ -7,13 +7,6 @@ import type { Tape } from './tty.ts'
  */
 const INDENT = 14
 /**
- * The cells each of the strip's seven segments takes, one apart, and the
- * cells all seven take.
- */
-const span  = Math.floor((script.COLS - 7) / 7)
-const total = span * 7
-
-/**
  * The chip a ledger row opens on: `word` set bold in the ink and on the
  * ground `pen` names.
  */
@@ -25,7 +18,8 @@ const chip = (word: string, pen: string): string => `\u001B[${pen}m ${word.padEn
 const fg = (rgb: readonly number[]): string => `\u001B[38;2;${rgb.join(';')}m`
 
 /**
- * The session the setup script prints in a terminal 80 columns wide, run as
+ * The session the setup script prints in a terminal `cols` columns wide, 80
+ * unless given, run as
  * `curl -fsSL https://tidemark.fyi/start | sh -s -- --replay tag` on a Mac:
  * its heading ruled in the tide, the seven-segment strip redrawn in place as
  * each step runs, the running segment's crest shimmering and its command
@@ -34,6 +28,7 @@ const fg = (rgb: readonly number[]): string => `\u001B[38;2;${rgb.join(';')}m`
  * serves, and the verdict.
  */
 export class Session {
+  readonly cols   : number
   readonly ink    : script.Inks
   readonly pace   : script.Tempo
   readonly scheme : 'dark' | 'light'
@@ -41,11 +36,16 @@ export class Session {
   readonly tag    : string
   #at     = 0
   #region = 0
+  #span   : number
   #tape   : [number, string][] = []
   #tick   = 0
+  #total  : number
 
-  constructor(scheme: 'dark' | 'light', tag: string, pace: script.Tempo = script.TEMPO) {
+  constructor(scheme: 'dark' | 'light', tag: string, cols = script.COLS, pace: script.Tempo = script.TEMPO) {
     const { mise } = script.TOOLS
+    this.cols   = cols
+    this.#span  = Math.floor((cols - 7) / 7)
+    this.#total = this.#span * 7
     this.ink    = script.PALETTES[scheme]
     this.pace   = pace
     this.scheme = scheme
@@ -82,7 +82,7 @@ export class Session {
    */
   #closing(still: boolean): void {
     const { ink, pace } = this
-    if (!still) for (let sweep = -2; sweep <= total + 2; sweep += 2) this.#redraw(7, '', sweep, pace.sweep)
+    if (!still) for (let sweep = -2; sweep <= this.#total + 2; sweep += 2) this.#redraw(7, '', sweep, pace.sweep)
     this.#put(`${this.#strip(7, '', null)}\r\n\r\n`, pace.sweep)
     const ready = chip('READY', '1;38;2;248;248;246;48;2;80;105;173')
     const took  = `\u001B[${ink.ink}m11m 27s\u001B[0m`
@@ -135,9 +135,9 @@ export class Session {
   #opening(): void {
     const { ink, pace, tag } = this
     const words              = `set up this Mac, then replay ${tag}`
-    const rest               = script.COLS - 13 - words.length
+    const rest               = this.cols - 13 - words.length
     const rule               = Array.from({ length: rest }, (_, cell) =>
-      `${fg(this.#tide(Math.trunc(cell * total / rest)))}─`)
+      `${fg(this.#tide(Math.trunc(cell * this.#total / rest)))}─`)
     this.#put(`you@Mac ~ % curl -fsSL https://tidemark.fyi/start | sh -s -- --replay ${tag}\r\n`)
     this.#put(`\u001B[?25l\r\n \u001B[1;38;2;${ink.head}mtidemark\u001B[0m `
       + `\u001B[38;2;${ink.quiet}m─ ${words} ${rule.join('')}\u001B[0m\r\n\r\n`, pace.opens)
@@ -172,14 +172,14 @@ export class Session {
     let head             = lead
     let used             = width
     for (const word of words.split(' ')) {
-      if (line && used + line.length + 1 + word.length + (right ? right.length + 2 : 0) > script.COLS) {
+      if (line && used + line.length + 1 + word.length + (right ? right.length + 2 : 0) > this.cols) {
         rows.push(`${head}${line}`)
         head = ' '.repeat(INDENT)
         used = INDENT
         line = word
       } else line = line ? `${line} ${word}` : word
     }
-    const gap = Math.max(2, script.COLS - used - line.length - right.length)
+    const gap = Math.max(2, this.cols - used - line.length - right.length)
     rows.push(right ? `${head}${line}${' '.repeat(gap)}${tone}${right}\u001B[0m` : `${head}${line}`)
     return rows
   }
@@ -204,6 +204,7 @@ export class Session {
       for (const [ms, text] of script.LOGIN) this.#tape.push([this.#at = begun + ms, text])
       this.#put('\u001B[?25l\r\n', pace.each * 3)
     }
+    const span = this.#span
     const tone = fg(this.#tide(at * span + span / 2))
     const lead = ` ${chip(step.word, ink.chip)}  \u001B[1m${step.name}\u001B[0m  `
     const rows = this.#rowed(lead, INDENT + 2 + step.name.length, step.detail, step.took, tone)
@@ -217,6 +218,7 @@ export class Session {
    */
   #strip(running: number, doing: string, sweep: number | null): string {
     const { ink }  = this
+    const span     = this.#span
     const shimmer  = this.#tick * 2 % (span + 6) - 3
     let bars       = ''
     let labels     = ''
@@ -235,7 +237,7 @@ export class Session {
       if (segment === running) color = `\u001B[1;38;2;${ink.head}m`
       labels     += ` ${color}${`${mark} ${label}`.padEnd(span)}\u001B[0m`
     })
-    const shown = doing ? `\r\n \u001B[38;2;${ink.quiet}m$ ${doing.slice(0, script.COLS - 4)}\u001B[0m` : ''
+    const shown = doing ? `\r\n \u001B[38;2;${ink.quiet}m$ ${doing.slice(0, this.cols - 4)}\u001B[0m` : ''
     return `${bars}\r\n${labels}${shown}`
   }
 
@@ -245,7 +247,8 @@ export class Session {
    * by a step truncated toward zero, as the script's integer arithmetic sets it.
    */
   #tide(cell: number): number[] {
-    const at = Math.min(total - 1, Math.max(0, cell))
+    const total = this.#total
+    const at    = Math.min(total - 1, Math.max(0, cell))
     return this.ink.shoal.map((value, rgb) =>
       value + Math.trunc((this.ink.deep[rgb]! - value) * at / (total - 1)))
   }

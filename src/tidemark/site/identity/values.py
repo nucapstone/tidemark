@@ -281,7 +281,7 @@ class Fit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
 
     share: PositiveFloat
     """
-    The hundredths of the box's width the words shrink to.
+    The hundredths of the box's width, less `inset`, the words shrink to.
     """
 
     size: PositiveInt | PositiveFloat
@@ -289,13 +289,23 @@ class Fit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
     The declared type size in pixels the words stand at.
     """
 
+    inset: NonNegativeInt = 0
+    """
+    The pixels of the box's width the words leave beside them.
+    """
+
     @property
     def written(self) -> str:
         """
         Writes the size as a stylesheet reads it, the declared type size's
-        custom property capped at the share of the box's width.
+        custom property capped at the share of the box's width less `inset`.
         """
-        return f"min(var(--tm-text-{escaped(f'{self.size:g}')}), {self.share:g}cqi)"
+        shrunk = (
+            f"calc((100cqi - {self.inset}px) * {self.share / 100:g})"
+            if self.inset
+            else f"{self.share:g}cqi"
+        )
+        return f"min(var(--tm-text-{escaped(f'{self.size:g}')}), {shrunk})"
 
 
 class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -1080,15 +1090,17 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     fits: frozendict[str, Fit] = frozendict(
         sample   = Fit(share=4.6, size=27),
-        terminal = Fit(share=2, size=14)
+        terminal = Fit(inset=38, share=100 / 48, size=14),
+        windowed = Fit(inset=38, share=100 / 38.4, size=14)
     )
     """
     Each type size that shrinks with the box it sits in, under the words it
     sets, meaning the sample the identity page sets in each face, which
     shrinks below the card's width at which the widest face sets it on one
-    line, and the install terminal's screen, whose 80 columns, each 0.6 em
-    wide, fill 96% of its window at a fiftieth of the window's width, so a
-    window 600 px or wider holds them inside its padding.
+    line, and the install terminal's screen, 80 columns on a page and 64 in
+    First Soundings' window, each 0.6 em wide, so 48 and 38.4 em, beside the
+    screen's 20 px of padding, the widest scrollbar a platform draws, 17 px,
+    and a pixel to spare.
     """
 
     formula: PositiveFloat = 1.21
