@@ -85,6 +85,7 @@ run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d 
 timeout     = "5s"
 
 [env]
+AUDIT_IGNORE             = "GHSA-fc5q-39xc-vjpf" # A ReDoS in picomatch, reached only through the site's development tools, with no release that fixes it
 HOOKS_STATE_DIR          = "{{config_root}}/.cache/ledger"
 NODE_COMPILE_CACHE       = "{{config_root}}/.cache/node"
 PLAYWRIGHT_BROWSERS_PATH = "{{config_root}}/.cache/playwright"

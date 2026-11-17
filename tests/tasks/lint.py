@@ -126,6 +126,7 @@ def test_a_change_to_a_file_zizmor_reads_starts_the_ci_workflow(path: Path):
     "command, variable",
     [
         param("mise run gha:lint", "ZIZMOR_GITHUB_TOKEN", id="zizmor"),
+        param("mise run lock:check", "GH_TOKEN", id="gh"),
         param("mise run lock:check", "MISE_GITHUB_TOKEN", id="mise")
     ]
 )
@@ -134,9 +135,9 @@ def test_the_row_step_hands_each_tool_the_workflow_token(command: str, variable:
     Pins that a row of the `🌊 CI` matrix runs `command`, and that the step
     running each row's command hands the workflow token to the tool reading
     `variable`. A token zizmor never receives turns its online audits off
-    with nothing failing, and `jdx/mise-action` keeps its own token inside
-    its own step, so `mise lock` would otherwise read GitHub's API with
-    none.
+    with nothing failing, `jdx/mise-action` keeps its own token inside its
+    own step, so `mise lock` would otherwise read GitHub's API with none,
+    and `lock:check` reads each advisory `AUDIT_IGNORE` lists through `gh`.
     """
     check = Tree().jobs[Path(".github/workflows/ci.yml")]["check"]
     step  = next(

@@ -4,13 +4,14 @@ each task script declaring its own dependencies, and `docs/bun.lock`
 to the published advisories as well as to their manifests, and holds
 `.mise/mise.lock` to what a fresh `mise lock` writes against a snapshot it
 restores, so a finding from any of them fails the task and no run leaves the
-lockfile changed.
+lockfile changed. `bun audit` passes over an advisory `AUDIT_IGNORE` lists
+only while no release patches it.
 
 Each case runs the task over the scratch copy the `audited` fixture makes,
-behind stand-ins for `mise`, `uv`, and `bun`, which write each call they
-receive to a file, beside the variables `lock:check` sets on a `mise` call,
-and answer as the case sets, so no case reaches the network or touches the
-checkout's own lockfile.
+behind stand-ins for `bun`, `gh`, `mise`, and `uv`, which write each call
+they receive to a file, beside the variables `lock:check` sets on a `mise`
+call, and answer as the case sets, so no case reaches the network or touches
+the checkout's own lockfile.
 """
 
 from collections.abc import Callable
@@ -20,52 +21,56 @@ from common.tasks    import Placer
 from fnmatch         import fnmatchcase
 from pytest          import MonkeyPatch, fixture, mark, param
 from re              import MULTILINE, search
-from subprocess      import check_output
+from subprocess      import CompletedProcess, check_output
 
 type Calls = Callable[[], list[str]]
-INSTALL    = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
-LOCK       = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock"
+# `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
+ADVISORY = "GHSA-fc5q-39xc-vjpf"
+INSTALL  = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
+LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock"
 
 
-def checked(copy: Copy) -> int:
+def checked(copy: Copy) -> CompletedProcess:
     """
     Runs the scratch copy's `lock:check` task from the copy's root.
-
-    Returns:
-        The status the task exits with.
     """
-    return Command.read(copy.root / ".mise/tasks/lock/check").ran(copy.root).returncode
+    return Command.read(copy.root / ".mise/tasks/lock/check").ran(copy.root)
 
 
 @fixture
 def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     """
-    Puts a stand-in for each of `mise`, `uv`, and `bun` ahead of the real
-    ones on the path, and returns a reader of the calls they write, one
-    line each.
+    Puts a stand-in for each of `bun`, `gh`, `mise`, and `uv` ahead of the
+    real ones on the path, clears `AUDIT_IGNORE`, and returns a reader of
+    the calls they write, one line each.
 
-    Each stand-in writes its name and arguments as one line, after whichever
-    of `MISE_LOCKED_SCOPES`, `MISE_LOG_LEVEL`, and `MISE_QUIET` the call
-    carries. On `mise lock` it runs the shell command `LOCKING` holds, from
-    the copy's root, and it exits 1 where its call matches the shell pattern
-    `FAILING` holds.
+    Each stand-in writes its name and arguments as one line, each run of
+    whitespace squeezed to a space, after whichever of `MISE_LOCKED_SCOPES`,
+    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. On `mise lock` it
+    runs the shell command `LOCKING` holds, from the copy's root, as `gh` it
+    prints `PATCHED`, which stands for the packages and releases its `--jq`
+    filter reads from an advisory, and it exits 1 where its call matches the
+    shell pattern `FAILING` holds.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
         'call="'
         + "".join(f"${{{variable}:+{variable}=${variable} }}" for variable in carried)
         + '${0##*/} $*"\n'
+        "call=$(printf %s \"$call\" | tr -s '[:space:]' ' ')\n"
         'echo "$call" >> "$CALLS"\n'
         f'[ "$call" = "{LOCK}" ] && eval "$LOCKING"\n'
+        '[ "${0##*/}" = gh ] && printf "%s" "$PATCHED"\n'
         '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
         "exit 0\n",
         "bun",
+        "gh",
         "mise",
         "uv"
     )
     received = folder / "calls"
 
-    for variable in carried:
+    for variable in ("AUDIT_IGNORE", *carried):
         monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("CALLS", str(received))
 
@@ -87,7 +92,11 @@ def test_a_missing_lockfile_fails_the_task_and_stays_missing(
     stale.parent.mkdir(parents=True)
     locked.rename(stale)
 
-    assert (checked(audited), locked.exists(), LOCK in calls()) == (1, False, False)
+    assert (
+        checked(audited).returncode,
+        locked.exists(),
+        LOCK in calls()
+    ) == (1, False, False)
 
 
 @mark.parametrize(
@@ -115,7 +124,7 @@ def test_a_failing_check_fails_the_task(
     """
     monkeypatch.setenv("FAILING", failing)
 
-    assert checked(audited) == 1
+    assert checked(audited).returncode == 1
     assert fnmatchcase(calls()[-1], failing)
 
 
@@ -162,8 +171,93 @@ def test_the_task_leaves_the_lockfile_as_it_found_it(
     before = locked.read_bytes(), getattr(locked.stat(), held)
     monkeypatch.setenv("LOCKING", locking)
 
-    assert checked(audited) == status
+    assert checked(audited).returncode == status
     assert (locked.read_bytes(), getattr(locked.stat(), held)) == before
+
+
+def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task fails before `bun audit` where an advisory
+    `AUDIT_IGNORE` lists names a patched release, naming the entry to delete
+    and the release to lift the package to.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", ADVISORY)
+    monkeypatch.setenv("PATCHED", "picomatch to 4.0.8")
+    ran = checked(audited)
+
+    assert ran.returncode == 1
+    assert f"Delete {ADVISORY} from AUDIT_IGNORE" in ran.stderr
+    assert "lift picomatch to 4.0.8, the release that patches it" in ran.stderr
+    assert not any(call.startswith("bun audit") for call in calls())
+
+
+def test_an_empty_ignore_list_runs_the_plain_audit(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task runs `bun audit` with no `--ignore` and reads no
+    advisory where `AUDIT_IGNORE` holds no id, as it does where the variable
+    is unset, the case the order of the task's calls pins.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", "")
+
+    assert checked(audited).returncode == 0
+    made = calls()
+    assert "bun audit --cwd docs" in made
+    assert not any(call.startswith("gh ") for call in made)
+
+
+@mark.parametrize(
+    "ignored",
+    [
+        param([ADVISORY], id="one"),
+        param([ADVISORY, "GHSA-952p-6rrq-rcjv"], id="two")
+    ]
+)
+def test_an_unpatched_advisory_is_ignored(
+    audited     : Copy,
+    calls       : Calls,
+    ignored     : list[str],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task reads each advisory `AUDIT_IGNORE` lists from
+    GitHub's API and, where none lists a patched release, passes each to
+    `bun audit` as an `--ignore`, leaving the audit's scope as it stands.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", " ".join(ignored))
+
+    assert checked(audited).returncode == 0
+    made = calls()
+    assert [call.split()[-1] for call in made if call.startswith("gh ")] == [
+        f"/advisories/{advisory}" for advisory in ignored
+    ]
+    assert " ".join(
+        ["bun audit --cwd docs", *(f"--ignore={advisory}" for advisory in ignored)]
+    ) in made
+
+
+def test_an_unread_advisory_fails_the_task(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task fails before `bun audit` where GitHub's API refuses
+    or cannot be reached for an advisory `AUDIT_IGNORE` lists, rather than
+    ignoring an advisory it could not read.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", ADVISORY)
+    monkeypatch.setenv("FAILING", "gh *")
+
+    assert checked(audited).returncode == 1
+    assert not any(call.startswith("bun audit") for call in calls())
 
 
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
@@ -193,7 +287,7 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
         )
     ]
 
-    assert checked(audited) == 0
+    assert checked(audited).returncode == 0
     made = calls()
     assert (made[0], made[-1]) == ("uv audit --locked", INSTALL)
     assert sorted(made) == sorted(
