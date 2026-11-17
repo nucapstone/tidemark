@@ -780,3 +780,22 @@ def test_a_test_recording_an_error_beside_another_outcome_counts_once_as_failed(
             skipped = 0
         )
     ]
+
+
+@mark.usefixtures("measured")
+def test_tests_sharing_a_name_in_two_classes_count_as_two(total: ModuleType):
+    """
+    Asserts two tests of one name, each in its own class of one module,
+    count as two tests.
+    """
+    Path("summaries/results.xml").write_text(
+        reported([]).replace(
+            "</testsuite>",
+            '<testcase classname="c.TestA" name="n" file="tests/hooks/route.py" '
+            'line="1" time="0.250"></testcase>'
+            '<testcase classname="c.TestB" name="n" file="tests/hooks/route.py" '
+            'line="1" time="0.250"></testcase></testsuite>'
+        )
+    )
+
+    assert total.Results.read().folders[0].passed == 2

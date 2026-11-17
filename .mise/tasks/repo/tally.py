@@ -178,9 +178,9 @@ class Folder(BaseModel, extra="forbid", frozen=True):
         """
         Counts each outcome among `cases`, the elements of one folder's
         tests, beside the seconds they ran, rounded to the milliseconds the
-        report records. Elements sharing a class and a name are one test,
-        which pytest writes twice, each failed, where its call fails and its
-        teardown errors, so each test counts once.
+        report records. Elements sharing a `classname` and a `name` are one
+        test, which pytest writes twice, each failed, where its call fails
+        and its teardown errors, so each test counts once.
         """
         counted = Counter(
             {(case.classname, case.name): case.outcome for case in cases}.values()
