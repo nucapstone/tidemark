@@ -71,9 +71,10 @@ const PARTS = tv({
  */
 const TITLE = /&quot;(.+?)&quot;/u
 /**
- * The journal or archive a citation names, as the site renders it in italics.
+ * The journal or archive a citation names, as the site renders it in italics,
+ * and the period that closes it.
  */
-const WORK = /<em>(.+?)<\/em>/gu
+const WORK = /<em>(.+?)<\/em>(\.?)/gu
 /**
  * How far the arrow keys up and down move the focus along the badges, a row.
  */
@@ -179,7 +180,8 @@ const layer = (
  * it appears in set quiet in roman.
  */
 const line = ({ citation, key }: Credit): VNode => {
-  const words = citation.replace(TITLE, '<cite>$1</cite>').replace(WORK, `<span class="${PARTS().work()}">$1</span>`)
+  const words = citation.replace(TITLE, '<cite>$1</cite>')
+    .replace(WORK, `<span class="${PARTS().work()}">$1$2</span>`)
   return <p class={PARTS().cited()} innerHTML={words} key={key} />
 }
 
