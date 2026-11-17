@@ -44,14 +44,15 @@ app = App(name="repo:tally", version_flags=())
 
 class Case(BaseModel, extra="ignore", frozen=True):
     """
-    One test in the JUnit XML report `py:cover` writes, read from the
-    attributes of its `testcase` element and the outcome its children
-    record.
+    One `testcase` element of the JUnit XML report `py:cover` writes, read
+    from its attributes and the outcome its children record.
     """
 
-    file    : Annotated[str, Field(pattern=r"^tests(/[a-z_]+)+\.py$")]
-    outcome : Literal["failed", "passed", "skipped"]
-    time    : Annotated[float, Field(allow_inf_nan=False, ge=0)]
+    classname : str
+    file      : Annotated[str, Field(pattern=r"^tests(/[a-z_][a-z0-9_]*)+\.py$")]
+    name      : str
+    outcome   : Literal["failed", "passed", "skipped"]
+    time      : Annotated[float, Field(allow_inf_nan=False, ge=0)]
 
     @property
     def folder(self) -> str:
@@ -175,11 +176,15 @@ class Folder(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def tallied(cls, cases: Sequence[Case]) -> Self:
         """
-        Counts each outcome among `cases`, the tests of one folder, beside
-        the seconds they ran, rounded to the milliseconds the report
-        records.
+        Counts each outcome among `cases`, the elements of one folder's
+        tests, beside the seconds they ran, rounded to the milliseconds the
+        report records. Elements sharing a class and a name are one test,
+        which pytest writes twice, each failed, where its call fails and its
+        teardown errors, so each test counts once.
         """
-        counted = Counter(case.outcome for case in cases)
+        counted = Counter(
+            {(case.classname, case.name): case.outcome for case in cases}.values()
+        )
         return cls(
             failed  = counted["failed"],
             folder  = cases[0].folder,

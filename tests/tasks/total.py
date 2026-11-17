@@ -113,9 +113,9 @@ def reported(cases: Iterable[tuple[str, str, str | None]]) -> str:
     element recording how it ended, or `None` for a pass.
     """
     testcases = "".join(
-        f'<testcase classname="c" name="n" file="{file}" line="1" time="{time}">'
+        f'<testcase classname="c" name="n{index}" file="{file}" line="1" time="{time}">'
         f'{f"<{child} />" if child else ""}</testcase>'
-        for file, time, child in cases
+        for index, (file, time, child) in enumerate(cases)
     )
     return (
         '<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests">'
@@ -598,7 +598,9 @@ def test_a_reused_report_s_results_are_read_in_place_of_the_suite_s_own(
         param(("tests/tooling/cli/app.txt", "0.100", None), id="file-no-module"),
         param(("tests/tooling/cli/app.py", "-0.100", None), id="time-below-zero"),
         param(("tests/tooling/cli/app.py", "nan", None), id="time-not-a-number"),
-        param(("tests/tooling/cli/app.py", "soon", None), id="time-as-text")
+        param(("tests/tooling/cli/app.py", "soon", None), id="time-as-text"),
+        param(("tests/tooling/cli/app.py", "inf", None), id="time-infinite"),
+        param(("tests/9geodesy/egm.py", "0.100", None), id="folder-opening-on-a-digit")
     ]
 )
 @mark.usefixtures("measured")
@@ -634,6 +636,68 @@ def test_publishing_writes_the_results_beside_the_total(
     assert loads((measured / "suite.json").read_text(encoding="utf-8")) == TALLIED
 
 
+@mark.usefixtures("commit")
+def test_publishing_from_a_reused_report_writes_its_results(
+    answering : Answering,
+    measured  : Path,
+    total     : ModuleType
+):
+    """
+    Asserts that the task, told to publish beside a reused report, writes
+    the results that report holds in place of the suite's own last run.
+    """
+    answering(total.History, Answered(status_code=404))
+    (measured / "reused/python-coverage").mkdir(parents=True)
+    (measured / "reused/python-coverage/results.xml").write_text(
+        reported([("tests/hooks/route.py", "0.500", None)])
+    )
+
+    total.main(publish_to=measured, reused=measured / "reused")
+
+    assert loads((measured / "suite.json").read_text(encoding="utf-8"))["folders"] == [
+        {
+            "failed"  : 0,
+            "folder"  : "tests/hooks",
+            "passed"  : 1,
+            "seconds" : 0.5,
+            "skipped" : 0
+        }
+    ]
+
+
+@mark.usefixtures("measured")
+def test_a_folder_s_seconds_round_to_the_milliseconds_the_report_records(
+    total: ModuleType
+):
+    """
+    Asserts the seconds of a folder's tests sum to the milliseconds the
+    report records, free of the binary remainder a sum of decimals leaves.
+    """
+    Path("summaries/results.xml").write_text(
+        reported(
+            cases = [
+                ("tests/hooks/route.py", "0.100", None),
+                ("tests/hooks/route.py", "0.200", None)
+            ]
+        )
+    )
+
+    assert total.Results.read().folders[0].seconds == 0.3
+
+
+@mark.usefixtures("measured")
+def test_a_module_path_holding_digits_names_its_folder(total: ModuleType):
+    """
+    Asserts a test in a module or folder whose name holds digits after its
+    first letter counts in the folder its path names.
+    """
+    Path("summaries/results.xml").write_text(
+        reported([("tests/geodesy2/egm2008.py", "0.500", None)])
+    )
+
+    assert total.Results.read().folders[0].folder == "tests/geodesy2"
+
+
 def test_py_cover_writes_the_results_where_the_task_reads_them(total: ModuleType):
     """
     Asserts the JUnit XML report `py:cover` writes lands at the path
@@ -644,6 +708,7 @@ def test_py_cover_writes_the_results_where_the_task_reads_them(total: ModuleType
     )
 
     assert Path(words[words.index("--junit-xml") + 1]) == total.Results.written()
+    assert words[words.index("-o") + 1] == "junit_family=xunit1"
 
 
 @mark.usefixtures("measured")
@@ -676,27 +741,34 @@ def test_a_report_holding_no_test_publishes_no_folder(total: ModuleType):
 
 
 @mark.parametrize(
-    "children",
+    "testcases",
     [
-        param("<failure /><error />", id="failed-then-torn-down-in-error"),
-        param("<skipped /><error />", id="skipped-then-torn-down-in-error")
+        param(
+            '<testcase classname="c" name="n" file="tests/hooks/route.py" line="1" '
+            'time="0.375"><failure /></testcase>'
+            '<testcase classname="c" name="n" file="tests/hooks/route.py" line="1" '
+            'time="0.125"><error /></testcase>',
+            id = "failed-then-torn-down-in-error"
+        ),
+        param(
+            '<testcase classname="c" name="n" file="tests/hooks/route.py" line="1" '
+            'time="0.500"><skipped /><error /></testcase>',
+            id = "skipped-then-torn-down-in-error"
+        )
     ]
 )
 @mark.usefixtures("measured")
 def test_a_test_recording_an_error_beside_another_outcome_counts_once_as_failed(
-    children : str,
-    total    : ModuleType
+    testcases : str,
+    total     : ModuleType
 ):
     """
-    Asserts a test whose element records an error in teardown beside a
-    failure or a skip counts once, as failed.
+    Asserts a test whose teardown errors after its call failed, which pytest
+    writes as two elements, or after it skipped, which pytest writes as one,
+    counts once, as failed, over the seconds every phase ran.
     """
     Path("summaries/results.xml").write_text(
-        reported([]).replace(
-            "</testsuite>",
-            '<testcase classname="c" name="n" file="tests/hooks/route.py" line="1" '
-            f'time="0.500">{children}</testcase></testsuite>'
-        )
+        reported([]).replace("</testsuite>", f"{testcases}</testsuite>")
     )
 
     assert total.Results.read().folders == [
