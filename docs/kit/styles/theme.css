@@ -360,7 +360,6 @@
   --outline-offset-121: var(--tm-space-121);
   --outline-offset-128: var(--tm-space-128);
   --outline-offset-132: var(--tm-space-132);
-  --outline-offset-136: var(--tm-space-136);
   --outline-offset-140: var(--tm-space-140);
   --outline-offset-144: var(--tm-space-144);
   --outline-offset-150: var(--tm-space-150);
@@ -619,7 +618,6 @@
   --spacing-121: var(--tm-space-121);
   --spacing-128: var(--tm-space-128);
   --spacing-132: var(--tm-space-132);
-  --spacing-136: var(--tm-space-136);
   --spacing-140: var(--tm-space-140);
   --spacing-144: var(--tm-space-144);
   --spacing-150: var(--tm-space-150);
@@ -908,7 +906,6 @@
   --text-underline-offset-121: var(--tm-space-121);
   --text-underline-offset-128: var(--tm-space-128);
   --text-underline-offset-132: var(--tm-space-132);
-  --text-underline-offset-136: var(--tm-space-136);
   --text-underline-offset-140: var(--tm-space-140);
   --text-underline-offset-144: var(--tm-space-144);
   --text-underline-offset-150: var(--tm-space-150);
@@ -1006,7 +1003,6 @@
   --container-660: 660px;
   --container-784: 784px;
   --container-832: 832px;
-  --container-960: 960px;
   --grid-template-columns-banded: auto 1fr;
   --grid-template-rows-banded: auto 1fr;
   --grid-template-columns-bar: var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64);

@@ -55,17 +55,17 @@ export interface Cloned {
 /**
  * One source of the data as the Credits of the Data overview set it out,
  * meaning its key in `docs/references.bib`, the kind of data it gives, its
- * short name and the year of its citation, and its citation and acknowledgment
- * rendered as the site renders a page, the acknowledgment naming who produced
- * the data where the terms ask for none.
+ * short name and the year of its citation, the words of its citation ahead
+ * of the link closing it, rendered as the site renders a page, and the
+ * address that link opens.
  */
 export interface Credit {
-  acknowledgment : string
-  citation       : string
-  key            : string
-  kind           : Kind
-  short          : string
-  year           : string
+  citation : string
+  key      : string
+  kind     : Kind
+  link     : string
+  short    : string
+  year     : string
 }
 
 /**
@@ -139,12 +139,11 @@ interface Regioned {
  * `terms` with its version where it carries one, the `term` requiring the
  * credit, and what Tidemark `changed`, rendered as the site renders a page.
  */
-export interface Sealed extends Pick<Credit, 'key' | 'short' | 'year'> {
+export interface Sealed extends Pick<Credit, 'key' | 'link' | 'short' | 'year'> {
   changed   : string
   creators  : string
   doi       : string | null
   license   : string
-  link      : string
   over      : string
   publisher : string
   term      : string
