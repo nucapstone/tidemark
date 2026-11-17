@@ -1592,7 +1592,7 @@ wheels = [
 
 [[package]]
 name = "tidemark"
-version = "5.2.0"
+version = "1.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "apache-hamilton" },
