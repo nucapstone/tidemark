@@ -10,9 +10,11 @@ import { computed, reactive, shallowRef } from 'vue'
  * How the card a mark opens stands, in pixels: its `edge` inside the window's
  * corner, its `inset` around the filter's key, its `least` width, which holds
  * its widest row ("SWOT − Gauge −26.2 cm ±0.1 cm", 326 px with its left
- * padding) beside its right padding and edge.
+ * padding) beside its right padding and edge, and the `rise` the figure pill
+ * keeps above the key, as the filter's `over` slot sets it, which its foot
+ * clears beside the pill's own height.
  */
-const DOCKING = { edge: 16, inset: 8, least: 340 } as const
+const DOCKING = { edge: 16, inset: 8, least: 340, rise: 8 } as const
 /**
  * The filter's key, which the card a mark of a figure opens rises out of.
  */
@@ -34,13 +36,13 @@ export const PILL = shallowRef<MaybeElement>()
  * each of its sides, which its swell opens out from.
  */
 export const useDock = createSharedComposable(() => {
-  const { edge, inset, least } = DOCKING
+  const { edge, inset, least, rise } = DOCKING
   const outline = (): HTMLElement | null | undefined =>
     FILTER_KEY.value && document.querySelector<HTMLElement>('.VPDoc .aside')
   const key       = reactive(useElementBounding(FILTER_KEY))
   const margin    = reactive(useElementBounding(outline))
   const pill      = reactive(useElementBounding(PILL))
-  const lift      = computed(() => pill.height > 0 ? key.top - pill.top : 0)
+  const lift      = computed(() => pill.height > 0 ? pill.height + rise : 0)
   const { width } = useWindowSize({ includeScrollbar: false })
   const across    = computed(() => Math.max(margin.width, key.width + 2 * inset, least))
   const corner    = computed(() => width.value - edge - across.value / 2)

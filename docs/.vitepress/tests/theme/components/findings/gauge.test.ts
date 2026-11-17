@@ -219,6 +219,14 @@ describe('one gauge’s card, its parts', () => {
     expect(parts.map(part => part.style.getPropertyValue('--tm-swell-step')))
       .toStrictEqual(['3', '2', '1', '0'])
   })
+
+  test('stands where the page’s dock seats it, as wide as its least width, its foot left open for '
+     + 'the key', async () => {
+    const widget = mount(GaugeGrouped)
+    await pointAt(widget, OPENED.passes[0]!, 0)
+    const card = document.querySelector<HTMLElement>('[role=tooltip]')!
+    expect([card.style.width, card.style.paddingBottom]).toStrictEqual(['340px', '16px'])
+  })
 })
 
 describe('one gauge’s card, as the pointer moves', () => {

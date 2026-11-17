@@ -61,8 +61,8 @@ export const PageFilter = defineComponent({
           {slots.default?.()}
           <Filter corner detail={detailOf(family.station.value, trace)}
             label={`Filter: change the gauge or pass, now ${paired.value ? found.passNamed(trace) : name}`}
-            lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} ref={FILTER_KEY} room={room.value}
-            style={family.dock.key.value} title={name} width={card.inner.value}>
+            lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} ref={FILTER_KEY}
+            room={room.value} style={family.dock.key.value} title={name} width={card.inner.value}>
             {{
               default: () => (
                 <div class='grid gap-12'>

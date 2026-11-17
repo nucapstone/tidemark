@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
+import { unrefElement }         from '@vueuse/core'
 import { describe, expect, vi } from 'vitest'
 import { defineComponent }      from 'vue'
 
 import { FILTER_KEY, PILL } from '../../../../theme/components/findings/dock.ts'
 import { useFamily }        from '../../../../theme/components/findings/page.ts'
+import { mounted }          from '../../../common/findings/page.ts'
 import { browser, test }    from '../../../common/harness/mounting.ts'
 
 /**
@@ -75,9 +77,14 @@ describe('where the filter’s key and the card a mark opens stand', () => {
     expect(await docked(390, null)).toMatchObject({ card: { left: '34px', width: '340px' } })
   })
 
-  test.for([[8, '123px'], [20, '135px']] as const)('lifts the card’s foot clear of a figure pill standing '
-     + '%i px over the key, from the pill’s top to the key’s', async ([rise, padding]) => {
-    expect(await docked(1024, null, { height: 27, width: 180, y: -27 - rise }))
-      .toMatchObject({ card: { paddingBottom: padding } })
+  test('lifts the card’s foot clear of the figure pill over the key, by the pill’s height and its '
+     + 'rise', async () => {
+    expect(await docked(1024, null, { height: 27, width: 180 }))
+      .toMatchObject({ card: { paddingBottom: '123px' } })
+  })
+
+  test('seats the page filter’s head as the key it measures, standing where it sets the key', async () => {
+    const head = (await mounted()).get<HTMLElement>('[data-filter=head]').element
+    expect([unrefElement(FILTER_KEY) === head, head.style.bottom]).toStrictEqual([true, 'var(--tm-space-24)'])
   })
 })

@@ -177,6 +177,7 @@ export class Facts extends Card<found.Trace> {
   constructor(dock: Dock = useDock()) {
     super(PAUSES.swell)
     this.#dock = dock
+    this.marking()
   }
 
   /**

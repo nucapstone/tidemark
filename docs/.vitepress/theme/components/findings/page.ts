@@ -9,7 +9,7 @@ import { useColumn }     from '../../shared/drawn.tsx'
 import { PASS, STATION } from '../../shared/picks.ts'
 import { useDock }       from './dock.ts'
 
-export { FILTER_KEY, PILL } from './dock.ts'
+export { FILTER_KEY } from './dock.ts'
 
 /**
  * Moves the pass, where the gauge `station` holds a pass but not this one,
