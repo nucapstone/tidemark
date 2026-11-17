@@ -2,10 +2,12 @@
 Pins the pooled total the README badge reads, adding both suites' counts as
 coverage.py adds its own, read from a report a run of the same tree attached
 wherever one was reused and refused where that report holds a count coverage
-never writes, and the history of recent totals the `🌊 Pages` workflow run
-extends from what the deployed site already holds.
+never writes, the history of recent totals the `🌊 Pages` workflow run
+extends from what the deployed site already holds, and the results of the
+Python suite reduced to one entry per module folder.
 """
 
+from collections.abc  import Iterable
 from common.services  import Answered, Answering
 from common.tasks     import ManifestWriter, TaskLoader
 from coverage.results import Numbers
@@ -14,6 +16,7 @@ from pathlib          import Path
 from pydantic         import ValidationError
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from requests         import HTTPError
+from shlex            import split
 from types            import ModuleType
 
 COMMIT = "f" * 40
@@ -31,6 +34,33 @@ TODAY  = {
     }
 }
 HELD = [{"commit": f"{n:040x}", "total": 99.5} for n in range(20)]
+RUN  = [
+    ("tests/tooling/cli/app.py", "0.250", None),
+    ("tests/analysis/geodesy/datums.py", "1.500", None),
+    ("tests/tooling/cli/run.py", "0.500", "failure"),
+    ("tests/analysis/geodesy/datums.py", "0.125", "skipped"),
+    ("tests/tooling/cli/app.py", "0.000", "error"),
+    ("tests/analysis/geodesy/sphere.py", "2.000", None)
+]
+TALLIED = {
+    "passed"  : 3,
+    "folders" : [
+        {
+            "failed"  : 0,
+            "folder"  : "tests/analysis/geodesy",
+            "passed"  : 2,
+            "seconds" : 3.625,
+            "skipped" : 1
+        },
+        {
+            "failed"  : 2,
+            "folder"  : "tests/tooling/cli",
+            "passed"  : 1,
+            "seconds" : 0.75,
+            "skipped" : 0
+        }
+    ]
+}
 
 
 def laid(root: Path, summaries: dict[str, dict]):
@@ -76,6 +106,23 @@ def python(
     }
 
 
+def reported(cases: Iterable[tuple[str, str, str | None]]) -> str:
+    """
+    Builds the JUnit XML report pytest writes under `junit_family = xunit1`
+    for `cases`, each the module a test sits in, the seconds it ran, and the
+    element recording how it ended, or `None` for a pass.
+    """
+    testcases = "".join(
+        f'<testcase classname="c" name="n" file="{file}" line="1" time="{time}">'
+        f'{f"<{child} />" if child else ""}</testcase>'
+        for file, time, child in cases
+    )
+    return (
+        '<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests">'
+        f'<testsuite name="pytest">{testcases}</testsuite></testsuites>'
+    )
+
+
 def site(covered: int, statements: int, *, branches: int = 0, taken: int = 0) -> dict:
     """
     Builds the totals Vitest writes for a suite.
@@ -104,8 +151,9 @@ def measured(manifest: ManifestWriter, tmp_path: Path) -> Path:
     """
     Enters a directory holding the summary each suite's coverage run leaves,
     the Python suite missing ten of its ninety statements and the site's
-    covering all ten of its own, beside a manifest naming the site's address
-    and where coverage.py writes its summary.
+    covering all ten of its own, beside the results the Python suite's
+    run `RUN` records and a manifest naming the site's address and where
+    coverage.py writes its summary.
     """
     laid(
         root      = tmp_path,
@@ -114,6 +162,7 @@ def measured(manifest: ManifestWriter, tmp_path: Path) -> Path:
             ".cache/coverage/site/coverage-summary.json": {"total": site(10, 10)}
         }
     )
+    (tmp_path / "summaries/results.xml").write_text(reported(RUN))
     manifest(
         '[project.urls]\nHomepage = "https://example.test/"\n\n'
         '[tool.coverage.json]\noutput = "summaries/python.json"\n'
@@ -495,3 +544,167 @@ def test_a_reused_summary_holding_what_coverage_never_writes_stops_the_task(
 
     with raises(ValidationError):
         total.main(reused=measured / "reused")
+
+
+@mark.parametrize("cases", [param(RUN, id="as-run"), param(RUN[::-1], id="reversed")])
+@mark.usefixtures("measured")
+def test_the_results_tally_each_folder_in_the_order_of_its_path(
+    cases : list[tuple[str, str, str | None]],
+    total : ModuleType
+):
+    """
+    Asserts the results count the tests of each module folder that passed,
+    failed, and were skipped beside the seconds they ran, a failure or an
+    error counting a test failed, ordered by the folder's path whatever
+    order the report lists the tests in, beside the tests passed in all.
+    """
+    Path("summaries/results.xml").write_text(reported(cases))
+
+    assert total.Results.read().model_dump() == TALLIED
+
+
+def test_a_reused_report_s_results_are_read_in_place_of_the_suite_s_own(
+    measured : Path,
+    total    : ModuleType
+):
+    """
+    Asserts the results come from the report a run of the same tree attached
+    wherever the reused directory holds one under the artifact's name.
+    """
+    (measured / "reused/python-coverage").mkdir(parents=True)
+    (measured / "reused/python-coverage/results.xml").write_text(
+        reported([("tests/hooks/route.py", "0.500", None)])
+    )
+
+    assert total.Results.read(measured / "reused").model_dump() == {
+        "passed"  : 1,
+        "folders" : [
+            {
+                "failed"  : 0,
+                "folder"  : "tests/hooks",
+                "passed"  : 1,
+                "seconds" : 0.5,
+                "skipped" : 0
+            }
+        ]
+    }
+
+
+@mark.parametrize(
+    "case",
+    [
+        param(("../outside/tests.py", "0.100", None), id="file-outside-the-suite"),
+        param(("tests/&lt;b&gt;/app.py", "0.100", None), id="folder-holding-markup"),
+        param(("tests/tooling/cli/app.txt", "0.100", None), id="file-no-module"),
+        param(("tests/tooling/cli/app.py", "-0.100", None), id="time-below-zero"),
+        param(("tests/tooling/cli/app.py", "nan", None), id="time-not-a-number"),
+        param(("tests/tooling/cli/app.py", "soon", None), id="time-as-text")
+    ]
+)
+@mark.usefixtures("measured")
+def test_a_report_holding_what_pytest_never_writes_stops_the_results(
+    case  : tuple[str, str, str | None],
+    total : ModuleType
+):
+    """
+    Asserts the results refuse a report as untrusted data wherever a test
+    sits outside a module under `tests/` or ran for anything but a finite
+    number of seconds no smaller than zero.
+    """
+    Path("summaries/results.xml").write_text(reported([case]))
+
+    with raises(ValidationError):
+        total.Results.read()
+
+
+@mark.usefixtures("commit")
+def test_publishing_writes_the_results_beside_the_total(
+    answering : Answering,
+    measured  : Path,
+    total     : ModuleType
+):
+    """
+    Asserts that the task, told to publish, writes the results of the Python
+    suite's last run into `suite.json` beside the total.
+    """
+    answering(total.History, Answered(status_code=404))
+
+    total.main(publish_to=measured)
+
+    assert loads((measured / "suite.json").read_text(encoding="utf-8")) == TALLIED
+
+
+def test_py_cover_writes_the_results_where_the_task_reads_them(total: ModuleType):
+    """
+    Asserts the JUnit XML report `py:cover` writes lands at the path
+    `Results.written` names beside coverage.py's JSON report.
+    """
+    words = split(
+        Path(".mise/tasks/py/cover").read_text(encoding="utf-8").splitlines()[-1]
+    )
+
+    assert Path(words[words.index("--junit-xml") + 1]) == total.Results.written()
+
+
+@mark.usefixtures("measured")
+def test_an_internal_error_naming_no_module_stops_the_results(total: ModuleType):
+    """
+    Asserts the results refuse the test case pytest writes for an internal
+    error, which names no module file, rather than count it in any folder.
+    """
+    Path("summaries/results.xml").write_text(
+        reported([]).replace(
+            "</testsuite>",
+            '<testcase classname="pytest" name="internal" time="0.000">'
+            '<error message="internal error" /></testcase></testsuite>'
+        )
+    )
+
+    with raises(ValidationError):
+        total.Results.read()
+
+
+@mark.usefixtures("measured")
+def test_a_report_holding_no_test_publishes_no_folder(total: ModuleType):
+    """
+    Asserts a report listing no test reduces to no folder and no test
+    passed.
+    """
+    Path("summaries/results.xml").write_text(reported([]))
+
+    assert total.Results.read().model_dump() == {"passed": 0, "folders": []}
+
+
+@mark.parametrize(
+    "children",
+    [
+        param("<failure /><error />", id="failed-then-torn-down-in-error"),
+        param("<skipped /><error />", id="skipped-then-torn-down-in-error")
+    ]
+)
+@mark.usefixtures("measured")
+def test_a_test_recording_an_error_beside_another_outcome_counts_once_as_failed(
+    children : str,
+    total    : ModuleType
+):
+    """
+    Asserts a test whose element records an error in teardown beside a
+    failure or a skip counts once, as failed.
+    """
+    Path("summaries/results.xml").write_text(
+        reported([]).replace(
+            "</testsuite>",
+            '<testcase classname="c" name="n" file="tests/hooks/route.py" line="1" '
+            f'time="0.500">{children}</testcase></testsuite>'
+        )
+    )
+
+    assert total.Results.read().folders == [
+        total.Folder(
+            failed  = 1,
+            folder  = "tests/hooks",
+            passed  = 0,
+            seconds = 0.5,
+            skipped = 0
+        )
+    ]
