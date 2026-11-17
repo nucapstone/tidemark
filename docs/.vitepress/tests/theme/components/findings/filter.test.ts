@@ -54,6 +54,12 @@ describe('the page filter opening', () => {
     expect(document.activeElement).toBe(widget.get('[data-filter=key] button').element)
   })
 
+  test('names the key with the gauge and the day it shows', () => {
+    const button = mounted().get('[data-filter=key] button')
+    const shown  = [...button.findAll('.font-title, .tabular-nums')].map(part => part.text())
+    expect(button.attributes('aria-label')).toMatch(new RegExp(`^${shown.join(', ')}, Filter: `, 'u'))
+  })
+
   test('opens at once under reduced motion', async () => {
     await asking('reduce')
     const widget = mounted()

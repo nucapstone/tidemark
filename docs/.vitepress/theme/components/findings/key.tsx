@@ -107,21 +107,23 @@ const wordOf = (lit: boolean): VNode => (
 export function keyOf(filter: Keyed, port: VNode): VNode {
   const { family, hot, key, moving, open } = filter
   const [name, trace, lit] = [family.shown.value.name, family.trace.value, hot.value]
-  const rest = (on: boolean) => (): void => { hot.value = on }
+  const day                = DAY.format(new Date(trace.time))
+  const rest               = (on: boolean) => (): void => { hot.value = on }
   return (
     <div
-      class={['fixed', moving.value ? MOVE : '', open.value ? 'opacity-0' : 'opacity-100']}
+      class={['fixed bottom-24', moving.value ? MOVE : '', open.value ? 'opacity-0' : 'opacity-100']}
       data-filter='key'
       inert={open.value}
       ref={KEY}
       style={{
         ...family.dock.key.value,
+        maxWidth  : 'calc(100vw - var(--tm-space-48))',
         transform : open.value ? 'translateY(12px)' : 'none',
         zIndex    : 'calc(var(--vp-z-index-local-nav) + 2)'
       }}
     >
       <button
-        aria-label={`${name}, ${found.dayOf(trace)}, Filter: change the gauge or pass, now ${found.passNamed(trace)}`}
+        aria-label={`${name}, ${day}, Filter: change the gauge or pass, now ${found.passNamed(trace)}`}
         ref={key}
         class={
             'relative flex max-w-full cursor-pointer overflow-hidden rounded-16 border border-rule '
@@ -141,7 +143,7 @@ export function keyOf(filter: Keyed, port: VNode): VNode {
             <span class='truncate font-title text-16 leading-20 text-ink'>{name}</span>
             {' '}
             <span class='font-text text-13 leading-16 whitespace-nowrap text-quiet tabular-nums'>
-              {DAY.format(new Date(trace.time))}
+              {day}
             </span>
           </span>
           {' '}

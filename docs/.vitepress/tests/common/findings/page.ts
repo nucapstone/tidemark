@@ -1,3 +1,4 @@
+import { figure }       from '../../../lib/shared/common/lengths.ts'
 import * as found       from '../../../lib/shared/findings/traces.ts'
 import { home }         from '../../../theme/components/findings/page.ts'
 import { test as base } from '../harness/mounting.ts'
@@ -29,6 +30,18 @@ export function cardRead(): { closing: string, rows: [string, string][], tag: st
  */
 export const hueRead = (property = '--tm-card-hue'): string =>
   document.querySelector<HTMLElement>('[role=tooltip]')!.style.getPropertyValue(property)
+
+/**
+ * Writes the sentence a card closes on for SWOT's distance `lead` from the
+ * gauge and the offset `against` it reads against, named `name`, taking the
+ * gap between the two from their figures as the card's list shows them.
+ */
+export function closingLine(against: number, lead: number, name: string): string {
+  const [shown, offset] = [lead, against].map(value => Number(figure(value).replace('−', '-')))
+  const [here, past]    = [lead, shown! - offset!].map(value =>
+    `${found.centimeters(Math.abs(value))} ${value >= 0 ? 'above' : 'below'}`)
+  return `SWOT reads ${here} the gauge here, ${past} the ${name}.`
+}
 
 /**
  * Writes a length in centimeters with its sign.

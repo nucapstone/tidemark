@@ -3,13 +3,13 @@ import { PAUSES }                                  from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 
-import * as gauges                           from '../../../../lib/shared/findings/gauges.ts'
-import * as found                            from '../../../../lib/shared/findings/traces.ts'
-import { declared }                         from '../../../../lib/shared/identity/declared.ts'
-import { PassAcross }                        from '../../../../theme/components/findings/crossing.tsx'
-import { PASS, STATION }                     from '../../../../theme/components/findings/page.ts'
-import { cardRead, hueRead, signed, test }   from '../../../common/findings/page.ts'
-import { after }                             from '../../../common/harness/mounting.ts'
+import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
+import * as found        from '../../../../lib/shared/findings/traces.ts'
+import { declared }      from '../../../../lib/shared/identity/declared.ts'
+import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
+import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
+import { cardRead, closingLine, hueRead, signed, test } from '../../../common/findings/page.ts'
+import { after }         from '../../../common/harness/mounting.ts'
 
 /**
  * Mounts the figure on the gauge `station` and the pass `key`, as the page's
@@ -156,7 +156,7 @@ describe('one pass across the gauges, its card', () => {
         ['Median across the gauges', signed(found.offsetOf(found.OPENS.traces))],
         ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
       ],
-      closing : expect.stringMatching(/^SWOT reads [\d.]+ cm (?:above|below) the gauge here, [\d.]+ cm (?:above|below) the median across the gauges\.$/u)
+      closing : closingLine(found.offsetOf(found.OPENS.traces), trace.residual, 'median across the gauges')
     })
   })
 
@@ -175,13 +175,14 @@ describe('one pass across the gauges, its card', () => {
   })
 
   test('holds the card a swell’s pause after the pointer leaves the gauge, then closes it', async () => {
+    expect(PAUSES.swell).toBe(1300)
     const widget = mounted(found.OPENS_AT, found.OPENS.key)
     const bar    = barOf(widget, found.OPENS.traces[0]!.station)
     await bar.trigger('pointerenter')
     await bar.trigger('pointerleave')
-    await after(PAUSES.swell - PAUSES.beat)
+    await after(PAUSES.swell - 1)
     expect(cardRead()).not.toBeNull()
-    await after(PAUSES.beat)
+    await after(1)
     expect(cardRead()).toBeNull()
   })
 })

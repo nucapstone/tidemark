@@ -31,12 +31,13 @@ async function docked(width: number, aside: DOMRectInit | null): Promise<Record<
 describe('where the filter’s key and the card a mark opens stand', () => {
   test('docks the two in the window’s lower right corner where the page lays no outline', async () => {
     expect(await docked(1024, null)).toMatchObject({
-      '--tm-swell-x' : '0px',
-      bottom         : '24px',
-      left           : '692px',
-      paddingBottom  : '88px',
-      right          : '24px',
-      width          : '316px'
+      '--tm-key-height' : '72px',
+      '--tm-swell-x'    : '0px',
+      left              : '692px',
+      paddingBottom     : '88px',
+      right             : '24px',
+      width             : '316px',
+      zIndex            : 'calc(var(--vp-z-index-local-nav) + 1)'
     })
   })
 

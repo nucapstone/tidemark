@@ -156,12 +156,13 @@
    widens out of the key's at a move's pace while its edge, a row of crests each the link's own crest
    drawn twice as large, climbs from the key's top edge past the card's own over the turn, rolling two
    crests sideways as it climbs. Each of its parts lifts behind the edge a lag after the part below it,
-   the closing line first and the band last, rising 2 px past its place before it settles. A reader
-   who prefers reduced motion sees the card fade in and out whole over the calm pause instead, set
-   important so it outranks VitePress's base sheet, which takes every duration to 1 ms under that
-   preference. The card carries `--tm-key-height`, the key's height, and `--tm-swell-x`, how far the
-   key sits in from each of its sides, each registered so a rule reads it as a declared property, and
-   each part `--tm-swell-step`, how many parts stand below it. */
+   the closing line first and the band last, rising 2 px past its place before it settles. A reader who
+   prefers reduced motion sees the card fade in and out whole over the calm pause instead, set
+   important in the `base` layer, which `site.css` declares ahead of the `legacy` layer holding
+   VitePress's base sheet, so it outranks that sheet's 1 ms duration under that preference. The card
+   carries `--tm-key-height`, the key's height, and `--tm-swell-x`, how far the key sits in from each
+   of its sides, each registered so a rule reads it as a declared property, and each part
+   `--tm-swell-step`, how many parts stand below it. */
 @property --tm-key-height {
   syntax   : '*';
   inherits : false;
@@ -226,11 +227,17 @@
   @variant motion-safe { animation: var(--animate-swell); }
 
   @variant motion-reduce {
-    animation: var(--animate-swell-fades) !important;
-
     &:is(.tm-card-enter-from, .tm-card-leave-to) { translate: none; }
+  }
+}
 
-    &.tm-card-leave-active { transition: opacity var(--tm-pause-calm) var(--tm-ease-steady) !important; }
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    .swell-card { animation: var(--animate-swell-fades) !important; }
+
+    .swell-card.tm-card-leave-active {
+      transition: opacity var(--tm-pause-calm) var(--tm-ease-steady) !important;
+    }
   }
 }
 

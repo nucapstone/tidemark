@@ -3,13 +3,13 @@ import { PAUSES }                             from '@tidemark/kit/drawing'
 import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                   from 'vitest'
 
-import * as gauges                           from '../../../../lib/shared/findings/gauges.ts'
-import * as found                            from '../../../../lib/shared/findings/traces.ts'
-import { GaugeGrouped }                      from '../../../../theme/components/findings/gauge.tsx'
-import { PASS, STATION }                     from '../../../../theme/components/findings/page.ts'
-import { cardRead, hueRead, signed, test }   from '../../../common/findings/page.ts'
-import { optionsIn, pick }                   from '../../../common/harness/controls.ts'
-import { after }                             from '../../../common/harness/mounting.ts'
+import * as gauges         from '../../../../lib/shared/findings/gauges.ts'
+import * as found          from '../../../../lib/shared/findings/traces.ts'
+import { GaugeGrouped }    from '../../../../theme/components/findings/gauge.tsx'
+import { PASS, STATION }   from '../../../../theme/components/findings/page.ts'
+import { cardRead, closingLine, hueRead, signed, test } from '../../../common/findings/page.ts'
+import { optionsIn, pick } from '../../../common/harness/controls.ts'
+import { after }           from '../../../common/harness/mounting.ts'
 
 /**
  * Reads the number the figure leads with.
@@ -148,14 +148,16 @@ describe('one gauge’s card', () => {
         ['Gauge’s offset', signed(OPENED.usual)],
         ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
       ],
-      closing : expect.stringMatching(/^SWOT reads [\d.]+ cm (?:above|below) the gauge here, [\d.]+ cm (?:above|below) the gauge’s offset\.$/u)
+      closing : closingLine(OPENED.usual, trace.residual, 'gauge’s offset')
     })
   })
 
-  test('opens the card in the hue the charts draw the pass with', async () => {
+  test('opens the card in the hue the charts draw the pass with, its band’s words in that hue’s '
+     + 'text', async () => {
     const widget = mount(GaugeGrouped)
     await pointAt(widget, OPENED.passes[0]!, 0)
-    expect(hueRead()).toBe('var(--tm-toronto-shown)')
+    expect([hueRead(), hueRead('--tm-card-word')])
+      .toStrictEqual(['var(--tm-toronto-shown)', 'var(--tm-toronto-text, var(--tm-ink))'])
   })
 
   test('names the median of the pass’s own group where the passes group by way', async () => {
@@ -166,6 +168,27 @@ describe('one gauge’s card', () => {
     expect(cardRead()!.rows[3]).toStrictEqual(['Median, South', signed(found.offsetOf(south))])
   })
 
+})
+
+describe('one gauge’s card, its parts', () => {
+  test('sets the residual’s row in its hue and weight, over a hairline parting the measures from '
+     + 'the offsets', async () => {
+    const widget = mount(GaugeGrouped)
+    await pointAt(widget, OPENED.passes[0]!, 0)
+    const axis           = document.querySelector('[role=tooltip] dl')!
+    const [term, figure] = [...axis.children].filter(part => part.classList.contains('font-600'))
+    expect([term!.textContent, figure!.classList.contains('text-hue-text')])
+      .toStrictEqual(['SWOT − Gauge', true])
+    expect(axis.querySelector('.border-rule')!.nextElementSibling!.textContent).toBe('Gauge’s offset')
+  })
+
+  test('rises the card’s parts from its closing line up, each a step past the part below it', async () => {
+    const widget = mount(GaugeGrouped)
+    await pointAt(widget, OPENED.passes[0]!, 0)
+    const parts  = [...document.querySelectorAll<HTMLElement>('[role=tooltip] > .swell-part')]
+    expect(parts.map(part => part.style.getPropertyValue('--tm-swell-step')))
+      .toStrictEqual(['3', '2', '1', '0'])
+  })
 })
 
 describe('one gauge’s card, as the pointer moves', () => {

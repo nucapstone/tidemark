@@ -595,8 +595,8 @@
   --tm-pause-side: 90ms;
   --tm-pause-station: 200ms;
   --tm-pause-step: 200ms;
-  --tm-pause-swell: 1300ms;
   --tm-pause-swap: 190ms;
+  --tm-pause-swell: 1300ms;
   --tm-pause-tile: 90ms;
 }
 

@@ -395,15 +395,15 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     swap: PositiveInt = 190
     """
-    How long the card a mark of the offsets page opens out of the filter's
-    key stays up once the reader leaves the mark, so it rests before it
-    fades.
+    How long a trio coming out on the front page's team waits for the other
+    trio to go back behind the badge.
     """
 
     swell: PositiveInt = 1300
     """
-    How long a trio coming out on the front page's team waits for the other
-    trio to go back behind the badge.
+    How long the card a mark of the offsets page opens out of the filter's
+    key stays up once the reader leaves the mark, so it rests before it
+    fades.
     """
 
     tile: PositiveInt = 90

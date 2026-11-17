@@ -92,8 +92,17 @@ it('builds the bat’s October rule, so the bat shows while the page’s root ca
 describe('the card a mark of the offsets page opens', () => {
   it('fades in whole over the calm pause under reduced motion, outranking the base sheet’s 1 ms', async () => {
     const sheet = optimize((await compiled(SHEET)).build(['swell-card'])).code
-    expect(sheet).toMatch(/reduce\)\s*\{\s*\.swell-card \{\s*animation: var\(--animate-swell-fades\) !important;/u)
-    expect(sheet).toMatch(/transition: opacity var\(--tm-pause-calm\) var\(--tm-ease-steady\) !important;/u)
+    expect(sheet).toMatch(/--animate-swell-fades: swell-fades var\(--tm-pause-calm\) /u)
+    expect(sheet).toMatch(/\.swell-card:is\(\.tm-card-enter-from, \.tm-card-leave-to\) \{\s*translate: none/u)
+    expect(sheet).toMatch(
+      /@layer base \{\s*@media \(prefers-reduced-motion: reduce\) \{\s*\.swell-card \{\s*animation: var\(--animate-swell-fades\) !important;\s*\}\s*\.swell-card\.tm-card-leave-active \{\s*transition: opacity var\(--tm-pause-calm\) var\(--tm-ease-steady\) !important;/u
+    )
+  })
+
+  it('opens its box over a move and its edge over a turn only where motion is allowed', async () => {
+    const sheet = optimize((await compiled(SHEET)).build(['swell-card'])).code
+    expect(sheet).toMatch(/--animate-swell: swell-opens var\(--tm-time-move\) [^,]+,\s*swell-tide var\(--tm-time-turn\) /u)
+    expect(sheet).toMatch(/no-preference\)\s*\{\s*\.swell-card \{\s*animation: var\(--animate-swell\);/u)
   })
 
   it('rises each part a lag after the part below it only where motion is allowed', async () => {

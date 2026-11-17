@@ -112,11 +112,7 @@ const useDock = createSharedComposable(() => {
       width             : `${across.value}px`,
       zIndex            : 'calc(var(--vp-z-index-local-nav) + 1)'
     })),
-    key: computed(() => ({
-      bottom   : `${edge + inset}px`,
-      maxWidth : `calc(100vw - ${2 * (edge + inset)}px)`,
-      right    : `${width.value - middle.value - key.width / 2}px`
-    }))
+    key: computed(() => ({ right: `${width.value - middle.value - key.width / 2}px` }))
   }
 })
 
