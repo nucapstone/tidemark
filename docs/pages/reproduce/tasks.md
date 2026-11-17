@@ -130,7 +130,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise run site:affected` | `site:affected` | *Run the site tests whose module graph reaches a file changed since the branch left `main`, forwarding any further arguments* |
-| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core`, and at 390 and 768 px for a page wider than the viewport, under Playwright Test* |
+| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core`, at 390 and 768 px for a page wider than the viewport, at 390 px for install terminal type other than 14 px, and at 1280 px for an install terminal row wider than its screen, under Playwright Test* |
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out* |
 | `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |

@@ -19,6 +19,13 @@ test('the install terminal on From a Fresh Clone holds each row inside its scree
   expect(wide, 'the setup script’s strip runs no wider than the terminal’s screen').toBeLessThanOrEqual(inner)
 })
 
+test('the install terminal on From a Fresh Clone holds its type at 14 px in a window narrower than 600 px', async ({ page }) => {
+  await page.setViewportSize({ height: 900, width: 390 })
+  await page.goto('/reproduce/clone')
+  await page.locator(`html[${READY}]`).waitFor({ state: 'attached' })
+  await expect(page.getByLabel('Terminal, showing a fresh install')).toHaveCSS('font-size', '14px')
+})
+
 for (const name of built) {
   for (const width of WIDTHS) {
     test(`${name} at ${width} px`, async ({ page }) => {
