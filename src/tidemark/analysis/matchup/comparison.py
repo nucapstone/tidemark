@@ -12,7 +12,7 @@ paragraphs the statistics page sets out.
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, Int64, List, String, col, concat_str, corr, format, max_horizontal, when
+from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal
 from typing          import Self
 
 from tidemark.analysis.geodesy.sphere    import Position
@@ -41,7 +41,76 @@ as the pages write it.
 """
 
 
-class Comparison(Tables):
+class ComparedTables(Tables):
+    """
+    The tables `tidemark compare` ships, which a rebuild computes again
+    from the SWOT parts and the ranges of each gauge's series the `compare`
+    record names.
+    """
+
+    @classmethod
+    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
+        """
+        Computes every table from the passes and the series the fetches
+        kept, through `graph`, or through the analysis graph over the
+        default each setting declares, reading back each table the graph's
+        cache keeps under the same key, with the results `overridden` gives
+        in place of the steps it names.
+        """
+        graph = graph or Graph.over()
+
+        return super().computed(graph, cls.overridden(graph, recorded))
+
+    @staticmethod
+    def overridden(graph: Graph, recorded: Origins | None) -> dict[str, object]:
+        """
+        Reads what a rebuild of the comparison the record `recorded` names
+        reads in place of the steps it was built from.
+
+        Where `recorded` names what the comparison was built from, the
+        samples table is brought up to date and read from the samples of
+        the SWOT parts it names alone, and the nadir tracks from those parts
+        alone, on every processor core at once, and each gauge's series up
+        to the newest reading it names, as `Origins.series` builds them,
+        each handed to every step reading `samples`, `tracks`, or `series`
+        in place of that step, so a store holding later passes or readings
+        rebuilds the comparison the record describes.
+
+        Returns:
+            Those results under the names of the steps they stand in for,
+            or none where `recorded` names nothing.
+        """
+        overrides = {}
+
+        if recorded and recorded.compare:
+            table  = Samples.over(config=graph.config)
+            subset = Subset.over(config=graph.config)
+
+            with pool() as cores:
+                table.update(cores)
+                overrides["samples"] = table.narrowed(
+                    recorded.names("compare", table.fetches)
+                )
+                overrides["tracks"] = subset.tracks(
+                    cores,
+                    recorded.among("compare", subset) or []
+                )
+
+            overrides["series"] = list(map(Snapshot.of, recorded.series("compare")))
+            overrides["gnss"]   = Snapshot.of(recorded.gnss("compare"))
+
+        return overrides
+
+    @staticmethod
+    def said(value: float, digits: int = 1) -> str:
+        """
+        Writes `value` to `digits` places, with a true minus sign, and with
+        no sign where it rounds to zero.
+        """
+        return f"{round(value, digits) + 0.0:.{digits}f}".replace("-", "\N{MINUS SIGN}")
+
+
+class Comparison(ComparedTables):
     """
     The comparison of SWOT with the gauges, meaning the statistics of each
     gauge's residuals and the passes behind them beside the lab's rating of
@@ -272,45 +341,6 @@ class Comparison(Tables):
 
         return "\n\n".join(map(written, sides.to_dicts()))
 
-    @classmethod
-    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
-        """
-        Computes every table from the passes and the series the fetches
-        kept, through `graph`, or through the analysis graph over the
-        default each setting declares, reading back each table the graph's
-        cache keeps under the same key.
-
-        Where `recorded` names what the comparison was built from, the
-        samples table is brought up to date and read from the samples of
-        the SWOT parts it names alone, the nadir tracks from those parts
-        alone, on every processor core at once, and each gauge's series up
-        to the newest reading it names, as `Origins.series` builds them,
-        each handed to every step reading `samples`, `tracks`, or `series`
-        in place of that step, so a store holding later passes or readings
-        rebuilds the comparison the record describes.
-        """
-        graph     = graph or Graph.over()
-        overrides = {}
-
-        if recorded and recorded.compare:
-            table  = Samples.over(config=graph.config)
-            subset = Subset.over(config=graph.config)
-
-            with pool() as cores:
-                table.update(cores)
-                overrides["samples"] = table.narrowed(
-                    recorded.names("compare", table.fetches)
-                )
-                overrides["tracks"] = subset.tracks(
-                    cores,
-                    recorded.among("compare", subset) or []
-                )
-
-            overrides["series"] = list(map(Snapshot.of, recorded.series("compare")))
-            overrides["gnss"]   = Snapshot.of(recorded.gnss("compare"))
-
-        return super().computed(graph, overrides)
-
     def document(self, catalog: Catalog) -> dict[str, object]:
         """
         Writes what the site's residuals and pairing figures draw, one entry
@@ -433,27 +463,16 @@ class Comparison(Tables):
             catalog: The station catalog naming each gauge.
         """
         return (
-            self.residuals.join(
-                catalog.stations.select(
-                    KEY,
-                    "name",
-                    "sensor",
-                    offset = "navd88_offset_uncertainty_m"
-                ),
+            self.residuals.join(catalog.labeled(self.residuals[KEY]), on=KEY)
+            .join(
+                catalog.stations.select(KEY, offset="navd88_offset_uncertainty_m"),
                 on = KEY
             )
-            .with_columns(col("name").str.replace(r", (ME|Maine)$", ""))
             .with_columns(
-                label = concat_str(
-                    "name",
-                    when(col("name").is_duplicated()).then("sensor"),
-                    ignore_nulls = True,
-                    separator    = ", "
-                ),
                 located = col("name").str.replace(", ", " in ", literal=True),
                 place   = col("name").str.split(", ").list.first()
             )
-            .drop("name", "sensor")
+            .drop("name")
             .with_columns(col(Float64).exclude("correlation") * 100)
             .sort(KEY)
         )
@@ -685,13 +704,6 @@ class Comparison(Tables):
             f"Heights within {radius:g} km of each gauge below still pair with its "
             f"level, though no swath covers it:\n\n{Bullets(items=lines)}"
         )
-
-    @staticmethod
-    def said(value: float, digits: int = 1) -> str:
-        """
-        Writes `value` to `digits` places, with a true minus sign.
-        """
-        return f"{value:.{digits}f}".replace("-", "\N{MINUS SIGN}")
 
     def sides(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
         """

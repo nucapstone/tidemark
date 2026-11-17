@@ -413,6 +413,27 @@ class Catalog(BaseModel, extra="forbid"):
             undeclared = live.undeclared
         ).lines
 
+    def labeled(self, keys: Iterable[str]) -> DataFrame:
+        """
+        Sets the label the site gives each gauge `keys` names, under
+        `label`, beside its key and the place the catalog names it by
+        without its state, under `name`. The label is that place, beside the
+        gauge's sensor where another gauge `keys` names shares the place.
+        """
+        return (
+            self.stations.filter(col(KEY).is_in(list(keys)))
+                .select(KEY, col("name").str.replace(r", (ME|Maine)$", ""), "sensor")
+                .with_columns(
+                    label = concat_str(
+                        "name",
+                        when(col("name").is_duplicated()).then("sensor"),
+                        ignore_nulls = True,
+                        separator    = ", "
+                    )
+                )
+                .drop("sensor")
+        )
+
     @staticmethod
     def read_coops(identifier: str) -> tuple[dict[str, object], list[Notice]]:
         """

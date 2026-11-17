@@ -47,8 +47,8 @@ export const SECTIONS = [
     label : 'Findings',
     slug  : 'findings',
     today : 'Lists the passes covering each gauge, sets every gauge’s offset beside the median anchor offset, '
-          + 'traces one gauge and one pass from the satellite to the residual, and measures how widely the '
-          + 'errors spread under each condition.'
+          + 'traces one gauge and one pass from the satellite to the residual, measures how widely the '
+          + 'errors spread under each condition, and checks the tide fit against the constants NOAA publishes.'
   },
   {
     asks  : 'How a reader gets from an empty directory to a machine that fetches the data and runs the '

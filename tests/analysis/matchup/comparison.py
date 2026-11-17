@@ -16,7 +16,7 @@ from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 
 from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
-from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.comparison import ComparedTables, Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.site.docs.outputs           import Bullets, Table
@@ -76,6 +76,26 @@ def moved(
             )
         }
     )
+
+
+@mark.parametrize(
+    ("value", "digits", "written"),
+    [
+        param(-0.004, 2, "0.00", id="rounds to zero"),
+        param(-0.006, 2, "\N{MINUS SIGN}0.01", id="rounds below zero"),
+        param(0.25, 1, "0.2", id="rounds half to even")
+    ]
+)
+def test_a_figure_that_rounds_to_zero_carries_no_sign(
+    value   : float,
+    digits  : int,
+    written : str
+):
+    """
+    Asserts that `said` writes a small negative value that rounds to zero
+    with no minus sign, and keeps a true minus sign on one that does not.
+    """
+    assert ComparedTables.said(value, digits) == written
 
 
 def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
@@ -164,6 +184,17 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
     ]
 
 
+def test_a_rebuild_handed_no_record_overrides_no_step():
+    """
+    Asserts that a rebuild handed no record reads every step from the graph,
+    standing nothing in for `samples` or `tracks`.
+    """
+    assert ComparedTables.overridden(
+        SimpleNamespace(config=PipelineConfig()),
+        None
+    ) == {}
+
+
 def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
     comparison: Comparison
 ):
@@ -203,14 +234,15 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
     """
     Asserts that the targets `far` picks out are those whose bias sits
     further below zero than the RMSD at any anchor, from the lowest bias up,
-    and that a neighbor accounts for each of them in the shipped comparison.
+    and that a neighbor accounts for each of them but Lindsey Brook in the
+    shipped comparison.
     """
     far = comparison.far(catalog, neighbors)
 
     assert far[KEY].to_list() == [
         BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT
     ]
-    assert far["traced"].all()
+    assert far["traced"].to_list() == [False, True, True, True]
     assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
 
 
@@ -645,7 +677,8 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "biased",
-            ", whereas no neighbor accounts for the bias at Town Pier in Jonesport.",
+            ", whereas no neighbor accounts for the bias at Lindsey Brook in Rockland "
+            "and Town Pier in Jonesport.",
             id = "one side untraced"
         ),
         param(
@@ -675,7 +708,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "The passes show a step of 40.6 cm,",
+            "The passes show a step of 40.1 cm,",
             id = "unmatched"
         ),
         param(
@@ -779,11 +812,11 @@ def test_each_paragraph_changes_where_its_comparison_fails(
             id = "one with no neighbor"
         ),
         param(
-            [BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT],
+            [STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT],
             [],
             {
                 "biased" : "We compared each of these gauges with its neighbor",
-                "opened" : "then the 4 targets whose bias sits further below zero "
+                "opened" : "then the 3 targets whose bias sits further below zero "
                            "than the RMSD at any anchor, each traced to the "
                            "gauge's own published level."
             },

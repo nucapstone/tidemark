@@ -449,7 +449,7 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
 @mark.parametrize(
     "named, saved",
     [
-        param((), 17, id="every step"),
+        param((), 22, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -646,9 +646,10 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     another table, and that a graph recording nothing saves none.
     """
     assert set(Graph.over(config, recorded=True).saved) == {
-        "coasts", "counts", "crossings", "cycles", "departures", "distances",
-        "ground_tracks", "heights", "hourly", "jumps", "looks", "pairs",
-        "residuals", "screens", "selection", "spreads", "traces"
+        "coasts", "constituents", "counts", "crossings", "cycles", "departures",
+        "distances", "gaps", "ground_tracks", "heights", "hourly", "jumps",
+        "looks", "outages", "pairs", "references", "residuals",
+        "screens", "selection", "shortened", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
 
@@ -836,15 +837,19 @@ def test_the_shipped_graph_draws_its_own_steps():
     assert {step.name: step.reads for step in Graph.over().shape} == {
         "anchors"       : ("catalog",),
         "catalog"       : (),
+        "checks"        : ("harmonics", "heights", "ratings", "series", "stations"),
         "coasts"        : ("samples", "stations"),
+        "constituents"  : ("pairings",),
         "counts"        : ("crossings", "stations"),
         "crossings"     : ("stations", "tracks"),
         "cycles"        : ("tracks",),
         "departures"    : ("measurements",),
         "distances"     : ("crossings",),
+        "gaps"          : ("pairings",),
         "geoid"         : (),
         "gnss"          : (),
         "ground_tracks" : ("distances", "tracks"),
+        "harmonics"     : (),
         "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
         "hourly"        : ("neighbors", "pairs", "series"),
         "jumps"         : ("measurements",),
@@ -853,15 +858,18 @@ def test_the_shipped_graph_draws_its_own_steps():
             "pairs", "ratings", "residuals", "samples", "series", "stations"
         ),
         "neighbors"     : (),
-        "pairings"      : ("heights", "ratings", "series"),
+        "outages"       : ("pairings",),
+        "pairings"      : ("heights", "ratings", "series", "stations"),
         "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
         "ratings"       : (),
+        "references"    : ("checks",),
         "residuals"     : ("pairs", "ratings", "stations"),
         "samples"       : ("catalog",),
         "screens"       : ("pairings",),
         "selection"     : ("heights", "samples", "stations"),
         "series"        : ("catalog",),
+        "shortened"     : ("checks",),
         "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
         "targets"       : ("catalog",),

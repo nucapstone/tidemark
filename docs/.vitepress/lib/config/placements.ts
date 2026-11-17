@@ -100,6 +100,12 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Jump at Each Change', draw: 'jumps'  }
   ],
 
+  [sectionPage('findings', 'tides')]: [
+    { after: "Against NOAA's Constants", draw: 'tide-check' },
+    { after: 'Short Records',            draw: 'tide-short' },
+    { after: 'Reading Across a Gap',     draw: 'tide-gaps'  }
+  ],
+
   [sectionPage('methods', 'graph')]: [
     { after: 'Declaring a Step',    draw: 'graph'    },
     { after: "Each Step's Key",     draw: 'recompute' },

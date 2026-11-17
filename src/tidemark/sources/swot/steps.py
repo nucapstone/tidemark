@@ -12,7 +12,7 @@ heights keeps.
 """
 
 from hamilton.function_modifiers import cache
-from polars import DataFrame, Float64, Int64, coalesce, col, concat, int_ranges, lit
+from polars import DataFrame, Float64, Int64, coalesce, col, int_ranges, lit
 
 from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.motion       import MidasTable
@@ -484,11 +484,7 @@ def heights(
             passes.join(stations.select(KEY, "latitude", "longitude"), on=KEY)
         )
 
-    return (
-        concat([PassHeightSchema.empty(), passes], how="diagonal_relaxed")
-        .select(PassHeightSchema.columns())
-        .sort(KEY, "time")
-    )
+    return PassHeightSchema.stacked([passes]).sort(KEY, "time")
 
 
 @cache(behavior="recompute")

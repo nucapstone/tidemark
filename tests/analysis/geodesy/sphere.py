@@ -1,8 +1,8 @@
 """
 Pins `Position`, covering the direction toward another position, the angle
 between the two whether they hold arrays or polars columns, how that angle
-splits along and across a heading, and where each position lies on the unit
-sphere.
+splits along and across a heading, where each position lies on the unit
+sphere, and the wrap of an angle to the half turn either side of zero.
 """
 
 from math   import pi
@@ -10,7 +10,7 @@ from numpy  import array
 from polars import Float64, LazyFrame, col, lit, select
 from pytest import approx, mark, param
 
-from tidemark.analysis.geodesy.sphere import Position
+from tidemark.analysis.geodesy.sphere import Position, wrapped
 
 
 @mark.parametrize(
@@ -168,3 +168,14 @@ def test_each_position_lies_on_the_unit_sphere_along_its_own_axis(
         vector,
         abs = 1e-12
     )
+
+
+@mark.parametrize(
+    "difference, wrapped_to",
+    [param(350.0, -10.0, id="past a half turn"), param(-190.0, 170.0, id="under one")]
+)
+def test_an_angle_wraps_to_a_half_turn(difference: float, wrapped_to: float):
+    """
+    Asserts that an angle wraps to the half turn either side of zero.
+    """
+    assert select(wrapped(lit(difference))).item() == approx(wrapped_to)

@@ -456,6 +456,45 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
+                    "flag"       : false,
+                    "help"       :
+                        "The gauges whose sensor reads the bed rather than the water at low tide, each named by its key in the station catalog, by default Fore River at Portland, whose readings level off near the same height at every low tide, spring and neap alike. A tide fit leaves out each reading of such a gauge at or below its floor, the 95th percentile of its daily lowest readings, and a pass where the fitted tide reaches no higher than the floor takes no tide reading.",
+                    "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
+                    "name"       : "--dry-beds",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "A number, any number of times",
+                    "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
+                    "flag"    : false,
+                    "help"    :
+                        "The length in hours of each stretch of readings the anchors hide to measure how far the tide's reading misses across a gap that long, from half an hour, about as long as the window between two readings, to two weeks.",
+                    "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
+                    "name"    : "--gap-hours",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "500",
+                    "flag"       : false,
+                    "help"       :
+                        "The stretches of each length in `gap_hours` hidden at each anchor.",
+                    "left"       : "Default `500`",
+                    "name"       : "--gap-trials",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "25000",
                     "flag"       : false,
@@ -661,7 +700,7 @@
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
-                        "The seed the random draws of the bootstrap and of each jump's resamples start from, so a run draws the same resamples every time.",
+                        "The seed the random draws of the bootstrap, of each jump's resamples, and of the stretches the anchors hide start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
                     "positional" : false,
@@ -671,7 +710,7 @@
                 },
                 {
                     "accepts":
-                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`",
+                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
 
                     "default" : "[continental-water, open-ocean]",
                     "flag"    : false,

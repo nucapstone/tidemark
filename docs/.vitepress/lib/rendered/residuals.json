@@ -4,10 +4,10 @@
         {
             "anchor"    : false,
             "label"     : "Fort Popham, Phippsburg",
-            "mad"       : 5.1,
-            "median"    : 0.2,
+            "mad"       : 4.8,
+            "median"    : 0.7,
             "offset"    : null,
-            "passes"    : 23,
+            "passes"    : 24,
             "station"   : "Greenstream_tide_ME_FPP",
             "tier"      : "high",
             "uncertain" : false
@@ -16,9 +16,9 @@
             "anchor"    : false,
             "label"     : "Apprenticeshop, Rockland",
             "mad"       : 3.7,
-            "median"    : 6.9,
+            "median"    : 6.8,
             "offset"    : null,
-            "passes"    : 43,
+            "passes"    : 44,
             "station"   : "Greenstream_tide_ME_RKL",
             "tier"      : "high",
             "uncertain" : false
@@ -37,10 +37,10 @@
         {
             "anchor"    : false,
             "label"     : "Department of Marine Resources, Boothbay Harbor",
-            "mad"       : 3.0,
-            "median"    : 4.3,
+            "mad"       : 3.5,
+            "median"    : 4.2,
             "offset"    : null,
-            "passes"    : 106,
+            "passes"    : 108,
             "station"   : "Hohonu_tide_Boothbay_Harbor_ME",
             "tier"      : "high",
             "uncertain" : false
@@ -48,8 +48,8 @@
         {
             "anchor"    : false,
             "label"     : "Cape Neddick River at Shore Road, York",
-            "mad"       : 3.0,
-            "median"    : 5.9,
+            "mad"       : 3.1,
+            "median"    : 5.8,
             "offset"    : null,
             "passes"    : 135,
             "station"   : "Hohonu_tide_Cape_Neddick_River_York_ME",
@@ -70,10 +70,10 @@
         {
             "anchor"    : false,
             "label"     : "Damariscotta River, East Boothbay",
-            "mad"       : 3.7,
-            "median"    : 12.7,
+            "mad"       : 4.1,
+            "median"    : 12.6,
             "offset"    : null,
-            "passes"    : 35,
+            "passes"    : 36,
             "station"   : "Hohonu_tide_East_Boothbay_ME",
             "tier"      : "high",
             "uncertain" : false
@@ -81,10 +81,10 @@
         {
             "anchor"    : false,
             "label"     : "Fore River, Portland",
-            "mad"       : 6.8,
-            "median"    : -2.4,
+            "mad"       : 6.2,
+            "median"    : -2.1,
             "offset"    : null,
-            "passes"    : 127,
+            "passes"    : 126,
             "station"   : "Hohonu_tide_Fore_River_Portland_ME",
             "tier"      : "high",
             "uncertain" : false
@@ -92,10 +92,10 @@
         {
             "anchor"    : false,
             "label"     : "Jordan's Pier, Milbridge",
-            "mad"       : 3.6,
-            "median"    : -68.4,
+            "mad"       : 3.7,
+            "median"    : -68.3,
             "offset"    : null,
-            "passes"    : 82,
+            "passes"    : 84,
             "station"   : "Hohonu_tide_Jordans_Pier_ME",
             "tier"      : "high",
             "uncertain" : false
@@ -114,10 +114,10 @@
         {
             "anchor"    : false,
             "label"     : "Town Pier, Jonesport",
-            "mad"       : 7.6,
-            "median"    : -46.5,
+            "mad"       : 8.9,
+            "median"    : -47.8,
             "offset"    : null,
-            "passes"    : 74,
+            "passes"    : 75,
             "station"   : "Hohonu_tide_ME_JON",
             "tier"      : "high",
             "uncertain" : false
@@ -158,10 +158,10 @@
         {
             "anchor"    : false,
             "label"     : "Stonington Harbor",
-            "mad"       : 3.4,
-            "median"    : -75.8,
+            "mad"       : 3.7,
+            "median"    : -75.9,
             "offset"    : null,
-            "passes"    : 48,
+            "passes"    : 49,
             "station"   : "Hohonu_tide_Stonington_Harbor_ME",
             "tier"      : "lower",
             "uncertain" : false
@@ -170,7 +170,7 @@
             "anchor"    : true,
             "label"     : "Eastport",
             "mad"       : 3.6,
-            "median"    : 1.1,
+            "median"    : 0.8,
             "offset"    : null,
             "passes"    : 113,
             "station"   : "NWLON_8410140",
@@ -180,8 +180,8 @@
         {
             "anchor"    : true,
             "label"     : "Cutler Farris Wharf",
-            "mad"       : 4.2,
-            "median"    : 1.9,
+            "mad"       : 4.1,
+            "median"    : 1.5,
             "offset"    : null,
             "passes"    : 136,
             "station"   : "NWLON_8411060",
@@ -191,10 +191,10 @@
         {
             "anchor"    : true,
             "label"     : "Bar Harbor",
-            "mad"       : 2.5,
+            "mad"       : 2.6,
             "median"    : 2.9,
             "offset"    : 1.8,
-            "passes"    : 164,
+            "passes"    : 165,
             "station"   : "NWLON_8413320",
             "tier"      : "high",
             "uncertain" : false
@@ -202,10 +202,10 @@
         {
             "anchor"    : true,
             "label"     : "Portland",
-            "mad"       : 2.6,
+            "mad"       : 2.7,
             "median"    : 5.9,
             "offset"    : null,
-            "passes"    : 162,
+            "passes"    : 163,
             "station"   : "NWLON_8418150",
             "tier"      : "high",
             "uncertain" : false
@@ -214,9 +214,9 @@
             "anchor"    : true,
             "label"     : "Seavey Island",
             "mad"       : 10.4,
-            "median"    : 2.9,
+            "median"    : 3.2,
             "offset"    : null,
-            "passes"    : 112,
+            "passes"    : 113,
             "station"   : "NWLON_8419870",
             "tier"      : "high",
             "uncertain" : false
@@ -224,10 +224,10 @@
         {
             "anchor"    : true,
             "label"     : "Saco River at Camp Ellis near Saco",
-            "mad"       : 3.2,
-            "median"    : 3.3,
+            "mad"       : 3.4,
+            "median"    : 3.4,
             "offset"    : 131.1,
-            "passes"    : 160,
+            "passes"    : 161,
             "station"   : "USGS_tide_Saco_ME",
             "tier"      : "high",
             "uncertain" : true
@@ -235,10 +235,10 @@
         {
             "anchor"    : false,
             "label"     : "Lindsey Brook, Rockland",
-            "mad"       : 67.9,
+            "mad"       : 71.1,
             "median"    : -317.3,
             "offset"    : null,
-            "passes"    : 9,
+            "passes"    : 11,
             "station"   : "brown_tide_ME_RLB",
             "tier"      : "pending",
             "uncertain" : false
@@ -246,10 +246,10 @@
         {
             "anchor"    : false,
             "label"     : "Rockland Public Landing, Rockland",
-            "mad"       : 2.1,
-            "median"    : 5.8,
+            "mad"       : 3.0,
+            "median"    : 5.7,
             "offset"    : null,
-            "passes"    : 8,
+            "passes"    : 9,
             "station"   : "brown_tide_ME_RPL",
             "tier"      : "lower",
             "uncertain" : false
