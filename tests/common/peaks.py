@@ -120,10 +120,11 @@ def matched(gauges: int, root: str):
     print(peak())
 
     pairings(
-        config  = PipelineConfig(),
-        heights = heights,
-        ratings = Ratings(ratings=[]),
-        series  = [Snapshot.of(ErddapSeries(station=station)) for station in stations]
+        config   = PipelineConfig(),
+        heights  = heights,
+        ratings  = Ratings(ratings=[]),
+        series   = [Snapshot.of(ErddapSeries(station=station)) for station in stations],
+        stations = DataFrame({"anchor": False, "latitude": 44.0, KEY: stations})
     )
 
     print(peak())

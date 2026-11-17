@@ -46,6 +46,9 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'spread-rings'    : findings.rings,
   'swath'           : swath,
   'telescope'       : findings.telescope,
+  'tide-check'      : findings.tideCheck,
+  'tide-gaps'       : findings.tideGaps,
+  'tide-short'      : findings.tideShort,
   'traced'          : findings.traced,
   'window'          : search
 }

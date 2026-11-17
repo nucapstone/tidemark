@@ -83,3 +83,21 @@ export const SpreadRings = defineAsyncComponent(async () =>
  */
 export const TwoCauses = defineAsyncComponent(async () =>
   (await import('../neighbors/causes.tsx')).TwoCauses)
+/**
+ * The tide page's figure of each constituent's departure from NOAA against
+ * the record's length, loaded apart from the page holding it.
+ */
+export const ShortRecords = defineAsyncComponent(async () =>
+  (await import('../findings/short.tsx')).ShortRecords)
+/**
+ * The tide page's figure of the miss across each hidden gap, loaded apart
+ * from the page holding it.
+ */
+export const GapMiss = defineAsyncComponent(async () =>
+  (await import('../findings/gaps.tsx')).GapMiss)
+/**
+ * The tide page's figure of the fit less NOAA at each station, loaded apart
+ * from the page holding it.
+ */
+export const NoaaCheck = defineAsyncComponent(async () =>
+  (await import('../findings/check.tsx')).NoaaCheck)

@@ -14,6 +14,7 @@ from pytest          import MonkeyPatch, fixture, mark, param
 from tidemark.site.identity.terminal      import Notice, Unit, relative
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import COOPS, KEY, StationSchema
+from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.responses    import Responses
 from tidemark.sources.services.exceptions import Unrecorded
 from tidemark.sources.services.schemas    import Fetched
@@ -36,12 +37,13 @@ def assembling(data: object, monkeypatch: MonkeyPatch, recorded: Path) -> Assemb
 
     Returns:
         A function pointing `Catalog.assembled` at the catalog it is
-        given.
+        given and `Harmonics.assembled` at the shipped harmonics.
     """
     def point(table: Catalog):
         """
         Points `Catalog.assembled` at `table`, once `track` has handed over
-        the one read.
+        the one read, and `Harmonics.assembled` at the harmonics table the
+        package ships.
         """
         monkeypatch.setattr(
             Catalog,
@@ -50,6 +52,11 @@ def assembling(data: object, monkeypatch: MonkeyPatch, recorded: Path) -> Assemb
                 lambda cls, shipped=None, track=iter:
                     [*track(["read"]), table][-1]
             )
+        )
+        monkeypatch.setattr(
+            Harmonics,
+            "assembled",
+            classmethod(lambda cls, stations, track=iter: cls.shipped())
         )
 
     return point
@@ -138,8 +145,8 @@ def test_a_check_rebuilds_under_a_replaying_tape_and_a_rebuild_under_a_recording
     monkeypatch: MonkeyPatch
 ):
     """
-    Asserts that a check rebuilds under a replaying tape, and a rebuild
-    under a recording tape.
+    Asserts that a check rebuilds the station table and the harmonics under
+    a replaying tape, and a rebuild both under a recording tape.
     """
     seen = []
 
@@ -151,11 +158,21 @@ def test_a_check_rebuilds_under_a_replaying_tape_and_a_rebuild_under_a_recording
 
         return shipped
 
+    def harmonized(cls: type, stations: object, *, track: object = iter) -> Harmonics:
+        """
+        Notes whether the tape open replays, returning the shipped
+        harmonics.
+        """
+        seen.append(Fetched.tape.replaying)
+
+        return cls.shipped()
+
     monkeypatch.setattr(Catalog, "assembled", classmethod(asked))
+    monkeypatch.setattr(Harmonics, "assembled", classmethod(harmonized))
     invoke("catalog", "--check")
     invoke("catalog")
 
-    assert seen == [True, False]
+    assert seen == [True, True, False, False]
 
 
 @mark.usefixtures("data", "recorded", "shipped")
