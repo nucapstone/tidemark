@@ -88,3 +88,17 @@ it('builds the bat’s October rule, so the bat shows while the page’s root ca
   expect(optimize((await compiled(SHEET)).build(['october:block'])).code)
     .toMatch(/\.october\\:block:where\(\[data-october\], \[data-october\] \*\) \{\s*display: block;/u)
 })
+
+describe('the card a mark of the offsets page opens', () => {
+  it('fades in whole over the calm pause under reduced motion, outranking the base sheet’s 1 ms', async () => {
+    const sheet = optimize((await compiled(SHEET)).build(['swell-card'])).code
+    expect(sheet).toMatch(/reduce\)\s*\{\s*\.swell-card \{\s*animation: var\(--animate-swell-fades\) !important;/u)
+    expect(sheet).toMatch(/transition: opacity var\(--tm-pause-calm\) var\(--tm-ease-steady\) !important;/u)
+  })
+
+  it('rises each part a lag after the part below it only where motion is allowed', async () => {
+    expect(optimize((await compiled(SHEET)).build(['swell-part'])).code).toMatch(
+      /no-preference\)\s*\{\s*\.swell-part \{\s*animation: var\(--animate-swell-rises\);\s*animation-delay: calc\(var\(--tm-time-lag\) \* \(1 \+ 1\.5 \* var\(--tm-swell-step, 0\)\)\);/u
+    )
+  })
+})

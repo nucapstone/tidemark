@@ -3,25 +3,32 @@ import { home }         from '../../../theme/components/findings/page.ts'
 import { test as base } from '../harness/mounting.ts'
 
 /**
- * Reads the card a figure's mark opens, its title over each row's name
- * beside its value, or nothing where no card is up.
+ * Reads the card a figure's mark opens, the words of its band, one run a
+ * part, over its tag, each row's name beside its figure, unit, and spread,
+ * and the sentence it closes on, or nothing where no card is up.
  */
-export function cardRead(): { rows: [string, string][], title: string } | null {
+export function cardRead(): { closing: string, rows: [string, string][], tag: string, title: string } | null {
   const panel = document.querySelector('[role=tooltip]')
+  const band  = panel?.querySelector('.tm-card-band')
+  const runs  = band && [band, ...band.querySelectorAll('*')].filter(part => part.children.length === 0)
+  const cells = panel ? [...panel.querySelectorAll('dd')].map(cell => cell.textContent) : []
   return panel && {
-    title : panel.querySelector('.tm-card-band')!.textContent,
-    rows  : [...panel.querySelectorAll('li')].map(row => {
-      const [, name, value] = [...row.children].map(cell => cell.textContent)
-      return [name!, value!]
-    })
+    title   : runs!.map(part => part.textContent).join(' '),
+    tag     : panel.querySelector('.tm-card-band .uppercase')!.textContent,
+    rows    : [...panel.querySelectorAll('dt')].map((term, at) => [
+      term.textContent,
+      cells.slice(3 * at, 3 * at + 3).filter(Boolean).join(' ')
+    ]),
+    closing : panel.querySelector('p')!.textContent
   }
 }
 
 /**
- * Reads the classes of the spot each row of the open card opens on.
+ * Reads the hue the open card sets on `property`, the hue its band takes
+ * unless another is named.
  */
-export const spotsRead = (): string[] => [...document.querySelectorAll('[role=tooltip] li > span:first-child')]
-  .map(spot => spot.getAttribute('class')!)
+export const hueRead = (property = '--tm-card-hue'): string =>
+  document.querySelector<HTMLElement>('[role=tooltip]')!.style.getPropertyValue(property)
 
 /**
  * Writes a length in centimeters with its sign.

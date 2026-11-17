@@ -1,9 +1,9 @@
 import { type ComputedRef, type Ref, type VNode, computed } from 'vue'
 
-import * as found      from '../../../lib/shared/findings/traces.ts'
-import { MOVE }        from './figure.tsx'
-import type { Family } from './page.ts'
-import { portGlyph }   from './port.tsx'
+import * as found           from '../../../lib/shared/findings/traces.ts'
+import { MOVE }             from './figure.tsx'
+import { type Family, KEY } from './page.ts'
+import { portGlyph }        from './port.tsx'
 
 /**
  * What the key reads: what every figure reads, whether a pointer or the
@@ -18,6 +18,16 @@ interface Keyed {
   readonly open   : Ref<boolean>
 }
 
+/**
+ * The day of the pass the page shows as the key writes it under the gauge's
+ * name, `Jul 30, 2023`, read in UTC as the pass's time is written.
+ */
+const DAY = new Intl.DateTimeFormat('en-US', {
+  day      : 'numeric',
+  month    : 'short',
+  timeZone : 'UTC',
+  year     : 'numeric'
+})
 /**
  * The canvas a gauge's name is measured on, made at the first measure.
  */
@@ -100,13 +110,14 @@ export function keyOf(filter: Keyed, port: VNode): VNode {
   const rest = (on: boolean) => (): void => { hot.value = on }
   return (
     <div
-      class={['fixed right-16 bottom-16', moving.value ? MOVE : '', open.value ? 'opacity-0' : 'opacity-100']}
+      class={['fixed', moving.value ? MOVE : '', open.value ? 'opacity-0' : 'opacity-100']}
       data-filter='key'
       inert={open.value}
+      ref={KEY}
       style={{
-        maxWidth  : 'calc(100vw - var(--tm-space-32))',
+        ...family.dock.key.value,
         transform : open.value ? 'translateY(12px)' : 'none',
-        zIndex    : 'var(--vp-z-index-local-nav)'
+        zIndex    : 'calc(var(--vp-z-index-local-nav) + 2)'
       }}
     >
       <button
@@ -126,10 +137,12 @@ export function keyOf(filter: Keyed, port: VNode): VNode {
       >
         <span class='flex min-w-0 items-center gap-10 p-4 pr-8'>
           {port}
-          <span class='grid min-w-0 gap-2' style={{ width: `${wholeWidth(name)}px` }}>
+          <span class='grid min-w-0 gap-2' style={{ minWidth: `${wholeWidth(name)}px` }}>
             <span class='truncate font-title text-16 leading-20 text-ink'>{name}</span>
             {' '}
-            <span class='caps leading-16 text-quiet tabular-nums'>{found.dayOf(trace)}</span>
+            <span class='font-text text-13 leading-16 whitespace-nowrap text-quiet tabular-nums'>
+              {DAY.format(new Date(trace.time))}
+            </span>
           </span>
           {' '}
           {wordOf(lit)}

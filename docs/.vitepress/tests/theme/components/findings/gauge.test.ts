@@ -7,7 +7,7 @@ import * as gauges                           from '../../../../lib/shared/findin
 import * as found                            from '../../../../lib/shared/findings/traces.ts'
 import { GaugeGrouped }                      from '../../../../theme/components/findings/gauge.tsx'
 import { PASS, STATION }                     from '../../../../theme/components/findings/page.ts'
-import { cardRead, signed, spotsRead, test } from '../../../common/findings/page.ts'
+import { cardRead, hueRead, signed, test }   from '../../../common/findings/page.ts'
 import { optionsIn, pick }                   from '../../../common/harness/controls.ts'
 import { after }                             from '../../../common/harness/mounting.ts'
 
@@ -136,24 +136,26 @@ describe('one gauge’s card', () => {
     const widget = mount(GaugeGrouped)
     const trace  = OPENED.passes[0]!
     await pointAt(widget, trace, chart)
+    const day = (parts: Intl.DateTimeFormatOptions): string =>
+      new Date(trace.time).toLocaleDateString('en-US', { timeZone: 'UTC', ...parts })
     expect(cardRead()).toStrictEqual({
-      title : found.passNamed(trace),
-      rows  : [
+      title   : [day({ day: 'numeric' }), day({ month: 'long', year: 'numeric' }), day({ weekday: 'long' })].join(' '),
+      tag     : `cycle ${trace.cycle} · pass ${trace.pass} · ${found.headingOf(trace)}bound`,
+      rows    : [
         ['SWOT', `${found.centimeters(trace.height)} ±${found.centimeters(trace.uncertainty)}`],
         ['Gauge', found.centimeters(trace.level)],
-        ['SWOT - Gauge', signed(trace.residual)],
+        ['SWOT − Gauge', signed(trace.residual)],
         ['Gauge’s offset', signed(OPENED.usual)],
         ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
-      ]
+      ],
+      closing : expect.stringMatching(/^SWOT reads [\d.]+ cm (?:above|below) the gauge here, [\d.]+ cm (?:above|below) the gauge’s offset\.$/u)
     })
   })
 
-  test('opens each row on the spot the charts draw it with, the gauge’s level a ring '
-     + 'and the offsets on none', async () => {
+  test('opens the card in the hue the charts draw the pass with', async () => {
     const widget = mount(GaugeGrouped)
     await pointAt(widget, OPENED.passes[0]!, 0)
-    expect(spotsRead().map(spot => spot.replace('inline-block size-8 shrink-0 rounded-pill', '').trim()))
-      .toStrictEqual(['bg-toronto-shown', 'border-1.5 border-quiet', 'bg-toronto-shown', '', ''])
+    expect(hueRead()).toBe('var(--tm-toronto-shown)')
   })
 
   test('names the median of the pass’s own group where the passes group by way', async () => {
@@ -173,17 +175,18 @@ describe('one gauge’s card, as the pointer moves', () => {
     const lines  = (): number => widget.findAll('[data-part=reached]').length
     expect(lines()).toBe(2)
     await mark.trigger('pointerleave')
-    await after(PAUSES.station)
+    await after(PAUSES.swell)
     expect(lines()).toBe(0)
   })
 
-  test('closes the card a beat after the pointer leaves the pass, which a press still picks', async () => {
+  test('closes the card a swell’s pause after the pointer leaves the pass, which a press still picks', async () => {
     const widget = mount(GaugeGrouped)
     const trace  = OPENED.passes.at(-1)!
     const mark   = await pointAt(widget, trace, 0)
     await mark.trigger('pointerleave')
+    await after(PAUSES.swell - PAUSES.beat)
     expect(cardRead()).not.toBeNull()
-    await after(PAUSES.station)
+    await after(PAUSES.beat)
     expect(cardRead()).toBeNull()
     await mark.find('g').trigger('click')
     expect(PASS.value).toBe(found.keyOf(trace))

@@ -5,9 +5,10 @@ import { describe, expect }                        from 'vitest'
 
 import * as gauges                           from '../../../../lib/shared/findings/gauges.ts'
 import * as found                            from '../../../../lib/shared/findings/traces.ts'
+import { declared }                         from '../../../../lib/shared/identity/declared.ts'
 import { PassAcross }                        from '../../../../theme/components/findings/crossing.tsx'
 import { PASS, STATION }                     from '../../../../theme/components/findings/page.ts'
-import { cardRead, signed, spotsRead, test } from '../../../common/findings/page.ts'
+import { cardRead, hueRead, signed, test }   from '../../../common/findings/page.ts'
 import { after }                             from '../../../common/harness/mounting.ts'
 
 /**
@@ -146,19 +147,21 @@ describe('one pass across the gauges, its card', () => {
       .find(each => barOf(widget, each.station))!
     await barOf(widget, trace.station).trigger('pointerenter')
     expect(cardRead()).toStrictEqual({
-      title : `${found.namedOf(trace.station)}, ${kind}`,
-      rows  : [
-        ['SWOT - Gauge', `${signed(trace.residual)} ±${found.centimeters(trace.uncertainty)}`],
+      title   : found.namedOf(trace.station),
+      tag     : kind,
+      rows    : [
+        ['SWOT − Gauge', `${signed(trace.residual)} ±${found.centimeters(trace.uncertainty)}`],
         ['SWOT', found.centimeters(trace.height)],
         ['Gauge', found.centimeters(trace.level)],
         ['Median across the gauges', signed(found.offsetOf(found.OPENS.traces))],
         ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
-      ]
+      ],
+      closing : expect.stringMatching(/^SWOT reads [\d.]+ cm (?:above|below) the gauge here, [\d.]+ cm (?:above|below) the median across the gauges\.$/u)
     })
   })
 
-  test.for([['kept', false], ['set aside', true]] as const)('opens SWOT less a gauge the screen keeps or sets '
-     + 'aside on the spot of its bar, here %s', async ([, screened]) => {
+  test.for([['kept', false], ['set aside', true]] as const)('opens the card on a gauge the screen keeps or sets '
+     + 'aside in the hue of its bar, here %s', async ([, screened]) => {
     const crossing = gauges.CROSSED.find(each => each.traces.some(trace => trace.screened))!
     const widget   = mounted(crossing.traces[0]!.station, crossing.key)
     const trace    = crossing.traces
@@ -167,16 +170,18 @@ describe('one pass across the gauges, its card', () => {
     const bar      = barOf(widget, trace.station)
     await bar.trigger('pointerenter')
     const fill     = bar.find('rect[height="12"]').classes().find(name => name.startsWith('fill-'))!
-    expect(spotsRead()[0]).toContain(fill.replace('fill-', 'bg-'))
+    expect(hueRead()).toBe(declared(fill.replace('fill-', '')))
+    expect(hueRead('--tm-hue-text')).not.toBe('')
   })
 
-  test('closes the card a beat after the pointer leaves the gauge', async () => {
+  test('holds the card a swell’s pause after the pointer leaves the gauge, then closes it', async () => {
     const widget = mounted(found.OPENS_AT, found.OPENS.key)
     const bar    = barOf(widget, found.OPENS.traces[0]!.station)
     await bar.trigger('pointerenter')
     await bar.trigger('pointerleave')
+    await after(PAUSES.swell - PAUSES.beat)
     expect(cardRead()).not.toBeNull()
-    await after(PAUSES.station)
+    await after(PAUSES.beat)
     expect(cardRead()).toBeNull()
   })
 })

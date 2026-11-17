@@ -2,13 +2,13 @@ import { type Card, Reach, WORDS }     from '@tidemark/kit/chrome'
 import * as svg                        from '@tidemark/kit/drawing'
 import { type VNode, defineComponent } from 'vue'
 
-import { centimeters, figure }    from '../../../lib/shared/common/lengths.ts'
-import * as gauges                from '../../../lib/shared/findings/gauges.ts'
-import * as found                 from '../../../lib/shared/findings/traces.ts'
-import * as drawn                 from './figure.tsx'
-import { HUES, type Hue }         from './marks.tsx'
-import { type Family, useFamily } from './page.ts'
-import { hueOf, timelineOf }      from './timeline.tsx'
+import { centimeters, figure }                from '../../../lib/shared/common/lengths.ts'
+import * as gauges                            from '../../../lib/shared/findings/gauges.ts'
+import * as found                             from '../../../lib/shared/findings/traces.ts'
+import * as drawn                             from './figure.tsx'
+import { HUES, type Hue }                     from './marks.tsx'
+import { type Dock, type Family, useFamily } from './page.ts'
+import { hueOf, timelineOf }                  from './timeline.tsx'
 
 /**
  * How far past its usual residual a gauge's bar reaches before it is held at
@@ -29,7 +29,7 @@ const LETTER = 6.6
  * Sets every gauge on `crossing` as a table, from south to north.
  */
 const gaugesTable = (crossing: found.Crossing): VNode[] => drawn.tableOf(
-  ['Gauge', 'Kind', 'SWOT - Gauge', 'Uncertainty', 'Screen'],
+  ['Gauge', 'Kind', 'SWOT − Gauge', 'Uncertainty', 'Screen'],
   crossing.traces.map(trace => [
     found.namedOf(trace.station),
     gauges.tracedOf(trace.station).where.anchor ? 'Anchor' : 'Target',
@@ -74,24 +74,38 @@ function crossingReadout(family: Family, crossing: found.Crossing): VNode {
 }
 
 /**
- * Sets the card a gauge's bar opens, naming the gauge as an anchor or a
- * target over SWOT less the gauge with its uncertainty, after the spot of the
- * bar's hue, SWOT's height and the gauge's level on NAVD 88, the median
- * across the gauges on `crossing`, and the median anchor offset.
+ * Sets the card a gauge's bar opens, naming the gauge over its kind, an
+ * anchor or a target, then SWOT less the gauge with its uncertainty, in the
+ * hue of the bar, SWOT's height and the gauge's level on NAVD 88, the
+ * median across the gauges on `crossing` the card closes on, and the
+ * median anchor offset.
  */
-function gaugeCard(trace: found.Trace, crossing: found.Crossing, card: Card<found.Trace>): VNode {
+function gaugeCard(trace: found.Trace, crossing: found.Crossing, card: Card<found.Trace>, dock: Dock): VNode {
   const kind = gauges.tracedOf(trace.station).where.anchor ? 'anchor' : 'target'
-  return drawn.factsCard(`${found.namedOf(trace.station)}, ${kind}`, [
-    {
-      name  : 'SWOT - Gauge',
-      spot  : trace.screened ? 'bg-quiet' : HUES[hueOf(gauges.departureOf(trace))].spot,
-      value : `${signed(trace.residual)} ±${centimeters(trace.uncertainty)}`
-    },
-    { name: 'SWOT', value: centimeters(trace.height) },
-    { name: 'Gauge', value: centimeters(trace.level) },
-    { name: 'Median across the gauges', value: signed(found.offsetOf(crossing.traces)) },
-    drawn.ANCHORED
-  ], card)
+  return drawn.factsCard({
+    hue      : trace.screened ? null : hueOf(gauges.departureOf(trace)),
+    named    : found.namedOf(trace.station),
+    tag      : kind,
+    measured : [
+      {
+        name   : 'SWOT − Gauge',
+        role   : 'leads',
+        signed : true,
+        spread : trace.uncertainty,
+        value  : trace.residual
+      },
+      { name: 'SWOT', value: trace.height },
+      { name: 'Gauge', value: trace.level }
+    ],
+    reading: [
+      {
+        name   : 'Median across the gauges',
+        role   : 'against',
+        signed : true,
+        value  : found.offsetOf(crossing.traces)
+      }
+    ]
+  }, card, dock)
 }
 
 /**
@@ -274,7 +288,7 @@ export const PassAcross = defineComponent({
             drawn.cardOf('Every pass, along time', counted, timelineOf(crossing, width)),
             drawn.cardOf('Each gauge against its usual', day, gauged, gaugeLine(crossing, reach.shown.value))
           ], () => gaugesTable(crossing))}
-          {card.shown(trace => gaugeCard(trace, crossing, card))}
+          {card.shown(trace => gaugeCard(trace, crossing, card, family.dock))}
         </div>
       )
     }

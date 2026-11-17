@@ -3,7 +3,7 @@ import * as svg          from '@tidemark/kit/drawing'
 import { extent, ticks } from 'd3-array'
 import type { VNode }    from 'vue'
 
-import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'
+import { figure }              from '../../../lib/shared/common/lengths.ts'
 import type { Traced }         from '../../../lib/shared/findings/gauges.ts'
 import * as found              from '../../../lib/shared/findings/traces.ts'
 import * as figured            from './figure.tsx'
@@ -190,29 +190,31 @@ export function residualsChart(
 }
 
 /**
- * Sets the card a pass on either time chart opens, naming the pass over
- * SWOT's height with its uncertainty and the gauge's level on NAVD 88, SWOT
- * less the gauge, the median of the pass's group where the passes group by
- * year or by way, the gauge's offset, and the median anchor offset, each
- * the charts draw after the spot they draw it with.
+ * Sets the card a pass on either time chart opens, naming the pass's day
+ * over its cycle, pass, and way, then SWOT's height with its uncertainty
+ * and the gauge's level on NAVD 88, SWOT less the gauge in the hue of the
+ * pass's group, the median of that group where the passes group by year or
+ * by way, the gauge's offset the card closes on, and the median anchor
+ * offset.
  */
-export function passCard(trace: found.Trace, { card, grouping, one }: marks.Charting): VNode {
+export function passCard(trace: found.Trace, { card, family, grouping, one }: marks.Charting): VNode {
   const group   = grouping.at[one.passes.indexOf(trace)]!
-  const spot    = marks.HUES[grouping.hues[group]!].spot
   const peers   = one.passes.filter((_, index) => grouping.at[index] === group)
   const grouped = grouping.key === 'none'
     ? []
-    : [{
-      name  : `Median, ${grouping.names[group]!}`,
-      spot  : marks.HUES[grouping.medians[group]!].spot,
-      value : centimeters(found.offsetOf(peers), { signed: true })
-    }]
-  return figured.factsCard(found.passNamed(trace), [
-    { name: 'SWOT', spot, value: `${centimeters(trace.height)} ±${centimeters(trace.uncertainty)}` },
-    { name: 'Gauge', spot: 'border-1.5 border-quiet', value: centimeters(trace.level) },
-    { name: 'SWOT - Gauge', spot, value: centimeters(trace.residual, { signed: true }) },
-    ...grouped,
-    { name: 'Gauge’s offset', value: centimeters(one.usual, { signed: true }) },
-    figured.ANCHORED
-  ], card)
+    : [{ name: `Median, ${grouping.names[group]!}`, signed: true, value: found.offsetOf(peers) }]
+  return figured.factsCard({
+    hue      : grouping.hues[group]!,
+    named    : new Date(trace.time),
+    tag      : `cycle ${trace.cycle} · pass ${trace.pass} · ${found.headingOf(trace)}bound`,
+    measured : [
+      { name: 'SWOT', spread: trace.uncertainty, value: trace.height },
+      { name: 'Gauge', value: trace.level },
+      { name: 'SWOT − Gauge', role: 'leads', signed: true, value: trace.residual }
+    ],
+    reading: [
+      ...grouped,
+      { name: 'Gauge’s offset', role: 'against', signed: true, value: one.usual }
+    ]
+  }, card, family.dock)
 }
