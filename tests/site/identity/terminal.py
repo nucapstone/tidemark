@@ -12,7 +12,7 @@ from io              import StringIO
 from loguru          import logger
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
-from re              import findall
+from re              import findall, fullmatch
 from rich.color      import Color
 from rich.progress   import Task, TaskID
 from rich.style      import Style
@@ -933,6 +933,29 @@ def test_a_screen_shows_the_steps_lines_where_verbose_and_every_warning_regardle
     logger.complete()
 
     assert said(screen.errors.file.getvalue().splitlines()) == shown
+
+
+@mark.usefixtures("logged")
+def test_a_screen_writes_each_log_line_with_its_time_to_the_millisecond_and_no_zone(
+    screened: Callable[..., Screen]
+):
+    """
+    Asserts that a screen prints each log line as loguru 0.7.3's default
+    format writes it, the time to the millisecond with no zone, then the
+    level padded to eight, the place that logged it, and the message.
+    """
+    screen = screened()
+    screen.listen()
+    logger.warning("a warning")
+    logger.complete()
+
+    assert fullmatch(
+        (
+            r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \| "
+            r"WARNING  \| \S+:\S+:\d+ - a warning"
+        ),
+        screen.errors.file.getvalue().removesuffix("\n")
+    )
 
 
 @mark.parametrize(

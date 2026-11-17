@@ -877,7 +877,14 @@ class Screen:
             self.logged,
             colorize = True,
             enqueue  = True,
-            level    = "DEBUG" if self.verbose else "WARNING"
+            # Matches loguru 0.7.3's `LOGURU_FORMAT` in `loguru/_defaults.py`
+            format = (
+                "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
+                "<level>{level: <8}</level> | "
+                "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan>"
+                " - <level>{message}</level>"
+            ),
+            level = "DEBUG" if self.verbose else "WARNING"
         )
 
     def logged(self, message: str):
