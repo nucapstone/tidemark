@@ -345,8 +345,9 @@ def test_a_failed_replay_on_a_terminal_draws_its_step_in_red(
 ):
     """
     Asserts that on a color terminal a failed replay sets FAILED on a red
-    badge in the ink of the ground, and draws its segment of the strip and
-    the time it took in that red, in the palette of the terminal's ground.
+    badge in the ink of the ground, and draws its segment of the strip, its
+    `7 Replay` label, and the time it took in that red, in the palette of
+    the terminal's ground.
     """
     ran = started(
         "--replay",

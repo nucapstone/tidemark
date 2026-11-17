@@ -95,12 +95,12 @@ describe('the tape the session plays', () => {
   })
 
   it.each(['dark', 'light'] as const)(
-    'draws the finished strip in each color of the tide the script works out, in the %s scheme',
+    'draws the finished strip cell by cell in the colors of the tide the script works out, in the %s scheme',
     scheme => {
       const session = new Session(scheme, '1.3.0')
-      const printed = session.tape(true).map(([, text]) => text).join('')
-      expect(stepped(session.ink).filter(rgb => !printed.includes(`\u001B[38;2;${rgb}m▄`)))
-        .toStrictEqual([])
+      const strip   = played(session.tape(true)).rows.findLast(cells => cells.some(([glyph]) => glyph === '▄'))!
+      expect(strip.filter(([glyph]) => glyph === '▄').map(([, { fg }]) => fg))
+        .toStrictEqual(stepped(session.ink).map(rgb => `rgb(${rgb.replaceAll(';', ' ')})`))
     }
   )
 
