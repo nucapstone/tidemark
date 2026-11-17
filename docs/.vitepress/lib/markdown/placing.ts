@@ -30,21 +30,6 @@ const closes = (tokens: Tokens, opens: number): number => {
 }
 
 /**
- * Where the code block opening on `fence` ends among the tokens from `opens`
- * to `ends`, past the list that follows it, which a page writes to annotate
- * its lines.
- */
-function fenced(tokens: Tokens, opens: number, ends: number, fence: string): number {
-  const at = tokens.findIndex((token, index) =>
-    index > opens && index < ends && token.type === 'fence' && token.content.startsWith(fence))
-  if (at === -1) throw new Error(`no code block opening on ${fence} to place a drawing after`)
-  const list = tokens[at + 1]
-  if (!list?.type.endsWith('list_open')) return at + 1
-  return tokens.findIndex((token, index) =>
-    index > at && token.type === list.type.replace('open', 'close') && token.level === list.level) + 1
-}
-
-/**
  * Sets the drawing `placement` names into the page `state` holds, and where
  * the placement defers its region and the page is not rendered for the site's
  * search, holds the region's markup through `defer` and leaves in its place an
@@ -95,14 +80,13 @@ const restingAt = (tokens: Tokens, drawing: string): number => tokens.findIndex(
  * Where a placement's drawing goes among `tokens`, as the first token it takes
  * in and the token it ends before, and whether it wraps what lies between or
  * stands at the end. A section runs from its heading to the next, and a region
- * between its two markers, which it always wraps. A drawing that stands after
- * a code block of its section stands past that block's list, and one opening
- * on a frame the section embedded stands where that frame stood, at `resting`.
+ * between its two markers, which it always wraps. A drawing opening on a frame
+ * the section embedded stands where that frame stood, at `resting`.
  */
 function spanOf(
-  tokens                                                         : Tokens,
-  { after, draw, fence, opens: opening, region, wraps = false } : Placement,
-  resting                                                        : number
+  tokens                                                  : Tokens,
+  { after, draw, opens: opening, region, wraps = false } : Placement,
+  resting                                                 : number
 ): { ends: number, from: number, wraps: boolean } {
   if (region !== undefined) {
     const at = (closing: boolean): number =>
@@ -118,7 +102,6 @@ function spanOf(
   if (heading === -1) throw new Error(`no section named ${after} to place the ${draw} drawing in`)
   if (opening) return { ends: heading + 3, from: heading + 3, wraps: false }
   const ends = closes(tokens, heading)
-  if (fence !== undefined) return { ends: fenced(tokens, heading, ends, fence), from: heading + 3, wraps }
   return { ends: resting > heading && resting <= ends ? resting : ends, from: heading + 3, wraps }
 }
 

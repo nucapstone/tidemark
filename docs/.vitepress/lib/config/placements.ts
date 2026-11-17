@@ -34,7 +34,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],
   [sectionPage('studies', 'water')]      : [{ after: 'Its Measured Size', draw: 'tides' }],
   [sectionPage('data', 'swot')]          : [{ after: 'Finding the Window', draw: 'window' }, { draw: 'held', region: 'tables-passes' }],
-  [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
+  [sectionPage('reproduce', 'clone')]    : [{ after: 'What the Script Runs', draw: 'install' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reproduce', 'index')]    : [
     { after: 'Starting from Zero', draw: 'walkthrough', wraps: true }

@@ -103,7 +103,6 @@
       translate : calc(-1 * var(--tm-space-10)) 0;
     }
   }
-  --animate-window-opens : window-opens var(--tm-time-settle) var(--tm-glide);
   --animate-wire-bead    : wire-bead var(--tm-time-travel) var(--tm-glide) forwards;
   --animate-wire-flow    : wire-flow var(--tm-time-travel) linear;
   --animate-wire-pen     : wire-pen var(--tm-time-settle) var(--tm-glide);
@@ -122,14 +121,6 @@
     to {
       opacity : var(--tm-opacity-0);
       scale   : var(--tm-scale-170);
-    }
-  }
-
-  @keyframes window-opens {
-    from {
-      opacity   : var(--tm-opacity-0);
-      scale     : var(--tm-opened);
-      translate : 0 var(--tm-space-8);
     }
   }
 

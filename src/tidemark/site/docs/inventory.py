@@ -25,7 +25,6 @@ from tidemark.site.docs.lineage           import Lineage
 from tidemark.site.docs.outputs           import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.site.docs.records           import Identity, Records
 from tidemark.site.docs.repository        import Doctor, Labels, Pins, Tasks
-from tidemark.site.docs.session           import Session
 from tidemark.site.docs.talks             import Talk
 from tidemark.site.identity.marks         import Marks
 from tidemark.site.identity.schemas       import Report
@@ -81,7 +80,6 @@ class Outputs(RootModel[list[Output]]):
         identity     = Identity()
         kit          = Kit.read()
         marks        = Marks()
-        pins         = Pins.read(tree)
         records      = Records.documented()
         tasks        = Tasks(tree=tree)
         values       = Values.shipped()
@@ -295,14 +293,6 @@ class Outputs(RootModel[list[Output]]):
                 value   = lambda: schedule().passes
             ),
             Document.json(
-                name  = "session",
-                page  = RENDERED / "session.json",
-                value = lambda: Document.columned(
-                    Session.shipped(pins=pins).model_dump(),
-                    "steps"
-                )
-            ),
-            Document.json(
                 name  = "studies",
                 page  = RENDERED / "studies.json",
                 value = lambda: bibliography.listed
@@ -376,7 +366,7 @@ class Outputs(RootModel[list[Output]]):
             Noted(
                 name     = "pins",
                 page     = Path(".claude/CLAUDE.md"),
-                rendered = pins.table
+                rendered = Pins.read(tree).table
             ),
             Region(
                 name     = "records",

@@ -597,12 +597,6 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the key reads as well.
     """
 
-    opened: float = Field(default=0.96, gt=0, lt=1)
-    """
-    How large a window stands against its own size as it starts to open,
-    such as the second window of the install's terminal.
-    """
-
     tints: frozendict[str, Percent] = frozendict(
         band  = 24,
         card  = 16,
@@ -1506,8 +1500,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 "grown"    : f"{shapes.grown:g}",
                 "half"     : f"{shapes.half:g}",
                 "key-mark" : f"{shapes.mark}px",
-                "lifted"   : f"{shapes.lifted:g}",
-                "opened"   : f"{shapes.opened:g}"
+                "lifted"   : f"{shapes.lifted:g}"
             },
             self.eased,
             {f"pennant-{name}": value for name, value in self.pennant.written.items()},

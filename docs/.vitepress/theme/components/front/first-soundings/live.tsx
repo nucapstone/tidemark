@@ -125,8 +125,7 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
     },
     view : (opener, shown, hold) => (
       <loaded.InstallTerminal
-        from={0}
-        onUsed={() => { hold(leading(opener, '#clone-and-install', 'at Clone and Install')) }}
+        onUsed={() => { hold(leading(opener, '#the-setup-script', 'at The Setup Script')) }}
         shown={shown}
         windowed={true}
       />

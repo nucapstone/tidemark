@@ -6,19 +6,9 @@ import { type VNode, defineComponent, nextTick, ref, watch } from 'vue'
 import { usePlayed }             from '../../../lib/shared/reproduce/playback.ts'
 import { COLS }                  from '../../../lib/shared/reproduce/script.ts'
 import { Session }               from '../../../lib/shared/reproduce/session.ts'
-import { type Brush, strokesOf } from '../../../lib/shared/reproduce/tty.ts'
 import { lights }                from '../../shared/lights.tsx'
+import { strokes }               from '../../shared/strokes.tsx'
 
-/**
- * The classes each of the 16 ANSI colors gh prints in takes, its bright form
- * drawn as its normal one, and the terminal's own ink for the rest.
- */
-const ANSI: Readonly<Record<number, string>> = {
-  2  : 'text-celadon-text',
-  3  : 'text-apricot-text',
-  6  : 'text-link',
-  10 : 'text-celadon-text'
-}
 /**
  * The pieces of the session's terminal: a Mac's window, its title bar with
  * the three window buttons and its title, over its screen, 80 columns fitted
@@ -45,20 +35,6 @@ const PARTS = tv({
 const ems = COLS * 0.6 + 0.4
 
 /**
- * The classes and the style a cell's look `look` draws its run in.
- */
-function drawn(look: Brush): { class: (false | string | undefined)[], style: Record<string, string> } {
-  const style: Record<string, string> = {}
-  if (typeof look.fg === 'string') style.color = look.fg
-  if (typeof look.bg === 'string') style.backgroundColor = look.bg
-  const ansi = typeof look.fg === 'number' ? ANSI[look.fg] : undefined
-  return {
-    class : [ansi, look.dim && !look.fg && 'text-quiet', look.bold && 'font-700', look.line && 'underline'],
-    style : style
-  }
-}
-
-/**
  * The setup script's session as a terminal plays it, run with `--replay tag`
  * on a Mac in the reader's scheme, its screen keeping to the newest row while
  * the reader has not scrolled back from it.
@@ -73,7 +49,7 @@ export const StartSession = defineComponent({
     const element          = ref<HTMLElement>()
     const { arrivedState } = useScroll(element)
     const { width }        = useElementSize(element)
-    const screen           = usePlayed(
+    const { screen }       = usePlayed(
       still => new Session(isDark.value ? 'dark' : 'light', props.tag).tape(still)
     )
     watch(screen, () => {
@@ -94,7 +70,7 @@ export const StartSession = defineComponent({
             <span class={parts.grid()} style={{ fontSize: `${width.value / ems}px` }}>
               {shown.rows.map((cells, at) => (
                 <span class={parts.row()}>
-                  {strokesOf(cells).map(run => <span {...drawn(run.look)}>{run.text}</span>)}
+                  {strokes(cells)}
                   {shown.cursor && at === shown.row ? <span class={parts.cursor()}> </span> : null}
                 </span>
               ))}
