@@ -532,6 +532,7 @@
   --tm-dash-waterline: 3 5;
   --tm-dash-whole: 1;
   --tm-fit-sample: min(var(--tm-text-27), 4.6cqi);
+  --tm-fit-terminal: min(var(--tm-text-14), 2cqi);
   --tm-tint-band: 24%;
   --tm-tint-card: 16%;
   --tm-tint-cloth: 30%;

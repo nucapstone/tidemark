@@ -1078,12 +1078,17 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The faces whose custom properties Tailwind's font utilities read.
     """
 
-    fits: frozendict[str, Fit] = frozendict(sample=Fit(share=4.6, size=27))
+    fits: frozendict[str, Fit] = frozendict(
+        sample   = Fit(share=4.6, size=27),
+        terminal = Fit(share=2, size=14)
+    )
     """
     Each type size that shrinks with the box it sits in, under the words it
     sets, meaning the sample the identity page sets in each face, which
     shrinks below the card's width at which the widest face sets it on one
-    line.
+    line, and the install terminal's screen, whose 80 columns, each 0.6 em
+    wide, fill 96% of its window at a fiftieth of the window's width, so a
+    window 600 px or wider holds them inside its padding.
     """
 
     formula: PositiveFloat = 1.21

@@ -143,6 +143,7 @@
   --stroke-width-mark-tick-top: var(--tm-stroke-1);
   --stroke-width-mark-trace: var(--tm-stroke-2\.5);
   --text-fit-sample: var(--tm-fit-sample);
+  --text-fit-terminal: var(--tm-fit-terminal);
   --tint-band: var(--tm-tint-band);
   --tint-card: var(--tm-tint-card);
   --tint-cloth: var(--tm-tint-cloth);

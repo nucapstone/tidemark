@@ -11,15 +11,17 @@ import { strokes }               from '../../shared/strokes.tsx'
 
 /**
  * The parts of the install's terminal, a Mac's terminal window, its title bar
- * with the three window buttons, its title centered, and the control that
- * plays the install again, over its screen, which scrolls back through
- * everything printed in it and sideways along a row wider than the window,
- * each row standing whole so the setup script's strip keeps its shape, and
- * the terminal's steady block cursor ending the row it stands on. On a page
- * the desk stands about twenty rows tall, and on First Soundings it fills the
- * window it stands in. The control that plays the install again stands
- * quiet at the bar's right end, an arrow turning back on itself, and darkens
- * under a pointer.
+ * with the three window buttons, its title centered, and the control that plays
+ * the install again, over its screen, which scrolls back through everything
+ * printed in it and sideways along a row wider than the window, each row
+ * standing whole so the setup script's strip keeps its shape, and the
+ * terminal's steady block cursor ending the row it stands on. In a window 600
+ * px wide or wider, the type sets at a fiftieth of the window's width, up to 14
+ * px, so the 80 columns fit and no row scrolls sideways, whereas in a narrower
+ * window it stands at 14 px and the rows scroll. On a page the desk stands
+ * about twenty rows tall, and on First Soundings it fills the window it stands
+ * in. The control that plays the install again stands quiet at the bar's right
+ * end, an arrow turning back on itself, and darkens under a pointer.
  */
 const PARTS = tv({
   slots: {
@@ -30,7 +32,7 @@ const PARTS = tv({
     lights : 'flex gap-7',
     row    : 'relative min-h-em-1.5 w-max whitespace-pre',
     title  : 'truncate text-center font-text text-14/1.4 font-500 text-quiet',
-    window : 'absolute inset-0 flex flex-col overflow-hidden rounded-10 bg-vp-code shadow-pane',
+    window : '@container absolute inset-0 flex flex-col overflow-hidden rounded-10 bg-vp-code shadow-pane',
 
     again: [
       'grid h-22 w-24 cursor-pointer place-items-center justify-self-end rounded-5 text-quiet hover:wash-ink/8 hover:text-ink',
@@ -39,7 +41,7 @@ const PARTS = tv({
     ],
 
     screen: [
-      'min-h-0 flex-1 scrollbar-thin overflow-auto overscroll-contain px-10 pt-8 pb-10 font-numerals text-14/1.5 text-ink',
+      'min-h-0 flex-1 scrollbar-thin overflow-auto overscroll-contain px-10 pt-8 pb-10 font-numerals text-14/1.5 text-ink @min-600:text-fit-terminal/1.5',
       'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link'
     ]
   },
