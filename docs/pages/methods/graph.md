@@ -16,7 +16,7 @@ Hamilton's own [glossary](https://hamilton.apache.org/concepts/glossary/), like 
 
 The [station catalog](../data/stations.md) holds two kinds of gauge, the [anchors and the targets](../data/stations.md#anchors-and-targets), and its `anchor` column says which is which. The graph's first steps read the catalog the package ships, and two of them narrow it to each kind, `anchors` to the anchors and `targets` to the targets. The comparison holds an anchor's vertical reference rather than estimating it, and judges a target that has a Global Navigation Satellite System (*GNSS*) survey against that survey.
 
-The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations[^coops2026] all sit on the open coast, whereas the [USGS gauges](../data/stations.md#the-services)[^usgs1994] sit up two rivers, where a pass covers only the one at Camp Ellis[^swot2025], as [Across the Network](schedule.md#across-the-network) sets out.
+The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations[^coops2026] all sit on the open coast, whereas the [USGS gauges](../data/stations.md#the-services)[^usgs1994] sit up two rivers, where a pass covers only the one at Camp Ellis[^swot2025], as [The Kennebec Gap](../findings/coverage.md#the-kennebec-gap) sets out.
 
 `Catalog.shipped()` reads the catalog, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
 
@@ -34,9 +34,9 @@ A step reading a directory under `data/` reads it through a snapshot, which hold
 - `samples`, of the samples table once it brings the table up to date, which `coasts`, `heights`, and `selection` read
 - `geoid`, of the GEOID18 grid, which `heights` reads
 - `gnss`, of the Nevada Geodetic Laboratory's table of GNSS station velocities, which `heights` reads
-- `series`, of each gauge's series, one for each gauge the catalog holds, which `pairings` reads once for the `pairs` and `screens` tables it splits into
+- `series`, of each gauge's series, one for each gauge the catalog holds, which `pairings` reads once for the `pairs`, `screens`, `constituents`, `gaps`, and `outages` tables it splits into, and which `checks` reads at each NOAA station for the `references` and `shortened` tables
 
-Those steps, `catalog` and `ratings`, which read the tables the package ships, and each saver writing a table into a run's directory are computed on every run, since no key covers the files they read or write. Since `tracks` reads the snapshot of the parts in place of the settings, its result is read back whatever setting moves that the fetch's request leaves out.
+Those steps, `catalog`, `harmonics`, and `ratings`, which read the tables the package ships, and each saver writing a table into a run's directory are computed on every run, since no key covers the files they read or write. Since `tracks` reads the snapshot of the parts in place of the settings, its result is read back whatever setting moves that the fetch's request leaves out.
 
 [`tidemark cache`](../reproduce/commands.md#tidemark-cache) names the file holding each kept result beside whether the most recent run computed it, and under `--check` computes every kept step again with nothing read back, naming each whose result differs from the one kept under the same key. [`mise run data:clean`](../reproduce/tasks.md#data) reaches `data/` alone, so the cache stays until `.cache/hamilton/` is deleted by hand.
 

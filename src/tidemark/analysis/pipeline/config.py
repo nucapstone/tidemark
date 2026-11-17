@@ -470,6 +470,33 @@ class PipelineConfig(
     collection's short name with the same letter this setting carries.
     """
 
+    dry_beds: Names = ["Hohonu_tide_Fore_River_Portland_ME"]
+    """
+    The gauges whose sensor reads the bed rather than the water at low
+    tide, each named by its key in the station catalog, by default Fore
+    River at Portland, whose readings level off near the same height at
+    every low tide, spring and neap alike. A tide fit leaves out each
+    reading of such a gauge at or below its floor, the 95th percentile of
+    its daily lowest readings, and a pass where the fitted tide reaches no
+    higher than the floor takes no tide reading.
+    """
+
+    gap_hours: list[Annotated[float, Field(gt=0)]] = [
+        0.5, 1, 2, 3, 6, 12,
+        24, 48, 96, 168, 336
+    ]
+    """
+    The length in hours of each stretch of readings the anchors hide to
+    measure how far the tide's reading misses across a gap that long, from
+    half an hour, about as long as the window between two readings, to two
+    weeks.
+    """
+
+    gap_trials: Annotated[int, Field(ge=1)] = 500
+    """
+    The stretches of each length in `gap_hours` hidden at each anchor.
+    """
+
     gnss_radius_m: Meters = 25_000
     """
     The distance in meters from a gauge within which its land motion is
@@ -595,8 +622,9 @@ class PipelineConfig(
 
     seed: Annotated[int, Field(ge=0)] = 0
     """
-    The seed the random draws of the bootstrap and of each jump's resamples
-    start from, so a run draws the same resamples every time.
+    The seed the random draws of the bootstrap, of each jump's resamples,
+    and of the stretches the anchors hide start from, so a run draws the
+    same resamples every time.
     """
 
     surfaces: Surfaces = [Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN]

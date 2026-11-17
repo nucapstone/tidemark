@@ -1,24 +1,62 @@
 {
-    "holdings": [
-        {
-            "held":
-                "Ships with the clone in `src/tidemark/sources/gauges/tables/`, and its check compares it with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API gave the last one",
+    "holdings": {
+        "built": [
+            ["ERDDAP", "CO-OPS", "USGS"],
+            ["ERDDAP", "CO-OPS", "USGS"],
+            ["PO.DAAC", "AVISO"],
+            ["passes"]
+        ],
 
-            "holds":
-                "Where each gauge sits, who runs it, and what measures the water there",
+        "held": [
+            "Ships with the clone in `src/tidemark/sources/gauges/tables/`, and its check compares it with a rebuild from the answers the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API gave the last one",
+            "Fetched into `data/gauges/` from the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API",
+            "Fetched into `data/swot/` from PO.DAAC, with a free NASA Earthdata login, and from AVISO, with a free AVISO+ login",
+            "Ships with the clone in `src/tidemark/sources/swot/tables/` as tables computed from the SWOT passes a fetch keeps, and its check compares them with a rebuild"
+        ],
 
-            "key"   : "catalog",
-            "name"  : "The station catalog",
-            "named" : "the station catalog",
-            "page"  : "data/stations.md",
-            "place" : "src/tidemark/sources/gauges/tables/",
-            "ships" : true,
-            "side"  : "gauge",
-            "title" : "Inside the Station Catalog",
-            "built" : ["ERDDAP", "CO-OPS", "USGS"],
-            "runs"  : ["mise run data:catalog -- --check"],
+        "holds": [
+            "Where each gauge sits, who runs it, and what measures the water there",
+            "Every water level a gauge has published, with its quality flags",
+            "The sea surface heights of every SWOT pass within reach of a gauge",
+            "Which passes cover each gauge, when, and how far across the swath"
+        ],
 
-            "tables": [{
+        "key": ["catalog", "series", "passes", "schedule"],
+
+        "name": [
+            "The station catalog", "Each gauge's series",
+            "The SWOT passes", "The pass schedule"
+        ],
+
+        "named": [
+            "the station catalog", "each gauge's series",
+            "the SWOT passes", "the pass schedule"
+        ],
+
+        "page": [
+            "data/stations.md", "data/series.md", "data/swot.md", "methods/schedule.md"
+        ],
+
+        "place": [
+            "src/tidemark/sources/gauges/tables/", "data/gauges/",
+            "data/swot/", "src/tidemark/sources/swot/tables/"
+        ],
+
+        "runs": [
+            ["mise run data:catalog -- --check"],
+            ["mise run data:fetch:gauges"],
+            [
+                "mise run data:login:earthdata", "mise run data:fetch:swot",
+                "mise run data:login:aviso", "mise run data:fetch:swot l3"
+            ],
+            ["mise run data:schedule -- --check"]
+        ],
+
+        "ships" : [true, false, false, true],
+        "side"  : ["gauge", "gauge", "satellite", "satellite"],
+
+        "tables": [
+            [{
                 "schema"  : "StationSchema",
                 "codes"   : [],
                 "columns" : [
@@ -194,25 +232,8 @@
                         "name"   : "vendor"
                     }
                 ]
-            }]
-        },
-        {
-            "held":
-                "Fetched into `data/gauges/` from the NERACOOS ERDDAP, NOAA CO-OPS, and the USGS Water Data API",
-
-            "holds" : "Every water level a gauge has published, with its quality flags",
-            "key"   : "series",
-            "name"  : "Each gauge's series",
-            "named" : "each gauge's series",
-            "page"  : "data/series.md",
-            "place" : "data/gauges/",
-            "ships" : false,
-            "side"  : "gauge",
-            "title" : "The Gauge Series",
-            "built" : ["ERDDAP", "CO-OPS", "USGS"],
-            "runs"  : ["mise run data:fetch:gauges"],
-
-            "tables": [
+            }],
+            [
                 {
                     "schema": "SeriesSchema",
 
@@ -362,31 +383,8 @@
                         {"holds": "The month's first instant, in UTC", "name": "time"}
                     ]
                 }
-            ]
-        },
-        {
-            "held":
-                "Fetched into `data/swot/` from PO.DAAC, with a free NASA Earthdata login, and from AVISO, with a free AVISO+ login",
-
-            "holds":
-                "The sea surface heights of every SWOT pass within reach of a gauge",
-
-            "key"   : "passes",
-            "name"  : "The SWOT passes",
-            "named" : "the SWOT passes",
-            "page"  : "data/swot.md",
-            "place" : "data/swot/",
-            "ships" : false,
-            "side"  : "satellite",
-            "title" : "The Satellite Passes",
-            "built" : ["PO.DAAC", "AVISO"],
-
-            "runs": [
-                "mise run data:login:earthdata", "mise run data:fetch:swot",
-                "mise run data:login:aviso", "mise run data:fetch:swot l3"
             ],
-
-            "tables": [{
+            [{
                 "schema"  : "SampleSchema",
                 "codes"   : [],
                 "columns" : [
@@ -576,27 +574,8 @@
                         "held"  : {"l2": "variable", "l3": "variable"}
                     }
                 ]
-            }]
-        },
-        {
-            "held":
-                "Ships with the clone in `src/tidemark/sources/swot/tables/` as tables computed from the SWOT passes a fetch keeps, and its check compares them with a rebuild",
-
-            "holds":
-                "Which passes cover each gauge, when, and how far across the swath",
-
-            "key"   : "schedule",
-            "name"  : "The pass schedule",
-            "named" : "the pass schedule",
-            "page"  : "methods/schedule.md",
-            "place" : "src/tidemark/sources/swot/tables/",
-            "ships" : true,
-            "side"  : "satellite",
-            "title" : "The Pass Schedule",
-            "built" : ["passes"],
-            "runs"  : ["mise run data:schedule -- --check"],
-
-            "tables": [
+            }],
+            [
                 {
                     "schema"  : "CountSchema",
                     "codes"   : [],
@@ -732,8 +711,13 @@
                     ]
                 }
             ]
-        }
-    ],
+        ],
+
+        "title": [
+            "Inside the Station Catalog", "The Gauge Series",
+            "The Satellite Passes", "The Pass Schedule"
+        ]
+    },
 
     "joins": [
         {

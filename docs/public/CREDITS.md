@@ -20,7 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `@floating-ui/core`, `@floating-ui/dom`, `@floating-ui/utils`: Copyright (c) 2021-present Floating UI contributors
 - `@vue/reactivity`, `@vue/runtime-core`, `@vue/runtime-dom`, `@vue/shared`: Copyright (c) 2018-present, Yuxi (Evan) You
 - `@vueuse/core`, `@vueuse/integrations`, `@vueuse/shared`: Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>
-- `@zag-js/anatomy`, `@zag-js/collection`, `@zag-js/core`, `@zag-js/dismissable`, `@zag-js/dom-query`, `@zag-js/focus-visible`, `@zag-js/interact-outside`, `@zag-js/live-region`, `@zag-js/meter`, `@zag-js/pagination`, `@zag-js/popper`, `@zag-js/radio-group`, `@zag-js/select`, `@zag-js/switch`, `@zag-js/types`, `@zag-js/utils`, `@zag-js/vue`: Copyright (c) 2021 Chakra UI
+- `@zag-js/anatomy`, `@zag-js/aria-hidden`, `@zag-js/collection`, `@zag-js/core`, `@zag-js/dialog`, `@zag-js/dismissable`, `@zag-js/dom-query`, `@zag-js/focus-trap`, `@zag-js/focus-visible`, `@zag-js/interact-outside`, `@zag-js/live-region`, `@zag-js/meter`, `@zag-js/pagination`, `@zag-js/popper`, `@zag-js/radio-group`, `@zag-js/remove-scroll`, `@zag-js/select`, `@zag-js/switch`, `@zag-js/types`, `@zag-js/utils`, `@zag-js/vue`: Copyright (c) 2021 Chakra UI
 - `culori`: Copyright (c) 2018 Dan Burzo
 - `culori`: Copyright (c) 2021 Björn Ottosson
 - `focus-trap`: Copyright (c) 2015-2016 David Clark
@@ -141,7 +141,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Open Database License 1.0
 
-The Open Database License 1.0, <https://opendatacommons.org/licenses/odbl/1-0/>, covers the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the example passes, and the `coastline_distance` each Level 3 part a release carries holds. A copy publicly conveyed names this license or its address and keeps every notice (§4.2). A derivative database stays under this license (§4.4), and public use of one or of a work produced from it offers a free machine-readable copy of it, or of the method making it (§4.6).
+The Open Database License 1.0, <https://opendatacommons.org/licenses/odbl/1-0/>, covers the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the passes the heights page draws, and the `coastline_distance` each Level 3 part a release carries holds. A copy publicly conveyed names this license or its address and keeps every notice (§4.2). A derivative database stays under this license (§4.4), and public use of one or of a work produced from it offers a free machine-readable copy of it, or of the method making it (§4.6).
 
 ## Creative Commons Attribution 4.0 International
 

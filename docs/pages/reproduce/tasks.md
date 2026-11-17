@@ -12,7 +12,7 @@ Whatever follows the task name reaches the tool the task wraps wherever the task
 
 ### Data
 
-The `data:` group reaches the services the project reads, packs what each fetch keeps into the tars a weekly release carries, rebuilds the tables the package ships, opens [the record of each run](../methods/graph.md#each-run-s-record), and clears what a fetch left behind. A fetch writes under [`data/`](../data/index.md#the-data-directory), which git ignores, whereas a rebuild writes the [station catalog](../data/stations.md) or the [pass schedule](../methods/schedule.md) into the package.
+The `data:` group reaches the services the project reads, packs what each fetch keeps into the tars a release carries, rebuilds the tables the package ships, opens [the record of each run](../methods/graph.md#each-run-s-record), and clears what a fetch left behind. A fetch writes under [`data/`](../data/index.md#the-data-directory), which git ignores, whereas a rebuild writes the [station catalog](../data/stations.md) or the [pass schedule](../methods/schedule.md) into the package.
 
 <!-- tidemark-tasks-data -->
 
@@ -23,7 +23,6 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:compare` | `data:compare` | *Rebuild the comparison of SWOT with the gauges the package ships from the passes and series under `data/`* |
 | `mise run data:downloads` | `data:downloads` | *Print how many times GitHub has served the AVISO tar each release carries* |
-| `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
 | `mise run data:fetch:coast` | `data:fetch:coast` | *Seed the OpenStreetMap coastline osmdata derives from the newest release carrying it, or fetch it and cut it to the box around every gauge, into `data/coast/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations and the USGS gauges from the newest release carrying each, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
@@ -35,6 +34,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:measure` | `data:measure` | *Rebuild how far SWOT departs from each gauge, the tables the package ships, from the samples and series under `data/`* |
 | `mise run data:pack` | `data:pack` | *Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it* |
 | `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
+| `mise run data:update` | `data:update` | *Fetch every source, rebuild each shipped table that differs, and offer the roll once nothing changed* |
 
 <!-- /tidemark-tasks-data -->
 
@@ -53,19 +53,19 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. On release day `gha:roll` runs `gha:attach` itself, which puts [the week's data](../data/index.md#the-weekly-release) on the draft before it is published. Under `-- --refresh`, either task runs each fetch under `--refresh` before the pack, so a revision the fetches' own checks miss reaches the release.
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. `gha:roll` runs `gha:attach` itself, which puts [the files `packs.json` pins](../data/index.md#the-release) and the site on the draft before it is published, and neither task fetches or packs anything.
 
 <!-- tidemark-tasks-gha -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run gha:attach` | `gha:attach` | *Fetch and pack every source onto the week's draft release* |
+| `mise run gha:attach` | `gha:attach` | *Put the pinned files and the site on the draft release* |
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:lint` | `gha:lint` | *Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions* |
 | `mise run gha:place` | `gha:place` | *Place each open issue and pull request without a milestone in the open one* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
-| `mise run gha:roll` | `gha:roll` | *Attach the data, publish the release, and roll the open work over* |
+| `mise run gha:roll` | `gha:roll` | *Publish the release main pins and roll the open work over* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |

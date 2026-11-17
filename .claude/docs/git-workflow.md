@@ -47,7 +47,7 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 The rules governing every draft that passes through disk:
 
 - A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length
-- A spec is filed, and a filed issue's body replaced, only through `/file` at `.claude/skills/file/`, which runs `drafts:lint` over the draft and reads it against `.claude/docs/spec-writing.md`, raises the approval modal, wires each `depends` entry as a blocking edge, and reads the issue back, while the Bash hook denies a `gh issue create` or `gh issue edit` whose body goes around it
+- A spec is filed, and a filed issue's body replaced, only through `/file` at `.claude/skills/file/`, which runs `drafts:lint` over the draft and reads it against `.claude/docs/spec-writing.md`, raises the approval modal for a new issue while an existing issue's body, title, or blockers change with no modal, wires each `depends` entry as a blocking edge, and reads the issue back, while the Bash hook denies a `gh issue create` or `gh issue edit` whose body goes around it
 - A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
@@ -105,8 +105,16 @@ When pull requests have merged to `main` since the branch was cut, which happens
 4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
 5. Keep one declaration of each helper, record, constant, fixture, advisory, or fact that the branch and an incoming pull request, or two incoming pull requests, both declare, and have every other place read it
 6. Regenerate the rendered pages with `mise run docs:render`, since a page may take a region from a declaration either side changed
-7. Run `mise check`, and present the resolution to the user before committing it through `/commit`
+7. Run `mise check`, then commit a mechanical merge through `/commit` without its modal, and present any other merge to the user before committing it, naming each hunk that needs a choice about content beside the resolution it proposes. A merge is mechanical where it needs no consolidation under step 5 and either has no conflict or resolves every conflict in one of the ways below, since keeping one of two declarations the branch and `main` both make is a choice about content and reaches the user like a conflicting hunk:
+
+   - Keeping the lines both sides added
+   - Rendering a generated file again through the branch's own code
+   - Keeping a file the branch retires retired
+
 8. Land the merge as one commit of its own in the form below. Then read it back with `git show --remerge-diff HEAD`, which shows only what the resolution changed, and sweep that output for a duplicate the resolution left
+9. Where the branch has an open pull request, mark it a draft with `gh pr ready <N> --undo` before pushing the merge, and once every check passes on the pushed head SHA, mark it ready again with `gh pr ready <N>` where it stood ready before the merge, all without a modal
+
+These steps run without asking only on a branch of the user's own, so a merge of `main` into a branch a teammate opened, like the pull request's own merge, stays with the user.
 
 ```text
 chore: take `main` into the branch after <what landed on main> landed
@@ -258,8 +266,8 @@ The sweep keeps an entry changed in the last 90 minutes, and one a spec under th
 |---|---|
 | A session's own scratch under `/tmp/tidemark-<issue>-*`, whether a directory holding a study clone or a staged corpus, or a PR body draft | Renamed to end in `.junk` once its work is done, and otherwise left for the sweep once three days pass with nothing in it changed |
 | A stray file a session left in a worktree | Moves into a fresh scratch directory with `mv` |
-| A tracked file the change removes | Moves into a fresh scratch directory with `mv` as well, which leaves the deletion unstaged for `/commit`. `git rm` would stage it, and staging waits for the user's approval |
+| A tracked file the change removes | Moves into a fresh scratch directory with `mv` as well, which leaves the deletion unstaged for `/commit`. `git rm` would stage it ahead of the commit plan `/commit` presents |
 | A measurement arm | Nothing is left to clear, because an arm runs in the issue's worktree against the dependencies already installed there, whereas a fresh clone would need a second full install of `node_modules` and `.venv` |
 | A worktree's `.venv/`, `.cache/`, `docs/node_modules/`, and `docs/.vitepress/dist/` | With the worktree, through `/cleanup` once its PR merges |
 
-The macOS cleaner deletes file by file, so a scratch clone nobody touches for three days is left half deleted rather than gone. Anything that has to outlive three untouched days, such as a patch a peer session has not read yet or a file an unfiled spec, an open review, or a pending decision cites as evidence, therefore lives outside `/tmp`, under the `.cache/` of the worktree the work happens in, which `.gitignore` excludes. Before a job stages a large copy, such as the fresh clone `/deliver` runs or a study clone, check the room left with `df -h /System/Volumes/Data`. A session that starts on a data volume with less free space than the floor the `[scratch]` table sets is told so, with the largest scratch entries named beside their sizes and each worktree's build folders named after them, because a volume that fills stops every build on the machine.
+The macOS cleaner deletes file by file, so a scratch clone nobody touches for three days is left half deleted rather than gone. Anything that has to outlive three untouched days, such as a patch a peer session has not read yet or a file an unfiled spec, an open review, or a pending decision cites as evidence, therefore lives outside `/tmp`, under the `.cache/` of the worktree the work happens in, which `.gitignore` excludes. Before a job stages a large copy, such as a study clone, check the room left with `df -h /System/Volumes/Data`. A session that starts on a data volume with less free space than the floor the `[scratch]` table sets is told so, with the largest scratch entries named beside their sizes and each worktree's build folders named after them, because a volume that fills stops every build on the machine.

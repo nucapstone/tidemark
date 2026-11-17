@@ -38,25 +38,44 @@ function placedVisuals(
   return [...Map.groupBy(placed, visual => visual.key).values()].map(([first]) => {
     const { at: _at, ...visual } = first!
     const read                   = readOf(scan, visual.key)
-    return Object.assign(visual, { data: read.data, valued: read.valued && visual.wraps })
+    return Object.assign(visual, { data: read.data, valued: read.table === 'own' || read.table === 'region' && visual.wraps })
   })
 }
 
 /**
- * The version a commit records while no published release carries it, or
- * nothing where `PUBLISHED` names that version, as the `🌊 Pages` run `gha:roll`
- * starts once it has published the release does.
+ * Whether `PUBLISHED` names `version`, as the `🌊 Pages` run `gha:roll` starts
+ * once it has published the release of that version does.
  */
-export const unreleasedOf = (version: string): string | null =>
-  process.env.PUBLISHED === version ? null : version
+export const publishedOf = (version: string): boolean => process.env.PUBLISHED === version
+
+/**
+ * Each name a page's `html` sets on a visual or on a stamp, beside how many
+ * times it does.
+ */
+const named = (html: string, attribute: 'data-stamp' | 'data-visual'): Map<string, number> =>
+  new Map([...Map.groupBy(html.matchAll(new RegExp(`${attribute}="([^"]+)"`, 'gv')), match => match[1]!)]
+    .map(([name, matches]) => [name, matches.length]))
+
+/**
+ * Checks that the page `id` the build writes as `html` sets each stamp at
+ * most once for each visual drawing it.
+ *
+ * Raises:
+ *   Error: Where a stamp stands more often than its visual on the page.
+ */
+export function stampedOnce(html: string, id: string): void {
+  const visuals = named(html, 'data-visual')
+  const doubled = [...named(html, 'data-stamp')].filter(([name, count]) => count > (visuals.get(name) ?? 0))
+  if (doubled.length > 0) throw new Error(`${id} stamps ${doubled.map(([name]) => name).join(', ')} more often than it draws it`)
+}
 
 /**
  * Reads where the site's build stands, meaning the commit `git` names for the
- * checkout, the repository `pyproject.toml` names, the version it records
- * while no published release carries it, and every visual the site
- * places beside the data each reads, beside the module graph of the registries
- * each visual and its card are drawn from and the plugin that weighs each
- * visual's chunks in the client's build.
+ * checkout, the repository `pyproject.toml` names, the version it records,
+ * which names the release carrying the commit's data, whether that release is
+ * published, and every visual the site places beside the data each reads,
+ * beside the module graph of the registries each visual and its card are drawn
+ * from and the plugin that weighs each visual's chunks in the client's build.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
@@ -75,8 +94,9 @@ export async function provenance(
   return {
     built: {
       commit     : commit,
+      published  : publishedOf(facts.version),
+      release    : facts.version,
       repository : facts.repository,
-      unreleased : unreleasedOf(facts.version),
       visuals    : visuals
     },
     scan    : scan,

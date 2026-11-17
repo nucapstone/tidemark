@@ -1,15 +1,16 @@
 {
-    "subcommands": [
-        {
-            "name": "tidemark cache",
-
-            "summary":
-                "Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.",
-
-            "task"  : null,
-            "usage" : "tidemark cache [OPTIONS]",
-
-            "options": [
+    "subcommands": {
+        "name"    : [
+            "tidemark cache", "tidemark catalog", "tidemark cite",
+            "tidemark clean", "tidemark compare", "tidemark downloads",
+            "tidemark fetch coast", "tidemark fetch gauges", "tidemark fetch geoid",
+            "tidemark fetch gnss", "tidemark fetch swot", "tidemark login aviso",
+            "tidemark login earthdata", "tidemark login usgs", "tidemark measure",
+            "tidemark pack", "tidemark present", "tidemark run",
+            "tidemark schedule", "tidemark update"
+        ],
+        "options" : [
+            [
                 {
                     "accepts"    : "No value",
                     "default"    : null,
@@ -36,22 +37,13 @@
                     "choices"    : [],
                     "readings"   : {}
                 }
-            ]
-        },
-        {
-            "name": "tidemark catalog",
-
-            "summary":
-                "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the USGS Water Data API.",
-
-            "usage": "tidemark catalog [OPTIONS]",
-
-            "options": [{
+            ],
+            [{
                 "accepts"    : "No value",
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the release `parts.json` names, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing.",
+                    "Rebuilds the table from the answers `parts.json` records without writing anything, seeding any it lacks from the newest release carrying the catalog's tar, asking no service and carrying each low-cost gauge's sensor type from the shipped table. It prints every station that rebuild adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs or an answer is missing.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
@@ -59,18 +51,7 @@
                 "choices"    : [],
                 "readings"   : {}
             }],
-
-            "task": {"forwards": true, "name": "data:catalog"}
-        },
-        {
-            "name": "tidemark cite",
-
-            "summary":
-                "Prints the footnote definition citing each study or data product named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
-
-            "usage": "tidemark cite [OPTIONS] [ARGS...]",
-
-            "options": [
+            [
                 {
                     "accepts"    : "Text, any number of times",
                     "default"    : null,
@@ -98,32 +79,14 @@
                     "readings"   : {}
                 }
             ],
-
-            "task": {"forwards": true, "name": "docs:cite"}
-        },
-        {
-            "name"    : "tidemark clean",
-            "summary" :
-                "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.",
-            "usage"   : "tidemark clean",
-            "options" : [],
-            "task"    : {"forwards": false, "name": "data:clean"}
-        },
-        {
-            "name": "tidemark compare",
-
-            "summary":
-                "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning the statistics of each gauge's residuals and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
-
-            "usage": "tidemark compare [OPTIONS]",
-
-            "options": [
+            [],
+            [
                 {
                     "accepts"    : "No value",
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the comparison from exactly the SWOT parts and the gauge readings `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, it prints a failure line naming each and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part. Where the release `parts.json` records for the comparison has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                        "Computes the comparison from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -145,65 +108,8 @@
                     "readings"   : {}
                 }
             ],
-
-            "task": {"forwards": true, "name": "data:compare"}
-        },
-        {
-            "name"    : "tidemark downloads",
-            "summary" :
-                "Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.",
-            "usage"   : "tidemark downloads",
-            "options" : [],
-            "task"    : {"forwards": true, "name": "data:downloads"}
-        },
-        {
-            "name": "tidemark excerpt",
-
-            "summary":
-                "Copies the samples within 10 km of each gauge on the Level 2 Unsmoothed pass the methods page draws there, the one whose height stands nearest the median of the heights above the ellipsoid the gauge's Level 2 passes give, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.",
-
-            "usage": "tidemark excerpt [OPTIONS]",
-
-            "options": [
-                {
-                    "accepts"    : "No value",
-                    "default"    : null,
-                    "flag"       : true,
-                    "help"       :
-                        "Copies the passes without writing them, prints a line where the copy differs from the one the package ships, and exits 1 where it does. Where the store lacks a part `parts.json` records for the passes or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before copying anything. Where the release `parts.json` records for the passes has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before copying anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
-                    "left"       : "Off",
-                    "name"       : "--check",
-                    "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
-                },
-                {
-                    "accepts"    : "No value",
-                    "default"    : null,
-                    "flag"       : true,
-                    "help"       :
-                        "Print the log lines the analysis steps write to standard error.",
-                    "left"       : "Off",
-                    "name"       : "--verbose",
-                    "positional" : false,
-                    "required"   : false,
-                    "choices"    : [],
-                    "readings"   : {}
-                }
-            ],
-
-            "task": {"forwards": true, "name": "data:excerpt"}
-        },
-        {
-            "name": "tidemark fetch coast",
-
-            "summary":
-                "Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to the box around every gauge, which each SWOT sample's distance to the coast is measured from.",
-
-            "usage": "tidemark fetch coast [OPTIONS]",
-
-            "options": [{
+            [],
+            [{
                 "accepts"    : "No value",
                 "default"    : null,
                 "flag"       : true,
@@ -216,18 +122,7 @@
                 "choices"    : [],
                 "readings"   : {}
             }],
-
-            "task": {"forwards": true, "name": "data:fetch:coast"}
-        },
-        {
-            "name": "tidemark fetch gauges",
-
-            "summary":
-                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API, and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
-
-            "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
-
-            "options": [
+            [
                 {
                     "accepts"    : "Text, any number of times",
                     "default"    : null,
@@ -268,18 +163,7 @@
                     "readings"   : {}
                 }
             ],
-
-            "task": {"forwards": true, "name": "data:fetch:gauges"}
-        },
-        {
-            "name": "tidemark fetch geoid",
-
-            "summary":
-                "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
-
-            "usage": "tidemark fetch geoid [OPTIONS]",
-
-            "options": [{
+            [{
                 "accepts"    : "No value",
                 "default"    : null,
                 "flag"       : true,
@@ -291,18 +175,7 @@
                 "choices"    : [],
                 "readings"   : {}
             }],
-
-            "task": {"forwards": true, "name": "data:fetch:geoid"}
-        },
-        {
-            "name": "tidemark fetch gnss",
-
-            "summary":
-                "Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.",
-
-            "usage": "tidemark fetch gnss [OPTIONS]",
-
-            "options": [{
+            [{
                 "accepts" : "No value",
                 "default" : null,
                 "flag"    : true,
@@ -314,18 +187,7 @@
                 "choices"    : [],
                 "readings"   : {}
             }],
-
-            "task": {"forwards": true, "name": "data:fetch:gnss"}
-        },
-        {
-            "name": "tidemark fetch swot",
-
-            "summary":
-                "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.",
-
-            "usage": "tidemark fetch swot [OPTIONS] [ARGS...]",
-
-            "options": [
+            [
                 {
                     "accepts"    : "One of `l2`, `l3`, any number of times",
                     "default"    : null,
@@ -405,18 +267,7 @@
                     "readings"   : {}
                 }
             ],
-
-            "task": {"forwards": true, "name": "data:fetch:swot"}
-        },
-        {
-            "name": "tidemark login aviso",
-
-            "summary":
-                "Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.",
-
-            "usage": "tidemark login aviso [OPTIONS]",
-
-            "options": [{
+            [{
                 "accepts"    : "No value",
                 "default"    : null,
                 "flag"       : true,
@@ -429,18 +280,7 @@
                 "choices"    : [],
                 "readings"   : {}
             }],
-
-            "task": {"forwards": false, "name": "data:login:aviso"}
-        },
-        {
-            "name": "tidemark login earthdata",
-
-            "summary":
-                "Logs in to NASA Earthdata, or names the source that already supplies a login.",
-
-            "usage": "tidemark login earthdata [OPTIONS]",
-
-            "options": [{
+            [{
                 "accepts"    : "No value",
                 "default"    : null,
                 "flag"       : true,
@@ -453,18 +293,7 @@
                 "choices"    : [],
                 "readings"   : {}
             }],
-
-            "task": {"forwards": false, "name": "data:login:earthdata"}
-        },
-        {
-            "name": "tidemark login usgs",
-
-            "summary":
-                "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
-
-            "usage": "tidemark login usgs [OPTIONS]",
-
-            "options": [{
+            [{
                 "accepts"    : "No value",
                 "default"    : null,
                 "flag"       : true,
@@ -477,24 +306,13 @@
                 "choices"    : [],
                 "readings"   : {}
             }],
-
-            "task": {"forwards": false, "name": "data:login:usgs"}
-        },
-        {
-            "name": "tidemark measure",
-
-            "summary":
-                "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
-
-            "usage": "tidemark measure [OPTIONS]",
-
-            "options": [
+            [
                 {
                     "accepts"    : "No value",
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the tables from exactly the SWOT parts and the gauge readings `parts.json` records without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, it prints a failure line naming each and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part. Where the release `parts.json` records for the departures has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                        "Computes the tables from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -516,42 +334,35 @@
                     "readings"   : {}
                 }
             ],
-
-            "task": {"forwards": true, "name": "data:measure"}
-        },
-        {
-            "name": "tidemark pack",
-
-            "summary":
-                "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
-
-            "usage": "tidemark pack [OPTIONS]",
-
-            "options": [{
-                "accepts"    : "Text",
-                "default"    : null,
-                "flag"       : false,
-                "help"       :
-                    "The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`.",
-                "left"       : "Optional",
-                "name"       : "--release",
-                "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
-            }],
-
-            "task": {"forwards": true, "name": "data:pack"}
-        },
-        {
-            "name": "tidemark present",
-
-            "summary":
-                "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
-
-            "usage": "tidemark present [OPTIONS] NAME",
-
-            "options": [
+            [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Packs nothing, and compares the SHA-256 `packs.json` records for `parts.json` with the digest of the `parts.json` the package ships, printing a failure line and exiting 1 where they differ or the package ships no `packs.json`, and printing nothing otherwise. It reads no data and no release.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The release whose Level 3 tar to write again, by its tag or by a day written as `2026-10-29`.",
+                    "left"       : "Optional",
+                    "name"       : "--release",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+            [
                 {
                     "accepts"    : "Text",
                     "default"    : null,
@@ -591,19 +402,7 @@
                     "readings"   : {}
                 }
             ],
-
-            "task": {"forwards": true, "name": "site:present"}
-        },
-        {
-            "name": "tidemark run",
-
-            "summary":
-                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
-
-            "task"  : null,
-            "usage" : "tidemark run [OPTIONS] [ARGS...]",
-
-            "options": [
+            [
                 {
                     "accepts"    : "Text, any number of times",
                     "default"    : null,
@@ -651,6 +450,45 @@
                         "The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries.",
                     "left"       : "Default `D`",
                     "name"       : "--collection-version",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
+                    "flag"       : false,
+                    "help"       :
+                        "The gauges whose sensor reads the bed rather than the water at low tide, each named by its key in the station catalog, by default Fore River at Portland, whose readings level off near the same height at every low tide, spring and neap alike. A tide fit leaves out each reading of such a gauge at or below its floor, the 95th percentile of its daily lowest readings, and a pass where the fitted tide reaches no higher than the floor takes no tide reading.",
+                    "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
+                    "name"       : "--dry-beds",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "A number, any number of times",
+                    "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
+                    "flag"    : false,
+                    "help"    :
+                        "The length in hours of each stretch of readings the anchors hide to measure how far the tide's reading misses across a gap that long, from half an hour, about as long as the window between two readings, to two weeks.",
+                    "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
+                    "name"    : "--gap-hours",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "500",
+                    "flag"       : false,
+                    "help"       :
+                        "The stretches of each length in `gap_hours` hidden at each anchor.",
+                    "left"       : "Default `500`",
+                    "name"       : "--gap-trials",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -862,7 +700,7 @@
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
-                        "The seed the random draws of the bootstrap and of each jump's resamples start from, so a run draws the same resamples every time.",
+                        "The seed the random draws of the bootstrap, of each jump's resamples, and of the stretches the anchors hide start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
                     "positional" : false,
@@ -872,7 +710,7 @@
                 },
                 {
                     "accepts":
-                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`",
+                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
 
                     "default" : "[continental-water, open-ocean]",
                     "flag"    : false,
@@ -946,23 +784,14 @@
                     "choices"    : [],
                     "readings"   : {}
                 }
-            ]
-        },
-        {
-            "name": "tidemark schedule",
-
-            "summary":
-                "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
-
-            "usage": "tidemark schedule [OPTIONS]",
-
-            "options": [
+            ],
+            [
                 {
                     "accepts"    : "No value",
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything. Where the release `parts.json` records for the schedule has published and the record its tag holds names other parts, it prints a failure line naming that release and exits 1 before computing anything, so the check `mise run gha:attach` runs fails before the release rolls rather than after it.",
+                        "Computes the schedule from exactly the parts `parts.json` records without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, it prints a failure line naming each such part and exits 1 before computing anything.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,
@@ -984,8 +813,123 @@
                     "readings"   : {}
                 }
             ],
-
-            "task": {"forwards": true, "name": "data:schedule"}
-        }
-    ]
+            [
+                {
+                    "accepts"    : "A path",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The file holding the released milestone's closing description, which the roll the command offers reads in place of the one it drafts from the milestone's merged pull requests.",
+                    "left"       : "Optional",
+                    "name"       : "--closing",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A path",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The file holding the next milestone's opening description, which the roll the command offers reads in place of the one it drafts from the open issues.",
+                    "left"       : "Optional",
+                    "name"       : "--opening",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Ask every source for every file again without asking, through the `--refresh` each fetch takes.",
+                    "left"       : "Off",
+                    "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Take every question's default without asking, and offer no roll, so a session or a script runs the command without stopping.",
+                    "left"       : "Off",
+                    "name"       : "--yes",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ]
+        ],
+        "summary" : [
+            "Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.",
+            "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the USGS Water Data API.",
+            "Prints the footnote definition citing each study or data product named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
+            "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.",
+            "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning the statistics of each gauge's residuals and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
+            "Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.",
+            "Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to the box around every gauge, which each SWOT sample's distance to the coast is measured from.",
+            "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API, and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
+            "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
+            "Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.",
+            "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.",
+            "Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.",
+            "Logs in to NASA Earthdata, or names the source that already supplies a login.",
+            "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
+            "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
+            "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
+            "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
+            "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
+            "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
+            "Updates the data and the tables the package ships, running each step below once the one before it succeeds."
+        ],
+        "task"    : [
+            null,
+            {"forwards": true, "name": "data:catalog"},
+            {"forwards": true, "name": "docs:cite"},
+            {"forwards": false, "name": "data:clean"},
+            {"forwards": true, "name": "data:compare"},
+            {"forwards": true, "name": "data:downloads"},
+            {"forwards": true, "name": "data:fetch:coast"},
+            {"forwards": true, "name": "data:fetch:gauges"},
+            {"forwards": true, "name": "data:fetch:geoid"},
+            {"forwards": true, "name": "data:fetch:gnss"},
+            {"forwards": true, "name": "data:fetch:swot"},
+            {"forwards": false, "name": "data:login:aviso"},
+            {"forwards": false, "name": "data:login:earthdata"},
+            {"forwards": false, "name": "data:login:usgs"},
+            {"forwards": true, "name": "data:measure"},
+            {"forwards": true, "name": "data:pack"},
+            {"forwards": true, "name": "site:present"},
+            null,
+            {"forwards": true, "name": "data:schedule"},
+            {"forwards": true, "name": "data:update"}
+        ],
+        "usage"   : [
+            "tidemark cache [OPTIONS]", "tidemark catalog [OPTIONS]",
+            "tidemark cite [OPTIONS] [ARGS...]", "tidemark clean",
+            "tidemark compare [OPTIONS]", "tidemark downloads",
+            "tidemark fetch coast [OPTIONS]",
+            "tidemark fetch gauges [OPTIONS] [ARGS...]",
+            "tidemark fetch geoid [OPTIONS]",
+            "tidemark fetch gnss [OPTIONS]",
+            "tidemark fetch swot [OPTIONS] [ARGS...]",
+            "tidemark login aviso [OPTIONS]",
+            "tidemark login earthdata [OPTIONS]",
+            "tidemark login usgs [OPTIONS]",
+            "tidemark measure [OPTIONS]",
+            "tidemark pack [OPTIONS]",
+            "tidemark present [OPTIONS] NAME",
+            "tidemark run [OPTIONS] [ARGS...]",
+            "tidemark schedule [OPTIONS]",
+            "tidemark update [OPTIONS]"
+        ]
+    }
 }

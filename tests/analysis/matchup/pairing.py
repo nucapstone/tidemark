@@ -1,12 +1,14 @@
 """
 Pins how `Pairing` pairs each pass with the gauge's level at its instant,
 covering the linear interpolation, the window between the readings on either
-side, the readings a QARTOD test failed, a reading taken at the instant of a
-pass, a reading at the no-distance level, a gauge whose series the fetch has
-not kept, and a gauge the lab drops.
+side, the readings a QARTOD test failed, a reading taken at the instant of
+a pass, a reading at the no-distance level, a gauge whose series the fetch
+has not kept, a gauge the lab drops, and the memory pairing the passes over
+every gauge holds.
 """
 
 from common.matchup import BATH, FAIL, GOOD, Paired
+from common.peaks   import gauged, growth, matched
 from common.series  import utc
 from polars         import DataFrame
 from pytest         import approx, mark, param
@@ -44,12 +46,14 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
         }
     )
 
-    assert Pairing.over(
-        PipelineConfig(),
-        heights,
-        Ratings(ratings=[]),
-        [Snapshot.of(ErddapSeries(station=BATH))]
-    ) == []
+    assert not list(
+        Pairing.over(
+            PipelineConfig(),
+            heights,
+            Ratings(ratings=[]),
+            [Snapshot.of(ErddapSeries(station=BATH))]
+        )
+    )
 
 
 @mark.parametrize(
@@ -201,3 +205,20 @@ def test_removed_counts_what_each_screen_removes(
     flags = [GOOD, FAIL, FAIL, QartodFlag.SUSPECT]
 
     assert paired(flags, levels, minutes, [(3, 0.0), (1449, 0.0)]).removed == removed
+
+
+@mark.slow
+def test_pairing_the_passes_over_more_gauges_grows_by_less_than_their_series(
+    data: Store
+):
+    """
+    Asserts that the memory the pairings step holds pairing the passes over
+    160 gauges exceeds what it holds over 40 of those gauges by less than
+    half what the series of the 120 added gauges take, so `Pairing.over`
+    lets go of a gauge's readings once its pairs are read rather than
+    holding them until the last gauge's are.
+    """
+    series = gauged(160)
+    root   = str(Store.repository())
+
+    assert growth(matched, 160, root) - growth(matched, 40, root) < 120 * series / 2

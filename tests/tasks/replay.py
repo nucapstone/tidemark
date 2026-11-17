@@ -8,7 +8,7 @@ serves anything.
 
 from common.tasks      import TaskLoader
 from pathlib           import PurePosixPath
-from pytest            import Config, MonkeyPatch, fixture, mark, param
+from pytest            import Config, FixtureRequest, MonkeyPatch, fixture, mark, param
 from pytest_subprocess import FakeProcess
 from subprocess        import run
 from tomllib           import loads
@@ -16,20 +16,27 @@ from types             import ModuleType
 
 from tidemark.tooling.repo.replays import Replay
 
-STEPS = ("seed", "check", "build", "compare")
+SERVED = ["http://127.0.0.1:4173/", "http://127.0.0.1:4174/"]
+STEPS  = ("seed", "check", "build", "compare")
 
 
 @fixture
-def asked(monkeypatch: MonkeyPatch) -> list[str]:
+def asked(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[str]:
     """
-    Stands in for `Replay.prepare` and `Replay.serve`.
+    Stands in for `Replay.prepare` and `Replay.serve`, the second serving
+    the addresses a case names through an indirect parameter, or none, as
+    where a port is taken.
 
     Returns:
         What the stand-ins were asked to do, in order.
     """
     asked = []
     monkeypatch.setattr(Replay, "prepare", lambda replayed: asked.append("prepare"))
-    monkeypatch.setattr(Replay, "serve", lambda replayed: asked.append("serve"))
+    monkeypatch.setattr(
+        Replay,
+        "serve",
+        lambda replayed: asked.append("serve") or request.param
+    )
 
     return asked
 
@@ -66,12 +73,14 @@ def stepping(
 
 
 @mark.parametrize(
-    "tag, failing, ran",
+    "tag, failing, asked, ran, status",
     [
-        param("1.1.0", None, STEPS, id="every step"),
-        param("1.1.0", "check", STEPS[:2], id="check failing"),
-        param(None, None, STEPS, id="working tree")
-    ]
+        param("1.1.0", None, SERVED, STEPS, 0, id="every step"),
+        param("1.1.0", "check", SERVED, STEPS[:2], 1, id="check failing"),
+        param("1.1.0", None, [], STEPS, 1, id="port taken"),
+        param(None, None, SERVED, STEPS, 0, id="working tree")
+    ],
+    indirect = ["asked"]
 )
 def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     asked   : list[str],
@@ -79,20 +88,22 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     fp      : FakeProcess,
     ran     : tuple[str, ...],
     replay  : ModuleType,
+    status  : int,
     tag     : str | None
 ):
     """
     Asserts that the task prepares the clone, runs each step in turn under
     the variables naming the replay's directory and tag, stops at the first
-    step that fails exiting 1, and serves both sites once every step passes.
+    step that fails exiting 1, and serves both sites once every step passes,
+    exiting 1 where a port taken leaves it serving neither.
     """
     named = []
     stepping(fp, failing, named)
-    status = replay.replay(tag)
+    exited = replay.replay(tag)
     steps  = [call for call in fp.calls if call[:2] == ["mise", "run"]]
 
-    assert (status, [call[2].removeprefix("site:replay:") for call in steps]) == (
-        int(failing is not None),
+    assert (exited, [call[2].removeprefix("site:replay:") for call in steps]) == (
+        status,
         list(ran)
     )
     assert asked == ["prepare", *(["serve"] if failing is None else [])]

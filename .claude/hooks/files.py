@@ -1,11 +1,12 @@
 """
 Checks each `Edit`, `Write`, and `NotebookEdit` call against the path rules
 in `hooks.paths`, denying a notebook and otherwise adding the advisory for
-the file's place in the workspace.
+the file's place in the workspace, beside the `links` advisory for a write
+to the decisions queue or a handoff file naming a number without its link.
 """
 
 from hooks.paths    import Checkout
-from hooks.protocol import Request, Verdict
+from hooks.protocol import Handoff, Request, Verdict
 
 
 def run(request: Request) -> Verdict:
@@ -18,5 +19,13 @@ def run(request: Request) -> Verdict:
         return Verdict()
 
     checkout = Checkout()
+    resolved = checkout.resolve(request.cwd, path)
 
-    return checkout.rule(checkout.resolve(request.cwd, path))
+    return Verdict.merged(
+        checkout.rule(resolved),
+        checkout.linking(
+            Handoff.of(request),
+            resolved,
+            request.arguments.edited(resolved)
+        )
+    )

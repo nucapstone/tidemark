@@ -106,3 +106,14 @@ def test_a_failed_sweep_records_nothing(checkout: Repository, monkeypatch: Monke
     monkeypatch.setenv("VERIFY_EXIT", "0")
 
     assert stamped(checkout.root).stdout == "ran repo:verify\n"
+
+
+def test_an_edit_in_the_second_of_the_index_reruns_the_sweep(checkout: Repository):
+    """
+    Pins that a same-size edit made in the second git last wrote the index
+    still reaches the tree, so the sweep runs again.
+    """
+    assert stamped(checkout.root).stdout == "ran repo:verify\n"
+    checkout.rewritten({"src/code.py": "VALUE = 2\n"})
+
+    assert stamped(checkout.root).stdout == "ran repo:verify\n"

@@ -56,6 +56,34 @@ def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):
     assert document.drift == []
 
 
+@mark.parametrize(
+    ("kept", "written"),
+    [
+        param(True, "{}\n", id="kept"),
+        param(False, '{"a": 1}\n', id="rendered")
+    ]
+)
+def test_a_document_kept_as_it_stands_neither_drifts_nor_is_rewritten(
+    kept     : bool,
+    tmp_path : Path,
+    written  : str
+):
+    """
+    Asserts a file the task writes whole stays as it stands, and reads as in
+    step, wherever `kept` reads so, and is rendered afresh otherwise.
+    """
+    document = Document.json(
+        kept  = lambda: kept,
+        name  = "pass",
+        page  = tmp_path / "pass.json",
+        value = lambda: {"a": 1}
+    )
+    document.page.write_text("{}\n", encoding="utf-8")
+    document.write()
+
+    assert (document.page.read_text(encoding="utf-8"), document.drift) == (written, [])
+
+
 def test_a_file_missing_its_closing_newline_reads_as_drifted(tmp_path: Path):
     """
     Asserts that a written file lacking only its closing newline counts
@@ -335,6 +363,31 @@ def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(
         f"::error file={page}::the footnotes region has drifted from the "
         "declaration it is rendered from, so run `mise run docs:render`"
     ]
+
+
+@mark.parametrize(
+    ("rows", "columns"),
+    [
+        param(
+            [{"b": 1, "a": [2]}, {"b": 3, "a": []}],
+            {"a": [[2], []], "b": [1, 3]},
+            id = "rows"
+        ),
+        param([], {}, id="empty")
+    ]
+)
+def test_a_document_writes_the_rows_under_each_key_as_one_list_per_field(
+    rows    : list[dict[str, object]],
+    columns : dict[str, list[object]]
+):
+    """
+    Asserts each key named takes one list per field the rows name, each list
+    holding that field of every row in order, and none where the key holds
+    no row, while every other entry stays as it stands.
+    """
+    document = {"radius": 2, "rows": rows, "kept": [{"c": 1}]}
+
+    assert Document.columned(document, "rows") == {**document, "rows": columns}
 
 
 def test_json_is_laid_out_as_prose_lays_out_a_dictionary():

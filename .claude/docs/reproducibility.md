@@ -14,7 +14,7 @@ tidemark/
 │   │                   categories, the rulesets, the code owners, and the issue and
 │   │                   pull request templates a teammate filing in the browser starts from
 │   ├── README.md       About, where to start, attribution
-│   └── CONTRIBUTING.md The path a change takes from issue to weekly release
+│   └── CONTRIBUTING.md The path a change takes from issue to release
 ├── .gitattributes      Checks every text file out with LF line endings, and marks
 │                       each lockfile generated so a diff collapses it
 ├── .mise/              Tool pins, the cache environment, the doctor checks, and the
@@ -47,7 +47,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 
 | **Table** | **Holds** |
 |---|---|
-| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
+| `[project]` | The name, the version each release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.tooling.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
 | `[dependency-groups].dev` | The formatter, the test tools, `minijinja` for the summary templates the audit's `TemplateCheck` reads, `coverage` for the pooled total the `🌊 Pages` workflow publishes and for the path of the HTML report's stylesheet, which `tidemark.site.docs.inventory` reads out of `[tool.coverage.html]`, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens and the suite reads each saved table through, every one of which a task or a workflow runs through `uv run` |
@@ -111,7 +111,8 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
 | Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
-| Each release file a seed or a replay downloads, under its SHA-256 | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| Each release file a seed or a replay downloads, under its SHA-256, kept only while `packs.json` pins it | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| The digest of each file a check of a folder hashed, beside the size, inode, and modification time it held, one file per folder | `.cache/stamps/` | `Stamps.path` in `tidemark.sources.storage.store` |
 | The clone, the release's site, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.tooling.repo.replays` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
@@ -136,7 +137,7 @@ Every analysis step after the fetch is an [Apache Hamilton](https://hamilton.apa
 |---|---|---|
 | The station catalog | A Parquet table the package ships, rebuilt by `mise run data:catalog`, which records the service answers it read, and rebuilt again from those answers by the same task under `-- --check` | *One format across every table the project writes, with each column carrying its own type so a station id keeps its leading digits* |
 | The pass schedule | A Parquet table the package ships for each table the pass schedule computes, rebuilt from the fetched passes by `mise run data:schedule` and checked for drift by the same task under `-- --check` | *The site draws the schedule from a clone that has fetched no pass, so the tables it reads travel with the package as the station catalog does* |
-| The example passes | A Parquet table the package ships of the Level 2 pass the heights page draws at each gauge, the one whose height stands nearest the median of the gauge's passes, copied from the fetched samples by `mise run data:excerpt` and checked for drift by the same task under `-- --check` | *The site draws each pass from a clone that has fetched none, as it draws the schedule* |
+| The example passes | A JSON file the repository tracks under `docs/.vitepress/lib/rendered/` for the Level 2 pass the heights page draws at each gauge, the one whose height stands nearest the median of the gauge's passes, drawn from the samples table by `mise run docs:render` and kept as it stands where the store holds no sample | *The site draws each pass from a clone that has fetched none, as it draws the schedule* |
 | Fetched SWOT passes | One NetCDF per pass, holding the variables the samples table and the pass schedule read on the lines and the pixels within reach of a gauge as [PO.DAAC](https://podaac.jpl.nasa.gov/)'s OPeNDAP service writes them, or cut from the whole pass PO.DAAC's archive serves where the service does not serve the pass, beside the samples table, one Parquet file per part in `data/swot/samples/` holding its samples within reach of a gauge | *The values exactly as NASA stored them, with every attribute and flag meaning intact* |
 | Fetched gauge series | Parquet per station, one file per range of its series | *The services stream CSV and JSON, so Parquet is the first binary form* |
 | Every derived table | Held as a polars frame each later step reads, with a copy written into the run's own directory under `data/runs/` as Parquet by every recorded run, every column but one of floats or of integers no wider than 64 bits as text | *Every later step filters a frame by station rather than slicing a grid, and Hamilton's viewer reads each copy holding a row* |
@@ -153,7 +154,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | SWOT Level 3 files | AVISO's THREDDS server through the fetch's own HTTPS session, with `pydap` decoding each DAP2 answer, an answer carrying data in the attempt that requests it, so one cut short is sent again as a refused request is, with `mise run data:login:aviso` checking a typed credential against the server and writing the `tds-odatis.aviso.altimetry.fr` entry of `~/.netrc`, which `requests` reads on every request | *A free AVISO+ account, optional, since only a Level 3 pass the newest release lacks needs it, never entering the repository* | `data/` through a fetch task seeded from the newest release, never committed, under the AVISO License as `swot-data.md` → The AVISO License sets out |
 | The gauge series | The NERACOOS ERDDAP through `erddapy` for every gauge but the NOAA stations, or the stakeholder's files placed by hand at the path the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
 | The NOAA station metadata | The CO-OPS metadata API, read by `mise run data:catalog` into the station catalog with the heights of each station's datums above its station datum | *None* | `src/tidemark/sources/gauges/` |
-| The weekly release's data | `gh release list`, `gh release view`, and `gh release download`, which the fetch tasks run on the newest release the repository has published that carries each tar, or on the one `--release` names, checking each against the SHA-256 digest GitHub lists for it | *A `gh` login that reads the private repository, or `GH_TOKEN`, and without one the fetch prints why and seeds nothing* | `data/`, through a staging directory beneath it, and `.cache/releases/`, which keeps each download under its SHA-256 |
+| A release's data | `gh release list`, `gh release view`, and `gh release download`, which the fetch tasks run on the newest release the repository has published that carries each tar, or on the one `--release` names, checking each against the SHA-256 digest GitHub lists for it | *A `gh` login that reads the private repository, or `GH_TOKEN`, and without one the fetch prints why and seeds nothing* | `data/`, through a staging directory beneath it, and `.cache/releases/`, which keeps each download under its SHA-256 |
 | The NOAA stations' series | The CO-OPS Data API on the station datum, a month at a time, every month of every station at once, each refused request sent again once its host reopens, at the pace that host's refusals set, over the months the CO-OPS data inventory lists, through `mise run data:fetch:gauges` | *None* | `data/gauges/` |
 | The USGS gauges' series | The USGS Water Data API through the fetch's own session, every request to the API alone carrying the key `API_USGS_PAT` holds or `mise run data:login:usgs` saved in its `X-Api-Key` header, through `mise run data:fetch:gauges` | *None, or a free API key, optional, which raises the API's hourly limit on requests and never enters the repository* | `data/gauges/` |
 | The OpenStreetMap coastline | osmdata's daily coastline split into lines in WGS 84, seeded from the newest release carrying it or downloaded and cut to the box around every gauge by `mise run data:fetch:coast`, which keeps the cut it holds and records the day of the OpenStreetMap data until `-- --refresh` replaces it | *None* | `data/coast/` |
@@ -161,6 +162,10 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, seeded from the newest release carrying it or downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/<group>/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
+
+### The Data a Commit Pins
+
+A clone takes its code from git and its data from the release whose tag it checks out, and the record tying the two is the tracked `packs.json` beside `parts.json` in `src/tidemark/sources/swot/manifests/`, which pins each file a release carries by its SHA-256 and its size. `tidemark update`, which `mise run data:update` runs, is the check that the data and the tables a commit holds match what the sources serve, because it runs every fetch, rebuilds each shipped table that differs from the store, and packs and pins again each tar whose files changed. A release therefore follows an update run on the commit it publishes, and `mise run gha:roll` publishes the draft at that commit, uploading the files its `packs.json` pins and fetching nothing, as `release.md` → Release Day sets out. The `🤿 Suite` row fails where a commit's `parts.json` hashes otherwise than the digest its `packs.json` records, so a table rebuilt without a pack fails the pull request carrying it.
 
 ## The README
 
@@ -186,23 +191,15 @@ A large file committed by accident is removed from history rather than merely de
 
 ## The Six-Month Rule
 
-Before a release is called ready, prove it reproduces from nothing:
+The `🪼 Clone` job of `🌊 CI` proves that the repository reproduces from nothing on every pull request `🌊 CI` runs on, and such a pull request is ready only once that job passes on its head commit. A pull request touching only the site's pages starts no `🌊 CI` run, since its path filter leaves those pages to `🌊 Site`, and no change to them alters whether the clone installs. The job keeps no tool or package cache, so every tool, every wheel, and `.venv` arrive the way they arrive on a reader's machine:
 
-1. Clone the repository into a fresh temporary directory outside the workspace
-2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
-3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
-4. Run the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives after mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
-5. Run each data task and subcommand the change adds
+1. It runs mise's installer for bash, `curl -fsSL https://mise.run/bash | sh`, which installs `mise` and appends the line running `mise activate bash` to `~/.bashrc`
+2. It opens a shell through `bash -i`, which reads `~/.bashrc` as a new terminal does, so the activation reaches every command after it
+3. The runner checks the repository out into a folder named `tidemark`, so the job runs from the folder above it the commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives after `git clone`, meaning `mise trust tidemark`, `mise -C tidemark install`, `cd tidemark`, and `tidemark`
+4. The commands run joined on `&&`, so the job fails where any of them fails
 
-```bash
-scratch=$(mktemp -d /tmp/tidemark-<issue>-repro.XXXXXX)
-git clone https://github.com/nucapstone/tidemark.git "$scratch/repo"
-cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
-mise trust && mise install && mise x -- tidemark && mise verify
-```
+The job reaches no credential, so it fetches no data. A data task or subcommand a change adds therefore runs once locally before the push, in the worktree, and where it writes a figure under `docs/pages/figures/`, the regenerated figure is diffed against the committed one. A figure that differs only in typeface passes, whereas one that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before the push.
 
-The runner sets none of the color variables, whereas the agent's shell exports `FORCE_COLOR=3`. `rich`'s `Console.is_terminal` returns true whenever `FORCE_COLOR` is non-empty, even for a console writing into a buffer, so a console built without `color_system=None` writes escape codes the runner never prints. `no_color=True` alone removes the color and keeps the bold, so a snapshot recorded in that shell holds bold codes the runner's output lacks. `TERM=dumb` in turn stops `rich` from choosing a color system when a command writes to a real terminal. Paste the block whole, because an `unset` applies only to the commands that follow it in the same shell. The clone is a full install of both toolchains, so `mv "$scratch" "$scratch.junk"` runs once its result is reported, and the sweep removes it when the turn ends, per `.claude/docs/git-workflow.md` → Clearing Scratch.
+`mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the job on purpose, because the Earthdata check finds no credential on the runner and would fail every pull request. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
 
-`mise doctor project` serves a different purpose, in that it reports whether the machine in front of a teammate meets the requirements a clone carries, one check per requirement declared under `[doctor.checks]` in `.mise/config.toml`. It stays out of the block above on purpose, because the Earthdata check finds no credential in a scratch shell and would stop the chain at its first failure. Run it separately when the question is what a machine lacks rather than whether the repository reproduces.
-
-The site suite holds each drawing under `docs/pages/figures/` against the one `mise draw` writes, so a drawing that differs fails `mise verify`. This check runs once in `/deliver`, before the push, because a clone that reproduces is what the instructor and the stakeholder both read.
+The site suite holds each drawing under `docs/pages/figures/` against the one `mise draw` writes, so a drawing that differs fails `mise verify` locally and the site's suite on a pull request.

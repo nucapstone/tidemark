@@ -1,6 +1,9 @@
 import * as svg from '@tidemark/kit/drawing'
+import { zip }  from 'd3-array'
 
 import shipped from '../../rendered/passes.json' with { type: 'json' }
+
+import { rowsOf } from '../common/columns.ts'
 
 /**
  * One pass whose nadir track runs within 60 km of a gauge, meaning its number,
@@ -17,7 +20,7 @@ export interface Pass {
 /**
  * Every pass whose nadir track runs within 60 km of a gauge, under its number.
  */
-export const PASSES: ReadonlyMap<number, Pass> = new Map(shipped.passes.map(one => [one.pass_number, {
+export const PASSES: ReadonlyMap<number, Pass> = new Map(rowsOf(shipped.passes).map(one => [one.pass_number, {
   heading : one.heading,
   number  : one.pass_number,
   track   : one.track.map(([longitude, latitude]) => [longitude!, latitude!] as const)
@@ -25,10 +28,12 @@ export const PASSES: ReadonlyMap<number, Pass> = new Map(shipped.passes.map(one 
 /**
  * The outline of each half swath of every pass that covers a gauge, as
  * longitude and latitude pairs running out along its inner edge and back
- * along its outer edge.
+ * along its outer edge, each pass's left half and then its right as seen
+ * facing the way the satellite flies.
  */
-export const SWATHS: readonly (readonly svg.Point[])[] = shipped.swaths.map(outline =>
-  outline.map(([longitude, latitude]) => [longitude!, latitude!] as const))
+export const SWATHS: readonly (readonly svg.Point[])[] = zip(shipped.swaths.left, shipped.swaths.right)
+  .flat()
+  .map(outline => outline.map(([longitude, latitude]) => [longitude!, latitude!] as const))
 /**
  * Each pass's two half swaths under its number, which `SWATHS` lists after one
  * another in the order `PASSES` runs.

@@ -8,6 +8,8 @@ from pytest     import MonkeyPatch, mark, param
 
 from tidemark.analysis.pipeline.graph import Graph
 
+pytestmark = mark.usefixtures("shelved")
+
 
 @mark.usefixtures("clone")
 def test_cache_leaves_out_the_nodes_the_check_adds():

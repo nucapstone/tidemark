@@ -3,18 +3,18 @@ import { PAUSES }                             from '@tidemark/kit/drawing'
 import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                   from 'vitest'
 
-import * as gauges         from '../../../../lib/shared/findings/gauges.ts'
-import * as found          from '../../../../lib/shared/findings/traces.ts'
-import { GaugeGrouped }    from '../../../../theme/components/findings/gauge.tsx'
-import { PASS, STATION }   from '../../../../theme/components/findings/page.ts'
+import * as gauges                                      from '../../../../lib/shared/findings/gauges.ts'
+import * as found                                       from '../../../../lib/shared/findings/traces.ts'
+import { GaugeGrouped }                                 from '../../../../theme/components/findings/gauge.tsx'
+import { PASS, STATION }                                from '../../../../theme/shared/picks.ts'
 import { cardRead, closingLine, hueRead, signed, test } from '../../../common/findings/page.ts'
-import { optionsIn, pick } from '../../../common/harness/controls.ts'
-import { after }           from '../../../common/harness/mounting.ts'
+import { optionsIn, pick }                              from '../../../common/harness/controls.ts'
+import { after }                                        from '../../../common/harness/mounting.ts'
 
 /**
  * Reads the number the figure leads with.
  */
-const ledBy = (widget: VueWrapper): string => widget.find('[data-visual=gauge] .font-title').text()
+const ledBy = (widget: VueWrapper): string => widget.find('[data-visual=gauge] [data-readout] .font-title').text()
 
 /**
  * Reads the line naming how many passes the number leads with.
@@ -117,6 +117,36 @@ describe('one gauge’s picked pass', () => {
     await widget.find(`g[aria-label^="${found.passNamed(trace)}"]`).trigger('click')
     expect(PASS.value).toBe(found.keyOf(trace))
     expect(widget.findAll('.border-t').at(-1)!.text()).toContain(`pass ${trace.pass}`)
+  })
+
+  test('leaves the median of the gauge’s passes, which stands for many, with no press', () => {
+    const widget = mount(GaugeGrouped)
+    const guides = widget.findAll('.dash-guide')
+    expect(guides.length).toBeGreaterThan(0)
+    expect(guides.filter(guide => guide.element.closest('[role=button], [data-pass], .cursor-pointer')))
+      .toStrictEqual([])
+  })
+
+  test('moves each chart’s Tab stop to the first pass kept once a reader drops the group '
+     + 'of the pass picked', async () => {
+    const widget = mount(GaugeGrouped)
+    await pick(optionsIn(widget)[2]!)
+    PASS.value   = found.keyOf(OPENED.passes.find(trace => trace.northbound)!)
+    const first  = OPENED.passes.find(trace => !trace.northbound)!
+    await widget.findAll('button[aria-pressed]')[0]!.trigger('click')
+    const runs   = widget.findAll('svg[role=group]:has([data-pass])')
+    expect(runs.map(run => run.findAll('[data-pass][tabindex="0"]').map(mark => mark.attributes('data-pass'))))
+      .toStrictEqual(runs.map(() => [found.keyOf(first)]))
+  })
+
+  test('leaves no Tab stop and steps no pass once a reader drops every group', async () => {
+    const widget = mount(GaugeGrouped)
+    await pick(optionsIn(widget)[2]!)
+    await widget.findAll('button[aria-pressed]')[0]!.trigger('click')
+    await widget.findAll('button[aria-pressed]')[1]!.trigger('click')
+    const was    = PASS.value
+    await widget.find('svg[role=group]:has([data-pass])').trigger('keydown', { key: 'ArrowRight' })
+    expect([widget.findAll('[data-pass][tabindex="0"]'), PASS.value]).toStrictEqual([[], was])
   })
 
   test('names the pass the page picks at the pile’s foot', async () => {

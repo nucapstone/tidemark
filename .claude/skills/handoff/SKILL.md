@@ -1,16 +1,15 @@
 ---
 name: handoff
-description: Carry a session's open work across a `/clear`, writing a checked handoff file before the clear and reading it back after, so the next context resumes from verified state rather than from a summary. The user types `/handoff`, waits for the line it ends on naming when to type `/clear`, then types `/clear` and `/handoff` again, since no session can run `/clear` or `/compact` on itself.
-disable-model-invocation: true
+description: Carry a session's open work across a `/clear`, writing a checked handoff file before the clear and reading it back after, so the next context resumes from verified state rather than from a summary. The session runs `/handoff` itself through the Skill tool to write the file, the user types `/clear` once the line it ends on says to, and the fresh context runs `/handoff` itself to read the file back, since no session can run `/clear` or `/compact` on itself.
 argument-hint: "[read|write]"
 ---
 
-You are carrying this session's open work across a clear. The argument is **$ARGUMENTS**, where `read` or `write` forces that mode and an empty argument leaves the choice to Mode Selection below. The user drives the sequence, because no session can run `/clear` or `/compact` on itself, and [`disable-model-invocation`](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill) keeps the skill out of the model's reach:
+You are carrying this session's open work across a clear. The argument is **$ARGUMENTS**, where `read` or `write` forces that mode and an empty argument leaves the choice to Mode Selection below. The session runs `/handoff` itself through the Skill tool, and only the clear falls to the user, because no session can run `/clear` or `/compact` on itself:
 
-1. The user types `/handoff`, which writes the file
+1. The session runs `/handoff` when its context nears its limit or the work pauses, which writes the file
 2. The user waits for the line Write step 8 sets, which names the file and the time it was written
 3. The user types `/clear`
-4. The user types `/handoff` again, which reads the file back into the fresh context
+4. The fresh context runs `/handoff` itself once the session hook names its file, which reads the file back
 
 Every message to the user while this skill runs follows `.claude/rules/writing-style.md` → Talking to the User.
 
@@ -22,7 +21,7 @@ Every message to the user while this skill runs follows `.claude/rules/writing-s
 
 On every run, `.claude/hooks/skills.py` adds a line to the `/handoff` expansion naming the folder that holds the handoff files and this session's transcript and session id. It then names what was recorded at this session's last clear, meaning its UTC time, the previous transcript, and the session's title, or that no clear or no previous transcript is recorded. The line also gives the `Written` time of the file named for that title, or of each current file where the clear recorded no title, listing a file that carries none as having none. Picking the mode and writing the header therefore need no read of the transcript or of the file. Both times take the form `date -u +%Y-%m-%dT%H:%M:%SZ` prints, so comparing them as strings orders them.
 
-Where the expansion carries no such line, the shell sits in a worktree whose branch predates `/handoff`, since `hook.sh` routes each payload to the checkout holding the shell's working directory, so `cd` to the directory holding every worktree and ask the user to type `/handoff` again before writing anything.
+Where the expansion carries no such line, the shell sits in a worktree whose branch predates `/handoff`, since `hook.sh` routes each payload to the checkout holding the shell's working directory, so `cd` to the directory holding every worktree and run `/handoff` again through the Skill tool before writing anything.
 
 The comparison reads the `Written` row rather than the file's modification time, because only a full rewrite sets that row. An edit made after the clear, such as one a peer's message prompts before the second `/handoff`, moves the modification time but not the `Written` row, so the mode stays `read`.
 
@@ -36,13 +35,13 @@ The file runs to about **250 lines** at most and is written entirely as tables, 
 
 1. The header, naming the session, its session id, the UTC time the file was written, the path of this session's transcript, which `/resume` still opens after the clear, and each worktree's `HEAD`
 2. The next three actions, each beside the command that checks it
-3. Every decision waiting on the user, in the question's own words beside the options it offers
+3. Every decision waiting on the user, in the question's own words beside the options it offers, and every pull request an open row holds, per step 4 of the desk skill, `~/.claude/skills/desk/SKILL.md`
 4. The task list, meaning every open item with its subject, its status, and its description, since a clear empties it
 5. The rest of the open work, meaning the running agents, workflows, and timers and the relays awaiting a reply, each beside the command that checks it
 6. The checked facts the next context need not check again
 7. The risks, each beside what to do once it happens
 
-The `Written` row holds the bare time outside backticks, because the hooks report that cell's text unchanged and a backtick would break the string comparison with the clear time. A pipe character inside a cell is escaped as `\|`, since a bare one ends the cell. The file never holds a secret or a lasting preference, since a lasting preference belongs in the memory bank.
+The `Written` row holds the bare time outside backticks, because the hooks report that cell's text unchanged and a backtick would break the string comparison with the clear time. A pipe character inside a cell is escaped as `\|`, since a bare one ends the cell, and each pull request or issue a row names carries its link, per `.claude/rules/writing-style.md` → Linking Pull Requests and Issues. The file never holds a secret or a lasting preference, since a lasting preference belongs in the memory bank.
 
 ```
 | Header | Value |
@@ -114,7 +113,7 @@ The table below sets out what a bare `/clear` keeps and drops of this session's 
 7. Check `ListAgents` once more and name each agent still mid-pass, because a clear may stop a running agent, whereas a build waiting at a gate (*a publish recipe, a visual decision*) resumes from that gate
 8. End the run on one message whose last line is the bold sentence below, with the file's path and the time its `Written` row holds filled in:
 
-   **`<folder>/<name>.md` is written at `<Written time>`, so type `/clear` now and then `/handoff`.**
+   **`<folder>/<name>.md` is written at `<Written time>`, so type `/clear` now, and the fresh context runs `/handoff` itself.**
 
    The lines before it carry nothing beyond the name of each agent step 7 reports as still mid-pass, which a clear may stop, and the note Rebuild below adds where no previous transcript was recorded. Where any step did not finish (*a write the classifier blocked, a modal awaiting its answer, a secrets hit not yet replaced*), the message instead names the step still outstanding and ends on **Do not type `/clear` yet** in bold. In no other message does any session tell the user to clear
 

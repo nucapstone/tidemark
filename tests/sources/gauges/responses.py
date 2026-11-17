@@ -198,14 +198,15 @@ def test_a_recording_keeps_an_answer_without_the_members_that_move(
 
 
 @mark.usefixtures("data")
-def test_a_seed_takes_the_answers_the_tar_of_the_release_named_holds(
+def test_a_seed_takes_the_answers_the_tar_of_the_newest_release_holds(
     release  : Releasing,
     tmp_path : Path
 ):
     """
-    Asserts that a seed from the release named moves the index and each body
-    into the directory in place of an earlier tape's, beside the manifest
-    the request writes, so the fingerprint reads as it read at the rebuild.
+    Asserts that a seed from the newest release carrying the catalog's tar
+    moves the index and each body into the directory in place of an earlier
+    tape's, beside the manifest the request writes, so the fingerprint reads
+    as it read at the rebuild.
     """
     packed = tmp_path / "packed"
     held   = packed / "gauges" / "catalog"
@@ -217,7 +218,7 @@ def test_a_seed_takes_the_answers_the_tar_of_the_release_named_holds(
     Store.prepare(responses.directory, responses)
     earlier = taped(responses.directory, (f"{ASKED}?gone", b"gone"))
 
-    outcome = responses.restored("0.4.0")
+    outcome = responses.restored()
     tape    = Tape.played(responses.directory)
 
     assert (outcome.taken, outcome.why) == (2, None)
@@ -254,21 +255,20 @@ def test_a_seed_leaves_out_a_tar_recording_other_hosts(
     )
     responses = Responses()
 
-    assert responses.restored("0.4.0").taken == 0
+    assert responses.restored().taken == 0
     assert Tape.played(responses.directory).kinds == {}
 
 
-@mark.usefixtures("data", "release")
-def test_a_seed_says_why_it_read_no_release():
+@mark.usefixtures("data")
+def test_a_seed_says_why_no_release_carries_the_tar(release: Releasing):
     """
-    Asserts that a record naming no release seeds nothing and says nothing,
-    and that one naming a release `gh` cannot read says why it seeded
-    nothing, writing no file.
+    Asserts that a seed where no published release carries the catalog's tar
+    says why it seeded nothing, writing no file.
     """
+    release()
     responses = Responses()
 
-    assert responses.restored(None) is None
-    assert responses.restored("0.0.0").why
+    assert responses.restored().why
     assert responses.files == []
 
 

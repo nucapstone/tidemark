@@ -18,16 +18,15 @@ wrote beside the time the command took, over a ledger naming the table, how many
 stations it holds, and how many each service supplied.                          
 
 A rebuild records each service's answers under data/gauges/catalog/ and writes  
-the answers it recorded and the release they ship in to the parts.json holding  
-the schedule's and the example's. It stops first where that release is already  
-published, naming the mise run bump moving past it, as tidemark schedule does.
+the answers it recorded to the parts.json holding the schedule's and the        
+comparison's.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Rebuilds the table from the answers parts.json records without      │
-│          writing anything, seeding any it lacks from the release parts.json  │
-│          names, asking no service and carrying each low-cost gauge's sensor  │
-│          type from the shipped table. It prints every station that rebuild   │
-│          adds, drops, or changes, with each gauge it left out of the table   │
-│          among the added, and exits 1 where anything differs or an answer is │
-│          missing. [default: False]                                           │
+│          writing anything, seeding any it lacks from the newest release      │
+│          carrying the catalog's tar, asking no service and carrying each     │
+│          low-cost gauge's sensor type from the shipped table. It prints      │
+│          every station that rebuild adds, drops, or changes, with each gauge │
+│          it left out of the table among the added, and exits 1 where         │
+│          anything differs or an answer is missing. [default: False]          │
 ╰──────────────────────────────────────────────────────────────────────────────╯

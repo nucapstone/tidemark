@@ -4,16 +4,18 @@ records reading, what it reports under `--check`, the record a check hands
 its rebuild, and the status each mode exits with.
 """
 
-from common.cli         import Rebuilding, invoke
-from common.series      import utc
-from importlib.metadata import version
-from pathlib            import Path
-from pytest             import MonkeyPatch, fixture, mark, param
+from common.cli    import Rebuilding, invoke
+from common.midas  import MEASURED
+from common.series import pinned_through
+from pathlib       import Path
+from pytest        import MonkeyPatch, fixture, mark, param
 
 from tidemark.analysis.matchup.findings import Findings
 from tidemark.site.identity.terminal    import relative
-from tidemark.sources.storage.store     import Fingerprint, Pinned
+from tidemark.sources.storage.store     import Fingerprint
 from tidemark.sources.swot.origins      import Origins
+
+pytestmark = mark.usefixtures("shelved")
 
 ABSENT = Fingerprint(digests=frozendict({"absent": "0" * 64}), manifest=None)
 """
@@ -23,7 +25,7 @@ A record of one file the store holds none of.
 PINNED = Fingerprint(
     digests  = frozendict(),
     manifest = None,
-    readings = Pinned(digest="0" * 64, through=utc(2025, 6, 1))
+    readings = pinned_through(2025, 6, 1)
 )
 """
 A record of a gauge's readings, whose directory the store holds none of.
@@ -181,7 +183,10 @@ def test_the_measure_command_writes_only_when_it_is_not_checking(
     ) in result.unwrapped
     assert result.unwrapped.endswith("Read tidemark.fyi/findings/")
     assert Findings.shipped().departures.equals(departures)
-    assert (Origins.shipped().measure, Origins.shipped().releases) == (
+    assert (
+        Origins.shipped().measure,
+        Origins.shipped().velocities
+    ) == (
         Origins().kept("measure", Findings.parts()).measure,
-        {"measure": version("tidemark")}
+        {"measure": MEASURED}
     )

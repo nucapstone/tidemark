@@ -29,8 +29,8 @@ function settingOf(held: readonly Field[], start: number, size: number, context:
 /**
  * The stamp the site sets beneath every visual reading data, struck along the card's foot
  * under the column: the commit, the data file the visual reads led by the mark
- * of the source that file is read from, and the release of each file it reads,
- * each word in small capitals over its values, hairlines between them,
+ * of the source that file is read from, and the release the build's version
+ * names, each word in small capitals over its values, hairlines between them,
  * and the benchmark disk the stamp strikes, all in the card's Apricot. The gap
  * beside each hairline narrows where its full width would take the stamp past
  * `ROOM.edge`.

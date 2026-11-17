@@ -124,54 +124,11 @@ The error the gauges on one pass share takes a shape across the swath, an offset
 
 ## Across the Network
 
-We found the gauges below that one pass number alone covers, in the schedule `mise run data:schedule` computes, each place on a line of its own, so two sensors at one place share a line:
-
-<!-- tidemark-schedule-single -->
-
-- Stonington Harbor, ME, on pass 7
-- Verona Bridge, Bucksport, ME, on pass 7
-- Machias, ME, on pass 285
-- Department of Marine Resources, Boothbay Harbor, ME, on pass 313
-- Cutler Farris Wharf, an anchor, on pass 520
-
-<!-- /tidemark-schedule-single -->
-
-<!-- tidemark-schedule-most -->
-
-Every other gauge a pass covers is seen by two or more pass numbers, and each gauge below by 4, the most of any:
-
-- Apprenticeshop, Rockland, ME
-- Lindsey Brook, Rockland, Maine
-- Port Clyde, St. George, ME
-- Rockland Public Landing, Rockland, ME
-
-<!-- /tidemark-schedule-most -->
-
-<!-- tidemark-schedule-held -->
-
-Of the 3,309 looks due at the gauges, which count two sensors at one place apart, the fetched passes hold 3,173.
-
-<!-- /tidemark-schedule-held -->
-
-No pass covers the gauges below, all of them on the Kennebec, listed from its mouth up the river:
-
-<!-- tidemark-schedule-gapped -->
-
-- Fort Popham, Phippsburg, ME
-- Back River Bridge, Arrowsic, ME
-- Maine Maritime Museum, Bath, Maine
-- Bowdoinham, ME
-- Kennebec River at Gardiner, ME, an anchor
-- Kennebec River at Hallowell, ME, an anchor
-- Kennebec River at Calumet Bridge at Augusta, ME, an anchor
-
-<!-- /tidemark-schedule-gapped -->
-
-The nadir tracks of passes 313 and 548 both run within 10 km of every one of them, so each gauge falls in the gap beneath the satellite on both passes, while every other pass leaves them more than 80 km away. The inner edge of pass 548's swath still leaves heights within 5 km of Fort Popham and a few within 5 km of Back River Bridge, whereas the gauges further up the river have none.
+[Passes Over the Network](../findings/coverage.md) lists the pass numbers the comparison pairs at each gauge, the looks the fetched passes hold against those due, and the Kennebec gauges no swath covers, each written by [`mise run docs:render`](../reproduce/tasks.md#docs).
 
 ## The Tables It Ships
 
-The package ships the pass schedule under `src/tidemark/sources/swot/tables/`, one Parquet file for each table, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each table's section below from the schema the schedule checks it against, the sentence beneath its heading from the schema's docstring. In the manifests folder beside them, `parts.json` records each SWOT part a rebuild read the nadir tracks of, by its name and its SHA-256, and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) rebuilds the tables from exactly those parts, naming any part the store lacks before it computes anything, so a store holding later passes still checks the schedule the package ships. The check also fails before computing anything where the release `parts.json` records has published and the record its tag holds names other parts, so the check `mise run gha:attach` runs fails before that release rolls rather than after it.
+The package ships the pass schedule under `src/tidemark/sources/swot/tables/`, one Parquet file for each table, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each table's section below from the schema the schedule checks it against, the sentence beneath its heading from the schema's docstring. In the manifests folder beside them, `parts.json` records each SWOT part a rebuild read the nadir tracks of, by its name and its SHA-256, and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) rebuilds the tables from exactly those parts, naming any part the store lacks before it computes anything, so a store holding later passes still checks the schedule the package ships.
 
 <!-- tidemark-tables-schedule -->
 

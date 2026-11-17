@@ -6,7 +6,7 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 
 | **Workflow** | **Fires On** | **Jobs** |
 |---|---|---|
-| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, and `🗝️ Workflows`, then the `⚓ All Clear` gate* |
+| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, and `🗝️ Workflows`, a `🪼 Clone` job, then the `⚓ All Clear` gate* |
 | `🌊 Site` (*`site.yml`*) | A pull request touching `docs/`, the site's tasks or workflow, or the pins a build reads, and `workflow_dispatch` | *A `build` matrix holding `🪚 Build` alone, a `check` matrix holding `🦈 Audit` and the rows that read the source, a `built` matrix holding the rows that read the built site, which waits on `build`, then its own `⚓ All Clear` gate* |
 | `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release, then the `⚓ All Clear` gate that writes the workflow step summary* |
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch`, which `gha:roll` sends on `main` naming the release it published as the `published` input | *A `🪸 Build` job that reuses each coverage report the merged pull request's runs attached on the tree it deploys, runs under coverage each suite whose report no such run holds and attaches that suite's HTML report, writes the pooled total and its history into `docs/public/`, and builds the site with VitePress under `PUBLISHED` set from that input, a `🚢 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
@@ -14,15 +14,16 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 
 Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` carries its own `python3` at 3.14, which `cut.py` and `prune.py` run on, so those two scripts and the `task_io.py` they import keep to the syntax and the standard library Python 3.14 reads, whereas every other module runs on the 3.15 the project pins. The jobs running `gha:cut` and `gha:prune` provision `gh` through the composite, as the `🪸 Build` job of `🌊 Pages`, which installs every pinned tool, does for `gha:reuse`.
 
-The CI rows, each a `mise run` of one task:
+The CI rows, each a `mise run` of one task but `🪼 Clone`, which runs the commands a reader pastes:
 
 | **Row** | **Task** | **Local Alias** | **Fails When** |
 |---|---|---|---|
 | `🪝 Lockfile` | `lock:check` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, or the lockfile beside a task script drifts from its manifest, or a published advisory names a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins |
 | `🦈 Audit` | `repo:audit` | `mise audit` | Any check below fails |
 | `🪻 Prose` | `py:lint` | `mise lint` | The formatter reports a rewrite or a lint finding, each shown as an annotation on the changed line through `--output-format github` |
-| `🤿 Suite` | `py:cover` | `mise cover` | A test fails under coverage, or the project total falls below the 95% `fail_under` threshold |
+| `🤿 Suite` | `py:cover`, then `data:pack -- --check` | `mise cover` | A test fails under coverage, the project total falls below the 95% `fail_under` threshold, or the `parts.json` the package ships hashes otherwise than the digest `packs.json` records, a check that reads no data and downloads nothing |
 | `🗝️ Workflows` | `gha:lint` | | zizmor reports a finding in a workflow or in the composite action, each shown as an annotation through `--format github` |
+| `🪼 Clone` | | | A command **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives fails from the runner's checkout with no tool or package cache, per `reproducibility.md` → The Six-Month Rule |
 | `🪚 Build` | `site:build` | `mise build` | VitePress fails to build a page, a link between pages leads nowhere, or `docs/bundled.json` differs from the packages the bundle's modules and assets name, with their licenses and copyright lines |
 | `🧽 Lint` | `site:lint` | | Oxlint reports a finding in the site's TypeScript, Stylelint reports a problem in its stylesheets past the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds at the base commit, or the branch's baseline holds a problem the sheets no longer carry |
 | `🚩 Types` | `site:typecheck` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript |
@@ -122,7 +123,7 @@ A pull request that touches only the site's pages or its `docs/.vitepress/` fold
 
 ## Provisioning Runs Through One Composite
 
-Every matrix row installs its tools through `.github/actions/provision`, which reads the `min_version` floor from `.mise/config.toml`, installs that mise, and runs `mise install` against the pins and the checksums in `.mise/mise.lock`, so a version moves in one file and every row follows. A job restores only what its commands read, because the full toolchain and both package caches run to several hundred megabytes and a restore is time every row spends before its command starts:
+Every matrix row installs its tools through `.github/actions/provision`, which reads the `min_version` floor from `.mise/config.toml`, installs that mise, and runs `mise install` against the pins and the checksums in `.mise/mise.lock`, so a version moves in one file and every row follows. `🪼 Clone` is the one job that installs mise through its installer rather than the composite, taking the newest release a reader following **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gets rather than the `min_version` floor, so the row fails once a new mise breaks the commands that page gives. A job restores only what its commands read, because the full toolchain and both package caches run to several hundred megabytes and a restore is time every row spends before its command starts:
 
 | **Job** | **`tools`** | **`caches`** |
 |---|---|---|
@@ -133,6 +134,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 | Every `⚓ All Clear` gate | `python uv` | *None* |
 | The site rows | `aqua:lycheeverse/lychee bun node` | `bun`, and `bun chromium` on the two Access rows |
 | `🗝️ Workflows` | `zizmor` | *None* |
+| `🪼 Clone` | *Every pinned tool, through mise's installer and `mise install` rather than the composite* | *None* |
 | The `🌊 Draft` job of `🌊 Draft`, `🧹 Prune` | `gh` | *None* |
 | `🎒 GitHub Kit`, `🎒 Package Kit`, `🎒 Site Kit`, `🎒 Workflow Kit` | *The subset each is named for* | *None* |
 
@@ -243,19 +245,18 @@ The About box on the repository's page shows Releases in its sidebar and hides P
 
 `draft.yml` runs on every push to `main`, and `gha:cut` reads the repository's releases for the version `pyproject.toml` carries, taking one of the paths below from what it finds. It creates a draft with `--generate-notes` when no release carries that version, rewrites an existing draft's whole body as the notes GitHub's release-notes endpoint generates, so the list covers every pull request merged since the last published release, opens both on the line naming `mise run site:replay -- <version>`, and fails the workflow run naming the version bump as the fix when a published release carries it. A read that fails for any reason other than the release being absent fails the workflow run as well, because a draft reserves no tag and a second create would leave two drafts for one version.
 
-The created draft and the refreshed one both record `main` as the place the tag will be written, so publishing writes the tag at whatever `main` holds at that moment rather than at the commit the draft was made from. The script runs on the runner's own `python3` and the `gh` the job provisions through the composite. The full procedure lives at `.claude/docs/release.md`.
+The created draft and the refreshed one both record `main` as the place the tag will be written, and the roll publishes the draft with `--target` naming the commit it read, so the tag points at the commit whose `packs.json` pins the files the release carries, as `release.md` → Main's Commit sets out. The script runs on the runner's own `python3` and the `gh` the job provisions through the composite. The full procedure lives at `.claude/docs/release.md`.
 
 ## Declined for the Data
 
-No workflow touches a release's data. `gha:roll` fetches, packs, and attaches the tars on the machine of the person running it and publishes in the same run, as `release.md` → Release Day sets out, and `release.md` → The Release's Data sets out what each release carries.
+No workflow touches a release's data. `tidemark update` fetches and packs the tars on the machine of the person running it and pins them in `packs.json` for a pull request, and `gha:roll` uploads the pinned files from that machine's `.cache/releases/` and publishes the draft, fetching and packing nothing, as `release.md` → Release Day sets out, while `release.md` → The Release's Data sets out what each release carries.
 
 | **Declined** | **Because** |
 |---|---|
-| *A workflow fetching the data, on a dispatch from the roll or on a merge* | Two environments' secrets have to be kept alive in the repository, artifacts passing tars between jobs count against the 2 GB of storage GitHub Team includes, and the roll then waits on a run it cannot see, whereas the local data step reads the logins the machine already holds and fails in the terminal that started it |
-| *A scheduled run of any kind* | A release's data are pulled when the release is cut, so a timer either pulls data no release will carry or adds a step that has to be remembered, as A Scheduled Workflow Run in Caches and Schedules above sets out for every workflow |
-| *A stamp asset, a label, or text on the draft recording the pull* | The roll reads `main`'s head before the data step and again right before it publishes, so its own run is the record, and the draft carries the tars and the site alone |
-| *A rule reading the draft's tars as fresh enough by their age* | The roll runs every fetch on release day whatever the draft holds, so no clock decides whether data are current |
-| *Skipping a tar whose files did not change* | Every tar but the grid's changes from one week to the next, since the gauges and the SWOT passes gain readings and NGL rewrites its table every week, and the grid's tar holds about 16 MB, so comparing digests would add a read to save an upload of seconds |
+| *A workflow fetching the data, on a dispatch from the roll or on a merge* | Two environments' secrets have to be kept alive in the repository, artifacts passing tars between jobs count against the 2 GB of storage GitHub Team includes, whereas `tidemark update` reads the logins the machine already holds and fails in the terminal that started it |
+| *A scheduled run of any kind* | A release's data are pulled when `tidemark update` runs, so a timer either pulls data no release will carry or adds a step that has to be remembered, as A Scheduled Workflow Run in Caches and Schedules above sets out for every workflow |
+| *A stamp asset, a label, or text on the draft recording the pull* | The roll publishes the draft at the commit whose `packs.json` pins each file it carries, so that commit is the record, and the draft carries the pinned files and the site alone |
+| *A rule reading the draft's tars as fresh enough by their age* | `tidemark update` is the check that a commit's data match what the sources serve, and the release follows an update run on the commit it publishes, so no clock decides whether data are current |
 | *A GitHub App and a tag ruleset guarding the Publish button* | Publishing goes through the roll alone, which `release.md` → Release Day states as the rule, and a guard would add an App, its key, and a ruleset bypass to keep alive for a button nobody is meant to press |
 
 ## Coverage Is Published, Not Committed

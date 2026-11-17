@@ -1,4 +1,5 @@
-import path from 'node:path'
+import { readFileSync } from 'node:fs'
+import path             from 'node:path'
 
 import { ENTRIES, PIECES }  from '@tidemark/kit/pieces'
 import { describe, expect } from 'vitest'
@@ -63,12 +64,11 @@ describe('readersOf', () => {
     expect(await readersOf(docsDir(metaUrl))).toStrictEqual({ ...UNREAD, ...expected })
   })
 
-  test('reads the bar\'s motion switch among the readers of the switch and of the motion gate', async () => {
-    const readers = await readersOf(docsDir(import.meta.url))
-    expect([readers.switch, readers.motion]).toStrictEqual([
-      expect.arrayContaining(['.vitepress/theme/components/layout/motion.tsx']),
-      expect.arrayContaining(['.vitepress/theme/components/layout/motion.tsx'])
-    ])
+  test('reads the bar\'s motion switch among the readers of the switch and of the motion gate', async ({ checkout }) => {
+    const motion      = '.vitepress/theme/components/layout/motion.tsx'
+    const { metaUrl } = checkout({ [path.join('docs', motion)]: readFileSync(path.join(docsDir(import.meta.url), motion), 'utf8') })
+    const readers     = await readersOf(docsDir(metaUrl))
+    expect([readers.switch, readers.motion]).toStrictEqual([[motion], [motion]])
   })
 })
 

@@ -8,8 +8,9 @@ this command.
 from functools import partial
 from pydantic  import ValidationError
 
-from tidemark.site.identity.terminal      import Guide, Unit
+from tidemark.site.identity.terminal      import Guide, Sheet, Unit
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.responses    import Responses
 from tidemark.sources.services.exceptions import Unrecorded
 from tidemark.sources.swot.origins        import Origins
@@ -39,19 +40,18 @@ def catalog(*, check: bool = False) -> int:
     how many each service supplied.
 
     A rebuild records each service's answers under `data/gauges/catalog/`
-    and writes the answers it recorded and the release they ship in to the
-    `parts.json` holding the schedule's and the example's. It stops first
-    where that release is already published, naming the `mise run bump`
-    moving past it, as `tidemark schedule` does.
+    and writes the answers it recorded to the `parts.json` holding the
+    schedule's and the comparison's.
 
     Args:
         check: Rebuilds the table from the answers `parts.json` records
                without writing anything, seeding any it lacks from the
-               release `parts.json` names, asking no service and carrying
-               each low-cost gauge's sensor type from the shipped table. It
-               prints every station that rebuild adds, drops, or changes,
-               with each gauge it left out of the table among the added, and
-               exits 1 where anything differs or an answer is missing.
+               newest release carrying the catalog's tar, asking no service
+               and carrying each low-cost gauge's sensor type from the
+               shipped table. It prints every station that rebuild adds,
+               drops, or changes, with each gauge it left out of the table
+               among the added, and exits 1 where anything differs or an
+               answer is missing.
 
     Examples:
         Rebuild the table the package ships from the services that publish
@@ -80,7 +80,7 @@ def catalog(*, check: bool = False) -> int:
     responses = Responses()
 
     if check and recorded.lacking("catalog"):
-        seeding(partial(responses.restored, recorded.releases.get("catalog")), shown)
+        seeding(responses.restored, shown)
 
     if recorded.stopped("catalog", shown, check=check):
         return 1
@@ -90,7 +90,8 @@ def catalog(*, check: bool = False) -> int:
     if check:
         try:
             with responses.replaying():
-                live = Catalog.assembled(shipped, track=track)
+                live      = Catalog.assembled(shipped, track=track)
+                harmonics = Harmonics.assembled(live.coops)
         except Unrecorded as unrecorded:
             shown.errors.print(
                 Origins.restoring(
@@ -102,17 +103,21 @@ def catalog(*, check: bool = False) -> int:
             return 1
 
         shown.noted(live.notices)
-        return shown.drifted(shipped.drift(live))
+        return shown.drifted(
+            [*shipped.drift(live), *Harmonics.shipped().drift(harmonics)]
+        )
 
     with responses.recording():
-        live = Catalog.assembled(shipped, track=track)
+        live      = Catalog.assembled(shipped, track=track)
+        harmonics = Harmonics.assembled(live.coops)
 
     shown.noted(live.notices)
     live.write()
+    harmonics.write()
     recorded.kept("catalog", {responses: responses.files}).write()
     shown.closed(
         guide = Guide(read="data/stations"),
-        sheet = live.ledger,
+        sheet = Sheet.tables([*live.ledger.items, *harmonics.ledger.items]),
         where = Catalog.destination().parent,
         word  = "Wrote"
     )

@@ -35,6 +35,14 @@
         "reads"    : []
     },
     {
+        "kind"     : "object",
+        "name"     : "checks",
+        "promises" : null,
+        "says"     :
+            "Checks the tide fit at each NOAA station whose series `tidemark fetch gauges` kept against the constants NOAA publishes for it, over the calendar years NOAA's analysis spans, and over stretches of those years as long as the record each low-cost gauge's own fit reads, the days its series holds between its first pass and its last, both ends included, for each gauge the lab keeps, several stations at a time",
+        "reads"    : ["harmonics", "heights", "ratings", "series", "stations"]
+    },
+    {
         "kind" : "table",
         "name" : "coasts",
 
@@ -51,6 +59,24 @@
         },
 
         "reads": ["samples", "stations"]
+    },
+    {
+        "kind" : "table",
+        "name" : "constituents",
+        "says" : "Sets out the constituents the fit keeps at every gauge the lab keeps",
+        "promises" : {
+            "model"     : "ConstituentSchema",
+            "sentences" : [
+                "No two rows share the same `station` and `constituent`",
+                "`amplitude` is 0 or more",
+                "`amplitude_ci` is 0 or more",
+                "`phase` lies between 0 and 360",
+                "`phase_ci` is 0 or more",
+                "No column is ever empty",
+                "It carries exactly its 6 columns, each of its declared type"
+            ]
+        },
+        "reads"    : ["pairings"]
     },
     {
         "kind" : "table",
@@ -154,6 +180,26 @@
         "reads": ["crossings"]
     },
     {
+        "kind" : "table",
+        "name" : "gaps",
+
+        "says":
+            "Measures how far the tide's reading misses across gaps of each length at the anchors",
+
+        "promises": {
+            "model"     : "GapSchema",
+            "sentences" : [
+                "No two rows share a `gap_hours`", "`anchors` is 1 or more",
+                "`gap_hours` is 0 or more", "`gap_minutes` is 0 or more",
+                "`line_rmsd` is 0 or more", "`rmsd` is 0 or more",
+                "`trials` is 1 or more", "No column is ever empty",
+                "It carries exactly its 6 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["pairings"]
+    },
+    {
         "kind"     : "object",
         "name"     : "geoid",
         "promises" : null,
@@ -185,6 +231,14 @@
         },
 
         "reads": ["distances", "tracks"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "harmonics",
+        "promises" : null,
+        "says"     :
+            "Reads the harmonic constants NOAA publishes for each NOAA station from the `constants.parquet` the package ships, on every run",
+        "reads"    : []
     },
     {
         "kind" : "table",
@@ -283,7 +337,7 @@
         "name"     : "measurements",
         "promises" : null,
         "says"     :
-            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, several gauges at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
+            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, one gauge at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
         "reads"    : ["pairs", "ratings", "residuals", "samples", "series", "stations"]
     },
     {
@@ -295,12 +349,32 @@
         "reads"    : []
     },
     {
+        "kind" : "table",
+        "name" : "outages",
+
+        "says":
+            "Reads the gauge from its tide at each pass whose readings on either side sit further apart than the window",
+
+        "promises": {
+            "model"     : "OutageSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "`gap_minutes` is 0 or more",
+                "`tide_error`, where filled, is 0 or more",
+                "Only `tide_error`, `tide_level_navd88`, and `residual` may be empty",
+                "It carries exactly its 9 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["pairings"]
+    },
+    {
         "kind"     : "object",
         "name"     : "pairings",
         "promises" : null,
         "says"     :
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for both and several gauges at a time",
-        "reads"    : ["heights", "ratings", "series"]
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, reads the gauge there from its fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time",
+        "reads"    : ["heights", "ratings", "series", "stations"]
     },
     {
         "kind" : "table",
@@ -314,8 +388,9 @@
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, and `pass_number`",
                 "`gap_minutes` is 0 or more",
-                "No column is ever empty",
-                "It carries exactly its 8 columns, each of its declared type"
+                "`tide_error`, where filled, is 0 or more",
+                "Only `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
+                "It carries exactly its 12 columns, each of its declared type"
             ]
         },
 
@@ -336,6 +411,31 @@
         "says"     :
             "Reads the lab's rating of each gauge the package ships in `ratings.toml`, on every run, since the key a step's result is kept under covers no table the package ships",
         "reads"    : []
+    },
+    {
+        "kind" : "table",
+        "name" : "references",
+
+        "says":
+            "Sets the fit at each NOAA station against the constants NOAA publishes",
+
+        "promises": {
+            "model"     : "ReferenceSchema",
+            "sentences" : [
+                "No two rows share the same `station` and `constituent`",
+                "`amplitude` is 0 or more",
+                "`constituent` is `K1`, `M2`, `N2`, `O1`, or `S2`",
+                "`noaa_amplitude` is 0 or more",
+                "`noaa_phase` lies between 0 and 360",
+                "`phase` lies between 0 and 360",
+                "`phase_difference` lies between −180 and 180",
+                "`years` is 1 or more",
+                "No column is ever empty",
+                "It carries exactly its 9 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["checks"]
     },
     {
         "kind" : "table",
@@ -425,6 +525,30 @@
         "says"     :
             "Takes a snapshot of each gauge's series `tidemark fetch gauges` keeps under `data/gauges/`, on every run, one per gauge the catalog holds",
         "reads"    : ["catalog"]
+    },
+    {
+        "kind" : "table",
+        "name" : "shortened",
+
+        "says":
+            "Measures how far fits over records as short as the low-cost gauges' depart from the constants NOAA publishes",
+
+        "promises": {
+            "model"     : "ShortenedSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `gauge`, and `constituent`",
+                "`amplitude_rmsd`, where filled, is 0 or more",
+                "`constituent` is `K1`, `M2`, `N2`, `O1`, or `S2`",
+                "`days` is 1 or more",
+                "`phase_rmsd`, where filled, is 0 or more",
+                "`resolved` is 0 or more",
+                "`stretches` is 1 or more",
+                "Only `amplitude_rmsd` and `phase_rmsd` may be empty",
+                "It carries exactly its 8 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["checks"]
     },
     {
         "kind" : "table",
@@ -526,8 +650,9 @@
                 "`uncertainty_bootstrap`, where filled, is 0 or more",
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`gap_minutes` is 0 or more",
-                "Only `cross_track_distance`, `frame_shift`, `geoid_height`, `gnss_station`, `half_swath`, `height_navd88`, `land_shift`, `rate_up_nad83`, `sample_uncertainty`, `spread_excess`, `uncertainty`, `uncertainty_analytic`, `uncertainty_bootstrap`, and `uncertainty_swot` may be empty",
-                "It carries exactly its 31 columns, each of its declared type"
+                "`tide_error`, where filled, is 0 or more",
+                "`cycle_number`, `pass_number`, `height_ellipsoid`, `height_navd88_2010`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, `time_start`, `gap_minutes`, `level_navd88`, `residual`, `northbound`, and `screened` are never empty",
+                "It carries exactly its 35 columns, each of its declared type"
             ]
         },
 

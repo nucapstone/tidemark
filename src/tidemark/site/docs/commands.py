@@ -14,15 +14,16 @@ panel reads:
 
 from collections.abc      import Iterable, Iterator, Mapping, Sequence
 from cyclopts             import App, Argument, ArgumentCollection
-from cyclopts.annotations import resolve_optional
+from cyclopts.annotations import resolve, resolve_optional
 from cyclopts.docs.base   import iterate_commands
 from cyclopts.help        import create_parameter_help_panel, format_usage
 from cyclopts.help.help   import docstring_parse
 from datetime             import date
 from enum                 import EnumType
+from pathlib              import Path
 from pydantic             import BaseModel, Field, computed_field
 from re     import DOTALL, split, sub
-from typing import Protocol, Self, runtime_checkable
+from typing import Protocol, Self, get_args, get_origin, runtime_checkable
 
 from tidemark.site.docs.outputs import Table
 
@@ -147,6 +148,7 @@ class CommandOption(
         ).entries[0]
         flag  = entry.type is bool
         words = {
+            Path  : "A path",
             bool  : "No value",
             date  : "A date, as `YYYY-MM-DD`",
             float : "A number",
@@ -154,12 +156,14 @@ class CommandOption(
             str   : "Text"
         }
         choices = list(entry.choices or ())
+        hint    = resolve_optional(entry.type)
+        listed  = get_origin(hint) is list
         accepts = (
             "One of " + ", ".join(f"`{choice}`" for choice in choices)
             if choices
-            else words[resolve_optional(entry.type)]
+            else words[resolve(get_args(hint)[0]) if listed else hint]
         )
-        if argument.field_info.kind is argument.field_info.VAR_POSITIONAL:
+        if listed or argument.field_info.kind is argument.field_info.VAR_POSITIONAL:
             accepts += ", any number of times"
         members = argument.hint if isinstance(argument.hint, EnumType) else ()
         meant   = [member for member in members if isinstance(member, Meant)]

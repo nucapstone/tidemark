@@ -4,17 +4,17 @@ what it reports under `--check` from the answers it recorded, and the status
 each mode exits with.
 """
 
-from collections.abc    import Callable
-from common.cli         import Step, invoke
-from common.releases    import Releasing, viewed
-from importlib.metadata import version
-from pathlib            import Path
-from polars             import DataFrame, col, lit, read_parquet
-from pytest             import MonkeyPatch, fixture, mark, param
+from collections.abc import Callable
+from common.cli      import Step, invoke
+from common.releases import Releasing
+from pathlib         import Path
+from polars          import DataFrame, col, lit, read_parquet
+from pytest          import MonkeyPatch, fixture, mark, param
 
 from tidemark.site.identity.terminal      import Notice, Unit, relative
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import COOPS, KEY, StationSchema
+from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.responses    import Responses
 from tidemark.sources.services.exceptions import Unrecorded
 from tidemark.sources.services.schemas    import Fetched
@@ -22,6 +22,8 @@ from tidemark.sources.services.tapes      import Tape
 from tidemark.sources.storage.releases    import Pack
 from tidemark.sources.storage.store       import Store
 from tidemark.sources.swot.origins        import Origins
+
+pytestmark = mark.usefixtures("shelved")
 
 type Assembling = Callable[[Catalog], None]
 
@@ -35,12 +37,13 @@ def assembling(data: object, monkeypatch: MonkeyPatch, recorded: Path) -> Assemb
 
     Returns:
         A function pointing `Catalog.assembled` at the catalog it is
-        given.
+        given and `Harmonics.assembled` at the shipped harmonics.
     """
     def point(table: Catalog):
         """
         Points `Catalog.assembled` at `table`, once `track` has handed over
-        the one read.
+        the one read, and `Harmonics.assembled` at the harmonics table the
+        package ships.
         """
         monkeypatch.setattr(
             Catalog,
@@ -49,6 +52,11 @@ def assembling(data: object, monkeypatch: MonkeyPatch, recorded: Path) -> Assemb
                 lambda cls, shipped=None, track=iter:
                     [*track(["read"]), table][-1]
             )
+        )
+        monkeypatch.setattr(
+            Harmonics,
+            "assembled",
+            classmethod(lambda cls, stations, track=iter: cls.shipped())
         )
 
     return point
@@ -137,8 +145,8 @@ def test_a_check_rebuilds_under_a_replaying_tape_and_a_rebuild_under_a_recording
     monkeypatch: MonkeyPatch
 ):
     """
-    Asserts that a check rebuilds under a replaying tape, and a rebuild
-    under a recording tape.
+    Asserts that a check rebuilds the station table and the harmonics under
+    a replaying tape, and a rebuild both under a recording tape.
     """
     seen = []
 
@@ -150,11 +158,21 @@ def test_a_check_rebuilds_under_a_replaying_tape_and_a_rebuild_under_a_recording
 
         return shipped
 
+    def harmonized(cls: type, stations: object, *, track: object = iter) -> Harmonics:
+        """
+        Notes whether the tape open replays, returning the shipped
+        harmonics.
+        """
+        seen.append(Fetched.tape.replaying)
+
+        return cls.shipped()
+
     monkeypatch.setattr(Catalog, "assembled", classmethod(asked))
+    monkeypatch.setattr(Harmonics, "assembled", classmethod(harmonized))
     invoke("catalog", "--check")
     invoke("catalog")
 
-    assert seen == [True, False]
+    assert seen == [True, True, False, False]
 
 
 @mark.usefixtures("data", "recorded", "shipped")
@@ -209,65 +227,33 @@ def test_a_check_seeds_the_answers_it_lacks_and_reads_them_back(
 ):
     """
     Asserts that a check missing the answers the record names seeds them
-    from the release the record names, then passes, as a clone holding no
-    `data/` does.
+    from the newest release carrying the tar, then passes, as a clone
+    holding no `data/` does.
     """
     assembling(Catalog(stations=stations))
     responses = Responses()
     invoke("catalog")
     tar = Pack.CATALOG.write(
         responses.files,
-        credits   = "",
         directory = tmp_path / "tars",
         root      = Store().root
     )
     responses.directory.rename(tmp_path / "moved")
-    named = Origins.shipped().releases["catalog"]
     release(carried={Pack.CATALOG: tar}, skipped=())
-    release.fp.register(
-        ["gh", "release", "view", named, release.fp.any()],
-        occurrences = 2,
-        stdout      = viewed(
-            carried = {Pack.CATALOG: tar},
-            days    = 2,
-            digest  = None,
-            tag     = named
-        )
-    )
 
     assert invoke("catalog", "--check").code == 0
     assert Origins.shipped().lacking("catalog") == {}
 
 
-def test_a_rebuild_declines_a_release_already_published(
-    assembling : Assembling,
-    release    : Releasing,
-    shipped    : Path,
-    stations   : DataFrame
-):
-    """
-    Asserts that a rebuild whose answers would record a published release
-    fails before it reads any service, writing nothing.
-    """
-    release(skipped=(version("tidemark"),))
-    before = shipped.read_bytes()
-    assembling(Catalog(stations=stations.slice(1)))
-
-    result = invoke("catalog")
-
-    assert (result.code, "whose tars lack" in result.refused) == (1, True)
-    assert (shipped.read_bytes(), Origins.shipped()) == (before, Origins())
-
-
-def test_a_rebuild_records_the_answers_and_the_release_they_ship_in(
+def test_a_rebuild_records_the_answers_it_kept(
     assembling : Assembling,
     shipped    : Path,
     stations   : DataFrame
 ):
     """
     Asserts that a rebuild records the fingerprint of the answers it kept
-    under `catalog`, beside the version of the package, and that a check
-    then finds every answer it recorded in the store.
+    under `catalog`, and that a check then finds every answer it recorded in
+    the store.
     """
     assembling(Catalog(stations=stations))
 
@@ -275,10 +261,7 @@ def test_a_rebuild_records_the_answers_and_the_release_they_ship_in(
 
     kept = Origins.shipped()
 
-    assert (kept.catalog["catalog"], kept.releases["catalog"]) == (
-        Responses().fingerprint,
-        version("tidemark")
-    )
+    assert kept.catalog["catalog"] == Responses().fingerprint
     assert kept.lacking("catalog") == {}
 
 

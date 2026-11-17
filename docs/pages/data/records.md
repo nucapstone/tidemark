@@ -9,7 +9,7 @@ Every request ***Tidemark*** sends to a public service is answered in that servi
 | **Service** | **Records** | **Documented At** |
 |---|---|---|
 | The NERACOOS ERDDAP | [`ErddapCatalog`](#erddapcatalog), [`ErddapDataset`](#erddapdataset), [`ErddapVariables`](#erddapvariables) | The [ERDDAP documentation](https://data.neracoos.org/erddap/information.html) on its `allDatasets` table and its `info` responses |
-| NOAA CO-OPS | [`CoopsRoster`](#coopsroster), [`CoopsEntry`](#coopsentry), [`CoopsStation`](#coopsstation), [`CoopsBenchmark`](#coopsbenchmark), [`CoopsSensors`](#coopssensors), [`CoopsSensor`](#coopssensor), [`CoopsSheet`](#coopssheet), [`CoopsInventory`](#coopsinventory), [`CoopsStretch`](#coopsstretch) | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), the [bench mark sheets](https://tidesandcurrents.noaa.gov/benchmarks.html) CO-OPS publishes for each station, which `CoopsSheet` reads, and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
+| NOAA CO-OPS | [`CoopsRoster`](#coopsroster), [`CoopsEntry`](#coopsentry), [`CoopsStation`](#coopsstation), [`CoopsBenchmark`](#coopsbenchmark), [`CoopsSensors`](#coopssensors), [`CoopsSensor`](#coopssensor), [`CoopsHarmonics`](#coopsharmonics), [`CoopsConstituent`](#coopsconstituent), [`CoopsSheet`](#coopssheet), [`CoopsInventory`](#coopsinventory), [`CoopsStretch`](#coopsstretch) | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), the [bench mark sheets](https://tidesandcurrents.noaa.gov/benchmarks.html) CO-OPS publishes for each station, which `CoopsSheet` reads, and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
 | The USGS Water Data API | [`UsgsLocations`](#usgslocations), [`UsgsLocation`](#usgslocation), [`UsgsTimeSeries`](#usgstimeseries), [`UsgsPage`](#usgspage) | The [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/) on its `monitoring-locations`, `time-series-metadata`, and `continuous` collections |
 | PO.DAAC | [`Granule`](#granule), [`OpendapPass`](#opendappass) | The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html) on the UMM record NASA Earthdata's search returns for each granule, and the [DAP4 specification](https://opendap.github.io/dap4-specification/DAP4.html) on the metadata response PO.DAAC's OPeNDAP service answers for each pass |
 | AVISO | [`AvisoPass`](#avisopass) | The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/tds/current/userguide/basic_client_catalog.html) on the `urlPath` of each `dataset` AVISO's THREDDS catalog lists, and the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) on the name each file takes (§3.3) |
@@ -35,6 +35,17 @@ One bench mark the CO-OPS metadata API lists for a NOAA station.
 | `pid` | text or empty | *The PID NGS files the mark under, which the listing spells `idbPid` and leaves empty where no NGS datasheet carries the mark* |
 | `stamping` | text or empty | *The words stamped on the mark, such as `K 22 1934`* |
 
+### `CoopsConstituent`
+
+One harmonic constituent the CO-OPS metadata API publishes for a NOAA station.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `amplitude` | number | *The constituent's amplitude, in the unit the request sets* |
+| `name` | text | *The constituent's standard name, such as `M2`* |
+| `comments` | text | *How NOAA computed the constant, such as `Vector Average of 5 years (2015-2019).`, empty where the listing names nothing* |
+| `phase` | number | *The constituent's Greenwich phase lag in degrees, which the listing spells `phase_GMT`* |
+
 ### `CoopsEntry`
 
 One station in the CO-OPS listing, which reports only the stations NOAA still operates.
@@ -43,6 +54,15 @@ One station in the CO-OPS listing, which reports only the stations NOAA still op
 |---|---|---|
 | `identifier` | text | *The station id NOAA files this gauge under, which the listing spells `id`* |
 | `state` | text or empty | *The two-letter state code the listing carries, which is absent where the listing files none* |
+
+### `CoopsHarmonics`
+
+The harmonic constituents the CO-OPS metadata API publishes for one NOAA station, from the analysis NOAA's comment on each one names, such as a vector average of five yearly analyses.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `units` | text | *The unit every amplitude is given in, which the request sets to meters* |
+| `constituents` | list of `CoopsConstituent` | *Every constituent the listing names, which it spells `HarmonicConstituents`* |
 
 ### `CoopsInventory`
 

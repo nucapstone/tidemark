@@ -28,10 +28,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
-  [sectionPage('methods', 'residuals')]  : [
-    { after: 'Pairing a Pass',          draw: 'pairing'              },
-    { after: 'Each Gauge Against SWOT', draw: 'residuals', wraps: true }
-  ],
+  [sectionPage('methods', 'residuals')]  : [{ after: 'Pairing a Pass', draw: 'pairing' }],
   [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],
@@ -82,11 +79,29 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('findings', 'statistics')]: [
-    { after: 'The Large Target Biases',      draw: 'causes' },
-    { after: 'The Brook Against the Harbor', draw: 'brook'  }
+    { after: 'Statistics and Biases',         draw: 'filter'       },
+    { after: 'Screens and Uncertain Anchors', draw: 'spread-rings' },
+    { after: 'The Large Target Biases',       draw: 'causes'       },
+    { after: 'The Brook Against the Harbor',  draw: 'brook'        }
   ],
 
-  [sectionPage('findings', 'jumps')]: [{ after: 'The Jump at Each Change', draw: 'jumps' }],
+  [sectionPage('findings', 'coverage')]: [
+    { after: 'Passes Over the Network', draw: 'filter', of: 'lanes' },
+    { after: 'Pass Numbers per Gauge',  draw: 'pass-lanes'          },
+    { after: 'Looks Held',              draw: 'cycle-slots'         },
+    { after: 'The Fate of Each Look',   draw: 'looks-kept'          }
+  ],
+
+  [sectionPage('findings', 'jumps')]: [
+    { after: 'Jumps at Known Changes',  draw: 'filter' },
+    { after: 'The Jump at Each Change', draw: 'jumps'  }
+  ],
+
+  [sectionPage('findings', 'tides')]: [
+    { after: "Against NOAA's Constants", draw: 'tide-check' },
+    { after: 'Short Records',            draw: 'tide-short' },
+    { after: 'Reading Across a Gap',     draw: 'tide-gaps'  }
+  ],
 
   [sectionPage('methods', 'graph')]: [
     { after: 'Declaring a Step',    draw: 'graph'    },

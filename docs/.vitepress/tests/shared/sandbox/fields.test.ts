@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import * as fields                                                        from '../../../lib/shared/sandbox/fields.ts'
-import { DATA, type Stamped }                                             from '../../../lib/shared/sandbox/schemas.ts'
-import { DRAFTING, LATER, MIDWEEK, PUBLISHED, built, listed, stationsAt } from '../../common/sandbox/built.ts'
+import * as fields                            from '../../../lib/shared/sandbox/fields.ts'
+import { DATA, type Stamped }                 from '../../../lib/shared/sandbox/schemas.ts'
+import { DRAFTING, PUBLISHED, built, listed } from '../../common/sandbox/built.ts'
 
 /**
  * The visual reading data the build records under `key`.
@@ -30,26 +30,29 @@ const milestoneLink = (version: string): string =>
   `${built.repository}/issues?q=milestone%3A%22${fields.milestoneOf(version)}%22`
 
 describe('the fields a stamp opens on', () => {
-  it('names the commit, the file, and the release its file records', () => {
-    expect(fields.fieldsOf(MIDWEEK, visual('catalog')).map(field => field.word)).toStrictEqual(['Commit', 'Data', 'Release'])
+  it.each([
+    { provenance: DRAFTING,  word: 'Unreleased' },
+    { provenance: PUBLISHED, word: 'Release'    }
+  ])('names the commit, the file, and the release under $word', ({ provenance, word }) => {
+    expect(fields.fieldsOf(provenance, visual('catalog')).map(field => field.word)).toStrictEqual(['Commit', 'Data', word])
   })
 
-  it('links the commit’s tree and the file it holds at the commit the build read, and the release the file records', () => {
-    const [commit, data, release] = fields.fieldsOf(MIDWEEK, PAIRED)
+  it('links the commit’s tree, the file it holds at that commit, and the release the build’s version names', () => {
+    const [commit, data, release] = fields.fieldsOf(PUBLISHED, PAIRED)
     expect([commit!.href, data!.href, release!.href, commit!.label]).toStrictEqual([
       `${built.repository}/tree/${built.commit}`,
       `${built.repository}/blob/${built.commit}/docs/.vitepress/lib/rendered/schedule.json`,
-      `${built.repository}/releases/tag/${DATA['schedule.json'].release}`,
+      `${built.repository}/releases/tag/${built.release}`,
       built.commit.slice(0, 7)
     ])
   })
 
   it('names the service responses a file fed by no parts is rebuilt from', () => {
-    const { release, responses } = DATA['stations.json']
-    expect(fields.fieldsOf(MIDWEEK, visual('catalog')).at(-1)).toStrictEqual({
+    const { release } = built
+    expect(fields.fieldsOf(PUBLISHED, visual('catalog')).at(-1)).toStrictEqual({
       href  : `${built.repository}/releases/tag/${release}`,
       label : release,
-      title : `Release ${release}, whose tars carry the ${responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
+      title : `Release ${release}, whose tars carry the ${DATA['stations.json'].responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
       word  : 'Release'
     })
   })
@@ -62,100 +65,58 @@ describe('the fields a stamp opens on', () => {
   })
 })
 
-describe('the releases a visual’s two files name', () => {
-  it('names each file’s release where a visual’s two files differ', () => {
-    stationsAt(LATER)
-    const { release } = DATA['schedule.json']
-    expect(fields.fieldsOf(MIDWEEK, PAIRED).slice(2)).toStrictEqual([
-      {
-        href  : `${built.repository}/releases/tag/${release}`,
-        label : release,
-        title : `Release ${release}, whose tars carry the ${fields.partsOf('schedule.json').toLocaleString('en-US')} SWOT parts schedule.json is rebuilt from`,
-        word  : 'Release'
-      },
-      {
-        href  : `${built.repository}/releases/tag/${LATER}`,
-        label : LATER,
-        title : `Release ${LATER}, whose tars carry the ${DATA['stations.json'].responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
-        word  : 'Release'
-      }
-    ])
+describe('the one release a visual’s two files name', () => {
+  const carried = `the ${fields.partsOf('schedule.json').toLocaleString('en-US')} SWOT parts schedule.json is rebuilt from `
+                + `and the ${DATA['stations.json'].responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`
+
+  it.each([
+    {
+      href       : milestoneLink(built.release),
+      provenance : DRAFTING,
+      title      : `Milestone ${fields.milestoneOf(built.release)}, whose release ${built.release} `
+                 + `is not yet published and will carry ${carried}`,
+      word       : 'Unreleased'
+    },
+    {
+      href       : `${built.repository}/releases/tag/${built.release}`,
+      provenance : PUBLISHED,
+      title      : `Release ${built.release}, whose tars carry ${carried}`,
+      word       : 'Release'
+    }
+  ])('names both files in one field under $word', ({ href, provenance, title, word }) => {
+    expect(fields.fieldsOf(provenance, PAIRED).slice(2)).toStrictEqual([{ href, label: built.release, title, word }])
   })
 
   it.each([
-    { build: MIDWEEK,  name: 'one word over two published releases',                            words: [['Commit', 1], ['Data', 1], ['Release', 2]]                  },
-    { build: DRAFTING, name: 'its own word over each of an unreleased and a published release', words: [['Commit', 1], ['Data', 1], ['Unreleased', 1], ['Release', 1]] }
-  ])('sets $name', ({ build, words }) => {
-    stationsAt(LATER)
-    expect(fields.worded(build, PAIRED).map(([word, held]) => [word, held.length])).toStrictEqual(words)
-  })
-
-  it('collapses to one release naming both files where a visual’s two files match', () => {
-    const { release } = DATA['schedule.json']
-    stationsAt(release)
-    expect(fields.fieldsOf(MIDWEEK, PAIRED).slice(2)).toStrictEqual([{
-      href  : `${built.repository}/releases/tag/${release}`,
-      label : release,
-      title : `Release ${release}, whose tars carry the ${fields.partsOf('schedule.json').toLocaleString('en-US')} SWOT parts schedule.json is rebuilt from and the ${DATA['stations.json'].responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
-      word  : 'Release'
-    }])
-  })
-})
-
-describe('the unreleased release among a visual’s two files', () => {
-  it('collapses to one unreleased field naming both files where they share the drafted release', () => {
-    const { release } = DATA['schedule.json']
-    stationsAt(release)
-    expect(fields.fieldsOf(DRAFTING, PAIRED).slice(2)).toStrictEqual([{
-      href  : milestoneLink(release),
-      label : release,
-      title : `Milestone ${fields.milestoneOf(release)}, whose release ${release} is not yet published and will carry the ${fields.partsOf('schedule.json').toLocaleString('en-US')} SWOT parts schedule.json is rebuilt from and the ${DATA['stations.json'].responses.toLocaleString('en-US')} service responses stations.json is rebuilt from`,
-      word  : 'Unreleased'
-    }])
-  })
-
-  it('links the drafted release’s milestone beside the published release’s tag page', () => {
-    stationsAt(LATER)
-    expect(fields.fieldsOf(DRAFTING, PAIRED).slice(2).map(({ href, word }) => [word, href])).toStrictEqual([
-      ['Unreleased', milestoneLink(DATA['schedule.json'].release)],
-      ['Release', `${built.repository}/releases/tag/${LATER}`]
-    ])
+    { provenance: DRAFTING,  word: 'Unreleased' },
+    { provenance: PUBLISHED, word: 'Release'    }
+  ])('sets one field under each word, the last $word', ({ provenance, word }) => {
+    expect(fields.worded(provenance, PAIRED).map(([each, held]) => [each, held.length]))
+      .toStrictEqual([['Commit', 1], ['Data', 1], [word, 1]])
   })
 })
 
 describe('the release a stamp names', () => {
-  it.each(FED)('names the release $file records while the build’s version has moved past it', ({ file, stamped }) => {
-    stationsAt(LATER)
-    const { release } = DATA[file]
-    expect(fields.fieldsOf(MIDWEEK, stamped)[2]).toStrictEqual({
-      href  : `${built.repository}/releases/tag/${release}`,
-      label : release,
-      title : `Release ${release}, whose tars carry the ${fields.partsOf(file).toLocaleString('en-US')} SWOT parts ${file} is rebuilt from`,
-      word  : 'Release'
-    })
-  })
-
-  it.each(FED)('names the release $file records as unreleased while the build’s version drafts it', ({ file, stamped }) => {
-    stationsAt(LATER)
-    const { release } = DATA[file]
-    expect(fields.fieldsOf({ ...built, unreleased: release }, stamped)[2]).toStrictEqual({
+  it.each(FED)('names the build’s release as unreleased for $file while that release drafts', ({ file, stamped }) => {
+    const { release } = built
+    expect(fields.fieldsOf(DRAFTING, stamped)[2]).toMatchObject({
       href  : milestoneLink(release),
       label : release,
-      title : `Milestone ${fields.milestoneOf(release)}, whose release ${release} is not yet published and will carry the `
-            + `${fields.partsOf(file).toLocaleString('en-US')} SWOT parts ${file} is rebuilt from`,
+      title : expect.stringContaining(`Milestone ${fields.milestoneOf(release)}, whose release ${release} is not `
+            + `yet published and will carry the ${fields.partsOf(file).toLocaleString('en-US')} SWOT parts ${file} `
+            + 'is rebuilt from'),
       word  : 'Unreleased'
     })
   })
 
   it.each(listed.map(each => each.key))('links no tag page of the drafted release from the stamp of %s', key => {
     expect(fields.fieldsOf(DRAFTING, visual(key)).map(field => field.href))
-      .not.toContain(`${built.repository}/releases/tag/${DRAFTING.unreleased}`)
+      .not.toContain(`${built.repository}/releases/tag/${DRAFTING.release}`)
   })
 
-  it('links the release’s tag page once the build deploys it after its publication', () => {
-    const { release } = DATA['schedule.json']
-    expect(fields.fieldsOf(PUBLISHED, PAIRED).at(-1)).toMatchObject({
-      href: `${built.repository}/releases/tag/${release}`, word: 'Release'
+  it.each(FED)('links the release’s tag page for $file once the build deploys it after its publication', ({ stamped }) => {
+    expect(fields.fieldsOf(PUBLISHED, stamped).at(-1)).toMatchObject({
+      href: `${built.repository}/releases/tag/${built.release}`, word: 'Release'
     })
   })
 })

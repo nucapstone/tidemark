@@ -15,8 +15,8 @@ from importlib.resources import files
 from more_itertools      import partition
 from operator            import attrgetter, call
 from pathlib             import Path
-from polars              import Decimal, String, col, concat_str, format as formatted, from_dicts, read_parquet
-from polars              import selectors, struct, when
+from polars              import DataFrame, Decimal, String, col, concat_str, format as formatted, from_dicts, lit
+from polars              import read_parquet, selectors, struct, when
 from pydantic            import BaseModel, ValidationError
 from re     import sub
 from typing import Self
@@ -99,6 +99,23 @@ class Catalog(BaseModel, extra="forbid"):
                     rest  = ("station", note)
                 )
             ]
+        )
+
+    @property
+    def listed(self) -> DataFrame:
+        """
+        Names each gauge the way a list on a page names it, marking an
+        anchor as one, beside its name and its latitude.
+        """
+        return self.stations.select(
+            KEY,
+            "latitude",
+            "name",
+            listed = concat_str(
+                "name",
+                when(StationSchema.anchored()).then(lit(", an anchor")),
+                ignore_nulls = True
+            )
         )
 
     @property
@@ -395,6 +412,27 @@ class Catalog(BaseModel, extra="forbid"):
             live       = live.written,
             undeclared = live.undeclared
         ).lines
+
+    def labeled(self, keys: Iterable[str]) -> DataFrame:
+        """
+        Sets the label the site gives each gauge `keys` names, under
+        `label`, beside its key and the place the catalog names it by
+        without its state, under `name`. The label is that place, beside the
+        gauge's sensor where another gauge `keys` names shares the place.
+        """
+        return (
+            self.stations.filter(col(KEY).is_in(list(keys)))
+                .select(KEY, col("name").str.replace(r", (ME|Maine)$", ""), "sensor")
+                .with_columns(
+                    label = concat_str(
+                        "name",
+                        when(col("name").is_duplicated()).then("sensor"),
+                        ignore_nulls = True,
+                        separator    = ", "
+                    )
+                )
+                .drop("sensor")
+        )
 
     @staticmethod
     def read_coops(identifier: str) -> tuple[dict[str, object], list[Notice]]:

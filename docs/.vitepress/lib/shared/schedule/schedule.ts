@@ -1,6 +1,7 @@
-import { kindOf }  from '../gauges/map/pins.ts'
-import shipped     from '../../rendered/schedule.json' with { type: 'json' }
-import * as gauges from '../gauges/map/stations.ts'
+import { rowsOf, summed } from '../common/columns.ts'
+import { kindOf }         from '../gauges/map/pins.ts'
+import shipped            from '../../rendered/schedule.json' with { type: 'json' }
+import * as gauges        from '../gauges/map/stations.ts'
 
 export { HALVES, northbound, type Pass, PASSES, SWATHS } from './passes.ts'
 
@@ -18,7 +19,7 @@ export interface Gathered {
  * the look, and when the swath crossed the gauge or was due to, in milliseconds
  * since the Unix epoch.
  */
-export type Look = Scheduled['looks'][number]
+export type Look = Omit<(typeof LOOKS)[number], 'station'>
 
 
 /**
@@ -44,7 +45,11 @@ export interface Place {
   title     : string
 }
 
-type Scheduled = (typeof shipped.gauges)[number]
+/**
+ * The counts of one gauge beside where it sits across every pass near it and
+ * every look due there, in the order the looks fall.
+ */
+type Scheduled = (typeof COUNTS)[number] & { distances: readonly Side[], looks: readonly Look[] }
 
 /**
  * Where a gauge sits across one pass whose nadir track runs within 60 km of
@@ -52,23 +57,58 @@ type Scheduled = (typeof shipped.gauges)[number]
  * left, and the half swath that holds the gauge, empty where the gauge sits in
  * the gap beneath the satellite.
  */
-export type Side = Scheduled['distances'][number]
+export type Side = Omit<(typeof DISTANCES)[number], 'station'>
 
 /**
- * The start of every cycle of the 21-day orbit the fetched passes span, in the
- * order they began, in milliseconds since the Unix epoch.
+ * The counts of each gauge, in the order the schedule keeps them.
  */
-export const CYCLES: readonly { cycle: number, start: number }[] = shipped.cycles.map(one => ({
-  cycle : one.cycle_number,
-  start : one.start
-}))
+const COUNTS = rowsOf(shipped.counts)
+/**
+ * The start of every cycle of the 21-day orbit the fetched passes span, in the
+ * order they began, in milliseconds since the Unix epoch, which the file
+ * writes as each start's difference from the one before.
+ */
+export const CYCLES: readonly { cycle: number, start: number }[] =
+  rowsOf({ cycle: shipped.cycles.cycle_number, start: summed(shipped.cycles.start) })
+/**
+ * Where each gauge sits across every pass near it.
+ */
+const DISTANCES = rowsOf(shipped.distances)
+/**
+ * The time in milliseconds between the starts of two cycles in a row, the
+ * mean spacing of every cycle the fetched passes span.
+ */
+export const REPEAT = (CYCLES.at(-1)!.start - CYCLES[0]!.start) / (CYCLES.length - 1)
 const KILOMETERS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
+/**
+ * Every look due at any gauge beside the gauge's key, in the order the looks
+ * fall, each time in milliseconds since the Unix epoch, which the file writes
+ * as the difference from the time before.
+ */
+export const LOOKS = rowsOf({ ...shipped.looks, time: summed(shipped.looks.time) })
+/**
+ * Every look due at any gauge, under the gauge's key, each gauge's looks in
+ * the order they fall.
+ */
+const LOOKED = Map.groupBy(LOOKS, look => look.station)
+/**
+ * Where each gauge sits across every pass near it, under the gauge's key.
+ */
+const SIDES = Map.groupBy(DISTANCES, side => side.station)
+/**
+ * What the schedule holds for each gauge, under its key, in the order the
+ * schedule keeps the gauges.
+ */
+export const SCHEDULE: ReadonlyMap<string, Scheduled> = new Map(COUNTS.map(count => [count.station, {
+  ...count,
+  distances : SIDES.get(count.station) ?? [],
+  looks     : LOOKED.get(count.station) ?? []
+}]))
 /**
  * The radius in meters of the sphere every distance in the schedule is
  * measured on.
  */
 export const RADIUS = shipped.radius
-const SCHEDULED     = new Map(shipped.gauges.map(one => [one.station, one]))
 /**
  * The distances in meters a window search reads, meaning the reach a fetch
  * keeps samples within by default, the spacing of the 2 km grid, and the
@@ -144,7 +184,7 @@ function nearer(one: Side, other: Side): number {
  */
 function placed(site: readonly gauges.Station[]): Place {
   const [first]   = site as readonly [gauges.Station, ...gauges.Station[]]
-  const scheduled = SCHEDULED.get(first.station)!
+  const scheduled = SCHEDULE.get(first.station)!
   const sides     = scheduled.distances
   const covered   = sides.filter(side => covering(side)).toSorted(nearer)
   const gapped    = sides.filter(side => !covering(side)).toSorted(nearer)

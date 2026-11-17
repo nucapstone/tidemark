@@ -169,7 +169,7 @@ const tenths = (value: number): number => Math.sign(value) * Math.round(Math.abs
  * against, the median anchor offset last, and the sentence it closes on,
  * each part rising a lag after the part below it.
  */
-export const factsCard = (stated: Stated, card: Card<found.Trace>, dock: Dock): VNode => {
+export const factsCard = (stated: Stated, card: Facts, dock: Dock): VNode => {
   const lead    = stated.measured.find(fact => fact.role === 'leads')!
   const against = stated.reading.find(fact => fact.role === 'against')!
   const parts   = [
@@ -194,8 +194,14 @@ export const factsCard = (stated: Stated, card: Card<found.Trace>, dock: Dock): 
 
 
 /**
+ * The card a mark of a figure on the offsets page opens, holding the pass or
+ * the gauge's trace it shows.
+ */
+export type Facts = Card<found.Trace>
+
+/**
  * Holds what the card a mark of a figure on the offsets page opens shows,
  * which it lets go once it has rested a swell's pause after the pointer
  * leaves the mark.
  */
-export const useFacts = (): Card<found.Trace> => new Card(PAUSES.swell)
+export const useFacts = (): Facts => new Card(PAUSES.swell)

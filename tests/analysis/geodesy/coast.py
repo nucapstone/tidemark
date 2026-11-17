@@ -27,6 +27,8 @@ from tidemark.sources.services.schemas import Fetched
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.schemas     import Reach
 
+pytestmark = mark.usefixtures("shelved")
+
 # `CORNER` and `SIDE` place a corner west of Bar Harbor and the length in
 # degrees of each line meeting there, and `NEWER` is the archive of `SHORE` a
 # day after the one `archived` states by default.

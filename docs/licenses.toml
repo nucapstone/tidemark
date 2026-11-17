@@ -51,10 +51,13 @@ packages   = ["@vueuse/core", "@vueuse/integrations", "@vueuse/shared"]
 copyrights = ["Copyright (c) 2021 Chakra UI"]
 packages   = [
     "@zag-js/anatomy",
+    "@zag-js/aria-hidden",
     "@zag-js/collection",
     "@zag-js/core",
+    "@zag-js/dialog",
     "@zag-js/dismissable",
     "@zag-js/dom-query",
+    "@zag-js/focus-trap",
     "@zag-js/focus-visible",
     "@zag-js/interact-outside",
     "@zag-js/live-region",
@@ -62,6 +65,7 @@ packages   = [
     "@zag-js/pagination",
     "@zag-js/popper",
     "@zag-js/radio-group",
+    "@zag-js/remove-scroll",
     "@zag-js/select",
     "@zag-js/switch",
     "@zag-js/types",
@@ -152,13 +156,12 @@ files          = [
     "docs/.vitepress/lib/rendered/example.json",
     "docs/.vitepress/lib/rendered/pass-*.json",
     "docs/.vitepress/lib/rendered/talk.json",
-    "src/tidemark/sources/swot/licenses/ODbL.txt",
-    "src/tidemark/sources/swot/tables/example.parquet"
+    "src/tidemark/sources/swot/licenses/ODbL.txt"
 ]
 name           = "Open Database License 1.0"
 offer          = "The coastline this page reads is a derivative database under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and [`tidemark fetch coast`](/reproduce/commands.md#tidemark-fetch-coast) makes a free copy of the cut."
 redistribution = "Permitted under this license, offering the derivative database or the method making it."
-scope          = "the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the example passes, and the `coastline_distance` each Level 3 part a release carries holds"
+scope          = "the cut of the OpenStreetMap coastline in each release, each sample's distance to the coast in the passes the heights page draws, and the `coastline_distance` each Level 3 part a release carries holds"
 text           = ["src/tidemark/sources/swot/licenses/ODbL.txt"]
 
 [licenses."CC-BY-4.0"]
@@ -302,7 +305,6 @@ files          = [
     "src/tidemark/sources/swot/tables/counts.parquet",
     "src/tidemark/sources/swot/tables/cycles.parquet",
     "src/tidemark/sources/swot/tables/distances.parquet",
-    "src/tidemark/sources/swot/tables/example.parquet",
     "src/tidemark/sources/swot/tables/ground_tracks.parquet",
     "src/tidemark/sources/swot/tables/looks.parquet",
     "src/tidemark/sources/swot/manifests/parts.json"
@@ -427,13 +429,12 @@ short          = "Statistics Canada"
 terms          = "https://www.statcan.gc.ca/en/reference/licence"
 
 [sources.osm2026]
-acknowledgment = "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The package and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the example passes, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut."
+acknowledgment = "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The releases and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the passes the heights page draws, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut."
 assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
 files          = [
     "docs/.vitepress/lib/rendered/example.json",
     "docs/.vitepress/lib/rendered/pass-*.json",
-    "docs/.vitepress/lib/rendered/talk.json",
-    "src/tidemark/sources/swot/tables/example.parquet"
+    "docs/.vitepress/lib/rendered/talk.json"
 ]
 license        = "ODbL-1.0"
 kind           = "Coastlines"

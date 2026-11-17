@@ -5,15 +5,15 @@ import { describe, expect }       from 'vitest'
 import { figure }        from '../../../../lib/shared/common/lengths.ts'
 import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
-import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
 import { PassTelescope } from '../../../../theme/components/findings/pass.tsx'
+import { PASS, STATION } from '../../../../theme/shared/picks.ts'
 import { test }          from '../../../common/findings/page.ts'
 
 /**
  * Reads the lines of the readout over the figure, the residual first.
  */
 const readoutOf = (widget: VueWrapper): string[] =>
-  widget.findAll('[data-visual=pass] > div:first-child span.whitespace-nowrap').map(line => line.text())
+  widget.findAll('[data-visual=pass] [data-readout] span.whitespace-nowrap').map(line => line.text())
 
 /**
  * Reads the names of the steps down the telescope's panels.

@@ -8,7 +8,7 @@ building its own root, so one fixture sets what the hooks resolve against
 and a case states only the place it is about.
 """
 
-from common.hooks import Payload
+from common.hooks import Payload, Project
 from pathlib      import Path
 from pytest       import mark, param
 
@@ -190,3 +190,123 @@ def test_files_adds_nothing_for_a_payload_naming_no_path(tool: str):
     no advisory, whichever tool sent it.
     """
     assert Payload.tool_call(tool, {}).verdict() == Verdict()
+
+
+QUEUE = Path(".cache") / "decisions"
+LINK  = "https://github.com/nucapstone/tidemark"
+
+
+@mark.parametrize(("tool", "field"), [("Edit", "new_string"), ("Write", "content")])
+@mark.parametrize(
+    ("text", "named"),
+    [
+        param("Merge #12 first", ["`#12`"], id="bare-number"),
+        param("#12 then #34, then #12", ["`#12`", "`#34`"], id="each-number-once"),
+        param(f"#12 {LINK}/pull/34", ["`#12`"], id="another-number-linked"),
+        param(f"#12 {LINK}/pull/12", [], id="pull-request-linked"),
+        param(f"{LINK}/issues/12 (#12)", [], id="issue-link-before"),
+        param(f"#12\n{LINK}/issues/12", ["`#12`"], id="link-on-another-line"),
+        param("nucapstone/fall-2026#3", [], id="another-repository"),
+        param("## 12 Open Items\n#Heading", [], id="markdown-heading"),
+        param("&#38; and #x", [], id="entity-and-word"),
+        param(f"#1 {LINK}/pull/12", ["`#1`"], id="longer-number-linked"),
+        param("##12 and #12ab", [], id="doubled-hash-and-word-suffix")
+    ]
+)
+@mark.parametrize("name", ["pending.md", "merge-order.md"])
+def test_files_names_each_unlinked_number_in_the_decisions_queue(
+    field     : str,
+    name      : str,
+    named     : list[str],
+    text      : str,
+    tool      : str,
+    workspace : Path
+):
+    """
+    Pins the `links` advisory naming each number written without its link in
+    the decisions queue and the merge order, whichever tool writes it, and
+    no advisory for a number linked on its own line, another repository's
+    reference, a heading, or an entity.
+    """
+    written = workspace / QUEUE / name
+    payload = Payload.tool_call(tool, {"file_path": str(written), field: text})
+    linked  = Verdict.naming("links", named, "These numbers carry no link:")
+
+    assert payload.verdict() == linked
+
+
+@mark.parametrize(
+    ("row", "replaced", "named"),
+    [
+        param(f"| #12 open | {LINK}/pull/12 |", "#12 open", [], id="linked-row"),
+        param("| #12 open | next |", "#12 open", ["`#12`"], id="unlinked-row"),
+        param(f"| {LINK}/pull/12 |", "#12 open", ["`#12`"], id="replaced-absent")
+    ]
+)
+def test_files_checks_each_whole_line_an_edit_leaves_in_the_queue(
+    named     : list[str],
+    replaced  : str,
+    row       : str,
+    workspace : Path
+):
+    """
+    Pins that an `Edit` to the decisions queue is checked on each line it
+    touches as the line reads after the edit, so a number whose link sits
+    elsewhere on its row takes no advisory, and that the replacement is
+    checked alone where the file does not hold the text it replaces.
+    """
+    written = workspace / QUEUE / "pending.md"
+    written.parent.mkdir(parents=True)
+    written.write_text(f"date | worktree\n{row}\n")
+    payload = Payload.tool_call(
+        "Edit",
+        {"file_path": str(written), "new_string": "#12 merged", "old_string": replaced}
+    )
+
+    assert payload.verdict() == Verdict.naming(
+        "links",
+        named,
+        "These numbers carry no link:"
+    )
+
+
+@mark.parametrize("name", ["tidemark.md", ".tidemark.md.tmp"])
+def test_files_names_each_unlinked_number_in_a_handoff_file(
+    name    : str,
+    project : Project
+):
+    """
+    Pins the `links` advisory for the handoff file and for the temporary
+    copy `/handoff` writes before moving it into place.
+    """
+    payload = Payload.tool_call(
+        "Write",
+        {"content": "| PR #7 | open |", "file_path": str(project.folder / name)},
+        transcript_path = str(project.transcript)
+    )
+
+    assert payload.verdict() == Verdict.naming(
+        "links",
+        ["`#7`"],
+        "These numbers carry no link:"
+    )
+
+
+def test_files_names_no_number_outside_the_queue_and_the_handoff_folder(
+    workspace: Path
+):
+    """
+    Pins that a bare number in a published page, in a Markdown file at the
+    workspace's `.cache/`, and in a non-Markdown file in the queue folder
+    takes no `links` advisory.
+    """
+    verdicts = [
+        Payload.tool_call("Write", {"content": "#12", "file_path": str(path)}).verdict()
+        for path in (
+            workspace / "worktrees" / "24-slug" / "docs/pages/index.md",
+            workspace / ".cache" / "notes.md",
+            workspace / QUEUE / "pending.json"
+        )
+    ]
+
+    assert [verdict.advice for verdict in verdicts] == [("published",), (), ()]

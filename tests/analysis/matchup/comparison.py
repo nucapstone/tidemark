@@ -1,21 +1,25 @@
 """
 Pins `Comparison`, the comparison of SWOT with the gauges the package ships,
 covering the tables it reads back, what the site's residuals, findings, and
-neighbors figures draw from them, and the samples and tracks a rebuild from
-a record reads.
+neighbors figures draw from them, the lists of the pass numbers paired at
+each gauge the coverage page sets out, and the samples and tracks a rebuild
+from a record reads.
 """
 
-from common.series import utc
-from contextlib    import nullcontext
-from operator      import itemgetter
-from polars        import DataFrame, Expr, col, when
-from pytest        import MonkeyPatch, mark, param
-from types         import SimpleNamespace
+from common.matchup   import BATH
+from common.series    import utc
+from contextlib       import nullcontext
+from operator         import itemgetter
+from polars           import DataFrame, Expr, col, concat, lit, when
+from pytest           import MonkeyPatch, fixture, mark, param
+from syrupy.assertion import SnapshotAssertion
+from types            import SimpleNamespace
 
-from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
+from tidemark.analysis.matchup.comparison import ComparedTables, Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.config    import PipelineConfig
-from tidemark.site.docs.outputs           import Table
+from tidemark.site.docs.outputs           import Bullets, Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
@@ -23,13 +27,15 @@ from tidemark.sources.gauges.series       import ErddapSeries
 from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.samples        import Samples
+from tidemark.sources.swot.schedule       import Schedule
 from tidemark.sources.swot.schemas        import Subset
 
-BROOK      = "brown_tide_ME_RLB"
-FORE       = "Hohonu_tide_Fore_River_Portland_ME"
-JONESPORT  = "Hohonu_tide_ME_JON"
-STONINGTON = "Hohonu_tide_Stonington_Harbor_ME"
-STEPPED    = (col(KEY) == JONESPORT) & (col("time") > utc(2025, 10, 20, 16))
+BROOK       = "brown_tide_ME_RLB"
+FORE        = "Hohonu_tide_Fore_River_Portland_ME"
+FORT_POPHAM = "Greenstream_tide_ME_FPP"
+JONESPORT   = "Hohonu_tide_ME_JON"
+STONINGTON  = "Hohonu_tide_Stonington_Harbor_ME"
+STEPPED     = (col(KEY) == JONESPORT) & (col("time") > utc(2025, 10, 20, 16))
 
 
 @mark.parametrize("table", list(Comparison.model_fields))
@@ -72,6 +78,60 @@ def moved(
     )
 
 
+@mark.parametrize(
+    ("value", "digits", "written"),
+    [
+        param(-0.004, 2, "0.00", id="rounds to zero"),
+        param(-0.006, 2, "\N{MINUS SIGN}0.01", id="rounds below zero"),
+        param(0.25, 1, "0.2", id="rounds half to even")
+    ]
+)
+def test_a_figure_that_rounds_to_zero_carries_no_sign(
+    value   : float,
+    digits  : int,
+    written : str
+):
+    """
+    Asserts that `said` writes a small negative value that rounds to zero
+    with no minus sign, and keeps a true minus sign on one that does not.
+    """
+    assert ComparedTables.said(value, digits) == written
+
+
+def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
+    catalog    : Catalog,
+    comparison : Comparison,
+    schedule   : Schedule
+):
+    """
+    Asserts that a pass whose gap beneath the satellite holds Stonington
+    Harbor, pass 242, counts among the pass numbers paired there, so a gauge
+    the swath of pass 7 alone covers lists no pass number alone, and that
+    narrowed to pass 242 the gauge lists on that pass alone.
+    """
+    gapped = schedule.distances.filter(
+        col(KEY) == STONINGTON,
+        col("half_swath").is_null()
+    )["pass_number"].to_list()
+    alone = comparison.model_copy(
+        update = {
+            "traces": comparison.traces.filter(
+                (col(KEY) != STONINGTON) | (col("pass_number") == 242)
+            )
+        }
+    )
+
+    assert gapped == [242]
+    assert comparison.paired.filter(
+        col(KEY) == STONINGTON
+    )["pass_numbers"].to_list() == [[7, 242]]
+    assert "Stonington" not in comparison.single(catalog)
+    assert alone.single(catalog) == (
+        "Each gauge below pairs on one pass number alone:\n\n"
+        "- Stonington Harbor, ME, on pass 242"
+    )
+
+
 @mark.usefixtures("data")
 def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_names(
     monkeypatch: MonkeyPatch
@@ -83,8 +143,13 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
     alone.
     """
     bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
-    handed  = []
-    table   = SimpleNamespace(
+    motion  = MidasTable(
+        velocities = frozendict(
+            BRU6 = Velocity(gauges=("Hohonu_tide_Bath_ME",), rate_up=0.001)
+        )
+    )
+    handed = []
+    table  = SimpleNamespace(
         fetches  = ["expert"],
         narrowed = lambda names: ("samples", names),
         update   = lambda cores: None
@@ -103,6 +168,7 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
         SimpleNamespace(
             among   = lambda command, fetch: [f"{command} track"],
             compare = {"l2/expert": None},
+            gnss    = lambda command: motion if command == "compare" else MidasTable(),
             names   = lambda command, fetches: {f"{command} {fetches[0]}"},
             series  = lambda command: [bounded] if command == "compare" else []
         )
@@ -111,10 +177,22 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
     assert handed == [
         {
             "samples" : ("samples", {"compare expert"}),
+            "gnss"    : Snapshot.of(motion),
             "series"  : [Snapshot.of(bounded)],
             "tracks"  : ("tracks", ["compare track"])
         }
     ]
+
+
+def test_a_rebuild_handed_no_record_overrides_no_step():
+    """
+    Asserts that a rebuild handed no record reads every step from the graph,
+    standing nothing in for `samples` or `tracks`.
+    """
+    assert ComparedTables.overridden(
+        SimpleNamespace(config=PipelineConfig()),
+        None
+    ) == {}
 
 
 def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
@@ -122,8 +200,9 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
 ):
     """
     Asserts that a rebuild holding one gauge fewer reads as one line naming
-    the residuals table, and that the shipped comparison drifts neither from
-    itself nor from a rebuild holding its rows in reverse order.
+    the residuals table, above a line counting the row the package alone
+    holds, and that the shipped comparison drifts neither from itself nor
+    from a rebuild holding its rows in reverse order.
     """
     live = comparison.model_copy(update={"residuals": comparison.residuals.slice(1)})
     reordered = comparison.model_copy(
@@ -132,18 +211,19 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
 
     assert comparison.drift(comparison) == []
     assert comparison.drift(reordered) == []
-    assert [line.split()[0] for line in comparison.drift(live)] == ["residuals"]
+    assert [line.split()[0] for line in comparison.drift(live)] == ["residuals", "1"]
 
 
-def test_camp_ellis_is_the_one_uncertain_anchor(comparison: Comparison):
+@mark.data
+def test_camp_ellis_is_the_one_uncertain_anchor(
+    comparison : Comparison,
+    snapshot   : SnapshotAssertion
+):
     """
-    Asserts that the comparison the package ships marks Camp Ellis, whose
-    gage datum USGS interpolated from an elevation model, as its one
-    uncertain anchor.
+    Pins the anchors the comparison the package ships marks uncertain, Camp
+    Ellis alone, whose gage datum USGS interpolated from an elevation model.
     """
-    assert comparison.residuals.filter("uncertain")[KEY].to_list() == [
-        "USGS_tide_Saco_ME"
-    ]
+    assert "\n".join(comparison.residuals.filter("uncertain")[KEY]) == snapshot
 
 
 def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
@@ -154,14 +234,15 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
     """
     Asserts that the targets `far` picks out are those whose bias sits
     further below zero than the RMSD at any anchor, from the lowest bias up,
-    and that a neighbor accounts for each of them in the shipped comparison.
+    and that a neighbor accounts for each of them but Lindsey Brook in the
+    shipped comparison.
     """
     far = comparison.far(catalog, neighbors)
 
     assert far[KEY].to_list() == [
         BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT
     ]
-    assert far["traced"].all()
+    assert far["traced"].to_list() == [False, True, True, True]
     assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
 
 
@@ -242,10 +323,11 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
 ):
     """
     Asserts that the statistics table for the anchors, or for the targets,
-    holds one row for each gauge of that kind in the order of its label,
-    each difference in centimeters to a tenth and the correlation to a
-    thousandth with a true minus sign beside the passes the screen keeps and
-    those it screens out, under the headers the page sets.
+    holds one row for each gauge of that kind in the order of its label, the
+    label linking to the offsets page opened on the gauge, each difference
+    in centimeters to a tenth and the correlation to a thousandth with a
+    true minus sign beside the passes the screen keeps and those it screens
+    out, under the headers the page sets.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
     gauges = sorted(
@@ -283,7 +365,10 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
         "Gauge", "Passes", "Screened", "Bias", "Standard Deviation",
         "RMSD", "Mean Absolute", "Median", "MAD", "Correlation"
     ]
-    assert table.rows == [[entry["label"], *cells[entry[KEY]]] for entry in gauges]
+    assert table.rows == [
+        [f"[{entry['label']}](offsets.md?gauge={entry[KEY]})", *cells[entry[KEY]]]
+        for entry in gauges
+    ]
 
 
 def test_the_document_carries_the_default_window(document: dict[str, object]):
@@ -309,6 +394,33 @@ def test_the_document_holds_every_gauge_in_centimeters(
     assert [entry[KEY] for entry in gauges] == sorted(comparison.residuals[KEY])
     assert gauges[0]["median"] == round(first["median"] * 100, 1)
     assert gauges[0]["mad"] == round(first["mad"] * 100, 1)
+
+
+def test_the_gapped_list_names_each_place_no_swath_covers_nor_pass_pairs(
+    catalog    : Catalog,
+    comparison : Comparison,
+    listed     : dict[str, str],
+    schedule   : Schedule
+):
+    """
+    Asserts the list of the gauges no swath covers names, from south to
+    north, each that no pass pairs at, leaving out Bath and Fort Popham,
+    whose passes pair though no swath covers them.
+    """
+    uncovered = schedule.counts.filter(col("passes") == 0)[KEY]
+    northward = (
+        catalog.stations.filter(
+            col(KEY).is_in(uncovered.implode()),
+            ~col(KEY).is_in(comparison.traces[KEY].implode())
+        )
+        .sort("latitude")[KEY]
+    )
+
+    assert {BATH, FORT_POPHAM} <= set(uncovered)
+    assert not {BATH, FORT_POPHAM} & set(northward)
+    assert comparison.gapped(catalog, schedule) == str(
+        Bullets(items=[listed[station] for station in northward])
+    )
 
 
 def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
@@ -348,6 +460,51 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
         )
     ).height
     assert document["hours"][BROOK]["level"][0] == round(first["level_navd88"] * 100, 1)
+
+
+def test_the_reached_list_names_each_uncovered_place_whose_passes_pair(
+    catalog    : Catalog,
+    comparison : Comparison,
+    schedule   : Schedule
+):
+    """
+    Asserts the list of the gauges no swath covers whose passes still pair
+    names Fort Popham and Bath from south to north, each beside its pass
+    numbers and the passes the screen keeps there.
+    """
+    kept = {
+        station: comparison.traces.filter(col(KEY) == station, ~col("screened")).height
+        for station in (BATH, FORT_POPHAM)
+    }
+
+    assert comparison.reached(catalog, schedule) == (
+        "Heights within 5 km of each gauge below still pair with its level, "
+        "though no swath covers it:\n\n"
+        f"- Fort Popham, Phippsburg, ME, on passes 313 and 548, {kept[FORT_POPHAM]} "
+        "passes the screen keeps\n"
+        f"- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, {kept[BATH]} "
+        "passes the screen keeps"
+    )
+
+
+@fixture(scope="module")
+def listed(catalog: Catalog) -> dict[str, str]:
+    """
+    Names each gauge the catalog ships the way a list on the coverage page
+    names it, an anchor marked as one, keyed by its station.
+    """
+    return {
+        row[KEY]: f"{row['name']}, an anchor" if row["anchor"] else row["name"]
+        for row in catalog.stations.iter_rows(named=True)
+    }
+
+
+@fixture(scope="module")
+def schedule() -> Schedule:
+    """
+    Reads the pass schedule the package ships once for the module.
+    """
+    return Schedule.shipped()
 
 
 @mark.parametrize(
@@ -395,86 +552,81 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 
 
 @mark.parametrize(
-    ("written", "said"),
+    "widened",
     [
-        param(
-            "opened",
-            ["The 4 targets whose bias sits further below zero than the RMSD"],
-            id = "opened"
-        ),
-        param(
-            "biased",
-            [
-                "at Lindsey Brook in Rockland, Stonington Harbor, Jordan's Pier in "
-                "Milbridge, and Town Pier in Jonesport sit",
-                "by about as much as its passes do. We compared",
-                "At Stonington Harbor, Jordan's Pier, and Town Pier, the published "
-                "level sits well above NAVD 88 as the 2 NOAA CO-OPS stations nearby "
-                "read it, "
-                "by a steady height at Stonington Harbor and Jordan's Pier and by "
-                "one that steps once at Town Pier, whereas at Lindsey Brook, the "
-                "level does not follow the tide."
-            ],
-            id = "biased"
-        ),
-        param(
-            "published",
-            [
-                "Bar Harbor's hourly level sits on NAVD 88 through [its offset from "
-                "mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington "
-                "Harbor's hourly level averages 79.5 cm above Bar Harbor's over the "
-                "hours the two share from 2025-06-09. Jordan's Pier's hourly level "
-                "averages 73.3 cm",
-                "varies by less than 2 cm",
-                "within 5 cm of the median residual",
-                "no wider than at the anchors, so each residual"
-            ],
-            id = "published"
-        ),
-        param(
-            "stepped",
-            [
-                "until 2025-10-20, when its level dropped by 39.3 cm.",
-                "averages 88.8 cm above Cutler Farris Wharf's from its first pass "
-                "on 2025-04-17 until the step and 49.5 cm after it",
-                "between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests",
-                "show the same step, a median residual of \N{MINUS SIGN}84.2 cm "
-                "over the 20 passes",
-                "\N{MINUS SIGN}43.6 cm over the 54 after it",
-                "standard deviation of 4.5 and 6.7 cm",
-                "the step makes up most of its standard deviation."
-            ],
-            id = "stepped"
-        ),
-        param(
-            "brook",
-            [
-                "first pass on 2026-09-19",
-                "between 2.84 and 4.74 m",
-                "the Rockland Public Landing, 0.6 km away, ranges from "
-                "\N{MINUS SIGN}1.93 to 2.01 m",
-                "correlate at \N{MINUS SIGN}0.02.",
-                "at 0.415, below every other gauge's, the lowest of which is 0.969."
-            ],
-            id = "brook"
-        )
+        param([], id="as shipped"),
+        param(["NWLON_8413320"], id="Bar Harbor under every pass number")
     ]
 )
+def test_the_most_list_names_the_places_paired_on_the_most_pass_numbers(
+    catalog    : Catalog,
+    comparison : Comparison,
+    listed     : dict[str, str],
+    widened    : list[str]
+):
+    """
+    Asserts the sentence over the list counts the pass numbers paired at the
+    places paired on the most and the list names each of those places once,
+    so a place paired on every pass number the traces hold stands alone
+    under a sentence counting them all.
+    """
+    every  = comparison.traces["pass_number"].unique().sort()
+    traces = concat(
+        [
+            comparison.traces,
+            *(
+                comparison.traces.head(every.len()).with_columns(
+                    pass_number = every,
+                    **{KEY: lit(station)}
+                )
+                for station in widened
+            )
+        ]
+    )
+    counted = {
+        row[KEY]: len(row["pass_numbers"])
+        for row in comparison.model_copy(update={"traces": traces}).paired.to_dicts()
+    }
+    most  = max(counted.values())
+    names = sorted(
+        listed[station] for station, many in counted.items() if many == most
+    )
+
+    assert comparison.model_copy(update={"traces": traces}).most(catalog) == (
+        f"Each gauge below pairs on {most} pass numbers, the most of any:\n\n"
+        f"{Bullets(items=names)}"
+    )
+
+
+def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
+    catalog    : Catalog,
+    comparison : Comparison
+):
+    """
+    Asserts that where every gauge the shipped comparison holds pairs on two
+    or more pass numbers the region states it in place of a list.
+    """
+    assert comparison.paired["pass_numbers"].list.len().min() > 1
+    assert comparison.single(catalog) == (
+        "The comparison pairs each gauge it holds on two or more pass numbers, so "
+        "no gauge rests on one pass number alone."
+    )
+
+
+@mark.data
+@mark.parametrize("written", ["opened", "biased", "published", "stepped", "brook"])
 def test_each_paragraph_states_the_shipped_numbers(
     catalog    : Catalog,
     comparison : Comparison,
     neighbors  : Neighbors,
-    said       : list[str],
+    snapshot   : SnapshotAssertion,
     written    : str
 ):
     """
-    Asserts that each paragraph the statistics page writes from the
-    comparison the package ships states each number and each comparison the
-    page sets out.
+    Pins each paragraph the statistics page writes from the comparison the
+    package ships, with each number and each comparison the page sets out.
     """
-    text = getattr(comparison, written)(catalog, neighbors)
-
-    assert all(phrase in text for phrase in said)
+    assert getattr(comparison, written)(catalog, neighbors) == snapshot
 
 
 @mark.parametrize(
@@ -509,7 +661,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             col(KEY) == FORE,
             {"bias": -0.14},
             "opened",
-            "The 5 targets",
+            "the 5 targets",
             id = "past the widest anchor"
         ),
         param(
@@ -517,7 +669,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             col(KEY) == FORE,
             {"bias": -0.10},
             "opened",
-            "The 4 targets",
+            "the 4 targets",
             id = "within the widest anchor"
         ),
         param(
@@ -525,7 +677,8 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "biased",
-            ", whereas no neighbor accounts for the bias at Town Pier in Jonesport.",
+            ", whereas no neighbor accounts for the bias at Lindsey Brook in Rockland "
+            "and Town Pier in Jonesport.",
             id = "one side untraced"
         ),
         param(
@@ -555,7 +708,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "The passes show a step of 40.6 cm,",
+            "The passes show a step of 40.1 cm,",
             id = "unmatched"
         ),
         param(
@@ -613,8 +766,10 @@ def test_each_paragraph_changes_where_its_comparison_fails(
                 "biased": "No target's bias sits further below zero than the RMSD "
                           "at any anchor.",
 
-                "opened": "No target's bias sits further below zero than the RMSD "
-                          "at any anchor."
+                "opened": "What the screens remove and how certain the NAVD 88 offsets "
+                          "the catalog measures at Bar Harbor and Camp Ellis are "
+                          "follow the tables, whereas no target's bias sits "
+                          "further below zero than the RMSD at any anchor."
             },
             id = "none"
         ),
@@ -633,8 +788,11 @@ def test_each_paragraph_changes_where_its_comparison_fails(
                           "NAVD 88 as the NOAA CO-OPS station nearby read it, by a "
                           "steady height at Stonington Harbor.",
 
-                "opened": "The one target whose bias sits further below zero than "
-                          "the RMSD at any anchor follows the tables."
+                "opened": "What the screens remove and how certain the NAVD 88 offsets "
+                          "the catalog measures at Bar Harbor and Camp Ellis are "
+                          "follow the tables, then the one target whose "
+                          "bias sits further below zero than the RMSD at any "
+                          "anchor, traced to the gauge's own published level."
             },
             id = "one"
         ),
@@ -645,18 +803,22 @@ def test_each_paragraph_changes_where_its_comparison_fails(
                 "biased": "No neighbor accounts for the bias far below zero at "
                           "Lindsey Brook in Rockland.",
 
-                "opened": "The one target whose bias sits further below zero than "
-                          "the RMSD at any anchor follows the tables."
+                "opened": "What the screens remove and how certain the NAVD 88 offsets "
+                          "the catalog measures at Bar Harbor and Camp Ellis are "
+                          "follow the tables, then the one target whose "
+                          "bias sits further below zero than the RMSD at any "
+                          "anchor."
             },
             id = "one with no neighbor"
         ),
         param(
-            [BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT],
+            [STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT],
             [],
             {
                 "biased" : "We compared each of these gauges with its neighbor",
-                "opened" : "The 4 targets whose bias sits further below zero than "
-                           "the RMSD at any anchor follow the tables."
+                "opened" : "then the 3 targets whose bias sits further below zero "
+                           "than the RMSD at any anchor, each traced to the "
+                           "gauge's own published level."
             },
             id = "many"
         )
@@ -729,7 +891,7 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     cells = dict(
         zip(
             table.headers,
-            next(row for row in table.rows if row[0] == label),
+            next(row for row in table.rows if row[0].startswith(f"[{label}]")),
             strict = True
         )
     )

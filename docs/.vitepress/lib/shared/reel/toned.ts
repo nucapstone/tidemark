@@ -1,9 +1,7 @@
-import sharp from 'sharp'
+import { GIFEncoder } from 'gifenc/dist/gifenc.esm.js'
+import sharp          from 'sharp'
 
-/**
- * How many bytes a pixel of a reel's sheet takes, its red, green, and blue.
- */
-const CHANNELS = 3
+import { CHANNELS, Indexed } from './indexed.ts'
 
 /**
  * How sharp reads a reel's sheet, with no cap on its pixels, a sheet of every
@@ -59,28 +57,33 @@ export class Toned {
   }
 
   /**
-   * Encodes the sheet as one GIF that loops for good, each frame shown for
-   * `delay` milliseconds, where a frame drawn the same as the one before it
-   * lengthens that one's showing. The encoder keeps a pixel from the frame
-   * before only where the two are the same color, and each frame takes a
-   * palette of its own.
+   * Encodes the sheet through `gifenc` as one GIF that loops for good, each
+   * frame shown for `delay` milliseconds, where a frame drawn the same as the
+   * one before it lengthens that one's showing. Each frame takes a palette of
+   * the colors it shows, and every frame after the first leaves each pixel
+   * standing as the frame before showed it wherever the two are the same color.
+   *
+   * Raises:
+   *   Error: Where one frame shows more colors than a palette holds.
    */
-  gif(delay: number): Promise<Buffer> {
-    const { down, frames, width } = this
-    const raw                     = {
-      channels   : CHANNELS,
-      height     : down * frames,
-      pageHeight : down,
-      width      : width
-    } as const
-    // sharp sets a lone delay on the first frame and none on the rest, so each frame takes its own.
-    return sharp(this.pixels, { ...UNCAPPED, raw })
-      .gif({
-        delay                : Array.from({ length: frames }, () => delay),
-        interPaletteMaxError : 0,
-        loop                 : 0
+  gif(delay: number): Buffer {
+    const encoder = GIFEncoder()
+    let before: Buffer | undefined
+    for (const { at, shown } of this.#showings(delay)) {
+      const pixels = this.#frameAt(at)
+      const frame  = Indexed.of(pixels, before)
+      // A disposal of 1 leaves each frame standing beneath the next, so its transparent pixels show it.
+      encoder.writeFrame(frame.index, this.width, this.down, {
+        colorDepth  : frame.depth,
+        delay       : shown,
+        dispose     : 1,
+        palette     : frame.palette,
+        transparent : frame.transparent
       })
-      .toBuffer()
+      before = pixels
+    }
+    encoder.finish()
+    return Buffer.from(encoder.bytesView())
   }
 
   /**
@@ -102,5 +105,26 @@ export class Toned {
       if (red ** 2 + green ** 2 + blue ** 2 <= limit) shown.copy(shown, pixel, before, before + CHANNELS)
     }
     return new Toned(shown, width, down)
+  }
+
+  /**
+   * The raw pixels of the sheet's frame `at`.
+   */
+  #frameAt(at: number): Buffer {
+    return this.pixels.subarray(at * this.frame, (at + 1) * this.frame)
+  }
+
+  /**
+   * Each frame the GIF shows, beside how many milliseconds it shows for, where
+   * a frame drawn the same as the one before it adds its `delay` to that one's.
+   */
+  #showings(delay: number): { at: number, shown: number }[] {
+    const showings: { at: number, shown: number }[] = []
+    for (let at = 0; at < this.frames; at++) {
+      const last = showings.at(-1)
+      if (last && this.#frameAt(at).equals(this.#frameAt(at - 1))) last.shown += delay
+      else showings.push({ at: at, shown: delay })
+    }
+    return showings
   }
 }

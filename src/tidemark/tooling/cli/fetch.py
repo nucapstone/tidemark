@@ -817,7 +817,7 @@ def restored(
     ):
         return 0
 
-    if lacking := Origins.shipped().failures("excerpt", "schedule"):
+    if lacking := Origins.shipped().failures("schedule"):
         shown.errors.print(*lacking)
         return 1
 

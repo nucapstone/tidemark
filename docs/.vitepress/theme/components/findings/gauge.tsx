@@ -2,13 +2,13 @@ import { WORDS }  from '@tidemark/kit/chrome'
 import { Choice } from '@tidemark/kit/controls'
 import { type ComputedRef, type Ref, type VNode, computed, defineComponent, ref, watch } from 'vue'
 
-import * as found                 from '../../../lib/shared/findings/traces.ts'
-import * as figured               from './figure.tsx'
-import * as marks                 from './marks.tsx'
-import { type Family, useFamily } from './page.ts'
-import { passesTable }            from './pass.tsx'
-import { pileChart }              from './pile.tsx'
-import * as timed                 from './times.tsx'
+import * as found                         from '../../../lib/shared/findings/traces.ts'
+import * as figured                       from './figure.tsx'
+import * as marks                         from './marks.tsx'
+import { type Family, stopOf, useFamily } from './page.ts'
+import { passesTable }                    from './pass.tsx'
+import { pileChart }                      from './pile.tsx'
+import * as timed                         from './times.tsx'
 
 /**
  * Sets the readout of the passes the figure keeps and the screen keeps, their
@@ -93,15 +93,17 @@ function useCharting(family: Family): {
     const one      = family.shown.value
     const grouping = marks.groupingOf(one, key.value)
     const keeps    = one.passes.map((_, index) => !dropped.value.includes(grouping.at[index]!))
+    const held     = one.passes.filter((_, index) => keeps[index])
     return {
       card,
       family,
       grouping,
-      held   : one.passes.filter((_, index) => keeps[index]),
+      held,
       keeps,
       one,
       picked : one.passes.find(trace => found.keyOf(trace) === family.pass.value),
-      reach  : marks.reachOf(one.passes.map(trace => trace.residual - one.usual), 8)
+      reach  : marks.reachOf(one.passes.map(trace => trace.residual - one.usual), 8),
+      stop   : stopOf(held.map(found.keyOf))
     }
   })
   const flip = (group: number): void => {

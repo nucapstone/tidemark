@@ -5,16 +5,17 @@ of every cycle to every look due at each gauge. `Schedule` reads those
 files back and computes them again from the passes `tidemark fetch swot`
 kept, which is what `tidemark schedule` and the `data:schedule` task run.
 `docs:render` writes what the site's schedule page draws from them, the half
-swaths `Schedule.swaths` outlines among them.
+swaths `Schedule.swaths` outlines among them, and the sentence counting the
+looks held that the Findings page on coverage sets out.
 """
 
 from numpy               import ndarray, radians
 from polars              import (
     DataFrame,
+    Expr,
     Series,
     col,
     concat_list,
-    concat_str,
     format,
     lit,
     when
@@ -24,11 +25,11 @@ from typing import Self
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import PipelineConfig, Variant
 from tidemark.analysis.pipeline.graph  import Graph
-from tidemark.site.docs.outputs        import Bullets, Table
+from tidemark.site.docs.outputs        import Table
 from tidemark.site.identity.logs       import pool
 from tidemark.site.identity.terminal   import Sheet, Unit
 from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY, StationSchema
+from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.storage.tables   import Tables
 from tidemark.sources.swot.frames      import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
 from tidemark.sources.swot.origins     import Origins
@@ -67,38 +68,31 @@ class Schedule(Tables):
         """
         Gathers the schedule the way the site's schedule page reads it, each
         instant in milliseconds since the Unix epoch, the time a browser
-        counts in.
+        counts in, written as its difference from the instant before.
 
         Returns:
-            The start of every cycle, then each gauge with where it sits
-            across every pass near it, every look due there, and its
-            counts, then the radius of the sphere every distance is
-            measured on, then the bounds of a half swath, and last the
-            reach a fetch keeps samples within by default, the spacing of
-            the 2 km grid, and the `Reach.WIDEST` a window search widens
-            the reach by, all in meters.
+            The counts of each gauge, where it sits across every pass near
+            it, and every look due at it in the order the looks fall, each
+            as one list per column beside the gauge's key, and the start of
+            every cycle as one list per column, then the radius of the
+            sphere every distance is measured on, then the bounds of a half
+            swath, and last the reach a fetch keeps samples within by
+            default, the spacing of the 2 km grid, and the `Reach.WIDEST` a
+            window search widens the reach by, all in meters.
         """
-        distances = self.distances.drop(KEY).pipe(partitioned, self.distances[KEY])
-        looks     = self.looks.select(
-            "pass_number",
-            "seen",
-            col("time").dt.epoch("ms")
-        ).pipe(partitioned, self.looks[KEY])
-
         return {
-            "cycles": self.cycles.select(
-                "cycle_number",
-                col("start").dt.epoch("ms")
-            ).to_dicts(),
+            "counts"    : self.counts.to_dict(as_series=False),
+            "cycles"    : self.cycles.select("cycle_number", stepped("start")).to_dict(
+                as_series = False
+            ),
+            "distances" : self.distances.to_dict(as_series=False),
 
-            "gauges": [
-                {
-                    **gauge,
-                    "distances" : distances.get(gauge[KEY], []),
-                    "looks"     : looks.get(gauge[KEY], [])
-                }
-                for gauge in self.counts.to_dicts()
-            ],
+            "looks": self.looks.sort("time", maintain_order=True).select(
+                KEY,
+                "pass_number",
+                "seen",
+                stepped("time")
+            ).to_dict(as_series=False),
 
             "radius" : Reach.RADIUS,
             "search" : {
@@ -152,8 +146,8 @@ class Schedule(Tables):
         Returns:
             Each pass's ground track as longitude and latitude pairs beside
             the direction it flew at the middle line of that track, then the
-            outline of each half swath `swaths` gives, to a hundred-thousandth
-            of a degree, about a meter on the ground.
+            outline of each half swath `swaths` gives under its side, to a
+            hundred-thousandth of a degree, about a meter on the ground.
         """
         return {
             "passes": self.ground_tracks.group_by(
@@ -164,9 +158,12 @@ class Schedule(Tables):
                     col("velocity_heading").len() // 2
                 ),
                 track = concat_list("longitude", "latitude")
-            ).to_dicts(),
+            ).to_dict(as_series=False),
 
-            "swaths": [outline.round(5).tolist() for outline in self.swaths]
+            "swaths": {
+                half: [outline.round(5).tolist() for outline in self.swaths[index::2]]
+                for index, half in enumerate(Half)
+            }
         }
 
     @property
@@ -209,6 +206,13 @@ class Schedule(Tables):
             ).partition_by("pass_number", maintain_order=True)
         ]
 
+    @property
+    def uncovered(self) -> DataFrame:
+        """
+        Narrows the counts to the key of each gauge no swath covers.
+        """
+        return self.counts.filter(col("passes") == 0).select(KEY)
+
     @classmethod
     def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
         """
@@ -233,56 +237,16 @@ class Schedule(Tables):
 
         return super().computed(graph, overrides)
 
-    def gapped(self, catalog: Catalog) -> str:
-        """
-        Writes the list the page sets out of each place no pass covers, from
-        south to north.
-        """
-        return str(
-            Bullets(
-                items = self.named(catalog).filter(
-                    col("pass_numbers").list.len() == 0
-                ).sort("latitude", maintain_order=True)["listed"].to_list()
-            )
-        )
-
-    def most(self, catalog: Catalog) -> str:
-        """
-        Writes the sentence and the list the page sets out of the places the
-        most pass numbers cover, the sentence counting those pass numbers.
-        """
-        most   = self.counts["pass_numbers"].list.len().max()
-        places = self.named(catalog).filter(col("pass_numbers").list.len() == most)
-
-        return (
-            "Every other gauge a pass covers is seen by two or more pass "
-            f"numbers, and each gauge below by {most}, the most of any:\n\n"
-            f"{Bullets(items=places['listed'].to_list())}"
-        )
-
     def named(self, catalog: Catalog) -> DataFrame:
         """
-        Pairs each gauge the counts hold with the name the catalog gives it,
-        its latitude, and the way a list on the page names it, which marks
-        an anchor as one.
+        Pairs each gauge the counts hold with its name, its latitude, and
+        the way a list on the page names it, as `Catalog.listed` gives them.
 
         Returns:
             The counts beside each gauge's name, latitude, and listing,
             ordered by name.
         """
-        return self.counts.join(
-            catalog.stations.select(
-                KEY,
-                "latitude",
-                "name",
-                listed = concat_str(
-                    "name",
-                    when(StationSchema.anchored()).then(lit(", an anchor")),
-                    ignore_nulls = True
-                )
-            ),
-            on = KEY
-        ).sort("name", KEY)
+        return self.counts.join(catalog.listed, on=KEY).sort("name", KEY)
 
     @staticmethod
     def parts(config: PipelineConfig | None = None) -> Subset:
@@ -345,24 +309,6 @@ class Schedule(Tables):
             )
         )
 
-    def single(self, catalog: Catalog) -> str:
-        """
-        Writes the list the page sets out of each place one pass number
-        alone covers, each beside that pass, in the order of its number.
-        """
-        alone = col("pass_numbers").list.first()
-
-        return str(
-            Bullets(
-                items = self.named(catalog).filter("single_pass_number").sort(
-                    alone,
-                    "name"
-                ).select(
-                    format("{}, on pass {}", "listed", alone)
-                ).to_series().to_list()
-            )
-        )
-
     def tally(self, catalog: Catalog) -> str:
         """
         Writes the table the page's calendar stands over, one row for each
@@ -397,24 +343,11 @@ class Schedule(Tables):
         )
 
 
-def partitioned(
-    frame    : DataFrame,
-    stations : object
-) -> dict[str, list[dict[str, object]]]:
+def stepped(column: str) -> Expr:
     """
-    Splits the rows of `frame` by the gauge `stations` names beside each,
-    keeping their order.
-
-    Returns:
-        The rows of each gauge, under its key.
+    Writes each instant in `column` in milliseconds since the Unix epoch as
+    its difference from the instant before, the first as it stands.
     """
-    return {
-        station: rows.drop(KEY).to_dicts()
-        for (station,), rows in frame.with_columns(stations).partition_by(
-            KEY,
-            as_dict        = True,
-            maintain_order = True
-        ).items()
-    }
+    epoch = col(column).dt.epoch("ms")
 
-
+    return epoch.diff().fill_null(epoch.first())

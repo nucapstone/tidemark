@@ -92,7 +92,8 @@ A larger rewrite shows the after state in a fenced block of the file's language,
 | **Label** | **When It Applies** |
 |---|---|
 | *in-branch fix* | The fix stays inside what the spec asks for, adding a package only where a maintained package's primitive replaces hand-rolled code per `CLAUDE.md` → Upstream Primitives First, so a fresh builder applies it on this branch |
-| *decision for the user* | Two designs are both defensible, or the fix widens the scope past the spec |
+| *decision for the user* | Two designs are both defensible, or fixing a defect inside the change widens it past the spec |
+| *follow-up* | The defect sits outside what the change touches, so it is filed as its own issue rather than fixed on this branch |
 | *merge note* | The finding concerns how this branch meets another open pull request or a later merge, and nothing on this branch changes |
 
 End on one line naming how many findings the report carries and what the second round reread, so an empty report states the scope it covered rather than an all-clear.

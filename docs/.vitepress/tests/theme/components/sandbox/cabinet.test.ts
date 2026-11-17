@@ -65,7 +65,6 @@ const READING = listed
 const REPLAYED: Replayed = {
   checks   : {
     compare   : { command: 'compare', lines: [], passed: true },
-    excerpt   : { command: 'excerpt', lines: [], passed: true },
     measure   : { command: 'measure', lines: [], passed: true },
     render    : { command: 'render', lines: [], passed: true },
     schedule  : { command: 'schedule', lines: [], passed: true },
@@ -188,7 +187,7 @@ describe('the release the glass names', () => {
     const cabinet = await opened(null, 'ring')
     const row     = cabinet.findAll('.tm-stack-now [data-row]').find(each => each.find('[data-word]').text() === word)!
     expect(row.findAll('[data-chip=release]').map(chip => [chip.text(), chip.attributes('href')]))
-      .toStrictEqual([[DRAFTING.unreleased, expect.stringContaining(link)]])
+      .toStrictEqual([[built.release, expect.stringContaining(link)]])
   })
 })
 

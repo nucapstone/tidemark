@@ -1,0 +1,5 @@
+navd88_offset_m: -1.821
+navd88_offset_route: mark
+navd88_offset_mark: PE0281
+vdatum_offset_m: -1.812
+vdatum_uncertainty_m: 0.117

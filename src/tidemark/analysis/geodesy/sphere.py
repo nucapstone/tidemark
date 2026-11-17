@@ -3,7 +3,8 @@ Declares `Position`, a latitude and a longitude on the sphere a SWOT fetch
 measures its reach on. It measures the angle to another position, the
 direction toward it, and how far along and across a heading it lies, reaches
 the position a given angle away along or across a heading, and places each
-position on the unit sphere.
+position on the unit sphere. Beside it, `wrapped` reads any angle as the
+half turn either side of zero.
 """
 
 import numpy
@@ -143,3 +144,10 @@ class Position(NamedTuple):
             arcsin(sin(apart) * sin(turn))
         )
 
+
+def wrapped(degrees: ndarray | Expr) -> ndarray | Expr:
+    """
+    Reads each angle in `degrees`, an array or a polars column, as the half
+    turn either side of zero.
+    """
+    return (degrees + 180) % 360 - 180

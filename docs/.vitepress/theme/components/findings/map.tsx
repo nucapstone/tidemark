@@ -1,12 +1,12 @@
 import { Reach }                            from '@tidemark/kit/chrome'
 import { type Point, clamp, distance, fmt } from '@tidemark/kit/drawing'
 import { least }                            from 'd3-array'
-import { type VNode, defineComponent, toRef, withDirectives } from 'vue'
+import { type PropType, type VNode, defineComponent, toRef, withDirectives } from 'vue'
 
 import { type Box, type Spot, besideOf, crossed } from './beside.ts'
 import { vFaded, vWhole }                         from './directives.ts'
 import { at }                                     from './figure.tsx'
-import { gaugeMark, hueOf }                       from './plate.tsx'
+import { type Roster, TRACING, gaugeMark, hueOf } from './plate.tsx'
 import { PAD, platedOf }                          from './spots.ts'
 
 /**
@@ -86,14 +86,14 @@ const markOf = (spot: Spot, lit: boolean): VNode => (
         class='veil-hue/45 motion-safe:transition-transform ease-glide'
         r={17}
         style={{
-          '--tm-hue'           : hueOf(spot.station),
+          '--tm-hue'           : hueOf(spot.anchor),
           'transform'          : `scale(${lit ? 1 : 0})`,
           'transitionDelay'    : lit ? 'var(--tm-pause-link)' : '0ms',
           'transitionDuration' : lit ? 'var(--tm-time-settle)' : 'var(--tm-time-hover)'
         }}
       />
     </g>
-    <g transform={`translate(${fmt(spot.x)},${fmt(spot.y)})`}>{gaugeMark(spot.station, lit ? 6 : 4.75)}</g>
+    <g transform={`translate(${fmt(spot.x)},${fmt(spot.y)})`}>{gaugeMark(spot.anchor, lit ? 6 : 4.75)}</g>
   </g>
 )
 
@@ -161,9 +161,10 @@ const pointedOf = (
 })
 
 /**
- * The gauge filter's map, every gauge holding a pass drawn on the coast and
- * nothing else. The picked gauge is ringed and named beside it, and a
- * pointer resting near another gauge grows a halo under it after the link
+ * The gauge filter's map, every gauge `roster` holds drawn on the coast and
+ * nothing else, every gauge holding a pass where it names none. The picked
+ * gauge is ringed and named beside it and in the map's accessible name, and
+ * a pointer resting near another gauge grows a halo under it after the link
  * pause and names it clear of the picked one.
  */
 export const GaugePicker = defineComponent({
@@ -171,6 +172,7 @@ export const GaugePicker = defineComponent({
   name  : 'GaugePicker',
   props : {
     picked : { required: true, type: String },
+    roster : { default: () => TRACING, type: Object as PropType<Roster> },
     width  : { required: true, type: Number }
   },
 
@@ -179,9 +181,9 @@ export const GaugePicker = defineComponent({
     const pick  = (station: string): void => { emit('update:picked', station) }
     const held  = { box: null as DOMRect | null }
     return () => {
-      const { picked, width } = props
+      const { picked, roster, width } = props
       const height = Math.round(width * 0.64)
-      const { shore, spots } = platedOf(width, height)
+      const { shore, spots } = platedOf(width, height, roster)
       const chosen = Math.max(0, spots.findIndex(spot => spot.station === picked))
       const lit    = reach.pointing.value
       const shown  = lit && lit !== picked ? spots.find(spot => spot.station === lit) ?? null : null
@@ -189,10 +191,12 @@ export const GaugePicker = defineComponent({
       const ring   = { from: spots[chosen]!.x - 12, tall: 24, top: spots[chosen]!.y - 12, wide: 24 }
       const ghost  = shown ? besideOf(shown, spots, width, height, false, [ring, pinned]) : null
       const aside  = ghost !== null && crossed(ghost, pinned)
+      const named  = roster.gauges.find(one => one.station === spots[chosen]!.station)?.name
+                  ?? spots[chosen]!.head
       return (
         <div
           aria-label={
-            'The gauges along the Maine coast; press one, '
+            `The gauges along the Maine coast, ${named} picked. Press one, `
           + 'or use the arrow keys to walk the coast'
           }
           class={

@@ -22,9 +22,10 @@ from typing                import Any, TypedDict
 
 from tidemark.analysis.matchup.changes import Kind
 from tidemark.analysis.pipeline.config import Level, Variant
+from tidemark.analysis.tides.frames    import ConstituentFrame, GapFrame, OutageFrame, TideReadSchema
 from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
 from tidemark.sources.gauges.ratings   import Tier
-from tidemark.sources.swot.frames      import PassHeightSchema, PassSchema
+from tidemark.sources.swot.frames      import PassHeightSchema
 
 
 def rated() -> Any:
@@ -232,23 +233,19 @@ class JumpSchema(TableSchema):
         unique = ["change", "level", KEY, "file", "corrected"]
 
 
-class PairSchema(PassSchema):
+class PairSchema(TideReadSchema):
     """
     The pairs table, one row for each pass at each gauge whose readings on
     either side of the pass sit within the window, beside the gauge's level
     interpolated to the pass's instant.
     """
 
-    gap_minutes: float = Field(
-        description =
-            "The minutes between the gauge readings on either side of the pass",
-        ge = 0
-    )
-    height_navd88_2010: float = Field(
+    high_water_minutes: float = Field(
         description = (
-            "The pass's height in meters on NAVD 88 at epoch 2010.0, once the "
-            "land's motion is taken out"
-        )
+            "The minutes from the nearest high water the gauge's fitted tide "
+            "predicts, negative before it, empty where no tide was fit"
+        ),
+        nullable = True
     )
     level_navd88: float = Field(
         description = (
@@ -259,15 +256,11 @@ class PairSchema(PassSchema):
     residual: float = Field(
         description = "The pass's height less the gauge's level, in meters"
     )
-    station: str  = catalog_key()
-    time: Instant = Field(description="The instant the pass crossed the gauge, in UTC")
-
-    class Config:
-        """
-        Refuses a second row for one pass at one gauge.
-        """
-
-        unique = [KEY, "cycle_number", "pass_number"]
+    tide_navd88: float = Field(
+        description =
+            "The gauge's fitted tide at the pass's instant, in meters above NAVD 88",
+        nullable = True
+    )
 
 
 class ProductSchema(TableSchema):
@@ -540,8 +533,25 @@ TraceFrame     = DataFrame[TraceSchema]
 
 class Matched(TypedDict):
     """
-    The pairs and the screens one read of each gauge's series gives, which
-    the analysis graph splits into a step apiece.
+    The pairs, the tides, and the screens one read of each gauge's series
+    gives, which the analysis graph splits into a step apiece.
+    """
+
+    constituents: ConstituentFrame
+    """
+    The constituents the fit keeps at each gauge.
+    """
+
+    gaps: GapFrame
+    """
+    How far the tide's reading misses across gaps of each length at the
+    anchors.
+    """
+
+    outages: OutageFrame
+    """
+    Each pass the window leaves unpaired, beside the tide's reading of the
+    gauge.
     """
 
     pairs: PairFrame

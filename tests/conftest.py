@@ -9,7 +9,7 @@ test open a network connection only when it carries the `network` mark, and
 the worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc    import Iterator
+from collections.abc    import Callable, Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
 from common.coast       import coasted
@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
+from hashlib            import sha256
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -42,6 +43,7 @@ from unittest.mock import MagicMock, Mock, patch
 from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
+from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.schemas      import Bibliography
 from tidemark.site.docs.inventory         import Outputs
@@ -50,17 +52,18 @@ from tidemark.site.docs.talks             import Talk
 from tidemark.sources.credentials         import logins
 from tidemark.sources.credentials.prompts import Entered
 from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.harmonics    import Harmonics
 from tidemark.sources.gauges.schemas      import CoopsInventory
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
-from tidemark.sources.storage.releases    import Release
-from tidemark.sources.storage.store       import Store
+from tidemark.sources.storage.releases    import Packs, Release
+from tidemark.sources.storage.store       import Stamps, Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
 from tidemark.sources.swot.aviso          import AvisoPass
-from tidemark.sources.swot.example        import Example
 from tidemark.sources.swot.origins        import Origins
+from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
 from tidemark.sources.swot.schemas        import OpendapPass
 from tidemark.tooling.cli                 import fetch
@@ -229,18 +232,34 @@ def authenticate() -> Iterator[MagicMock]:
 
 
 @fixture
-def clone(data: Store, pytestconfig: Config) -> Store:
+def clone(committed: Path, data: Store) -> Store:
     """
-    Makes the directory above `data` a git clone through `cloned`, beside
-    the repository's own `.gitignore`, so a recorded run reads its revision
-    from a clone of its own.
+    Makes the directory above `data` a git clone by copying in each file of
+    the clone `committed` made of the same layout that `data` did not lay
+    out, so a recorded run reads its revision from a clone of its own.
 
     Returns:
         `data`, whose repository is now that clone.
     """
-    cloned(data.root.parent, pytestconfig.rootpath / ".gitignore")
+    for path in committed.iterdir():
+        if not (data.root.parent / path.name).exists():
+            path.copy_into(data.root.parent)
 
     return data
+
+
+@fixture(scope="session")
+def committed(pytestconfig: Config, tmp_path_factory: TempPathFactory) -> Path:
+    """
+    Lays out the files `data` gives each test and makes them a git clone
+    through `cloned`, once for the session, which `clone` copies into each
+    test's own directory.
+    """
+    root = tmp_path_factory.mktemp("committed")
+    rooted(pytestconfig.rootpath, root)
+    cloned(root, pytestconfig.rootpath / ".gitignore")
+
+    return root
 
 
 @fixture
@@ -254,17 +273,7 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     Returns:
         That store, with `Store.repository` pointed at the same place.
     """
-    (tmp_path / "data").mkdir()
-    (tmp_path / Bibliography.file).parent.mkdir()
-    fonts = Path("src/tidemark/site/identity/fonts")
-    texts = Path("docs/public/licenses")
-
-    for path in (fonts, texts):
-        (tmp_path / path).parent.mkdir(parents=True)
-
-    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
-        (tmp_path / path).symlink_to(pytestconfig.rootpath / path)
-
+    rooted(pytestconfig.rootpath, tmp_path)
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
@@ -292,33 +301,23 @@ def talk(data: Store) -> Talk:
 @fixture(autouse=True)
 def environment(isolated: Path, monkeypatch: MonkeyPatch):
     """
-    Isolates each test from the machine running it through `withhold`, in
-    a home, a ledger, and a scratch directory of its own under `isolated`,
-    on top of the variables `isolated` sets for the whole run. Puts back
-    Python's handler of last resort, which `route` replaces for the whole
-    process wherever a command opens its screen.
+    Isolates each test from the machine running it through `withhold`, in a
+    home, a ledger, and a scratch directory of its own under `isolated`, on
+    top of the variables `isolated` sets for the whole run. Keeps the stamps
+    a fingerprint writes in a directory of the test's own there rather than
+    under the checkout's `.cache/stamps/`, and puts back Python's handler
+    of last resort, which `route` replaces for the whole process wherever a
+    command opens its screen.
     """
     withhold(monkeypatch, isolated)
-    monkeypatch.setattr("logging.lastResort", lastResort)
-
-
-@fixture
-def excerpted(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
-    """
-    Points every read and write of the example passes' Parquet file at a
-    copy inside `tmp_path` and returns that directory, so a test copies the
-    passes without touching the file the package ships, nor the record of
-    the parts it was copied out of, which `recorded` points there too.
-    """
-    Example.destination().copy(tmp_path / "example.parquet")
-
+    stamps = Path(mkdtemp(dir=isolated, prefix="stamps"))
+    kept   = Stamps.path
     monkeypatch.setattr(
-        Example,
-        "destination",
-        classmethod(lambda cls: tmp_path / "example.parquet")
+        Stamps,
+        "path",
+        staticmethod(lambda directory: stamps / kept(directory).name)
     )
-
-    return tmp_path
+    monkeypatch.setattr("logging.lastResort", lastResort)
 
 
 @fixture(autouse=True, scope="session")
@@ -408,9 +407,14 @@ def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
 def outputs() -> tuple[Output, ...]:
     """
     Lists every file `docs:render` writes, in the order the task writes
-    them, once for every case that only reads the listing.
+    them, once for every case that only reads the listing, over a samples
+    folder holding no file, as a clone holds before its first fetch, so
+    each pass file stands as the repository tracks it whatever the machine's
+    store holds.
     """
-    return tuple(Outputs.shipped())
+    with MonkeyPatch.context() as patch:
+        patch.setattr(Samples, "tables", property(lambda _: []))
+        return tuple(Outputs.shipped())
 
 
 @fixture(autouse=True)
@@ -587,14 +591,70 @@ def service(monkeypatch: MonkeyPatch) -> Service:
 @fixture
 def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
-    Points every read and write of `stations.parquet` at a copy inside
-    `tmp_path` and returns that copy, so a test rebuilds the table without
-    touching the one the package ships.
+    Points every read and write of `stations.parquet` and of the
+    `constants.parquet` beside it at a copy inside `tmp_path` and returns
+    the copy of the station table, so a test rebuilds both without touching
+    the tables the package ships.
     """
     copy = Catalog.destination().copy(tmp_path / "stations.parquet")
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
+    shipping(monkeypatch, Harmonics, tmp_path)
 
     return copy
+
+
+@fixture(scope="session")
+def shelf() -> dict[tuple[Path, bytes], BaseModel]:
+    """
+    Holds the record `shelved` read from each file during the run, under the
+    path the file resolves to beside the SHA-256 digest of its bytes.
+    """
+    return {}
+
+
+@fixture
+def shelved(monkeypatch: MonkeyPatch, shelf: dict[tuple[Path, bytes], BaseModel]):
+    """
+    Reads the station table `Catalog.shipped` reads and each BibTeX file
+    `Bibliography.read` reads once for each content it holds during the
+    run, so a file a case writes again, as a rebuild through `shipped` does,
+    reads again, and hands each case a deep copy of the record it shelved.
+    """
+
+    def shelving(
+        located : Callable[..., Path],
+        read    : Callable[..., BaseModel]
+    ) -> classmethod:
+        """
+        Wraps `read` to return a copy of what it read before from the file
+        `located` names, where that file holds the same bytes as it did
+        then.
+        """
+
+        def kept(cls: type, *given: Path) -> BaseModel:
+            """
+            Reads the file `located` names once for each content it holds.
+            """
+            path = located(cls, *given).resolve()
+            key  = (path, sha256(path.read_bytes()).digest())
+
+            if key not in shelf:
+                shelf[key] = read(cls, *given)
+
+            return shelf[key].model_copy(deep=True)
+
+        return classmethod(kept)
+
+    monkeypatch.setattr(
+        Bibliography,
+        "read",
+        shelving(lambda cls, path: path, Bibliography.read.__func__)
+    )
+    monkeypatch.setattr(
+        Catalog,
+        "shipped",
+        shelving(lambda cls: cls.destination(), Catalog.shipped.__func__)
+    )
 
 
 @fixture
@@ -642,6 +702,24 @@ def stale(tmp_path: Path) -> StaleRegion:
     )
 
 
+def rooted(repository: Path, root: Path):
+    """
+    Lays out under `root` an empty `data` folder beside a link to each file
+    of `repository` a tar's credits read, meaning `docs/references.bib`,
+    `docs/licenses.toml`, `LICENSE.md`, the fonts, and the license texts.
+    """
+    (root / "data").mkdir()
+    (root / Bibliography.file).parent.mkdir()
+    fonts = Path("src/tidemark/site/identity/fonts")
+    texts = Path("docs/public/licenses")
+
+    for path in (fonts, texts):
+        (root / path).parent.mkdir(parents=True)
+
+    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
+        (root / path).symlink_to(repository / path)
+
+
 def shipping(monkeypatch: MonkeyPatch, record: type[Tables], tmp_path: Path) -> Path:
     """
     Points every read and write of `record`'s Parquet files at copies inside
@@ -665,8 +743,11 @@ def compared(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     Points every read and write of the comparison's Parquet files at copies
     inside `tmp_path` and returns that directory, so a test rebuilds the
     comparison without touching the files the package ships, nor the record
-    of what it read, which `recorded` points there too.
+    of what it read, which `recorded` points there too, with the tide fit's
+    files beside them.
     """
+    shipping(monkeypatch, Tides, tmp_path)
+
     return shipping(monkeypatch, Comparison, tmp_path)
 
 
@@ -693,6 +774,22 @@ def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Pa
     """
     path = tmp_path / "parts.json"
     monkeypatch.setattr(Origins, "destination", classmethod(lambda cls: path))
+
+    return path
+
+
+@fixture
+def pins(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of `packs.json` at a file inside `tmp_path`,
+    which holds no record until a test writes one, and returns its path,
+    and keeps each file a pack links into the cache under `tmp_path`
+    as `released` keeps each download, so a pack pins its files without
+    touching the record the package ships or the repository's cache.
+    """
+    path = tmp_path / "packs.json"
+    monkeypatch.setattr(Packs, "destination", classmethod(lambda cls: path))
+    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
 
     return path
 

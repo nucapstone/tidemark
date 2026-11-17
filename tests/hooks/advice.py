@@ -93,7 +93,7 @@ def test_every_advisory_and_denial_has_a_reachability_case():
     advisory cannot land without a payload proving something produces it.
     """
     covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | set(HANDOFF) | {
-        "disk", "entry", "skipped"
+        "disk", "entry", "links", "skipped"
     }
     assert covered == set(Advice.declared().context) | set(Advice.declared().deny)
 
@@ -183,6 +183,16 @@ def test_the_entry_advisory_is_reachable():
     assert "entry" in Payload.session().verdict().advice
 
 
+def test_the_build_skill_names_a_step_for_the_commit():
+    """
+    Pins the step `Build.skipped` reads up to, so the advisory never reads a
+    whole log as coming ahead of a commit it names nowhere.
+    """
+    assert "short name: Proceed → /commit" in (
+        ROOT / ".claude/skills/build/SKILL.md"
+    ).read_text(encoding="utf-8")
+
+
 @mark.parametrize(
     ("key", "payload"),
     [param(key, payload, id=key) for key, payload in sorted(DENIALS.items())]
@@ -206,14 +216,15 @@ def test_every_handoff_advisory_is_reachable(key: str, project: Project):
     assert key in handing(key, project).verdict().advice
 
 
-def test_the_build_skill_names_a_step_for_the_commit():
+def test_the_links_advisory_is_reachable(workspace: Path):
     """
-    Pins the step `Build.skipped` reads up to, so the advisory never reads a
-    whole log as coming ahead of a commit it names nowhere.
+    Pins that a line written to the decisions queue naming a number without
+    its link still produces the advisory asking for the link.
     """
-    assert "short name: Proceed → /commit" in (
-        ROOT / ".claude/skills/build/SKILL.md"
-    ).read_text(encoding="utf-8")
+    written = workspace / ".cache" / "decisions" / "pending.md"
+    payload = Payload.tool_call("Write", {"content": "#1", "file_path": str(written)})
+
+    assert "links" in payload.verdict().advice
 
 
 @mark.parametrize(

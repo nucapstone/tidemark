@@ -31,7 +31,8 @@ def replay(tag: str | None = None) -> int:
     names none, and serves the rebuild beside the release's site, where a
     release carries one.
 
-    Exits 1 where a step fails.
+    Exits 1 where a step fails or another process holds a port the replay
+    serves on.
 
     Args:
         tag: The release to replay, by its tag.
@@ -47,8 +48,7 @@ def replay(tag: str | None = None) -> int:
         if run(["mise", "run", f"site:replay:{step}"], env=stepping).returncode:
             return 1
 
-    replayed.serve()
-    return 0
+    return 0 if replayed.serve() else 1
 
 
 if __name__ == "__main__":

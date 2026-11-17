@@ -4,12 +4,16 @@ Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed fetches
 in the `samples/` folder of the SWOT directory in `data/`, beside `Footer`,
 what one file of it records, and `Sampling`, what every file is read with.
 `tidemark fetch swot` brings the folder up to date after each fetch, as
-`tidemark run` does in its `samples` step and `tidemark excerpt` before it
-copies its pass, and the `heights` and `selection` steps read it.
+`tidemark run` does in its `samples` step, and the `heights` and `selection`
+steps read it, as `docs:render` does to draw the methods page's passes.
 """
 
-from collections.abc    import Collection, Iterable, Mapping
+from ast                import AsyncFunctionDef, ClassDef, Constant, Expr as Standalone, FunctionDef, Module, dump
+from ast                import parse, stmt, walk
+from collections.abc    import Collection, Iterable, Iterator, Mapping
 from concurrent.futures import Executor
+from copy               import deepcopy
+from hashlib            import sha256
 from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain, repeat
@@ -81,7 +85,68 @@ class Sampling(Request):
     """
     What every part's samples in the samples folder are read with, which
     `Samples.update` records as the folder's `manifest.json`, so a change to
-    any of it empties the folder and every part is staged again.
+    any of it stages every part again into a folder of its own.
+    """
+
+    definitions: ClassVar[tuple[str, ...]] = (
+        "tidemark.analysis.geodesy.coast:Coastline",
+        "tidemark.analysis.geodesy.coast:Coastline.measured",
+        "tidemark.analysis.geodesy.coast:Segments",
+        "tidemark.analysis.geodesy.coast:Segments.distances",
+        "tidemark.analysis.geodesy.coast:angle",
+        "tidemark.analysis.geodesy.sphere:Position",
+        "tidemark.analysis.geodesy.sphere:Position.separation",
+        "tidemark.analysis.geodesy.sphere:Position.vectors",
+        "tidemark.analysis.pipeline.config:Quality",
+        "tidemark.analysis.pipeline.config:Quality.banded",
+        "tidemark.analysis.pipeline.config:Quality.ranked",
+        "tidemark.analysis.pipeline.config:Variant",
+        "tidemark.analysis.pipeline.config:Variant.groups",
+        "tidemark.sources.gauges.frames:TableSchema",
+        "tidemark.sources.storage.store:Request",
+        "tidemark.sources.storage.store:Store",
+        "tidemark.sources.storage.store:Store.directory",
+        "tidemark.sources.swot.aviso:AvisoSubset",
+        "tidemark.sources.swot.frames:PartSchema",
+        "tidemark.sources.swot.frames:PartSchema.attributed",
+        "tidemark.sources.swot.frames:PartSchema.bands",
+        "tidemark.sources.swot.frames:PartSchema.held",
+        "tidemark.sources.swot.frames:PartSchema.masks",
+        "tidemark.sources.swot.frames:PartSchema.stored",
+        "tidemark.sources.swot.frames:PassSchema",
+        "tidemark.sources.swot.frames:SampleSchema",
+        "tidemark.sources.swot.schemas:Parts",
+        "tidemark.sources.swot.schemas:Parts.carried",
+        "tidemark.sources.swot.schemas:Parts.decoded",
+        "tidemark.sources.swot.schemas:Parts.directory",
+        "tidemark.sources.swot.schemas:Parts.groups",
+        "tidemark.sources.swot.schemas:Parts.numbered",
+        "tidemark.sources.swot.schemas:Parts.opened",
+        "tidemark.sources.swot.schemas:Parts.passes",
+        "tidemark.sources.swot.schemas:Parts.read",
+        "tidemark.sources.swot.schemas:Parts.sampled",
+        "tidemark.sources.swot.schemas:Parts.staged",
+        "tidemark.sources.swot.schemas:Parts.stored",
+        "tidemark.sources.swot.schemas:Reach",
+        "tidemark.sources.swot.schemas:Reach.box",
+        "tidemark.sources.swot.schemas:Reach.centered",
+        "tidemark.sources.swot.schemas:Reach.covers",
+        "tidemark.sources.swot.schemas:Reach.distances",
+        "tidemark.sources.swot.schemas:Reach.near",
+        "tidemark.sources.swot.schemas:Reach.spans",
+        "tidemark.sources.swot.schemas:Reach.widened",
+        "tidemark.sources.swot.schemas:Subset",
+        "tidemark.sources.swot.schemas:Subset.beside",
+        "tidemark.sources.swot.schemas:Subset.carried",
+        "tidemark.sources.swot.schemas:Subset.expert",
+        "tidemark.sources.swot.schemas:Subset.experts",
+        "tidemark.sources.swot.schemas:Subset.groups",
+        "tidemark.sources.swot.schemas:Subset.joined"
+    )
+    """
+    The `tidemark` definitions a read of a part of any file runs, each
+    written as `module:qualname`, beside the class holding each method among
+    them and each class the samples schema or a fetch record inherits.
     """
 
     libraries: ClassVar[tuple[str, ...]] = (
@@ -90,18 +155,6 @@ class Sampling(Request):
     """
     The distributions whose version the folder's `manifest.json` records,
     each one a read of a part runs.
-    """
-
-    modules: ClassVar[tuple[str, ...]] = (
-        "tidemark.sources.gauges.frames", "tidemark.analysis.geodesy.coast",
-        "tidemark.analysis.geodesy.sphere", "tidemark.analysis.pipeline.config",
-        "tidemark.sources.storage.store", "tidemark.sources.swot.aviso",
-        "tidemark.sources.swot.frames", "tidemark.sources.swot.schemas"
-    )
-    """
-    The `tidemark` modules whose code a read of a part of any file runs
-    once each module it imports has loaded, beside each module declaring a
-    record the read takes the table's checks or a row's level and file from.
     """
 
     coastline: str
@@ -123,16 +176,12 @@ class Sampling(Request):
     """
 
     sources: frozendict[str, str] = Field(
-        default_factory = lambda: frozendict(
-            {
-                name: Fingerprint.digest(Path(find_spec(name).origin))
-                for name in Sampling.modules
-            }
-        )
+        default_factory = lambda: Sampling.sourced()
     )
     """
-    The SHA-256 digest of the source of each module `modules` names, under
-    the module's name.
+    The digest of the code of each definition `definitions` names, under
+    its name, and of each module holding one with its functions and
+    methods left out, under the module's name, as `digest` reads each one.
     """
 
     versions: frozendict[str, str] = Field(
@@ -143,6 +192,85 @@ class Sampling(Request):
     """
     The version of each distribution `libraries` names, under its name.
     """
+
+    @staticmethod
+    def declared(body: Iterable[stmt], within: str = "") -> Iterator[tuple[str, stmt]]:
+        """
+        Lists each class and function `body` defines, and each one those
+        classes define in turn, under its qualified name beneath `within`,
+        leaving out each function a function defines, whose code is its own.
+        """
+        for node in body:
+            if isinstance(node, AsyncFunctionDef | ClassDef | FunctionDef):
+                yield f"{within}{node.name}", node
+            if isinstance(node, ClassDef):
+                yield from Sampling.declared(node.body, f"{within}{node.name}.")
+
+    @staticmethod
+    def digest(node: stmt | Module) -> str:
+        """
+        Hashes the tree of `node` through SHA-256, as `ast.dump` writes it
+        once every string standing alone as a statement is left out, which
+        removes every docstring, and once each class leaves out its methods
+        and a module its functions, unless `node` is a function.
+
+        A comment and the layout of the code play no part, since the tree
+        holds neither.
+
+        Returns:
+            The digest, in hexadecimal.
+        """
+        kept   = deepcopy(node)
+        nested = ClassDef | Module if isinstance(kept, ClassDef | Module) else ()
+
+        for inner in walk(kept):
+            if isinstance(body := getattr(inner, "body", None), list):
+                inner.body = [
+                    statement
+                    for statement in body
+                    if not (
+                        isinstance(statement, Standalone)
+                        and isinstance(statement.value, Constant)
+                        and isinstance(statement.value.value, str)
+                    )
+                    and not (
+                        isinstance(inner, nested)
+                        and isinstance(statement, AsyncFunctionDef | FunctionDef)
+                    )
+                ]
+
+        return sha256(dump(kept).encode()).hexdigest()
+
+    @classmethod
+    def sourced(cls) -> frozendict[str, str]:
+        """
+        Reads the digest of each definition `definitions` names and of each
+        module holding one, as `digest` hashes each, from the source of
+        each module.
+
+        Returns:
+            Each digest, under the definition's name or the module's.
+
+        Raises:
+            KeyError: When `definitions` names a definition its module does
+                      not hold.
+        """
+        trees = {
+            module: parse(Path(find_spec(module).origin).read_bytes())
+            for module, _, _ in (name.partition(":") for name in cls.definitions)
+        }
+        held = {
+            f"{module}:{qualname}": node
+            for module, tree in trees.items()
+            for qualname, node in cls.declared(tree.body)
+        }
+
+        return frozendict(
+            {
+                **{module: cls.digest(tree) for module, tree in trees.items()},
+                **{name: cls.digest(held[name]) for name in cls.definitions}
+            }
+        )
 
 
 class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -197,14 +325,6 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Reads the fingerprint of `files`, as `Fingerprint.read` reads it.
         """
         return Fingerprint.read(self.folder(), self.files)
-
-    @property
-    def footers(self) -> dict[Path, Footer | None]:
-        """
-        Reads the footer of each samples file the folder holds, as
-        `Footer.read` reads it, none for a file whose footer does not read.
-        """
-        return {table: Footer.read(table) for table in self.tables}
 
     @property
     def sampling(self) -> Sampling:
@@ -272,10 +392,12 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def folder(cls) -> Path:
         """
-        Locates the folder holding the samples file of each part.
+        Locates the link to the folder holding the samples file of each
+        part, which `update` moves to a new folder once it has staged every
+        part under a new `sampling`.
 
         Returns:
-            `samples/` in the SWOT directory in `data/`, whether or not
+            `samples` in the SWOT directory in `data/`, whether or not
             `update` has created it yet.
         """
         return Store().directory(Source.SWOT) / "samples"
@@ -463,54 +585,60 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def update(self, cores: Executor) -> dict[Path, int]:
         """
-        Brings the folder up to date with the parts each fetch's directory
+        Brings the table up to date with the parts each fetch's directory
         holds, staging on `cores` each part whose samples file is
         missing, does not read, or records digests other than its fetch's
         `Parts.stamps` gives, and removing each file whose part is gone, so
         a part's samples are read again exactly where it, or the Expert part
         an Unsmoothed part takes its terms from, changed.
 
-        `Store.prepare` first records `sampling` as the folder's
-        `manifest.json`, emptying the folder where it records another. No
-        part is sent to `cores` where none is stale, so a pool of processes
-        starts no worker.
+        Each file is written inside the folder `Store.rebuilding` opens for
+        `sampling`, and the link `folder` locates moves to that folder only
+        once every part is staged, so a change to `sampling` stages every
+        part into a folder of its own while each read finds the earlier
+        table whole. No part is sent to `cores` where none is stale, so a
+        pool of processes starts no worker.
 
         Returns:
             How many samples each part holds, under the part's path, as its
             file's footer counts them.
         """
-        Store.prepare(self.folder(), self.sampling)
-        footers = self.footers
-        stamps  = {fetch: fetch.stamps for fetch in self.fetches}
-        counts  = {
-            path: footer.rows
-            for stamped in stamps.values()
-            for path, stamp in stamped.items()
-            if (footer := footers.get(self.table(path))) and footer.records(stamp)
-        }
-        kept = {self.table(path) for stamped in stamps.values() for path in stamped}
+        with Store.rebuilding(self.folder(), self.sampling) as built:
+            stamps = {fetch: fetch.stamps for fetch in self.fetches}
+            tables = {
+                path: built / self.table(path).name
+                for stamped in stamps.values()
+                for path in stamped
+            }
+            footers = {table: Footer.read(table) for table in built.glob("*.parquet")}
+            counts  = {
+                path: footer.rows
+                for stamped in stamps.values()
+                for path, stamp in stamped.items()
+                if (footer := footers.get(tables[path])) and footer.records(stamp)
+            }
 
-        for orphan in footers.keys() - kept:
-            orphan.unlink()
+            for orphan in footers.keys() - tables.values():
+                orphan.unlink()
 
-        staging = {
-            fetch: [path for path in stamped if path not in counts]
-            for fetch, stamped in stamps.items()
-        }
-        staged = [
-            zip(
-                stale,
-                cores.map(
-                    fetch.staged,
-                    repeat(self.coastline),
+            staging = {
+                fetch: [path for path in stamped if path not in counts]
+                for fetch, stamped in stamps.items()
+            }
+            staged = [
+                zip(
                     stale,
-                    map(stamps[fetch].get, stale),
-                    map(self.table, stale),
-                    chunksize = 16
-                ),
-                strict = True
-            )
-            for fetch, stale in staging.items()
-        ]
+                    cores.map(
+                        fetch.staged,
+                        repeat(self.coastline),
+                        stale,
+                        map(stamps[fetch].get, stale),
+                        map(tables.get, stale),
+                        chunksize = 16
+                    ),
+                    strict = True
+                )
+                for fetch, stale in staging.items()
+            ]
 
-        return counts | dict(chain.from_iterable(staged))
+            return counts | dict(chain.from_iterable(staged))

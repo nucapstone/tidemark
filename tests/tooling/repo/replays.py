@@ -11,20 +11,26 @@ shipped files, which a replay finds by name.
 from collections.abc   import Callable, Mapping
 from common.clones     import tagging
 from common.releases   import Releasing, tarred, viewed
+from contextlib        import nullcontext
 from datetime          import UTC, datetime
+from errno             import EACCES, EADDRINUSE
 from io                import BytesIO
 from json              import dumps, loads
+from os                import getpid, strerror
 from pathlib           import Path
 from polars            import DataFrame
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param
+from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from shlex             import join
+from socket            import create_server
 from subprocess        import run
-from tarfile           import open as opened
+from tarfile           import ReadError, open as opened
+from tempfile          import TemporaryDirectory
 
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.origins     import Origins
+from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Compared, Replay
 
@@ -86,6 +92,29 @@ def carried(fp: FakeProcess, root: Path, *, carrying: bool):
     )
 
 
+def releasing(fp: FakeProcess, monkeypatch: MonkeyPatch, *tars: Path):
+    """
+    Answers each comparison of release `1.1.0` with the next of `tars` as
+    the `site.tar` the download cache holds, the release listing the last,
+    beside the commit `abc123` the clone heads.
+    """
+    taken = iter(tars)
+    monkeypatch.setattr(
+        Release,
+        "downloaded",
+        lambda release, names: iter([next(taken)])
+    )
+    fp.register(
+        ["gh", "release", "view", "1.1.0", fp.any()],
+        occurrences = len(tars),
+        stdout      = viewed({Pack.COOPS: [tars[-1]]}, days=1, tag="1.1.0")
+    )
+    fp.register(
+        ["git", "-C", fp.any(max=1, min=1), "rev-parse", "HEAD"],
+        stdout = "abc123\n"
+    )
+
+
 def site(root: Path, *, files: dict[str, bytes]) -> Path:
     """
     Writes each of `files` under `root` at its path below the site's root.
@@ -110,50 +139,18 @@ def started(replay: Replay) -> list[str]:
     )
 
 
-def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
-    tmp_path: Path
-):
+def test_a_bind_refused_for_another_reason_raises(monkeypatch: MonkeyPatch):
     """
-    Asserts that a comparison counts the files both sites hold alike, names
-    each file that differs beside each visual the rebuild's `visuals.json`
-    says it feeds, names each file one site holds alone, and leaves out the
-    hidden files the Pages artifact leaves out.
+    Asserts that a bind on 127.0.0.1 refused for any reason but the port
+    being in use raises rather than reading as a port another process holds.
     """
-    weighed = {
-        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
-        "front"    : {"data": [], "files": ["index.html"]},
-        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
-    }
-    released = site(
-        files = {
-            ".nojekyll"             : b"",
-            "coverage.json"         : b"{}",
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"old"
-        },
-        root = tmp_path / "released"
-    )
-    rebuilt = site(
-        root  = tmp_path / "rebuilt",
-        files = {
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"new",
-            "visuals.json"          : dumps(weighed).encode()
-        }
-    )
+    def binding(*_: object):
+        raise OSError(EACCES, strerror(EACCES))
 
-    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
-        "same"   : 1,
-        "differ" : [
-            {"file": "coverage.json",          "held": "released", "visuals": []},
-            {
-                "file"    : "methods/schedule.html",
-                "held"    : "both",
-                "visuals" : ["calendar", "ring"]
-            },
-            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
-        ]
-    }
+    monkeypatch.setattr(replays, "create_server", binding)
+
+    with raises(OSError, match=strerror(EACCES)):
+        Replay.holding(4173)
 
 
 @mark.parametrize(
@@ -291,7 +288,6 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
 
     assert {name: each.passed for name, each in replay.check().items()} == {
         "compare"   : True,
-        "excerpt"   : True,
         "measure"   : True,
         "render"    : True,
         "schedule"  : False,
@@ -387,8 +383,7 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
     its `looks.parquet` and its `parts.json` at the paths that tag holds,
     and so drops each Level 2 part of a pass beginning after the last pass
     its schedule saw only where the tag holds no `parts.json`, whichever
-    directory the tag keeps the parts in, and that the record reads back
-    from the tag.
+    directory the tag keeps the parts in.
     """
     looks = BytesIO()
     DataFrame(
@@ -400,12 +395,11 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
             ]
         }
     ).write_parquet(looks)
-    record = Origins(releases=frozendict({"schedule": "1.1.0"}))
     replay = tagged(
         {
             f"{tables}/looks.parquet": looks.getvalue(),
             **(
-                {f"{manifests}/parts.json": record.model_dump_json().encode()}
+                {f"{manifests}/parts.json": Origins().model_dump_json().encode()}
                 if recorded
                 else {}
             )
@@ -414,7 +408,6 @@ def test_a_replay_seeds_a_tag_from_either_side_of_the_move(
 
     assert replay.seed() == 0
     assert started(replay) == kept
-    assert Origins.tagged("1.1.0") == (record if recorded else Origins())
 
 
 @mark.usefixtures("data")
@@ -428,40 +421,6 @@ def test_a_replay_of_a_tag_shipping_no_schedule_keeps_every_part(
 
     assert replay.seed() == 0
     assert started(replay) == ["20261010T000000", "20261011T000000"]
-
-
-@mark.usefixtures("data")
-def test_a_replay_writes_the_samples_table_of_a_tag_whose_fetch_alone_writes_it(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    tmp_path    : Path
-):
-    """
-    Asserts that a replay of a tag `tabled` names runs the tag's own code
-    once the tars move in, and exits with its status.
-    """
-    root   = tmp_path / "root"
-    folder = root / "gauges"
-    folder.mkdir(parents=True)
-    Store.manifest(folder).write_text("{}")
-    released(
-        carried = {
-            Pack.COOPS: tarred(
-                Pack.COOPS,
-                folder,
-                directory = tmp_path / "tars",
-                root      = root
-            )
-        }
-    )
-    monkeypatch.setattr(Replay, "tabled", {"0.4.0": "written"})
-    monkeypatch.setattr(Replay, "trim", lambda self: None)
-    released.fp.register(
-        ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", "written"],
-        returncode = 3
-    )
-
-    assert Replay(tag="0.4.0").seed() == 3
 
 
 @mark.usefixtures("data")
@@ -631,7 +590,9 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     """
     Asserts that a replay of the working tree links each entry of the local
     store into its clone's `data/`, leaving each file the clone tracks there
-    in place, and installs the clone's toolchain and packages offline.
+    in place, and installs the clone's toolchain and packages with neither
+    `mise` nor `uv` held offline, so a clone whose lockfiles pin what the
+    caches lack downloads it.
     """
     replay = Replay(tag=None)
     store  = Store()
@@ -672,7 +633,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         ["mise", "x", "--"],
         ["mise", "run", "site:install"]
     ]
-    assert (shared, offline) == (["bun", "releases"], [{"1"}] * 3)
+    assert (shared, offline) == (["bun", "releases"], [{None}] * 3)
 
 
 @mark.usefixtures("data")
@@ -695,20 +656,136 @@ def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     with opened(tar, "w") as packed:
         packed.add(built / "index.html", arcname="index.html")
 
-    monkeypatch.setattr(Release, "downloaded", lambda release, names: iter([tar]))
-    fp.register(
-        ["gh", "release", "view", "1.1.0", fp.any()],
-        stdout = viewed({Pack.COOPS: [tar]}, days=1, tag="1.1.0")
-    )
-    fp.register(
-        ["git", "-C", fp.any(max=1, min=1), "rev-parse", "HEAD"],
-        stdout = "abc123\n"
-    )
+    releasing(fp, monkeypatch, tar)
 
     assert (
         replay.compare().same,
         (replay.released / "index.html").read_bytes()
     ) == (1, b"front")
+
+
+@mark.usefixtures("data")
+def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a replay whose unpack of the release's `site.tar` stops
+    after the first file, as a `site.tar` cut short in its second file stops
+    it, leaves no release's site beside its clone, so a rerun unpacks every
+    file and compares the rebuild with the whole site rather than naming
+    each file the stopped unpack left out as held by the rebuild alone.
+    """
+    files  = {"index.html": b"front", "reproduce/clone.html": b"clone"}
+    replay = Replay(tag="1.1.0")
+    built  = site(tmp_path / "built", files=files)
+    tar    = tmp_path / Release.site
+    cut    = tmp_path / "cut.tar"
+    site(replay.rebuilt, files=files)
+    replay.results.write_text("{}", encoding="utf-8")
+
+    with opened(tar, "w") as packed:
+        for name in files:
+            packed.add(built / name, arcname=name)
+
+    with opened(tar) as packed:
+        cut.write_bytes(tar.read_bytes()[: packed.getmembers()[1].offset_data + 2])
+
+    releasing(fp, monkeypatch, cut, tar)
+    landed = []
+    monkeypatch.setattr(
+        replays,
+        "TemporaryDirectory",
+        lambda **kwargs: landed.append(kwargs["dir"]) or TemporaryDirectory(**kwargs)
+    )
+
+    with raises(ReadError):
+        replay.compare()
+
+    left     = sorted(path.name for path in replay.directory.iterdir())
+    compared = replay.compare()
+
+    assert (left, compared.same, compared.differ, landed) == (
+        ["checks.json", "repo"],
+        2,
+        [],
+        [replay.directory] * 2
+    )
+
+
+@mark.parametrize(
+    ("listed", "found", "holder"),
+    [
+        param(None, True, None, id="free"),
+        param("p4821\ncnode\nf23\n", True, "node (PID 4821)", id="taken"),
+        param(
+            "p4821\ncnode\nf23\np4822\ncnode\nf24\n",
+            True,
+            "node (PID 4821) and node (PID 4822)",
+            id = "shared"
+        ),
+        param("", True, "a process `lsof` cannot name", id="unlisted"),
+        param("", False, "a process that installing `lsof` would name", id="no lsof")
+    ]
+)
+def test_a_port_taken_names_each_process_listening_on_it(
+    found       : bool,
+    fp          : FakeProcess,
+    holder      : str | None,
+    listed      : str | None,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a port a server can bind on 127.0.0.1 names no holder,
+    whereas a taken one names each process `lsof` lists listening on it by
+    its command and PID, a process `lsof` cannot name where it lists none,
+    or a process installing `lsof` would name where it is not installed.
+    """
+    def binding(*_: object) -> nullcontext[None]:
+
+        if listed is not None:
+            raise OSError(EADDRINUSE, strerror(EADDRINUSE))
+
+        return nullcontext()
+
+    monkeypatch.setattr(replays, "create_server", binding)
+    monkeypatch.setattr(
+        replays,
+        "which",
+        lambda name: f"/usr/sbin/{name}" if found else None
+    )
+
+    if found:
+        fp.register(
+            ["lsof", "-nP", "-iTCP:4173", "-sTCP:LISTEN", "-Fc"],
+            returncode = int(not listed),
+            stdout     = listed or ""
+        )
+
+    assert Replay.holding(4173) == holder
+
+
+@mark.enable_socket
+def test_a_port_a_socket_listens_on_reads_as_taken_until_it_closes(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a port a socket listens on at 127.0.0.1 reads as taken by
+    the process `lsof` lists for it, and as free once that socket closes.
+    """
+    monkeypatch.setattr(replays, "which", lambda name: name)
+
+    with create_server((Replay.host, 0)) as listening:
+        port = listening.getsockname()[1]
+        fp.register(
+            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fc"],
+            stdout = f"p{getpid()}\ncpython\nf3\n"
+        )
+        held = Replay.holding(port)
+
+    assert (held, Replay.holding(port)) == (f"python (PID {getpid()})", None)
 
 
 @mark.parametrize(
@@ -752,8 +829,10 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     """
     Asserts that a replay serves the rebuild through the clone's own `vite
     preview` beside the release's site where one was unpacked, each on its
-    own port, prints where each stands or why the rebuild stands alone, and
-    stops each where the reader interrupts it.
+    own port, prints where each stands or why the rebuild stands alone,
+    and stops each where the reader interrupts it, a rebuild served alone
+    reading no port but its own, so another process holding the release's
+    port leaves it served.
     """
     started = []
 
@@ -780,8 +859,111 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
         getattr(replay, site).mkdir(parents=True)
 
     monkeypatch.setattr("tidemark.tooling.repo.replays.Popen", Served)
+    monkeypatch.setattr(
+        Replay,
+        "holding",
+        staticmethod(
+            {port: "node (PID 4821)" for port in Replay.ports if port not in ports}.get
+        )
+    )
     addresses = replay.serve()
 
     assert addresses == [f"http://127.0.0.1:{port}/" for port in ports]
     assert [argv[argv.index("--port") + 1] for argv in started] == list(map(str, ports))
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
+
+
+def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
+    tmp_path: Path
+):
+    """
+    Asserts that a comparison counts the files both sites hold alike, names
+    each file that differs beside each visual the rebuild's `visuals.json`
+    says it feeds, names each file one site holds alone, and leaves out the
+    hidden files the Pages artifact leaves out.
+    """
+    weighed = {
+        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "front"    : {"data": [], "files": ["index.html"]},
+        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
+    }
+    released = site(
+        files = {
+            ".nojekyll"             : b"",
+            "coverage.json"         : b"{}",
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"old"
+        },
+        root = tmp_path / "released"
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"new",
+            "visuals.json"          : dumps(weighed).encode()
+        }
+    )
+
+    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
+        "same"   : 1,
+        "differ" : [
+            {"file": "coverage.json",          "held": "released", "visuals": []},
+            {
+                "file"    : "methods/schedule.html",
+                "held"    : "both",
+                "visuals" : ["calendar", "ring"]
+            },
+            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
+        ]
+    }
+
+
+@mark.parametrize(
+    ("held", "printed"),
+    [
+        param(
+            {4173: "node (PID 4821)"},
+            ["4173 is taken by node (PID 4821)"],
+            id = "one"
+        ),
+        param(
+            {4173: "node (PID 4821)", 4174: "python3 (PID 4822)"},
+            [
+                "4173 is taken by node (PID 4821)",
+                "4174 is taken by python3 (PID 4822)"
+            ],
+            id = "both"
+        )
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_serves_neither_site_where_a_port_is_taken(
+    capsys      : CaptureFixture[str],
+    held        : dict[int, str],
+    monkeypatch : MonkeyPatch,
+    printed     : list[str]
+):
+    """
+    Asserts that a replay starts no server where another process holds
+    either port it serves on, printing a line naming each such port and the
+    process holding it, rather than an address another server answers.
+    """
+    started = []
+    replay  = Replay(tag="1.1.0")
+    replay.released.mkdir(parents=True)
+    replay.rebuilt.mkdir(parents=True)
+    monkeypatch.setattr(
+        replays,
+        "Popen",
+        lambda argv, **kwargs: started.append(argv)
+    )
+    monkeypatch.setattr(Replay, "holding", staticmethod(held.get))
+
+    assert (replay.serve(), started, capsys.readouterr().out) == (
+        [],
+        [],
+        "".join(
+            f"Port {line}, so stop it and run the replay again\n" for line in printed
+        )
+    )

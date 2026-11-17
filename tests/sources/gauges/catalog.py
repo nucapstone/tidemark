@@ -25,6 +25,7 @@ from pathlib             import Path
 from polars              import DataFrame, List, String, col, concat, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, approx, fixture, mark, param
+from syrupy.assertion    import SnapshotAssertion
 from threading           import Barrier
 
 from tidemark.analysis.geodesy.datums  import Datum
@@ -649,6 +650,39 @@ def test_the_positions_name_each_datum_as_the_services_list_it(
     assert gauge["datum"] == datum
 
 
+def test_labeled_names_each_gauge_by_its_place_and_a_shared_place_by_its_sensor(
+    catalog: Catalog
+):
+    """
+    Asserts that `labeled` names each gauge it is handed by the place the
+    catalog names it by without its state, beside its sensor only where
+    another gauge it is handed shares the place, and leaves out every gauge
+    it is not handed.
+    """
+    radar, ultrasonic = "Hohonu_tide_Machias_radar", "Hohonu_tide_Machias_ultrasonic"
+    both              = dict(
+        (
+            catalog.labeled([radar, ultrasonic, "8419317"])
+                   .select(KEY, "label")
+                   .rows()
+        )
+    )
+    alone = dict(
+        (
+            catalog.labeled([radar])
+                   .select(KEY, "label")
+                   .rows()
+        )
+    )
+
+    assert both == {
+        "8419317"  : "Wells",
+        radar      : "Machias, radar",
+        ultrasonic : "Machias, ultrasonic"
+    }
+    assert alone == {radar: "Machias"}
+
+
 def test_the_offsets_table_sets_out_each_offset_beside_vdatums(catalog: Catalog):
     """
     Asserts that the table the page on the catalog carries opens on its
@@ -743,6 +777,33 @@ def test_the_series_of_a_usgs_gauge_reads_from_the_location_its_row_names(
     ]
 
 
+@mark.network
+def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
+    """
+    Asserts that the committed table still matches what the NERACOOS ERDDAP,
+    the CO-OPS metadata API, and the USGS Water Data API report today, which
+    is what `tidemark catalog --check` runs by hand before a release.
+    """
+    assert catalog.drift(Catalog.assembled()) == []
+
+
+@mark.parametrize("station", ["brown_tide_ME_RLB", "brown_tide_ME_RPL"])
+def test_the_shipped_table_holds_the_rockland_gauges_as_brown_university_targets(
+    catalog : Catalog,
+    station : str
+):
+    """
+    Asserts that both gauges Brown University runs at Rockland reach the
+    table under that operator, on NAVD 88, as targets whose sensor elevation
+    the comparison estimates rather than as anchors.
+    """
+    assert catalog.stations.filter(col(KEY) == station).select(
+        "operator",
+        "datum",
+        "anchor"
+    ).rows() == [("Brown University", Datum.NAVD, False)]
+
+
 def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
     catalog: Catalog
 ):
@@ -771,33 +832,6 @@ def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
     assert [series.station for series in catalog.series()] == list(
         catalog.stations[KEY]
     )
-
-
-@mark.network
-def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
-    """
-    Asserts that the committed table still matches what the NERACOOS ERDDAP,
-    the CO-OPS metadata API, and the USGS Water Data API report today, which
-    is what `tidemark catalog --check` runs by hand before a release.
-    """
-    assert catalog.drift(Catalog.assembled()) == []
-
-
-@mark.parametrize("station", ["brown_tide_ME_RLB", "brown_tide_ME_RPL"])
-def test_the_shipped_table_holds_the_rockland_gauges_as_brown_university_targets(
-    catalog : Catalog,
-    station : str
-):
-    """
-    Asserts that both gauges Brown University runs at Rockland reach the
-    table under that operator, on NAVD 88, as targets whose sensor elevation
-    the comparison estimates rather than as anchors.
-    """
-    assert catalog.stations.filter(col(KEY) == station).select(
-        "operator",
-        "datum",
-        "anchor"
-    ).rows() == [("Brown University", Datum.NAVD, False)]
 
 
 def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines(
@@ -857,25 +891,6 @@ def test_unlisted_names_each_gauge_the_table_does_not_carry(catalog: Catalog):
     assert catalog.unlisted("Hohonu_tide_Bath_ME", "Nowhere", "Elsewhere") == [
         "Nowhere", "Elsewhere"
     ]
-
-
-def test_unsurveyed_filters_the_gauges_that_carry_an_elevation(catalog: Catalog):
-    """
-    Asserts that the unsurveyed subset drops a gauge once its surveyed
-    elevation is filled in, rather than passing today only because every
-    gauge is unsurveyed.
-    """
-    surveyed = catalog.stations.with_columns(
-        (
-            when(col(KEY) == catalog.stations[KEY][0])
-            .then(3.21)
-            .otherwise(col("sensor_navd88_m"))
-            .alias("sensor_navd88_m")
-        )
-    )
-
-    assert len(catalog.unsurveyed) == len(catalog.stations)
-    assert len(Catalog(stations=surveyed).unsurveyed) == len(surveyed) - 1
 
 
 @mark.parametrize(
@@ -1099,61 +1114,49 @@ def test_assembled_notices_a_station_no_route_reaches(
     ]
 
 
-def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
+def test_unsurveyed_filters_the_gauges_that_carry_an_elevation(catalog: Catalog):
     """
-    Asserts that a write reproduces the committed table, so a rebuild that
-    reads the same answer from every service leaves `stations.parquet`
-    holding what it already held.
-
-    The comparison reads both files back rather than comparing their bytes,
-    because Parquet records the library that wrote each file in its footer,
-    so the bytes move whenever pyarrow does while the table stands.
-
-    The `shipped` fixture points the catalog at a copy, so the write lands
-    on the copy and the comparison reads what the package carries.
+    Asserts that the unsurveyed subset drops a gauge once its surveyed
+    elevation is filled in, rather than passing today only because every
+    gauge is unsurveyed.
     """
-    Catalog.shipped().write()
-
-    assert_frame_equal(
-        read_parquet(shipped),
-        read_parquet(files("tidemark.sources.gauges") / "tables" / "stations.parquet")
+    surveyed = catalog.stations.with_columns(
+        (
+            when(col(KEY) == catalog.stations[KEY][0])
+            .then(3.21)
+            .otherwise(col("sensor_navd88_m"))
+            .alias("sensor_navd88_m")
+        )
     )
 
+    assert len(catalog.unsurveyed) == len(catalog.stations)
+    assert len(Catalog(stations=surveyed).unsurveyed) == len(surveyed) - 1
 
-@mark.parametrize(
-    "station, offset",
-    [
-        param(
-            "NWLON_8413320",
-            (-1.821, Route.MARK, "PE0281", -1.812, 0.117),
-            id = "bar harbor"
-        ),
-        param(
-            "USGS_tide_Saco_ME",
-            (0.0, Route.AGENCY, None, None, None),
-            id = "camp ellis"
-        )
-    ]
-)
+
+@mark.data
+@mark.parametrize("station", ["NWLON_8413320", "USGS_tide_Saco_ME"])
 def test_the_shipped_table_carries_each_anchors_measured_navd_88_offset(
-    catalog : Catalog,
-    offset  : tuple[object, ...],
-    station : str
+    catalog  : Catalog,
+    snapshot : SnapshotAssertion,
+    station  : str
 ):
     """
-    Asserts that the shipped table places Bar Harbor's mean lower low water
-    1.821 m below NAVD 88 from `K 22`, PID `PE0281`, at 16.305 m on NAVD
-    88 and 18.126 m above that datum, beside VDatum's 1.812 m give or take
-    0.117 m, and carries Camp Ellis's gage datum at the 0.0 ft USGS records
-    for it.
+    Pins the NAVD 88 offset the shipped table carries for Bar Harbor,
+    whose mean lower low water sits 1.821 m below NAVD 88 from `K 22`, PID
+    `PE0281`, beside VDatum's 1.812 m give or take 0.117 m, and for Camp
+    Ellis, whose gage datum USGS records at 0.0 ft.
     """
-    assert catalog.stations.filter(col(KEY) == station).select(
+    offset = catalog.stations.filter(col(KEY) == station).select(
         "navd88_offset_m",
         "navd88_offset_route",
         "navd88_offset_mark",
         "vdatum_offset_m",
         "vdatum_uncertainty_m"
-    ).rows() == [offset]
+    )
+
+    assert "\n".join(
+        f"{name}: {value}" for name, value in offset.row(0, named=True).items()
+    ) == snapshot
 
 
 @mark.usefixtures("clone")
@@ -1183,6 +1186,27 @@ def test_load_series_reads_bar_harbor_on_navd_88_through_its_offset(
     assert loaded.select("stnd_meters", "mllw_meters", "navd88_meters").rows() == [
         (5.0, approx(above), approx(above + offset))
     ]
+
+
+def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
+    """
+    Asserts that a write reproduces the committed table, so a rebuild that
+    reads the same answer from every service leaves `stations.parquet`
+    holding what it already held.
+
+    The comparison reads both files back rather than comparing their bytes,
+    because Parquet records the library that wrote each file in its footer,
+    so the bytes move whenever pyarrow does while the table stands.
+
+    The `shipped` fixture points the catalog at a copy, so the write lands
+    on the copy and the comparison reads what the package carries.
+    """
+    Catalog.shipped().write()
+
+    assert_frame_equal(
+        read_parquet(shipped),
+        read_parquet(files("tidemark.sources.gauges") / "tables" / "stations.parquet")
+    )
 
 
 def test_written_puts_the_columns_in_the_order_the_schema_declares(

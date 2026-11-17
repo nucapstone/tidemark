@@ -9,6 +9,6 @@ branch_point() {
 }
 
 staged_from_disk() {
-  cp "$(git rev-parse --git-path index)" "$1" || return
+  cp -p "$(git rev-parse --git-path index)" "$1" || return
   GIT_INDEX_FILE=$1 git add --all || return
 }

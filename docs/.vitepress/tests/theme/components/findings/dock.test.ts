@@ -3,16 +3,17 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { defineComponent }      from 'vue'
 
-import { KEY, useFamily } from '../../../../theme/components/findings/page.ts'
+import { KEY, PILL, useFamily } from '../../../../theme/components/findings/page.ts'
 import { browser, test }  from '../../../common/harness/mounting.ts'
 
 /**
  * Reads where the filter's key and the card a mark opens stand, with a key
  * 300 by 72 px in a window `width` wide, beside the outline's margin `aside`
- * where the page lays one, the window's width set on the root as well, since
- * happy-dom lays out no box to measure it from.
+ * where the page lays one, and a figure pill `pill` px tall over the key
+ * where the page holds one, the window's width set on the root as well,
+ * since happy-dom lays out no box to measure it from.
  */
-async function docked(width: number, aside: DOMRectInit | null): Promise<Record<string, unknown>> {
+async function docked(width: number, aside: DOMRectInit | null, pill = 0): Promise<Record<'card' | 'key', object>> {
   browser().setViewport({ height: 900, width })
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
   const key = document.createElement('div')
@@ -22,39 +23,51 @@ async function docked(width: number, aside: DOMRectInit | null): Promise<Record<
     vi.spyOn(document.querySelector('.aside')!, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect(aside))
   }
   KEY.value = key
+  PILL.value = undefined
+  if (pill > 0) {
+    PILL.value = document.createElement('div')
+    vi.spyOn(PILL.value, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: pill, width: 180 }))
+  }
   const widget = mount(defineComponent({ setup: () => ({ family: useFamily() }), template: '<div />' }))
   await flushPromises()
   const { dock } = widget.vm.family
-  return { ...dock.card.value, ...dock.key.value }
+  return { card: dock.card.value, key: dock.key.value }
 }
 
 describe('where the filter’s key and the card a mark opens stand', () => {
   test('docks the two in the window’s lower right corner where the page lays no outline', async () => {
     expect(await docked(1024, null)).toMatchObject({
-      '--tm-key-height' : '72px',
-      '--tm-swell-x'    : '0px',
-      left              : '692px',
-      paddingBottom     : '88px',
-      right             : '24px',
-      width             : '316px',
-      zIndex            : 'calc(var(--vp-z-index-local-nav) + 1)'
+      card: {
+        '--tm-key-height' : '72px',
+        '--tm-swell-x'    : '12px',
+        left              : '668px',
+        paddingBottom     : '88px',
+        width             : '340px',
+        zIndex            : 'calc(var(--vp-z-index-local-nav) + 1)'
+      },
+      key: { bottom: 'var(--tm-space-24)', right: '36px', zIndex: 'calc(var(--vp-z-index-local-nav) + 2)' }
     })
   })
 
   test('centers the two on the outline’s margin, the card as wide as the margin', async () => {
     expect(await docked(1920, { height: 600, width: 360, x: 1500, y: 0 })).toMatchObject({
-      '--tm-swell-x' : '22px',
-      left           : '1500px',
-      right          : '90px',
-      width          : '360px'
+      card : { '--tm-swell-x': '22px', left: '1500px', width: '360px' },
+      key  : { right: '90px' }
     })
   })
 
   test('keeps the two inside the window’s corner where the margin centers them past it', async () => {
     expect(await docked(1920, { height: 600, width: 256, x: 1640, y: 0 })).toMatchObject({
-      left  : '1588px',
-      right : '24px',
-      width : '316px'
+      card : { left: '1564px', width: '340px' },
+      key  : { right: '36px' }
     })
+  })
+
+  test('holds the card as wide as its widest row where the key and the margin are narrower', async () => {
+    expect(await docked(390, null)).toMatchObject({ card: { left: '34px', width: '340px' } })
+  })
+
+  test('lifts the card’s foot clear of the figure pill over the key, by the pill’s height and its rise', async () => {
+    expect(await docked(1024, null, 27)).toMatchObject({ card: { paddingBottom: '123px' } })
   })
 })

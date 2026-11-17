@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
+import { beforeEach, describe, expect, vi } from 'vitest'
 import { markRaw, nextTick } from 'vue'
 
 import { Cycle }    from '../../../../../lib/shared/front/cycle/cycle.ts'
@@ -17,11 +17,6 @@ const at = (days: number): Cycle => new Cycle(NETWORK, FLIGHT.day + days, 2)
 const ONCE = Array.from({ length: PARTS }, () => 1)
 
 beforeEach(animating)
-
-afterEach(() => {
-  vi.useRealTimers()
-  vi.restoreAllMocks()
-})
 
 describe('the flares on the card', () => {
   test('stands one rig of four parts for each pass, each animation paused', async () => {

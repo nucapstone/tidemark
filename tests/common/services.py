@@ -371,6 +371,34 @@ def usgs_feature(
     }
 
 
+def coops_harmonics(
+    *constituents : tuple[str, float, float],
+    comment       : str = "Vector Average of 5 years (2015-2019)."
+) -> Answered:
+    """
+    Builds the response the CO-OPS harmonic constituents listing gives for
+    a station, one entry per name beside its amplitude in meters and its
+    Greenwich phase lag, each carrying `comment`.
+
+    Returns:
+        The response carrying that listing.
+    """
+    return Answered(
+        body = {
+            "HarmonicConstituents" : [
+                {
+                    "amplitude" : amplitude,
+                    "comments"  : comment,
+                    "name"      : name,
+                    "phase_GMT" : phase
+                }
+                for name, amplitude, phase in constituents
+            ],
+            "units"                : "meters"
+        }
+    )
+
+
 def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
     """
     Builds the SOAP envelope the CO-OPS data inventory answers with.
@@ -677,10 +705,14 @@ def erddap_series(
 
     Returns:
         That response, carrying the readings `erddap_readings` builds from
-        the same arguments as the bytes of a Parquet file.
+        the same arguments as the bytes of a Parquet file compressed with
+        Snappy, as the server compresses it.
     """
     written = BytesIO()
-    erddap_readings(levels, minutes, **columns).write_parquet(written)
+    erddap_readings(levels, minutes, **columns).write_parquet(
+        written,
+        compression = "snappy"
+    )
 
     return Answered(content=written.getvalue())
 

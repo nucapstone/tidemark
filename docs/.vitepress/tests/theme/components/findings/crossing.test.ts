@@ -3,13 +3,13 @@ import { PAUSES }                                  from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 
-import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
-import * as found        from '../../../../lib/shared/findings/traces.ts'
-import { declared }      from '../../../../lib/shared/identity/declared.ts'
-import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
-import { PASS, STATION } from '../../../../theme/components/findings/page.ts'
-import { cardRead, closingLine, hueRead, signed, test } from '../../../common/findings/page.ts'
-import { after }         from '../../../common/harness/mounting.ts'
+import { figure }                                                  from '../../../../lib/shared/common/lengths.ts'
+import * as gauges                                                 from '../../../../lib/shared/findings/gauges.ts'
+import * as found                                                  from '../../../../lib/shared/findings/traces.ts'
+import { PassAcross }                                              from '../../../../theme/components/findings/crossing.tsx'
+import { PASS, STATION }                                           from '../../../../theme/shared/picks.ts'
+import { cardRead, closingLine, filledHue, hueRead, signed, test } from '../../../common/findings/page.ts'
+import { after }                                                   from '../../../common/harness/mounting.ts'
 
 /**
  * Mounts the figure on the gauge `station` and the pass `key`, as the page's
@@ -44,6 +44,14 @@ const barOf = (widget: VueWrapper, station: string): DOMWrapper<Element> => widg
 const LONE = found.CROSSINGS
   .find(each => each.traces.length < 3 && each.traces.some(trace => trace.station === found.OPENS_AT))!
 
+/**
+ * The words of `text` as axe's check of a label against its name splits
+ * them, every run of characters that are neither letters nor digits a
+ * break, set between spaces so one word never matches inside another.
+ */
+const wordsOf = (text: string): string =>
+  ` ${text.toLowerCase().normalize('NFKD').replaceAll(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+
 describe('one pass across the gauges, its readout and its bars', () => {
   test('reads out the median of how far the gauges the screen keeps sit from their usual, '
      + 'and how many of them sit on its side', () => {
@@ -51,7 +59,7 @@ describe('one pass across the gauges, its readout and its bars', () => {
     const away   = found.median(kept.map(gauges.departureOf))
     const side   = kept.filter(trace => Math.sign(gauges.departureOf(trace)) === Math.sign(away))
     const widget = mounted(found.OPENS_AT, found.OPENS.key)
-    const shown  = widget.find('[data-visual=crossing] > div:first-child').text()
+    const shown  = widget.find('[data-visual=crossing] [data-readout]').text()
     expect(shown).toMatch(/gauges (?:above|below) their usual$/u)
     expect(shown.startsWith(`${signed(away)}${side.length} of ${kept.length} gauges`)).toBe(true)
   })
@@ -61,7 +69,7 @@ describe('one pass across the gauges, its readout and its bars', () => {
     const widget   = mounted(crossing.traces[0]!.station, crossing.key)
     expect(widget.findAll('[data-part=bar] [data-mark=screened]'))
       .toHaveLength(crossing.traces.filter(trace => trace.screened).length)
-    expect(widget.find('[data-visual=crossing] > div:first-child').text())
+    expect(widget.find('[data-visual=crossing] [data-readout]').text())
       .toContain(`of ${crossing.traces.filter(trace => !trace.screened).length} gauges`)
     expect(widget.findAll('details tbody tr').filter(row => row.findAll('td').at(-1)!.text() === 'Set aside'))
       .toHaveLength(crossing.traces.filter(trace => trace.screened).length)
@@ -89,11 +97,19 @@ describe('one pass across the gauges, its readout and its bars', () => {
   })
 })
 
+describe('one pass across the gauges, as a screen reader check reads its bars', () => {
+  test('keeps the words each bar draws, its text joined with nothing between, within its name', () => {
+    const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
+    expect(found.OPENS.traces.some(trace => figure(gauges.departureOf(trace)) === '0.0')).toBe(true)
+    for (const bar of bars) expect(wordsOf(bar.attributes('aria-label')!)).toContain(wordsOf(bar.element.textContent!))
+  })
+})
+
 describe('one pass across the gauges, leaning below and past its reach', () => {
   test('says how many gauges sit below their usual where the crossing leans below', () => {
     const crossing = gauges.CROSSED.find(each => gauges.leanOf(each) < 0)!
     const widget   = mounted(crossing.traces[0]!.station, crossing.key)
-    expect(widget.find('[data-visual=crossing] > div:first-child').text()).toMatch(/gauges below their usual$/u)
+    expect(widget.find('[data-visual=crossing] [data-readout]').text()).toMatch(/gauges below their usual$/u)
   })
 
   test('holds a bar past its reach at the plot’s edge, its value marked toward the side it runs', () => {
@@ -170,7 +186,7 @@ describe('one pass across the gauges, its card', () => {
     const bar      = barOf(widget, trace.station)
     await bar.trigger('pointerenter')
     const fill     = bar.find('rect[height="12"]').classes().find(name => name.startsWith('fill-'))!
-    expect(hueRead()).toBe(declared(fill.replace('fill-', '')))
+    expect(hueRead()).toBe(filledHue(fill))
     expect(hueRead('--tm-hue-text')).not.toBe('')
   })
 

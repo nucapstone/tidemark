@@ -24,7 +24,7 @@ jobs:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
-    runs-on         : &runner ubuntu-26.04
+    runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     strategy:
@@ -66,16 +66,38 @@ jobs:
         env  : { MISE_GITHUB_TOKEN: "${{ github.token }}", ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
         run  : ${{ matrix.command }}
 
+      - name : mise run data:pack -- --check
+        if   : ${{ !cancelled() && matrix.name == '🤿 Suite' }}
+        run  : mise run data:pack -- --check
+
       - name : Attach the coverage report
         id   : attach
         if   : ${{ !cancelled() && matrix.report }}
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with : { name: "${{ matrix.report }}", path: .cache/coverage/py, retention-days: 14 }
 
+  clone:
+    name            : 🪼 Clone
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name  : Install mise through its installer for bash
+        run   : curl -fsSL https://mise.run/bash | sh
+        shell : bash
+
+      - name              : Install the clone and run tidemark in a shell reading the activation
+        env               : { MISE_GITHUB_TOKEN: "${{ github.token }}" }
+        shell             : bash -i {0}
+        working-directory : ..
+        run               : mise trust tidemark && mise -C tidemark install && cd tidemark && tidemark
+
   gate:
     name            : ⚓ All Clear
     if              : always()
-    needs           : check
+    needs           : [check, clone]
     runs-on         : *runner
     timeout-minutes : *timeout
 

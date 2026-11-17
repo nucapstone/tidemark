@@ -8,15 +8,20 @@ run.
 
 from collections.abc import Sequence
 from enum            import StrEnum, auto
+from errno           import EADDRINUSE
 from filecmp         import cmpfiles
 from json            import dumps, loads
 from os              import environ
 from pathlib         import Path
 from polars          import read_parquet
 from pydantic        import BaseModel
+from re              import MULTILINE, findall
 from shlex           import join
+from shutil          import which
+from socket          import create_server
 from subprocess      import Popen, run
 from tarfile         import open as opened
+from tempfile        import TemporaryDirectory
 from typing          import ClassVar, Literal, Self
 
 from tidemark.sources.storage.exceptions import Unseeded
@@ -76,7 +81,6 @@ class Checked(StrEnum):
     """
 
     COMPARE   = auto()
-    EXCERPT   = auto()
     MEASURE   = auto()
     RENDER    = auto()
     SCHEDULE  = auto()
@@ -202,7 +206,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
         Checked.COMPARE   : ("mise", "run", "data:compare", "--", "--check"),
-        Checked.EXCERPT   : ("mise", "run", "data:excerpt", "--", "--check"),
         Checked.MEASURE   : ("mise", "run", "data:measure", "--", "--check"),
         Checked.RENDER    : ("mise", "run", "docs:render", "--", "--check"),
         Checked.SCHEDULE  : ("mise", "run", "data:schedule", "--", "--check"),
@@ -214,28 +217,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     Each check a replay runs inside the clone, under its name.
     """
 
+    host: ClassVar[str] = "127.0.0.1"
+    """
+    The address `vite preview` serves each site on, which a port is probed
+    at before either server starts.
+    """
+
     ports: ClassVar[tuple[int, int]] = (4173, 4174)
     """
     The ports `vite preview` serves the release's site and the rebuild on,
     in that order.
-    """
-
-    tabled: ClassVar[dict[str, str]] = {
-        "1.0.0": (
-            "from tidemark.gauges.catalog import Catalog\n"
-            "from tidemark.identity.logs import pool\n"
-            "from tidemark.pipeline.config import PipelineConfig, Variant\n"
-            "from tidemark.swot.schemas import Subset\n"
-            "with pool() as cores:\n"
-            "    Subset.over(\n"
-            "        Catalog.shipped(), PipelineConfig(), Variant.UNSMOOTHED\n"
-            "    ).write(cores)\n"
-        )
-    }
-    """
-    What the code of a tag runs, importing each module from where that tag
-    keeps it, to write a samples table only its fetch writes, under the tag,
-    which `seed` runs once the tars move in.
     """
 
     tag: str | None
@@ -333,7 +324,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Unpacks the `site.tar` of the release `compared_with` names beside
         the clone, taking it from the download cache or downloading it
-        there, drops the `replay.json` an earlier comparison wrote beside
+        there, into a temporary directory that takes the name of `released`
+        once every file is out and is dropped where the unpack stops
+        partway, drops the `replay.json` an earlier comparison wrote beside
         a rebuild the build step skipped, compares the rebuild with the
         release's site file by file, and writes `replay.json` beside the
         rebuild, holding the tag, the commit the clone holds, the release,
@@ -350,10 +343,17 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         if release is not None:
             if not self.released.is_dir():
                 (site,) = release.downloaded([Release.site])
-                self.released.mkdir(parents=True)
 
-                with opened(site) as tar:
-                    tar.extractall(self.released, filter="data")
+                with TemporaryDirectory(
+                    dir    = self.directory,
+                    prefix = ".released-"
+                ) as landing:
+                    unpacked = Path(landing, "site")
+
+                    with opened(site) as tar:
+                        tar.extractall(unpacked, filter="data")
+
+                    unpacked.replace(self.released)
 
             compared = Compared.read(rebuilt=self.rebuilt, released=self.released)
 
@@ -380,14 +380,52 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return cls(tag=environ.get("REPLAYED_TAG") or None)
 
+    @staticmethod
+    def holding(port: int) -> str | None:
+        """
+        Names each process listening on `port`, as `lsof` lists it, where a
+        server binding `host` at `port` as `vite preview` binds would find
+        it taken.
+
+        Returns:
+            Each process by its command and PID, a phrase naming `lsof` where
+            it names none or is not installed, or `None` where the port is
+            free.
+
+        Raises:
+            OSError: Where the bind fails for any reason but the port being
+                     in use.
+        """
+        try:
+            with create_server((Replay.host, port)):
+                return None
+        except OSError as refused:
+            if refused.errno != EADDRINUSE:
+                raise
+
+            if not which("lsof"):
+                return "a process that installing `lsof` would name"
+
+            listed = run(
+                ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fc"],
+                capture_output = True,
+                encoding       = "utf-8"
+            ).stdout
+
+        return " and ".join(
+            f"{command} (PID {pid})"
+            for pid, command in findall(r"^p(\d+)\nc(.*)$", listed, MULTILINE)
+        ) or "a process `lsof` cannot name"
+
     def prepare(self) -> Clone:
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, linking each entry of the checkout's `data/`
-        into the clone's, so the working tree replays over the local store,
-        then shares each of `caches` with the checkout and installs the
-        clone's own toolchain and locked packages from them, offline, under
-        the clone's environment.
+        into the clone's, so the working tree replays over the local
+        store, then shares each of `caches` with the checkout and installs
+        the clone's own toolchain and locked packages under the clone's
+        environment, each tool taking what its cache holds and downloading
+        what the clone's lockfiles pin beyond it.
 
         Returns:
             The clone.
@@ -404,14 +442,13 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
         clone.shared(*self.caches)
-        offline = clone.environment | {"MISE_OFFLINE": "1", "UV_OFFLINE": "1"}
 
         for step in (
             ["mise", "install", "--quiet"],
             ["mise", "x", "--", "uv", "sync", "--quiet"],
             ["mise", "run", "site:install"]
         ):
-            run(step, check=True, cwd=clone.path, env=offline)
+            run(step, check=True, cwd=clone.path, env=clone.environment)
 
         return clone
 
@@ -424,13 +461,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         store as the release packed it. It fetches nothing from any source,
         and seeds nothing for the working tree, which reads the local store.
         A tag holding no `parts.json` then keeps only the parts `trim`
-        leaves, and the code of a tag `tabled` names writes the samples
-        table its fetch alone writes.
+        leaves.
 
         Returns:
             The exit status, 1 where `gh` cannot read the release or a tar
-            after a line naming why, the status of what `tabled` runs for
-            the tag, and 0 otherwise.
+            after a line naming why, and 0 otherwise.
         """
         if self.tag is None:
             return 0
@@ -447,23 +482,19 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         self.trim()
 
-        if (written := self.tabled.get(self.tag)) is None:
-            return 0
-
-        return run(
-            ["mise", "x", "--", "uv", "run", "--no-sync", "python", "-c", written],
-            cwd = self.clone.path,
-            env = self.clone.environment
-        ).returncode
+        return 0
 
     def serve(self) -> Sequence[str]:
         """
         Serves the rebuild through the clone's own `vite preview` on
         127.0.0.1, beside the release's site where `compare` unpacked one,
-        each at its port of `ports`, until the reader stops it.
+        each at its port of `ports`, until the reader stops it, or serves
+        neither where another process holds either port, printing a line
+        naming each such port and the process holding it.
 
         Returns:
-            The address of each site served, the release's first.
+            The address of each site served, the release's first, or none
+            where a port is taken.
         """
         sites = {
             port: site
@@ -474,12 +505,23 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             )
             if site.is_dir()
         }
-        addresses = [f"http://127.0.0.1:{port}/" for port in sites]
+
+        if held := {port: holder for port in sites if (holder := self.holding(port))}:
+            for port, holder in held.items():
+                print(
+                    f"Port {port} is taken by {holder}, so stop it and run the replay "
+                    "again",
+                    flush = True
+                )
+
+            return []
+
+        addresses = [f"http://{self.host}:{port}/" for port in sites]
         served    = [
             Popen(
                 [
                     "node_modules/.bin/vite", "preview", "--host",
-                    "127.0.0.1", "--outDir",
+                    self.host, "--outDir",
                     str(site),
                     "--port",
                     str(port),

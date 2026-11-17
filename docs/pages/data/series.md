@@ -36,7 +36,7 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 ### The Ranges on Disk
 
-Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Weekly Release](index.md#the-weekly-release) sets out.
+Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends and compressed with `zstd` in place of the Snappy the ERDDAP answers with, keeping every value and column type of its answer, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Release](index.md#the-release) sets out.
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|
@@ -90,7 +90,7 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 
 ### The First Fetch
 
-Fetching every NOAA station's whole record takes about 12 minutes, including the waits after each refusal of [the CO-OPS throttle](#the-co-ops-throttle), so each weekly release carries every station's months as they stood when the release was cut, and a fetch seeds from the newest one carrying them first, whereas a rerun asks NOAA only for the months a station lacks or NOAA has changed.
+Fetching every NOAA station's whole record takes about 12 minutes, including the waits after each refusal of [the CO-OPS throttle](#the-co-ops-throttle), so each release carries every station's months as they stood when the release was cut, and a fetch seeds from the newest one carrying them first, whereas a rerun asks NOAA only for the months a station lacks or NOAA has changed.
 
 - Except under `--refresh`, the fetch reads through `gh` the newest release carrying the stations' tar, and where a station holds no month, records another request, or is still operated with its newest reading from before the release was published, it downloads the release's tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for it, and moves into place each month the station lacks, wherever the release records the request the station is fetched with.
 - [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) names how many months it seeded from which release, or why it seeded none, such as a `gh` holding no login that reads the private repository, then asks NOAA for what is left.
@@ -125,7 +125,7 @@ Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterd
 - Except under `--refresh`, a gauge holding no range or recording another request first takes each range and the `revisions.json` the newest release holds for it under the same request, as [The First Fetch](#the-first-fetch) sets out for the NOAA stations.
 - Each range's footer records the instant it was retrieved, the query, and the commit of the code that fetched it, as a NOAA month's does.
 - A reading USGS removes returns no modification, so it stays as held until a fetch under `--refresh` reads the whole record again.
-- Once a fetch of a gauge holding readings saves a reading USGS modified after the newest modification the gauge held, a `revisions.json` beside the `manifest.json` records each run of days holding one before the newest reading's day, as [The Weekly Release](index.md#the-weekly-release) sets out.
+- Once a fetch of a gauge holding readings saves a reading USGS modified after the newest modification the gauge held, a `revisions.json` beside the `manifest.json` records each run of days holding one before the newest reading's day, as [The Release](index.md#the-release) sets out.
 
 ### USGS Request Limits
 

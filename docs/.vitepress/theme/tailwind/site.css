@@ -14,6 +14,7 @@
 @source '../components/credits/posters.ts';
 @source '../../lib/shared/offset/*.ts';
 @source '../shared/*.tsx';
+@source '../shared/picks.ts';
 @source '../components/gauges/throttle/painter.ts';
 @source '../components/heights/parts.ts';
 @source '../components/pairing/parts.ts';

@@ -9,6 +9,8 @@ ships.
 
 from common.matchup import BATH, FAIL, GOOD, Measuring, Paired, flagged
 from common.series  import utc
+from common.tides   import TIDED, tidal
+from contextlib     import nullcontext
 from datetime       import timedelta
 from math           import inf, nextafter
 from polars         import DataFrame, col, lit
@@ -21,6 +23,7 @@ from tidemark.analysis.matchup.frames    import Condition
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.matchup.pairing   import Pairing
 from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.tides.frames      import READ
 from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.ratings     import Rating, Ratings, Tier
 from tidemark.sources.gauges.series      import ErddapSeries
@@ -38,10 +41,11 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
     Hohonu gauge at Bath rated in `tier`.
     """
     return {
-        "config"  : PipelineConfig(window_minutes=pairing.window_minutes),
-        "heights" : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
-        "ratings" : rated(tier),
-        "series"  : [Snapshot.of(pairing.series)]
+        "config"   : PipelineConfig(window_minutes=pairing.window_minutes),
+        "heights"  : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
+        "ratings"  : rated(tier),
+        "series"   : [Snapshot.of(pairing.series)],
+        "stations" : stationed().with_columns(latitude=lit(43.9))
     }
 
 
@@ -352,7 +356,7 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
         corrected = (False, True)
     )
 
-    with patch.object(steps.Measure, "over", return_value=[measure]):
+    with patch.object(steps.Measure, "over", return_value=nullcontext([measure])):
         spreads = steps.measurements(
             config = config,
             pairs  = paired_at([0.0], [0.0]).with_columns(
@@ -370,6 +374,34 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
 
     assert {condition for condition, _ in found} == set(Condition)
     assert [found["all", corrected]["samples"] for corrected in (False, True)] == [4, 4]
+
+
+def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: object):
+    """
+    Asserts that `pairings` fits each gauge's tide from the same one pass
+    over the gauges that pairs it, so the gauge keeps its constituents and
+    each pass the tide's reading.
+    """
+    series, _ = tidal()
+    instants  = [utc(2025, 6, 1, 1), utc(2025, 6, 15, 7, 12), utc(2025, 6, 30, 23)]
+    matched   = steps.pairings(
+        config  = PipelineConfig(gap_hours=[1], gap_trials=5),
+        heights = DataFrame(
+            {
+                "cycle_number"       : 1,
+                "height_navd88_2010" : 0.5,
+                "pass_number"        : range(len(instants)),
+                "time"               : instants,
+                KEY: TIDED
+            }
+        ),
+        ratings  = Ratings(ratings=[]),
+        series   = [Snapshot.of(series)],
+        stations = DataFrame({"anchor": [True], "latitude": [43.9], KEY: [TIDED]})
+    )
+
+    assert "M2" in matched["constituents"]["constituent"].to_list()
+    assert matched["pairs"]["tide_navd88"].null_count() == 0
 
 
 def test_traces_set_each_pair_beside_its_height_heading_and_screen():
@@ -394,6 +426,10 @@ def test_traces_set_each_pair_beside_its_height_heading_and_screen():
             "level_navd88"       : [0.4, 0.4, 0.4],
             "residual"           : [0.1, 0.2, 240.0]
         }
+        | dict.fromkeys(
+            [*READ, "tide_error"],
+            [None] * 3
+        )
     )
     heights = DataFrame(keys).with_columns(
         *(

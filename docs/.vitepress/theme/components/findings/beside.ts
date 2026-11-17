@@ -8,6 +8,7 @@ import { least } from 'd3-array'
  * the rest.
  */
 export interface Spot {
+  anchor  : boolean
   head    : string
   rest    : string
   station : string

@@ -1,123 +1,125 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi }                 from 'vitest'
-import { nextTick }                             from 'vue'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { greatest }                         from 'd3-array'
+import { describe, expect, vi }             from 'vitest'
+import { nextTick }                         from 'vue'
 
-import * as gauges               from '../../../../lib/shared/findings/gauges.ts'
-import * as found                from '../../../../lib/shared/findings/traces.ts'
-import { PageFilter }            from '../../../../theme/components/findings/filter.tsx'
-import { PASS, STATION }         from '../../../../theme/components/findings/page.ts'
-import { test }                  from '../../../common/findings/page.ts'
-import { asking, facing }       from '../../../common/harness/mounting.ts'
+import * as gauges                              from '../../../../lib/shared/findings/gauges.ts'
+import * as found                               from '../../../../lib/shared/findings/traces.ts'
+import { PageFilter }                           from '../../../../theme/components/findings/filter.tsx'
+import { PASS, STATION }                        from '../../../../theme/shared/picks.ts'
+import { mounted, test }                        from '../../../common/findings/page.ts'
+import { FRAME, after, asking, facing, observing } from '../../../common/harness/mounting.ts'
 
 /**
- * Mounts the filter on the page with its faces loaded, so focus can land in
- * it.
+ * The page's body, which holds the filter's head and the card it sets on the
+ * page.
  */
-function mounted(): VueWrapper {
-  void facing()
-  return mount(PageFilter, { attachTo: document.body })
-}
+type Page = DOMWrapper<HTMLElement>
 
 /**
  * Reads whether the filter's card stands open.
  */
-const openIn = (widget: VueWrapper): boolean => {
-  const card = widget.get('[data-filter=card]').element as HTMLElement
-  return card.style.visibility === 'visible' && !widget.get('[data-filter=key]').attributes().inert
-}
+const openIn = (widget: Page): boolean => widget.get('[data-filter=card]').attributes('data-state') === 'open'
 
 /**
  * Presses the key and waits for the card's motion to end.
  */
-async function opening(widget: VueWrapper): Promise<void> {
-  await widget.get('[data-filter=key] button').trigger('click')
+async function opening(widget: Page): Promise<void> {
+  await widget.get('[data-filter=key]').trigger('click')
   await flushPromises()
+  await after(2 * FRAME)
 }
 
 /**
  * Reads the reset's disabled state.
  */
-const resetIn = (widget: VueWrapper): string | undefined =>
+const resetIn = (widget: Page): string | undefined =>
   widget.get('[data-filter=reset]').attributes('aria-disabled')
 
 describe('the page filter opening', () => {
+  test.override({ frame: 'clocked' })
+
   test('opens from the key, takes the focus, and shuts on Escape, handing the focus back', async () => {
-    const widget = mounted()
+    const widget = await mounted()
     expect(openIn(widget)).toBe(false)
     await opening(widget)
     expect(openIn(widget)).toBe(true)
-    expect(document.activeElement).toBe(widget.get('[role=dialog]').element)
+    expect(widget.get('[role=dialog]').element.contains(document.activeElement)).toBe(true)
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
     await flushPromises()
+    await after(2 * FRAME)
     expect(openIn(widget)).toBe(false)
-    expect(document.activeElement).toBe(widget.get('[data-filter=key] button').element)
+    expect(document.activeElement).toBe(widget.get('[data-filter=key]').element)
   })
 
-  test('names the key with the gauge and the day it shows', () => {
-    const button = mounted().get('[data-filter=key] button')
+  test('names the key with the gauge and the day it shows', async () => {
+    const button = (await mounted()).get('[data-filter=key]')
     const shown  = [...button.findAll('.font-title, .tabular-nums')].map(part => part.text())
     expect(button.attributes('aria-label')).toMatch(new RegExp(`^${shown.join(', ')}, Filter: `, 'u'))
   })
 
   test('opens at once under reduced motion', async () => {
     await asking('reduce')
-    const widget = mounted()
+    const widget = await mounted()
     await opening(widget)
     expect(openIn(widget)).toBe(true)
   })
 
-  test('sizes the key’s words again once the faces load', async () => {
-    const loads = facing('loading')
-    const widget = mount(PageFilter, { attachTo: document.body })
+  test('sizes the pass’s words again once the faces load', async () => {
+    const loads  = facing('loading')
+    mount(PageFilter, { attachTo: document.body })
+    await nextTick()
+    const widget = new DOMWrapper(document.body)
+    await opening(widget)
     await loads
     expect((widget.get('[data-pass]').element as HTMLElement).dataset.whole).toMatch(/\|loading$/u)
   })
 
-  test.for(['[aria-label="Close the filters"]', '[data-filter=backdrop]'])('shuts from %s', async shut => {
-    const widget = mounted()
-    await opening(widget)
-    await widget.get(shut).trigger('click')
-    await flushPromises()
-    expect(openIn(widget)).toBe(false)
+})
+
+describe('the page filter key', () => {
+  test('keeps its words to the widest detail whatever the gauge, cutting a longer name short', async () => {
+    const pen = { font: '', measureText: (words: string) => ({ width: words.length * 9 }) }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
+    const widget  = await mounted()
+    const words   = (): string | undefined => widget.get('[data-filter=key] [style*=width]').attributes('style')
+    const opened  = words()
+    const longest = greatest(gauges.TRACED, one => one.name.length)!
+    STATION.value = longest.station
+    await nextTick()
+    expect([opened, words(), longest.name.length > found.dayOf(found.OPENS).length])
+      .toStrictEqual([`width: ${9 * found.dayOf(found.OPENS).length}px;`, opened, true])
   })
 })
 
-describe('the page filter motion', () => {
-  test('moves the focus into the card only once its motion ends', async () => {
-    const ended = Promise.withResolvers<void>()
-    const motion = { finished: ended.promise } as unknown as Animation
-    vi.spyOn(HTMLElement.prototype, 'getAnimations').mockReturnValue([motion])
-    const widget = mounted()
+describe('the page filter shutting', () => {
+  test.override({ frame: 'clocked' })
+
+  test.for(['[aria-label="Close the filters"]', '[data-filter=backdrop]'])('shuts from %s', async shut => {
+    const widget = await mounted()
     await opening(widget)
-    const dialog = widget.get('[role=dialog]').element
-    expect(document.activeElement).not.toBe(dialog)
-    ended.resolve()
-    await flushPromises()
-    expect(document.activeElement).toBe(dialog)
+    await widget.get(shut).trigger('click')
+    await after(2 * FRAME)
+    expect(openIn(widget)).toBe(false)
   })
 
-  test('keeps the focus on the key where a close lands mid-open and settles first', async () => {
-    const [opened, closed] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
-    vi.spyOn(HTMLElement.prototype, 'getAnimations')
-      .mockReturnValueOnce([{ finished: opened.promise } as unknown as Animation])
-      .mockReturnValueOnce([{ finished: closed.promise } as unknown as Animation])
-    const widget = mounted()
+  test('stops drawing the card once it shuts where no motion runs', async () => {
+    await asking('reduce')
+    const widget = await mounted()
     await opening(widget)
     await widget.get('[aria-label="Close the filters"]').trigger('click')
     await flushPromises()
-    closed.resolve()
-    await flushPromises()
-    opened.resolve()
-    await flushPromises()
-    expect(openIn(widget)).toBe(false)
-    expect(document.activeElement).toBe(widget.get('[data-filter=key] button').element)
+    expect([widget.get<HTMLElement>('[data-filter=card]').element.style.visibility, widget.find('[data-map]').exists()])
+      .toStrictEqual(['hidden', false])
   })
 })
 
 describe('the page filter picking', () => {
+  test.override({ frame: 'clocked' })
+
   test('picks the gauge to the east with the arrow key', async () => {
-    const widget = mounted()
+    const widget = await mounted()
     await opening(widget)
     const place = gauges.TRACED.findIndex(one => one.station === found.OPENS_AT)
     const east  = gauges.TRACED[Math.min(gauges.TRACED.length - 1, place + 1)]!
@@ -132,8 +134,10 @@ describe('the page filter picking', () => {
 })
 
 describe('the page filter calendar', () => {
+  test.override({ frame: 'clocked' })
+
   test('picks the gauge’s first pass where a press lands at the span strip’s west end', async () => {
-    const widget = mounted()
+    const widget = await mounted()
     await opening(widget)
     await widget.get('[data-month] svg[role=group]').trigger('pointerdown', { clientX: 0 })
     const first = gauges.tracedOf(STATION.value).passes
@@ -142,7 +146,7 @@ describe('the page filter calendar', () => {
   })
 
   test('picks the pass a day holds', async () => {
-    const widget = mounted()
+    const widget = await mounted()
     await opening(widget)
     const day   = widget.findAll('button[data-day][aria-pressed=false]')[0]!
     const trace = gauges.tracedOf(STATION.value).passes
@@ -154,7 +158,7 @@ describe('the page filter calendar', () => {
   })
 
   test('turns the month to the pass the page picks', async () => {
-    const widget = mounted()
+    const widget = await mounted()
     await opening(widget)
     const trace  = gauges.tracedOf(STATION.value).passes
       .find(one => one.time.slice(0, 7) !== found.OPENS.time.slice(0, 7))!
@@ -166,8 +170,11 @@ describe('the page filter calendar', () => {
 })
 
 describe('the page filter reset', () => {
+  test.override({ frame: 'clocked' })
+
   test('keeps its reset disabled at the pair the page opens on, and resets to it', async () => {
-    const widget = mounted()
+    const widget = await mounted()
+    await opening(widget)
     expect(resetIn(widget)).toBe('true')
     await widget.get('[data-filter=reset]').trigger('click')
     expect([STATION.value, PASS.value]).toEqual([found.OPENS_AT, found.OPENS.key])
@@ -183,8 +190,11 @@ describe('the page filter reset', () => {
 })
 
 describe('the page filter address', () => {
+  test.override({ frame: 'clocked' })
+
   test('writes each pick to the page address', async () => {
-    const widget = mounted()
+    const widget = await mounted()
+    await opening(widget)
     await widget.get('[data-map]').trigger('keydown', { key: 'ArrowRight' })
     await nextTick()
     const asked = new URLSearchParams(location.search)
@@ -197,7 +207,7 @@ describe('the page filter address', () => {
     const trace = other.passes[0]!
     window.history
       .replaceState(null, '', `/?gauge=${other.station}&pass=${found.keyOf(trace).replace('/', '-')}`)
-    mounted()
+    await mounted()
     await nextTick()
     expect([STATION.value, PASS.value]).toEqual([other.station, found.keyOf(trace)])
   })
@@ -205,22 +215,75 @@ describe('the page filter address', () => {
   test.for(['gauge=NOWHERE', 'pass=0-0', 'gauge=&pass='])('keeps the pair the page '
                                                         + 'opens on for an address of %s', async asked => {
     window.history.replaceState(null, '', `/?${asked}`)
-    mounted()
+    await mounted()
     await nextTick()
     expect([STATION.value, PASS.value]).toEqual([found.OPENS_AT, found.OPENS.key])
   })
 })
 
 describe('the page filter sheet', () => {
+  test.override({ frame: 'clocked' })
+
   test.for([
     { pad: 13, width: 360, wide: 334 },
     { pad: 14, width: 390, wide: 362 },
     { pad: 19, width: 414, wide: 376 },
     { pad: 16, width: 1024, wide: 362 }
-  ])('pads its card $pad px in a window $width wide, its map $wide px across', ({ pad, wide, width }) => {
+  ])('pads its card $pad px in a window $width wide, its map $wide px across', async ({ pad, wide, width }) => {
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
-    const widget = mounted()
-    expect(widget.find('[style*=padding]').attributes('style')).toContain(`var(--tm-space-${pad}) var(--tm-space-${pad})`)
+    const widget = await mounted()
+    await opening(widget)
+    expect(widget.find('[data-filter=card] [style*=padding]').attributes('style')).toContain(`var(--tm-space-${pad}) var(--tm-space-${pad})`)
     expect(widget.find(`svg[viewBox^="0 0 ${wide} "]`).exists()).toBe(true)
+  })
+})
+
+/**
+ * Sets a figure placed as `name` on the page, its root as the page's
+ * placement marks it.
+ */
+function placed(name: string): HTMLElement {
+  const figure = Object.assign(document.createElement('div'), { className: 'figure' })
+  figure.dataset.visual = name
+  document.body.append(figure)
+  return figure
+}
+
+/**
+ * Reads, for each tick over the key, whether it stands filled.
+ */
+const ticksIn = (widget: Page): boolean[] =>
+  widget.findAll('[data-filter=ticks] circle').map(tick => tick.attributes('data-on') !== undefined)
+
+describe('the page filter ticks', () => {
+  test('counts the figures the pick drives as each arrives or leaves, once each with the drawing inside it, leaving the others out', async () => {
+    const traced = placed('traced')
+    placed('residuals')
+    const widget = await mounted()
+    const before = ticksIn(widget)
+    placed('crossing').append(placed('crossing'))
+    await flushPromises()
+    const [arrived, said] = [ticksIn(widget), widget.get('[data-filter=ticks]').text()]
+    traced.remove()
+    await flushPromises()
+    expect([before, arrived, said, ticksIn(widget)]).toStrictEqual([[false], [false, false], 'Sets 2 figures', [false]])
+  })
+
+  test('draws no ticks on a page whose figures the pick drives none of', async () => {
+    placed('residuals')
+    const widget = await mounted()
+    expect(widget.find('[data-filter=ticks]').exists()).toBe(false)
+  })
+
+  test.for([
+    { heights: [0, 300, 120], on: [false, true, false], said: 'Figure 2 of 3' },
+    { heights: [200, 0, 0], on: [true, false, false], said: 'Figure 1 of 3' },
+    { heights: [0, 0, 0], on: [false, false, false], said: 'Sets 3 figures' }
+  ])('fills the tick of the figure the window shows most of, for $heights px shown', async ({ heights, on, said }) => {
+    const view    = observing()
+    const figures = ['traced', 'telescope', 'crossing'].map(placed)
+    const widget  = await mounted()
+    await view(figures.map((target, at) => ({ intersectionRect: { height: heights[at]! } as DOMRectReadOnly, isIntersecting: heights[at]! > 0, target })))
+    expect([ticksIn(widget), widget.get('[data-filter=ticks]').text()]).toStrictEqual([on, said])
   })
 })

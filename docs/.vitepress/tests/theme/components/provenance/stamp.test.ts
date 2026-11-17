@@ -24,10 +24,9 @@ vi.mock('../../../../theme/components/openings/openings.tsx', async () => {
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
 })
 
-import { DATA }                                        from '../../../../lib/shared/sandbox/schemas.ts'
-import { Figure, StampLine }                           from '../../../../theme/components/provenance/stamp.tsx'
-import { resizing, test }                              from '../../../common/harness/mounting.ts'
-import { DRAFTING, LATER, MIDWEEK, built, stationsAt } from '../../../common/sandbox/built.ts'
+import { Figure, StampLine }          from '../../../../theme/components/provenance/stamp.tsx'
+import { resizing, test }             from '../../../common/harness/mounting.ts'
+import { DRAFTING, PUBLISHED, built } from '../../../common/sandbox/built.ts'
 
 site.provenance = built
 
@@ -117,12 +116,11 @@ describe('a visual’s stamp against the words of its line', () => {
   })
 })
 
-describe('a stamp over two releases', () => {
+describe('a stamp over its release', () => {
   test.each([
-    { provenance: MIDWEEK,  sets: [['Release', [DATA['schedule.json'].release, LATER]]]                   },
-    { provenance: DRAFTING, sets: [['Unreleased', [DATA['schedule.json'].release]], ['Release', [LATER]]] }
-  ])('sets the word each release’s state takes over that release', ({ provenance, sets }) => {
-    stationsAt(LATER)
+    { provenance: DRAFTING,  sets: [['Unreleased', [built.release]]] },
+    { provenance: PUBLISHED, sets: [['Release', [built.release]]]    }
+  ])('sets the word the release’s state takes over that release: $sets.0.0', ({ provenance, sets }) => {
     site.provenance = provenance
     onTestFinished(() => { site.provenance = built })
     const shown = figured('ring', table).findAll('[data-stamp] [role=group] > span').slice(2)

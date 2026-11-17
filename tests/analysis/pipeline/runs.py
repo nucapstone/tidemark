@@ -30,7 +30,10 @@ from tidemark.analysis.pipeline.runs   import Legible, Recorder, Revision, Run
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import Half
 
-# The measured tables, which the recorded run's two passes leave without a row
+pytestmark = mark.usefixtures("shelved")
+
+# The tide and measured tables, which the recorded run's two passes leave without a row
+UNFIT      = {"constituents", "gaps", "outages", "references", "shortened"}
 UNMEASURED = {"departures", "jumps", "spreads"}
 UNPAIRED   = {"hourly"}
 
@@ -71,6 +74,19 @@ def test_the_recorded_run_measures_no_departure_at_two_passes(
     Asserts that the recorded run's two passes over one gauge, fewer than
     the `min_passes` a departure rests on, leave each measured table without
     a row, which the recorder leaves out of the run's record.
+    """
+    assert recorded_run.results[table].height == 0
+
+
+@mark.parametrize("table", sorted(UNFIT))
+def test_the_recorded_run_fits_no_tide_over_two_days(
+    table        : str,
+    recorded_run : RecordedRun
+):
+    """
+    Asserts that the recorded run's gauge, whose readings span less than
+    the spring-neap cycle a tide fit reads, leaves each tide table without a
+    row, which the recorder leaves out of the run's record.
     """
     assert recorded_run.results[table].height == 0
 
@@ -356,7 +372,7 @@ def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
 
 @mark.parametrize(
     "table",
-    sorted(set(built(recorded=True).saved) - UNMEASURED - UNPAIRED)
+    sorted(set(built(recorded=True).saved) - UNFIT - UNMEASURED - UNPAIRED)
 )
 def test_the_viewer_shows_every_table_a_run_saves(table: str, viewer: ModuleType):
     """

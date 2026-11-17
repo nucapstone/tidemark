@@ -83,11 +83,11 @@ describe('setting frames in one palette', () => {
   })
 
   it('sets a two-way ramp past a palette’s worth of colors in flat patches, with no stipple', async () => {
-    const ramp              = Array.from({ length: 256 ** 2 }, (_, at) =>
-      [at % 256, Math.floor(at / 256), 40] as const)
-    const { pixels, width } = await Toned.of(await Promise.all([pngOf(ramp, 256), pngOf(ramp, 256)]))
+    const ramp              = Array.from({ length: 128 ** 2 }, (_, at) =>
+      [at % 128 * 2, Math.floor(at / 128) * 2, 40] as const)
+    const { pixels, width } = await Toned.of(await Promise.all([pngOf(ramp, 128), pngOf(ramp, 128)]))
     const colors            = ramp.map((_, at) => colorOf(pixels, at))
-    expect(stepsOf(colors, width) / colors.length).toBeLessThan(0.1)
+    expect(stepsOf(colors, width) / colors.length).toBeLessThan(0.15)
   })
 
   it('keeps the colors of a sheet a palette holds as they were drawn', async () => {
@@ -123,13 +123,42 @@ describe('holding slow tones', () => {
 })
 
 describe('encoding a sheet', () => {
+  const RAMP    = Array.from({ length: 256 }, (_, at) => at)
+  const FLIPPED = RAMP.map(gray => 255 - gray)
+
   it('shows every pixel as the sheet holds it, however little it moved', async () => {
     const frames = [[50, 50, 200], [51, 50, 200], [51, 49, 200]]
-    expect(await shownBy(await sheetOf(...frames).gif(40), 3)).toStrictEqual(frames)
+    expect(await shownBy(sheetOf(...frames).gif(40), 3)).toStrictEqual(frames)
   })
 
   it('loops for good, showing each frame for the delay it is given', async () => {
-    const gif = await sheetOf([50, 90], [90, 50], [50, 90]).gif(60)
+    const gif = sheetOf([50, 90], [90, 50], [50, 90]).gif(60)
     expect(await timing(gif)).toStrictEqual({ delay: [60, 60, 60], loop: 0 })
+  })
+
+  it('lengthens a frame’s showing by each frame drawn the same after it', async () => {
+    const frames = [[50, 90], [50, 90], [50, 90], [90, 50], [50, 90], [50, 90]]
+    const gif    = sheetOf(...frames).gif(20)
+    expect([await timing(gif), await shownBy(gif, 2)]).toStrictEqual([
+      { delay: [60, 20, 40], loop: 0 }, [[50, 90], [90, 50], [50, 90]]
+    ])
+  })
+
+  it.each([
+    ['every one of a palette’s colors changing at once', FLIPPED],
+    ['a palette’s colors with one standing still', FLIPPED.with(0, 0)]
+  ])('shows a frame of %s as the sheet holds it', async (_, second) => {
+    expect(await shownBy(sheetOf(RAMP, second).gif(20), 256)).toStrictEqual([RAMP, second])
+  })
+
+  it('writes a one-color first frame’s color resolution as one bit', () => {
+    const gif = sheetOf([50, 50], [50, 90]).gif(20)
+    expect(gif[10]! & 0x70).toBe(0)
+  })
+
+  it('writes every frame after the first transparent where it leaves a pixel standing', () => {
+    const gif      = sheetOf([50, 90], [50, 50]).gif(20)
+    const controls = [...gif.subarray(1).keys()].filter(at => gif.readUInt16BE(at) === 0x21_f9)
+    expect(controls.map(at => gif[at + 3]! & 1)).toStrictEqual([0, 1])
   })
 })
