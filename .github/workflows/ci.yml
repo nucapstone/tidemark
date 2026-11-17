@@ -63,7 +63,7 @@ jobs:
         with : { caches: "${{ env.CACHES }}", tools: "${{ env.TOOLS }}" }
 
       - name : ${{ matrix.command }}
-        env  : { MISE_GITHUB_TOKEN: "${{ github.token }}", ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
+        env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}", ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
         run  : ${{ matrix.command }}
 
       - name : mise run data:pack -- --check

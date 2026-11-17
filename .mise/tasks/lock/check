@@ -13,7 +13,27 @@ while IFS= read -r script; do
   uv audit --locked --script "$script"
 done < <(grep -lr '^# /// script' .mise/tasks)
 frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
-bun audit --cwd docs
+set --
+for advisory in ${AUDIT_IGNORE:-}; do
+  patched=$(
+    gh api \
+      --jq '
+        [.vulnerabilities[] | select(.first_patched_version)]
+        | map("\(.package.name) to \(.first_patched_version)")
+        | join(", ")
+      ' \
+      "/advisories/$advisory"
+  ) || {
+    echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml, from GitHub's API" >&2
+    exit 1
+  }
+  [[ -z "$patched" ]] || {
+    echo "A release now patches $advisory, so delete it from AUDIT_IGNORE in .mise/config.toml and lift $patched" >&2
+    exit 1
+  }
+  set -- "$@" "--ignore=$advisory"
+done
+bun audit --cwd docs "$@"
 mkdir -p "${snapshot%/*}"
 : > "$snapshot"
 trap restore EXIT
