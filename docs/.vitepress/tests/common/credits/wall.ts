@@ -2,13 +2,9 @@ import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { h }                                      from 'vue'
 import { renderToString }                         from 'vue/server-renderer'
 
-import { Wall }     from '../../../theme/components/credits/wall.tsx'
-import { credited } from '../front/front.ts'
-
-/**
- * What a wrapper's `get` finds.
- */
-export type Found = Omit<DOMWrapper<Element>, 'exists'>
+import { Wall }       from '../../../theme/components/credits/wall.tsx'
+import { credited }   from '../front/front.ts'
+import type { Found } from '../harness/controls.ts'
 
 /**
  * The badge at `at` on the wall.

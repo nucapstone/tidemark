@@ -7,6 +7,7 @@ import { POSTERS }                                    from '../../../../theme/co
 import type { Credit }                                from '../../../../lib/shared/site/content-schemas.ts'
 import * as wall                                      from '../../../common/credits/wall.ts'
 import { credited }                                   from '../../../common/front/front.ts'
+import type { Found }                                 from '../../../common/harness/controls.ts'
 import { after, clicked, focusing, overfineOn, test } from '../../../common/harness/mounting.ts'
 
 /**
@@ -22,26 +23,35 @@ const keyed = credited.sources.map(source => [source.key, source] as const)
  */
 const kinds = credited.kinds.map((kind, at) => [kind, at] as const)
 /**
- * What each kind's badge reads, its name and the count of its sources.
+ * The count of each kind's sources, as its badge and the strip write it.
  */
-const BADGED = credited.kinds.map(kind => {
+const counted = new Map(credited.kinds.map(kind => {
   const many = grouped.get(kind)!.length
-  return `${kind}${many} ${many === 1 ? 'source' : 'sources'}`
-})
+  return [kind, `${many} ${many === 1 ? 'source' : 'sources'}`]
+}))
 /**
  * The first three sources of the first kind, the kind the strip shows at rest.
  */
 const [first, second, third] = grouped.get(credited.kinds[0]!)!
+/**
+ * What each kind's badge reads, its name and the count of its sources.
+ */
+const BADGED = credited.kinds.map(kind => `${kind}${counted.get(kind)}`)
 
 /**
- * `html` as the page writes it back once set inside a paragraph, its
- * quotation marks bare.
+ * The words of `html` as a reader reads them.
  */
-function asShown(html: string): string {
+function asRead(html: string): string {
   const holder     = document.createElement('p')
   holder.innerHTML = html
-  return holder.innerHTML
+  return holder.textContent
 }
+
+/**
+ * The words of a citation as the strip sets them out, its title bare of the
+ * quotation marks around it.
+ */
+const asShown = (html: string): string => asRead(html).replaceAll('"', '')
 
 /**
  * The chip linking to `source`, in its kind's layer of the strip.
@@ -52,8 +62,7 @@ const chipOf = (widget: VueWrapper, source: Credit): DOMWrapper<HTMLAnchorElemen
 /**
  * The citation the shown layer of the strip sets out.
  */
-const citing = (widget: VueWrapper): string =>
-  shownOf(widget).get('.tm-stack-now .tm-stack-now p').element.innerHTML
+const citing = (widget: VueWrapper): string => shownOf(widget).get('.tm-stack-now .tm-stack-now p').text()
 
 /**
  * The name of the kind the strip shows.
@@ -63,7 +72,12 @@ const showing = (widget: VueWrapper): string => shownOf(widget).get('p').text().
 /**
  * The layer of the strip shown, which every other layer stands behind.
  */
-const shownOf = (widget: VueWrapper): wall.Found => widget.get('[id] > .tm-stack > .tm-stack-now')
+const shownOf = (widget: VueWrapper): Found => widget.get('[id] > .tm-stack > .tm-stack-now')
+
+/**
+ * The title a citation quotes.
+ */
+const titleOf = (html: string): string => asRead(html).split('"')[1]!
 
 describe('the badges', () => {
   test('name each kind beside the count of its sources, in the order the notices give', () => {
@@ -77,8 +91,18 @@ describe('the badges', () => {
   })
 
   test('stand three to a row, the second row after the strip', () => {
-    expect(wall.walled().findAll('button').map(badge => badge.classes('order-2')))
-      .toStrictEqual([false, false, false, true, true, true])
+    const widget = wall.walled()
+    expect([
+      widget.classes('grid-cols-3'),
+      ['order-1', 'col-span-3'].map(name => widget.get('[id]').classes(name)),
+      widget.findAll('button').map(badge => badge.classes('order-2'))
+    ]).toStrictEqual([true, [true, true], [false, false, false, true, true, true]])
+  })
+
+  test('name the strip as the panel each one controls', () => {
+    const widget = wall.walled()
+    expect(widget.findAll('button').map(badge => badge.attributes('aria-controls')))
+      .toStrictEqual(credited.kinds.map(() => widget.get('[id]').attributes('id')))
   })
 
   test('write no coordinate past the places a drawing rounds to', () => {
@@ -92,12 +116,13 @@ describe('the strip', () => {
     expect([showing(widget), citing(widget)]).toStrictEqual([credited.kinds[0], asShown(first!.citation)])
   })
 
-  test.each(kinds)('sets out %s’s sources as chips of name and year once pressed', async (kind, at) => {
+  test.each(kinds)('counts %s’s sources and sets them out as chips once pressed', async (kind, at) => {
     const widget = wall.walled()
     await wall.badgeAt(widget, at).trigger('click')
     const chips = shownOf(widget).findAll('a').map(chip => [chip.attributes('href'), chip.text()])
-    expect([wall.badgeAt(widget, at).attributes('aria-pressed'), chips])
-      .toStrictEqual(['true', grouped.get(kind)!.map(({ link, short, year }) => [link, `${short}${year}`])])
+    const named = grouped.get(kind)!.map(({ link, short, year }) => [link, `${short}${year}`])
+    expect([wall.badgeAt(widget, at).attributes('aria-pressed'), shownOf(widget).get('p').text(), chips])
+      .toStrictEqual(['true', `${kind} · ${counted.get(kind)}`, named])
   })
 
   test('shows the kind a pointer rests on, and the kind pressed a beat after it leaves', async () => {
@@ -140,12 +165,21 @@ describe('the page read with script turned off', () => {
     expect([
       holder.querySelectorAll('[inert]').length,
       [...holder.querySelectorAll('[id] a')].map(chip => chip.getAttribute('href')),
-      [...holder.querySelectorAll('[id] .tm-stack .tm-stack p')].map(line => line.innerHTML)
+      [...holder.querySelectorAll('[id] .tm-stack .tm-stack p')].map(line => line.textContent)
     ]).toStrictEqual([
       0,
       credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => source.link)),
       credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => asShown(source.citation)))
     ])
+  })
+})
+
+describe('the citation of each source', () => {
+  test('sets its title in italics, bare of its quotation marks', async () => {
+    const holder = await wall.written()
+    const titles = credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => titleOf(source.citation)))
+    expect([...holder.querySelectorAll('[id] .tm-stack .tm-stack p cite')].map(title => title.textContent))
+      .toStrictEqual(titles)
   })
 })
 

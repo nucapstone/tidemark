@@ -66,6 +66,10 @@ const PARTS = tv({
   }
 })
 /**
+ * The title a citation quotes, as the site renders its quotation marks.
+ */
+const TITLE = /&quot;(.+?)&quot;/u
+/**
  * How far the arrow keys up and down move the focus along the badges, a row.
  */
 const ROWS: Readonly<Record<string, number>> = { ArrowDown: ABREAST, ArrowUp: -ABREAST }
@@ -165,10 +169,11 @@ const layer = (
 }
 
 /**
- * A source's citation, as the site renders a page's words.
+ * A source's citation, as the site renders a page's words, its quoted title
+ * set as a cited work without its quotation marks.
  */
 const line = ({ citation, key }: Credit): VNode =>
-  <p class={PARTS().cited()} innerHTML={citation} key={key} />
+  <p class={PARTS().cited()} innerHTML={citation.replace(TITLE, '<cite>$1</cite>')} key={key} />
 
 /**
  * Moves the focus along the badges, the arrow keys left and right, Home, and
