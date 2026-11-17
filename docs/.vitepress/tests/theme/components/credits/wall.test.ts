@@ -65,6 +65,20 @@ const chipOf = (widget: VueWrapper, source: Credit): DOMWrapper<HTMLAnchorElemen
 const citing = (widget: VueWrapper): string => shownOf(widget).get('.tm-stack-now .tm-stack-now p').text()
 
 /**
+ * The parts of a citation the strip sets apart from its words, its title as a
+ * cited work and the journal or archive it appears in quiet in roman, each
+ * beside how it is set.
+ */
+function setOf(html: string): string[][] {
+  const holder     = document.createElement('p')
+  holder.innerHTML = html
+  return [
+    ['cite', '', titleOf(html)],
+    ...[...holder.querySelectorAll('em')].map(work => ['span', 'text-quiet', work.textContent])
+  ]
+}
+
+/**
  * The name of the kind the strip shows.
  */
 const showing = (widget: VueWrapper): string => shownOf(widget).get('p').text().split(' · ')[0]!
@@ -180,6 +194,13 @@ describe('the citation of each source', () => {
     const titles = credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => titleOf(source.citation)))
     expect([...holder.querySelectorAll('[id] .tm-stack .tm-stack p cite')].map(title => title.textContent))
       .toStrictEqual(titles)
+  })
+
+  test('sets its title as a cited work and the work it appears in quiet in roman', async () => {
+    const holder = await wall.written()
+    expect([...holder.querySelectorAll('[id] .tm-stack .tm-stack p')]
+      .map(line => [...line.children].map(part => [part.localName, part.className, part.textContent])))
+      .toStrictEqual(credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => setOf(source.citation))))
   })
 })
 

@@ -20,7 +20,7 @@ const ABREAST = 3
  * outlined square that fills and turns onto its corner while the kind is
  * shown. A strip between the rows sets out the kind shown, each source a chip
  * of its short name and year linking to it, over the citation of the chip
- * reached.
+ * reached, its title in italics and the work it appears in quiet in roman.
  */
 const PARTS = tv({
   slots: {
@@ -34,6 +34,7 @@ const PARTS = tv({
     named  : 'flex items-end border-b-2 border-hue pb-4',
     strip  : 'order-1 col-span-3 mb-14 rounded-8 bg-sunken px-18 py-14 @max-480:px-14',
     wall   : 'grid grid-cols-3 gap-x-12 gap-y-0 px-22 pt-20 pb-10 @max-480:px-16 @max-480:pt-16',
+    work   : 'text-quiet',
     year   : 'caps text-quiet tabular-nums',
 
     badge: [
@@ -69,6 +70,10 @@ const PARTS = tv({
  * The title a citation quotes, as the site renders its quotation marks.
  */
 const TITLE = /&quot;(.+?)&quot;/u
+/**
+ * The journal or archive a citation names, as the site renders it in italics.
+ */
+const WORK = /<em>(.+?)<\/em>/gu
 /**
  * How far the arrow keys up and down move the focus along the badges, a row.
  */
@@ -170,10 +175,13 @@ const layer = (
 
 /**
  * A source's citation, as the site renders a page's words, its quoted title
- * set as a cited work without its quotation marks.
+ * set as a cited work without its quotation marks and the journal or archive
+ * it appears in set quiet in roman.
  */
-const line = ({ citation, key }: Credit): VNode =>
-  <p class={PARTS().cited()} innerHTML={citation.replace(TITLE, '<cite>$1</cite>')} key={key} />
+const line = ({ citation, key }: Credit): VNode => {
+  const words = citation.replace(TITLE, '<cite>$1</cite>').replace(WORK, `<span class="${PARTS().work()}">$1</span>`)
+  return <p class={PARTS().cited()} innerHTML={words} key={key} />
+}
 
 /**
  * Moves the focus along the badges, the arrow keys left and right, Home, and
