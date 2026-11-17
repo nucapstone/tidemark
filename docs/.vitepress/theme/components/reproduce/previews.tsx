@@ -111,7 +111,7 @@ export const Window: FunctionalComponent<{ preview: Preview, shown: Shown }> = (
           <i class={parts.dot()} /><i class={parts.dot()} /><i class={parts.dot()} />
         </span>
         <span class={parts.address()}>{`tidemark.fyi${preview.href}`}</span>
-        <a aria-label={`${preview.title}, the page this previews`} class={parts.open()} href={preview.href}>
+        <a aria-label={`Open ${preview.title}, the page this previews`} class={parts.open()} href={preview.href}>
           Open<Onward />
         </a>
       </span>

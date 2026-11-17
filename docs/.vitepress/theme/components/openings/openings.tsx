@@ -5,6 +5,7 @@ import * as findings    from './findings.ts'
 import { drawnLater }   from './later.ts'
 import * as loaded      from './loaded.ts'
 import * as network     from './network.ts'
+import * as previewed   from './previewed.ts'
 import { sources }      from './sources.tsx'
 
 /**
@@ -248,12 +249,12 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'pass-lanes'    : ({ words }) => <findings.PassLanes>{{ default: words }}</findings.PassLanes>,
   'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
   'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
-  pass            : () => <loaded.PassHeights />,
+  pass            : () => <previewed.PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
   recompute       : () => <KeyRecompute />,
   rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
-  residuals       : ({ words }) => <loaded.GaugeResiduals>{{ default: words }}</loaded.GaugeResiduals>,
+  residuals       : ({ words }) => <previewed.GaugeResiduals>{{ default: words }}</previewed.GaugeResiduals>,
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
   roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,
@@ -274,7 +275,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   window          : () => <WindowSearch />,
   'wrong-height'  : () => <WrongHeight />,
   walkthrough     : ({ words }) =>
-    <loaded.Walkthrough widgets={loaded.WIDGETS}>{{ default: words }}</loaded.Walkthrough>
+    <previewed.Walkthrough widgets={previewed.WIDGETS}>{{ default: words }}</previewed.Walkthrough>
 }
 
 /**

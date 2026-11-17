@@ -22,7 +22,7 @@ const session = (tag = '1.3.0'): VueWrapper =>
 /**
  * The text of each row the terminal shows.
  */
-const rows = (shown: VueWrapper): string[] => shown.findAll('.min-h-lh').map(row => row.text())
+const rows = (shown: VueWrapper): string[] => shown.findAll('.min-h-line').map(row => row.text())
 
 describe('the setup script’s session', () => {
   test('types the command first and prints the verdict once the script ends', async () => {

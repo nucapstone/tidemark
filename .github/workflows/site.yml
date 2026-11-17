@@ -96,7 +96,7 @@ jobs:
 
   built:
     name            : ${{ matrix.name }}
-    env             : { CACHES: bun, SITE_BUILT: "true", TOOLS: *tools }
+    env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", SITE_BUILT: "true", TOOLS: *tools }
     needs           : build
     runs-on         : *runner
     timeout-minutes : *timeout

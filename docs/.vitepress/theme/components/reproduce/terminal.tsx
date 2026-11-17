@@ -22,7 +22,7 @@ const PARTS = tv({
     grid   : 'block font-numerals leading-1.4 whitespace-pre text-ink',
     light  : 'size-10 rounded-pill',
     lights : 'flex gap-6',
-    row    : 'block min-h-lh',
+    row    : 'block min-h-line',
     screen : 'relative z-1 min-h-0 flex-1 scrollbar-thin overflow-auto overscroll-contain px-10 py-8',
     title  : 'truncate text-center font-text text-12 font-500 text-quiet',
     window : '@container flex terminal-window flex-col overflow-hidden rounded-10 border border-rule'
