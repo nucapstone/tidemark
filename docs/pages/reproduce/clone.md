@@ -36,7 +36,7 @@ curl -fsSL https://tidemark.fyi/start | sh
 3. It runs the `gh` `.mise/config.toml` pins through `mise x`, before any clone, and logs in through [`gh auth login --git-protocol https --web`](https://cli.github.com/manual/gh_auth_login) where `gh auth status` finds no login, which needs a terminal, so a run with no terminal attached stops and says so
 4. It runs [`gh auth setup-git`](https://cli.github.com/manual/gh_auth_setup-git) wherever git's credential helper for `https://github.com` is not that `gh`, so `git` clones the private repository over HTTPS, and a run after the pinned `gh` moves points git at the new one, since the helper names the path of the `gh` that wrote it
 5. It checks through [`gh repo view`](https://cli.github.com/manual/gh_repo_view) that the account can read the repository, and where it cannot, stops naming the account and the command that logs in to another
-6. It clones the repository to `~/tidemark`, keeps a clone of it already there, and stops where that path holds anything else, then runs `mise trust` and `mise install` on it as [What the Script Runs](#what-the-script-runs) below sets out
+6. It clones the repository to `~/tidemark`, keeps a clone of it already there, and stops where anything else stands at that path, then runs `mise trust` and `mise install` on it as [What the Script Runs](#what-the-script-runs) below sets out
 7. It ends on the commands that run the tests and replay the newest release, as **[The Sandbox](sandbox/index.md)** sets out
 
 A second run changes nothing it finds in place. With `sh -s -- --replay <tag>` after the `sh`, the script goes on to run `mise test` and then `mise replay --no-serve <tag>`, the `site:replay` task stopping once it prints whether every check passed and checks that no other process holds port 4173 or 4174, and ends on a line stating whether the replay passed, exiting 1 where it or the tests failed. Where a process holds either port, the replay prints a line such as `Port 4174 is taken by node (PID 4821), so stop it and run the replay again`, which the script shows beside a FAILED chip in place of the Ready block. `mise replay <tag>` without `--no-serve` then serves the release's site at `http://127.0.0.1:4173/` beside its rebuild at `http://127.0.0.1:4174/`.
@@ -45,9 +45,9 @@ On a terminal the script prints a row for each step it finishes above a strip of
 
 ### What the Script Runs
 
-Once the login can read the repository, the script reaches the clone and its tools through three commands, each printed before it runs:
+Once the login can read the repository, the script reaches the clone and its tools through three commands, each printed before it runs with `mise` and `~` written out as full paths:
 
-1. `git clone https://github.com/nucapstone/tidemark.git ~/tidemark` clones the repository over HTTPS through the `gh` login, and runs only where `~/tidemark` holds nothing yet
+1. `git clone https://github.com/nucapstone/tidemark.git ~/tidemark` clones the repository over HTTPS through the `gh` login, and runs only where nothing stands at `~/tidemark` yet
 2. `mise trust ~/tidemark` marks the clone's own configuration as one `mise` may read, which mise 2026.10.9's `mise install` also does on its own, as mise's account of [implicit trust](https://mise.jdx.dev/security.html#implicit-trust) sets out
 3. `mise -C ~/tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none, rather than finding the tool some other way
 

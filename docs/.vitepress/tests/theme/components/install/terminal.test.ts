@@ -103,13 +103,6 @@ describe('playing the install again', () => {
 })
 
 describe('the session as a reader meets it', () => {
-  test('meets a reader while the drawings hold with the settled screen', async () => {
-    await holding()
-    const { terminal } = await mounted()
-    await nextTick()
-    expect(rows(terminal).at(-2)).toBe('Replay of 1.3.0 passed')
-  })
-
   test('plays nothing while its window is not shown, and plays once it is', async () => {
     const { terminal } = await mounted({ shown: false })
     await after(PLAYED)
@@ -121,16 +114,16 @@ describe('the session as a reader meets it', () => {
 
   test('holds where it stands while it is off the screen, and plays on from there once it is back', async () => {
     const { see, terminal } = await mounted()
-    await after(3000)
+    await after(8000)
     await see(false)
     const held = rows(terminal)
     await after(PLAYED)
     const still = rows(terminal)
     await see(true)
-    await after(40)
+    await after(1000)
     const resumed = rows(terminal)
     await after(PLAYED)
-    expect([still, resumed.length >= held.length, rows(terminal).at(-2)]).toStrictEqual([held, true, 'Replay of 1.3.0 passed'])
+    expect([still, resumed.join('\n') === held.join('\n'), rows(terminal).at(-2)]).toStrictEqual([held, false, 'Replay of 1.3.0 passed'])
   })
 
   test('keeps to the newest row while the reader has not scrolled back from it', async () => {
@@ -140,8 +133,19 @@ describe('the session as a reader meets it', () => {
     await after(2000)
     expect(screen.scrollTop).toBe(1000)
   })
+})
 
-  test('opens at the settled screen’s newest row once its window is shown while the drawings hold', async () => {
+describe('the session while the drawings hold', () => {
+  test('meets a reader with the settled screen and plays nothing more', async () => {
+    await holding()
+    const { terminal } = await mounted()
+    await nextTick()
+    const settled = rows(terminal)
+    await after(PLAYED)
+    expect([settled.at(-2), rows(terminal)]).toStrictEqual(['Replay of 1.3.0 passed', settled])
+  })
+
+  test('opens at the settled screen’s newest row once its window is shown', async () => {
     await holding()
     const { terminal } = await mounted({ shown: false })
     const screen       = terminal.get('[aria-label^="Terminal"]').element as HTMLElement

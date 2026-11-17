@@ -266,6 +266,18 @@ def test_the_script_holds_what_the_repository_declares(declared: str, name: str)
     assert search(rf"(?m)^{name}=(\S+)$", script)[1] == declared
 
 
+def test_the_session_runs_the_pinned_gh():
+    """
+    Asserts that the session the site's terminals play runs the `gh`
+    `.mise/config.toml` pins, as the setup script does.
+    """
+    session = (
+        ROOT / "docs/.vitepress/lib/shared/reproduce/script.ts"
+    ).read_text(encoding="utf-8")
+
+    assert f"mise x gh@{MISE['tools']['gh']} -- gh" in session
+
+
 @mark.parametrize(
     "origin",
     [
