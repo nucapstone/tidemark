@@ -10,8 +10,9 @@ only while no release patches it.
 Each case runs the task over the scratch copy the `audited` fixture makes,
 behind stand-ins for `bun`, `gh`, `mise`, and `uv`, which write each call
 they receive to a file, beside the variables `lock:check` sets on a `mise`
-call, and answer as the case sets, so no case reaches the network or touches
-the checkout's own lockfile.
+call, and answer as the case sets, so no case touches the checkout's own
+lockfile and only the `network` case, whose `gh` reads GitHub's advisory
+API, reaches the network.
 """
 
 from collections.abc import Callable
@@ -19,15 +20,21 @@ from common.audit    import Copy
 from common.hooks    import Command, ROOT
 from common.tasks    import Placer
 from fnmatch         import fnmatchcase
+from os              import getuid
+from pathlib         import Path
+from pwd             import getpwuid
 from pytest          import MonkeyPatch, fixture, mark, param
 from re              import MULTILINE, search
+from shutil          import which
 from subprocess      import CompletedProcess, check_output
 
 type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
 ADVISORY = "GHSA-fc5q-39xc-vjpf"
-INSTALL  = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
-LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock"
+# `GH` is the real `gh`, which the stand-in hands a call to where `LIVE` is set.
+GH      = which("gh")
+INSTALL = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
+LOCK    = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock"
 
 
 def checked(copy: Copy) -> CompletedProcess:
@@ -48,9 +55,10 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     whitespace squeezed to a space, after whichever of `MISE_LOCKED_SCOPES`,
     `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. On `mise lock` it
     runs the shell command `LOCKING` holds, from the copy's root, as `gh` it
-    prints `PATCHED`, which stands for the packages and releases its `--jq`
-    filter reads from an advisory, and it exits 1 where its call matches the
-    shell pattern `FAILING` holds.
+    runs the real `gh` where `LIVE` is set and otherwise prints `PATCHED`,
+    which stands for the packages and releases its `--jq` filter reads from
+    an advisory, and it exits 1 where its call matches the shell pattern
+    `FAILING` holds.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -60,6 +68,7 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         "call=$(printf %s \"$call\" | tr -s '[:space:]' ' ')\n"
         'echo "$call" >> "$CALLS"\n'
         f'[ "$call" = "{LOCK}" ] && eval "$LOCKING"\n'
+        f'[ "${{0##*/}}" = gh ] && [ -n "$LIVE" ] && exec "{GH}" "$@"\n'
         '[ "${0##*/}" = gh ] && printf "%s" "$PATCHED"\n'
         '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
         "exit 0\n",
@@ -190,8 +199,9 @@ def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
     ran = checked(audited)
 
     assert ran.returncode == 1
-    assert f"Delete {ADVISORY} from AUDIT_IGNORE" in ran.stderr
-    assert "lift picomatch to 4.0.8, the release that patches it" in ran.stderr
+    assert f"A release now patches {ADVISORY}, so delete it" in ran.stderr
+    assert "from AUDIT_IGNORE in .mise/config.toml" in ran.stderr
+    assert "lift picomatch to 4.0.8" in ran.stderr
     assert not any(call.startswith("bun audit") for call in calls())
 
 
@@ -217,7 +227,7 @@ def test_an_empty_ignore_list_runs_the_plain_audit(
     "ignored",
     [
         param([ADVISORY], id="one"),
-        param([ADVISORY, "GHSA-952p-6rrq-rcjv"], id="two")
+        param([ADVISORY, "GHSA-0000-0000-0000"], id="two")
     ]
 )
 def test_an_unpatched_advisory_is_ignored(
@@ -251,13 +261,51 @@ def test_an_unread_advisory_fails_the_task(
     """
     Pins that the task fails before `bun audit` where GitHub's API refuses
     or cannot be reached for an advisory `AUDIT_IGNORE` lists, rather than
-    ignoring an advisory it could not read.
+    ignoring an advisory it could not read, naming that advisory.
     """
     monkeypatch.setenv("AUDIT_IGNORE", ADVISORY)
     monkeypatch.setenv("FAILING", "gh *")
+    ran = checked(audited)
 
-    assert checked(audited).returncode == 1
+    assert ran.returncode == 1
+    assert ADVISORY in ran.stderr
     assert not any(call.startswith("bun audit") for call in calls())
+
+
+@mark.network
+@mark.parametrize(
+    ("advisory", "status", "lifted"),
+    [
+        param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", id="patched"),
+        param(ADVISORY, 0, "lift", id="unpatched")
+    ]
+)
+def test_the_task_reads_each_advisory_from_github(
+    advisory    : str,
+    audited     : Copy,
+    calls       : Calls,
+    lifted      : str,
+    monkeypatch : MonkeyPatch,
+    status      : int
+):
+    """
+    Asserts that the task's `--jq` filter, run through the real `gh`
+    under the login the account running the suite keeps in `gh`'s default
+    configuration directory, fails the task naming the release that patches
+    a patched advisory, and passes an unpatched one to `bun audit` as an
+    `--ignore`.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", advisory)
+    monkeypatch.setenv(
+        "GH_CONFIG_DIR",
+        str(Path(getpwuid(getuid()).pw_dir) / ".config/gh")
+    )
+    monkeypatch.setenv("LIVE", "1")
+    ran = checked(audited)
+
+    assert ran.returncode == status
+    assert (lifted in ran.stderr) == (status == 1)
+    assert (f"bun audit --cwd docs --ignore={advisory}" in calls()) == (status == 0)
 
 
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(

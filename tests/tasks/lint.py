@@ -137,7 +137,8 @@ def test_the_row_step_hands_each_tool_the_workflow_token(command: str, variable:
     `variable`. A token zizmor never receives turns its online audits off
     with nothing failing, `jdx/mise-action` keeps its own token inside its
     own step, so `mise lock` would otherwise read GitHub's API with none,
-    and `lock:check` reads each advisory `AUDIT_IGNORE` lists through `gh`.
+    and `gh` holds no login on the runner, so `lock:check` would fail on
+    reading each advisory `AUDIT_IGNORE` lists.
     """
     check = Tree().jobs[Path(".github/workflows/ci.yml")]["check"]
     step  = next(

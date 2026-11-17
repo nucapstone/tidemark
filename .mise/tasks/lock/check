@@ -23,9 +23,12 @@ for advisory in ${AUDIT_IGNORE:-}; do
         | join(", ")
       ' \
       "/advisories/$advisory"
-  )
+  ) || {
+    echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml, from GitHub's API" >&2
+    exit 1
+  }
   [[ -z "$patched" ]] || {
-    echo "Delete $advisory from AUDIT_IGNORE in .mise/config.toml and lift $patched, the release that patches it" >&2
+    echo "A release now patches $advisory, so delete it from AUDIT_IGNORE in .mise/config.toml and lift $patched" >&2
     exit 1
   }
   set -- "$@" "--ignore=$advisory"
