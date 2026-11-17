@@ -57,8 +57,8 @@ const axesOf = ({ bottom, grid, left, right, top, x, y, years }: Frame, tall: nu
 ]
 
 /**
- * Opens `card` on `trace` beside its mark while the pointer rests on it,
- * closing it a beat after the pointer leaves.
+ * Opens `card` on `trace` while the pointer rests on its mark, closing it a
+ * swell's pause after the pointer leaves.
  */
 const carded = (card: figured.Facts, trace: found.Trace, mark: VNode): VNode => (
   <g onPointerenter={(event: PointerEvent) => { card.open(trace, event.currentTarget as SVGElement) }}
@@ -190,24 +190,21 @@ export function residualsChart(charting: marks.Charting, width: number): VNode {
  * by way, the gauge's offset the card closes on, and the median anchor
  * offset.
  */
-export function passCard(trace: found.Trace, { card, family, grouping, one }: marks.Charting): VNode {
+export function passCard(trace: found.Trace, { card, grouping, one }: marks.Charting): VNode {
   const group   = grouping.at[one.passes.indexOf(trace)]!
   const peers   = one.passes.filter((_, index) => grouping.at[index] === group)
   const grouped = grouping.key === 'none'
     ? []
     : [{ name: `Median, ${grouping.names[group]!}`, signed: true, value: found.offsetOf(peers) }]
-  return figured.factsCard({
+  return card.draw({
     hue      : grouping.hues[group]!,
     named    : new Date(trace.time),
+    reading  : [...grouped, { name: 'Gauge’s offset', role: 'against', signed: true, value: one.usual }],
     tag      : `cycle ${trace.cycle} · pass ${trace.pass} · ${found.headingOf(trace)}bound`,
     measured : [
       { name: 'SWOT', spread: trace.uncertainty, value: trace.height },
       { name: 'Gauge', value: trace.level },
       { name: 'SWOT − Gauge', role: 'leads', signed: true, value: trace.residual }
-    ],
-    reading: [
-      ...grouped,
-      { name: 'Gauge’s offset', role: 'against', signed: true, value: one.usual }
     ]
-  }, card, family.dock)
+  })
 }

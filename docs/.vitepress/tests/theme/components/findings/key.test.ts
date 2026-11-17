@@ -90,7 +90,7 @@ describe('the ticks over the filter', () => {
 
   test('seats the row as the page’s figure pill while it stands, and none once it goes', async () => {
     void facing()
-    const { PILL } = await import('../../../../theme/components/findings/page.ts')
+    const { PILL } = await import('../../../../theme/components/findings/dock.ts')
     const row      = mount(() => ticksOf(2, 0))
     const seated   = PILL.value
     row.unmount()

@@ -7,9 +7,9 @@ import { declared }    from '../../../lib/shared/identity/declared.ts'
 import { LOOK }        from '../../shared/drawn.tsx'
 import type { Family } from './page.ts'
 
-export { figureOf, footOf }                from '../../shared/cards.tsx'
-export { pickOf }                          from '../../shared/picks.ts'
-export { type Facts, factsCard, useFacts } from './facts.tsx'
+export { figureOf, footOf } from '../../shared/cards.tsx'
+export { pickOf }           from '../../shared/picks.ts'
+export { Facts }            from './facts.tsx'
 
 /**
  * The classes of a mark that travels to its new place along the site's

@@ -7,7 +7,7 @@ import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'
 import * as found              from '../../../lib/shared/findings/traces.ts'
 import { declared }            from '../../../lib/shared/identity/declared.ts'
 import type { Hue }            from './marks.tsx'
-import type { Dock }           from './page.ts'
+import { type Dock, useDock }  from './dock.ts'
 
 /**
  * One row of the card a mark of a figure opens, its name beside a length in
@@ -122,18 +122,13 @@ const bandOf = (named: Date | string): VNode => typeof named === 'string'
   )
 
 /**
- * The side of the gauge or the offset a signed distance `value` falls on.
- */
-const side = (value: number): string => value >= 0 ? 'above' : 'below'
-
-/**
  * Sets the sentence the card closes on, how far SWOT reads above or below
  * the gauge and how far that sits above or below the offset it reads
  * against, each distance taken from the figures the list shows.
  */
 const closingOf = (lead: Fact, against: Fact): VNode => {
   const gap = tenths(lead.value) - tenths(against.value)
-  const far  = (value: number): VNode => <span class={CARD.distance()}>{centimeters(Math.abs(value))}</span>
+  const far = (value: number): VNode => <span class={CARD.distance()}>{centimeters(Math.abs(value))}</span>
   return (
     <p class={CARD.closing()}>
       SWOT reads {far(lead.value)} {side(lead.value)} the gauge here, {far(gap)} {side(gap)} the{' '}
@@ -154,7 +149,16 @@ const huedCard = (hue: Hue | null): Record<string, string> => hue
     '--tm-card-word' : `var(--tm-${hue}-text, ${declared('ink')})`,
     '--tm-hue-text'  : WORDED[hue] ?? declared(`${hue}-text`)
   }
-  : { '--tm-card-hue': declared('quiet'), '--tm-card-word': declared('ink'), '--tm-hue-text': declared('quiet') }
+  : {
+    '--tm-card-hue'  : declared('quiet'),
+    '--tm-card-word' : declared('ink'),
+    '--tm-hue-text'  : declared('quiet')
+  }
+
+/**
+ * The side of the gauge or the offset a signed distance `value` falls on.
+ */
+const side = (value: number): string => value >= 0 ? 'above' : 'below'
 
 /**
  * Rounds `value` half away from zero to the tenth the list shows, so a
@@ -163,45 +167,45 @@ const huedCard = (hue: Hue | null): Record<string, string> => hue
 const tenths = (value: number): number => Math.sign(value) * Math.round(Math.abs(value) * 10) / 10
 
 /**
- * Sets the card a mark of a figure opens, which rises out of the filter's
- * key as a swell and stands around it, one layer under it: its band, its
- * tag on a chip, its measures over a hairline above the offsets they read
- * against, the median anchor offset last, and the sentence it closes on,
- * each part rising a lag after the part below it.
+ * The card a mark of a figure on the offsets page opens, which holds the pass
+ * or the gauge's trace it shows until it has rested a swell's pause after the
+ * pointer leaves the mark, and stands where `dock` seats it.
  */
-export const factsCard = (stated: Stated, card: Facts, dock: Dock): VNode => {
-  const lead    = stated.measured.find(fact => fact.role === 'leads')!
-  const against = stated.reading.find(fact => fact.role === 'against')!
-  const parts   = [
-    bandOf(stated.named),
-    <span class={CARD.tagged()}><span class={CARD.chip()}>{stated.tag}</span></span>,
-    <dl class={CARD.axis()}>
-      {stated.measured.flatMap(axisRow)}
-      <span aria-hidden='true' class={CARD.rule()} />
-      {[...stated.reading, ANCHORED].flatMap(axisRow)}
-    </dl>,
-    closingOf(lead, against)
-  ]
-  return (
-    <div class={CARD.card()} id={card.id} role='tooltip'
-      style={{ ...dock.card.value, ...huedCard(stated.hue) }}>
-      {parts.map((part, index) => (
-        <div class='swell-part' style={{ '--tm-swell-step': parts.length - 1 - index }}>{part}</div>
-      ))}
-    </div>
-  )
+export class Facts extends Card<found.Trace> {
+  readonly #dock: Dock
+
+  constructor(dock: Dock = useDock()) {
+    super(PAUSES.swell)
+    this.#dock = dock
+  }
+
+  /**
+   * Draws the card, which rises out of the filter's key as a swell and stands
+   * around it, one layer under it: its band, its tag on a chip, its measures
+   * over a hairline above the offsets they read against, the median anchor
+   * offset last, and the sentence it closes on, each part rising a lag after
+   * the part below it.
+   */
+  draw(stated: Stated): VNode {
+    const lead    = stated.measured.find(fact => fact.role === 'leads')!
+    const against = stated.reading.find(fact => fact.role === 'against')!
+    const parts   = [
+      bandOf(stated.named),
+      <span class={CARD.tagged()}><span class={CARD.chip()}>{stated.tag}</span></span>,
+      <dl class={CARD.axis()}>
+        {stated.measured.flatMap(axisRow)}
+        <span aria-hidden='true' class={CARD.rule()} />
+        {[...stated.reading, ANCHORED].flatMap(axisRow)}
+      </dl>,
+      closingOf(lead, against)
+    ]
+    return (
+      <div class={CARD.card()} id={this.id} role='tooltip'
+        style={{ ...this.#dock.card.value, ...huedCard(stated.hue) }}>
+        {parts.map((part, index) => (
+          <div class='swell-part' style={{ '--tm-swell-step': parts.length - 1 - index }}>{part}</div>
+        ))}
+      </div>
+    )
+  }
 }
-
-
-/**
- * The card a mark of a figure on the offsets page opens, holding the pass or
- * the gauge's trace it shows.
- */
-export type Facts = Card<found.Trace>
-
-/**
- * Holds what the card a mark of a figure on the offsets page opens shows,
- * which it lets go once it has rested a swell's pause after the pointer
- * leaves the mark.
- */
-export const useFacts = (): Facts => new Card(PAUSES.swell)

@@ -3,13 +3,13 @@ import { PAUSES }                                  from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 
-import { figure }                                                  from '../../../../lib/shared/common/lengths.ts'
-import * as gauges                                                 from '../../../../lib/shared/findings/gauges.ts'
-import * as found                                                  from '../../../../lib/shared/findings/traces.ts'
-import { PassAcross }                                              from '../../../../theme/components/findings/crossing.tsx'
-import { PASS, STATION }                                           from '../../../../theme/shared/picks.ts'
+import { figure }        from '../../../../lib/shared/common/lengths.ts'
+import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
+import * as found        from '../../../../lib/shared/findings/traces.ts'
+import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
+import { PASS, STATION } from '../../../../theme/shared/picks.ts'
 import { cardRead, closingLine, filledHue, hueRead, signed, test } from '../../../common/findings/page.ts'
-import { after }                                                   from '../../../common/harness/mounting.ts'
+import { after }         from '../../../common/harness/mounting.ts'
 
 /**
  * Mounts the figure on the gauge `station` and the pass `key`, as the page's
@@ -163,21 +163,21 @@ describe('one pass across the gauges, its card', () => {
       .find(each => barOf(widget, each.station))!
     await barOf(widget, trace.station).trigger('pointerenter')
     expect(cardRead()).toStrictEqual({
-      title   : found.namedOf(trace.station),
+      closing : closingLine(found.offsetOf(found.OPENS.traces), trace.residual, 'median across the gauges'),
       tag     : kind,
+      title   : found.namedOf(trace.station),
       rows    : [
         ['SWOT − Gauge', `${signed(trace.residual)} ±${found.centimeters(trace.uncertainty)}`],
         ['SWOT', found.centimeters(trace.height)],
         ['Gauge', found.centimeters(trace.level)],
         ['Median across the gauges', signed(found.offsetOf(found.OPENS.traces))],
         ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
-      ],
-      closing : closingLine(found.offsetOf(found.OPENS.traces), trace.residual, 'median across the gauges')
+      ]
     })
   })
 
-  test.for([['kept', false], ['set aside', true]] as const)('opens the card on a gauge the screen keeps or sets '
-     + 'aside in the hue of its bar, here %s', async ([, screened]) => {
+  test.for([['kept', false], ['set aside', true]] as const)('opens the card on a gauge the screen keeps or '
+     + 'sets aside in the hue of its bar, here %s', async ([, screened]) => {
     const crossing = gauges.CROSSED.find(each => each.traces.some(trace => trace.screened))!
     const widget   = mounted(crossing.traces[0]!.station, crossing.key)
     const trace    = crossing.traces

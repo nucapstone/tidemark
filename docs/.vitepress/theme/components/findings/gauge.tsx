@@ -85,7 +85,7 @@ function useCharting(family: Family): {
   dropped  : Ref<readonly number[]>
   flip     : (group: number) => void
 } {
-  const card    = figured.useFacts()
+  const card    = new figured.Facts()
   const key     = ref<marks.Grouped>('none')
   const dropped = ref<readonly number[]>([])
   watch([key, family.station], () => { dropped.value = [] })

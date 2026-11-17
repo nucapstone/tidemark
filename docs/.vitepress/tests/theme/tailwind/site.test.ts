@@ -90,7 +90,8 @@ it('builds the bat’s October rule, so the bat shows while the page’s root ca
 })
 
 describe('the card a mark of the offsets page opens', () => {
-  it('fades in whole over the calm pause under reduced motion, outranking the base sheet’s 1 ms', async () => {
+  it('fades in whole over the calm pause under reduced motion, outranking the base sheet’s '
+   + '1 ms', async () => {
     const sheet = optimize((await compiled(SHEET)).build(['swell-card'])).code
     expect(sheet).toMatch(/--animate-swell-fades: swell-fades var\(--tm-pause-calm\) /u)
     expect(sheet).toMatch(/\.swell-card:is\(\.tm-card-enter-from, \.tm-card-leave-to\) \{\s*translate: none/u)

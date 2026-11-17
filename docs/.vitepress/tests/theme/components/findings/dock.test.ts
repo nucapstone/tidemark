@@ -3,32 +3,40 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { defineComponent }      from 'vue'
 
-import { KEY, PILL, useFamily } from '../../../../theme/components/findings/page.ts'
-import { browser, test }  from '../../../common/harness/mounting.ts'
+import { FILTER_KEY, PILL } from '../../../../theme/components/findings/dock.ts'
+import { useFamily }        from '../../../../theme/components/findings/page.ts'
+import { browser, test }    from '../../../common/harness/mounting.ts'
+
+/**
+ * Makes an element that measures as the box `box`, since happy-dom lays out
+ * no box of its own.
+ */
+function boxed(box: DOMRectInit, element: HTMLElement = document.createElement('div')): HTMLElement {
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect(box))
+  return element
+}
 
 /**
  * Reads where the filter's key and the card a mark opens stand, with a key
  * 300 by 72 px in a window `width` wide, beside the outline's margin `aside`
- * where the page lays one, and a figure pill `pill` px tall over the key
- * where the page holds one, the window's width set on the root as well,
- * since happy-dom lays out no box to measure it from.
+ * where the page lays one, and a figure pill measuring as the box `pill` over
+ * the key where the page holds one, the window's width set on the root as
+ * well, since happy-dom lays out no box to measure it from.
  */
-async function docked(width: number, aside: DOMRectInit | null, pill = 0): Promise<Record<'card' | 'key', object>> {
+async function docked(
+  width : number,
+  aside : DOMRectInit | null,
+  pill  : DOMRectInit | null = null
+): Promise<Record<'card' | 'key', object>> {
   browser().setViewport({ height: 900, width })
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
-  const key = document.createElement('div')
-  vi.spyOn(key, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: 72, width: 300 }))
   if (aside) {
     document.body.insertAdjacentHTML('beforeend', '<div class="VPDoc"><div class="aside"></div></div>')
-    vi.spyOn(document.querySelector('.aside')!, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect(aside))
+    boxed(aside, document.querySelector<HTMLElement>('.aside')!)
   }
-  KEY.value = key
-  PILL.value = undefined
-  if (pill > 0) {
-    PILL.value = document.createElement('div')
-    vi.spyOn(PILL.value, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height: pill, width: 180 }))
-  }
-  const widget = mount(defineComponent({ setup: () => ({ family: useFamily() }), template: '<div />' }))
+  FILTER_KEY.value = boxed({ height: 72, width: 300 })
+  PILL.value       = pill ? boxed(pill) : undefined
+  const widget     = mount(defineComponent({ setup: () => ({ family: useFamily() }), template: '<div />' }))
   await flushPromises()
   const { dock } = widget.vm.family
   return { card: dock.card.value, key: dock.key.value }
@@ -67,7 +75,9 @@ describe('where the filter’s key and the card a mark opens stand', () => {
     expect(await docked(390, null)).toMatchObject({ card: { left: '34px', width: '340px' } })
   })
 
-  test('lifts the card’s foot clear of the figure pill over the key, by the pill’s height and its rise', async () => {
-    expect(await docked(1024, null, 27)).toMatchObject({ card: { paddingBottom: '123px' } })
+  test.for([[8, '123px'], [20, '135px']] as const)('lifts the card’s foot clear of a figure pill standing '
+     + '%i px over the key, from the pill’s top to the key’s', async ([rise, padding]) => {
+    expect(await docked(1024, null, { height: 27, width: 180, y: -27 - rise }))
+      .toMatchObject({ card: { paddingBottom: padding } })
   })
 })

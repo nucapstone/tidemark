@@ -19,13 +19,13 @@ export function cardRead(): { closing: string, rows: [string, string][], tag: st
   const runs  = band && [band, ...band.querySelectorAll('*')].filter(part => part.children.length === 0)
   const cells = panel ? [...panel.querySelectorAll('dd')].map(cell => cell.textContent) : []
   return panel && {
-    title   : runs!.map(part => part.textContent).join(' '),
+    closing : panel.querySelector('p')!.textContent,
     tag     : panel.querySelector('.tm-card-band .uppercase')!.textContent,
+    title   : runs!.map(part => part.textContent).join(' '),
     rows    : [...panel.querySelectorAll('dt')].map((term, at) => [
       term.textContent,
       cells.slice(3 * at, 3 * at + 3).filter(Boolean).join(' ')
-    ]),
-    closing : panel.querySelector('p')!.textContent
+    ])
   }
 }
 

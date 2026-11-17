@@ -7,7 +7,7 @@ import * as found                                             from '../../../lib
 import { mapOf, resetOf, useCard }                            from './card.tsx'
 import { capsWidth, ticksOf, useFlight, usePort, useReading } from './key.tsx'
 import { CompactMonth, passWord }                             from './month.tsx'
-import { HOMED, KEY, home, useAddress, useFamily }            from './page.ts'
+import { FILTER_KEY, HOMED, home, useAddress, useFamily }     from './page.ts'
 import { type Roster, TRACING, gaugeMark }                    from './plate.tsx'
 
 /**
@@ -61,7 +61,7 @@ export const PageFilter = defineComponent({
           {slots.default?.()}
           <Filter corner detail={detailOf(family.station.value, trace)}
             label={`Filter: change the gauge or pass, now ${paired.value ? found.passNamed(trace) : name}`}
-            lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} ref={KEY} room={room.value}
+            lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} ref={FILTER_KEY} room={room.value}
             style={family.dock.key.value} title={name} width={card.inner.value}>
             {{
               default: () => (

@@ -169,16 +169,17 @@ describe('one gauge’s card', () => {
     const day = (parts: Intl.DateTimeFormatOptions): string =>
       new Date(trace.time).toLocaleDateString('en-US', { timeZone: 'UTC', ...parts })
     expect(cardRead()).toStrictEqual({
-      title   : [day({ day: 'numeric' }), day({ month: 'long', year: 'numeric' }), day({ weekday: 'long' })].join(' '),
+      closing : closingLine(OPENED.usual, trace.residual, 'gauge’s offset'),
       tag     : `cycle ${trace.cycle} · pass ${trace.pass} · ${found.headingOf(trace)}bound`,
+      title   : [day({ day: 'numeric' }), day({ month: 'long', year: 'numeric' }), day({ weekday: 'long' })]
+        .join(' '),
       rows    : [
         ['SWOT', `${found.centimeters(trace.height)} ±${found.centimeters(trace.uncertainty)}`],
         ['Gauge', found.centimeters(trace.level)],
         ['SWOT − Gauge', signed(trace.residual)],
         ['Gauge’s offset', signed(OPENED.usual)],
         ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
-      ],
-      closing : closingLine(OPENED.usual, trace.residual, 'gauge’s offset')
+      ]
     })
   })
 
@@ -197,7 +198,6 @@ describe('one gauge’s card', () => {
     await pointAt(widget, south[0]!, 1)
     expect(cardRead()!.rows[3]).toStrictEqual(['Median, South', signed(found.offsetOf(south))])
   })
-
 })
 
 describe('one gauge’s card, its parts', () => {
@@ -222,7 +222,8 @@ describe('one gauge’s card, its parts', () => {
 })
 
 describe('one gauge’s card, as the pointer moves', () => {
-  test('draws a line down both time charts at the pass a pointer rests on until its card closes', async () => {
+  test('draws a line down both time charts at the pass a pointer rests on until its card '
+     + 'closes', async () => {
     const widget = mount(GaugeGrouped)
     const mark   = await pointAt(widget, OPENED.passes[0]!, 1)
     const lines  = (): number => widget.findAll('[data-part=reached]').length
@@ -232,7 +233,8 @@ describe('one gauge’s card, as the pointer moves', () => {
     expect(lines()).toBe(0)
   })
 
-  test('closes the card a swell’s pause after the pointer leaves the pass, which a press still picks', async () => {
+  test('closes the card a swell’s pause after the pointer leaves the pass, which a press still '
+     + 'picks', async () => {
     const widget = mount(GaugeGrouped)
     const trace  = OPENED.passes.at(-1)!
     const mark   = await pointAt(widget, trace, 0)
