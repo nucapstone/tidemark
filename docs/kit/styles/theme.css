@@ -375,6 +375,7 @@
   --outline-offset-204: var(--tm-space-204);
   --outline-offset-240: var(--tm-space-240);
   --outline-offset-304: var(--tm-space-304);
+  --outline-offset-340: var(--tm-space-340);
   --outline-offset-368: var(--tm-space-368);
   --outline-offset-480: var(--tm-space-480);
   --outline-offset-544: var(--tm-space-544);
@@ -546,6 +547,7 @@
   --ring-offset-width-204: var(--tm-space-204);
   --ring-offset-width-240: var(--tm-space-240);
   --ring-offset-width-304: var(--tm-space-304);
+  --ring-offset-width-340: var(--tm-space-340);
   --ring-offset-width-368: var(--tm-space-368);
   --ring-offset-width-480: var(--tm-space-480);
   --ring-offset-width-544: var(--tm-space-544);
@@ -756,6 +758,7 @@
   --spacing-204: var(--tm-space-204);
   --spacing-240: var(--tm-space-240);
   --spacing-304: var(--tm-space-304);
+  --spacing-340: var(--tm-space-340);
   --spacing-368: var(--tm-space-368);
   --spacing-480: var(--tm-space-480);
   --spacing-544: var(--tm-space-544);
@@ -1043,6 +1046,7 @@
   --text-underline-offset-204: var(--tm-space-204);
   --text-underline-offset-240: var(--tm-space-240);
   --text-underline-offset-304: var(--tm-space-304);
+  --text-underline-offset-340: var(--tm-space-340);
   --text-underline-offset-368: var(--tm-space-368);
   --text-underline-offset-480: var(--tm-space-480);
   --text-underline-offset-544: var(--tm-space-544);
@@ -1200,6 +1204,8 @@
   --grid-template-rows-tile: minmax(0, 1fr) auto;
   --grid-template-columns-tray: repeat(auto-fill, minmax(min(100%, var(--tm-space-168)), 1fr));
   --grid-template-rows-tray: repeat(auto-fill, minmax(min(100%, var(--tm-space-168)), 1fr));
+  --grid-template-columns-walked: var(--tm-space-340) minmax(0, 1fr);
+  --grid-template-rows-walked: var(--tm-space-340) minmax(0, 1fr);
   --grid-template-columns-week: var(--tm-space-36) repeat(7, minmax(0, 1fr));
   --grid-template-rows-week: var(--tm-space-36) repeat(7, minmax(0, 1fr));
   --grid-template-columns-weekly: var(--tm-space-24) repeat(7, minmax(0, 1fr));

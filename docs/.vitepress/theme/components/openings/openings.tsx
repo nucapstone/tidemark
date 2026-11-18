@@ -1,5 +1,6 @@
 import { type VNode, defineAsyncComponent } from 'vue'
 
+import { STARTING }     from '../../../lib/shared/site/constants.ts'
 import type { Opening } from '../../../lib/shared/site/content-schemas.ts'
 import * as findings    from './findings.ts'
 import { drawnLater }   from './later.ts'
@@ -275,7 +276,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   window          : () => <WindowSearch />,
   'wrong-height'  : () => <WrongHeight />,
   walkthrough     : ({ words }) =>
-    <previewed.Walkthrough widgets={previewed.STILLS}>{{ default: words }}</previewed.Walkthrough>
+    <previewed.Walkthrough title={STARTING} widgets={previewed.STILLS}>
+      {{ default: words }}
+    </previewed.Walkthrough>
 }
 
 /**

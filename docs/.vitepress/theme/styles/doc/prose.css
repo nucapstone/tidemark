@@ -77,6 +77,32 @@
 /* The hero restates the front page's opening, so the site hides what precedes the first section. */
 .VPHomeContent :has(> h1) > :not(h2, h2 ~ *) { display: none; }
 
+/* A splash spans the page's first drawing across the whole window, from under the bar to either edge,
+   through lifting the measure the doc layout sets on a page with no sidebar and margins taking back the
+   padding it sets around its column at each width, and centers the words after it and the page's
+   footer in the column a page beside an On This Page column takes. The drawing restates the page's
+   title, its opening words, and the heading above it, so the site hides what precedes it. */
+.tm-splash .vp-doc > div > :not([data-visual], [data-visual] ~ *) { display : none; }
+
+.tm-splash .vp-doc > div > [data-visual]:not([data-visual] ~ *) {
+  margin-block-start : calc(-1 * var(--tm-space-32));
+  margin-inline      : calc(-1 * var(--tm-space-24));
+
+  @media (width >= 48rem) {
+    margin-block-start : calc(-1 * var(--tm-space-48));
+    margin-inline      : calc(-1 * var(--tm-space-32));
+  }
+
+  @media (width >= 60rem) { margin-inline : calc(-1 * var(--tm-space-64)); }
+}
+
+.Layout.tm-splash .VPDoc:not(.has-sidebar) :is(.container, .content) { max-width : none; }
+
+.tm-splash :is(.vp-doc > div > [data-visual] ~ *, .VPDocFooter) {
+  max-width     : var(--tm-space-688);
+  margin-inline : auto;
+}
+
 /* The name keeps the project's own blue on the light ground and takes the lifted step on the dark
    one, which reads on it as words, wherever a page writes it out in its own prose. */
 .tm-name {

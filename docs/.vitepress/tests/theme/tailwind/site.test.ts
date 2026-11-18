@@ -5,7 +5,8 @@ import { fileURLToPath }          from 'node:url'
 import { compile, optimize } from '@tailwindcss/node'
 import { describe, expect, it } from 'vitest'
 
-import lint from '../../../config/.oxlintrc.json' with { type: 'json' }
+import lint       from '../../../config/.oxlintrc.json' with { type: 'json' }
+import { SPLASH } from '../../../lib/shared/site/constants.ts'
 
 const DOCS   = fileURLToPath(new URL('../../../../', import.meta.url))
 const KIT    = new URL('../../../../kit/styles/kit.css', import.meta.url)
@@ -63,6 +64,14 @@ it('holds every module Tailwind reads, the site’s and the kit’s, and no othe
     .filter(({ rules }) => rules['better-tailwindcss/no-unknown-classes']?.[0] === 'error')
     .flatMap(override => override.files)
   expect(matched(linted)).toStrictEqual(matched([...sourcedBy(SHEET, THEMED), ...sourcedBy(KIT, DOCS)]))
+})
+
+it.each([
+  `.${SPLASH} .vp-doc > div > :not([data-visual], [data-visual] ~ *)`,
+  `.${SPLASH} .vp-doc > div > [data-visual]:not([data-visual] ~ *)`,
+  `.Layout.${SPLASH} .VPDoc:not(.has-sidebar) :is(.container, .content)`
+])('lays a splash out on the class the configuration sets on its page, in %s', async selector => {
+  expect((await compiled(PROSE)).build([])).toContain(selector)
 })
 
 describe('the small capitals', () => {

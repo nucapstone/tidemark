@@ -55,7 +55,7 @@ const BUOY = tv({
     level : 'translate-y-50 group-hover/n:translate-y-40 group-data-open:translate-y-20 '
           + 'motion-safe:transition-transform '
           + 'motion-safe:duration-travel motion-safe:ease-glide',
-    n     : 'group/n z-1 grid cursor-pointer place-items-center self-center py-4',
+    n     : 'group/n z-1 grid w-48 cursor-pointer place-items-center self-center py-4 @min-600:w-52',
     ring  : 'fill-page stroke-toronto-shown stroke-1.5',
     water : 'veil-toronto-shown/38 motion-safe:group-data-open:buoy-rolls'
   }
@@ -87,14 +87,14 @@ const STEP = tv({
             + 'bg-transparent px-16 py-14 text-start text-ink focus-visible:focus-ring @max-600:p-12 '
             + '@min-1000:px-24 @min-1000:py-16',
     inner   : 'min-h-0 overflow-hidden',
-    lede    : 'm-0 text-17/1.6 text-ink @min-600:col-span-2',
+    lede    : 'm-0 text-17/1.6 text-ink @min-600:col-span-2 @min-1000:col-span-full',
     next    : 'group col-span-full inline-flex min-h-32 cursor-pointer items-center gap-8 justify-self-start '
             + 'rounded-pill border '
             + 'border-transparent bg-transparent px-10 py-2 text-quiet hover:border-rule hover:text-link '
             + 'focus-visible:focus-ring motion-safe:transition-colors motion-safe:duration-hover',
     only    : '@max-600:order-1 @max-600:basis-full',
     panel   : 'grid grid-cols-1 gap-24 px-16 pt-4 pb-20 @max-600:gap-20 @max-600:px-12 @max-600:pb-16 '
-            + '@min-1000:grid-cols-compact @min-1000:gap-x-40 @min-1000:px-24 @min-1000:pb-24',
+            + '@min-1000:grid-cols-walked @min-1000:gap-x-32 @min-1000:px-24 @min-1000:pb-24',
     prose   : 'grid min-w-0 grid-cols-1 content-start gap-18 '
             + 'group-data-open:motion-safe:animate-prose-surfaces '
             + '@min-600:grid-cols-compact @min-600:gap-x-28 @min-1000:grid-cols-1',

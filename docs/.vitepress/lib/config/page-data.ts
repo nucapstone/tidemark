@@ -6,6 +6,7 @@ import { withClosing }                     from './openings.ts'
 import { type Reads, readsOf, withPlaced } from './placements.ts'
 import { buildPlates }                     from './plates.ts'
 import { sectionDescriptions }             from './reading.ts'
+import { withSplash }                      from './splash.ts'
 
 export type Page = Pick<PageData, 'filePath' | 'frontmatter' | 'params' | 'relativePath'>
 
@@ -13,9 +14,10 @@ export type Page = Pick<PageData, 'filePath' | 'frontmatter' | 'params' | 'relat
  * Everything the configuration adds to one page as VitePress renders it, so a
  * page carries no framework option of its own. The front page takes a layout,
  * a page placing a drawing that reads the repository takes what each such
- * drawing reads, and the rest may take a closing drawing, no page taking two
- * of these. A page given a description takes it in place of the site's, which
- * VitePress then writes into the page's head.
+ * drawing reads, the page opening on a splash takes no sidebar, no On This
+ * Page, and the class its layout reads, and the rest may take a closing drawing, no page
+ * taking two of these. A page given a description takes it in place of the
+ * site's, which VitePress then writes into the page's head.
  *
  * Args:
  *   page        : The page VitePress is about to render.
@@ -32,7 +34,8 @@ export function withPageData(
   reads        : Reads,
   description? : string
 ): Partial<PageData> | undefined {
-  const added = withFrontPage(page, metaUrl, plates) ?? withPlaced(page, reads) ?? withClosing(page)
+  const added = withFrontPage(page, metaUrl, plates) ?? withPlaced(page, reads) ?? withSplash(page)
+             ?? withClosing(page)
   return description === undefined ? added : { ...added, description }
 }
 

@@ -2,7 +2,7 @@ import type { PageData } from 'vitepress'
 
 import { TABLES, tablesOn }        from '../shared/data/holdings.ts'
 import { SANDBOX_PAGE }            from '../shared/sandbox/cabinet.ts'
-import { FRONT_PAGE }              from '../shared/site/constants.ts'
+import { FRONT_PAGE, STARTING }    from '../shared/site/constants.ts'
 import type { Opening, Placement } from '../shared/site/content-schemas.ts'
 import { docsDir }                 from '../shared/site/paths.ts'
 import { sectionPage }             from '../shared/site/routes.ts'
@@ -36,9 +36,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('data', 'swot')]          : [{ after: 'Finding the Window', draw: 'window' }, { draw: 'held', region: 'tables-passes' }],
   [sectionPage('reproduce', 'clone')]    : [{ after: 'What the Script Runs', draw: 'install' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
-  [sectionPage('reproduce', 'index')]    : [
-    { after: 'Starting from Zero', draw: 'walkthrough', wraps: true }
-  ],
+  [sectionPage('reproduce', 'index')]    : [{ after: STARTING, draw: 'walkthrough', wraps: true }],
   [SANDBOX_PAGE]                         : [{ after: 'The Cabinet', draw: 'sandbox' }],
 
   [sectionPage('data', 'index')]: [

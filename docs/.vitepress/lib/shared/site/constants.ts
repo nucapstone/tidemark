@@ -19,10 +19,21 @@ export const PAGES_DIR  = 'pages'
 export const READY      = 'data-ready'
 export const SITE_TITLE = 'Tidemark'
 /**
+ * The class the configuration sets on the layout of a page opening on a
+ * splash through VitePress's `pageClass`, which spans the page's first drawing
+ * across the whole window and hides what precedes it.
+ */
+export const SPLASH     = 'tm-splash'
+/**
  * The name a drawing's stamp is registered under, which the renderer sets
  * after each drawing a page embeds.
  */
 export const STAMP      = 'TidemarkStamp'
+/**
+ * The heading of the Reproduce overview's section the walkthrough wraps,
+ * which its title card sets on the site in place of the heading.
+ */
+export const STARTING   = 'Starting from Zero'
 /**
  * The line the front page's hero sets under the wordmark, which the identity
  * page's widgets set again beneath the title and in each face.
