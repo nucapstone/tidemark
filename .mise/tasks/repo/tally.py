@@ -164,11 +164,13 @@ class Written(BaseModel):
 
 class Folder(BaseModel, extra="forbid", frozen=True):
     """
-    How the tests of one module folder ended, and how long they ran in all.
+    How the tests of one module folder ended, how long they ran in all, and
+    how many tests each of its modules holds, in the order of their paths.
     """
 
     failed  : NonNegativeInt
     folder  : str
+    modules : list[NonNegativeInt]
     passed  : NonNegativeInt
     seconds : NonNegativeFloat
     skipped : NonNegativeInt
@@ -177,17 +179,19 @@ class Folder(BaseModel, extra="forbid", frozen=True):
     def tallied(cls, cases: Sequence[Case]) -> Self:
         """
         Counts each outcome among `cases`, the elements of one folder's
-        tests, beside the seconds they ran, rounded to the milliseconds the
-        report records. Elements sharing a `classname` and a `name` are one
-        test, which pytest writes twice, each failed, where its call fails
-        and its teardown errors, so each test counts once.
+        tests, and the tests of each module, beside the seconds they ran,
+        rounded to the milliseconds the report records. Elements sharing
+        a `file`, a `classname`, and a `name` are one test, which pytest
+        writes twice, each failed, where its call fails and its teardown
+        errors, so each test counts once.
         """
-        counted = Counter(
-            {(case.classname, case.name): case.outcome for case in cases}.values()
-        )
+        tests = {(case.file, case.classname, case.name): case.outcome for case in cases}
+        counted = Counter(tests.values())
+        modules = Counter(file for file, _, _ in tests)
         return cls(
             failed  = counted["failed"],
             folder  = cases[0].folder,
+            modules = [modules[file] for file in sorted(modules)],
             passed  = counted["passed"],
             seconds = round(fsum(case.time for case in cases), 3),
             skipped = counted["skipped"]

@@ -50,14 +50,16 @@ TALLIED = {
             "folder"  : "tests/analysis/geodesy",
             "passed"  : 2,
             "seconds" : 3.625,
-            "skipped" : 1
+            "skipped" : 1,
+            "modules" : [2, 1]
         },
         {
             "failed"  : 2,
             "folder"  : "tests/tooling/cli",
             "passed"  : 1,
             "seconds" : 0.75,
-            "skipped" : 0
+            "skipped" : 0,
+            "modules" : [2, 1]
         }
     ]
 }
@@ -554,9 +556,10 @@ def test_the_results_tally_each_folder_in_the_order_of_its_path(
 ):
     """
     Asserts the results count the tests of each module folder that passed,
-    failed, and were skipped beside the seconds they ran, a failure or an
-    error counting a test failed, ordered by the folder's path whatever
-    order the report lists the tests in, beside the tests passed in all.
+    failed, and were skipped beside the seconds they ran and the tests each
+    module holds, a failure or an error counting a test failed, ordered by
+    the folder's and the module's path whatever order the report lists the
+    tests in, beside the tests passed in all.
     """
     Path("summaries/results.xml").write_text(reported(cases))
 
@@ -584,7 +587,8 @@ def test_a_reused_report_s_results_are_read_in_place_of_the_suite_s_own(
                 "folder"  : "tests/hooks",
                 "passed"  : 1,
                 "seconds" : 0.5,
-                "skipped" : 0
+                "skipped" : 0,
+                "modules" : [1]
             }
         ]
     }
@@ -660,7 +664,8 @@ def test_publishing_from_a_reused_report_writes_its_results(
             "folder"  : "tests/hooks",
             "passed"  : 1,
             "seconds" : 0.5,
-            "skipped" : 0
+            "skipped" : 0,
+            "modules" : [1]
         }
     ]
 
@@ -775,6 +780,7 @@ def test_a_test_recording_an_error_beside_another_outcome_counts_once_as_failed(
         total.Folder(
             failed  = 1,
             folder  = "tests/hooks",
+            modules = [1],
             passed  = 0,
             seconds = 0.5,
             skipped = 0
@@ -799,3 +805,17 @@ def test_tests_sharing_a_name_in_two_classes_count_as_two(total: ModuleType):
     )
 
     assert total.Results.read().folders[0].passed == 2
+
+
+def test_the_site_s_fixture_holds_the_results_the_task_writes(total: ModuleType):
+    """
+    Asserts the results the site's tests hold, which a site build with no
+    recorded run draws, read back exactly as the task writes `suite.json`.
+    """
+    held = Path("docs/.vitepress/tests/common/reproduce/suite.json").read_text(
+        encoding = "utf-8"
+    )
+
+    assert total.Results(
+        folders = loads(held)["folders"]
+    ).model_dump_json() + "\n" == held
