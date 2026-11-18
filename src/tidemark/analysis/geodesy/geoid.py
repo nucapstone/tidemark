@@ -121,10 +121,10 @@ class GeoidGrid(Download):
             one the directory held.
 
         Raises:
-            HTTPError  : When PROJ's CDN refuses the request, as
-                         `Fetched.answered` sets out.
-            Unverified : When the downloaded bytes differ from the digest,
-                         before anything is written.
+            HTTPError: When PROJ's CDN refuses the request, as
+                       `Fetched.answered` sets out.
+            Unverified: When the downloaded bytes differ from the digest,
+                        before anything is written.
         """
         if not refresh and self.kept:
             return False
@@ -148,8 +148,8 @@ class GeoidGrid(Download):
         between the grid's nodes as `vgridshift` does.
 
         Args:
-            latitude  : Degrees north of each position.
-            longitude : Degrees east of each position.
+            latitude: Degrees north of each position.
+            longitude: Degrees east of each position.
 
         Returns:
             The height of the geoid above the NAD83(2011) ellipsoid at each

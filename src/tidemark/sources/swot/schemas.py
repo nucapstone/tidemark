@@ -473,10 +473,10 @@ class OpendapPass(Fetched):
             The response the service answered with.
 
         Raises:
-            HTTPError : When the service answers with another error status,
-                        as `Fetched.answered` sets out.
-            Unserved  : When the service answers with a 404, as it does for
-                        a pass it does not serve.
+            HTTPError: When the service answers with another error status,
+                       as `Fetched.answered` sets out.
+            Unserved: When the service answers with a 404, as it does for a
+                      pass it does not serve.
         """
         try:
             return super().answered(url, **params)
@@ -727,8 +727,8 @@ class Reach(Request):
         filled with nothing is marked as outside.
 
         Args:
-            latitude  : Latitudes in decimal degrees, in any shape.
-            longitude : Longitudes in decimal degrees, in the same shape.
+            latitude: Latitudes in decimal degrees, in any shape.
+            longitude: Longitudes in decimal degrees, in the same shape.
 
         Returns:
             One boolean per position, in the shape of `latitude`.
@@ -754,8 +754,8 @@ class Reach(Request):
         radius.
 
         Args:
-            latitude  : Latitudes in decimal degrees, in any shape.
-            longitude : Longitudes in decimal degrees, in the same shape.
+            latitude: Latitudes in decimal degrees, in any shape.
+            longitude: Longitudes in decimal degrees, in the same shape.
 
         Returns:
             One distance in meters per position, in the shape of `latitude`,
@@ -778,8 +778,8 @@ class Reach(Request):
         measures it.
 
         Args:
-            latitude  : Latitudes in decimal degrees, in any shape.
-            longitude : Longitudes in decimal degrees, in the same shape.
+            latitude: Latitudes in decimal degrees, in any shape.
+            longitude: Longitudes in decimal degrees, in the same shape.
 
         Returns:
             One boolean per position, in the shape of `latitude`.
@@ -827,17 +827,17 @@ class Reach(Request):
         `stride`th line of the whole pass give.
 
         Args:
-            read   : Reads the latitudes and the longitudes of the lines and
-                     the pixels of each group it is given, under the group's
-                     path, one row per line with the pixels of each group
-                     laid side by side.
-            lines  : The lines the full grid holds.
-            stride : The lines and the pixels of the full grid one position
-                     read stands for.
-            widths : The pixels each group holds on the full grid, under
-                     the group's path, in the order the groups are laid side
-                     by side.
-            boxed  : Whether the lines are those crossing `box`.
+            read: Reads the latitudes and the longitudes of the lines and
+                  the pixels of each group it is given, under the group's
+                  path, one row per line with the pixels of each group laid
+                  side by side.
+            lines: The lines the full grid holds.
+            stride: The lines and the pixels of the full grid one position
+                    read stands for.
+            widths: The pixels each group holds on the full grid, under
+                    the group's path, in the order the groups are laid side
+                    by side.
+            boxed: Whether the lines are those crossing `box`.
 
         Returns:
             The window on the full grid, holding no line and no pixel where
@@ -939,15 +939,15 @@ class Reach(Request):
         since the service refuses the disjoint runs DAP4 allows.
 
         Args:
-            latitude  : Latitudes in decimal degrees, one row per line read.
-            longitude : Longitudes in decimal degrees, in the same shape.
-            lines     : The line of the full grid each row stands for, from
-                        the first row on, up to the grid's last line.
-            pixels    : The pixel of the full grid each column of each group
-                        stands for, under the group's path, in the order
-                        the groups are laid side by side, up to the group's
-                        last pixel.
-            boxed     : Whether the lines are those crossing `box`.
+            latitude: Latitudes in decimal degrees, one row per line read.
+            longitude: Longitudes in decimal degrees, in the same shape.
+            lines: The line of the full grid each row stands for, from the
+                   first row on, up to the grid's last line.
+            pixels: The pixel of the full grid each column of each group
+                    stands for, under the group's path, in the order the
+                    groups are laid side by side, up to the group's last
+                    pixel.
+            boxed: Whether the lines are those crossing `box`.
 
         Returns:
             The window on the full grid.
@@ -1505,11 +1505,10 @@ class Parts(Request):
         `staged`.
 
         Args:
-            absent : The passes the fetch's directory holds no part of yet,
-                     as `absent` lists them.
-            staged : The directory a release's tar of the passes was
-                     unpacked in, holding each file under its path below
-                     `data/`.
+            absent: The passes the fetch's directory holds no part of yet,
+                    as `absent` lists them.
+            staged: The directory a release's tar of the passes was unpacked
+                    in, holding each file under its path below `data/`.
 
         Returns:
             How many parts it moved, none where the tar holds no
@@ -1936,19 +1935,19 @@ class Subset(Parts):
         finds alone, 2 km apart as `Variant.stride` sets for the file.
 
         Args:
-            scratch : The directory the positions are written into.
-            served  : Passes sharing one lookup, each naming an address on
-                      the service.
+            scratch: The directory the positions are written into.
+            served: Passes sharing one lookup, each naming an address on
+                    the service.
 
         Returns:
             The pass the window was found on, as its DMR describes it,
             beside the window.
 
         Raises:
-            OSError  : The last failure where a pass the service serves
-                       answers with positions that fail to arrive or to
-                       open, and no other pass answers with any.
-            Unserved : When the service serves none of the passes.
+            OSError: The last failure where a pass the service serves
+                     answers with positions that fail to arrive or to open,
+                     and no other pass answers with any.
+            Unserved: When the service serves none of the passes.
         """
         failure = None
         groups  = self.variant.groups
@@ -1995,9 +1994,9 @@ class Subset(Parts):
         line is written holding none, so a later fetch counts it as present.
 
         Args:
-            granule : The pass `whole` holds.
-            whole   : The whole pass, or the first line of one whose track
-                      crosses none of the box, as `downloaded` wrote it.
+            granule: The pass `whole` holds.
+            whole: The whole pass, or the first line of one whose track
+                   crosses none of the box, as `downloaded` wrote it.
 
         Returns:
             The part, named for the pass's file after `part-`, in the
@@ -2059,11 +2058,11 @@ class Subset(Parts):
         one whose lookup the service serves no pass of, downloads whole.
 
         Args:
-            crossing : The lookup `Subset.crossing` runs for the window the
-                       pass waits on, as `lookup` names it, or `None` where
-                       no pass sharing it names an address.
-            granule  : The pass to fetch, none of it present yet.
-            scratch  : The directory the pass is written into.
+            crossing: The lookup `Subset.crossing` runs for the window the
+                      pass waits on, as `lookup` names it, or `None` where
+                      no pass sharing it names an address.
+            granule: The pass to fetch, none of it present yet.
+            scratch: The directory the pass is written into.
 
         Returns:
             The file, beside the window it holds as the part keeps it, which
@@ -2138,11 +2137,11 @@ class Subset(Parts):
         every other.
 
         Args:
-            catalog : The gauges, or nothing to take the catalog the package
-                      ships.
-            config  : The settings, or nothing to take the default each
-                      setting declares.
-            variant : The file, or nothing to take the one `config` names.
+            catalog: The gauges, or nothing to take the catalog the package
+                     ships.
+            config: The settings, or nothing to take the default each
+                    setting declares.
+            variant: The file, or nothing to take the one `config` names.
 
         Returns:
             The manifest.
@@ -2203,10 +2202,10 @@ class Subset(Parts):
             The part, in the directory `path` sat in.
 
         Raises:
-            OSError    : When the file does not open, as a response cut
-                         short does not.
-            ValueError : When a group of the response holds another number
-                         of lines.
+            OSError: When the file does not open, as a response cut short
+                     does not.
+            ValueError: When a group of the response holds another number
+                        of lines.
         """
         if not window.lines:
             return self.cut(granule, path)

@@ -21,7 +21,7 @@ mise format -- --diff
 mise format
 ```
 
-Show the user the raw output and the exact command that produced it, capturing the real exit code without a pipe in front of it. Build to the formatter's defaults, and propose a `[tool.prose]` override in `pyproject.toml` only with a diff proving the default is measurably worse on this repository's own files.
+Show the user the raw output and the exact command that produced it, capturing the real exit code without a pipe in front of it. Build to the formatter's defaults, and set any key the [configuration reference](https://prose.fyi/reference/configuration) documents with its reason beside its row in `.claude/docs/python-style.md` → Configured Divergences.
 
 ## Step 3: Resolve the Findings
 
@@ -29,11 +29,11 @@ Show the user the raw output and the exact command that produced it, capturing t
 mise lint
 ```
 
-What remains after formatting is a lint finding, since a lint rule never rewrites a line, and the `🪻 Prose` row of `🌊 CI` fails the pull request on any of them. Each one is cleared in the source by restructuring it into its idiomatic shape, never by a `# prose: ignore` or a `# prose: skip` and never by a change of syntax made only to get past the rule, per `.claude/docs/python-style.md` → Clearing a Finding:
+What remains after formatting is a lint finding, since a lint rule never rewrites a line, and the `🪻 Prose` row of `🌊 CI` fails the pull request on any of them. Each one is cleared by giving the source a shape that needs no `# prose:` directive, and where no shape clears it, a spec filed on `prose` covers the case while the narrowest directive stands with that issue's URL beside it until the fix ships. A positional-only `/`, a rule facet, and a `[[tool.prose.overrides]]` entry are no suppression, whereas a change of syntax made only to get past the rule is one, per `.claude/docs/python-style.md` → Clearing a Finding:
 
-- `inlinable-bindings` is taken when the binding is scratch, whereas a binding naming the quantity a reader maps back to the method (*the `residual` before the threshold*) is kept by restructuring until nothing reads a value exactly once, and a stand-in bound only to read what it recorded gives way to the record its fixture registered
+- `inlinable-bindings` is taken when the binding is scratch, whereas a binding naming the quantity a reader maps back to the method (*the `residual` before the threshold*) stays, since a single-use binding is no defect, and a stand-in bound only to read what it recorded gives way to the record its fixture registered
 - `signature-annotations` is taken on every function, because a shared module carries type hints on its signature per `.claude/docs/python-style.md` and every function under `src/tidemark/` is a shared module
-- `unsorted-positionals` reports a positional run out of alphabetical order and leaves the sort to the author, since sorting rebinds every positional call site, so the sort is applied where every caller binds by keyword, whereas a callback an outside API calls folds the parameters its body never reads into `*_` or reads a value from the object that carries it
+- `unsorted-positionals` reports a positional run out of alphabetical order and leaves the sort to the author, since sorting rebinds every positional call site, so the sort is applied where every caller binds by keyword, whereas a callback an outside API calls folds the parameters its body never reads into `*_`, ends its run with a positional-only `/`, or reads a value from the object that carries it
 - `step-narration` and `restated-types` are taken, since `.claude/rules/code-comments.md` already forbids both shapes
 - `miscased-constants` and `reassigned-constants` are questions about whether the binding should exist, so the constant is removed or folded into a field of `PipelineConfig` rather than renamed
 - `bare-imports` is taken by naming the symbols the module uses in a `from` import

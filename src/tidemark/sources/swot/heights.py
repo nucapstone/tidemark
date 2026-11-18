@@ -89,9 +89,9 @@ class Gathered:
         leaves unexplained, both read as variances that add.
 
         Args:
-            config : The settings naming the reduction, the resamples, and
-                     the uncertainty the row names as the height's own.
-            rng    : The generator the bootstrap draws from.
+            config: The settings naming the reduction, the resamples, and
+                    the uncertainty the row names as the height's own.
+            rng: The generator the bootstrap draws from.
 
         Returns:
             Each column the row carries beside its gauge and its pass, under

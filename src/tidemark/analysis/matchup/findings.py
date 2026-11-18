@@ -127,10 +127,10 @@ class Findings(Tables):
         writes it beside its 95% interval.
 
         Args:
-            labels : The label the site gives each gauge, under `label`,
-                     beside its key.
-            sensor : Whether the table covers the sensor changes or the
-                     processing switches.
+            labels: The label the site gives each gauge, under `label`,
+                    beside its key.
+            sensor: Whether the table covers the sensor changes or the
+                    processing switches.
         """
         named   = {"Applied": True, "Left Out": False}
         widened = (

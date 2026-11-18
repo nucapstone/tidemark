@@ -182,11 +182,11 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         hours.
 
         Args:
-            latitude : The gauge's latitude in degrees north, which sets the
-                       nodal corrections.
-            readings : The gauge's screened readings, `time` beside
-                       `navd88_meters`.
-            station  : The key the station catalog files the gauge under.
+            latitude: The gauge's latitude in degrees north, which sets the
+                      nodal corrections.
+            readings: The gauge's screened readings, `time` beside
+                      `navd88_meters`.
+            station: The key the station catalog files the gauge under.
 
         Returns:
             The fit, or `None` where the hourly values span less than

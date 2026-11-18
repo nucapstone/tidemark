@@ -653,9 +653,9 @@ class ErddapRanges(Ranges):
             How many readings the answer holds.
 
         Raises:
-            ArrowInvalid : When the answer is not Parquet.
-            HTTPError    : When the server refuses the query, as
-                           `ErddapRequest.save` sets out.
+            ArrowInvalid: When the answer is not Parquet.
+            HTTPError: When the server refuses the query, as
+                       `ErddapRequest.save` sets out.
         """
         partial = self.unfinished(span)
         request.save(span, partial)
@@ -701,9 +701,9 @@ class ErddapRanges(Ranges):
             and newest, or `None` where the answer was set aside.
 
         Raises:
-            ArrowInvalid : When the answer is not Parquet.
-            HTTPError    : When the server refuses the query, as
-                           `ErddapRequest.save` sets out.
+            ArrowInvalid: When the answer is not Parquet.
+            HTTPError: When the server refuses the query, as
+                       `ErddapRequest.save` sets out.
         """
         self.prepare(request)
         request.save(asked, self.unfinished(asked))

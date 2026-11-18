@@ -434,13 +434,12 @@ class Pack(StrEnum):
         beside the directory the tar is unpacked in under `data/`.
 
         Args:
-            lagging : Names the records lacking what a release published at
-                      the instant given could hold.
-            take    : Moves what each of those records lacks out of the
-                      unpacked tar, returning how many files it moved.
-            release : The release to seed from, as `Release.chosen` reads
-                      it, or nothing for the newest release carrying the
-                      tar.
+            lagging: Names the records lacking what a release published at
+                     the instant given could hold.
+            take: Moves what each of those records lacks out of the unpacked
+                  tar, returning how many files it moved.
+            release: The release to seed from, as `Release.chosen` reads it,
+                     or nothing for the newest release carrying the tar.
 
         Returns:
             How many files it seeded beside the release, or, where `Unseeded`

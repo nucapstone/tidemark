@@ -321,9 +321,9 @@ class Catalog(BaseModel, extra="forbid"):
         each through `Fetched.sent`, each thread through its own session.
 
         Args:
-            shipped : The table a rebuild replaces, or the one the package
-                      ships where it names none.
-            track   : Hands over each read as it answers.
+            shipped: The table a rebuild replaces, or the one the package
+                     ships where it names none.
+            track: Hands over each read as it answers.
 
         Returns:
             The table a rebuild would ship, beside the notices it
@@ -730,10 +730,10 @@ def load_series(*, span: Days, station: str) -> SeriesFrame:
     gauge preferred across each stretch of the readings that file carries.
 
     Args:
-        span    : The first and the last day the series covers, both in UTC.
-        station : The key the station catalog files the gauge under, which
-                  is the gauge's NERACOOS ERDDAP dataset id, or for a NOAA
-                  station, the key the catalog builds from its station id.
+        span: The first and the last day the series covers, both in UTC.
+        station: The key the station catalog files the gauge under, which
+                 is the gauge's NERACOOS ERDDAP dataset id, or for a NOAA
+                 station, the key the catalog builds from its station id.
 
     Returns:
         The series, one row per reading, carrying the station, the UTC

@@ -124,9 +124,9 @@ def launched(payload: Payload, holder: Path, /, **env: str) -> list[str]:
     started in and then one line per variable in its environment.
 
     Args:
-        payload : The payload the script reads from standard input.
-        holder  : A checkout from `stand_in`, holding a copy of the script.
-        env     : Variables laid over the environment the script inherits.
+        payload: The payload the script reads from standard input.
+        holder: A checkout from `stand_in`, holding a copy of the script.
+        env: Variables laid over the environment the script inherits.
     """
     script = holder / ".claude" / "hooks" / "hook.sh"
 

@@ -60,7 +60,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package |
 | `[tool.hatch.build.targets.wheel.force-include]` | `.cache/hatch/tidemark.start` mapped to `tidemark.start` at the root of the wheel, which installs it in `site-packages`, the editable install's wheel and the standard one alike, where `site` calls the entry point it names in every interpreter of the environment |
 | `[tool.hatch.build.targets.wheel.hooks.version]` | The `path` and the `template` hatchling's `version` hook writes before each wheel build, the template holding the one line `tidemark.tooling.startup.imports:start` and no `version` field, so the startup entry point is declared in the manifest alone |
-| `[tool.prose]` and `[tool.prose.imports]` | The formatter's target version and the first-party package name |
+| `[tool.prose]`, `[tool.prose.imports]`, `[tool.prose.rules.align-colons]`, and `[[tool.prose.overrides]]` | The formatter's target version, the first-party package names, unpadded docstring entries, and the 3.14 target the runner's scripts keep, per `python-style.md` → Configured Divergences |
 | `[tool.pytest]` | The strict options, the registered marks, the cache path, the workers the suite runs on, and `pythonpath` naming `.claude` ahead of `tests`, whose `tests/hooks/` would otherwise shadow the hooks, per `testing.md` |
 
 A dependency lands as follows:

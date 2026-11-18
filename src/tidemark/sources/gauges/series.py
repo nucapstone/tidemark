@@ -210,12 +210,11 @@ class ErddapRequest(Request):
         matches.
 
         Raises:
-            ArrowInvalid : When the answer is not Parquet.
-            HTTPError    : When the server refuses the query for any
-                           reason but an empty range, such as a dataset
-                           id it does not carry, or still refuses once
-                           `Fetched.patience` stops, as `Fetched.answered`
-                           sets out.
+            ArrowInvalid: When the answer is not Parquet.
+            HTTPError: When the server refuses the query for any reason
+                       but an empty range, such as a dataset id it does
+                       not carry, or still refuses once `Fetched.patience`
+                       stops, as `Fetched.answered` sets out.
         """
         try:
             # pyarrow raises `ArrowInvalid` on an answer that is not Parquet.
@@ -687,10 +686,10 @@ class Series(BaseModel, extra="forbid", frozen=True):
             columns in the order `SeriesSchema.columns` gives.
 
         Raises:
-            FileNotFoundError : When no fetch has saved any range of the
-                                gauge's series, naming the command that
-                                fetches it.
-            ValueError        : When the span ends before the day it starts.
+            FileNotFoundError: When no fetch has saved any range of the
+                               gauge's series, naming the command that
+                               fetches it.
+            ValueError: When the span ends before the day it starts.
         """
         if not self.ranges.held:
             raise FileNotFoundError(
@@ -917,11 +916,11 @@ class ErddapSeries(Series):
             it.
 
         Raises:
-            ArrowInvalid : When an answer is not Parquet, as
-                           `ErddapRanges.save` and `ErddapRanges.patch`
-                           set out.
-            HTTPError    : When the server refuses a query the columns the
-                           information table names do not explain.
+            ArrowInvalid: When an answer is not Parquet, as
+                          `ErddapRanges.save` and `ErddapRanges.patch` set
+                          out.
+            HTTPError: When the server refuses a query the columns the
+                       information table names do not explain.
         """
         now      = Range.now()
         recorded = ErddapRequest.recorded(self.directory)
@@ -1364,10 +1363,10 @@ class CoopsSeries(RequestedSeries):
         refusal among them.
 
         Args:
-            months : The months `CoopsSeries.months` decides to ask for,
-                     in order.
-            track  : Hands over each month as its answer is awaited, which a
-                     bar counting the months passes through.
+            months: The months `CoopsSeries.months` decides to ask for,
+                    in order.
+            track: Hands over each month as its answer is awaited, which a
+                   bar counting the months passes through.
 
         Returns:
             What the fetch added, nothing where `months` holds none, and how
@@ -1537,10 +1536,10 @@ class UsgsSeries(RequestedSeries):
             recorded as revised, and the extent the series holds after it.
 
         Raises:
-            HTTPError    : When the API refuses a page, as `UsgsFetched`
-                           sets out.
-            Unreferenced : When the monitoring location records its altitude
-                           on a datum other than NAVD 88.
+            HTTPError: When the API refuses a page, as `UsgsFetched` sets
+                       out.
+            Unreferenced: When the monitoring location records its altitude
+                          on a datum other than NAVD 88.
         """
         now     = Range.now()
         matched = Store.matches(self.directory, self.request)

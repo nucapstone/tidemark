@@ -260,7 +260,7 @@ A change carries its tests in the same pull request as the code, and a figure a 
 
 ## 🪻 Code Style
 
-- `mise format` rewrites the Python source to the house style, and `mise lint` reports every rewrite the formatter would make and every lint finding, so a finding is cleared by restructuring the source into its idiomatic shape rather than by a `# prose: ignore`, a `# prose: skip`, or a change of syntax made only to get past the rule.
+- `mise format` rewrites the Python source to the house style, and `mise lint` reports every rewrite the formatter would make and every lint finding, so a finding is cleared by giving the source a shape that needs no `# prose:` directive. Where no shape clears it, a spec filed on `prose` covers the case, and the narrowest directive stands with that issue's URL beside it until the fix ships, whereas an escape the formatter documents outside a comment (*a positional-only `/`, a rule facet, a `[[tool.prose.overrides]]` entry*) is no suppression and a single-use binding is no defect.
 - Every module and function opens with a multi-line docstring whose first sentence opens on the verb of the operation, and a `#` comment lands only where a line makes a non-default choice.
 - The only `__init__.py` is `src/tidemark/tooling/cli/__init__.py`, which has to be a package at import time so it can hold the app the entry point names, and every other directory becomes a package the moment its first module lands, because `src/tidemark` is a namespace package.
 - A function takes type hints on its signature, with built-in generics (*`list[int]`, `dict[str, float]`*) over the `typing` equivalents.

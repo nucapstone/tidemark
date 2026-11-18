@@ -140,13 +140,12 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         line otherwise.
 
         Raises:
-            NetrcParseError : When the file holds a line `netrc` cannot
-                              read, which leaves what it holds as it was.
-            Unsaved         : When the file as written no longer parses, or
-                              reads any other entry or macro differently,
-                              as a comment whose words `netrc` reads as
-                              keywords after the saved entry can, which puts
-                              the file back as it was.
+            NetrcParseError: When the file holds a line `netrc` cannot read,
+                             which leaves what it holds as it was.
+            Unsaved: When the file as written no longer parses, or reads any
+                     other entry or macro differently, as a comment whose
+                     words `netrc` reads as keywords after the saved entry
+                     can, which puts the file back as it was.
         """
         with self.kept():
             self.path.touch(mode=0o600)

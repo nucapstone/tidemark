@@ -214,8 +214,8 @@ class Comparison(ComparedTables):
         the tide. Where `far` picks out no target, the paragraph says so.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
         """
         far = self.far(catalog, neighbors)
 
@@ -306,8 +306,8 @@ class Comparison(ComparedTables):
         the table beside every other gauge's.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
         """
         named = self.named(catalog)
         sides = self.sides(catalog, neighbors).filter(col(KEY).is_in(neighbors.drawn))
@@ -385,8 +385,8 @@ class Comparison(ComparedTables):
         of the median residual with its sign turned.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
         """
         named  = self.named(catalog)
         bound  = named.filter("anchor")["rmsd"].max()
@@ -411,9 +411,9 @@ class Comparison(ComparedTables):
         no pass pairs at, from south to north.
 
         Args:
-            catalog  : The station catalog naming each gauge.
-            schedule : The pass schedule counting the passes whose swath
-                       covers each gauge.
+            catalog: The station catalog naming each gauge.
+            schedule: The pass schedule counting the passes whose swath
+                      covers each gauge.
         """
         return str(
             Bullets(
@@ -489,8 +489,8 @@ class Comparison(ComparedTables):
         median and the standard deviation of their residuals.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
 
         Returns:
             The entries under `sides`, ordered by the gauge's key and then
@@ -541,8 +541,8 @@ class Comparison(ComparedTables):
         one, or saying it picks out none.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
         """
         far     = self.far(catalog, neighbors)
         count   = far.height
@@ -623,8 +623,8 @@ class Comparison(ComparedTables):
         standard deviation of its residuals.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
         """
         widest = self.named(catalog).filter("anchor")["deviation"].max()
         sides  = (
@@ -683,9 +683,9 @@ class Comparison(ComparedTables):
         keeps.
 
         Args:
-            catalog  : The station catalog naming each gauge.
-            schedule : The pass schedule counting the passes whose swath
-                       covers each gauge.
+            catalog: The station catalog naming each gauge.
+            schedule: The pass schedule counting the passes whose swath
+                      covers each gauge.
         """
         places = (
             self.placed(catalog)
@@ -721,8 +721,8 @@ class Comparison(ComparedTables):
         their residuals.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
 
         Returns:
             One row per side, ordered by the gauge's key and then by time,
@@ -847,8 +847,8 @@ class Comparison(ComparedTables):
         statistic is undefined.
 
         Args:
-            anchor  : Whether the table covers the anchors or the targets.
-            catalog : The station catalog naming each gauge.
+            anchor: Whether the table covers the anchors or the targets.
+            catalog: The station catalog naming each gauge.
         """
         shown = [
             ("Bias", "bias", 1),
@@ -904,8 +904,8 @@ class Comparison(ComparedTables):
         square.
 
         Args:
-            catalog   : The station catalog naming each gauge.
-            neighbors : Each gauge set beside a neighbor.
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
         """
         named = self.named(catalog)
         sides = self.sides(catalog, neighbors)

@@ -415,10 +415,10 @@ class Graph(BaseModel, extra="forbid"):
         into the run's directory.
 
         Args:
-            wanted    : The names of the steps to compute.
-            overrides : A result under the name of each step whose result
-                        it stands in for, which Hamilton hands every step
-                        reading that step in place of computing it.
+            wanted: The names of the steps to compute.
+            overrides: A result under the name of each step whose result
+                       it stands in for, which Hamilton hands every step
+                       reading that step in place of computing it.
         """
         steps = list(wanted) or self.declared
         logger.debug("Computing {}", ", ".join(steps) or "no step")
@@ -436,8 +436,8 @@ class Graph(BaseModel, extra="forbid"):
         returning an object.
 
         Args:
-            step  : The step whose reads are followed.
-            steps : Every step the graph declares, by name.
+            step: The step whose reads are followed.
+            steps: Every step the graph declares, by name.
         """
         return any(
             steps[read].kind == "table" or self.derived(steps[read], steps)
@@ -506,14 +506,13 @@ class Graph(BaseModel, extra="forbid"):
         Builds a graph from the settings and the modules of steps given.
 
         Args:
-            config   : The settings every step reads, or nothing to take the
-                       default each setting declares.
-            modules  : The dotted name of each module whose functions define
-                       the steps.
-            progress : The hook counting each node the steps run on a
-                       screen's bar, or nothing to count none.
-            recorded : Whether the driver records the run under
-                       `data/runs/`.
+            config: The settings every step reads, or nothing to take the
+                    default each setting declares.
+            modules: The dotted name of each module whose functions define
+                     the steps.
+            progress: The hook counting each node the steps run on a
+                      screen's bar, or nothing to count none.
+            recorded: Whether the driver records the run under `data/runs/`.
 
         Returns:
             The graph over `modules`, or over the steps the package ships
@@ -576,9 +575,9 @@ class Unflagged(BaseModel, extra="forbid", frozen=True):
         Validates `data` against the schema this stands in for.
 
         Args:
-            data    : The table the step returned.
-            inplace : The flag pandera's polars backend ignores.
-            rest    : The remaining keyword arguments pandera takes.
+            data: The table the step returned.
+            inplace: The flag pandera's polars backend ignores.
+            rest: The remaining keyword arguments pandera takes.
 
         Returns:
             The table, once the schema accepts it.

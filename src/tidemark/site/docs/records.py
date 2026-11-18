@@ -283,9 +283,9 @@ class Identity(BaseModel, extra="forbid", frozen=True):
         hex, and its name beside the cell `cells` holds for it.
 
         Args:
-            cells  : The last column's cell for each color, under the token
-                     the palette files the color by.
-            header : What the last column holds.
+            cells: The last column's cell for each color, under the token
+                   the palette files the color by.
+            header: What the last column holds.
         """
         return str(
             Table(

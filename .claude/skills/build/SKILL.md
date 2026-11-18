@@ -108,10 +108,10 @@ Agents and aggressive rounds over-flag in predictable ways here, and the pattern
 
 - **DRY across genuinely divergent modules**, where a merge needs several parameters to paper over real differences, reads worse than the repetition it removes, so count the divergence axes before proposing the merge
 - **Helpers used exactly once**, where extracting a helper consumed by a single caller adds an indirection that costs more than it saves, stay inline
-- **A binding whose name teaches**, such as the `residual` before a threshold or the `pass_time` before an interpolation, is not an inlinable binding however many times it reads
+- **A binding whose name teaches**, such as the `residual` before a threshold or the `pass_time` before an interpolation, stays however many times it reads, since a single-use binding is no defect
 - **A primitive no tutorial would point a student toward**, where a dense one-liner replaces four readable polars lines in the analysis's own vocabulary and the user then has to explain the one-liner to the stakeholder
 - **Universal-baseline overlap**, where two figure builders both set a title and axis labels, shares baseline scaffolding rather than a meaningful pattern worth a helper
-- **A `*_` or a derived input that clears a lint finding**, such as `*_` taking the arguments an outside API passes and the body never reads, which a plainer form would turn back into a finding, since the source carries no `# prose: ignore` and no `# prose: skip`
+- **A `*_`, a positional-only `/`, or a derived input that clears a lint finding**, such as `*_` taking the arguments an outside API passes and the body never reads, which a plainer form would turn back into a finding, since a finding is cleared by a shape that needs no `# prose:` directive, per `.claude/docs/python-style.md` → Clearing a Finding
 - **A property, a constructor, or a context manager on the record holding its data**, such as `Graph.adapters`, `Run.from_settings`, or `Chart.drawn`, which the object round put there, stays on the record even where one caller reads it, because it states a fact about the record rather than one step of the function that calls it, so a later round leaves it in place rather than folding it back into that function as a helper used once
 
 ---
@@ -382,7 +382,7 @@ This round moves behavior onto the record holding the data it reads, per `.claud
 | A branch on a flag or a mode a record carries | *A property the caller reads in place of the branch* |
 | A setup and a teardown around a block | *A context manager on the record that owns the resource* |
 
-The round proposes no class wrapped around one function, no record with a single caller, and no mutable class where a frozen record fits, since each adds a name without moving any behavior onto its data. Each finding names the record, the behavior moving onto it, and every caller that changes. After `mise format`, reread each record the round touched against `.claude/docs/python-style.md` → Code the Formatter Moves, since the formatter reorders a record's fields without their attribute docstrings and moves a function annotated with its own module's class to the end of the file.
+The round proposes no class wrapped around one function, no record with a single caller, and no mutable class where a frozen record fits, since each adds a name without moving any behavior onto its data. Each finding names the record, the behavior moving onto it, and every caller that changes. After `mise format`, reread each record the round touched against `.claude/docs/python-style.md` → Code the Formatter Moves, since the formatter reorders a record's fields without their attribute docstrings and moves a function annotated with its own module's class to the end of the function band.
 
 A round that changes code reopens one tightening round on the files it touched before Step 11 runs, since moving a constructor or a property onto a record can leave the code it replaced unused, or leave a binding that now reads its value only once, and an entry under **Known False-Positive Patterns** stops a later round from folding what this round placed back into its caller.
 

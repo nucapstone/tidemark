@@ -296,9 +296,9 @@ class Tides(ComparedTables):
         station fits.
 
         Args:
-            amplitude : Whether the table sets out the amplitude or the
-                        phase.
-            catalog   : The station catalog naming each gauge.
+            amplitude: Whether the table sets out the amplitude or the
+                       phase.
+            catalog: The station catalog naming each gauge.
         """
         pooled = self.pooled(catalog).pivot(
             "constituent",

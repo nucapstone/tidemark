@@ -102,9 +102,9 @@ class MidasTable(Dated):
         sphere `Reach` measures a reach on.
 
         Args:
-            config    : The settings naming the distance and the span.
-            positions : One row for each position, with its `latitude` and
-                        `longitude` in degrees.
+            config: The settings naming the distance and the span.
+            positions: One row for each position, with its `latitude` and
+                       `longitude` in degrees.
 
         Returns:
             One row for each position, beside `gnss_station`,
@@ -191,9 +191,9 @@ class MidasTable(Dated):
         of `gauges`, which a rebuild writes beside the tables it built.
 
         Args:
-            config : The settings `chosen` reads.
-            gauges : One row for each gauge, with its key, its `latitude`,
-                     and its `longitude` in degrees.
+            config: The settings `chosen` reads.
+            gauges: One row for each gauge, with its key, its `latitude`,
+                    and its `longitude` in degrees.
 
         Returns:
             The velocity of each station chosen, under the station's name,
@@ -301,11 +301,11 @@ class MidasTable(Dated):
         ones `chosen` reads out of the table.
 
         Args:
-            config : The settings `chosen` reads.
-            frame  : One row for each pass at each gauge, with the gauge's
-                     key, the `longitude` and `latitude` of the gauge in
-                     degrees, the UTC `time` the pass crossed it at, and its
-                     `height_navd88` in meters.
+            config: The settings `chosen` reads.
+            frame: One row for each pass at each gauge, with the gauge's
+                   key, the `longitude` and `latitude` of the gauge in
+                   degrees, the UTC `time` the pass crossed it at, and its
+                   `height_navd88` in meters.
 
         Returns:
             The frame beside the columns `chosen` or `recalled` adds,

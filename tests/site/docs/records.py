@@ -65,8 +65,8 @@ def tabled(identity: Identity, name: str) -> str:
     Reads what the identity page's region named `name` renders.
 
     Args:
-        identity : The identity page's tables.
-        name     : The region's name after the page's prefix.
+        identity: The identity page's tables.
+        name: The region's name after the page's prefix.
     """
     return next(
         region

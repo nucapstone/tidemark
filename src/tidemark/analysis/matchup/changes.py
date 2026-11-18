@@ -101,12 +101,12 @@ class Change(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         alike.
 
         Args:
-            config  : The settings naming the window, the fewest passes on
-                      either side, the resamples, and the seed.
-            samples : The paired samples, one row per sample, each holding
-                      its gauge, product, correction, pass, instant,
-                      baseline, temporality, and difference less its gauge's
-                      median.
+            config: The settings naming the window, the fewest passes on
+                    either side, the resamples, and the seed.
+            samples: The paired samples, one row per sample, each holding
+                     its gauge, product, correction, pass, instant,
+                     baseline, temporality, and difference less its gauge's
+                     median.
 
         Returns:
             One row per gauge, or across the gauges with no gauge named,
@@ -175,10 +175,10 @@ class Change(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         GNSS buoys in Bass Strait.
 
         Args:
-            config  : The settings naming the window, the fewest passes on
-                      either side, and the resamples.
-            product : The samples of the product and correction.
-            random  : The generator the resamples draw from.
+            config: The settings naming the window, the fewest passes on
+                    either side, and the resamples.
+            product: The samples of the product and correction.
+            random: The generator the resamples draw from.
 
         Returns:
             The window's days, the passes and the samples on each side, and

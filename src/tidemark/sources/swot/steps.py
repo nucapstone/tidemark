@@ -53,8 +53,8 @@ def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
     gauge then sits in the gap the two swaths leave beneath the satellite.
 
     Args:
-        stations : Every gauge the catalog holds.
-        tracks   : The nadir track of every pass the fetch kept.
+        stations: Every gauge the catalog holds.
+        tracks: The nadir track of every pass the fetch kept.
     """
     along, across = Position(
         col("latitude_nadir"),
@@ -181,8 +181,8 @@ def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFr
     where two keep as many, in the order the satellite flew them.
 
     Args:
-        distances : Where each gauge sits across every pass near it.
-        tracks    : The nadir track of every pass the fetch kept.
+        distances: Where each gauge sits across every pass near it.
+        tracks: The nadir track of every pass the fetch kept.
     """
     fullest = (
         tracks.filter(PassSchema.nominal())
@@ -222,9 +222,9 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     part of that pass or kept one whose swath left the gauge in the gap.
 
     Args:
-        crossings : Every pass whose nadir track runs within 60 km of
-                    a gauge.
-        cycles    : The instant each cycle of the 21-day orbit began.
+        crossings: Every pass whose nadir track runs within 60 km of a
+                   gauge.
+        cycles: The instant each cycle of the 21-day orbit began.
     """
     crossed = crossings.select(
         KEY,
@@ -275,10 +275,10 @@ def coasts(
     exactly one of them.
 
     Args:
-        config   : The settings naming the search radius.
-        samples  : The snapshot of the samples table, up to date with the
-                   parts each fetch kept.
-        stations : Every gauge the catalog holds.
+        config: The settings naming the search radius.
+        samples: The snapshot of the samples table, up to date with the
+                 parts each fetch kept.
+        stations: Every gauge the catalog holds.
     """
     table      = samples.record
     difference = col("coastline_distance") - col("distance_to_coast")
@@ -320,9 +320,9 @@ def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
     from its sensor's elevation.
 
     Args:
-        crossings : Every pass whose nadir track runs within 60 km of
-                    a gauge.
-        stations  : Every gauge the catalog holds.
+        crossings: Every pass whose nadir track runs within 60 km of a
+                   gauge.
+        stations: Every gauge the catalog holds.
     """
     covering = crossings.filter(CrossingSchema.covering())
     counted  = covering["cycle_number"].n_unique()
@@ -402,17 +402,17 @@ def heights(
     starts for that pass at that gauge.
 
     Args:
-        config    : The settings naming the search radius, every condition a
-                    usable sample meets, the reference, the fewest samples,
-                    the reduction, the bootstrap, and the GNSS station each
-                    gauge reads its land motion from.
-        crossings : Every pass whose nadir track runs within 60 km of
-                    a gauge.
-        geoid     : The snapshot of the GEOID18 grid.
-        gnss      : The snapshot of NGL's table of MIDAS velocities.
-        samples   : The snapshot of the samples table, up to date with the
-                    parts each fetch kept.
-        stations  : Every gauge the catalog holds.
+        config: The settings naming the search radius, every condition a
+                usable sample meets, the reference, the fewest samples, the
+                reduction, the bootstrap, and the GNSS station each gauge
+                reads its land motion from.
+        crossings: Every pass whose nadir track runs within 60 km of a
+                   gauge.
+        geoid: The snapshot of the GEOID18 grid.
+        gnss: The snapshot of NGL's table of MIDAS velocities.
+        samples: The snapshot of the samples table, up to date with the
+                 parts each fetch kept.
+        stations: Every gauge the catalog holds.
 
     Raises:
         FileNotFoundError: On NAVD 88, where `data/geoid/` or `data/gnss/`
@@ -494,9 +494,9 @@ def parts(catalog: Catalog, config: PipelineConfig) -> Snapshot[Subset]:
     settings name, on every run.
 
     Args:
-        catalog : The station catalog the package ships, whose gauges the
-                  fetch kept each pass around.
-        config  : The settings naming the collection and the file.
+        catalog: The station catalog the package ships, whose gauges the
+                 fetch kept each pass around.
+        config: The settings naming the collection and the file.
     """
     return Snapshot.of(Subset.over(catalog, config))
 
@@ -511,9 +511,9 @@ def samples(catalog: Catalog, config: PipelineConfig) -> Snapshot[Samples]:
     where none is, then takes a snapshot of its folder, on every run.
 
     Args:
-        catalog : The station catalog the package ships, whose gauges each
-                  fetch kept its passes around.
-        config  : The settings naming the collection and each file's reach.
+        catalog: The station catalog the package ships, whose gauges each
+                 fetch kept its passes around.
+        config: The settings naming the collection and each file's reach.
     """
     table = Samples.over(catalog, config)
 
@@ -543,13 +543,13 @@ def selection(
     empty for a condition the level carries nothing for.
 
     Args:
-        config   : The settings naming the search radius, every condition
-                   a usable sample meets, and the fewest usable samples a
-                   pass keeps.
-        heights  : One height for each pass at each gauge.
-        samples  : The snapshot of the samples table, up to date with the
-                   parts each fetch kept.
-        stations : Every gauge the catalog holds.
+        config: The settings naming the search radius, every condition a
+                usable sample meets, and the fewest usable samples a pass
+                keeps.
+        heights: One height for each pass at each gauge.
+        samples: The snapshot of the samples table, up to date with the
+                 parts each fetch kept.
+        stations: Every gauge the catalog holds.
     """
     levels = [KEY, "product"]
     nearby = samples.record.nearby(config, stations, samples.paths)

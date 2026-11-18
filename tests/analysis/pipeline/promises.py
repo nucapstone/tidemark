@@ -236,8 +236,8 @@ def test_the_last_sentence_states_the_columns_the_check_holds(
     column holds it to its declared type once cast.
 
     Args:
-        model : The table read.
-        said  : The sentence the card closes its list on.
+        model: The table read.
+        said: The sentence the card closes its list on.
     """
     assert Promises.of(model).sentences[-1] == said
 
@@ -258,8 +258,8 @@ def test_a_key_reads_as_the_columns_no_two_rows_share(
     key states no key at all.
 
     Args:
-        model : The table read.
-        said  : The sentences its key reads as.
+        model: The table read.
+        said: The sentences its key reads as.
     """
     assert list(Promises.keyed(model.to_schema())) == said
 
@@ -281,8 +281,8 @@ def test_the_shorter_list_of_columns_names_which_may_be_empty(
     empty and the filled columns is the shorter list.
 
     Args:
-        model : The table read.
-        said  : The sentence stating which columns may be empty.
+        model: The table read.
+        said: The sentence stating which columns may be empty.
     """
     assert said in Promises.of(model).sentences
 
@@ -456,8 +456,8 @@ def test_the_schema_is_found_through_every_wrapper_an_annotation_takes(
     states nothing.
 
     Args:
-        annotation : The return annotation read.
-        model      : The schema found, or nothing where it names none.
+        annotation: The return annotation read.
+        model: The schema found, or nothing where it names none.
     """
     assert getattr(Promises.promised(annotation), "model", None) == model
 
@@ -477,8 +477,8 @@ def test_a_figure_reads_as_the_page_sets_a_number(value: float, written: str):
     and takes a true minus sign.
 
     Args:
-        value   : The number a check holds.
-        written : How the card writes it.
+        value: The number a check holds.
+        written: How the card writes it.
     """
     assert Promises.figure(value) == written
 
@@ -498,8 +498,8 @@ def test_a_list_reads_as_english_writes_one(words: list[str], written: str):
     the last.
 
     Args:
-        words   : The words joined.
-        written : How the card writes them.
+        words: The words joined.
+        written: How the card writes them.
     """
     assert Promises.listed(words, "or") == written
 
