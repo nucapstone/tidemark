@@ -16,6 +16,7 @@ __pycache__/
 .mcp.json
 
 docs/public/coverage*.json
+docs/public/suite.json
 docs/.vitepress/.temp/
 docs/.vitepress/dist/
 docs/kit/node_modules/

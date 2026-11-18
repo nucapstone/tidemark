@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "cover"
-#MISE description = "Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`"
+#MISE description = "Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports beside the JUnit XML results, and passing any further arguments to `pytest`"
 
-pytest --cov --cov-report html --cov-report json --cov-report term "$@"
+pytest --cov --cov-report html --cov-report json --cov-report term --junit-xml .cache/coverage/py/results.xml -o junit_family=xunit1 "$@"

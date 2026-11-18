@@ -114,7 +114,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | Each release file a seed or a replay downloads, under its SHA-256, kept only while `packs.json` pins it | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
 | The digest of each file a check of a folder hashed, beside the size, inode, and modification time it held, one file per folder | `.cache/stamps/` | `Stamps.path` in `tidemark.sources.storage.store` |
 | The clone, the release's site, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.tooling.repo.replays` |
-| The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
+| The Python suite's coverage reports and its JUnit XML results | `.cache/coverage/py/` | `[tool.coverage.html].directory`, `[tool.coverage.json].output`, and `--junit-xml` in `.mise/tasks/py/cover` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
 
 The settings below hold a machine to the pinned toolchain, where the `[tool.uv]` table in `pyproject.toml` applies with or without mise and the rest apply only under it:

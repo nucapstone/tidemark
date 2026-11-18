@@ -12,25 +12,72 @@ and branches executed divided by every statement and branch the suite could
 have executed, so the pooled total rounds exactly as coverage.py rounds
 its own and never falls below the 95% each suite holds on its own. With
 `--publish-to`, `History.publish` writes the total into that directory
-beside the history of recent totals, extended with this workflow run's.
+beside the history of recent totals, extended with this workflow run's, and
+`Results.publish` writes the Python suite's results beside them, read from
+the JUnit XML report `py:cover` leaves beside its JSON summary.
 """
 
 from abc              import abstractmethod
+from collections      import Counter
+from collections.abc  import Sequence
 from coverage         import Coverage
 from coverage.results import Numbers, display_covered
 from cyclopts         import App, Parameter
+from math             import fsum
+from more_itertools   import map_reduce
+from operator         import attrgetter
 from os               import environ
-from pathlib          import Path
-from pydantic         import BaseModel, NonNegativeInt, RootModel, model_validator
+from pathlib          import Path, PurePosixPath
+from pydantic         import BaseModel, Field, NonNegativeFloat, NonNegativeInt, RootModel, computed_field
+from pydantic         import model_validator
 from pydantic_core    import from_json
 from task_io          import EnvironmentFile
-from typing           import Annotated, ClassVar, Self
+from typing           import Annotated, ClassVar, Literal, Self
 from urllib.parse     import urljoin
+from xml.etree.ElementTree import Element, parse
 
 from tidemark.sources.services.schemas import Fetched
 from tidemark.tooling.repo.tree        import Tree
 
 app = App(name="repo:tally", version_flags=())
+
+
+class Case(BaseModel, extra="ignore", frozen=True):
+    """
+    One `testcase` element of the JUnit XML report `py:cover` writes, read
+    from its attributes and the outcome its children record.
+    """
+
+    classname : str
+    file      : Annotated[str, Field(pattern=r"^tests(/[a-z_][a-z0-9_]*)+\.py$")]
+    name      : str
+    outcome   : Literal["failed", "passed", "skipped"]
+    time      : Annotated[float, Field(allow_inf_nan=False, ge=0)]
+
+    @property
+    def folder(self) -> str:
+        """
+        Names the folder holding the module the test sits in.
+        """
+        return PurePosixPath(self.file).parent.as_posix()
+
+    @classmethod
+    def read(cls, element: Element) -> Self:
+        """
+        Reads one `testcase` element, the test failing where a `failure`
+        or an `error` child records a phase of it failing, skipped where a
+        `skipped` child records a skip or an expected failure, and passed
+        otherwise.
+        """
+        children = {child.tag for child in element}
+        if children & {"error", "failure"}:
+            outcome = "failed"
+        elif "skipped" in children:
+            outcome = "skipped"
+        else:
+            outcome = "passed"
+
+        return cls.model_validate({**element.attrib, "outcome": outcome})
 
 
 class Counted(BaseModel, extra="ignore", strict=True):
@@ -60,37 +107,6 @@ class Counted(BaseModel, extra="ignore", strict=True):
         return self
 
 
-class Summary(BaseModel, extra="ignore", strict=True):
-    """
-    The totals one suite's coverage run wrote into the JSON summary its
-    report carries, each read strictly as a whole number.
-    """
-
-    artifact : ClassVar[str]
-    key      : ClassVar[str]
-
-    @classmethod
-    def read(cls, reused: Path | None = None) -> Self:
-        """
-        Reads the totals from the summary in the report a run of the same
-        tree attached, wherever `reused` holds that report in a directory
-        named for its artifact, and otherwise from the summary the suite's
-        own last coverage run wrote.
-        """
-        report = cls.written()
-        if reused and (attached := reused / cls.artifact / report.name).is_file():
-            report = attached
-
-        return cls.model_validate(from_json(report.read_bytes())[cls.key])
-
-    @classmethod
-    @abstractmethod
-    def written(cls) -> Path:
-        """
-        Names the summary the suite's own last coverage run writes.
-        """
-
-
 class Total(BaseModel, extra="forbid", frozen=True):
     """
     One workflow run's pooled total beside the commit it measured.
@@ -115,6 +131,87 @@ class Total(BaseModel, extra="forbid", frozen=True):
                 )
             )
         )
+
+
+class Written(BaseModel):
+    """
+    A report one suite's run writes, which a run of the same tree attaches
+    as the artifact `artifact` names.
+    """
+
+    artifact: ClassVar[str]
+
+    @classmethod
+    def located(cls, reused: Path | None = None) -> Path:
+        """
+        Names the report a run of the same tree attached, wherever `reused`
+        holds that report in a directory named for its artifact, and
+        otherwise the report the suite's own last run wrote.
+        """
+        report = cls.written()
+        if reused and (attached := reused / cls.artifact / report.name).is_file():
+            return attached
+
+        return report
+
+    @classmethod
+    @abstractmethod
+    def written(cls) -> Path:
+        """
+        Names the report the suite's own last run writes.
+        """
+
+
+class Folder(BaseModel, extra="forbid", frozen=True):
+    """
+    How the tests of one module folder ended, how long they ran in all, and
+    how many tests each of its modules holds, in the order of their paths.
+    """
+
+    failed  : NonNegativeInt
+    folder  : str
+    modules : list[NonNegativeInt]
+    passed  : NonNegativeInt
+    seconds : NonNegativeFloat
+    skipped : NonNegativeInt
+
+    @classmethod
+    def tallied(cls, cases: Sequence[Case]) -> Self:
+        """
+        Counts each outcome among `cases`, the elements of one folder's
+        tests, and the tests of each module, beside the seconds they ran,
+        rounded to the milliseconds the report records. Elements sharing
+        a `file`, a `classname`, and a `name` are one test, which pytest
+        writes twice, each failed, where its call fails and its teardown
+        errors, so each test counts once.
+        """
+        tests = {(case.file, case.classname, case.name): case.outcome for case in cases}
+        counted = Counter(tests.values())
+        modules = Counter(file for file, _, _ in tests)
+        return cls(
+            failed  = counted["failed"],
+            folder  = cases[0].folder,
+            modules = [modules[file] for file in sorted(modules)],
+            passed  = counted["passed"],
+            seconds = round(fsum(case.time for case in cases), 3),
+            skipped = counted["skipped"]
+        )
+
+
+class Summary(Written, extra="ignore", strict=True):
+    """
+    The totals one suite's coverage run wrote into the JSON summary its
+    report carries, each read strictly as a whole number.
+    """
+
+    key: ClassVar[str]
+
+    @classmethod
+    def read(cls, reused: Path | None = None) -> Self:
+        """
+        Reads the totals from the summary `located` names.
+        """
+        return cls.model_validate(from_json(cls.located(reused).read_bytes())[cls.key])
 
 
 class CoverageSummary(Summary):
@@ -219,6 +316,56 @@ class History(RootModel[list[Total]]):
         EnvironmentFile.OUTPUT.write([("history", totals)])
 
 
+class Results(Written, extra="forbid", frozen=True):
+    """
+    How the tests of each module folder ended in the Python suite's last
+    run, ordered by the folder's path, beside the tests it passed in all.
+    """
+
+    artifact : ClassVar[str] = CoverageSummary.artifact
+    file     : ClassVar[str] = "suite.json"
+
+    folders: list[Folder]
+
+    @computed_field
+    @property
+    def passed(self) -> int:
+        """
+        Counts the tests the run passed in every folder.
+        """
+        return sum(folder.passed for folder in self.folders)
+
+    def publish(self, directory: Path):
+        """
+        Writes these results into `suite.json` in `directory`.
+        """
+        directory.joinpath(self.file).write_text(
+            f"{self.model_dump_json()}\n",
+            encoding = "utf-8"
+        )
+
+    @classmethod
+    def read(cls, reused: Path | None = None) -> Self:
+        """
+        Reduces the JUnit XML report `located` names to one entry per
+        module folder, in the order of the folders' paths whatever order the
+        workers finished the modules in.
+        """
+        cases = map_reduce(
+            map(Case.read, parse(cls.located(reused)).iter("testcase")),
+            keyfunc = attrgetter("folder")
+        )
+        return cls(folders=[Folder.tallied(cases[folder]) for folder in sorted(cases)])
+
+    @classmethod
+    def written(cls) -> Path:
+        """
+        Names the JUnit XML report beside the JSON report coverage.py
+        writes.
+        """
+        return CoverageSummary.written().with_name("results.xml")
+
+
 class VitestSummary(Summary):
     """
     The totals Vitest writes for the site's suite, as the `json-summary`
@@ -259,8 +406,9 @@ def main(
     publish_to : Annotated[
         Path | None,
         Parameter(
-            help = "The directory the site publishes from, into which the total "
-            "and the extended history of recent totals are written."
+            help = "The directory the site publishes from, into which the total, "
+            "the extended history of recent totals, and the Python suite's results "
+            "are written."
         )
     ] = None,
     reused     : Annotated[
@@ -277,6 +425,7 @@ def main(
     """
     numbers = CoverageSummary.read(reused).numbers + VitestSummary.read(reused).numbers
     if publish_to:
+        Results.read(reused).publish(publish_to)
         History.from_site(urljoin(Tree().homepage, History.file)).publish(
             publish_to,
             numbers
