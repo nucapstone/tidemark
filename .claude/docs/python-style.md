@@ -50,10 +50,9 @@ The most common lint finding is `inlinable-bindings`, which [its page](https://p
 
 The formatter moves code as well as reshaping it, and a move produces a diff that reads as a deliberate restructuring when none was intended.
 
-- A module-level function whose parameter is annotated with a class the same module declares sorts below every function naming none (*measured at Prose 0.11.0, target 3.15*), so changing a signature to take a local record moves the function from its alphabetical position to the end of the function band, although [`alphabetize-siblings`](https://prose.fyi/rules/ordering/alphabetize-siblings) documents that pin only for a non-deferred annotation. The same function without that annotation stays where it sat
 - A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. A record written as `zebra`, `beta = "x"`, `mid`, and `alpha = 1` comes back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left where they sat (*measured at Prose 0.11.0*). A constraint inlined onto a field sorts with the assigned group because of the `=` alone, even where the field stays required
 
-So a definition in a new position is checked against an annotation change before any intent is read into it. What the field reorder does to a record's published descriptions, and what to do about it, sits under Descriptions Are Written Once below.
+What the field reorder does to a record's published descriptions, and what to do about it, sits under Descriptions Are Written Once below.
 
 ## Configured Divergences
 
@@ -62,9 +61,9 @@ So a definition in a new position is checked against an annotation change before
 | `[tool.prose].target-version` | `"3.15"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
 | `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
 | `[tool.prose.rules.align-colons].align-docstring-entries` | `false` | An `Args` entry keeps its `:` flush against the parameter's name, since `docstring_parser`, which cyclopts reads a command's help from, takes everything before the `:` as the name, padding included, per [`align-colons`](https://prose.fyi/rules/alignment/align-colons) |
-| `[[tool.prose.overrides]]` on `cut.py`, `prune.py`, and `task_io.py` under `.mise/tasks/gha/` | `target-version = "3.14"` | Those scripts run on the `python3` `ubuntu-26.04` carries, which is 3.14, per `ci.md`, so a form of syntax 3.14 does not read fails `mise lint` at exit code `3` |
+| `[[tool.prose.overrides]]` on `cut.py`, `prune.py`, and `task_io.py` under `.mise/tasks/gha/` | `target-version = "3.14"` | Those scripts run on the `python3` `ubuntu-26.04` carries, which is 3.14, per `ci.md`, so a form of syntax 3.14 does not read fails `mise lint` at exit code `3`, whereas a name the standard library adds in 3.15 (*`frozendict`, `TypeForm`*) passes the check and fails only on the runner |
 
-Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Every key the [configuration reference](https://prose.fyi/reference/configuration) documents is ordinary surface, set with its reason in this table.
+Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Every key the [configuration reference](https://prose.fyi/reference/configuration) documents is ordinary surface.
 
 ---
 
@@ -175,7 +174,7 @@ The judgment calls beyond the casing:
 - A quantity carries its unit in its name where the unit is not the obvious one (*`radius_m`, `window_minutes`*), and a height carries its reference where two are in play (*`height_ellipsoid`, `height_navd88`*), because a bare `height` is the mistake this project exists to catch
 - One-letter names stay in clear math contexts only, where `x` and `y` for axes, `i` for a tight loop index, and `n` for a count are fine
 - **Avoid constants as much as possible.** Most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings are fields of `PipelineConfig`, read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), where a constant earns its place only once two or more modules read it
-- **A comment above a constant travels with it,** since [`band-constants`](https://prose.fyi/rules/ordering/band-constants) carries an own-line comment wherever it places the member below it, and the block keeps one `=` alignment across the comment
+- **A comment above a constant travels with it,** since [`band-constants`](https://prose.fyi/rules/ordering/band-constants) carries an own-line comment wherever it places the member below it, whereas a comment line ends a run for [`align-equals`](https://prose.fyi/rules/alignment/align-equals), so the constants above it and below it align as two runs
 - **A name is distinct across the repository.** A class, a function, and a module-level name each read as one clear word where one reads clearly and as a compound otherwise, and no two modules define the same top-level name, so the drafts lint names its record `Body` because `gha/cut.py` already defines `Draft`, and each audit check takes a `Check` suffix because `tidemark.site.docs` already defines `Labels` and `Tasks`. A name that a contract outside the module fixes stays as that contract spells it:
 
    - A CLI subcommand, which cyclopts names from its function

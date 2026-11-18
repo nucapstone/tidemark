@@ -382,7 +382,7 @@ This round moves behavior onto the record holding the data it reads, per `.claud
 | A branch on a flag or a mode a record carries | *A property the caller reads in place of the branch* |
 | A setup and a teardown around a block | *A context manager on the record that owns the resource* |
 
-The round proposes no class wrapped around one function, no record with a single caller, and no mutable class where a frozen record fits, since each adds a name without moving any behavior onto its data. Each finding names the record, the behavior moving onto it, and every caller that changes. After `mise format`, reread each record the round touched against `.claude/docs/python-style.md` → Code the Formatter Moves, since the formatter reorders a record's fields without their attribute docstrings and moves a function annotated with its own module's class to the end of the function band.
+The round proposes no class wrapped around one function, no record with a single caller, and no mutable class where a frozen record fits, since each adds a name without moving any behavior onto its data. Each finding names the record, the behavior moving onto it, and every caller that changes. After `mise format`, reread each record the round touched against `.claude/docs/python-style.md` → Code the Formatter Moves, since the formatter reorders a record's fields without their attribute docstrings.
 
 A round that changes code reopens one tightening round on the files it touched before Step 11 runs, since moving a constructor or a property onto a record can leave the code it replaced unused, or leave a binding that now reads its value only once, and an entry under **Known False-Positive Patterns** stops a later round from folding what this round placed back into its caller.
 

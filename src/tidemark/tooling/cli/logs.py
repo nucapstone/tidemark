@@ -2,12 +2,6 @@
 Holds `Verbose`, the annotation each command that reaches the analysis steps
 gives its `--verbose` flag, so the help a reader sees is written once rather
 than once per command.
-
-The help sits in the annotation rather than in a command's `Args` block,
-because the formatter pads the names in an `Args` block of more than one
-entry so that they align, `docstring_parser` reads that padding as part of
-the name, and the padded name then matches no parameter, so cyclopts prints
-an empty help cell for every entry in the block.
 """
 
 from cyclopts import Parameter

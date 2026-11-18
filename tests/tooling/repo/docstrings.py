@@ -1,7 +1,7 @@
 """
 Pins that the docstring check compares the names in each `Args` section with
-its function's signature, reads the padded layout `mise format` writes, and
-passes every mismatch on as a warning.
+its function's signature, reads a name with or without padding before its
+colon, and passes every mismatch on as a warning.
 """
 
 from common.tasks import TreeWriter

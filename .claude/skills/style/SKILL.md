@@ -21,7 +21,7 @@ mise format -- --diff
 mise format
 ```
 
-Show the user the raw output and the exact command that produced it, capturing the real exit code without a pipe in front of it. Build to the formatter's defaults, and set any key the [configuration reference](https://prose.fyi/reference/configuration) documents with its reason beside its row in `.claude/docs/python-style.md` → Configured Divergences.
+Show the user the raw output and the exact command that produced it, capturing the real exit code without a pipe in front of it. Build to the formatter's defaults, where every key the [configuration reference](https://prose.fyi/reference/configuration) documents is ordinary surface.
 
 ## Step 3: Resolve the Findings
 
@@ -50,4 +50,4 @@ Read each file in full once and fix, as you read, the things `.claude/docs/pytho
 
 ## Step 5: Summary
 
-List what the formatter rewrote and what you changed by judgment, per file, naming the shape each lint finding was restructured into. A clean file is reported in one line. This skill applies its fixes as it reads, so it holds no approval gate, and when `/build` invoked it the build continues into its next round in the same turn.
+List what the formatter rewrote and what you changed by judgment, per file, naming the shape that cleared each lint finding, or its directive beside the URL of the spec filed on `prose` for it. A clean file is reported in one line. This skill applies its fixes as it reads, so it holds no approval gate, and when `/build` invoked it the build continues into its next round in the same turn.
