@@ -257,10 +257,10 @@ class ErddapRecord(Fetched):
         `header`.
 
         Args:
-            header  : What the table's first line opens on.
-            url     : The address `erddapy` built for this query.
-            options : Further arguments for `read_csv`, such as the rows to
-                      skip beneath the header.
+            header: What the table's first line opens on.
+            url: The address `erddapy` built for this query.
+            options: Further arguments for `read_csv`, such as the rows to
+                     skip beneath the header.
 
         Returns:
             That table as a frame.
@@ -353,13 +353,12 @@ class UsgsFetched(Fetched):
         does.
 
         Raises:
-            HTTPError        : When the API refuses the request past its
-                               hourly limit, naming the seconds until the
-                               limit resets, or rejects the key sent, naming
-                               where it came from, or still refuses the
-                               request once `patience` stops.
-            RequestException : When `~/.netrc` holds a line the standard
-                               library cannot read, so no key can be read.
+            HTTPError: When the API refuses the request past its hourly
+                       limit, naming the seconds until the limit resets, or
+                       rejects the key sent, naming where it came from, or
+                       still refuses the request once `patience` stops.
+            RequestException: When `~/.netrc` holds a line the standard
+                              library cannot read, so no key can be read.
         """
         try:
             return super().answered(url, read=read, **params)

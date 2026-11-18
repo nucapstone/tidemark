@@ -1180,10 +1180,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         each such name.
 
         Args:
-            known : The names the palette holds.
-            names : The names one part of the palette reads.
-            kind  : What each name in `known` names, which the error
-                    reports.
+            known: The names the palette holds.
+            names: The names one part of the palette reads.
+            kind: What each name in `known` names, which the error reports.
         """
         if unknown := set(names) - set(known):
             raise ValueError(f"no {kind} is named {', '.join(sorted(unknown))}")

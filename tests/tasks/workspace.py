@@ -50,8 +50,8 @@ class Layout:
         the task links beside the `CLAUDE.md` and the `rules` it leaves out.
 
         Args:
-            parent : The name of the directory the checkout sits in.
-            slug   : The name of the checkout's own directory.
+            parent: The name of the directory the checkout sits in.
+            slug: The name of the checkout's own directory.
         """
         claude = self.root / parent / slug / ".claude"
         for piece in (*FOLDERS, "rules"):

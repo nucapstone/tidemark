@@ -1128,11 +1128,10 @@ class Store(BaseModel, extra="forbid"):
         an earlier fetch of the same request left, including a partial one.
 
         Args:
-            directory : A fetched directory under `data/`, such as a
-                        collection's directory beneath the SWOT directory.
-            request   : The record of what the fetch sends, each value a
-                        JSON type or a date, which `to_text` writes as its
-                        `str`.
+            directory: A fetched directory under `data/`, such as a
+                       collection's directory beneath the SWOT directory.
+            request: The record of what the fetch sends, each value a JSON
+                     type or a date, which `to_text` writes as its `str`.
 
         Raises:
             TypeError: When `request` holds a `set` or another value that

@@ -199,10 +199,10 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         lets go of the readings it read.
 
         Args:
-            config  : The settings naming the window between two readings.
-            heights : The height each pass gives at each gauge.
-            ratings : The lab's rating of each gauge.
-            series  : The snapshot of each gauge's series.
+            config: The settings naming the window between two readings.
+            heights: The height each pass gives at each gauge.
+            ratings: The lab's rating of each gauge.
+            series: The snapshot of each gauge's series.
         """
         passes = heights.select(
             KEY,

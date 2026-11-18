@@ -35,9 +35,9 @@ class Tables(BaseModel, extra="forbid"):
         graph's cache keeps under the same key.
 
         Args:
-            graph     : The graph computing the tables.
-            overrides : A result under the name of each step it stands in
-                        for, as `Graph.compute` takes them.
+            graph: The graph computing the tables.
+            overrides: A result under the name of each step it stands in
+                       for, as `Graph.compute` takes them.
         """
         return cls(
             **(graph or Graph.over()).compute(*cls.model_fields, overrides=overrides)

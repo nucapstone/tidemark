@@ -53,8 +53,8 @@ class Harmonics(Tables):
         metadata API, every station at once, each through `Fetched.sent`.
 
         Args:
-            stations : The NOAA stations, `station` beside `coops_id`.
-            track    : Hands over each read as it answers.
+            stations: The NOAA stations, `station` beside `coops_id`.
+            track: Hands over each read as it answers.
         """
         keys = dict(stations.select("coops_id", KEY).iter_rows())
 

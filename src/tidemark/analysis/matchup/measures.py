@@ -220,13 +220,13 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         one gauge's samples at once.
 
         Args:
-            config   : The settings naming the radius and the window.
-            ratings  : The lab's rating of each gauge.
-            samples  : The snapshot of the samples table.
-            screened : Each pass the screen sets aside, under its gauge, its
-                       cycle, and its pass.
-            series   : The snapshot of each gauge's series.
-            stations : Every gauge the catalog holds.
+            config: The settings naming the radius and the window.
+            ratings: The lab's rating of each gauge.
+            samples: The snapshot of the samples table.
+            screened: Each pass the screen sets aside, under its gauge, its
+                      cycle, and its pass.
+            series: The snapshot of each gauge's series.
+            stations: Every gauge the catalog holds.
         """
         table = samples.record
         kept  = [
@@ -326,11 +326,11 @@ def summarized(
     out, leaving out each value resting on fewer than `min_passes` passes.
 
     Args:
-        config : The settings naming the fewest samples and passes.
-        frame  : The differences, one row per sample, of which a lazy frame
-                 reads only the columns the summary reads.
-        keys   : The columns each row of the summary stands for.
-        more   : Each further summary, under its column's name.
+        config: The settings naming the fewest samples and passes.
+        frame: The differences, one row per sample, of which a lazy frame
+               reads only the columns the summary reads.
+        keys: The columns each row of the summary stands for.
+        more: Each further summary, under its column's name.
     """
     deviations = deviation(col("difference"))
 

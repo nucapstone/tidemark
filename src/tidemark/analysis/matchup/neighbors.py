@@ -68,10 +68,10 @@ class Neighbor(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         that `Pairing.screened` keeps, over the hours both series hold.
 
         Args:
-            passes         : The gauge's rows of the pairs table.
-            series         : Each gauge's series under its key.
-            window_minutes : The most minutes apart the readings around a
-                             pass may sit.
+            passes: The gauge's rows of the pairs table.
+            series: Each gauge's series under its key.
+            window_minutes: The most minutes apart the readings around a
+                            pass may sit.
 
         Returns:
             One row per hour, holding the gauge's key, the neighbor's, the

@@ -212,8 +212,8 @@ class Segments(BaseModel, extra="forbid", frozen=True):
         their shared end by the sum of their two normals.
 
         Args:
-            latitude  : Degrees north of each position.
-            longitude : Degrees east of each position.
+            latitude: Degrees north of each position.
+            longitude: Degrees east of each position.
 
         Returns:
             The distance in meters of each position, one for each.
@@ -256,9 +256,9 @@ class Segments(BaseModel, extra="forbid", frozen=True):
         segment's own by normalizing points spaced evenly along its chord.
 
         Args:
-            box   : The box whose center the plane touches.
-            lines : One row for each vertex beside the `line` it belongs to,
-                    in the order each line runs.
+            box: The box whose center the plane touches.
+            lines: One row for each vertex beside the `line` it belongs to,
+                   in the order each line runs.
         """
         vectors   = Position(lines["latitude"], lines["longitude"]).vectors
         line      = lines["line"].to_numpy()

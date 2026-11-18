@@ -17,7 +17,7 @@ class DocstringCheck(Check):
     Passes on as a warning each name that a function's `Args` section lists
     and its signature leaves out, each parameter its signature takes and a
     section listing others leaves out, and each section that cannot be read,
-    taking the names out of the padded layout `mise format` writes.
+    reading a name with or without padding before its colon.
     """
 
     @staticmethod

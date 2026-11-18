@@ -61,15 +61,15 @@ def measurements(
     the bins `Condition.binned` names for each condition.
 
     Args:
-        config    : The settings naming the radius, the window, how far
-                    off the screen keeps a pass, and the fewest samples and
-                    passes a row rests on.
-        pairs     : Each pass paired with the gauge's level at its instant.
-        ratings   : The lab's rating of each gauge.
-        residuals : Each gauge's summary of its residuals.
-        samples   : The snapshot of the samples table.
-        series    : The snapshot of each gauge's series.
-        stations  : Every gauge the catalog holds.
+        config: The settings naming the radius, the window, how far off the
+                screen keeps a pass, and the fewest samples and passes a row
+                rests on.
+        pairs: Each pass paired with the gauge's level at its instant.
+        ratings: The lab's rating of each gauge.
+        residuals: Each gauge's summary of its residuals.
+        samples: The snapshot of the samples table.
+        series: The snapshot of each gauge's series.
+        stations: Every gauge the catalog holds.
     """
     with Measure.over(
         config   = config,
@@ -141,10 +141,10 @@ def hourly(
     keep, leaving out a gauge with no pass or either series unfetched.
 
     Args:
-        config    : The settings naming the window between two readings.
-        neighbors : Each gauge set beside a neighbor.
-        pairs     : Each pass paired with the gauge's level at its instant.
-        series    : The snapshot of each gauge's series.
+        config: The settings naming the window between two readings.
+        neighbors: Each gauge set beside a neighbor.
+        pairs: Each pass paired with the gauge's level at its instant.
+        series: The snapshot of each gauge's series.
     """
     fetched = {
         snapshot.record.station: snapshot.record
@@ -206,12 +206,10 @@ def traces(
     positive.
 
     Args:
-        config        : The settings naming how far off the screen keeps
-                        a pass.
-        ground_tracks : The ground track of every pass near a gauge.
-        heights       : The height each pass gives at each gauge.
-        pairs         : Each pass paired with the gauge's level at its
-                        instant.
+        config: The settings naming how far off the screen keeps a pass.
+        ground_tracks: The ground track of every pass near a gauge.
+        heights: The height each pass gives at each gauge.
+        pairs: Each pass paired with the gauge's level at its instant.
     """
     keys = [KEY, "cycle_number", "pass_number"]
 
@@ -261,10 +259,10 @@ def residuals(
     correlation of the pass heights with the paired levels.
 
     Args:
-        config   : The settings naming how far off the screen keeps a pass.
-        pairs    : Each pass paired with the gauge's level at its instant.
-        ratings  : The lab's rating of each gauge.
-        stations : Every gauge the catalog covers.
+        config: The settings naming how far off the screen keeps a pass.
+        pairs: Each pass paired with the gauge's level at its instant.
+        ratings: The lab's rating of each gauge.
+        stations: Every gauge the catalog covers.
     """
     kept     = col("kept")
     residual = col("residual").filter(kept)
@@ -351,14 +349,14 @@ def pairings(
     error the anchors measure on each reading.
 
     Args:
-        config   : The settings naming the window between two readings, the
-                   gauges reading a dry bed, and the stretches hidden at
-                   each anchor and the seed they are drawn from.
-        heights  : The height each pass gives at each gauge.
-        ratings  : The lab's rating of each gauge.
-        series   : The snapshot of each gauge's series.
-        stations : Every gauge the catalog holds, its latitude and whether
-                   it is an anchor.
+        config: The settings naming the window between two readings, the
+                gauges reading a dry bed, and the stretches hidden at each
+                anchor and the seed they are drawn from.
+        heights: The height each pass gives at each gauge.
+        ratings: The lab's rating of each gauge.
+        series: The snapshot of each gauge's series.
+        stations: Every gauge the catalog holds, its latitude and whether it
+                  is an anchor.
     """
     placed = Placement.placed(stations)
     gauges = gathered(

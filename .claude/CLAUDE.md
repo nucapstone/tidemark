@@ -158,7 +158,7 @@ In source:
 
 - A docstring on every module, function, and class, opening on a third-person verb and never on *"Returns"*
 - The value named once, in its `Returns` section, with `Args` and `Returns` kept to what is worth naming
-- A command takes a summary, help per parameter, and a closing `Examples`, one parameter in `Args` and two or more inline
+- A command takes a summary, help per parameter, and a closing `Examples`
 - A docstring states logic rather than motivation, in the current state of the code
 - A `#` comment only where the logic is obscure, one line long, stating no history, ticket, step, or compliment
 - Backticks the only rich formatting inside a comment
@@ -168,7 +168,7 @@ In source:
 
 Mechanical Python form is whatever `prose format` produces at the defaults the `[tool.prose]` table in `pyproject.toml` sets, so it is settled by running `mise format` rather than by hand, and `mise lint` reports every rewrite the formatter would make and every lint finding. `.claude/docs/python-style.md` covers what the tool cannot decide.
 
-Fix the root cause rather than the fastest path. Trace a problem to its origin, reuse the primitive the installed stack already provides, and never silence a warning one message at a time. No line suppresses a lint or format rule inline, neither a `# prose: ignore` nor a `# prose: skip`, and a change of syntax made only to get past a rule counts as a suppression too, so each finding is restructured into its idiomatic shape, per `.claude/docs/python-style.md` → Clearing a Finding.
+Fix the root cause rather than the fastest path. Trace a problem to its origin, reuse the primitive the installed stack already provides, and never silence a warning one message at a time. A finding is cleared by giving the code a shape that needs no `# prose:` directive, and where no shape clears it, a spec filed on `prose` covers the case while the narrowest directive stands with that issue's URL beside it until the fix ships. An escape the formatter documents outside a comment (*a positional-only `/`, a rule facet, a `[[tool.prose.overrides]]` entry*) is no suppression, and a single-use binding is no defect, per `.claude/docs/python-style.md` → Clearing a Finding.
 
 ### Upstream Primitives First
 

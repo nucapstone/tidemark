@@ -209,9 +209,9 @@ class Invocation(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         subcommand it runs from the words it hands that subcommand.
 
         Args:
-            app   : The `tidemark` command.
-            task  : The task's name.
-            words : The words the task's line writes after `tidemark`.
+            app: The `tidemark` command.
+            task: The task's name.
+            words: The words the task's line writes after `tidemark`.
         """
         path, _, rest = app.parse_commands(words)
         return cls(path=path, task=task, words=rest)
@@ -340,12 +340,12 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         Reads the subcommand the last of `apps` runs.
 
         Args:
-            apps        : Every app from the `tidemark` command down to the
-                          one running the subcommand, which cyclopts reads a
-                          subcommand's defaults through.
-            invocations : The command line of each task running a
-                          subcommand, keyed by the names that reach that
-                          subcommand from `tidemark`.
+            apps: Every app from the `tidemark` command down to the
+                  one running the subcommand, which cyclopts reads a
+                  subcommand's defaults through.
+            invocations: The command line of each task running a subcommand,
+                         keyed by the names that reach that subcommand from
+                         `tidemark`.
         """
         root, *_, app = apps
         parsed        = docstring_parse(app.help, "markdown")
@@ -417,9 +417,8 @@ class Commands(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         line runs each one.
 
         Args:
-            app         : The `tidemark` command.
-            invocations : The command line of each task running a
-                          subcommand.
+            app: The `tidemark` command.
+            invocations: The command line of each task running a subcommand.
         """
         keyed = {invocation.path: invocation for invocation in invocations}
         return cls(

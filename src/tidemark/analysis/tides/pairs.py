@@ -77,12 +77,12 @@ class TidePairs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         the gauge.
 
         Args:
-            config  : The settings naming the gauges reading a dry bed, the
-                      lengths and the count of the stretches hidden at each
-                      anchor, and the seed they are drawn from.
-            pairing : The gauge's series beside the passes over it.
-            placed  : Whether each gauge is an anchor and its latitude,
-                      under its key, as `Placement.placed` gives them.
+            config: The settings naming the gauges reading a dry bed, the
+                    lengths and the count of the stretches hidden at each
+                    anchor, and the seed they are drawn from.
+            pairing: The gauge's series beside the passes over it.
+            placed: Whether each gauge is an anchor and its latitude, under
+                    its key, as `Placement.placed` gives them.
         """
         if pairing.dropped:
             return None

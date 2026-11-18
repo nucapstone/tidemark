@@ -90,14 +90,14 @@ def checks(
     for each gauge the lab keeps, several stations at a time.
 
     Args:
-        harmonics : The constants NOAA publishes for each NOAA station.
-        heights   : The height each pass gives at each gauge, whose first
-                    and last instants bound the days each gauge's fit reads.
-        ratings   : The lab's rating of each gauge, whose dropped gauges are
-                    fit no tide and so set no record length.
-        series    : The snapshot of each gauge's series.
-        stations  : Every gauge the catalog holds, its latitude and whether
-                    it is an anchor.
+        harmonics: The constants NOAA publishes for each NOAA station.
+        heights: The height each pass gives at each gauge, whose first and
+                 last instants bound the days each gauge's fit reads.
+        ratings: The lab's rating of each gauge, whose dropped gauges are
+                 fit no tide and so set no record length.
+        series: The snapshot of each gauge's series.
+        stations: Every gauge the catalog holds, its latitude and whether it
+                  is an anchor.
     """
     fetched = {
         snapshot.record.station: snapshot.record
