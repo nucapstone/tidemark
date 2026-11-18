@@ -61,22 +61,6 @@ describe('the install’s terminal', () => {
     expect(rows(terminal).slice(-2)).toStrictEqual(['Replay of 1.3.0 passed', 'you@Mac ~ %'])
   })
 
-  test.for(WINDOWS)('titles its $cols columns', async ({ cols, windowed }) => {
-    const { terminal } = await mounted({ windowed })
-    await after(100)
-    const running = terminal.get('.truncate').text()
-    await after(PLAYED)
-    expect([running, terminal.get('.truncate').text()])
-      .toStrictEqual([`you — sh — ${cols}×24`, `you — -zsh — ${cols}×24`])
-  })
-
-  test('stands each row whole, so the strip keeps its shape and the screen scrolls sideways', async () => {
-    const { terminal } = await mounted()
-    await after(PLAYED)
-    const screen = terminal.get('[aria-label^="Terminal"]')
-    expect(screen.findAll(':scope > div:not(.whitespace-pre)')).toStrictEqual([])
-  })
-
   test('draws the cursor on the row it stands on, and only while the script shows it', async () => {
     const { terminal } = await mounted()
     await after(100)
@@ -92,6 +76,31 @@ describe('the install’s terminal', () => {
     isDark.value = false
     await after(2000)
     expect(dark.get('[aria-label^="Terminal"]').html()).not.toBe(light.get('[aria-label^="Terminal"]').html())
+  })
+})
+
+describe('the install terminal’s columns', () => {
+  test.for(WINDOWS)('titles its $cols columns', async ({ cols, windowed }) => {
+    const { terminal } = await mounted({ windowed })
+    await after(100)
+    const running = terminal.get('.truncate').text()
+    await after(PLAYED)
+    expect([running, terminal.get('.truncate').text()])
+      .toStrictEqual([`you — sh — ${cols}×24`, `you — -zsh — ${cols}×24`])
+  })
+
+  test.for(WINDOWS)('sets its strip once, to its $cols columns', async ({ cols, windowed }) => {
+    const { terminal } = await mounted({ windowed })
+    await after(PLAYED)
+    expect(rows(terminal).filter(row => row.includes('▄')).map(row => row.trimEnd().length))
+      .toStrictEqual([(Math.floor((cols - 7) / 7) + 1) * 7])
+  })
+
+  test('stands each row whole, so the strip keeps its shape and the screen scrolls sideways', async () => {
+    const { terminal } = await mounted()
+    await after(PLAYED)
+    const screen = terminal.get('[aria-label^="Terminal"]')
+    expect(screen.findAll(':scope > div:not(.whitespace-pre)')).toStrictEqual([])
   })
 })
 

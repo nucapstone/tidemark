@@ -77,8 +77,8 @@ const short = (value: number): string => String(value).replace(/^(-?)0\./u, '$1.
  * The path `d` draws, written with relative moves and lines, each point kept
  * to `STEP`, a line to where the pen already stands left out, where it is
  * drawn from points alone, each point after a move's first a line, and `d` as
- * it stands otherwise. A number ends where a sign or a second point opens the
- * next, as a path writes them.
+ * it stands otherwise. A number ends where a sign or a second decimal point
+ * opens the next, as a path writes them.
  */
 function compacted(d: string): string {
   if (/[^\d\s,.LMZ-]/u.test(d)) return d
@@ -151,6 +151,18 @@ it('reads a minus sign as the start of the next number', () => {
   expect(compacted('M-1-2L3-4')).toBe('m-1-2l4-2')
 })
 
-it.for(['M1.5 3.5 5 7l3.5-3.5', 'M1 2 3', 'M1 2Z3'])('keeps the path %s, drawn some other way, as it stands', d => {
+it('closes a move drawn through several points back to its first', () => {
+  expect(compacted('M1 2 3 4ZM5 6')).toBe('m1,2l2,2zm4,4')
+})
+
+it('leaves out a point after a move’s first where the pen already stands', () => {
+  expect(compacted('M1 2 1.1 2 3 4')).toBe('m1,2l2,2')
+})
+
+it('reads a second decimal point as the start of the next number', () => {
+  expect(compacted('M.5.5L1.5.5')).toBe('m.5,.5l1,0')
+})
+
+it.for(['M1.5 3.5 5 7l3.5-3.5', 'M1 2 3', 'M1 2Z3', 'M1 2L'])('keeps the path %s, drawn some other way, as it stands', d => {
   expect(compacted(d)).toBe(d)
 })

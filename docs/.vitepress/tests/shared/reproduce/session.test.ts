@@ -27,7 +27,7 @@ const texts = (screen: Screen): string[] =>
  * are left out, since a terminal wraps those.
  */
 const drawn = (cols: number): string[] =>
-  texts(Screen.of(new Session('light', '1.3.0', cols).tape(), COLS * 2)).filter(row => !row.includes('https://'))
+  texts(Screen.of(new Session('light', '1.3.0', cols).tape(), cols * 2)).filter(row => !row.includes('https://'))
 
 /**
  * Each color of the tide the setup script works out for `inks` on a terminal
