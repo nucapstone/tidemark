@@ -152,6 +152,102 @@
   @keyframes wire-pen { from { stroke-dashoffset: 1; } }
 }
 
+/* The card a mark of the offsets page opens, which rises out of the filter's key as a swell. Its box
+   widens out of the key's at a move's pace while its edge, a row of crests each the link's own crest
+   drawn twice as large, climbs from the key's top edge past the card's own over the turn, rolling two
+   crests sideways as it climbs. Each of its parts lifts behind the edge a lag after the part below it,
+   the closing line first and the band last, rising 2 px past its place before it settles. A reader who
+   prefers reduced motion sees the card fade in and out whole over the calm pause instead, set
+   important in the `base` layer, which `site.css` declares ahead of the `legacy` layer holding
+   VitePress's base sheet, so it outranks that sheet's 1 ms duration under that preference. The card
+   carries `--tm-key-height`, the key's height, and `--tm-swell-x`, how far the key sits in from each
+   of its sides, each registered so a rule reads it as a declared property, and each part
+   `--tm-swell-step`, how many parts stand below it. */
+@property --tm-key-height {
+  syntax   : '*';
+  inherits : false;
+}
+
+@property --tm-swell-x {
+  syntax   : '*';
+  inherits : false;
+}
+
+@theme {
+  --animate-swell       : swell-opens var(--tm-time-move) var(--tm-glide) backwards,
+                          swell-tide var(--tm-time-turn) var(--tm-glide) backwards;
+  --animate-swell-fades : swell-fades var(--tm-pause-calm) var(--tm-ease-steady) backwards;
+  --animate-swell-rises : swell-rises var(--tm-time-settle) var(--tm-glide) backwards;
+
+  @keyframes swell-fades {
+    from { opacity: 0; }
+  }
+
+  @keyframes swell-opens {
+    from { clip-path: inset(0 var(--tm-swell-x) 0 round var(--tm-radius-16)); }
+    to   { clip-path: inset(0 0 0 round var(--tm-radius-6)); }
+  }
+
+  @keyframes swell-rises {
+    0% {
+      opacity   : 0;
+      translate : 0 var(--tm-space-12);
+    }
+
+    60% {
+      opacity   : var(--tm-opacity-100);
+      translate : 0 calc(-1 * var(--tm-space-2));
+    }
+
+    100% {
+      opacity   : var(--tm-opacity-100);
+      translate : none;
+    }
+  }
+
+  @keyframes swell-tide {
+    from, to {
+      mask-image  : radial-gradient(circle var(--tm-space-8) at 50% 0, transparent var(--tm-space-6), var(--tm-ink) var(--tm-space-8));
+      mask-repeat : repeat-x;
+    }
+
+    from {
+      mask-position : 0 100%;
+      mask-size     : var(--tm-space-20) calc(var(--tm-key-height) + var(--tm-space-16));
+    }
+
+    to {
+      mask-position : calc(2 * var(--tm-space-20)) 100%;
+      mask-size     : var(--tm-space-20) calc(100% + var(--tm-space-8));
+    }
+  }
+}
+
+@utility swell-card {
+  @variant motion-safe { animation: var(--animate-swell); }
+
+  @variant motion-reduce {
+    &:is(.tm-card-enter-from, .tm-card-leave-to) { translate: none; }
+  }
+}
+
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    .swell-card { animation: var(--animate-swell-fades) !important; }
+
+    .swell-card.tm-card-leave-active {
+      transition: opacity var(--tm-pause-calm) var(--tm-ease-steady) !important;
+    }
+  }
+}
+
+@utility swell-part {
+  @variant motion-safe {
+    animation       : var(--animate-swell-rises);
+    animation-delay : calc(var(--tm-time-lag) * (1 + 1.5 * var(--tm-swell-step, 0)));
+  }
+}
+
 /* A drawer's motions, along the sine over the turn: its tray draws out to the height of what it
    holds, the room inside opens, and its pull sinks as it deepens under a pointer. Each visual in the
    tray arrives once the tray has begun to open, one after another, each deepening its edge at the

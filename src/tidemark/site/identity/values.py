@@ -301,6 +301,14 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     part eases out rather than leaping at the glide's first speed.
     """
 
+    calm: PositiveInt = 200
+    """
+    How long the card a mark of the offsets page opens out of the filter's
+    key fades in and out whole for a reader who prefers reduced motion,
+    kept whole since that preference takes every duration to one
+    millisecond.
+    """
+
     deal: PositiveInt = 70
     """
     How long each coin of a trio on the front page's team waits after the
@@ -389,6 +397,13 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     How long a trio coming out on the front page's team waits for the other
     trio to go back behind the badge.
+    """
+
+    swell: PositiveInt = 1300
+    """
+    How long the card a mark of the offsets page opens out of the filter's
+    key stays up once the reader leaves the mark, so it rests before it
+    fades.
     """
 
     tile: PositiveInt = 90
@@ -1088,6 +1103,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     grids: frozendict[str, str] = frozendict(
+        axis     = "1fr auto auto auto",
         banded   = "auto 1fr",
         bar      = "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
         cabinet  = "max-content minmax(0, 1fr) max-content",
@@ -1316,6 +1332,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "aspect-wide"           : "--tm-wide-aspect",
         "background-image-band" : "--tm-band",
         "color-accent"          : "--tr-accent",
+        "color-card-word"       : "--tm-card-word",
         "color-cite-band"       : "--tm-cite-band",
         "color-cite-wash"       : "--tm-cite-wash",
         "color-disk-face"       : "--tr-disk-face",

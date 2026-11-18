@@ -34,6 +34,7 @@
     "pauses": {
         "aim"      : 450,
         "beat"     : 150,
+        "calm"     : 200,
         "deal"     : 70,
         "fold"     : 700,
         "glossary" : 250,
@@ -48,6 +49,7 @@
         "station"  : 200,
         "step"     : 200,
         "swap"     : 190,
+        "swell"    : 1300,
         "tile"     : 90
     },
 
