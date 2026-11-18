@@ -273,6 +273,7 @@ export function resizing(): (width: number) => Promise<void> {
       told(elements.map(target => ({
         borderBoxSize  : [{ blockSize: 0, inlineSize: width }],
         contentBoxSize : [{ blockSize: 0, inlineSize: width }],
+        contentRect    : { height: 0, width },
         target         : target
       })) as unknown as ResizeObserverEntry[], {} as ResizeObserver)
     }

@@ -67,7 +67,7 @@ jobs:
         run  : mise run repo:tally -- --publish-to docs/public --reused "$RUNNER_TEMP/reused"
 
       - name : Build the site
-        env  : { PUBLISHED: "${{ inputs.published }}" }
+        env  : { GH_TOKEN: "${{ github.token }}", PUBLISHED: "${{ inputs.published }}" }
         run  : mise run site:build
 
       - name : Upload the site

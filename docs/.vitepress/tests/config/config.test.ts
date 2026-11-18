@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import type { HeadConfig, PageData, SiteData, TransformContext, TransformPageContext } from 'vitepress'
 import { notFoundPageData }                                                            from 'vitepress/dist/client/shared.js'
-import { describe, expect, it }                                                        from 'vitest'
+import { describe, expect, it, vi }                                                    from 'vitest'
 
 import config                    from '../../config.ts'
 import { buildNav }              from '../../lib/config/navigation.ts'
@@ -10,6 +10,11 @@ import { LIFTED, SANDBOX_ROUTE } from '../../lib/shared/sandbox/cabinet.ts'
 import { PAGES_DIR, SITE_TITLE } from '../../lib/shared/site/constants.ts'
 import { projectFacts }          from '../../lib/shared/site/manifest.ts'
 import { docsDir }               from '../../lib/shared/site/paths.ts'
+
+vi.mock(import('../../lib/config/visuals.ts'), async original => ({
+  ...await original(),
+  replayable: () => [{ bytes: 5.3e9, tag: '1.3.0' }]
+}))
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 const SITE                            = { lang: 'en-US', title: SITE_TITLE } as SiteData

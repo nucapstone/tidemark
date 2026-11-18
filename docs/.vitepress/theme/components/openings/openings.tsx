@@ -5,6 +5,7 @@ import * as findings    from './findings.ts'
 import { drawnLater }   from './later.ts'
 import * as loaded      from './loaded.ts'
 import * as network     from './network.ts'
+import * as previewed   from './previewed.ts'
 import { sources }      from './sources.tsx'
 
 /**
@@ -75,11 +76,6 @@ const DataKey = defineAsyncComponent(async () => (await import('../tables/keyed.
  */
 const PairingWindow = defineAsyncComponent(async () => (await import('../pairing/pairing.tsx')).PairingWindow)
 /**
- * The residuals figure, loaded only on the residuals page, since it carries
- * every gauge's summary of its residuals.
- */
-const GaugeResiduals = defineAsyncComponent(async () => (await import('../residuals/residuals.tsx')).GaugeResiduals)
-/**
  * The plate opening the section that sets out one table, loaded only on the
  * pages that set out the tables.
  */
@@ -119,11 +115,6 @@ const Palette = defineAsyncComponent(async () => (await import('../identity/pale
  */
 const TablePromises = defineAsyncComponent(async () =>
   (await import('../analysis/promises.tsx')).TablePromises)
-/**
- * One pass reduced to one height, loaded only on the heights page, since it
- * carries every sample of the pass it draws.
- */
-const PassHeights = defineAsyncComponent(async () => (await import('../heights/heights.tsx')).PassHeights)
 /**
  * The sandbox's cabinet, loaded only on the sandbox page, since it draws every
  * visual that reads data on its glass.
@@ -258,12 +249,12 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'pass-lanes'    : ({ words }) => <findings.PassLanes>{{ default: words }}</findings.PassLanes>,
   'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
   'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
-  pass            : () => <PassHeights />,
+  pass            : () => <previewed.PassHeights />,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
   recompute       : () => <KeyRecompute />,
   rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
-  residuals       : ({ words }) => <GaugeResiduals>{{ default: words }}</GaugeResiduals>,
+  residuals       : ({ words }) => <previewed.GaugeResiduals>{{ default: words }}</previewed.GaugeResiduals>,
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,
   roles           : ({ words }) => <Roles>{{ default: words }}</Roles>,
@@ -282,7 +273,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   traced          : ({ words }) => <findings.GaugeGrouped>{{ default: words }}</findings.GaugeGrouped>,
   'two-ways'      : () => <TwoWays />,
   window          : () => <WindowSearch />,
-  'wrong-height'  : () => <WrongHeight />
+  'wrong-height'  : () => <WrongHeight />,
+  walkthrough     : ({ words }) =>
+    <previewed.Walkthrough widgets={previewed.STILLS}>{{ default: words }}</previewed.Walkthrough>
 }
 
 /**

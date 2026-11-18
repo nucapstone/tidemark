@@ -13,7 +13,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The [Python source](tasks.md#python), meaning the formatter, the linter, and the suite under coverage
 - The [workflows](tasks.md#github-actions) and the shared action that installs their tools, which [zizmor](https://docs.zizmor.sh/audits/) audits for the security faults a workflow can carry
 - The site, meaning its build and every check on it the [`site:` group](tasks.md#site) runs
-- A fresh install, which runs the commands [From a Fresh Clone](clone.md) gives on a runner holding no cached tool or package and ends on `tidemark`, the one row `mise verify` leaves to the pull request
+- A fresh install, which runs [the setup script](clone.md#the-setup-script) on a runner holding no cached tool or package and no `mise`, then the test suite, the one row `mise verify` leaves to the pull request
 
 Every row runs on GitHub's `ubuntu-26.04` image unless the repository variable `RUNNER` names a self-hosted runner's label, which then takes every job in every workflow.
 

@@ -6,9 +6,12 @@ and the clone and the server stood in for, so no test clones, builds, or
 serves anything.
 """
 
-from common.tasks      import TaskLoader
-from pathlib           import PurePosixPath
-from pytest            import Config, FixtureRequest, MonkeyPatch, fixture, mark, param
+from common.tasks import TaskLoader
+from json         import loads as parsed
+from pathlib      import PurePosixPath
+from pytest            import (
+    CaptureFixture, Config, FixtureRequest, MonkeyPatch, fixture, mark, param
+)
 from pytest_subprocess import FakeProcess
 from subprocess        import run
 from tomllib           import loads
@@ -21,11 +24,17 @@ STEPS  = ("seed", "check", "build", "compare")
 
 
 @fixture
-def asked(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[str]:
+def asked(
+    failed      : list[str],
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest
+) -> list[str]:
     """
-    Stands in for `Replay.prepare` and `Replay.serve`, the second serving
-    the addresses a case names through an indirect parameter, or none, as
-    where a port is taken.
+    Stands in for `Replay.prepare`, for `Replay.serve`, serving the
+    addresses a case names through an indirect parameter, or `SERVED`, and
+    none where a port is taken, for `Replay.vacant`, finding every port free
+    where `serve` would serve on some, and for `Replay.failed`, which reads
+    the checks `failed` names as failing.
 
     Returns:
         What the stand-ins were asked to do, in order.
@@ -35,10 +44,27 @@ def asked(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[str]:
     monkeypatch.setattr(
         Replay,
         "serve",
-        lambda replayed: asked.append("serve") or request.param
+        lambda replayed: asked.append("serve") or getattr(request, "param", SERVED)
+    )
+    monkeypatch.setattr(Replay, "failed", property(lambda replayed: failed))
+    monkeypatch.setattr(
+        Replay,
+        "vacant",
+        lambda replayed: asked.append("vacant") or bool(
+            getattr(request, "param", SERVED)
+        )
     )
 
     return asked
+
+
+@fixture
+def failed(request: FixtureRequest) -> list[str]:
+    """
+    Reads the checks a case names as failing through an indirect parameter,
+    or none.
+    """
+    return getattr(request, "param", [])
 
 
 @fixture
@@ -110,6 +136,49 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     assert set(named) == {(str(Replay(tag=tag).directory), tag or "")}
 
 
+@mark.parametrize(
+    "failed, tag, status, verdict",
+    [
+        param([], "1.1.0", 0, "Replay of 1.1.0 passed every check", id="passing"),
+        param(
+            ["render", "snapshots"],
+            "1.1.0",
+            1,
+            "Replay of 1.1.0 failed: render, snapshots",
+            id = "failing"
+        ),
+        param(
+            [],
+            None,
+            0,
+            "Replay of the working tree passed every check",
+            id = "working tree"
+        )
+    ],
+    indirect = ["failed"]
+)
+def test_the_replay_prints_its_verdict_before_serving_and_exits_1_on_a_failed_check(
+    asked   : list[str],
+    capsys  : CaptureFixture[str],
+    failed  : list[str],
+    fp      : FakeProcess,
+    replay  : ModuleType,
+    status  : int,
+    tag     : str | None,
+    verdict : str
+):
+    """
+    Asserts that once every step passes, the task prints whether every check
+    passed, naming each that failed, serves both sites whatever the checks
+    found, and exits 1 where a check failed.
+    """
+    stepping(fp)
+
+    assert replay.replay(tag) == status
+    assert capsys.readouterr().out.splitlines() == [verdict]
+    assert asked == ["prepare", "serve"]
+
+
 def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
     pytestconfig: Config
 ):
@@ -158,3 +227,40 @@ def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
             ) for source in sources
         )
     ] == []
+
+
+def test_the_replay_answers_to_its_alias(pytestconfig: Config):
+    """
+    Asserts that `mise replay` names the `site:replay` task.
+    """
+    listed = run(
+        ["mise", "tasks", "info", "--json", "replay"],
+        capture_output = True,
+        check          = True,
+        cwd            = pytestconfig.rootpath,
+        encoding       = "utf-8"
+    ).stdout
+
+    assert parsed(listed)["name"] == "site:replay"
+
+
+@mark.parametrize(
+    "asked, status",
+    [param(SERVED, 0, id="ports free"), param([], 1, id="port taken")],
+    indirect = ["asked"]
+)
+def test_the_replay_stops_at_its_verdict_under_no_serve(
+    asked  : list[str],
+    fp     : FakeProcess,
+    replay : ModuleType,
+    status : int
+):
+    """
+    Asserts that under `--no-serve` the task checks the ports it would serve
+    on once it prints its verdict and exits, serving nothing and exiting 1
+    where another process holds a port.
+    """
+    stepping(fp)
+
+    assert replay.app(["1.1.0", "--no-serve"], result_action="return_value") == status
+    assert asked == ["prepare", "vacant"]

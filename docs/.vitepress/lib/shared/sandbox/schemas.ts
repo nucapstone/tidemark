@@ -35,6 +35,15 @@ export interface Provenance {
 }
 
 /**
+ * A published release a replay rebuilds and compares against the site it
+ * carries, beside the bytes its assets take to download.
+ */
+export interface Replayable {
+  bytes : number
+  tag   : string
+}
+
+/**
  * One visual the site places on a page, a widget the theme draws from
  * `OPENINGS` or a drawing `FIGURES` names, as the build reads it.
  */

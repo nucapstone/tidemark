@@ -3,6 +3,15 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { defineComponent }      from 'vue'
 
+/**
+ * VitePress hands the install's terminal the reader's scheme and the releases
+ * a replay rebuilds only inside a running site.
+ */
+vi.mock('vitepress', async original => ({
+  ...await original<object>(),
+  useData: () => ({ isDark: { value: false }, theme: { value: { replayable: [{ tag: '1.3.0' }] } } })
+}))
+
 import { SOUNDED, type SectionPage, type SoundedSlug } from '../../../../../lib/shared/front/plate/schemas.ts'
 import { type Held, LIVE }                             from '../../../../../theme/components/front/first-soundings/live.tsx'
 import { test }                                        from '../../../../common/harness/mounting.ts'
@@ -71,14 +80,12 @@ describe('where a reader’s use of each feature leads', () => {
     }])
   })
 
-  test('leads from the terminal, once used, to the page’s install, replaying from the installer', async () => {
+  test('leads from the terminal, once used, to the page’s setup script', async () => {
     const { held, live } = await used('reproduce')
-    const terminal       = live.findComponent({ name: 'InstallTerminal' })
-    terminal.vm.$emit('used')
-    expect(terminal.props('from')).toBe(0)
+    live.findComponent({ name: 'InstallTerminal' }).vm.$emit('used')
     expect(held).toStrictEqual([{
-      holding : 'at Clone and Install',
-      href    : `${OPENER.link}#clone-and-install`
+      holding : 'at The Setup Script',
+      href    : `${OPENER.link}#the-setup-script`
     }])
   })
 
@@ -94,7 +101,7 @@ describe('the sections each feature leads to', () => {
     { heading: 'The Height From Orbit', page: 'background/network.md' },
     { heading: 'The Station Table',     page: 'data/stations.md'      },
     { heading: 'Declaring a Step',      page: 'methods/graph.md'      },
-    { heading: 'Clone and Install',     page: 'reproduce/clone.md'    }
+    { heading: 'The Setup Script',      page: 'reproduce/clone.md'    }
   ])('opens $page at $heading, a section it still has', ({ heading, page }) => {
     expect(markdownOf(page)).toMatch(new RegExp(`^#{2,3} ${heading}$`, 'mu'))
   })

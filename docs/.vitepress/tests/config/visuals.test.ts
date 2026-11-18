@@ -2,14 +2,14 @@ import fs from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { FIGURES }                  from '../../lib/config/figures.ts'
-import { PLACED }                   from '../../lib/config/placements.ts'
-import { publishedOf, stampedOnce } from '../../lib/config/visuals.ts'
-import { OPENINGS, SANDBOX }        from '../../lib/shared/site/content-schemas.ts'
-import { projectFacts }             from '../../lib/shared/site/manifest.ts'
-import { repoRoot }                 from '../../lib/shared/site/paths.ts'
-import { sidebar }                  from '../common/front/front.ts'
-import { built }                    from '../common/sandbox/built.ts'
+import { FIGURES }           from '../../lib/config/figures.ts'
+import { PLACED }            from '../../lib/config/placements.ts'
+import * as visuals          from '../../lib/config/visuals.ts'
+import { OPENINGS, SANDBOX } from '../../lib/shared/site/content-schemas.ts'
+import { projectFacts }      from '../../lib/shared/site/manifest.ts'
+import { repoRoot }          from '../../lib/shared/site/paths.ts'
+import { sidebar }           from '../common/front/front.ts'
+import { built }             from '../common/sandbox/built.ts'
 
 /**
  * Every drawing a widget draws in its place, which stands as no visual of its own.
@@ -69,16 +69,16 @@ describe('the stamps each built page sets', () => {
     { drawn: 2, stamped: 2 },
     { drawn: 1, stamped: 0 }
   ])('passes a page drawing a visual $drawn times beside $stamped stamps', ({ drawn, stamped }) => {
-    expect(() => { stampedOnce(paged('traced', drawn, stamped), 'offsets.md') }).not.toThrow()
+    expect(() => { visuals.stampedOnce(paged('traced', drawn, stamped), 'offsets.md') }).not.toThrow()
   })
 
   it('fails a page stamping a visual twice beneath one drawing', () => {
-    expect(() => { stampedOnce(paged('traced', 1, 2) + paged('ring', 1, 1), 'offsets.md') })
+    expect(() => { visuals.stampedOnce(paged('traced', 1, 2) + paged('ring', 1, 1), 'offsets.md') })
       .toThrow('offsets.md stamps traced more often than it draws it')
   })
 
   it('fails a page stamping a visual it never draws', () => {
-    expect(() => { stampedOnce(paged('traced', 0, 1), 'offsets.md') })
+    expect(() => { visuals.stampedOnce(paged('traced', 0, 1), 'offsets.md') })
       .toThrow('offsets.md stamps traced more often than it draws it')
   })
 })
@@ -91,7 +91,7 @@ describe('whether a build records its version as published', () => {
     { held: '1.2.0',   published: true  }
   ])('reads 1.2.0 as published $published where PUBLISHED holds $held', ({ held, published }) => {
     vi.stubEnv('PUBLISHED', held)
-    expect(publishedOf('1.2.0')).toBe(published)
+    expect(visuals.publishedOf('1.2.0')).toBe(published)
   })
 })
 
@@ -113,7 +113,75 @@ describe('the deploy a published release starts', () => {
   it('runs from gha:roll through the input the build reads', () => {
     expect([read('.mise/tasks/gha/roll.py'), read('.github/workflows/pages.yml')]).toStrictEqual([
       expect.stringMatching(/"pages\.yml",\s+"--ref",\s+"main",\s+"--raw-field",\s+f"published=\{self\.released\.version\}"/u),
-      expect.stringMatching(/workflow_dispatch:\s+inputs:\s+published :[\s\S]+Build the site\s+env {2}: \{ PUBLISHED: "\$\{\{ inputs\.published \}\}" \}/u)
+      expect.stringMatching(/workflow_dispatch:\s+inputs:\s+published :[\s\S]+Build the site\s+env {2}: \{ .*PUBLISHED: "\$\{\{ inputs\.published \}\}" \}/u)
     ])
+  })
+})
+
+/**
+ * The line `gh api` prints for release `tag`, which is a draft or a prerelease
+ * where `kept` says so and carries the assets `assets` names, each of `size`
+ * bytes.
+ */
+const release = (
+  tag    : string,
+  assets : string[] = ['site.tar', 'tables.tar'],
+  kept   : string   = '',
+  size   : number   = 1e9
+): string => JSON.stringify({
+  assets     : assets.map(name => ({ name, size })),
+  draft      : kept === 'draft',
+  prerelease : kept === 'prerelease',
+  tag        : tag
+})
+
+/**
+ * The owner and name of the repository the manifest names.
+ */
+const slug = (): string => new URL(projectFacts(import.meta.url).repository).pathname.slice(1)
+
+describe('the releases a replay can rebuild', () => {
+  it('keeps each published release up to the recorded version that carries its site, '
+   + 'newest first, beside its bytes', () => {
+    const printed = [
+      release('1.2.0'), release('1.10.0'), release('1.1.0', ['tables.tar']),
+      release('1.3.0', ['site.tar', 'data.tar', 'tables.tar'], '', 1.5e9),
+      release('1.3.1', undefined, 'draft'), release('1.3.2', undefined, 'prerelease'), release('1.4.0'), ''
+    ].join('\n')
+    expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([
+      { bytes: 2e9, tag: '1.4.0' }, { bytes: 4.5e9, tag: '1.3.0' }, { bytes: 2e9, tag: '1.2.0' }
+    ])
+  })
+
+  it('lists the releases of the repository the manifest names', () => {
+    const list = vi.fn<visuals.Listing>(() => release('1.4.0'))
+    visuals.replayable(import.meta.url, list)
+    expect(list).toHaveBeenCalledWith(slug())
+  })
+
+  it('fails by name where no release it lists carries its site', () => {
+    expect(() => visuals.replayable(import.meta.url, () => release('1.4.0', ['tables.tar'])))
+      .toThrow(`no published release of ${projectFacts(import.meta.url).repository} up to `)
+  })
+
+  it('fails by name where the listing fails, keeping its error as the cause', () => {
+    const refused = new Error('HTTP 401')
+    expect(() => visuals.replayable(import.meta.url, () => { throw refused }))
+      .toThrow(expect.objectContaining({
+        cause   : refused,
+        message : expect.stringMatching(/^gh cannot list the releases of /u)
+      }))
+  })
+
+  it('lists through every page gh api reads', async () => {
+    const run = vi.fn<(command: string, args: readonly string[]) => string>(() => release('1.4.0'))
+    vi.doMock('node:child_process', async original => ({ ...await original<object>(), execFileSync: run }))
+    vi.resetModules()
+    const { replayable } = await import('../../lib/config/visuals.ts')
+    expect([replayable(import.meta.url), run.mock.calls[0]!.slice(0, 2)]).toStrictEqual([
+      [{ bytes: 2e9, tag: '1.4.0' }],
+      ['gh', ['api', `repos/${slug()}/releases`, '--paginate', '--jq', expect.stringContaining('.tag_name')]]
+    ])
+    vi.doUnmock('node:child_process')
   })
 })
