@@ -1380,7 +1380,7 @@ def test_a_tar_names_every_part_a_fetch_cut(tmp_path: Path):
     folder.mkdir(parents=True)
 
     assert AvisoSubset.unmodified(
-        Pack.SWOT_L3_UNSMOOTHED.write(
+        Pack.SWOT_L3_UNSMOOTHED.tar.write(
             [level3(folder / "a.nc"), level3(folder / "b.nc")],
             directory = tmp_path / "packs",
             root      = tmp_path / "root"
@@ -1457,7 +1457,7 @@ def test_a_tar_is_read_for_any_part_a_fetch_cut(
 ):
     """
     Asserts that `unmodified` names only the part lacking what `added`
-    names, reading a tar whole or across the pieces `Pack.write` numbers.
+    names, reading a tar whole or across the pieces `Tar.write` numbers.
     """
     root   = tmp_path / "root"
     folder = root / "swot"
@@ -1468,7 +1468,7 @@ def test_a_tar_is_read_for_any_part_a_fetch_cut(
     if pieces:
         monkeypatch.setattr(Release, "largest", 64)
 
-    paths = Pack.SWOT_L3_UNSMOOTHED.write(
+    paths = Pack.SWOT_L3_UNSMOOTHED.tar.write(
         [plain, added],
         directory = tmp_path / "packs",
         root      = root

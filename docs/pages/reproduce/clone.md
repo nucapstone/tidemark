@@ -57,6 +57,8 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 
 `uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own and refuses a `uv.lock` that lags `pyproject.toml`, rather than rewriting it, while `--exact` removes any package the lockfile no longer names. A clone therefore runs on the versions the lockfiles name, or stops with an error that says which file is behind.
 
+A clone's first fetch seeds from the newest release, whose data can span several releases, because a release carries only the tars no earlier release carries and names the release carrying each of the rest in the `packs.json` its tag holds. `git clone` fetches every tag, so the clone reads that record, and `gh` downloads each tar from the release it names. Each of those releases stays reachable, since a published release is never deleted. A clone made with `--no-tags` runs `git fetch --tags` before its first fetch.
+
 ### On Windows
 
 *Tidemark* runs on macOS and Linux, and on Windows, it runs in the Linux that [WSL 2](https://learn.microsoft.com/windows/wsl/install) provides, so a Windows machine first sets that Linux up:

@@ -24,11 +24,13 @@ surface heights against the water levels Maine's tide gauges record.
 │              gauge's residuals and the passes behind them beside the lab's   │
 │              rating of the gauge, and the readings each screen removes from  │
 │              each gauge's series.                                            │
-│ downloads    Prints how many times GitHub has served the tar of AVISO's      │
+│ downloads    Prints how many times GitHub has served the tars of AVISO's     │
 │              Level 3 Unsmoothed product each published release carries, one  │
-│              row per release, newest first, through gh, writing nothing. A   │
-│              tar a release carries in pieces counts as its most served       │
-│              piece, and a release carrying no such tar prints no row.        │
+│              row per release, newest first, through gh, writing nothing. The │
+│              tars a release carries, one for each cycle and each in pieces   │
+│              where it is large, count as the most served of their files, and │
+│              a release carrying no such tar, as one whose tars earlier       │
+│              releases carry, prints no row.                                  │
 │ fetch        Fetches what each source publishes into its directory under     │
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │
@@ -39,10 +41,10 @@ surface heights against the water levels Maine's tide gauges record.
 │              departure at each gauge for each correction and quality band,   │
 │              and that departure across the gauges under each condition.      │
 │ pack         Packs the files each source's fetch keeps under data/ into the  │
-│              Zstandard tars a release carries, one for each source and one   │
-│              for each SWOT file, in data/packs/, each file under its path    │
-│              below data/, in the order of those paths and with no time,      │
-│              owner, or group of its own:                                     │
+│              Zstandard tars a release spans, one for each source and, for    │
+│              each SWOT file, one beside one for each cycle, in data/packs/,  │
+│              each file under its path below data/, in the order of those     │
+│              paths and with no time, owner, or group of its own:             │
 │ present      Builds a talk with the site's own toolchain, Vite under the     │
 │              package's configuration with the site's Tailwind sheets, into   │
 │              .cache/presentations/ where no build stands or a file the last  │

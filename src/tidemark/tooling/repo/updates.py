@@ -702,13 +702,24 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         Returns:
             `progress` as it was.
+
+        Raises:
+            Stopped: Where the pack exits nonzero or `gh` cannot list the
+                     published releases, naming the pack step.
         """
         self.ran("mise run data:pack", step="pack")
 
         if progress.held and (shipped := Packs.shipped()) and (
             earlier := Packs.at(progress.commit)
         ):
-            shipped.keeping(earlier, progress.held).write()
+            try:
+                releases = Release.every()
+            except Unseeded as error:
+                raise Stopped(
+                    Stop(command="tidemark update", problem=str(error), step="pack")
+                ) from error
+
+            shipped.keeping(earlier, progress.held, releases).write()
 
         return progress
 

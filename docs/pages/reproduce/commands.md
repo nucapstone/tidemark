@@ -168,7 +168,7 @@ mise run data:compare -- --check
 
 ### `tidemark downloads`
 
-Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. A tar a release carries in pieces counts as its most served piece, and a release carrying no such tar prints no row.
+Prints how many times GitHub has served the tars of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. The tars a release carries, one for each cycle and each in pieces where it is large, count as the most served of their files, and a release carrying no such tar, as one whose tars earlier releases carry, prints no row.
 
 ```console
 tidemark downloads
@@ -553,7 +553,7 @@ mise run data:measure -- --check
 
 ### `tidemark pack`
 
-Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
+Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release spans, one for each source and, for each SWOT file, one beside one for each cycle, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
 - `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS gave the last rebuild of the station catalog, beside their manifest and their index, from which `tidemark catalog --check` rebuilds it
 - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its manifest
@@ -562,7 +562,7 @@ Packs the files each source's fetch keeps under `data/` into the Zstandard tars 
 - `usgs.tar.zst`, every USGS gauge's manifest and ranges
 - `geoid.tar.zst`, the GEOID18 grid beside its manifest
 - `gnss.tar.zst`, NGL's table of MIDAS velocities beside its manifest
-- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest and every pass's part, from which a fetch reads their samples again
+- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest, beside one tar for each cycle, such as `swot-unsmoothed-012.tar.zst`, holding every part of that cycle's passes, from which a fetch reads their samples again, so a cycle's tar changes only where a pass of that cycle arrives or its source revises it
 
 The directory of each gauge and of each SWOT file travels with the `revisions.json` its fetches wrote, wherever they replaced a range or a pass once its source revised it.
 
@@ -575,11 +575,13 @@ Ahead of packing, it adds to each Level 3 part what the pipeline works out from 
 
 `NOTICE.md` beside the tars holds the notice of every source whose terms are established and of every license, then how the fetch cut the files of each tar, under the tar's name. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
-Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, the fingerprint of each record whose files it holds. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
+Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, the fingerprint of the files it holds of each record. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
 
-Once every tar is written, it pins each tar or piece and `NOTICE.md` in the package's `packs.json`, by the SHA-256 and the size of each, beside the SHA-256 of the package's `parts.json`, and links each into `.cache/releases/` under its SHA-256, where `gha:attach` uploads it from and a seed finds it, so committing `packs.json` beside `parts.json` names what the next release carries.
+Where `gh` cannot read the published releases, it prints a failure line naming `packs.json` and exits 1 writing no tar.
 
-Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `docs/licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one and `kept` where it kept the tar. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
+Once every tar is written, it pins each tar or piece and `NOTICE.md` in the package's `packs.json`, by the SHA-256 and the size of each, beside the SHA-256 of the package's `parts.json`, and links each into `.cache/releases/` under its SHA-256, where `gha:attach` uploads it from and a seed finds it, so committing `packs.json` beside `parts.json` names what the next release spans. Each tar or piece a published release already carries under the same name and digest, as `gh` lists every release, is pinned to the first release published carrying it, which a seed downloads it from, and `gha:attach` uploads only the rest, beside `NOTICE.md`, which every release carries itself.
+
+Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `docs/licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each source's tar, how many files its tars hold, and their size in bytes, beside how many tars they take where they take more than one, or how many pieces where the one tar takes more than one, and `kept` where it kept every tar, or how many it kept. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
 
 Under `--release`, it packs nothing under `data/packs/`, and instead writes the Level 3 tar that release carries into `.cache/repacked/<tag>/` as a tar of parts holding those additions, measured from the coastline `data/coast/` holds, keeping that tar's manifest and every variable, so the tag's own code reads the new tar's parts as it read the old tar's.
 
@@ -734,7 +736,7 @@ Updates the data and the tables the package ships, running each step below once 
 1. Confirms the Earthdata, AVISO+, and USGS logins, the last two optional, and that the checkout holds nothing uncommitted
 2. Runs every fetch, every one at once but the two SWOT fetches, which run after them one at a time, leaving the rest to finish where one fails
 3. Checks each record of shipped tables against the store in turn, the station catalog first, as `mise run data:catalog -- --check` and the same check of `data:schedule`, `data:compare`, and `data:measure` check them, and rebuilds each record whose check fails, leaving as shipped each record reading a tar a failed fetch fills
-4. Packs again each tar whose files changed and pins every file a release carries in `packs.json` through `mise run data:pack`, keeping the pin the checkout held for each tar a failed fetch fills
+4. Packs again each tar whose files changed and pins every file a release spans in `packs.json` through `mise run data:pack`, keeping the pin the checkout held for each tar a failed fetch fills, pointed at the published release carrying it
 5. Where a record was rebuilt, renders the page regions through `mise run docs:render` and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`, recording again the values the tests marked `data` pin where any test fails
 6. Commits the files that changed and pushes them to a draft pull request in the open milestone, on a new branch, `update/` and the day's date, or onto the branch of the pull request an earlier update left open
 
