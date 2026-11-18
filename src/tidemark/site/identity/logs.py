@@ -66,14 +66,14 @@ def pool() -> ProcessPoolExecutor:
 def route(parent: Logger = logger):
     """
     Makes `InterceptHandler` Python's handler of last resort, which takes
-    a record of a warning or worse that no handler of its logger takes,
-    and logs each warning Python shows through loguru, naming its category,
-    from the line that raised it, each through `parent`, the logger of the
-    process that opened the pool where a worker of `pool` runs it.
+    a record of a warning or worse that no handler of its logger takes, and
+    logs each warning Python shows through loguru, naming its category, from
+    the line that raised it. It first installs `parent` as the logger of
+    this process, which in a worker of `pool` is the logger of the process
+    that opened the pool, so each line any module of the worker logs reaches
+    that process's sinks.
     """
-    global logger
-
-    logger               = parent
+    parent.reinstall()
     logging.lastResort   = InterceptHandler(logging.WARNING)
     warnings.showwarning = warned
 
