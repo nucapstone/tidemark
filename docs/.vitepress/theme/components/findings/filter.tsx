@@ -7,7 +7,7 @@ import * as found                                             from '../../../lib
 import { mapOf, resetOf, useCard }                            from './card.tsx'
 import { capsWidth, ticksOf, useFlight, usePort, useReading } from './key.tsx'
 import { CompactMonth, passWord }                             from './month.tsx'
-import { HOMED, home, useAddress, useFamily }                 from './page.ts'
+import { FILTER_KEY, HOMED, home, useAddress, useFamily }     from './page.ts'
 import { type Roster, TRACING, gaugeMark }                    from './plate.tsx'
 
 /**
@@ -22,8 +22,9 @@ const pairs = (station: string): boolean => gauges.TRACED.some(one => one.statio
 const detailOf = (station: string, trace: Pick<found.Trace, 'time'>): string => pairs(station) ? found.dayOf(trace) : 'No pass pairs'
 
 /**
- * A Findings page's filter, a key fixed at the window's lower right corner:
- * the port the gauge and the pass meet at beside the gauge's name over the
+ * A Findings page's filter, a key fixed at the window's foot where the page's
+ * dock seats it, which the card a mark of a figure opens rises out of: the
+ * port the gauge and the pass meet at beside the gauge's name over the
  * pass's day, which opens a card of the gauges `roster` holds on the coast
  * over a month of the gauge's passes. It binds the one pick every Findings
  * figure follows, so each pick moves every figure and is written to the
@@ -60,8 +61,8 @@ export const PageFilter = defineComponent({
           {slots.default?.()}
           <Filter corner detail={detailOf(family.station.value, trace)}
             label={`Filter: change the gauge or pass, now ${paired.value ? found.passNamed(trace) : name}`}
-            lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} room={room.value} title={name}
-            width={card.inner.value}>
+            lit={flight.lit.value} narrow={card.narrow.value} pad={card.pad.value} ref={FILTER_KEY}
+            room={room.value} style={family.dock.key.value} title={name} width={card.inner.value}>
             {{
               default: () => (
                 <div class='grid gap-12'>

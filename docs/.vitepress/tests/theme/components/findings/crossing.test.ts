@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { PAUSES }                                  from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 
@@ -7,7 +8,8 @@ import * as gauges       from '../../../../lib/shared/findings/gauges.ts'
 import * as found        from '../../../../lib/shared/findings/traces.ts'
 import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
 import { PASS, STATION } from '../../../../theme/shared/picks.ts'
-import { test }          from '../../../common/findings/page.ts'
+import { cardRead, closingLine, filledHue, hueRead, signed, test } from '../../../common/findings/page.ts'
+import { after }         from '../../../common/harness/mounting.ts'
 
 /**
  * Mounts the figure on the gauge `station` and the pass `key`, as the page's
@@ -18,11 +20,6 @@ function mounted(station: string, key: string): VueWrapper {
   PASS.value    = key
   return mount(PassAcross)
 }
-
-/**
- * Writes a length in centimeters with its sign.
- */
-const signed = (value: number): string => found.centimeters(value, { signed: true })
 
 /**
  * Names a gauge's bar as a screen reader reads it, opening on the words
@@ -154,5 +151,54 @@ describe('one pass across the gauges, pressed and along time', () => {
     expect(widget.findAll('details tbody tr')).toHaveLength(shown.traces.length)
     expect(PASS.value).toBe(LONE.key)
     expect(shown.traces.some(trace => trace.station === found.OPENS_AT)).toBe(true)
+  })
+})
+
+describe('one pass across the gauges, its card', () => {
+  test.for([['anchor', true], ['target', false]] as const)('opens a card naming the gauge a pointer rests on '
+     + 'as an %s, with its numbers', async ([kind, anchor]) => {
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const trace  = found.OPENS.traces
+      .filter(each => gauges.tracedOf(each.station).where.anchor === anchor)
+      .find(each => barOf(widget, each.station))!
+    await barOf(widget, trace.station).trigger('pointerenter')
+    expect(cardRead()).toStrictEqual({
+      closing : closingLine(found.offsetOf(found.OPENS.traces), trace.residual, 'median across the gauges'),
+      tag     : kind,
+      title   : found.namedOf(trace.station),
+      rows    : [
+        ['SWOT − Gauge', `${signed(trace.residual)} ±${found.centimeters(trace.uncertainty)}`],
+        ['SWOT', found.centimeters(trace.height)],
+        ['Gauge', found.centimeters(trace.level)],
+        ['Median across the gauges', signed(found.offsetOf(found.OPENS.traces))],
+        ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
+      ]
+    })
+  })
+
+  test.for([['kept', false], ['set aside', true]] as const)('opens the card on a gauge the screen keeps or '
+     + 'sets aside in the hue of its bar, here %s', async ([, screened]) => {
+    const crossing = gauges.CROSSED.find(each => each.traces.some(trace => trace.screened))!
+    const widget   = mounted(crossing.traces[0]!.station, crossing.key)
+    const trace    = crossing.traces
+      .filter(each => each.screened === screened)
+      .find(each => barOf(widget, each.station))!
+    const bar      = barOf(widget, trace.station)
+    await bar.trigger('pointerenter')
+    const fill     = bar.find('rect[height="12"]').classes().find(name => name.startsWith('fill-'))!
+    expect(hueRead()).toBe(filledHue(fill))
+    expect(hueRead('--tm-hue-text')).not.toBe('')
+  })
+
+  test('holds the card a swell’s pause after the pointer leaves the gauge, then closes it', async () => {
+    expect(PAUSES.swell).toBe(1300)
+    const widget = mounted(found.OPENS_AT, found.OPENS.key)
+    const bar    = barOf(widget, found.OPENS.traces[0]!.station)
+    await bar.trigger('pointerenter')
+    await bar.trigger('pointerleave')
+    await after(PAUSES.swell - 1)
+    expect(cardRead()).not.toBeNull()
+    await after(1)
+    expect(cardRead()).toBeNull()
   })
 })

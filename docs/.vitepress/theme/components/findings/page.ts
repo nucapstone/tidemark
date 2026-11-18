@@ -1,5 +1,5 @@
-import { landing }                              from '@tidemark/kit/controls'
-import { useEventListener }                     from '@vueuse/core'
+import { landing }                             from '@tidemark/kit/controls'
+import { useEventListener }                    from '@vueuse/core'
 import { computed, nextTick, onMounted, watch } from 'vue'
 
 import * as gauges       from '../../../lib/shared/findings/gauges.ts'
@@ -7,6 +7,9 @@ import * as found        from '../../../lib/shared/findings/traces.ts'
 import type { Opening }  from '../../../lib/shared/site/content-schemas.ts'
 import { useColumn }     from '../../shared/drawn.tsx'
 import { PASS, STATION } from '../../shared/picks.ts'
+import { useDock }       from './dock.ts'
+
+export { FILTER_KEY } from './dock.ts'
 
 /**
  * Moves the pass, where the gauge `station` holds a pass but not this one,
@@ -138,9 +141,10 @@ export function useAddress(stations: readonly string[]): void {
 }
 
 /**
- * Holds what every Findings figure following the page's pick reads: the gauge and the pass
- * the page's filter picks, the gauge's passes, its trace for the pass, the
- * crossing the pass names, and the column, beside the width a drawing takes
+ * Holds what every Findings figure following the page's pick reads: the
+ * gauge and the pass the page's filter picks, the gauge's passes, its trace
+ * for the pass, the crossing the pass names, where the filter's key and the
+ * card a mark opens stand, and the column, beside the width a drawing takes
  * inside one card spanning the column and inside one of two cards side by
  * side.
  */
@@ -151,7 +155,8 @@ export function useFamily() {
   const crossing = computed(() => gauges.crossingOf(PASS.value))
   const full     = computed(() => across.value - INSET)
   const half     = computed(() => narrow.value ? full.value : Math.floor((across.value - GAP) / 2) - INSET)
-  return { across, box, crossing, full, half, narrow, pass: PASS, shown, station: STATION, trace }
+  const dock     = useDock()
+  return { across, box, crossing, dock, full, half, narrow, pass: PASS, shown, station: STATION, trace }
 }
 
 /**

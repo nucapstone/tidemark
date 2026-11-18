@@ -87,6 +87,15 @@ describe('the ticks over the filter', () => {
     expect([tick.classes('fill-transparent'), tick.classes('data-on:fill-link'), tick.classes('fill-link')])
       .toStrictEqual([true, true, false])
   })
+
+  test('seats the row as the page’s figure pill while it stands, and none once it goes', async () => {
+    void facing()
+    const { PILL } = await import('../../../../theme/components/findings/dock.ts')
+    const row      = mount(() => ticksOf(2, 0))
+    const seated   = PILL.value
+    row.unmount()
+    expect([seated === row.element, PILL.value]).toStrictEqual([true, null])
+  })
 })
 
 /**
