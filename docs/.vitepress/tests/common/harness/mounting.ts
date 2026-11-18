@@ -223,15 +223,16 @@ export function measuring(step = 10): void {
 
 /**
  * Holds every observer a component asks to be told how much of an element is
- * on the screen, and hands back what tells each of them `entries`, once the
- * page has set its observers up, and waits for the page to answer, since
- * happy-dom tells no observer anything.
+ * on the screen, until it disconnects, and hands back what tells each of them
+ * `entries`, once the page has set its observers up, and waits for the page
+ * to answer, since happy-dom tells no observer anything.
  */
 export function observing(): (entries: readonly Partial<IntersectionObserverEntry>[]) => Promise<void> {
-  const watching: IntersectionObserverCallback[] = []
+  const watching = new Set<IntersectionObserverCallback>()
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(told: IntersectionObserverCallback) { watching.push(told) }
-    disconnect(): void {}
+    readonly #told: IntersectionObserverCallback
+    constructor(told: IntersectionObserverCallback) { this.#told = told; watching.add(told) }
+    disconnect(): void { watching.delete(this.#told) }
     observe(): void {}
   })
   return async entries => {

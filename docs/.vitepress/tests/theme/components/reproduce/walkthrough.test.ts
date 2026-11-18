@@ -19,13 +19,13 @@ vi.mock('vitepress', async original => ({
   withBase: (path: string) => path
 }))
 
-import { CHAINS, CLONE }     from '../../../../lib/shared/data/clone.ts'
-import { WALKTHROUGH_KEY }   from '../../../../lib/shared/site/content-schemas.ts'
-import { Shelf }             from '../../../../theme/components/data/shelf.tsx'
-import { LEGS }              from '../../../../theme/components/reproduce/steps.tsx'
-import { Walkthrough }       from '../../../../theme/components/reproduce/walkthrough.tsx'
-import { cloned, unpacking } from '../../../common/front/front.ts'
-import { after, test }       from '../../../common/harness/mounting.ts'
+import { CHAINS, CLONE }       from '../../../../lib/shared/data/clone.ts'
+import { WALKTHROUGH_KEY }     from '../../../../lib/shared/site/content-schemas.ts'
+import { Shelf }               from '../../../../theme/components/data/shelf.tsx'
+import { LEGS }                from '../../../../theme/components/reproduce/steps.tsx'
+import { Walkthrough }         from '../../../../theme/components/reproduce/walkthrough.tsx'
+import { cloned, unpacking }   from '../../../common/front/front.ts'
+import { after, seeing, test } from '../../../common/harness/mounting.ts'
 
 site.frontmatter[WALKTHROUGH_KEY] = cloned
 
@@ -40,7 +40,7 @@ const drawing = markRaw(defineComponent({ setup: () => () => h('div') }))
 const walked = (): VueWrapper =>
   mount(Walkthrough, {
     attachTo : document.body,
-    props    : { widgets: { heights: drawing, residuals: drawing, shelf: Shelf } }
+    props    : { widgets: { heights: drawing, residuals: drawing, shelf: markRaw(Shelf) } }
   })
 
 /**
@@ -95,6 +95,21 @@ describe('the replay’s seed', () => {
     expect([shown.text(), shown.get('[data-shelf]').findAll('[data-empty]')]).toStrictEqual([
       expect.stringContaining(`${unpacking.count} of ${unpacking.count} tars unpacked`), []
     ])
+  })
+
+  test('lights its tars in the clone’s order once seen, filling each place as they light, those off the shelf too', async () => {
+    const see   = seeing()
+    const shown = await opened()
+    const lit   = () => shown.findAll('span[title$=".tar.zst"]').map(one => [one.attributes('title'), one.attributes('data-done') === ''])
+    await see(true)
+    expect(lit()).toStrictEqual(unpacking.tars.map(tar => [tar.asset, false]))
+    await after(unpacking.pace.beat)
+    expect([lit(), shown.get('[data-shelf] [data-node="series"] .tm-stamp').text()]).toStrictEqual([
+      unpacking.tars.map((tar, index) => [tar.asset, index === 0]),
+      `${Math.round(unpacking.shares(1).series! * 100)}% unpacked`
+    ])
+    await after(unpacking.pace.beat * unpacking.total)
+    expect(lit()).toStrictEqual(unpacking.tars.map(tar => [tar.asset, true]))
   })
 
   test('draws the seed’s tars with no press and its clone inert, so no control there does nothing', async () => {

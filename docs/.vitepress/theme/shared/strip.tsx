@@ -123,7 +123,7 @@ function tar(
           {body}
         </button>
       )
-    : <span class={look.tar()} title={one.asset}>{body}</span>
+    : <span class={look.tar()} data-done={flag(done >= 1)} title={one.asset}>{body}</span>
 }
 
 /**

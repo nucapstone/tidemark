@@ -869,14 +869,6 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     tread: str = "0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink)"
     """
-    The shadow the track a fresh clone sets its steps on sinks into.
-    """
-
-    trough: str = (
-        "inset 0 var(--tm-space-1) var(--tm-space-2) "
-        "color-mix(in srgb, var(--tm-ink) var(--tm-share-14), transparent)"
-    )
-    """
     The line a blank of the command line treads on while the keyboard's
     focus stands on it, drawn in the ink of the subcommand's hue.
     """

@@ -456,7 +456,6 @@
   --tm-stuck: 0 var(--tm-space-12) var(--tm-space-24) calc(-1 * var(--tm-space-20)) rgb(0 0 0 / 0.55), 0 var(--tm-stroke-1) 0 var(--tm-rule);
   --tm-tagged: 0 var(--tm-space-10) var(--tm-space-22) calc(-1 * var(--tm-space-16)) rgb(0 0 0 / 0.55);
   --tm-tread: 0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink);
-  --tm-trough: inset 0 var(--tm-space-1) var(--tm-space-2) color-mix(in srgb, var(--tm-ink) var(--tm-share-14), transparent);
   --tm-turn: 0 0 0 var(--tm-stroke-1) var(--tm-rule), 0 8px 18px -12px rgb(0 0 0 / 0.55);
   --tm-turned: 0 0 0 var(--tm-stroke-1\.5) var(--tm-link), 0 8px 18px -12px rgb(0 0 0 / 0.55);
   --tm-well: inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 var(--tm-stroke-1) 0 0 var(--tm-rule);

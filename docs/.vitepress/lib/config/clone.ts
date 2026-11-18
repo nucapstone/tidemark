@@ -72,8 +72,9 @@ export const clonedOf = (metaUrl: string, srcDir: string): Promise<Cloned> => re
  * Reads the tars of `assets`, the files a release spans, in the order a fresh
  * clone unpacks them: the tars of each place a fetch fills, in the order a
  * reader runs the fetches, then the tars no place holds, each group in the
- * order `assets` names its packs. A pack's own tar comes before the run of its
- * cycles' tars, and the pieces of one tar count once.
+ * order `assets` names its packs. A pack's own tar, where `assets` names one,
+ * comes before the run of its cycles' tars, and the pieces of one tar count
+ * once.
  *
  * Raises:
  *   Error: Where a file names a pack the strip does not name.
@@ -87,12 +88,11 @@ export function tarsOf(assets: readonly string[]): Tar[] {
     const { from } = packed
     const place    = FETCHED.find(holding => from !== null && holding.built.includes(from))?.key ?? null
     const cycles   = [...new Set(files.flatMap(file => file.cycle ?? []))].toSorted()
-    return cycles.length === 0
-      ? [{ asset: `${pack}.tar.zst`, name: packed.name, place, tars: 1 }]
-      : [
-          { asset: `${pack}.tar.zst`, name: `${packed.name} manifest`, place, tars: 1 },
-          { asset: `${pack}-${cycles[0]}.tar.zst`, name: `${packed.name} cycles`, place, tars: cycles.length }
-        ]
+    const whole    = files.some(file => file.cycle === undefined)
+    return [
+      { asset: `${pack}.tar.zst`, name: cycles.length === 0 ? packed.name : `${packed.name} manifest`, place, tars: Number(whole) },
+      { asset: `${pack}-${cycles[0]}.tar.zst`, name: `${packed.name} cycles`, place, tars: cycles.length }
+    ].filter(tar => tar.tars > 0)
   })
   const places = [...FETCHED.map(holding => holding.key), null]
   return places.flatMap(place => tars.filter(tar => tar.place === place))

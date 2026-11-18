@@ -841,9 +841,6 @@
         "tracking-0.12" : "0.12em",
         "tread"         : "0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink)",
 
-        "trough":
-            "inset 0 var(--tm-space-1) var(--tm-space-2) color-mix(in srgb, var(--tm-ink) var(--tm-share-14), transparent)",
-
         "turn":
             "0 0 0 var(--tm-stroke-1) var(--tm-rule), 0 8px 18px -12px rgb(0 0 0 / 0.55)",
 
@@ -1014,8 +1011,6 @@
         "tagged"      :
             "0 var(--tm-space-10) var(--tm-space-22) calc(-1 * var(--tm-space-16)) rgb(0 0 0 / 0.55)",
         "tread"       : "0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink)",
-        "trough"      :
-            "inset 0 var(--tm-space-1) var(--tm-space-2) color-mix(in srgb, var(--tm-ink) var(--tm-share-14), transparent)",
         "turn"        :
             "0 0 0 var(--tm-stroke-1) var(--tm-rule), 0 8px 18px -12px rgb(0 0 0 / 0.55)",
         "turned"      :

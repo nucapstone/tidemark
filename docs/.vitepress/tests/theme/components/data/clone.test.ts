@@ -15,7 +15,7 @@ vi.mock('vitepress', async original => ({
   withBase : (path: string) => `/under${path}`
 }))
 
-import { PAUSES } from '@tidemark/kit/drawing'
+import { DURATIONS, PAUSES } from '@tidemark/kit/drawing'
 
 import { GLOSSARY }                        from '../../../../lib/glossary/entries.ts'
 import { HOLDINGS, PUBLISHERS, holdingOf } from '../../../../lib/shared/data/holdings.ts'
@@ -188,12 +188,15 @@ describe('unpacking the clone once seen', () => {
       .toBe(`${Math.round(share * 100)}% unpacked`)
   })
 
-  test('runs the wires of a place full while its tars unpack', async () => {
+  test('runs the wires of a place full while its tars unpack, and stills them once the unpack ends', async () => {
     const see    = seeing()
     const figure = placed()
     await see(true)
     await after(unpacking.pace.beat)
     expect(figure.findAll('[data-filling]').length).toBeGreaterThan(0)
+    await after(unpacking.pace.beat * unpacking.total)
+    await after(DURATIONS.travel)
+    expect(figure.findAll('[data-filling]')).toStrictEqual([])
   })
 
   test('ends with every tar lit, those off the shelf too, and every place filled', async () => {
@@ -204,6 +207,35 @@ describe('unpacking the clone once seen', () => {
     expect([unlit(figure), emptied(figure)]).toStrictEqual([[], []])
   })
 
+})
+
+describe('a place partway unpacked', () => {
+  test('draws as much of its well as its tars have unpacked, over a bar as long', async () => {
+    const see    = seeing()
+    const figure = placed()
+    await see(true)
+    await after(unpacking.pace.beat)
+    const key   = clone.FETCHED[0]!.key
+    const share = unpacking.shares(1)[key]!
+    const well  = nodeOf(figure, key).get('[data-well]')
+    expect([well.get('[aria-hidden="true"]').attributes('style'), well.find('[style*="scaleX"]').attributes('style')])
+      .toStrictEqual([`clip-path: inset(0 ${((1 - share) * 100).toFixed(1)}% 0 0);`, `transform: scaleX(${share.toFixed(3)});`])
+  })
+})
+
+describe('seeing the figure again', () => {
+  test('plays only the first time a reader sees the figure, leaving no timer once it ends', async () => {
+    const see    = seeing()
+    const figure = placed()
+    await see(true)
+    await after(unpacking.pace.beat * unpacking.total)
+    await after(DURATIONS.travel)
+    const timers = vi.getTimerCount()
+    await see(false)
+    await see(true)
+    await after(unpacking.pace.beat)
+    expect([noteOf(figure), timers]).toStrictEqual([`${unpacking.count} of ${unpacking.count} tars unpacked`, 0])
+  })
 })
 
 describe('pressing the strip', () => {

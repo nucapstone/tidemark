@@ -54,6 +54,11 @@ describe('the tars a fresh clone unpacks', () => {
     ])
   })
 
+  it('draws no manifest for a pack whose own tar the release does not name', () => {
+    expect(tarsOf(['swot-expert-012.tar.zst', 'swot-expert-013.tar.zst.1']))
+      .toStrictEqual([{ asset: 'swot-expert-012.tar.zst', name: 'Level 2 Expert cycles', place: 'passes', tars: 2 }])
+  })
+
   it('names the pack it pins no tar for', () => {
     expect(() => tarsOf(['tides.tar.zst'])).toThrow('packs.json pins tides')
   })
