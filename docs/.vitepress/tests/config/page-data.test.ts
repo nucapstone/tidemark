@@ -67,6 +67,18 @@ describe('what the configuration adds to a page', () => {
     expect(added(file, { title: 'Kept' })?.frontmatter).toStrictEqual({ ...read, title: 'Kept' })
   })
 
+  it('opens the Reproduce overview on a splash with no On This Page, keeping its own keys', () => {
+    expect(added('reproduce/index.md', { title: 'Kept' })?.frontmatter)
+      .toStrictEqual({ aside: false, outline: false, pageClass: 'tm-splash', title: 'Kept' })
+  })
+
+  it('opens the Reproduce overview on a splash on top of what the drawing it places reads', () => {
+    const walkthrough = { steps: [] }
+    const reads       = { ...READS, walkthrough }
+    expect(withPageData(page('reproduce/index.md', { title: 'Kept' }), import.meta.url, plates, reads)?.frontmatter)
+      .toStrictEqual({ aside: false, outline: false, pageClass: 'tm-splash', title: 'Kept', walkthrough })
+  })
+
   it('never gives one page both a layout and a closing drawing', () => {
     expect(added('index.md')?.frontmatter?.[CLOSING_KEY]).toBeUndefined()
   })

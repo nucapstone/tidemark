@@ -77,6 +77,117 @@
 /* The hero restates the front page's opening, so the site hides what precedes the first section. */
 .VPHomeContent :has(> h1) > :not(h2, h2 ~ *) { display: none; }
 
+/* A splash spans the page's first drawing across the whole window, from under the bar to either edge,
+   through margins taking back the padding the doc layout sets around its column at each width, and
+   centers the page's footer in the column a page beside an On This Page column takes. The drawing
+   restates the page's title, its opening words, and the heading above it, so the site hides what
+   precedes it. */
+.tm-splash main > .vp-doc > div > :not([data-visual], [data-visual] ~ *) { display : none; }
+
+.tm-splash main > .vp-doc > div > [data-visual]:not([data-visual] ~ *) {
+  margin-block-start : calc(-1 * var(--tm-space-32));
+  margin-inline      : calc(-1 * var(--tm-space-24));
+
+  @media (width >= 48rem) {
+    margin-block-start : calc(-1 * var(--tm-space-48));
+    margin-inline      : calc(-1 * var(--tm-space-32));
+  }
+
+  @media (width >= 60rem) {
+    margin-inline        : calc(-1 * var(--tm-space-64));
+    padding-inline-start : var(--tm-space-26);
+  }
+}
+
+.tm-splash .VPDocFooter {
+  max-width     : var(--tm-space-688);
+  margin-inline : auto;
+}
+
+/* Under the width at which the default theme lays its sidebar beside the page, a splash keeps the
+   theme's own Menu, and the rule along the window's edge stands only from that width. */
+.tm-rule { display : none; }
+
+/* From that width a splash keeps the whole window, and the theme's full-length sidebar stands off
+   it until the rule brings it over the page with a shadow and no backdrop, the rule riding its
+   edge. The bar's left section takes the sidebar's color, out or not, as the rule does down the
+   window's edge under it. */
+@media (width >= 60rem) {
+  /* How far the theme's sidebar reaches into the window, which past the layout's widest measure
+     widens by half the space either side of it. */
+  .Layout.tm-splash {
+    --splash-sidebar-reach : calc(var(--vp-sidebar-width)
+                             + max(var(--tm-space-0), (100% - var(--vp-layout-max-width)) / 2));
+  }
+
+  .Layout.tm-splash .VPContent.has-sidebar { padding-inline : 0; }
+
+  .Layout.tm-splash .VPBackdrop { display : none; }
+
+  .Layout.tm-splash .VPNavBar.has-sidebar {
+    background : linear-gradient(to right, var(--vp-sidebar-bg-color) var(--splash-sidebar-reach), transparent 0);
+  }
+
+  .Layout.tm-splash .VPSidebar:not(.open) {
+    visibility : hidden;
+    transform  : translateX(-100%);
+    transition : transform var(--tm-time-lead) var(--tm-glide), visibility var(--tm-time-lead);
+  }
+
+  .Layout.tm-splash .VPSidebar.open {
+    box-shadow : var(--vp-shadow-4);
+    transition : transform var(--tm-time-settle) var(--tm-glide), visibility var(--tm-time-settle);
+  }
+
+  .tm-rule {
+    position           : fixed;
+    inset-block        : var(--vp-nav-height) 0;
+    left               : 0;
+    z-index            : calc(var(--vp-z-index-sidebar) + var(--tm-stack-1));
+    display            : grid;
+    place-items        : center;
+    width              : var(--tm-space-26);
+    padding            : 0;
+    border             : 0;
+    border-right       : var(--tm-stroke-2) solid var(--vp-c-divider);
+    background-color   : var(--vp-sidebar-bg-color);
+    color              : var(--vp-c-text-1);
+    cursor             : pointer;
+    transition         : left var(--tm-time-lead) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide),
+                         border-color var(--tm-time-hover) var(--tm-glide);
+
+    &:hover { color : var(--vp-c-brand-1); border-right-color : var(--vp-c-brand-1); }
+
+    &:focus-visible {
+      outline        : var(--tm-stroke-2) solid var(--vp-c-brand-1);
+      outline-offset : calc(-1 * var(--tm-space-2));
+    }
+
+    &[aria-expanded='true'] {
+      left               : calc(var(--splash-sidebar-reach) - var(--tm-space-26));
+      border-right-color : transparent;
+      transition         : left var(--tm-time-settle) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide);
+    }
+
+    > span { width : var(--tm-space-16); height : var(--tm-space-16); }
+  }
+}
+
+/* Once a visit the hidden sidebar peeks out past the window's edge and slides home, the rule riding
+   its edge, while the rule marks it wiggling. */
+@media (width >= 60rem) and (prefers-reduced-motion: no-preference) {
+  .Layout.tm-splash:has(> .tm-rule[data-wiggling]) :is(.VPSidebar:not(.open), .tm-rule[aria-expanded='false']) {
+    animation : sidebar-peeks var(--tm-time-travel) var(--tm-sine) var(--tm-time-settle) both;
+  }
+
+  .Layout.tm-splash:has(> .tm-rule[data-wiggling]) .VPSidebar:not(.open) { box-shadow : var(--vp-shadow-3); }
+}
+
+@keyframes sidebar-peeks {
+  0%, 100% { visibility : visible; translate : 0 0; }
+  40%      { visibility : visible; translate : var(--tm-space-32) 0; }
+}
+
 /* The name keeps the project's own blue on the light ground and takes the lifted step on the dark
    one, which reads on it as words, wherever a page writes it out in its own prose. */
 .tm-name {

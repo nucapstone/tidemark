@@ -2,10 +2,12 @@ import { globSync, readFileSync } from 'node:fs'
 import { matchesGlob, relative }  from 'node:path'
 import { fileURLToPath }          from 'node:url'
 
-import { compile, optimize } from '@tailwindcss/node'
+import { compile, optimize }    from '@tailwindcss/node'
+import { Window }               from 'happy-dom'
 import { describe, expect, it } from 'vitest'
 
-import lint from '../../../config/.oxlintrc.json' with { type: 'json' }
+import lint       from '../../../config/.oxlintrc.json' with { type: 'json' }
+import { SPLASH } from '../../../lib/shared/site/constants.ts'
 
 const DOCS   = fileURLToPath(new URL('../../../../', import.meta.url))
 const KIT    = new URL('../../../../kit/styles/kit.css', import.meta.url)
@@ -63,6 +65,29 @@ it('holds every module Tailwind reads, the site’s and the kit’s, and no othe
     .filter(({ rules }) => rules['better-tailwindcss/no-unknown-classes']?.[0] === 'error')
     .flatMap(override => override.files)
   expect(matched(linted)).toStrictEqual(matched([...sourcedBy(SHEET, THEMED), ...sourcedBy(KIT, DOCS)]))
+})
+
+it.each([
+  `.${SPLASH} main > .vp-doc > div > :not([data-visual], [data-visual] ~ *)`,
+  `.${SPLASH} main > .vp-doc > div > [data-visual]:not([data-visual] ~ *)`,
+  `.Layout.${SPLASH} .VPContent.has-sidebar`,
+  `.Layout.${SPLASH} .VPSidebar:not(.open)`,
+  `.Layout.${SPLASH} .VPNavBar.has-sidebar`
+])('lays a splash out on the class the configuration sets on its page, in %s', async selector => {
+  expect((await compiled(PROSE)).build([])).toContain(selector)
+})
+
+it('hides what precedes a splash page’s first drawing and nothing in the page a preview inside it '
+ + 'shrinks', async () => {
+  const { document, getComputedStyle } = new Window()
+  document.head.innerHTML = `<style>${(await compiled(PROSE)).build([])}</style>`
+  document.body.innerHTML = `<div class="${SPLASH}"><main><div class="vp-doc"><div>`
+    + '<h1>Title</h1><p>Opening</p><div data-visual="walkthrough">'
+    + '<span class="vp-doc"><div><p>Preview</p></div></span>'
+    + '</div></div></div></main></div>'
+  expect([...document.querySelectorAll('main > .vp-doc > div *')]
+    .filter(one => getComputedStyle(one).display === 'none')
+    .map(one => one.textContent)).toStrictEqual(['Title', 'Opening'])
 })
 
 describe('the small capitals', () => {

@@ -6,14 +6,15 @@ import { defineComponent, h, markRaw } from 'vue'
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
 /**
- * VitePress hands a component the reader's scheme, the page's data, and the
- * releases a replay rebuilds only inside a running site.
+ * VitePress hands a component the reader's scheme, the page's title and data,
+ * and the releases a replay rebuilds only inside a running site.
  */
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
   useData: () => ({
     frontmatter : { value: site.frontmatter },
     isDark      : { value: false },
+    page        : { value: { title: 'Reproduce' } },
     theme       : { value: { replayable: [{ bytes: 5.3e9, tag: '1.3.0' }, { bytes: 5.1e9, tag: '1.2.0' }] } }
   }),
   withBase: (path: string) => path
@@ -30,6 +31,11 @@ import { after, seeing, test } from '../../../common/harness/mounting.ts'
 site.frontmatter[WALKTHROUGH_KEY] = cloned
 
 /**
+ * The title the walkthrough's title card sets as its heading.
+ */
+const TITLE = 'Starting from Zero'
+
+/**
  * A widget standing in for each drawing a step previews.
  */
 const drawing = markRaw(defineComponent({ setup: () => () => h('div') }))
@@ -40,7 +46,7 @@ const drawing = markRaw(defineComponent({ setup: () => () => h('div') }))
 const walked = (): VueWrapper =>
   mount(Walkthrough, {
     attachTo : document.body,
-    props    : { widgets: { heights: drawing, residuals: drawing, shelf: markRaw(Shelf) } }
+    props    : { title: TITLE, widgets: { heights: drawing, residuals: drawing, shelf: markRaw(Shelf) } }
   })
 
 /**
@@ -61,6 +67,11 @@ async function opened(): Promise<VueWrapper> {
 }
 
 describe('the walkthrough', () => {
+  test('titles its chart with the page’s section over its own name, as the page’s one heading', () => {
+    const titled = walked().find('header hgroup')
+    expect([titled.find('p').text(), titled.find('h1').text()]).toStrictEqual(['Reproduce', TITLE])
+  })
+
   test('opens on the first step every machine runs', () => {
     expect(walked().findAll('[aria-expanded="true"]').map(head => head.text())).toStrictEqual([
       expect.stringContaining(LEGS[1]!('1.3.0').title)

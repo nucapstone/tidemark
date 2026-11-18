@@ -1147,10 +1147,12 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         shelf    =
             "repeat(2, minmax(0, 1fr)) var(--tm-space-10) repeat(2, minmax(0, 1fr))",
         step     = "var(--tm-space-16) minmax(0, 1fr)",
+        strode   = "minmax(0, 1fr) 33%",
         struck   = "1fr",
         swatched = "var(--tm-space-30) 1fr",
         tile     = "minmax(0, 1fr) auto",
         tray     = "repeat(auto-fill, minmax(min(100%, var(--tm-space-168)), 1fr))",
+        walked   = "var(--tm-space-340) minmax(0, 1fr)",
         week     = "var(--tm-space-36) repeat(7, minmax(0, 1fr))",
         weekly   = "var(--tm-space-24) repeat(7, minmax(0, 1fr))",
         titled   = "var(--tm-space-24) var(--tm-space-16) 1fr",
@@ -1191,7 +1193,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     days, the same calendar narrowed, the ring map's list beside its coast,
     a pass's row setting its number beside its bar and its distance, a count
     of pass numbers beside the places it covers, a tile setting its well
-    beside its words on a phone, the sandbox's cabinet setting each word and
+    beside its words on a phone, an open step of the Reproduce walkthrough
+    setting its words in one column of a single width beside its preview,
+    which takes the rest, the same step in a window wider than 80 rems
+    setting its preview at 33 percent of its width beside its words, which
+    take the rest, the sandbox's cabinet setting each word and
     label beside its values and a drawer's pull, a drawer's tray shut to no
     height and drawn out to what it holds, and that tray's pictures as many
     abreast as stand at the 168-pixel spacing step.
@@ -1746,8 +1752,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 54, 54.4, 56, 57, 58, 62.4, 64, 66,
                 68, 70, 72, 73, 74, 76, 78, 80,
                 84, 88, 92, 92.8, 96, 104, 112, 121,
-                128, 132, 140, 144, 150, 152, 160,
-                168, 170, 176, 204, 240, 304, 368,
+                128, 132, 140, 144, 150, 152, 160, 168,
+                170, 176, 204, 240, 304, 340, 368,
                 480, 544, 688, 704, 736, 912, 1280
             ],
             stacks  = [0, 1, 2, 3, 4, 5, 10],

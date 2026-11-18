@@ -1,13 +1,15 @@
 /* The site's states, meaning the dark scheme the default theme marks with its dark class, the dark
    scheme a reader's system sets, which a committed drawing read as an image of its own follows, the
    pause the site's switch sets on the page's root, the month of October by the reader's own clock,
-   which the page's root carries once the page is mounted, and a pointer that can rest over a part
-   without pressing it. */
+   which the page's root carries once the page is mounted, a pointer that can rest over a part
+   without pressing it, and a window wider than the 80rem breakpoint, which `min-80` matches at
+   80rem as well. */
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant system-dark (@media (prefers-color-scheme: dark));
 @custom-variant paused (&:where([data-paused], [data-paused] *));
 @custom-variant october (&:where([data-october], [data-october] *));
 @custom-variant hovers (@media (hover: hover));
+@custom-variant past-80 (@media (width > --theme(--breakpoint-80)));
 
 /* The pen line, a stroke in one color with nothing filled beneath it. */
 @utility pen-* {
