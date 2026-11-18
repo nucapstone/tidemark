@@ -82,9 +82,9 @@
    centers the page's footer in the column a page beside an On This Page column takes. The drawing
    restates the page's title, its opening words, and the heading above it, so the site hides what
    precedes it. */
-.tm-splash .vp-doc > div > :not([data-visual], [data-visual] ~ *) { display : none; }
+.tm-splash main > .vp-doc > div > :not([data-visual], [data-visual] ~ *) { display : none; }
 
-.tm-splash .vp-doc > div > [data-visual]:not([data-visual] ~ *) {
+.tm-splash main > .vp-doc > div > [data-visual]:not([data-visual] ~ *) {
   margin-block-start : calc(-1 * var(--tm-space-32));
   margin-inline      : calc(-1 * var(--tm-space-24));
 
