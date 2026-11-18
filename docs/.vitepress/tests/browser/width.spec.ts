@@ -16,6 +16,15 @@ const WIDTHS = [390, 768] as const
  */
 const WIDE   = [1280, 1920] as const
 /**
+ * How an open step of the Reproduce overview splits its width at the 80rem
+ * breakpoint, one pixel past it, and past the layout's widest measure: the
+ * track checked, words or preview, and its size from the step's inner width.
+ */
+const SPLITS = [
+  { size: () => 340, track: 0, what: 'words 340 px wide', width: 1280 },
+  ...[1281, 1920].map(width => ({ size: (inner: number) => 0.33 * inner, track: 1, what: 'preview at 33%', width }))
+] as const
+/**
  * How long a reduced-motion test waits for a peek on arrival that must not
  * come, in milliseconds: the peek's wait and motion, `--tm-time-settle` and
  * `--tm-time-travel`, with 400 to spare.
@@ -137,16 +146,21 @@ for (const { floor, narrow, path, shown, where } of TERMINALS) {
   })
 }
 
-for (const width of WIDE) {
-  test(`an open step of the Reproduce overview sets its words 340 px wide in one column at ${width} px`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', width)
-      const panel = page.locator('[data-visual="walkthrough"] [role="region"] > div').first()
-      const words = panel.locator('> div').first()
-      await expect(panel).toHaveCSS('grid-template-columns', /^340px \d+(\.\d+)?px$/u)
-      await expect(words).toHaveCSS('grid-template-columns', /^\d+(\.\d+)?px$/u)
+for (const { size, track, what, width } of SPLITS) {
+  test(`an open step of the Reproduce overview sets its ${what} at ${width} px`, async ({ page }) => {
+    await opened(page, '/reproduce/', width)
+    const panel  = page.locator('[data-visual="walkthrough"] [role="region"] > div').first()
+    const tracks = await panel.evaluate(grid => {
+      const style = getComputedStyle(grid)
+      return [...style.gridTemplateColumns.split(' '), style.columnGap].map(Number.parseFloat)
     })
+    expect(tracks).toHaveLength(3)
+    expect(tracks[track]).toBeCloseTo(size(tracks.reduce((sum, length) => sum + length)), 1)
+    await expect(panel.locator('> div').first()).toHaveCSS('grid-template-columns', /^\d+(\.\d+)?px$/u)
+  })
+}
 
+for (const width of WIDE) {
   test(`the Reproduce overview sets its footer in a 688 px column at ${width} px`, async ({ page }) => {
     await opened(page, '/reproduce/', width)
     expect((await page.locator('.VPDocFooter').boundingBox())!.width).toBe(688)

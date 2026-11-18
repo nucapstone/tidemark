@@ -104,6 +104,7 @@
 
         "shut"     : "0fr",
         "step"     : "var(--tm-space-16) minmax(0, 1fr)",
+        "strode"   : "minmax(0, 1fr) 33%",
         "struck"   : "1fr",
         "swatched" : "var(--tm-space-30) 1fr",
         "tile"     : "minmax(0, 1fr) auto",

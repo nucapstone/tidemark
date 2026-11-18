@@ -1200,6 +1200,8 @@
   --grid-template-rows-shelf: repeat(2, minmax(0, 1fr)) var(--tm-space-10) repeat(2, minmax(0, 1fr));
   --grid-template-columns-step: var(--tm-space-16) minmax(0, 1fr);
   --grid-template-rows-step: var(--tm-space-16) minmax(0, 1fr);
+  --grid-template-columns-strode: minmax(0, 1fr) 33%;
+  --grid-template-rows-strode: minmax(0, 1fr) 33%;
   --grid-template-columns-struck: 1fr;
   --grid-template-rows-struck: 1fr;
   --grid-template-columns-swatched: var(--tm-space-30) 1fr;

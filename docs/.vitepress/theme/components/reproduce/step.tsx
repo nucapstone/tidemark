@@ -94,7 +94,8 @@ const STEP = tv({
             + 'focus-visible:focus-ring motion-safe:transition-colors motion-safe:duration-hover',
     only    : '@max-600:order-1 @max-600:basis-full',
     panel   : 'grid grid-cols-1 gap-24 px-16 pt-4 pb-20 @max-600:gap-20 @max-600:px-12 @max-600:pb-16 '
-            + '@min-1000:grid-cols-walked @min-1000:gap-x-32 @min-1000:px-24 @min-1000:pb-24',
+            + '@min-1000:grid-cols-walked @min-1000:gap-x-32 @min-1000:px-24 @min-1000:pb-24 '
+            + 'past-80:grid-cols-strode',
     prose   : 'grid min-w-0 grid-cols-1 content-start gap-18 '
             + 'group-data-open:motion-safe:animate-prose-surfaces '
             + '@min-600:grid-cols-compact @min-600:gap-x-28 @min-1000:grid-cols-1',

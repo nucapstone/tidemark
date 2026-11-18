@@ -1147,6 +1147,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         shelf    =
             "repeat(2, minmax(0, 1fr)) var(--tm-space-10) repeat(2, minmax(0, 1fr))",
         step     = "var(--tm-space-16) minmax(0, 1fr)",
+        strode   = "minmax(0, 1fr) 33%",
         struck   = "1fr",
         swatched = "var(--tm-space-30) 1fr",
         tile     = "minmax(0, 1fr) auto",
@@ -1194,7 +1195,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     of pass numbers beside the places it covers, a tile setting its well
     beside its words on a phone, an open step of the Reproduce walkthrough
     setting its words in one column of a single width beside its preview,
-    which takes the rest, the sandbox's cabinet setting each word and
+    which takes the rest, the same step in a window wider than 80 rems
+    setting its preview at 33 percent of its width beside its words, which
+    take the rest, the sandbox's cabinet setting each word and
     label beside its values and a drawer's pull, a drawer's tray shut to no
     height and drawn out to what it holds, and that tray's pictures as many
     abreast as stand at the 168-pixel spacing step.
