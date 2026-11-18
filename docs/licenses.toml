@@ -19,6 +19,7 @@ files          = [
     "docs/public/CREDITS.md",
     "docs/public/coverage*.json",
     "docs/public/favicon.svg",
+    "docs/public/start",
     "src/tidemark/**/*.css",
     "src/tidemark/**/*.json",
     "src/tidemark/**/*.parquet",

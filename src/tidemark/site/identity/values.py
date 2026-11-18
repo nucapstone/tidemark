@@ -109,11 +109,23 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     spread from its station.
     """
 
+    ride: PositiveInt = 2600
+    """
+    How long the water in the open step's buoy on the Reproduce overview
+    takes to ride up or down once.
+    """
+
     rise: PositiveInt = 450
     """
     How long water takes to rise from a link's underline to the top of its
     words, or of a button, under the pointer or the focus, and to drain away
     once the reader leaves it.
+    """
+
+    roll: PositiveInt = 3200
+    """
+    How long the water in the open step's buoy on the Reproduce overview
+    takes to roll on by one wavelength.
     """
 
     settle: PositiveInt = 480
@@ -151,6 +163,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     How long the analysis graph's command line takes to type each letter of
     a step's name.
+    """
+
+    unveil: PositiveInt = 1000
+    """
+    How long a step's preview on the Reproduce overview takes to rise into
+    view behind a wave as the step opens.
     """
 
     zoom: PositiveInt = 680
@@ -263,7 +281,7 @@ class Fit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
 
     share: PositiveFloat
     """
-    The hundredths of the box's width the words shrink to.
+    The hundredths of the box's width, less `inset`, the words shrink to.
     """
 
     size: PositiveInt | PositiveFloat
@@ -271,13 +289,23 @@ class Fit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
     The declared type size in pixels the words stand at.
     """
 
+    inset: NonNegativeInt = 0
+    """
+    The pixels of the box's width the words leave beside them.
+    """
+
     @property
     def written(self) -> str:
         """
         Writes the size as a stylesheet reads it, the declared type size's
-        custom property capped at the share of the box's width.
+        custom property capped at the share of the box's width less `inset`.
         """
-        return f"min(var(--tm-text-{escaped(f'{self.size:g}')}), {self.share:g}cqi)"
+        shrunk = (
+            f"calc((100cqi - {self.inset}px) * {self.share / 100:g})"
+            if self.inset
+            else f"{self.share:g}cqi"
+        )
+        return f"min(var(--tm-text-{escaped(f'{self.size:g}')}), {shrunk})"
 
 
 class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -592,12 +620,6 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The size in pixels a key of marks draws each mark at, the square each
     mark's glyph is drawn in, which the room a card on the ring map leaves
     the key reads as well.
-    """
-
-    opened: float = Field(default=0.96, gt=0, lt=1)
-    """
-    How large a window stands against its own size as it starts to open,
-    such as the second window of the install's terminal.
     """
 
     tints: frozendict[str, Percent] = frozendict(
@@ -1081,12 +1103,19 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The faces whose custom properties Tailwind's font utilities read.
     """
 
-    fits: frozendict[str, Fit] = frozendict(sample=Fit(share=4.6, size=27))
+    fits: frozendict[str, Fit] = frozendict(
+        sample   = Fit(share=4.6, size=27),
+        terminal = Fit(inset=38, share=100 / 48, size=14),
+        windowed = Fit(inset=38, share=100 / 38.4, size=14)
+    )
     """
     Each type size that shrinks with the box it sits in, under the words it
     sets, meaning the sample the identity page sets in each face, which
     shrinks below the card's width at which the widest face sets it on one
-    line.
+    line, and the install terminal's screen, 80 columns on a page and 64 in
+    First Soundings' window, each 0.6 em wide, so 48 and 38.4 em, beside the
+    screen's 20 px of padding, the widest scrollbar a platform draws, 17 px,
+    and a pixel to spare.
     """
 
     formula: PositiveFloat = 1.21
@@ -1438,20 +1467,21 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     themed: ClassVar[dict[str, str]] = {
-        "border-width"   : "stroke",
-        "font-weight"    : "weight",
-        "leading"        : "leading",
-        "opacity"        : "opacity",
-        "outline-offset" : "space",
-        "outline-width"  : "stroke",
-        "radius"         : "radius",
-        "ring-width"     : "stroke",
-        "scale"          : "scale",
-        "share"          : "share",
-        "spacing"        : "space",
-        "spacing-em"     : "em",
-        "stroke-width"   : "stroke",
-        "text"           : "text",
+        "border-width"      : "stroke",
+        "font-weight"       : "weight",
+        "leading"           : "leading",
+        "opacity"           : "opacity",
+        "outline-offset"    : "space",
+        "outline-width"     : "stroke",
+        "radius"            : "radius",
+        "ring-offset-width" : "space",
+        "ring-width"        : "stroke",
+        "scale"             : "scale",
+        "share"             : "share",
+        "spacing"           : "space",
+        "spacing-em"        : "em",
+        "stroke-width"      : "stroke",
+        "text"              : "text",
         "text-decoration-thickness": "stroke",
         "text-em"               : "em",
         "text-underline-offset" : "space",
@@ -1505,8 +1535,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 "grown"    : f"{shapes.grown:g}",
                 "half"     : f"{shapes.half:g}",
                 "key-mark" : f"{shapes.mark}px",
-                "lifted"   : f"{shapes.lifted:g}",
-                "opened"   : f"{shapes.opened:g}"
+                "lifted"   : f"{shapes.lifted:g}"
             },
             self.eased,
             {f"pennant-{name}": value for name, value in self.pennant.written.items()},
@@ -1684,7 +1713,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return cls(
             breakpoints = [40, 48, 60, 80],
-            containers  = [380, 460, 480, 520, 600, 640, 660, 784, 832],
+            containers  = [352, 380, 460, 480, 520, 600, 640, 660, 784, 832, 1000],
             ems         = [
                 0.04, 0.05, 0.1, 0.2, 0.22, 0.24, 0.28, 0.3,
                 0.32, 0.35, 0.4, 0.5, 0.6, 0.62, 0.66, 0.75,

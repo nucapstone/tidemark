@@ -130,18 +130,18 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise run site:affected` | `site:affected` | *Run the site tests whose module graph reaches a file changed since the branch left `main`, forwarding any further arguments* |
-| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core`, and at 390 and 768 px for a page wider than the viewport, under Playwright Test* |
+| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core`, at 390 and 768 px for a page wider than the viewport, at 390 and 1024 px for install terminal type other than 14 px, and at 1280 px for an install terminal row wider than its screen, under Playwright Test* |
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out* |
 | `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
-| `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, and the README's seals to docs/assets/seals/ from the modules that draw them* |
+| `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, the built sheet and every style a page sets for a length, a time, an opacity, a curve, a color, a scale, or a stacking order no declared value supplies, every opacity a page writes flat, and every coordinate written past the places a drawing rounds to* |
 | `mise reel` | `site:reel` | *Write the drawing in motion the README opens on to docs/assets/reel.gif from the modules that draw it* |
-| `mise run site:replay` | `site:replay` | *Replay a release's data and site, or the working tree's* |
+| `mise replay` | `site:replay` | *Replay a release's data and site, or the working tree's* |
 | `mise run site:replay:build` | `site:replay:build` | *Build a replay's site inside its clone* |
 | `mise run site:replay:check` | `site:replay:check` | *Run a replay's checks inside its clone* |
 | `mise run site:replay:compare` | `site:replay:compare` | *Compare a replay's rebuild with its release's site file by file* |

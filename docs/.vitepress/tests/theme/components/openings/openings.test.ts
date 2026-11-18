@@ -11,16 +11,24 @@ const { TABLES } = await import('../../../../lib/shared/data/holdings.ts')
 
 /**
  * VitePress resolves this against the site's own base only inside a build, and
- * hands a component the page's data only inside a running site.
+ * hands a component the page's data, the scheme, and the releases a replay
+ * rebuilds only inside a running site.
  */
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
   dataSymbol : Symbol('data'),
   useData  : () => ({
     frontmatter : { value: site.frontmatter },
+    isDark      : { value: false },
     page        : { value: { relativePath: TABLES.at(-1)!.page } },
     params      : { value: {} },
-    theme       : { value: { provenance: site.provenance, sidebar: site.sidebar } }
+    theme       : {
+      value: {
+        provenance : site.provenance,
+        replayable : [{ bytes: 5.3e9, tag: '1.3.0' }],
+        sidebar    : site.sidebar
+      }
+    }
   }),
   withBase : (path: string) => `/under${path}`
 }))
