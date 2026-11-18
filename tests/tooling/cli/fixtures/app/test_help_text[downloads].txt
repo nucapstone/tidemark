@@ -1,7 +1,9 @@
 Usage: tidemark downloads
 
-Prints how many times GitHub has served the tar of AVISO's Level 3 Unsmoothed   
+Prints how many times GitHub has served the tars of AVISO's Level 3 Unsmoothed  
 product each published release carries, one row per release, newest first,      
-through gh, writing nothing. A tar a release carries in pieces counts as its    
-most served piece, and a release carrying no such tar prints no row.
+through gh, writing nothing. The tars a release carries, one for each cycle and 
+each in pieces where it is large, count as the most served of their files, and a
+release carrying no such tar, as one whose tars earlier releases carry, prints  
+no row.
 

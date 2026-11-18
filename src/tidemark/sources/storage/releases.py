@@ -1,16 +1,17 @@
 """
 Reads a release the project's repository has published through `gh`, as
 `Release`, beside `Asset`, one file it carries, `Milestone`, one milestone
-whose title names the release it ships, and `Pack`, the Zstandard tar one
-source's files or one SWOT file's travel in, which seeds a store from the
-release `Release.carrying` reads, printing what it seeded as `Seeded`,
-travels in `Pieces` wherever it is too large for one release file, and is
-written again only where `Packed` reads otherwise. `Packs` pins each file
-a release carries in `packs.json`, by the `Pin` GitHub lists for it, and
-the `Credit` of each source travels in the release's `NOTICE.md`. `ago`
-names how many days before now an instant sits. `tidemark pack`, which
-the `data:pack` task runs, writes the tars `gha:attach` puts on each draft
-release, and `tidemark fetch` seeds from them.
+whose title names the release it ships, and `Pack`, the files one source
+or one SWOT file's fetch keeps, which seeds a store from the release
+`Release.carrying` reads, printing what it seeded as `Seeded`. Each pack
+travels in one `Tar`, or one for each cycle of a SWOT file, each in `Pieces`
+wherever it is too large for one release file and written again only
+where `Packed` reads otherwise. `Packs` pins each file a release spans in
+`packs.json`, by the `Pin` GitHub lists for it, and the `Credit` of each
+source travels in the release's `NOTICE.md`. `ago` names how many days
+before now an instant sits. `tidemark pack`, which the `data:pack` task
+runs, writes the tars `gha:attach` puts on each draft release, and `tidemark
+fetch` seeds from them.
 """
 
 from collections.abc     import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -227,13 +228,14 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
 
 class Pack(StrEnum):
     """
-    The tar a release carries for each source a fetch reads, holding each
-    file under its path below `data/`, named for the service its files
-    come from where two services share a directory under `data/`, for that
-    directory where one service fills it, and for the SWOT passes, one
-    for each file of PO.DAAC's Level 2 product the fetch keeps and one for
-    AVISO's Level 3 Unsmoothed file, each holding the file's manifest and
-    its parts, since a fetch reads each part's samples again from the part.
+    The files a release carries for each source a fetch reads, each under
+    its path below `data/`, named for the service its files come from where
+    two services share a directory under `data/`, for that directory where
+    one service fills it, and for the SWOT passes, one for each file of
+    PO.DAAC's Level 2 product the fetch keeps and one for AVISO's Level 3
+    Unsmoothed file, each holding the file's manifest and its parts, since a
+    fetch reads each part's samples again from the part. Each travels in the
+    tars `Tar` sets out.
 
     A Level 3 part holds the lines and the pixels of a pass within reach
     of a gauge, the variables the tables read beside `ssha_unedited`, and
@@ -262,10 +264,19 @@ class Pack(StrEnum):
     @property
     def asset(self) -> str:
         """
-        Names the file the tar is attached to a release as, such as
-        `coops.tar.zst`, and the name each of its pieces extends.
+        Names the file the pack's own tar is attached to a release as, such
+        as `coops.tar.zst`, under which `docs/licenses.toml` and the notice
+        name every tar of the pack.
         """
         return f"{self}.tar.zst"
+
+    @property
+    def cycled(self) -> bool:
+        """
+        Reads whether the pack travels in one tar for each cycle of the
+        mission beside its own, as each SWOT pack does.
+        """
+        return self.startswith("swot-")
 
     @property
     def fetched(self) -> bool:
@@ -277,12 +288,13 @@ class Pack(StrEnum):
         return self is not Pack.CATALOG
 
     @property
-    def packed(self) -> str:
+    def pattern(self) -> str:
         """
-        Names the file `tidemark pack` writes `Packed` to beside the tar,
-        such as `coops.json`.
+        Spells the regular expression the name of each file of each tar of
+        the pack matches whole, capturing the cycle of a cycle's tar, such
+        as `012` in `swot-unsmoothed-012.tar.zst.1`.
         """
-        return f"{self}.json"
+        return rf"{escape(self)}(?:-(\d+))?\.tar\.zst(?:\.\d+)?"
 
     @property
     def pooled(self) -> bool:
@@ -292,6 +304,14 @@ class Pack(StrEnum):
         alone so two such pools never hold memory at once.
         """
         return self.startswith("swot-")
+
+    @property
+    def tar(self) -> Tar:
+        """
+        Names the pack's own tar, which holds every file of the pack but a
+        cycle tar's parts.
+        """
+        return Tar(pack=self)
 
     @property
     def unit(self) -> tuple[str, Unit]:
@@ -383,31 +403,14 @@ class Pack(StrEnum):
             ]
         ]
 
-    def held(self, sizes: Mapping[str, int]) -> bool:
-        """
-        Reads whether the files `sizes` names, beside how many bytes each
-        holds, carry the whole tar, as the tar itself or as pieces each
-        holding as many bytes as a release file allows but the last, which
-        holds fewer, since `write` fills each piece to that size before it
-        opens the next.
-        """
-        pieces = self.pieces(sizes)
-
-        return pieces == [self.asset] or (
-            bool(pieces)
-            and sizes[pieces[-1]] < Release.largest
-            and all(sizes[piece] == Release.largest for piece in pieces[:-1])
-        )
-
     def matching(self, names: Iterable[str]) -> list[str]:
         """
-        Picks out of `names` every file of the tar, the tar itself and each
-        numbered piece whatever its number, such as a piece an earlier pack
-        wrote past the count of the latest, in the order of `names`.
+        Picks out of `names` every file of every tar of the pack, each
+        tar and each numbered piece whatever its number, such as a piece
+        an earlier pack wrote past the count of the latest, in the order
+        of `names`.
         """
-        return [
-            name for name in names if fullmatch(rf"{escape(self.asset)}(\.\d+)?", name)
-        ]
+        return [name for name in names if fullmatch(self.pattern, name)]
 
     def named(self, files: int) -> str:
         """
@@ -415,45 +418,6 @@ class Pack(StrEnum):
         singular for one and the plural otherwise, such as `NOAA month`.
         """
         return f"{self.unit[0]} {self.unit[1].counted(files)}"
-
-    @staticmethod
-    def normalized(entry: TarInfo) -> TarInfo:
-        """
-        Clears the time, the owner, and the group of one entry, and gives it
-        mode `0o644` whatever mode its file holds, so the same files always
-        pack into the same bytes.
-        """
-        # A deep copy also copies the open tar the entry points back to, which raises.
-        return entry.replace(
-            deep  = False,
-            gid   = 0,
-            gname = "",
-            mode  = 0o644,
-            mtime = 0,
-            uid   = 0,
-            uname = ""
-        )
-
-    def pieces(self, names: Collection[str]) -> list[str]:
-        """
-        Picks out of `names` the files a release or `data/packs/` carries
-        the tar in, the tar itself where `names` holds it and otherwise each
-        piece `write` numbers, such as `swot-unsmoothed.tar.zst.1`, from the
-        first up to the first number `names` lacks.
-
-        Returns:
-            The files in the order the tar reads back from them, and none
-            where `names` holds neither.
-        """
-        if self.asset in names:
-            return [self.asset]
-
-        return list(
-            takewhile(
-                names.__contains__,
-                (f"{self.asset}.{piece}" for piece in count(1))
-            )
-        )
 
     def seed[T](
         self,
@@ -498,6 +462,123 @@ class Pack(StrEnum):
             return Seeded(pack=self, why=str(why))
 
         return Seeded(pack=self, release=release.named, taken=taken)
+
+    def tars(self, names: Collection[str]) -> list[Tar]:
+        """
+        Picks out of `names` each tar of the pack it holds whole or in
+        pieces, as `Tar.pieces` reads them.
+
+        Returns:
+            The pack's own tar where `names` holds it, then each cycle's,
+            in the order of the cycles.
+        """
+        cycles = sorted(
+            {
+                found[1]
+                for name in names
+                if (found := fullmatch(self.pattern, name)) and found[1]
+            }
+        )
+
+        return [
+            tar
+            for tar in [self.tar, *(Tar(cycle=cycle, pack=self) for cycle in cycles)]
+            if tar.pieces(names)
+        ]
+
+
+class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One tar a release spans for a pack, holding each file under its path
+    below `data/`. A pack travels in its own tar, and a SWOT pack also in
+    one tar for each cycle, holding that cycle's parts, so a cycle's tar
+    changes only where a pass of that cycle arrives or its source revises
+    it, while the pack's own tar holds the file's manifest and its record
+    of revisions.
+    """
+
+    pack: Pack
+    """
+    The pack whose files the tar holds.
+    """
+
+    cycle: str | None = None
+    """
+    The cycle whose parts the tar holds, in the three digits the product
+    spells it with, or none for the pack's own tar.
+    """
+
+    @property
+    def asset(self) -> str:
+        """
+        Names the file the tar is attached to a release as, such as
+        `coops.tar.zst` or `swot-unsmoothed-012.tar.zst`, and the name each
+        of its pieces extends.
+        """
+        return f"{self.pack}-{self.cycle}.tar.zst" if self.cycle else self.pack.asset
+
+    @property
+    def packed(self) -> str:
+        """
+        Names the file `tidemark pack` writes `Packed` to beside the tar,
+        such as `coops.json`.
+        """
+        return f"{self.asset.removesuffix('.tar.zst')}.json"
+
+    def held(self, sizes: Mapping[str, int]) -> bool:
+        """
+        Reads whether the files `sizes` names, beside how many bytes each
+        holds, carry the whole tar, as the tar itself or as pieces each
+        holding as many bytes as a release file allows but the last, which
+        holds fewer, since `write` fills each piece to that size before it
+        opens the next.
+        """
+        pieces = self.pieces(sizes)
+
+        return pieces == [self.asset] or (
+            bool(pieces)
+            and sizes[pieces[-1]] < Release.largest
+            and all(sizes[piece] == Release.largest for piece in pieces[:-1])
+        )
+
+    @staticmethod
+    def normalized(entry: TarInfo) -> TarInfo:
+        """
+        Clears the time, the owner, and the group of one entry, and gives it
+        mode `0o644` whatever mode its file holds, so the same files always
+        pack into the same bytes.
+        """
+        # A deep copy also copies the open tar the entry points back to, which raises.
+        return entry.replace(
+            deep  = False,
+            gid   = 0,
+            gname = "",
+            mode  = 0o644,
+            mtime = 0,
+            uid   = 0,
+            uname = ""
+        )
+
+    def pieces(self, names: Collection[str]) -> list[str]:
+        """
+        Picks out of `names` the files a release or `data/packs/` carries
+        the tar in, the tar itself where `names` holds it and otherwise each
+        piece `write` numbers, such as `swot-unsmoothed.tar.zst.1`, from the
+        first up to the first number `names` lacks.
+
+        Returns:
+            The files in the order the tar reads back from them, and none
+            where `names` holds neither.
+        """
+        if self.asset in names:
+            return [self.asset]
+
+        return list(
+            takewhile(
+                names.__contains__,
+                (f"{self.asset}.{piece}" for piece in count(1))
+            )
+        )
 
     def write(
         self,
@@ -589,61 +670,58 @@ class Rebuild(StrEnum):
 
 class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    What `tidemark pack` packed one tar from, the fingerprint of each record
-    whose files the tar holds, which it writes beside the tar once the tar
-    is whole, as the file `Pack.packed` names, and reads back on the next
+    What `tidemark pack` packed one tar from, the fingerprint of the files
+    of each record the tar holds, which it writes beside the tar once the
+    tar is whole, as the file `Tar.packed` names, and reads back on the next
     pack, writing the tar again only where the data files differ.
     """
 
     fingerprints: frozendict[str, Fingerprint]
     """
-    The fingerprint of each record whose files the tar holds, under the
+    The fingerprint of the files of each record the tar holds, under the
     record's directory below `data/`.
     """
 
-    def kept(self, directory: Path, pack: Pack) -> list[Path]:
+    def kept(self, directory: Path, tar: Tar) -> list[Path]:
         """
-        Locates the tar of `pack` in `directory`, which a pack keeps where
-        the record of what it was packed from reads the same as this one
-        and the tar is whole, as `Pack.held` reads the sizes of the files
-        beside it.
+        Locates `tar` in `directory`, which a pack keeps where the record
+        of what it was packed from reads the same as this one and the tar is
+        whole, as `Tar.held` reads the sizes of the files beside it.
 
         Returns:
             The tar, or its pieces in order, and none where `recorded` reads
             no record or one reading otherwise, or the tar is not whole.
         """
-        if Packed.recorded(directory, pack) != self:
+        if Packed.recorded(directory, tar) != self:
             return []
 
         sizes = {path.name: path.stat().st_size for path in directory.iterdir()}
 
         return (
-            [directory / name for name in pack.pieces(sizes)]
-            if pack.held(sizes)
-            else []
+            [directory / name for name in tar.pieces(sizes)] if tar.held(sizes) else []
         )
 
     @classmethod
-    def recorded(cls, directory: Path, pack: Pack) -> Self | None:
+    def recorded(cls, directory: Path, tar: Tar) -> Self | None:
         """
-        Reads the record of what the tar of `pack` was packed from, as
-        `write` writes it into `directory`.
+        Reads the record of what `tar` was packed from, as `write` writes it
+        into `directory`.
 
         Returns:
             That record, or `None` where `directory` holds no such file or
             one this record cannot read.
         """
         try:
-            return cls.model_validate_json((directory / pack.packed).read_bytes())
+            return cls.model_validate_json((directory / tar.packed).read_bytes())
         except (FileNotFoundError, ValidationError):
             return None
 
-    def write(self, directory: Path, pack: Pack):
+    def write(self, directory: Path, tar: Tar):
         """
-        Writes the record into `directory` as the JSON file `Pack.packed`
-        names for `pack`.
+        Writes the record into `directory` as the JSON file `Tar.packed`
+        names for `tar`.
         """
-        (directory / pack.packed).write_text(
+        (directory / tar.packed).write_text(
             self.model_dump_json(indent=2) + "\n",
             encoding = "utf-8"
         )
@@ -651,7 +729,9 @@ class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
 class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One file a release carries, as `packs.json` pins it.
+    One file a release spans, as `packs.json` pins it, which the release
+    carries itself or an earlier release carries under the same name and
+    digest.
     """
 
     digest: str
@@ -663,6 +743,12 @@ class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
     size: int
     """
     How many bytes the file holds.
+    """
+
+    release: str | None = None
+    """
+    The tag of the earlier release carrying the file, or none where the
+    release the record ships in carries it.
     """
 
     @property
@@ -688,22 +774,54 @@ class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         """
         return Release.cache() / self.hexdigest
 
+    def asset(self, name: str) -> Asset:
+        """
+        Describes the file as the release carrying it lists it under `name`,
+        whole under the pinned digest.
+        """
+        return Asset(digest=self.digest, name=name, state="uploaded")
+
+    def located(self, name: str, releases: Iterable[Release]) -> Self:
+        """
+        Pins the file to the first of `releases` published carrying it whole
+        under `name` and the pinned digest, leaving a pin that already names
+        a release, or one no release carries so, as it stands.
+        """
+        if self.release is not None:
+            return self
+
+        return self.model_copy(
+            update = {
+                "release": next(
+                    (
+                        release.tag
+                        for release in sorted(releases, key=attrgetter("published"))
+                        if (asset := release.carried.get(name))
+                        and asset.holds(self.hexdigest)
+                    ),
+                    None
+                )
+            }
+        )
+
 
 class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    Every file a release carries but its site, as `tidemark pack` pins them
+    Every file a release spans but its site, as `tidemark pack` pins them
     in the `packs.json` beside `parts.json`, meaning each tar or each of
     its pieces and the notice, beside the SHA-256 of the `parts.json` the
-    pack ran beside, which `tidemark pack --check` compares with the one the
-    package ships. `gha:attach` uploads each file a draft carries otherwise
-    from `Release.cache`, where the pack keeps each under its digest, and
-    `gha:roll` publishes the draft once it carries every one.
+    pack ran beside, which `tidemark pack --check` compares with the one
+    the package ships. A tar or piece an earlier release carries under the
+    same name and digest is pinned to that release, and `gha:attach` uploads
+    every other file a draft lacks from `Release.cache`, where the pack
+    keeps each under its digest, and `gha:roll` publishes the draft once it
+    carries every one.
     """
 
     assets: frozendict[str, Pin]
     """
-    Each file a release carries under its name, beside the digest and the
-    size GitHub lists for it.
+    Each file a release spans under its name, beside the digest and the
+    size GitHub lists for it and the earlier release carrying it.
     """
 
     parts: str
@@ -711,6 +829,14 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The SHA-256 digest of the `parts.json` the pack ran beside, in
     hexadecimal.
     """
+
+    @property
+    def uploaded(self) -> dict[str, Pin]:
+        """
+        Picks out each file the record pins that no earlier release carries,
+        which the release the record ships in uploads itself.
+        """
+        return {name: pin for name, pin in self.assets.items() if pin.release is None}
 
     def agrees(self, parts: Path) -> bool:
         """
@@ -755,21 +881,28 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def differing(self, carried: Mapping[str, Asset]) -> list[str]:
         """
-        Names each file the record pins that `carried`, the files a draft
+        Names each file of `uploaded` that `carried`, the files a draft
         carries under their names, lacks whole under the pinned digest, in
         the record's order.
         """
         return [
             name
-            for name, pin in self.assets.items()
+            for name, pin in self.uploaded.items()
             if not ((asset := carried.get(name)) and asset.holds(pin.hexdigest))
         ]
 
-    def keeping(self, earlier: Self, packs: Collection[Pack]) -> Self:
+    def keeping(
+        self,
+        earlier  : Self,
+        packs    : Collection[Pack],
+        releases : Collection[Release]
+    ) -> Self:
         """
         Restores the pins `earlier` holds for each tar of `packs`, such as
         the tars a failed fetch left as they were, keeping every other pin
         the record holds, in the order of the packs with the notice last.
+        A tar's pin naming no release is pinned to the first of `releases`
+        carrying the file, as `Pin.located` pins it.
 
         Returns:
             The record with those pins in place of its own.
@@ -780,7 +913,7 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             update = {
                 "assets": frozendict(
                     {
-                        name: held[pack].assets[name]
+                        name: held[pack].assets[name].located(name, releases)
                         for pack in Pack
                         for name in pack.matching(held[pack].assets)
                     }
@@ -797,32 +930,44 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return [name for name in names if not self.assets[name].held]
 
     @classmethod
-    def pinned(cls, directory: Path, parts: Path) -> Self:
+    def pinned(cls, directory: Path, earlier: Collection[Release], parts: Path) -> Self:
         """
-        Pins each file of a release `directory` holds, as `tidemark
-        pack` leaves `data/packs/`, meaning each tar or its pieces, as
-        `Pack.pieces` picks them out, and the notice, beside the digest of
-        the file at `parts`. Each file is hashed on a pool of threads, as
+        Pins each file of a release `directory` holds, as `tidemark pack`
+        leaves `data/packs/`, meaning each piece of each tar, as `Pack.tars`
+        picks them out, and the notice, beside the digest of the file at
+        `parts`. A piece one of `earlier` carries whole under its name
+        and digest is pinned to the first published of them that does, as
+        `Pin.located` pins it, whereas the notice is pinned to the release
+        the record ships in. Each file is hashed on a pool of threads, as
         `Fingerprint.read` hashes.
         """
         names = {path.name for path in directory.iterdir()}
         paths = [
             directory / name
             for name in [
-                *chain.from_iterable(pack.pieces(names) for pack in Pack),
+                *(
+                    piece
+                    for pack in Pack
+                    for tar in pack.tars(names)
+                    for piece in tar.pieces(names)
+                ),
                 Release.notice
             ]
         ]
         digests = Fingerprint.read(directory, paths).digests
+        pins    = {
+            path.name: Pin(
+                digest = f"sha256:{digests[path.name]}",
+                size   = path.stat().st_size
+            )
+            for path in paths
+        }
 
         return cls(
             assets = frozendict(
                 {
-                    path.name: Pin(
-                        digest = f"sha256:{digests[path.name]}",
-                        size   = path.stat().st_size
-                    )
-                    for path in paths
+                    name: pin if name == Release.notice else pin.located(name, earlier)
+                    for name, pin in pins.items()
                 }
             ),
             parts = Fingerprint.digest(parts)
@@ -859,14 +1004,32 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def stale(self, carried: Iterable[str]) -> list[str]:
         """
         Names each file of a tar among `carried`, the files a draft carries,
-        that the record does not pin, such as a piece past a count that
-        shrank, in the order of the packs.
+        that `uploaded` does not name, such as a piece past a count that
+        shrank or a tar an earlier release carries, in the order of the
+        packs.
         """
         return [
             name
             for pack in Pack
             for name in pack.matching(carried)
-            if name not in self.assets
+            if name not in self.uploaded
+        ]
+
+    def tars(self, pack: Pack, tag: str) -> list[list[tuple[Asset, str]]]:
+        """
+        Lists each piece of each tar of `pack` the record pins, as the
+        release carrying it lists it, beside that release's tag, where `tag`
+        names the release the record ships in.
+
+        Returns:
+            Each tar's pieces, in the order `Pack.tars` reads them.
+        """
+        return [
+            [
+                ((pin := self.assets[name]).asset(name), pin.release or tag)
+                for name in tar.pieces(self.assets)
+            ]
+            for tar in pack.tars(self.assets)
         ]
 
     def write(self):
@@ -977,10 +1140,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
     def carries(self, pack: Pack) -> bool:
         """
-        Tells whether the release carries the tar of `pack`, whole or in
-        pieces.
+        Tells whether the release spans a tar of `pack`, whole or in pieces,
+        as `spanned` reads them.
+
+        Raises:
+            Unseeded: When the clone cannot read what the release spans, as
+                      `spanned` sets out.
         """
-        return bool(pack.pieces(self.carried))
+        return bool(self.spanned(pack))
 
     @classmethod
     def carrying(cls, pack: Pack) -> Self:
@@ -1038,46 +1205,70 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         return cls.tagged(tag)
 
+    @classmethod
+    def download(cls, asset: Asset, tag: str) -> Path:
+        """
+        Takes `asset`, a file the release `tag` names carries, from `cache`,
+        where it is kept under the SHA-256 GitHub lists for it and still
+        reads as that digest, and downloads it there through `gh release
+        download` otherwise. A download lands under a temporary name in
+        `cache` and takes its digest's name once it reads as the digest
+        GitHub lists.
+
+        Returns:
+            The file, once it reads as its listed digest.
+
+        Raises:
+            Unseeded: When `gh` fails to download the file, as `gh` sets
+                      out, or the file differs from its listed digest or
+                      GitHub lists none for it.
+        """
+        cache = cls.cache()
+        cache.mkdir(exist_ok=True, parents=True)
+        kept = cache / (asset.hexdigest or asset.name)
+
+        if not (kept.is_file() and Fingerprint.digest(kept) == asset.hexdigest):
+            with TemporaryDirectory(dir=cache, prefix=".download-") as landing:
+                cls.gh(
+                    "release",
+                    "download",
+                    tag,
+                    "--dir",
+                    landing,
+                    "--pattern",
+                    asset.name
+                )
+                asset.check(Path(landing, asset.name))
+                Path(landing, asset.name).replace(kept)
+
+        return kept
+
     def downloaded(self, names: Iterable[str]) -> Iterator[Path]:
         """
-        Takes each file of `names` the release carries from `cache`, where
-        it is kept under the SHA-256 GitHub lists for it and still reads as
-        that digest, and downloads it there through `gh release download`
-        otherwise, one at a time, so a file is downloaded only once the
-        reader has taken the one before. A download lands under a temporary
-        name in `cache` and takes its digest's name once it reads as the
-        digest GitHub lists.
+        Takes each file of `names` the release carries through `download`,
+        one at a time, so a file is downloaded only once the reader has
+        taken the one before.
 
         Yields:
             Each file, once it reads as its listed digest.
 
         Raises:
-            Unseeded: When `gh` fails to download a file, as `gh` sets out,
-                      or a file differs from its listed digest or GitHub
-                      lists none for it.
+            Unseeded: When a file cannot be downloaded or differs from its
+                      listed digest, as `download` sets out.
         """
-        cache = self.cache()
-        cache.mkdir(exist_ok=True, parents=True)
-
         for name in names:
-            asset = self.carried[name]
-            kept  = cache / (asset.hexdigest or name)
+            yield self.download(self.carried[name], self.tag)
 
-            if not (kept.is_file() and Fingerprint.digest(kept) == asset.hexdigest):
-                with TemporaryDirectory(dir=cache, prefix=".download-") as landing:
-                    self.gh(
-                        "release",
-                        "download",
-                        self.tag,
-                        "--dir",
-                        landing,
-                        "--pattern",
-                        name
-                    )
-                    asset.check(Path(landing, name))
-                    Path(landing, name).replace(kept)
+    @classmethod
+    def every(cls) -> list[Self]:
+        """
+        Reads every release the repository has published, as `listed` lists
+        them, beside every file each carries, as `tagged` reads it.
 
-            yield kept
+        Raises:
+            Unseeded: When `gh` cannot read the releases, as `gh` sets out.
+        """
+        return [cls.tagged(listed.tag) for listed in cls.listed()]
 
     @classmethod
     def gh(cls, *arguments: str) -> str:
@@ -1144,14 +1335,48 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
     def served(self, pack: Pack) -> int:
         """
-        Counts how many times GitHub has served the tar of `pack`, taken
-        from its most served piece, since a whole download reads every piece
-        once.
+        Counts how many times GitHub has served the tars of `pack` the
+        release carries itself, taken from the most served of their files,
+        since a whole download reads every one once.
         """
         return max(
-            (self.carried[name].downloads for name in pack.pieces(self.carried)),
+            (self.carried[name].downloads for name in pack.matching(self.carried)),
             default = 0
         )
+
+    def spanned(self, pack: Pack) -> list[list[tuple[Asset, str]]]:
+        """
+        Lists each piece of each tar of `pack` the release spans, as
+        the release carrying it lists it, beside that release's tag. The
+        `packs.json` at the release's tag names them where it pins any file
+        of `pack`, as `Packs.tars` reads them, and the files the release
+        carries name them otherwise, as for a release published before a
+        release could span another's files.
+
+        Returns:
+            Each tar's pieces, in the order `Pack.tars` reads them, and none
+            where the release spans no tar of `pack`.
+
+        Raises:
+            Unseeded: When the release carries a cycle's tar of `pack` but
+                      the clone holds no `packs.json` at its tag, since only
+                      that record names the tars earlier releases carry.
+        """
+        if (pins := Packs.at(self.tag)) is not None and pack.matching(pins.assets):
+            return pins.tars(pack, self.tag)
+
+        tars = pack.tars(self.carried)
+
+        if any(tar.cycle for tar in tars):
+            raise Unseeded(
+                f"{self.named}, spans tars of {pack.asset} that only the packs.json "
+                "at its tag names, which this clone lacks. Run git fetch --tags"
+            )
+
+        return [
+            [(self.carried[name], self.tag) for name in tar.pieces(self.carried)]
+            for tar in tars
+        ]
 
     @classmethod
     def tagged(cls, tag: str) -> Self:
@@ -1173,42 +1398,49 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @contextmanager
     def unpacked(self, pack: Pack, root: Path) -> Iterator[Path]:
         """
-        Unpacks the release's tar of `pack` into a staging directory under
-        `root`, reading the tar, or each of its pieces in order, as one
-        stream through one zstd reader and tar's streaming `r|` reader,
-        never joined on disk, where each file is taken from the download
-        cache or downloaded into it and checked as `downloaded` sets out,
-        and each file the tar holds is unpacked through tar's `data` filter.
-        Once the tar is read whole, the cache keeps only the files the
-        package's `packs.json` pins, as `Packs.prune` leaves it. It reads
-        the tar's zstd frame to the end and removes the directory once the
-        block ends, however it ends.
+        Unpacks each tar of `pack` the release spans into a staging
+        directory under `root`, from whichever release carries it, as
+        `spanned` names them, reading each tar, or each of its pieces in
+        order, as one stream through one zstd reader and tar's streaming
+        `r|` reader, never joined on disk, where each file is taken from
+        the download cache or downloaded into it and checked as `download`
+        sets out, and each file a tar holds is unpacked through tar's `data`
+        filter. Once the tar is read whole, the cache keeps only the files
+        the package's `packs.json` pins, as `Packs.prune` leaves it. It
+        reads the tar's zstd frame to the end and removes the directory once
+        the block ends, however it ends.
 
         Yields:
             The staging directory, holding each file of the tar under its
             path below `data/`.
 
         Raises:
-            Unseeded: When a file cannot be downloaded or differs from its
-                      listed digest, as `downloaded` sets out, or the tar
-                      ends early or differs from the checksum its frame
-                      closes on, as where the release holds some of its
-                      pieces or pieces of two packs.
+            Unseeded: When the release spans no tar of `pack` or the clone
+                      cannot read what it spans, as `spanned` sets out, a
+                      file cannot be downloaded or differs from its listed
+                      digest, as `download` sets out, or a tar ends early
+                      or differs from the checksum its frame closes on, as
+                      where the release holds some of its pieces or pieces
+                      of two packs.
         """
+        if not (tars := self.spanned(pack)):
+            raise Unseeded(f"{self.named}, carries no whole {pack.asset}")
+
         root.mkdir(exist_ok=True, parents=True)
 
         with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
             staged = Path(staging)
 
             try:
-                with (
-                    Joined(self.downloaded(pack.pieces(self.carried))) as stream,
-                    ZstdFile(stream) as whole
-                ):
-                    with opened(fileobj=whole, mode="r|") as tar:
-                        tar.extractall(staged, filter="data")
-                    # The checksum ends the frame, past the tar's last block.
-                    whole.read()
+                for pieces in tars:
+                    with (
+                        Joined(self.download(*piece) for piece in pieces) as stream,
+                        ZstdFile(stream) as whole
+                    ):
+                        with opened(fileobj=whole, mode="r|") as tar:
+                            tar.extractall(staged, filter="data")
+                        # The checksum ends the frame, past the tar's last block.
+                        whole.read()
             except (EOFError, ReadError, ZstdError) as error:
                 raise Unseeded(
                     f"{self.named}, carries no whole {pack.asset}"

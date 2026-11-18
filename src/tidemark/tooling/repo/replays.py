@@ -481,13 +481,13 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def seed(self) -> int:
         """
         Seeds the clone's `data/` with every tar the tag's own release
-        carries, as `Release.restored` moves each, through the code running
-        the replay, so a tag written before any change to how a seed reads
-        a tar is seeded all the same, and the tag's own code then reads the
-        store as the release packed it. It fetches nothing from any source,
-        and seeds nothing for the working tree, which reads the local store.
-        A tag holding no `parts.json` then keeps only the parts `trim`
-        leaves.
+        spans, from whichever release carries each, as `Release.restored`
+        moves each, through the code running the replay, so a tag written
+        before any change to how a seed reads a tar is seeded all the
+        same, and the tag's own code then reads the store as the release
+        packed it. It fetches nothing from any source, and seeds nothing
+        for the working tree, which reads the local store. A tag holding no
+        `parts.json` then keeps only the parts `trim` leaves.
 
         Returns:
             The exit status, 1 where `gh` cannot read the release or a tar
