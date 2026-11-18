@@ -276,7 +276,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   window          : () => <WindowSearch />,
   'wrong-height'  : () => <WrongHeight />,
   walkthrough     : ({ words }) =>
-    <previewed.Walkthrough title={STARTING} widgets={previewed.STILLS}>
+    <previewed.Walkthrough title={STARTING} widgets={previewed.PREVIEWS}>
       {{ default: words }}
     </previewed.Walkthrough>
 }

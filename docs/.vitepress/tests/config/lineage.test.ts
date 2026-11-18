@@ -52,6 +52,10 @@ describe('the module graph of every registry a visual is drawn from', () => {
     expect(readOf(scan, key).table).toBe(table)
   })
 
+  it('leaves a data loader a module imports to the site’s build, which writes its data', () => {
+    expect(scan.graph.get(path.join(SITE, 'theme/components/reproduce/suite.data.ts'))?.code).toBeNull()
+  })
+
   it('reads nothing for a name no registry holds', () => {
     expect(readOf(scan, 'a drawing nothing defines')).toStrictEqual({ data: [], table: null })
   })

@@ -6,6 +6,7 @@ import { frontPage }           from '../../../lib/config/front-page.ts'
 import { buildSidebar }        from '../../../lib/config/navigation.ts'
 import { buildPlates }         from '../../../lib/config/plates.ts'
 import { withPlaced }          from '../../../lib/config/placements.ts'
+import { Unpacking }           from '../../../lib/shared/data/unpack.ts'
 import { pagesDir }            from '../../../lib/shared/site/paths.ts'
 
 /**
@@ -23,6 +24,11 @@ export interface Site {
  * configuration renders them.
  */
 export const cloned = await clonedOf(import.meta.url, pagesDir(import.meta.url))
+/**
+ * The tars the figure of a fresh clone and the replay's seed unpack, at the
+ * pace each plays them.
+ */
+export const unpacking = new Unpacking(cloned.tars)
 /**
  * What the Credits of the Data overview read, rendered once as the
  * configuration renders it.

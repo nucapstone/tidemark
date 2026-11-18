@@ -1,4 +1,5 @@
 import type { Kind }   from '../data/credits.ts'
+import type { Tar }    from '../data/unpack.ts'
 import type { Plates } from '../front/plate/schemas.ts'
 import type { Glyphs } from '../front/team/schemas.ts'
 
@@ -40,40 +41,42 @@ interface Headed {
 
 /**
  * What the Data overview's figure of a fresh clone reads from the
- * repository as the site builds, meaning the command that clones the
- * repository and the commands for each kind of data and each service, under
- * the name each is filed by, as the site renders a code block, which the
+ * repository as the site builds, meaning the commands for each kind of data
+ * and each service, under the name each is filed by, as the site renders a
+ * code block, and the tars the release unpacks into the clone, which the
  * configuration sets on the overview's frontmatter under `CLONE_KEY`.
  */
 export interface Cloned {
   blocks : Readonly<Record<string, string>>
-  clone  : string
+  tars   : readonly Tar[]
 }
 
 /**
  * One source of the data as the Credits of the Data overview set it out,
  * meaning its key in `docs/references.bib`, the kind of data it gives, its
- * short name and the year of its citation, and its citation and acknowledgment
- * rendered as the site renders a page, the acknowledgment naming who produced
- * the data where the terms ask for none.
+ * short name and the year of its citation, the words of its citation ahead
+ * of the link closing it, rendered as the site renders a page, and the
+ * address that link opens.
  */
 export interface Credit {
-  acknowledgment : string
-  citation       : string
-  key            : string
-  kind           : Kind
-  short          : string
-  year           : string
+  citation : string
+  key      : string
+  kind     : Kind
+  link     : string
+  short    : string
+  year     : string
 }
 
 /**
  * What the Credits of the Data overview read from the repository as the site
- * builds, meaning each kind of data in the order the widget sets them out and
- * every source under its key, which the configuration sets on the overview's
+ * builds, meaning each kind of data in the order the widget sets them out,
+ * the badge of each source whose license requires a visible credit, and every
+ * other source under its key, which the configuration sets on the overview's
  * frontmatter under `CREDITS_KEY`.
  */
 export interface Credited {
   kinds   : readonly Kind[]
+  seals   : readonly Sealed[]
   sources : readonly Credit[]
 }
 
@@ -126,6 +129,29 @@ interface Regioned {
 }
 
 /**
+ * One source whose license requires a visible credit, as its badge sets it
+ * out, meaning its key and short name, the producers and the license its
+ * seal's rim reads `over` the top and `under` the foot beside the year, and
+ * its record: the data's title linked to its DOI where it has one or else to
+ * its address, the producers, the publisher, the license linked to its
+ * `terms` with its version where it carries one, the `term` requiring the
+ * credit, and what Tidemark `changed`, rendered as the site renders a page.
+ */
+export interface Sealed extends Pick<Credit, 'key' | 'link' | 'short' | 'year'> {
+  changed   : string
+  creators  : string
+  doi       : string | null
+  license   : string
+  over      : string
+  publisher : string
+  term      : string
+  terms     : string
+  title     : string
+  under     : string
+  version   : string | null
+}
+
+/**
  * One error source as the rail beneath its page names it. `file` is the page as
  * VitePress names it and `page` the route a link reads, and `number` is the one
  * the drawing prints on that source's pip.
@@ -169,3 +195,8 @@ export const HERO = 'two-ways' satisfies Opening
  * reads data, which is itself none of them.
  */
 export const SANDBOX = 'sandbox' satisfies Opening
+/**
+ * The frontmatter the Reproduce overview carries what its replay unpacks into
+ * the clone under, the same record the Data overview's figure reads.
+ */
+export const WALKTHROUGH_KEY = 'walkthrough' satisfies Opening

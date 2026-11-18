@@ -32,6 +32,25 @@
     color       : var(--tm-cite);
   }
 
+  /* The line after the list linking to the seal crediting a source, faint until a pointer or the
+     keyboard's focus reaches it, its link standing at least as tall as the smallest target a page
+     sets. */
+  .tm-caption-credit {
+    margin      : var(--tm-space-4) 0 0;
+    line-height : var(--tm-leading-1\.55);
+
+    a {
+      display         : inline-flex;
+      align-items     : center;
+      min-height      : var(--tm-space-24);
+      color           : var(--tm-quiet);
+      text-decoration : none;
+      transition      : color var(--tm-time-hover) var(--tm-glide);
+
+      &:is(:hover, :focus-visible) { color: var(--tm-link); }
+    }
+  }
+
   .tm-caption-list {
     display     : flex;
     flex-wrap   : wrap;

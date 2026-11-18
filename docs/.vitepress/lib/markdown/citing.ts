@@ -114,7 +114,9 @@ function sourced(inline: Piece, mint: Core['Token']): void {
  * Sets the caption `docs:render` writes beneath a drawing drawn from data as
  * the line of its sources, which the sheet lays out under a short rule in the
  * citation's hue: the label in small capitals, then each source in the list
- * beneath it, its number ahead of its name, each number its footnote's own link.
+ * beneath it, its number ahead of its name, each number its footnote's own link,
+ * and a line after the list, where the caption writes one, linking to the seal
+ * crediting a source.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.
@@ -124,8 +126,11 @@ export function captionMark(md: MarkdownRenderer): void {
     const opened = state.tokens.flatMap((token, index) => captioning(token) ? [index] : [])
     for (const opens of opened.toReversed()) {
       const closes = state.tokens.findIndex((token, index) => index > opens && captioning(token, true))
-      for (const [index, token] of state.tokens.slice(opens, closes).entries()) {
-        if (token.type === 'paragraph_open' && !token.hidden) token.attrSet('class', 'caps tm-caption-label')
+      const caption = state.tokens.slice(opens, closes)
+      const listed  = caption.findIndex(token => token.type === 'bullet_list_close')
+      for (const [index, token] of caption.entries()) {
+        const line = listed >= 0 && index > listed ? 'tm-caption-credit' : 'tm-caption-label'
+        if (token.type === 'paragraph_open' && !token.hidden) token.attrSet('class', `caps ${line}`)
         if (token.type === 'bullet_list_open') token.attrSet('class', 'caps tm-caption-list')
         if (token.type === 'list_item_open') token.attrSet('class', CITE_NAMED)
         if (token.type === 'inline' && state.tokens[opens + index - 1]!.hidden) sourced(token, state.Token)

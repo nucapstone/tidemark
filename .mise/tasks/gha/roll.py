@@ -254,11 +254,11 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
 
     def differing(self, packs: Packs) -> list[str]:
         """
-        Names each file of a tar the draft carries that `packs` does not
-        pin, as `Packs.stale` names them, each file `packs` pins that the
-        draft lacks whole under its digest, as `Packs.differing` names them,
-        and the site's file, `Release.site`, where the draft does not carry
-        it whole.
+        Names each file of a tar the draft carries that `packs` does not pin
+        to the draft, as `Packs.stale` names them, each file `packs` pins to
+        the draft that it lacks whole under its digest, as `Packs.differing`
+        names them, and the site's file, `Release.site`, where the draft
+        does not carry it whole.
         """
         site = self.carried.get(Release.site)
 
@@ -370,8 +370,8 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
     def kept(head: str, shipment: Shipment) -> Condition:
         """
         Checks that `head` holds a `packs.json` and that `.cache/releases/`
-        keeps each file it pins that the draft `shipment` reads lacks, as
-        `Packs.missing` reads them.
+        keeps each file it pins to the draft that the draft `shipment` reads
+        lacks, as `Packs.missing` reads them.
         """
         if (packs := Packs.at(head)) is None:
             return Condition(
@@ -388,8 +388,9 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 f".cache/releases/ lacks {', '.join(missing)}, which packs.json on "
                 f"{head} pins"
                 if missing
-                else f"{len(differing)} of the {len(packs.assets)} files packs.json on "
-                f"{head} pins differ on the draft, each kept in .cache/releases/"
+                else f"{len(differing)} of the {len(packs.uploaded)} files packs.json "
+                f"on {head} pins to the draft differ there, each kept in "
+                ".cache/releases/"
             ),
             held   = not missing,
             remedy = (

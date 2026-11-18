@@ -28,6 +28,8 @@ Data from
 - [^swot2025] SWOT, PO.DAAC
 - [^ryan2009] GMRT
 
+[Credits ↓](/data/index.md#statcan2021)
+
 <!-- /tidemark-caption-network_cycle -->
 
 ## First Soundings

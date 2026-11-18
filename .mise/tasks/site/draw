@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "draw"
 #MISE depends     = ["site:install"]
-#MISE description = "Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, and the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/ from the modules that draw them"
+#MISE description = "Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them"
 #MISE dir         = "docs"
 
 node_modules/.bin/vitest run \

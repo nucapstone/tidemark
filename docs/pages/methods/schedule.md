@@ -31,6 +31,8 @@ Data from
 - [^coops2026] NOAA CO-OPS
 - [^swot2025] SWOT, PO.DAAC
 
+[Credits ↓](/data/index.md#statcan2021)
+
 <!-- /tidemark-caption-network_map -->
 
 <!-- tidemark-schedule-sides -->

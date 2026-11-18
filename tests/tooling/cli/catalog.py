@@ -233,7 +233,7 @@ def test_a_check_seeds_the_answers_it_lacks_and_reads_them_back(
     assembling(Catalog(stations=stations))
     responses = Responses()
     invoke("catalog")
-    tar = Pack.CATALOG.write(
+    tar = Pack.CATALOG.tar.write(
         responses.files,
         directory = tmp_path / "tars",
         root      = Store().root

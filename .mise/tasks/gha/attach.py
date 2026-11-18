@@ -7,13 +7,15 @@ milestone, as the `gha:attach` task, on the repository `gh` resolves.
 `Attachment` reads the draft through `Shipment`, as `gha:roll` reads it,
 and the `Packs` record the commit `main` heads holds in `packs.json`, then
 deletes each file of a tar the draft carries that the record does not pin
-and uploads, in one `gh release upload --clobber`, each pinned file the
-draft lacks under its digest, from `.cache/releases/`, where `tidemark pack`
-keeps each under its SHA-256, beside the site the `🌊 Pages` workflow built
-from that commit as `site.tar`, which it refuses while the site holds a
-source whose terms `docs/licenses.toml` does not list. It fetches, packs,
-and checks nothing. `gha:roll` runs it before it publishes, and a run
-between releases puts `main`'s files on the draft alone.
+to the draft and uploads, in one `gh release upload --clobber`, each file it
+pins that no earlier release carries and the draft lacks under its digest,
+from `.cache/releases/`, where `tidemark pack` keeps each under its SHA-256,
+leaving each file an earlier release carries to that release, beside the
+site the `🌊 Pages` workflow built from that commit as `site.tar`, which it
+refuses while the site holds a source whose terms `docs/licenses.toml` does
+not list. It fetches, packs, and checks nothing. `gha:roll` runs it before
+it publishes, and a run between releases puts `main`'s files on the draft
+alone.
 """
 
 from cyclopts import App, Parameter
@@ -54,10 +56,11 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
     def apply(self):
         """
-        Compares the files the draft carries with the files `packs` pins,
-        deletes each file of a tar the draft carries that `packs` does not
-        pin, as `Packs.stale` names them, then uploads in one call, under
-        `--clobber`, each pinned file the draft lacks under its digest,
+        Compares the files the draft carries with the files `packs` pins
+        that no earlier release carries, as `Packs.uploaded` picks them
+        out, deletes each file of a tar the draft carries that those do
+        not name, as `Packs.stale` names them, then uploads in one call,
+        under `--clobber`, each of those the draft lacks under its digest,
         as `Packs.differing` names them, linked under its own name out of
         `.cache/releases/`, beside the site `site` downloads, printing a
         line for each file it deletes and one for the upload.

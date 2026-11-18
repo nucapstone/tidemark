@@ -3,23 +3,37 @@ import { type VueWrapper, mount }      from '@vue/test-utils'
 import { describe, expect, vi }        from 'vitest'
 import { defineComponent, h, markRaw } from 'vue'
 
+const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
+
 /**
- * VitePress hands a component the reader's scheme, the page's title, and the
- * releases a replay rebuilds only inside a running site.
+ * VitePress hands a component the reader's scheme, the page's title and data,
+ * and the releases a replay rebuilds only inside a running site.
  */
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
   useData: () => ({
-    isDark : { value: false },
-    page   : { value: { title: 'Reproduce' } },
-    theme  : { value: { replayable: [{ bytes: 5.3e9, tag: '1.3.0' }, { bytes: 5.1e9, tag: '1.2.0' }] } }
-  })
+    frontmatter : { value: site.frontmatter },
+    isDark      : { value: false },
+    page        : { value: { title: 'Reproduce' } },
+    theme       : { value: { replayable: [{ bytes: 5.3e9, tag: '1.3.0' }, { bytes: 5.1e9, tag: '1.2.0' }] } }
+  }),
+  withBase: (path: string) => path
 }))
 
-import { STARTING }    from '../../../../lib/shared/site/constants.ts'
-import { LEGS }        from '../../../../theme/components/reproduce/steps.tsx'
-import { Walkthrough } from '../../../../theme/components/reproduce/walkthrough.tsx'
-import { after, test } from '../../../common/harness/mounting.ts'
+import { CHAINS, CLONE }       from '../../../../lib/shared/data/clone.ts'
+import { WALKTHROUGH_KEY }     from '../../../../lib/shared/site/content-schemas.ts'
+import { Shelf }               from '../../../../theme/components/data/shelf.tsx'
+import { LEGS }                from '../../../../theme/components/reproduce/steps.tsx'
+import { Walkthrough }         from '../../../../theme/components/reproduce/walkthrough.tsx'
+import { cloned, unpacking }   from '../../../common/front/front.ts'
+import { after, seeing, test } from '../../../common/harness/mounting.ts'
+
+site.frontmatter[WALKTHROUGH_KEY] = cloned
+
+/**
+ * The title the walkthrough's title card sets as its heading.
+ */
+const TITLE = 'Starting from Zero'
 
 /**
  * A widget standing in for each drawing a step previews.
@@ -32,7 +46,7 @@ const drawing = markRaw(defineComponent({ setup: () => () => h('div') }))
 const walked = (): VueWrapper =>
   mount(Walkthrough, {
     attachTo : document.body,
-    props    : { title: STARTING, widgets: { heights: drawing, residuals: drawing, shelf: drawing } }
+    props    : { title: TITLE, widgets: { heights: drawing, residuals: drawing, shelf: markRaw(Shelf) } }
   })
 
 /**
@@ -42,10 +56,20 @@ const walked = (): VueWrapper =>
 const feet = (shown: VueWrapper): string[] =>
   shown.findAll('[role="region"] > div').map(panel => panel.element.lastElementChild?.textContent ?? '')
 
+/**
+ * The walkthrough with every step open, once the page has drawn them.
+ */
+async function opened(): Promise<VueWrapper> {
+  const shown = walked()
+  for (const head of shown.findAll('[aria-controls]')) (head.element as HTMLElement).click()
+  await after(0)
+  return shown
+}
+
 describe('the walkthrough', () => {
   test('titles its chart with the page’s section over its own name, as the page’s one heading', () => {
     const titled = walked().find('header hgroup')
-    expect([titled.find('p').text(), titled.find('h1').text()]).toStrictEqual(['Reproduce', STARTING])
+    expect([titled.find('p').text(), titled.find('h1').text()]).toStrictEqual(['Reproduce', TITLE])
   })
 
   test('opens on the first step every machine runs', () => {
@@ -55,9 +79,7 @@ describe('the walkthrough', () => {
   })
 
   test('ends every open step on its Next press, the last step on none', async () => {
-    const shown = walked()
-    for (const head of shown.findAll('[aria-controls]')) (head.element as HTMLElement).click()
-    await after(0)
+    const shown = await opened()
     const titles = LEGS.map(leg => leg('1.3.0').title)
     expect(feet(shown)).toStrictEqual([
       ...titles.slice(1).map(title => `Next${title}`),
@@ -75,5 +97,44 @@ describe('the walkthrough', () => {
     const shown = walked()
     await shown.find('[role="region"] button.group').trigger('click')
     expect(shown.find('[aria-expanded="true"]').attributes('aria-controls')).toMatch(/-panel-2$/u)
+  })
+})
+
+describe('the replay’s seed', () => {
+  test('seeds the replay with every tar the release pins unpacked into the clone, every place filled', async () => {
+    const shown = await opened()
+    expect([shown.text(), shown.get('[data-shelf]').findAll('[data-empty]')]).toStrictEqual([
+      expect.stringContaining(`${unpacking.count} of ${unpacking.count} tars unpacked`), []
+    ])
+  })
+
+  test('lights its tars in the clone’s order once seen, filling each place as they light, those off the shelf too', async () => {
+    const see   = seeing()
+    const shown = await opened()
+    const lit   = () => shown.findAll('span[title$=".tar.zst"]').map(one => [one.attributes('title'), one.attributes('data-done') === ''])
+    await see(true)
+    expect(lit()).toStrictEqual(unpacking.tars.map(tar => [tar.asset, false]))
+    await after(unpacking.pace.beat)
+    expect([lit(), shown.get('[data-shelf] [data-node="series"] .tm-stamp').text()]).toStrictEqual([
+      unpacking.tars.map((tar, index) => [tar.asset, index === 0]),
+      `${Math.round(unpacking.shares(1).series! * 100)}% unpacked`
+    ])
+    await after(unpacking.pace.beat * unpacking.total)
+    expect(lit()).toStrictEqual(unpacking.tars.map(tar => [tar.asset, true]))
+  })
+
+  test('draws the seed’s tars with no press and its clone inert, so no control there does nothing', async () => {
+    const shown = await opened()
+    expect([
+      shown.findAll('button[aria-label^="Unpack "]').length,
+      shown.findAll('button').some(one => one.text() === 'Unpack again'),
+      shown.find('[inert] [data-shelf]').exists()
+    ]).toStrictEqual([0, false, true])
+  })
+
+  test('stamps each place a fetch fills as unpacked from the release', async () => {
+    const shown = await opened()
+    expect(shown.findAll('[data-tiles] > button .tm-stamp').map(one => one.text()))
+      .toStrictEqual(CHAINS.flatMap(chain => chain.holdings.map(holding => CLONE.unpacked[`${holding.ships}`])))
   })
 })

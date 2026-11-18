@@ -364,6 +364,7 @@
   --outline-offset-112: var(--tm-space-112);
   --outline-offset-121: var(--tm-space-121);
   --outline-offset-128: var(--tm-space-128);
+  --outline-offset-132: var(--tm-space-132);
   --outline-offset-140: var(--tm-space-140);
   --outline-offset-144: var(--tm-space-144);
   --outline-offset-150: var(--tm-space-150);
@@ -536,6 +537,7 @@
   --ring-offset-width-112: var(--tm-space-112);
   --ring-offset-width-121: var(--tm-space-121);
   --ring-offset-width-128: var(--tm-space-128);
+  --ring-offset-width-132: var(--tm-space-132);
   --ring-offset-width-140: var(--tm-space-140);
   --ring-offset-width-144: var(--tm-space-144);
   --ring-offset-width-150: var(--tm-space-150);
@@ -747,6 +749,7 @@
   --spacing-112: var(--tm-space-112);
   --spacing-121: var(--tm-space-121);
   --spacing-128: var(--tm-space-128);
+  --spacing-132: var(--tm-space-132);
   --spacing-140: var(--tm-space-140);
   --spacing-144: var(--tm-space-144);
   --spacing-150: var(--tm-space-150);
@@ -1035,6 +1038,7 @@
   --text-underline-offset-112: var(--tm-space-112);
   --text-underline-offset-121: var(--tm-space-121);
   --text-underline-offset-128: var(--tm-space-128);
+  --text-underline-offset-132: var(--tm-space-132);
   --text-underline-offset-140: var(--tm-space-140);
   --text-underline-offset-144: var(--tm-space-144);
   --text-underline-offset-150: var(--tm-space-150);
@@ -1238,11 +1242,9 @@
   --shadow-seam: var(--tm-seam);
   --shadow-sighted: var(--tm-sighted);
   --shadow-spotlight: var(--tm-spotlight);
-  --shadow-stone: var(--tm-stone);
   --shadow-stuck: var(--tm-stuck);
   --shadow-tagged: var(--tm-tagged);
   --shadow-tread: 0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink);
-  --shadow-trough: var(--tm-trough);
   --shadow-turn: var(--tm-turn);
   --shadow-turned: var(--tm-turned);
   --shadow-well: var(--tm-well);

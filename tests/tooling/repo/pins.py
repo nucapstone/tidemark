@@ -545,8 +545,8 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 check       = ParityCheck,
                 message     = "no source declares: ryan2009",
                 path        = "docs/licenses.toml",
-                pattern     = r"\[sources\.ryan2009\]",
-                replacement = "[sources.ryan2010]"
+                pattern     = r"(?s)\[sources\.ryan2009(\].*?)ryan2009\.seal\]",
+                replacement = r"[sources.ryan2010\1ryan2010.seal]"
             ),
             id = "data-product-undeclared"
         ),
@@ -555,8 +555,8 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 check       = ParityCheck,
                 message     = "no entry cites: ryan2010",
                 path        = "docs/licenses.toml",
-                pattern     = r"\[sources\.ryan2009\]",
-                replacement = "[sources.ryan2010]"
+                pattern     = r"(?s)\[sources\.ryan2009(\].*?)ryan2009\.seal\]",
+                replacement = r"[sources.ryan2010\1ryan2010.seal]"
             ),
             id = "source-uncited"
         )

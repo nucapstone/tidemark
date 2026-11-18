@@ -10,10 +10,8 @@ vi.mock('vitepress', async original => ({
   withBase : (path: string) => path
 }))
 
-import { FETCHED }        from '../../../../lib/shared/data/clone.ts'
-import { Shelf }          from '../../../../theme/components/data/shelf.tsx'
 import { PassHeights }    from '../../../../theme/components/heights/heights.tsx'
-import type { Widgets }   from '../../../../theme/components/reproduce/previews.tsx'
+import type { Stilled }   from '../../../../theme/components/reproduce/previews.tsx'
 import { GaugeResiduals } from '../../../../theme/components/residuals/residuals.tsx'
 import { resizing }       from '../../../common/harness/mounting.ts'
 
@@ -45,27 +43,15 @@ const NAMING = ['aria-controls', 'aria-describedby', 'aria-labelledby', 'for', '
 /**
  * Each widget's still by the name a step gives it: the pass heights over the
  * map, its menu's list, the drawing of a pass it zooms into, and the pin
- * carried into that drawing left out; the residuals whole; and the Data
- * overview's clone holding every place a fetch fills, stamped as unpacked
- * from the release, its instruments, their wires, and the cards beneath the
- * shelf left out.
+ * carried into that drawing left out, and the residuals whole.
  */
-const STILLS: Readonly<Record<keyof Widgets, Still>> = {
+const STILLS: Readonly<Record<Stilled, Still>> = {
   heights: {
     drawn   : () => h(PassHeights),
     dropped : ['[data-select-content]', '[data-carry="carrier"]', '[inert] > [data-zoom="reading"]'],
     emptied : ['[inert] svg']
   },
-  residuals: { drawn: () => h(GaugeResiduals), dropped: [], emptied: [] },
-  shelf: {
-    drawn   : () => h(Shelf, {
-      blocks  : {},
-      fetched : FETCHED.map(holding => holding.key),
-      stamped : { false: 'Unpacked', true: 'Shipped' }
-    }, { default: () => [] }),
-    dropped : ['figure > * > :not([data-shelf])', '[data-shelf] > :not([data-tiles])'],
-    emptied : []
-  }
+  residuals: { drawn: () => h(GaugeResiduals), dropped: [], emptied: [] }
 }
 
 /**
