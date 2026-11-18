@@ -810,12 +810,14 @@ def test_tests_sharing_a_name_in_two_classes_count_as_two(total: ModuleType):
 def test_the_site_s_fixture_holds_the_results_the_task_writes(total: ModuleType):
     """
     Asserts the results the site's tests hold, which a site build with no
-    recorded run draws, read back exactly as the task writes `suite.json`.
+    recorded run draws, carry every field the task writes into `suite.json`
+    and the tests their folders passed in all, whatever layout `docs:render`
+    gives the file.
     """
-    held = Path("docs/.vitepress/tests/common/reproduce/suite.json").read_text(
-        encoding = "utf-8"
+    held = loads(
+        Path("docs/.vitepress/tests/common/reproduce/suite.json").read_text(
+            encoding = "utf-8"
+        )
     )
 
-    assert total.Results(
-        folders = loads(held)["folders"]
-    ).model_dump_json() + "\n" == held
+    assert loads(total.Results(folders=held["folders"]).model_dump_json()) == held

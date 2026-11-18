@@ -1,1 +1,162 @@
-{"folders":[{"failed":0,"folder":"tests/analysis/geodesy","modules":[23,22,11,13,12,15,11,21],"passed":128,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/analysis/matchup","modules":[18,56,17,6,27,9,15,23],"passed":171,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/analysis/pipeline","modules":[195,73,78,9,101,264,15],"passed":735,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/analysis/tides","modules":[8,12,6,3,5,3,1],"passed":38,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/drafts","modules":[94,8],"passed":102,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/hooks","modules":[112,14,319,128,78,22,57,39,29,56,3,23,38,106,31,24,20,3],"passed":1102,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/project","modules":[1,1,42,5],"passed":49,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/site/citations","modules":[75,21,10,74],"passed":180,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/site/docs","modules":[6,49,96,104,5,4,34,130,20,28],"passed":476,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/site/identity","modules":[7,67,95,16,129,28,115],"passed":457,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/sources/credentials","modules":[30,41,3,9],"passed":83,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/sources/gauges","modules":[65,213,7,27,69,13,199,186,15,8],"passed":802,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/sources/services","modules":[10,10,7],"passed":27,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/sources/storage","modules":[117,5,96,7],"passed":225,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/sources/swot","modules":[55,8,98,12,43,38,34,150,62],"passed":500,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/tasks","modules":[19,11,7,6,5,13,4,2,10,3,16,16,10,4,29,8,11,18,91,7,1,8,81,27,38,51,13],"passed":509,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/tooling/cli","modules":[54,6,20,5,1,9,4,88,73,3,9,54,1,10,11,9,4,3],"passed":364,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/tooling/repo","modules":[3,82,15,15,2,1,56,2,59,14,39,32,21,6,53,6],"passed":406,"seconds":0.0,"skipped":0},{"failed":0,"folder":"tests/tooling/startup","modules":[16],"passed":16,"seconds":0.0,"skipped":0}],"passed":6370}
+{
+    "passed"  : 6370,
+    "folders" : [
+        {
+            "failed"  : 0,
+            "folder"  : "tests/analysis/geodesy",
+            "passed"  : 128,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [23,22,11,13,12,15,11,21]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/analysis/matchup",
+            "passed"  : 171,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [18,56,17,6,27,9,15,23]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/analysis/pipeline",
+            "passed"  : 735,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [195,73,78,9,101,264,15]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/analysis/tides",
+            "passed"  : 38,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [8,12,6,3,5,3,1]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/drafts",
+            "passed"  : 102,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [94,8]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/hooks",
+            "passed"  : 1102,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [112,14,319,128,78,22,57,39,29,56,3,23,38,106,31,24,20,3]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/project",
+            "passed"  : 49,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [1,1,42,5]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/site/citations",
+            "passed"  : 180,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [75,21,10,74]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/site/docs",
+            "passed"  : 476,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [6,49,96,104,5,4,34,130,20,28]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/site/identity",
+            "passed"  : 457,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [7,67,95,16,129,28,115]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/sources/credentials",
+            "passed"  : 83,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [30,41,3,9]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/sources/gauges",
+            "passed"  : 802,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [65,213,7,27,69,13,199,186,15,8]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/sources/services",
+            "passed"  : 27,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [10,10,7]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/sources/storage",
+            "passed"  : 225,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [117,5,96,7]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/sources/swot",
+            "passed"  : 500,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [55,8,98,12,43,38,34,150,62]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/tasks",
+            "passed"  : 509,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [
+                19, 11, 7, 6, 5, 13, 4,
+                2, 10, 3, 16, 16, 10, 4,
+                29, 8, 11, 18, 91, 7, 1,
+                8, 81, 27, 38, 51, 13
+            ]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/tooling/cli",
+            "passed"  : 364,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [54,6,20,5,1,9,4,88,73,3,9,54,1,10,11,9,4,3]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/tooling/repo",
+            "passed"  : 406,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [3,82,15,15,2,1,56,2,59,14,39,32,21,6,53,6]
+        },
+        {
+            "failed"  : 0,
+            "folder"  : "tests/tooling/startup",
+            "passed"  : 16,
+            "seconds" : 0.0,
+            "skipped" : 0,
+            "modules" : [16]
+        }
+    ]
+}
