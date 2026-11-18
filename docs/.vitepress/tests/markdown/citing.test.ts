@@ -123,6 +123,12 @@ describe('the line of sources beneath a drawing', () => {
     expect(html.match(new RegExp(CITE_RUN, 'gu'))).toHaveLength(1)
   })
 
+  it('sets the line after the list apart from the label, as the link to a seal crediting a source', () => {
+    const credited = page.replace('- [^b] Source b\n', '- [^b] Source b\n\n[Credits ↓](/data/#a)\n')
+    expect(md.render(credited))
+      .toContain('</ul>\n<p class="caps tm-caption-credit"><a href="/data/#a">Credits ↓</a></p>\n</div>')
+  })
+
   it('sets every caption a page carries', () => {
     expect(md.render(`${captioned('map', 'a')}${captioned('cycle', 'b')}[^a]: A.\n[^b]: B.\n`).match(/<div class="tm-caption">/gu))
       .toHaveLength(2)

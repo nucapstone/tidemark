@@ -2,19 +2,84 @@
     "kinds"   : [
         "Gauges", "Satellites", "Datums", "Survey Marks", "Coastlines", "Seafloor"
     ],
-    "sources" : [
+    "seals"   : [
         {
-            "acknowledgment" :
-                "\"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project.\" CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>.",
-            "citation"       :
-                "AVISO/DUACS 2024. \"SWOT Level-3 SSH Unsmoothed.\" Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>.",
-            "key"            : "aviso2024",
-            "kind"           : "Satellites",
-            "producer"       :
-                "The product is produced by AVISO/DUACS and licensed by CNES under the AVISO License, and nothing here implies that CNES or AVISO endorses Tidemark.",
-            "short"          : "AVISO",
-            "year"           : "2024"
+            "changed"   :
+                "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part.",
+            "creators"  : "AVISO/DUACS",
+            "doi"       : "10.24400/527896/A01-2024.003",
+            "key"       : "aviso2024",
+            "license"   : "AVISO License",
+            "link"      : "https://doi.org/10.24400/527896/A01-2024.003",
+            "over"      : "AVISO/DUACS",
+            "publisher" : "CNES",
+            "short"     : "AVISO",
+            "term"      : "§3.1 Attribution",
+            "terms"     :
+                "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf",
+            "title"     : "SWOT Level-3 SSH Unsmoothed",
+            "under"     : "AVISO License Issue 20",
+            "version"   : "Issue 20",
+            "year"      : "2024"
         },
+        {
+            "changed"   :
+                "The releases and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the passes the heights page draws, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances.",
+            "creators"  : "OpenStreetMap contributors",
+            "doi"       : null,
+            "key"       : "osm2026",
+            "license"   : "ODbL",
+            "link"      : "https://osmdata.openstreetmap.de/data/coastlines.html",
+            "over"      : "OpenStreetMap contributors",
+            "publisher" : "osmdata.openstreetmap.de",
+            "short"     : "OpenStreetMap",
+            "term"      : "§4.2 Notices and §4.3 Notice for using output",
+            "terms"     : "https://opendatacommons.org/licenses/odbl/1-0/",
+            "title"     : "Coastlines",
+            "under"     : "ODbL 1.0",
+            "version"   : "1.0",
+            "year"      : "2026"
+        },
+        {
+            "changed"   :
+                "Tidemark modified them, tracing closed steps of depth and height from the grid as lines.",
+            "creators"  :
+                "Ryan, Carbotte, Coplan, O'Hara, Melkonian, Arko, Weissel, Ferrini, Goodwillie, Nitsche, Bonczkowski, and Zemsky",
+            "doi"       : "10.1594/IEDA/100001",
+            "key"       : "ryan2009",
+            "license"   : "CC BY",
+            "link"      : "https://doi.org/10.1594/IEDA/100001",
+            "over"      : "Ryan et al.",
+            "publisher" : "Integrated Earth Data Applications (IEDA)",
+            "short"     : "GMRT",
+            "term"      : "§3(a) Attribution",
+            "terms"     : "https://creativecommons.org/licenses/by/4.0/",
+            "title"     : "Global Multi-Resolution Topography Synthesis",
+            "under"     : "CC BY 4.0",
+            "version"   : "4.0",
+            "year"      : "2009"
+        },
+        {
+            "changed"   :
+                "Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.",
+            "creators"  : "Statistics Canada",
+            "doi"       : null,
+            "key"       : "statcan2021",
+            "license"   : "Statistics Canada Open Licence",
+            "link"      :
+                "https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip",
+            "over"      : "Statistics Canada",
+            "publisher" : "Statistics Canada",
+            "short"     : "Statistics Canada",
+            "term"      : "Acknowledgment of Source (b)",
+            "terms"     : "https://www.statcan.gc.ca/en/reference/licence",
+            "title" : "Provinces/Territories, Cartographic Boundary File, 2021 Census",
+            "under" : "Open Licence",
+            "version" : null,
+            "year"    : "2021"
+        }
+    ],
+    "sources" : [
         {
             "acknowledgment" : null,
             "citation"       :
@@ -128,42 +193,6 @@
                 "NOAA's National Ocean Service publishes VDatum, whose web service gives each conversion beside its uncertainty.",
             "short"          : "VDatum",
             "year"           : "2026"
-        },
-        {
-            "acknowledgment" :
-                "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The releases and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the passes the heights page draws, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut.",
-            "citation"       :
-                "OpenStreetMap contributors 2026. \"Coastlines.\" *osmdata.openstreetmap.de*. <https://osmdata.openstreetmap.de/data/coastlines.html>.",
-            "key"            : "osm2026",
-            "kind"           : "Coastlines",
-            "producer"       :
-                "The coastline is derived by osmdata.openstreetmap.de, through osmcoastline, from the ways OpenStreetMap's contributors tag `natural=coastline`.",
-            "short"          : "OpenStreetMap",
-            "year"           : "2026"
-        },
-        {
-            "acknowledgment" :
-                "Depths and heights from the Global Multi-Resolution Topography Synthesis (GMRT), <https://www.gmrt.org/>, described by Ryan et al. in Geochemistry, Geophysics, Geosystems 10(3), Q03014, and licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>. Tidemark modified them, tracing closed steps of depth and height from the grid as lines.",
-            "citation"       :
-                "Ryan et al. 2009. \"Global Multi-Resolution Topography Synthesis.\" <https://doi.org/10.1029/2008GC002332>.",
-            "key"            : "ryan2009",
-            "kind"           : "Seafloor",
-            "producer"       :
-                "The Global Multi-Resolution Topography Synthesis is hosted at the Lamont-Doherty Earth Observatory of Columbia University.",
-            "short"          : "GMRT",
-            "year"           : "2009"
-        },
-        {
-            "acknowledgment" :
-                "Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.",
-            "citation"       :
-                "Statistics Canada 2021. \"Provinces/Territories, Cartographic Boundary File, 2021 Census.\" <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.",
-            "key"            : "statcan2021",
-            "kind"           : "Coastlines",
-            "producer"       :
-                "Statistics Canada publishes the provinces' boundaries as of the census's geographic reference date.",
-            "short"          : "Statistics Canada",
-            "year"           : "2021"
         },
         {
             "acknowledgment" : null,

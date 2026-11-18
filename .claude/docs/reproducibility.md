@@ -173,7 +173,7 @@ The README carries the opening a reader needs and the places on the site to star
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
 2. **Where to Start**, three panes on one waterline for understanding, checking, and running the project, then one bullet per place to start, each a bold link to the page beside what it holds, ending on a link to `.github/CONTRIBUTING.md` for the workflow
-3. **Attribution**, citing every data source, the stakeholder, and the instructor
+3. **Attribution**, citing every data source, the stakeholder, and the instructor, with the row of seals under `docs/assets/seals/` linking the Credits on the Data overview
 
 The README carries the one line running the setup script and no other install step, since **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives the commands a reader pastes and **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names each task. A link from the README into the site takes the deployed address (*`https://tidemark.fyi/reproduce/clone`*), because GitHub shows a relative link to a page's Markdown as that file's source rather than as the page. No row checks such a link, since `site:linkcheck` runs with no network, so renaming a page takes a search of the README for its old address.
 
