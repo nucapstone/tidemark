@@ -160,9 +160,10 @@ def pack(
 ) -> int:
     """
     Packs the files each source's fetch keeps under `data/` into the
-    Zstandard tars a release carries, one for each source and one for each
-    SWOT file, in `data/packs/`, each file under its path below `data/`, in
-    the order of those paths and with no time, owner, or group of its own:
+    Zstandard tars a release spans, one for each source and, for each SWOT
+    file, one beside one for each cycle, in `data/packs/`, each file under
+    its path below `data/`, in the order of those paths and with no time,
+    owner, or group of its own:
 
     - `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS
       gave the last rebuild of the station catalog, beside their manifest

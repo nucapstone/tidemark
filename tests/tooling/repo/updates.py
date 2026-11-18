@@ -589,6 +589,7 @@ def test_a_failed_fetch_keeps_its_tars_pins(
     monkeypatch.setattr(Packs, "at", lambda ref: ref == "0b1d2e3f" and earlier)
     monkeypatch.setattr(Packs, "shipped", lambda: packed)
     monkeypatch.setattr(Packs, "write", lambda self: written.append(self))
+    monkeypatch.setattr(Release, "every", list)
     command = next(
         command
         for wave in Pack.fetch_all()
@@ -598,7 +599,7 @@ def test_a_failed_fetch_keeps_its_tars_pins(
     update, _ = updating(failing={command})
     update.report()
 
-    assert written == [packed.keeping(earlier, [Pack.COAST])]
+    assert written == [packed.keeping(earlier, [Pack.COAST], [])]
 
 
 @mark.parametrize(

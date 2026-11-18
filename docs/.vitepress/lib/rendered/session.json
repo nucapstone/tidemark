@@ -451,34 +451,33 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "Zstandard tars a release carries, one for each source and one   │",
+                            "Zstandard tars a release spans, one for each source and, for    │",
                         "styles" : []
                     }
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
-                    {"text": "for each SWOT file, in ", "styles": []},
+                    {
+                        "text"   : "each SWOT file, one beside one for each cycle, in ",
+                        "styles" : []
+                    },
                     {"text": "data/packs/", "styles": ["bold", "cyan", "on-black"]},
-                    {"text": ", each file under its path    │", "styles": []}
+                    {"text": ",  │", "styles": []}
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
-                    {"text": "below ", "styles": []},
+                    {"text": "each file under its path below ", "styles": []},
                     {"text": "data/", "styles": ["bold", "cyan", "on-black"]},
-                    {
-                        "text"   :
-                            ", in the order of those paths and with no time,      │",
-                        "styles" : []
-                    }
+                    {"text": ", in the order of those     │", "styles": []}
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "owner, or group of its own:                                     │",
+                            "paths and with no time, owner, or group of its own:             │",
                         "styles" : []
                     }
                 ],

@@ -170,7 +170,7 @@ def tarred(pack: Pack, *within: Path, directory: Path, root: Path) -> list[Path]
     a store's `data/`.
 
     Returns:
-        The tar, or its pieces in order, as `Pack.write` writes them.
+        The tar, or its pieces in order, as `Tar.write` writes them.
     """
     files: Iterable[Path] = (
         path for folder in within for path in folder.rglob("*") if path.is_file()

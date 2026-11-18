@@ -781,6 +781,29 @@ class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         """
         return Asset(digest=self.digest, name=name, state="uploaded")
 
+    def located(self, name: str, releases: Iterable[Release]) -> Self:
+        """
+        Pins the file to the first of `releases` published carrying it whole
+        under `name` and the pinned digest, leaving a pin that already names
+        a release, or one no release carries so, as it stands.
+        """
+        if self.release is not None:
+            return self
+
+        return self.model_copy(
+            update = {
+                "release": next(
+                    (
+                        release.tag
+                        for release in sorted(releases, key=attrgetter("published"))
+                        if (asset := release.carried.get(name))
+                        and asset.holds(self.hexdigest)
+                    ),
+                    None
+                )
+            }
+        )
+
 
 class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -868,11 +891,18 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             if not ((asset := carried.get(name)) and asset.holds(pin.hexdigest))
         ]
 
-    def keeping(self, earlier: Self, packs: Collection[Pack]) -> Self:
+    def keeping(
+        self,
+        earlier  : Self,
+        packs    : Collection[Pack],
+        releases : Collection[Release]
+    ) -> Self:
         """
         Restores the pins `earlier` holds for each tar of `packs`, such as
         the tars a failed fetch left as they were, keeping every other pin
         the record holds, in the order of the packs with the notice last.
+        A tar's pin naming no release is pinned to the first of `releases`
+        carrying the file, as `Pin.located` pins it.
 
         Returns:
             The record with those pins in place of its own.
@@ -883,7 +913,7 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             update = {
                 "assets": frozendict(
                     {
-                        name: held[pack].assets[name]
+                        name: held[pack].assets[name].located(name, releases)
                         for pack in Pack
                         for name in pack.matching(held[pack].assets)
                     }
@@ -900,14 +930,16 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return [name for name in names if not self.assets[name].held]
 
     @classmethod
-    def pinned(cls, directory: Path, earlier: Iterable[Release], parts: Path) -> Self:
+    def pinned(cls, directory: Path, earlier: Collection[Release], parts: Path) -> Self:
         """
         Pins each file of a release `directory` holds, as `tidemark pack`
         leaves `data/packs/`, meaning each piece of each tar, as `Pack.tars`
         picks them out, and the notice, beside the digest of the file at
-        `parts`. A file one of `earlier` carries whole under its name and
-        digest is pinned to the first published of them that does. Each file
-        is hashed on a pool of threads, as `Fingerprint.read` hashes.
+        `parts`. A piece one of `earlier` carries whole under its name
+        and digest is pinned to the first published of them that does, as
+        `Pin.located` pins it, whereas the notice is pinned to the release
+        the record ships in. Each file is hashed on a pool of threads, as
+        `Fingerprint.read` hashes.
         """
         names = {path.name for path in directory.iterdir()}
         paths = [
@@ -922,26 +954,20 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 Release.notice
             ]
         ]
-        digests  = Fingerprint.read(directory, paths).digests
-        carrying = sorted(earlier, key=attrgetter("published"))
+        digests = Fingerprint.read(directory, paths).digests
+        pins    = {
+            path.name: Pin(
+                digest = f"sha256:{digests[path.name]}",
+                size   = path.stat().st_size
+            )
+            for path in paths
+        }
 
         return cls(
             assets = frozendict(
                 {
-                    path.name: Pin(
-                        digest  = f"sha256:{digests[path.name]}",
-                        release = next(
-                            (
-                                release.tag
-                                for release in carrying
-                                if (asset := release.carried.get(path.name))
-                                and asset.holds(digests[path.name])
-                            ),
-                            None
-                        ),
-                        size = path.stat().st_size
-                    )
-                    for path in paths
+                    name: pin if name == Release.notice else pin.located(name, earlier)
+                    for name, pin in pins.items()
                 }
             ),
             parts = Fingerprint.digest(parts)

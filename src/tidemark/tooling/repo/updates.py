@@ -708,7 +708,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
         if progress.held and (shipped := Packs.shipped()) and (
             earlier := Packs.at(progress.commit)
         ):
-            shipped.keeping(earlier, progress.held).write()
+            shipped.keeping(earlier, progress.held, Release.every()).write()
 
         return progress
 

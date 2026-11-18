@@ -553,7 +553,7 @@ mise run data:measure -- --check
 
 ### `tidemark pack`
 
-Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
+Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release spans, one for each source and, for each SWOT file, one beside one for each cycle, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
 - `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS gave the last rebuild of the station catalog, beside their manifest and their index, from which `tidemark catalog --check` rebuilds it
 - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its manifest

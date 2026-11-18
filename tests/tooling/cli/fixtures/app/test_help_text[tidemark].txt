@@ -41,10 +41,10 @@ surface heights against the water levels Maine's tide gauges record.
 │              departure at each gauge for each correction and quality band,   │
 │              and that departure across the gauges under each condition.      │
 │ pack         Packs the files each source's fetch keeps under data/ into the  │
-│              Zstandard tars a release carries, one for each source and one   │
-│              for each SWOT file, in data/packs/, each file under its path    │
-│              below data/, in the order of those paths and with no time,      │
-│              owner, or group of its own:                                     │
+│              Zstandard tars a release spans, one for each source and, for    │
+│              each SWOT file, one beside one for each cycle, in data/packs/,  │
+│              each file under its path below data/, in the order of those     │
+│              paths and with no time, owner, or group of its own:             │
 │ present      Builds a talk with the site's own toolchain, Vite under the     │
 │              package's configuration with the site's Tailwind sheets, into   │
 │              .cache/presentations/ where no build stands or a file the last  │

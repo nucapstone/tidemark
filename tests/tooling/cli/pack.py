@@ -269,7 +269,7 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     Asserts that a pack finding every tar beside a record reading the same
     as what it would pack the tar from writes no tar again, keeping each tar
     whole or in pieces as it stands, on a ledger row noting each kept, at
-    a piece size no tar here fills exactly, since `Pack.held` reads a last
+    a piece size no tar here fills exactly, since `Tar.held` reads a last
     piece of that full size as one with more to follow.
     """
     monkeypatch.setattr(Release, "largest", largest)

@@ -1457,7 +1457,7 @@ def test_a_tar_is_read_for_any_part_a_fetch_cut(
 ):
     """
     Asserts that `unmodified` names only the part lacking what `added`
-    names, reading a tar whole or across the pieces `Pack.write` numbers.
+    names, reading a tar whole or across the pieces `Tar.write` numbers.
     """
     root   = tmp_path / "root"
     folder = root / "swot"

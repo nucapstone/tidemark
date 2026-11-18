@@ -124,7 +124,7 @@ osmdata, NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take n
 
 ## The Release's Data
 
-Each release carries one Zstandard tar for each source the analysis or a page reads, so a release's results stay paired with the readings behind them and a fresh clone seeds from the newest release carrying them before it asks any source for its readings. A release packs everything a fetch writes that a drawing on the site or a later analysis could read, and leaves out only what a fetch writes again from the packed files or what is not the project's to share.
+Each release spans one Zstandard tar for each source the analysis or a page reads, so a release's results stay paired with the readings behind them and a fresh clone seeds from the newest release carrying them before it asks any source for its readings. A release packs everything a fetch writes that a drawing on the site or a later analysis could read, and leaves out only what a fetch writes again from the packed files or what is not the project's to share.
 
 ### The Tars
 
