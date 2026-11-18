@@ -8,7 +8,7 @@ import * as marks                         from './marks.tsx'
 import { type Family, stopOf, useFamily } from './page.ts'
 import { passesTable }                    from './pass.tsx'
 import { pileChart }                      from './pile.tsx'
-import { levelsChart, residualsChart }    from './times.tsx'
+import * as timed                         from './times.tsx'
 
 /**
  * Sets the readout of the passes the figure keeps and the screen keeps, their
@@ -76,7 +76,8 @@ const groupChip = (
 
 /**
  * Holds the figure's grouping and the groups dropped from it, cleared as the
- * grouping or the gauge changes, beside what every chart reads.
+ * grouping or the gauge changes, beside what every chart reads and the card
+ * a pass on the time charts opens.
  */
 function useCharting(family: Family): {
   charting : ComputedRef<marks.Charting>
@@ -84,6 +85,7 @@ function useCharting(family: Family): {
   dropped  : Ref<readonly number[]>
   flip     : (group: number) => void
 } {
+  const card    = new figured.Facts()
   const key     = ref<marks.Grouped>('none')
   const dropped = ref<readonly number[]>([])
   watch([key, family.station], () => { dropped.value = [] })
@@ -93,6 +95,7 @@ function useCharting(family: Family): {
     const keeps    = one.passes.map((_, index) => !dropped.value.includes(grouping.at[index]!))
     const held     = one.passes.filter((_, index) => keeps[index])
     return {
+      card,
       family,
       grouping,
       held,
@@ -116,7 +119,8 @@ function useCharting(family: Family): {
  * each pass over SWOT less the gauge with the median of each group of passes,
  * and every pass piled by its residual, all three under one band that groups
  * the passes by year or by the way the satellite flew and keeps or drops each
- * group, with every pass's numbers folded shut as a table.
+ * group, a pass a reader points at on either time chart opening a card of
+ * its numbers, with every pass's numbers folded shut as a table.
  */
 export const GaugeGrouped = defineComponent({
   name  : 'GaugeGrouped',
@@ -127,7 +131,7 @@ export const GaugeGrouped = defineComponent({
     const { charting, choice, dropped, flip } = useCharting(family)
     return () => {
       const shown = charting.value
-      const { grouping, held, one } = shown
+      const { card, grouping, held, one } = shown
       const chips = grouping.names.map((name, group) => groupChip(
         name, grouping.hues[group]!, grouping.at.filter(each => each === group).length,
         !dropped.value.includes(group), () => { flip(group) }, grouping.names.length === 1
@@ -145,8 +149,8 @@ export const GaugeGrouped = defineComponent({
                 {chips}
               </div>
             </div>,
-            figured.cardOf('The gauge and SWOT on NAVD 88', 'cm', levelsChart(shown, width)),
-            figured.cardOf('SWOT less the gauge', 'cm', residualsChart(shown, width)),
+            figured.cardOf('The gauge and SWOT on NAVD 88', 'cm', timed.levelsChart(shown, width)),
+            figured.cardOf('SWOT less the gauge', 'cm', timed.residualsChart(shown, width)),
             figured.cardOf(
               grouping.key === 'none' ? 'Every pass, piled' : `Every pass, a row per ${grouping.key}`,
               `${held.length} passes`,
@@ -154,6 +158,7 @@ export const GaugeGrouped = defineComponent({
               pickedFoot(shown)
             )
           ], () => passesTable(one))}
+          {card.shown(trace => timed.passCard(trace, shown))}
         </div>
       )
     }

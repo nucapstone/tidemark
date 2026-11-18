@@ -145,13 +145,15 @@ export function groupingOf(one: Traced, key: Grouped): Grouping {
 }
 
 /**
- * What every chart of the figure reads: the page's family, the gauge it
- * shows, how its passes group, which of them the dropped groups leave kept,
- * and those kept, the gauge's pass the page picks where the gauge holds it,
- * how far either side of its usual residual the charts reach, and the pass
- * the Tab key stops on among those kept, oldest first.
+ * What every chart of the figure reads: the card a pass opens, the page's
+ * family, the gauge it shows, how its passes group, which of them the
+ * dropped groups leave kept, and those kept, the gauge's pass the page picks
+ * where the gauge holds it, how far either side of its usual residual the
+ * charts reach, and the pass the Tab key stops on among those kept, oldest
+ * first.
  */
 export interface Charting {
+  readonly card     : figured.Facts
   readonly family   : Family
   readonly grouping : Grouping
   readonly held     : readonly found.Trace[]

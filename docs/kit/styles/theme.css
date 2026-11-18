@@ -952,6 +952,7 @@
   --aspect-wide: var(--tm-wide-aspect);
   --background-image-band: var(--tm-band);
   --color-accent: var(--tr-accent);
+  --color-card-word: var(--tm-card-word);
   --color-cite-band: var(--tm-cite-band);
   --color-cite-wash: var(--tm-cite-wash);
   --color-disk-face: var(--tr-disk-face);
@@ -1000,6 +1001,8 @@
   --container-660: 660px;
   --container-784: 784px;
   --container-832: 832px;
+  --grid-template-columns-axis: 1fr auto auto auto;
+  --grid-template-rows-axis: 1fr auto auto auto;
   --grid-template-columns-banded: auto 1fr;
   --grid-template-rows-banded: auto 1fr;
   --grid-template-columns-bar: var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64);

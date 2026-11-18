@@ -21,6 +21,7 @@ import {
 } from 'vue'
 
 import { LAUNCH }                 from '../../shared/picks.ts'
+import { PILL }                   from './dock.ts'
 import { FOLLOWING, type Family } from './page.ts'
 import { portGlyph }              from './port.tsx'
 
@@ -145,7 +146,7 @@ export function useReading(): { count: ComputedRef<number>, on: Ref<number> } {
  * Draws a row of ticks over the page's filter, one for each of the `count`
  * figures the pick drives, the one at `on` filled, after the words naming
  * which figure the reader is on, held to the room the widest of those words
- * takes so the ticks stand still.
+ * takes so the ticks stand still, the row seated as the page's `PILL`.
  */
 export function ticksOf(count: number, on: number): VNode {
   const sets = `Sets ${count} ${count === 1 ? 'figure' : 'figures'}`
@@ -154,7 +155,7 @@ export function ticksOf(count: number, on: number): VNode {
   const wide = 15 * count - 5
   return (
     <div aria-hidden='true' class='flex items-center gap-10 rounded-pill border border-rule bg-raised px-12 py-4 shadow-lift'
-      data-filter='ticks'>
+      data-filter='ticks' ref={PILL}>
       <span class='caps text-right text-quiet tabular-nums' style={room ? { width: `${room}px` } : undefined}>{said}</span>
       <svg class='shrink-0' height='10' viewBox={`0 0 ${wide} 10`} width={wide}>
         {Array.from({ length: count }, (_, at) => (
