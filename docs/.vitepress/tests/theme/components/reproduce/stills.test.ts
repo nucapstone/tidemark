@@ -76,22 +76,34 @@ const short = (value: number): string => String(value).replace(/^(-?)0\./u, '$1.
 /**
  * The path `d` draws, written with relative moves and lines, each point kept
  * to `STEP`, a line to where the pen already stands left out, where it is
- * drawn from points alone, and `d` as it stands otherwise.
+ * drawn from points alone, each point after a move's first a line, and `d` as
+ * it stands otherwise. A number ends where a sign or a second point opens the
+ * next, as a path writes them.
  */
 function compacted(d: string): string {
   if (/[^\d\s,.LMZ-]/u.test(d)) return d
-  const pen = { at: [0, 0], start: [0, 0] }
-  return [...d.matchAll(/([LMZ])([^LMZ]*)/gu)].map(([, command = '', numbers = '']) => {
+  const pen      = { at: [0, 0], start: [0, 0] }
+  const commands = [...d.matchAll(/([LMZ])([^LMZ]*)/gu)].map(([, command = '', numbers = '']) => ({
+    command,
+    numbers: (numbers.match(/-?(?:\d+\.?\d*|\.\d+)/gu) ?? []).map(value => Math.round(Number(value) / STEP) * STEP)
+  }))
+  const paired   = ({ command, numbers }: (typeof commands)[number]): boolean =>
+    command === 'Z' ? numbers.length === 0 : numbers.length > 0 && numbers.length % 2 === 0
+  if (!commands.every(paired)) return d
+  return commands.flatMap(({ command, numbers }) => {
     if (command === 'Z') {
       pen.at = pen.start
-      return 'z'
+      return ['z']
     }
-    const to       = numbers.trim().split(/[\s,]+/u).map(value => Math.round(Number(value) / STEP) * STEP)
-    const [dx, dy] = [to[0]! - pen.at[0]!, to[1]! - pen.at[1]!]
-    if (command === 'L' && dx === 0 && dy === 0) return ''
-    pen.at = to
-    if (command === 'M') pen.start = to
-    return `${command.toLowerCase()}${short(dx)}${dy < 0 ? '' : ','}${short(dy)}`
+    return Array.from({ length: numbers.length / 2 }, (_, index) => {
+      const to       = numbers.slice(index * 2, index * 2 + 2)
+      const line     = command === 'L' || index > 0
+      const [dx, dy] = [to[0]! - pen.at[0]!, to[1]! - pen.at[1]!]
+      if (line && dx === 0 && dy === 0) return ''
+      pen.at = to
+      if (!line) pen.start = to
+      return `${line ? 'l' : 'm'}${short(dx)}${dy < 0 ? '' : ','}${short(dy)}`
+    })
   }).join('')
 }
 
@@ -131,6 +143,14 @@ it('writes relative lines kept to half a pixel for a path drawn from points alon
   expect(compacted('M10.2,20.4L10.3,20.6L13.9,18ZM11,19L11.1,19.2')).toBe('m10,20.5l.5,0l3.5-2.5zm1-1.5')
 })
 
-it('keeps a path drawn with any other command as it stands', () => {
-  expect(compacted('M1.5 3.5 5 7l3.5-3.5')).toBe('M1.5 3.5 5 7l3.5-3.5')
+it('draws each point after a move’s first as a line', () => {
+  expect(compacted('M1 2 3 4L5 6 7 8')).toBe('m1,2l2,2l2,2l2,2')
+})
+
+it('reads a minus sign as the start of the next number', () => {
+  expect(compacted('M-1-2L3-4')).toBe('m-1-2l4-2')
+})
+
+it.for(['M1.5 3.5 5 7l3.5-3.5', 'M1 2 3', 'M1 2Z3'])('keeps the path %s, drawn some other way, as it stands', d => {
+  expect(compacted(d)).toBe(d)
 })

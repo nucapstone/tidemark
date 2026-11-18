@@ -18,11 +18,12 @@ import { strokes }               from '../../shared/strokes.tsx'
  * terminal's steady block cursor ending the row it stands on. On a page the
  * screen holds 80 columns and the desk stands about twenty rows tall, and on
  * First Soundings it holds 64 and fills the window it stands in. In a window
- * wide enough to set its columns at 11 px, 600 px on a page and 460 px on
- * First Soundings, the type shrinks with the window, up to 14 px, so the
- * columns fit beside the widest scrollbar and no row scrolls sideways, whereas
- * in a narrower window it stands at 14 px and the rows scroll. The control that plays the install again stands quiet at the bar's right
- * end, an arrow turning back on itself, and darkens under a pointer.
+ * 600 px wide or wider on a page, or 460 px on First Soundings, the type
+ * shrinks with the window from 14 px, to about 11.7 and 11 px at those widths,
+ * so the columns fit beside the widest scrollbar and no row scrolls sideways,
+ * whereas in a narrower window it stands at 14 px and the rows scroll. The
+ * control that plays the install again stands quiet at the bar's right end, an
+ * arrow turning back on itself, and darkens under a pointer.
  */
 const PARTS = tv({
   slots: {

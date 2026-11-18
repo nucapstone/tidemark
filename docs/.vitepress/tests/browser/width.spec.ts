@@ -19,6 +19,21 @@ test('the install terminal on From a Fresh Clone holds each row inside its scree
   expect(wide, 'the setup script’s strip runs no wider than the terminal’s screen').toBeLessThanOrEqual(inner)
 })
 
+test('the install terminal in First Soundings’ window holds each row inside its screen at 1280 px', async ({ page }) => {
+  await page.setViewportSize({ height: 900, width: 1280 })
+  await page.goto('/')
+  await page.locator(`html[${READY}]`).waitFor({ state: 'attached' })
+  await page.evaluate(async () => { await document.fonts.ready })
+  await page.locator('[data-sounding="rung"][href*="/reproduce/"]').focus()
+  const screen = page.getByLabel('Terminal, showing a fresh install')
+  await expect(screen).toContainText('7 Replay')
+  const { inner, wide } = await screen.evaluate(element => ({
+    inner : element.clientWidth,
+    wide  : element.scrollWidth
+  }))
+  expect(wide, 'the setup script’s strip runs no wider than the terminal’s screen').toBeLessThanOrEqual(inner)
+})
+
 test('the install terminal on From a Fresh Clone holds its type at 14 px in a window narrower than 600 px', async ({ page }) => {
   await page.setViewportSize({ height: 900, width: 390 })
   await page.goto('/reproduce/clone')

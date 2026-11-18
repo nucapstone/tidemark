@@ -61,14 +61,13 @@ describe('the install’s terminal', () => {
     expect(rows(terminal).slice(-2)).toStrictEqual(['Replay of 1.3.0 passed', 'you@Mac ~ %'])
   })
 
-  test.for(WINDOWS)('titles its $cols columns and keeps each row in them', async ({ cols, windowed }) => {
+  test.for(WINDOWS)('titles its $cols columns', async ({ cols, windowed }) => {
     const { terminal } = await mounted({ windowed })
     await after(100)
     const running = terminal.get('.truncate').text()
     await after(PLAYED)
-    const held    = rows(terminal).slice(1).every(row => row.length <= cols)
-    expect([running, terminal.get('.truncate').text(), held])
-      .toStrictEqual([`you — sh — ${cols}×24`, `you — -zsh — ${cols}×24`, true])
+    expect([running, terminal.get('.truncate').text()])
+      .toStrictEqual([`you — sh — ${cols}×24`, `you — -zsh — ${cols}×24`])
   })
 
   test('stands each row whole, so the strip keeps its shape and the screen scrolls sideways', async () => {

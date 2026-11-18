@@ -21,6 +21,15 @@ const texts = (screen: Screen): string[] =>
   screen.rows.map(cells => cells.map(([glyph]) => glyph).join('').trimEnd())
 
 /**
+ * Each row the session for a terminal `cols` wide sets, read off a screen
+ * twice as wide, which wraps none, so a row set too wide shows at its full
+ * length. The rows holding an address, the command typed and gh's own lines,
+ * are left out, since a terminal wraps those.
+ */
+const drawn = (cols: number): string[] =>
+  texts(Screen.of(new Session('light', '1.3.0', cols).tape(), COLS * 2)).filter(row => !row.includes('https://'))
+
+/**
  * Each color of the tide the setup script works out for `inks` on a terminal
  * `COLS` wide, as `/bin/sh` prints it running the script's own lines for the
  * red, green, and blue of each cell.
@@ -69,8 +78,8 @@ describe('the session the setup script prints', () => {
     expect(texts(played(new Session('light', tag).tape()))).toContain(`              ${tag}`)
   })
 
-  it.each([80, 64])('sets its strip and every row inside a terminal %i columns wide', cols => {
-    const rows  = texts(Screen.of(new Session('light', '1.3.0', cols).tape(), cols))
+  it.each([80, 64])('sets its strip and every row it draws inside a terminal %i columns wide', cols => {
+    const rows  = drawn(cols)
     const strip = rows.findLast(row => row.includes('▄'))!
     expect([strip.length, rows.every(row => row.length <= cols)])
       .toStrictEqual([(Math.floor((cols - 7) / 7) + 1) * 7, true])
