@@ -19,7 +19,7 @@ import { LEGS }                        from './steps.tsx'
 const CHART = tv({
   slots: {
     cartouche : 'relative z-1 ml-48 border-3 border-double border-grid p-16 dark:border-ground '
-              + 'bg-page @min-600:ml-52 @min-1000:grid @min-1000:grid-cols-tile '
+              + '@min-600:ml-52 @min-1000:grid @min-1000:grid-cols-tile '
               + '@min-1000:items-end @min-1000:gap-x-40 @min-1000:px-32 @min-1000:py-24',
     chart     : 'chart-ticks m-12 grid grid-cols-1 gap-14 border border-grid py-20 pr-12 pl-8 '
               + '@min-600:m-24 @min-600:gap-16 @min-600:py-24 @min-600:pr-20 dark:border-ground '
@@ -33,7 +33,7 @@ const CHART = tv({
               + '@min-600:items-center '
               + '@min-600:gap-x-24 @min-1000:m-0 @min-1000:pt-64',
     title     : 'mt-4 mb-8 font-title text-32/1.15 font-400 text-ink @min-1000:text-46/1.15',
-    walk      : '@container grid ground-toronto-shown/8',
+    walk      : '@container grid',
     words     : 'before:float-right before:h-48 before:w-64'
   }
 })

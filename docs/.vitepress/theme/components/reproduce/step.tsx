@@ -69,7 +69,7 @@ const BUOY = tv({
  */
 const STEP = tv({
   slots: {
-    card    : 'col-start-2 row-span-2 grid min-w-0 grid-rows-subgrid rounded-8 border border-rule bg-page '
+    card    : 'col-start-2 row-span-2 grid min-w-0 grid-rows-subgrid rounded-8 border border-rule '
             + 'group-data-open:edge-link/45 group-data-open:shadow-lift motion-safe:transition '
             + 'motion-safe:duration-hover motion-safe:ease-glide',
     chevron : 'grid size-28 flex-none place-items-center rounded-pill border-1.5 border-rule text-quiet '

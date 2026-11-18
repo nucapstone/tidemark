@@ -79,9 +79,9 @@
 
 /* A splash spans the page's first drawing across the whole window, from under the bar to either edge,
    through margins taking back the padding the doc layout sets around its column at each width, and
-   centers the words after it and the page's footer in the column a page beside an On This Page
-   column takes. The drawing restates the page's title, its opening words, and the heading above it,
-   so the site hides what precedes it. */
+   centers the page's footer in the column a page beside an On This Page column takes. The drawing
+   restates the page's title, its opening words, and the heading above it, so the site hides what
+   precedes it. */
 .tm-splash .vp-doc > div > :not([data-visual], [data-visual] ~ *) { display : none; }
 
 .tm-splash .vp-doc > div > [data-visual]:not([data-visual] ~ *) {
@@ -99,7 +99,7 @@
   }
 }
 
-.tm-splash :is(.vp-doc > div > [data-visual] ~ *, .VPDocFooter) {
+.tm-splash .VPDocFooter {
   max-width     : var(--tm-space-688);
   margin-inline : auto;
 }
