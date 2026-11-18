@@ -3,11 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { HOLDINGS, PUBLISHERS } from '../../../lib/shared/data/holdings.ts'
 import * as clone               from '../../../lib/shared/data/clone.ts'
 
-/**
- * The command a reader clones the repository with, as a step names it.
- */
-const CLONING = 'git clone https://example.org/tidemark.git'
-
 describe('the sides of the comparison', () => {
   it('sets out a side for every side a kind of data serves, the gauge’s first', () => {
     expect(clone.CHAINS.map(chain => chain.side)).toStrictEqual([...new Set(HOLDINGS.map(holding => holding.side))])
@@ -41,33 +36,5 @@ describe('what a service feeds', () => {
     { key: 'AVISO',   said: 'A fetch reads the SWOT passes from it.' }
   ])('says what $key feeds as “$said”', ({ key, said }) => {
     expect(clone.feeds(PUBLISHERS.find(publisher => publisher.key === key)!)).toBe(said)
-  })
-})
-
-describe('the steps that fill a fresh clone', () => {
-  const steps = clone.stepsOf(CLONING)
-
-  it('opens on cloning, which holds nothing a fetch writes', () => {
-    expect(steps[0]).toMatchObject({ holds: [], runs: [CLONING], title: 'Clone' })
-  })
-
-  it('names what the clone ships on its first step', () => {
-    expect(steps[0]!.fills).toBe('Ships the station catalog and the pass schedule')
-  })
-
-  it('takes one step for each fetch, in the order a reader runs them, each holding what every fetch before it wrote', () => {
-    expect(steps.slice(1).map(step => step.holds)).toStrictEqual(clone.FETCHED.map((_, index) => clone.FETCHED.slice(0, index + 1).map(one => one.key)))
-  })
-
-  it.each(clone.FETCHED.map(holding => [holding.key, holding] as const))('names the step that fetches %s and says where it fills', (key, holding) => {
-    expect(steps.find(step => step.holds.at(-1) === key)).toMatchObject({
-      fills : expect.stringContaining(`\`${holding.place}\``),
-      runs  : holding.runs,
-      title : clone.CLONE.steps[key]
-    })
-  })
-
-  it('names a step for every kind of data a fetch writes, and none besides', () => {
-    expect(Object.keys(clone.CLONE.steps).toSorted()).toStrictEqual(clone.FETCHED.map(holding => holding.key).toSorted())
   })
 })

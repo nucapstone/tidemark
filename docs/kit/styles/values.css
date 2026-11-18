@@ -453,7 +453,6 @@
   --tm-seam: inset calc(-1 * var(--tm-stroke-1)) 0 0 color-mix(in srgb, var(--tm-rule) var(--tm-share-70), transparent);
   --tm-sighted: 0 0 0 var(--tm-stroke-1\.5) var(--vp-c-bg), 0 0 0 var(--tm-stroke-3) var(--vp-c-text-1);
   --tm-spotlight: 0 0 0 var(--tm-flood) rgb(0 0 0 / 0.34);
-  --tm-stone: 0 var(--tm-space-2) var(--tm-space-6) calc(-1 * var(--tm-space-2)) color-mix(in srgb, var(--tm-ink) var(--tm-share-35), transparent), inset 0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--tm-link) var(--tm-share-45), var(--tm-rule));
   --tm-stuck: 0 var(--tm-space-12) var(--tm-space-24) calc(-1 * var(--tm-space-20)) rgb(0 0 0 / 0.55), 0 var(--tm-stroke-1) 0 var(--tm-rule);
   --tm-tagged: 0 var(--tm-space-10) var(--tm-space-22) calc(-1 * var(--tm-space-16)) rgb(0 0 0 / 0.55);
   --tm-tread: 0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink);

@@ -1,5 +1,5 @@
-import { flag } from '@tidemark/kit/drawing'
-import { tv }   from 'tailwind-variants/lite'
+import { fixed, flag } from '@tidemark/kit/drawing'
+import { tv }          from 'tailwind-variants/lite'
 import { type PropType, type SlotsType, type VNode, defineComponent } from 'vue'
 
 import { KEPT }           from '../../../lib/shared/data/holdings.ts'
@@ -11,18 +11,18 @@ import { Wiring }         from './wiring.ts'
 
 /**
  * The parts of the clone. Each side's instrument stands over the services it
- * publishes to, a side with four standing them in an arc on a wide column,
- * two over two, the lower pair drawn apart so the wires from the upper pair
- * run down between them. The clone below holds a tile for each place, each
- * side's under its instrument either side of a narrow gutter, in a column on
- * a phone. A tile holds its well over its name and its stamp, the well washed
- * in the side's hue with what the place holds drawn inside it, which a fresh
- * clone empties out of a place a fetch fills, leaving the well ringed in
- * dashes and saying it is blank. A tile lit by what a reader reaches washes in
- * its side's hue while the rest dim their contents, and the card beneath
- * carries that hue along its top edge, under the tile. A column narrower than
- * a wide window's sets each name and chip a size down, holding a name to two
- * lines and the chips to one row.
+ * publishes to, a side with four standing them in an arc on a wide column, two
+ * over two, the lower pair drawn apart so the wires from the upper pair run
+ * down between them. The clone below holds a tile for each place, each side's
+ * under its instrument either side of a narrow gutter, in a column on a phone.
+ * A tile holds its well over its name and its stamp, the well washed in the
+ * side's hue with what the place holds drawn inside it, which a fresh clone
+ * empties out of a place a fetch fills, leaving the well ringed in dashes and
+ * saying it is blank, and a place partway unpacked fills from the left over a
+ * bar. A tile lit by what a reader reaches washes in its side's hue while the
+ * rest dim their contents, and the card beneath carries that hue along its top
+ * edge, under the tile. A column narrower than a wide window's sets each name
+ * and chip a size down, holding a name to two lines and the chips to one row.
  */
 const PARTS = tv({
   slots: {
@@ -35,11 +35,12 @@ const PARTS = tv({
     hollow : 'relative mt-14',
     known  : 'font-text text-14 text-quiet',
     lights : 'stroke-2.25',
+    part   : 'pointer-events-none absolute inset-x-0 bottom-0 h-3 origin-left rounded-b-4 bg-hue/70',
     scene  : 'w-full *:h-auto *:w-full *:overflow-hidden *:rounded-13 *:border *:border-rule *:bg-raised',
     shelf  : 'relative rounded-16 border border-rule raised-link/4 px-18 pt-18 pb-12 @max-600:p-12',
     side   : 'm-0 mb-6 grid gap-3 font-title text-19.5/1.2 text-hue-text',
     stage  : 'relative grid gap-66 @max-600:gap-46',
-    stamp  : 'tm-stamp whitespace-nowrap text-hue-text',
+    stamp  : 'tm-stamp whitespace-nowrap text-hue-text tabular-nums',
     top    : 'grid content-start justify-items-center gap-10 text-center',
     tops   : 'grid grid-cols-2 items-start gap-32 @max-600:gap-14',
     wire   : 'pen-hue motion-safe:transition-opacity motion-safe:duration-fade',
@@ -205,14 +206,19 @@ function edge(wiring: Wiring): VNode | null {
  * The tiles of every place the clone keeps its data in, each side's under its
  * instrument, the satellite's first standing past the gutter on a wide column.
  * Each tile holds the drawing of what it holds in a well, which a fresh clone
- * empties out of a place a fetch fills, beside its name and the stamp
- * `stamped` gives it by whether its data ships.
+ * empties out of a place a fetch fills and an unpack fills to its share, beside
+ * its name and its stamp, from `stamped` or the share unpacked.
  */
 const tiles = (wiring: Wiring, stamped: Stamped): VNode => (
   <div class={PARTS().tiles()} data-tiles=''>
     {CHAINS.flatMap(chain => chain.holdings.map((holding, index) => {
+      const share = wiring.share(holding.key)
       const empty = wiring.empty(holding.key)
+      const part  = wiring.partway(holding.key)
+      const clip  = part ? { clipPath: `inset(0 ${fixed((1 - share) * 100, 1)}% 0 0)` } : undefined
+      const bar   = { transform: `scaleX(${fixed(share, 3)})` }
       const parts = PARTS({ empty })
+      const stamp = part ? `${Math.round(share * 100)}% unpacked` : stamped[`${holding.ships}`]
       return (
         <button
           {...wiring.reach(holding.key)}
@@ -222,12 +228,13 @@ const tiles = (wiring: Wiring, stamped: Stamped): VNode => (
           {...SIDED[holding.side]}
         >
           <span class={parts.well()} data-well=''>
-            <span aria-hidden='true' class={parts.drawn()} innerHTML={INSIDE[holding.key]} />
+            <span aria-hidden='true' class={parts.drawn()} innerHTML={INSIDE[holding.key]} style={clip} />
+            {part ? <span aria-hidden='true' class={parts.part()} style={bar} /> : null}
             <span aria-hidden={!empty} class={parts.blank()}>{CLONE.blank}</span>
           </span>
           <span class={parts.words()}>
             <span class={parts.title()}>{holding.name}</span>
-            <span class={parts.stamp()}>{stamped[`${holding.ships}`]}</span>
+            <span class={parts.stamp()}>{stamp}</span>
           </span>
         </button>
       )
@@ -261,21 +268,21 @@ function top(chain: Chain, wiring: Wiring): VNode {
  * services each publishes to, the places a clone holds its data in wired up
  * from those services, and the card sunk into the clone beneath the place or
  * the service a reader reaches, under whatever the figure sets at the clone's
- * foot. `fetched` says which of the places a fetch fills the clone holds now,
- * and a place the clone comes to hold runs its wires full for a beat under
- * the stamp `stamped` gives it.
+ * foot. `shares` says how much of each place a fetch fills the clone holds
+ * now, from none to whole, and a place an unpack is filling, or the clone
+ * comes to hold, runs its wires full under the stamp `stamped` gives it.
  */
 export const Shelf = defineComponent({
   name  : 'Shelf',
   props : {
     blocks  : { required: true, type: Object as PropType<Readonly<Record<string, string>>> },
-    fetched : { required: true, type: Array as PropType<readonly string[]> },
+    shares  : { required: true, type: Object as PropType<Readonly<Record<string, number>>> },
     stamped : { default: () => CLONE.stamped, type: Object as PropType<Stamped> }
   },
   slots : Object as SlotsType<{ default: () => VNode[] }>,
 
   setup(props, { slots }) {
-    const wiring = new Wiring(() => props.fetched)
+    const wiring = new Wiring(() => props.shares)
     return () => (
       <figure class={PARTS().figure()}>
         <div class={PARTS().stage()} ref={wiring.stage}>

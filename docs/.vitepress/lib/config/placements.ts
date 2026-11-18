@@ -152,19 +152,24 @@ export type Reads = Partial<Readonly<Record<Opening, unknown>>>
 
 /**
  * Reads once what each drawing placed on a page reads from the repository,
- * meaning the commands the figure of a fresh clone shows and the citation of
- * every source the Credits set out, each rendered as the site renders a page,
- * and the modules reading each piece of the kit.
+ * meaning the commands and the tars the figure of a fresh clone shows, which
+ * the walkthrough's replay unpacks too, the citation of every source the
+ * Credits set out, each rendered as the site renders a page, and the modules
+ * reading each piece of the kit.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
  *   srcDir  : The folder the site's pages sit in.
  */
-export const readsOf = async (metaUrl: string, srcDir: string): Promise<Reads> => ({
-  clone   : await clonedOf(metaUrl, srcDir),
-  credits : await creditedOf(srcDir),
-  kit     : await readersOf(docsDir(metaUrl))
-})
+export async function readsOf(metaUrl: string, srcDir: string): Promise<Reads> {
+  const clone = await clonedOf(metaUrl, srcDir)
+  return {
+    clone       : clone,
+    credits     : await creditedOf(srcDir),
+    kit         : await readersOf(docsDir(metaUrl)),
+    walkthrough : clone
+  }
+}
 
 /**
  * Gives a page what each drawing it places reads, set on its frontmatter

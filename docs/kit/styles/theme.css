@@ -1232,7 +1232,6 @@
   --shadow-seam: var(--tm-seam);
   --shadow-sighted: var(--tm-sighted);
   --shadow-spotlight: var(--tm-spotlight);
-  --shadow-stone: var(--tm-stone);
   --shadow-stuck: var(--tm-stuck);
   --shadow-tagged: var(--tm-tagged);
   --shadow-tread: 0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink);

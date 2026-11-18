@@ -1,4 +1,5 @@
 import type { Kind }   from '../data/credits.ts'
+import type { Tar }    from '../data/unpack.ts'
 import type { Plates } from '../front/plate/schemas.ts'
 import type { Glyphs } from '../front/team/schemas.ts'
 
@@ -40,14 +41,14 @@ interface Headed {
 
 /**
  * What the Data overview's figure of a fresh clone reads from the
- * repository as the site builds, meaning the command that clones the
- * repository and the commands for each kind of data and each service, under
- * the name each is filed by, as the site renders a code block, which the
+ * repository as the site builds, meaning the commands for each kind of data
+ * and each service, under the name each is filed by, as the site renders a
+ * code block, and the tars the release unpacks into the clone, which the
  * configuration sets on the overview's frontmatter under `CLONE_KEY`.
  */
 export interface Cloned {
   blocks : Readonly<Record<string, string>>
-  clone  : string
+  tars   : readonly Tar[]
 }
 
 /**
@@ -169,3 +170,8 @@ export const HERO = 'two-ways' satisfies Opening
  * reads data, which is itself none of them.
  */
 export const SANDBOX = 'sandbox' satisfies Opening
+/**
+ * The frontmatter the Reproduce overview carries what its replay unpacks into
+ * the clone under, the same record the Data overview's figure reads.
+ */
+export const WALKTHROUGH_KEY = 'walkthrough' satisfies Opening

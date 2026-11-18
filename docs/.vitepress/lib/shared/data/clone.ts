@@ -28,18 +28,6 @@ export interface Sided {
 }
 
 /**
- * One step a reader takes to fill a fresh clone, meaning its name, the
- * commands it runs, what it fills, and every kind of data a fetch writes that
- * the clone holds once the step is taken.
- */
-export interface Step {
-  fills : string
-  holds : readonly string[]
-  runs  : readonly string[]
-  title : string
-}
-
-/**
  * The stamp a tile of the clone takes, by whether the release ships its data.
  */
 export type Stamped = Readonly<Record<'false' | 'true', string>>
@@ -47,14 +35,15 @@ export type Stamped = Readonly<Record<'false' | 'true', string>>
 /**
  * The words the figure of a fresh clone sets beside the facts it reads: the
  * instrument each side of the comparison reads, where its data starts, and the
- * palette color it is drawn in, the name of each step a fetch takes, the stamp
- * on a place a clone ships and on one a fetch fills, and what an empty place
+ * palette color it is drawn in, the stamp on a place a clone ships and on one a
+ * fetch fills, the stamps the replay's seed sets in their place, where a
+ * fetched place stands unpacked from the release, and what an empty place
  * says.
  */
 export const CLONE = {
-  blank   : 'Empty until it is fetched',
-  stamped : { false: 'Fetched', true: 'Shipped' },
-  steps   : { passes: 'Fetch the passes', series: 'Fetch the gauges' } as Readonly<Record<string, string>>,
+  blank    : 'Empty until it is fetched',
+  stamped  : { false: 'Fetched', true: 'Shipped' },
+  unpacked : { false: 'Unpacked', true: 'Shipped' },
 
   sides: {
     gauge     : { hue: 'celadon', measured: 'Maine’s tide gauges', title: 'From the pier' },
@@ -125,25 +114,3 @@ export function feeds(publisher: Publisher): string {
  */
 export const sideOf = (key: string): string => CHAINS.find(chain =>
   chain.holdings.some(holding => holding.key === key) || chain.publishers.some(publisher => publisher.key === key))!.side
-
-/**
- * The steps that fill a fresh clone, from cloning it, which brings every kind of
- * data the package ships, through each fetch.
- *
- * Args:
- *   clone: The command that clones the repository.
- */
-export const stepsOf = (clone: string): Step[] => [
-  {
-    fills : `Ships ${listed(namedOf(HOLDINGS, true))}`,
-    holds : [],
-    runs  : [clone],
-    title : 'Clone'
-  },
-  ...FETCHED.map((holding, index) => ({
-    fills : `Fills ${holding.named} under \`${holding.place}\``,
-    holds : FETCHED.slice(0, index + 1).map(one => one.key),
-    runs  : holding.runs,
-    title : CLONE.steps[holding.key]!
-  }))
-]

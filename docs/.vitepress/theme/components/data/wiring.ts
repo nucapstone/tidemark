@@ -31,12 +31,15 @@ export class Wiring extends Reach<string> {
   readonly wires   = ref<Wire[]>([])
   readonly dimming = computed(() => this.pointing.value !== null)
 
-  readonly #fetched : () => readonly string[]
   readonly #flowing = useTimeoutFn(() => { this.filling.value = new Set() }, DURATIONS.travel, { immediate: false })
+  readonly #shares  : () => Readonly<Record<string, number>>
 
-  constructor(fetched: () => readonly string[]) {
+  constructor(shares: () => Readonly<Record<string, number>>) {
     super(ref(FETCHED[0]!.key))
-    this.#fetched = fetched
+    this.#shares = shares
+    const keys    = FETCHED.map(holding => holding.key)
+    const fetched = computed(() => keys.filter(key => this.share(key) >= 1))
+    const partly  = computed(() => keys.filter(key => this.partway(key)))
     // Each chip and tile is watched beside the stage, so a face arriving late and widening one moves its wires.
     useResizeObserver(() => this.stage.value ? [this.stage.value, ...this.stage.value.querySelectorAll('button')] : [], this.measure)
     watch(this.shown, this.measure, { flush: 'post' })
@@ -47,6 +50,9 @@ export class Wiring extends Reach<string> {
         this.#flowing.start()
       }
       void nextTick(this.measure)
+    })
+    watch(partly, now => {
+      if (now.length > 0) this.filling.value = new Set(now)
     })
   }
 
@@ -59,12 +65,21 @@ export class Wiring extends Reach<string> {
     const root = this.stage.value
     if (!root) return
     const origin = root.getBoundingClientRect()
+    // A transform above the stage, as a step's preview shrinks the clone, scales every rect reported.
+    const scale  = root.offsetWidth / origin.width || 1
     const at     = (selector: string): Box => {
       const node = root.querySelector(selector)?.getBoundingClientRect()
-      return node ? new DOMRect(node.x - origin.x, node.y - origin.y, node.width, node.height) : null
+      return node
+        ? new DOMRect(
+            (node.x - origin.x) * scale,
+            (node.y - origin.y) * scale,
+            node.width * scale,
+            node.height * scale
+          )
+        : null
     }
     // On a phone each side's places stack in a column under its instrument, so its wires leave its chips together.
-    const compact = origin.width < 600
+    const compact = origin.width * scale < 600
     this.wires.value = [
       ...HOLDINGS.flatMap(holding => fed(holding.key, at, compact)),
       ...CHAINS.flatMap(chain => traced(chain, at, compact))
@@ -90,7 +105,7 @@ export class Wiring extends Reach<string> {
    * Whether the clone holds none of the kind of data `key` names yet.
    */
   empty(key: string): boolean {
-    return !holdingOf(key).ships && !this.#fetched().includes(key)
+    return this.share(key) === 0
   }
 
   /**
@@ -129,6 +144,22 @@ export class Wiring extends Reach<string> {
     return holding
       ? name === holding.key || holding.built.includes(name)
       : name === this.shown.value || HOLDINGS.some(one => one.key === name && one.built.includes(this.shown.value))
+  }
+
+  /**
+   * Whether an unpack is partway through filling the kind of data `key` names.
+   */
+  partway(key: string): boolean {
+    return this.share(key) % 1 > 0
+  }
+
+  /**
+   * How much of the kind of data `key` names the clone holds now, from none
+   * to whole, whole for a kind the package ships and none for a kind a fetch
+   * fills that no share names.
+   */
+  share(key: string): number {
+    return holdingOf(key).ships ? 1 : this.#shares()[key] ?? 0
   }
 
   /**
