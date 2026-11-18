@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test'
 
-import { STARTING }             from '../../lib/shared/site/constants.ts'
+import { STARTING }            from '../../lib/shared/site/constants.ts'
 import { built, opened, test } from '../common/browser/fixtures.ts'
 
 /**
@@ -186,12 +186,15 @@ for (const width of [...WIDTHS, ...WIDE]) {
   test(`the Reproduce overview ends on its walkthrough, laid with its cards on the page’s own ground, at ${width} px`,
     async ({ page }) => {
       await opened(page, '/reproduce/', width)
-      const grounds = await page.locator(
-        '[data-visual="walkthrough"], [data-visual="walkthrough"] > div > header, '
-        + '[data-visual="walkthrough"] > div > ol > li > div'
-      ).evaluateAll(parts => parts.map(part => getComputedStyle(part).backgroundColor))
-      expect(new Set(grounds), 'the walkthrough and its cards lay no ground of their own')
-        .toStrictEqual(new Set(['rgba(0, 0, 0, 0)']))
+      const parts = page.locator('[data-visual="walkthrough"]')
+        .locator(':scope, :scope > div, :scope > div > *, :scope > div > ol > *, :scope > div > ol > * > div')
+      const ground = async (dark: boolean) => {
+        await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+        return new Set(await parts.evaluateAll(all => all.map(one => getComputedStyle(one).backgroundColor)))
+      }
+      const light = await ground(false)
+      expect([light, await ground(true)],'the walkthrough and its cards lay no ground of their own')
+        .toStrictEqual([new Set(['rgba(0, 0, 0, 0)']), new Set(['rgba(0, 0, 0, 0)'])])
       await expect(page.locator('main > .vp-doc > div > [data-visual] ~ *')).toHaveCount(0)
     })
 
