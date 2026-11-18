@@ -113,12 +113,19 @@
    edge. The bar's left section takes the sidebar's color, out or not, as the rule does down the
    window's edge under it. */
 @media (width >= 60rem) {
+  /* How far the theme's sidebar reaches into the window, which past the layout's widest measure
+     widens by half the space either side of it. */
+  .Layout.tm-splash {
+    --splash-sidebar-reach : calc(var(--vp-sidebar-width)
+                             + max(var(--tm-space-0), (100% - var(--vp-layout-max-width)) / 2));
+  }
+
   .Layout.tm-splash .VPContent.has-sidebar { padding-inline : 0; }
 
   .Layout.tm-splash .VPBackdrop { display : none; }
 
   .Layout.tm-splash .VPNavBar.has-sidebar {
-    background : linear-gradient(to right, var(--vp-sidebar-bg-color) var(--vp-sidebar-width), transparent 0);
+    background : linear-gradient(to right, var(--vp-sidebar-bg-color) var(--splash-sidebar-reach), transparent 0);
   }
 
   .Layout.tm-splash .VPSidebar:not(.open) {
@@ -157,26 +164,12 @@
     }
 
     &[aria-expanded='true'] {
-      left               : calc(var(--vp-sidebar-width) - var(--tm-space-26));
+      left               : calc(var(--splash-sidebar-reach) - var(--tm-space-26));
       border-right-color : transparent;
       transition         : left var(--tm-time-settle) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide);
     }
 
     > span { width : var(--tm-space-16); height : var(--tm-space-16); }
-  }
-}
-
-/* Past the layout's widest measure the theme widens its sidebar by half the space either side of
-   it, and the bar's left section and the open rule's place widen with it. */
-@media (width >= 90rem) {
-  .Layout.tm-splash .VPNavBar.has-sidebar {
-    background : linear-gradient(to right, var(--vp-sidebar-bg-color)
-                 calc((100% - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width)), transparent 0);
-  }
-
-  .tm-rule[aria-expanded='true'] {
-    left : calc((100% - (var(--vp-layout-max-width) - var(--tm-space-64))) / 2 + var(--vp-sidebar-width)
-                - var(--tm-space-32) - var(--tm-space-26));
   }
 }
 
