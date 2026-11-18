@@ -1,7 +1,7 @@
 import { type Page, expect } from '@playwright/test'
 
-import { READY, STARTING } from '../../lib/shared/site/constants.ts'
-import { built, test }     from '../common/browser/fixtures.ts'
+import { STARTING }             from '../../lib/shared/site/constants.ts'
+import { built, opened, test } from '../common/browser/fixtures.ts'
 
 /**
  * The furthest right the sidebar's edge reached, and whether the rule ever
@@ -72,21 +72,6 @@ const crossesRose = (header: Element): boolean => {
   }
   return boxes.some(box => box.left < rose.right && box.right > rose.left
     && box.top < rose.bottom && box.bottom > rose.top)
-}
-
-/**
- * Opens the page at `path` in a window `width` pixels wide, once every
- * component the page loads late has rendered.
- *
- * Args:
- *   page  : The page the browser drives.
- *   path  : Where the page sits on the site.
- *   width : The window's width in pixels.
- */
-const opened = async (page: Page, path: string, width: number) => {
-  await page.setViewportSize({ height: 900, width })
-  await page.goto(path)
-  await page.locator(`html[${READY}]`).waitFor({ state: 'attached' })
 }
 
 /**
@@ -196,6 +181,18 @@ for (const width of [...WIDTHS, ...WIDE]) {
       }))
       expect(edges.length, 'the title card and the step cards').toBe(7)
       expect(new Set(edges).size, 'every card stands between the same two edges').toBe(1)
+    })
+
+  test(`the Reproduce overview ends on its walkthrough, laid with its cards on the page’s own ground, at ${width} px`,
+    async ({ page }) => {
+      await opened(page, '/reproduce/', width)
+      const grounds = await page.locator(
+        '[data-visual="walkthrough"], [data-visual="walkthrough"] > div > header, '
+        + '[data-visual="walkthrough"] > div > ol > li > div'
+      ).evaluateAll(parts => parts.map(part => getComputedStyle(part).backgroundColor))
+      expect(new Set(grounds), 'the walkthrough and its cards lay no ground of their own')
+        .toStrictEqual(new Set(['rgba(0, 0, 0, 0)']))
+      await expect(page.locator('main > .vp-doc > div > [data-visual] ~ *')).toHaveCount(0)
     })
 
   test(`the Reproduce overview’s line of soundings runs through every buoy’s center at ${width} px`,
