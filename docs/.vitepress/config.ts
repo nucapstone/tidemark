@@ -4,7 +4,7 @@ import * as head                                                      from './li
 import { buildNav, buildSidebar }                                     from './lib/config/navigation.ts'
 import { DEFERRED, KATEX, bundled, components, layered, stylesheets } from './lib/config/plugins.ts'
 import { liftedData }                                                 from './lib/config/sandbox.ts'
-import { type Themed, provenance, stampedOnce }                       from './lib/config/visuals.ts'
+import { type Themed, provenance, replayable, stampedOnce }           from './lib/config/visuals.ts'
 import { SITE_MARKDOWN, SITE_SEARCH }                                 from './lib/markdown/options.ts'
 import { PAGES_DIR, SITE_TITLE }                                      from './lib/shared/site/constants.ts'
 import { projectFacts }                                               from './lib/shared/site/manifest.ts'
@@ -36,6 +36,7 @@ export default defineConfig<Themed>({
     nav        : buildNav(),
     outline    : { label: 'On This Page', level: [2, 3] },
     provenance : built,
+    replayable : replayable(import.meta.url),
     search     : SITE_SEARCH,
     sidebar    : sidebar,
     siteTitle  : false

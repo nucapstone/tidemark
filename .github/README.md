@@ -19,6 +19,12 @@
 
 ## 🗺️ Where to Start
 
+On macOS or Linux, one line installs `mise`, logs in to GitHub, and clones the repository with its tools, whereas a Windows machine first sets up Ubuntu under WSL 2, as **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows)** sets out, and runs the line there:
+
+```bash
+curl -fsSL https://tidemark.fyi/start | sh
+```
+
 <div align="center">
 <a href="https://tidemark.fyi/background/network"><img src="../docs/assets/start/understand.svg" alt="Understand" width="260"></a>
 <a href="https://tidemark.fyi/data/"><img src="../docs/assets/start/check.svg" alt="Check" width="260"></a>

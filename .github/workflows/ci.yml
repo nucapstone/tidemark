@@ -84,15 +84,18 @@ jobs:
     steps:
       - *checkout
 
-      - name  : Install mise through its installer for bash
-        run   : curl -fsSL https://mise.run/bash | sh
-        shell : bash
-
-      - name              : Install the clone and run tidemark in a shell reading the activation
-        env               : { MISE_GITHUB_TOKEN: "${{ github.token }}" }
-        shell             : bash -i {0}
-        working-directory : ..
-        run               : mise trust tidemark && mise -C tidemark install && cd tidemark && tidemark
+      - name : Run the checkout's setup script on the checkout, then its tests
+        env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}" }
+        run  : |
+          cat /etc/os-release
+          if command -v mise || [ -e "$HOME/.local/bin/mise" ]; then
+            echo "::error::mise is already installed, so the setup script would not install it"
+            exit 1
+          fi
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ln -s "$GITHUB_WORKSPACE" "$HOME/tidemark"
+          sh docs/public/start
+          PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" test
 
   gate:
     name            : ⚓ All Clear

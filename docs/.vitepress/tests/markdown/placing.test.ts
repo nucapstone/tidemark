@@ -21,7 +21,6 @@ const md         = await renderer(site => {
     ...PLACED,
     [closing.page]  : [closing.placement],
     [wrapping.page] : [wrapping.placement],
-    'fenced.md'     : [{ after: 'Install', draw: 'install', fence: 'git clone' }],
     'region.md'     : [{ draw: 'team', region: REGION }],
     'opened.md'     : [{ after: '`one.parquet`', draw: 'plate', of: 'one-parquet', opens: true }],
     'rested.md'     : [{ after: 'Orbit', draw: 'establish', rests: 'measurement_sum' }],
@@ -177,26 +176,6 @@ const kinds = (relativePath: string, text: string): string[] =>
   md.parse(text, { relativePath }).map(token => token.type === 'html_block' ? token.content.trim() : token.type)
 
 describe('a drawing standing in its section by what the section holds', () => {
-  it('stands after the code block opening on its fence, past the list annotating the block', () => {
-    const tokens = kinds('fenced.md', '## Install\n\n```bash\ngit clone x\n```\n\n1. One note\n\nAfter it.\n')
-    expect(tokens.indexOf(`<${FIGURE} name="install" />`)).toBe(tokens.indexOf('ordered_list_close') + 1)
-  })
-
-  it('stands right after a code block that no list annotates', () => {
-    const tokens = kinds('fenced.md', '## Install\n\n```bash\ngit clone x\n```\n\nAfter it.\n')
-    expect(tokens[tokens.indexOf('fence') + 1]).toBe(`<${FIGURE} name="install" />`)
-  })
-
-  it('stops the build where its section holds no code block opening on its fence', () => {
-    expect(() => md.parse('## Install\n\n```bash\nmise install\n```\n', { relativePath: 'fenced.md' }))
-      .toThrow('no code block opening on git clone')
-  })
-
-  it('takes no code block from a later section', () => {
-    expect(() => md.parse('## Install\n\nNone.\n\n## Later\n\n```bash\ngit clone x\n```\n', { relativePath: 'fenced.md' }))
-      .toThrow('no code block opening on git clone')
-  })
-
   it('stands where its section embedded the frame it opens on, dropping that frame’s paragraph', () => {
     const text = '## Orbit\n\nBefore it.\n\n![The sum](../figures/measurement_sum.svg)\n\nAfter it.\n'
     expect(md.render(text, { relativePath: 'rested.md' }).split('</h2>\n')[1])

@@ -2,20 +2,59 @@ import { execFileSync } from 'node:child_process'
 
 import type { DefaultTheme, MarkdownRenderer } from 'vitepress'
 
-import type { Provenance, Visual }       from '../shared/sandbox/schemas.ts'
-import { projectFacts }                  from '../shared/site/manifest.ts'
-import { pagesDir, repoRoot, siteDir }   from '../shared/site/paths.ts'
-import { readingOrder }                  from '../shared/site/routes.ts'
-import { type Scanned, readOf, scanned } from './lineage.ts'
-import { PlacedPage }                    from './placed.ts'
-import { rendering }                     from './rendering.ts'
-import { weighing }                      from './weighing.ts'
+import type { Provenance, Replayable, Visual } from '../shared/sandbox/schemas.ts'
+import { projectFacts }                        from '../shared/site/manifest.ts'
+import { pagesDir, repoRoot, siteDir }         from '../shared/site/paths.ts'
+import { readingOrder }                        from '../shared/site/routes.ts'
+import { type Scanned, readOf, scanned }       from './lineage.ts'
+import { PlacedPage }                          from './placed.ts'
+import { rendering }                           from './rendering.ts'
+import { weighing }                            from './weighing.ts'
+
+/**
+ * One release as the GitHub API lists it, trimmed by `FIELDS` to what the
+ * overview reads.
+ */
+interface Listed {
+  assets     : { name: string, size: number }[]
+  draft      : boolean
+  prerelease : boolean
+  tag        : string
+}
+
+/**
+ * Lists the releases of the repository `slug` names, one JSON object per line
+ * in the shape `Listed` declares.
+ */
+export type Listing = (slug: string) => string
 
 /**
  * The theme's configuration as the site sets it, the default theme's beside
- * where the build stands.
+ * where the build stands and the releases a replay can rebuild, newest first.
  */
-export type Themed = DefaultTheme.Config & { provenance: Provenance }
+export type Themed = DefaultTheme.Config & { provenance: Provenance, replayable: Replayable[] }
+
+/**
+ * The `jq` filter trimming each release the API lists to the fields `Listed`
+ * declares.
+ */
+const FIELDS = '.[] | {assets: [.assets[] | {name, size}], draft, prerelease, tag: .tag_name}'
+/**
+ * The asset a release carries its built site in.
+ */
+const SITE = 'site.tar'
+/**
+ * Orders two versions by each of their numbers in turn, so `1.10.0` follows
+ * `1.9.0`.
+ */
+const VERSIONS = new Intl.Collator('en', { numeric: true })
+
+/**
+ * Lists every page of the releases of `slug` through `gh api`, which reads
+ * `GH_TOKEN` or the saved login.
+ */
+const listed: Listing = slug =>
+  execFileSync('gh', ['api', `repos/${slug}/releases`, '--paginate', '--jq', FIELDS], { encoding: 'utf8' })
 
 /**
  * Every visual the site places, in the order a reader meets them, each where it
@@ -47,6 +86,40 @@ function placedVisuals(
  * once it has published the release of that version does.
  */
 export const publishedOf = (version: string): boolean => process.env.PUBLISHED === version
+
+/**
+ * Reads the releases a replay can rebuild and compare, meaning each published
+ * release up to the version `pyproject.toml` records that carries its built
+ * site, newest first, beside the bytes its assets take.
+ *
+ * Args:
+ *   metaUrl : Where the configuration sits.
+ *   list    : What lists the repository's releases.
+ *
+ * Raises:
+ *   Error: Where `list` fails, or no release it lists is replayable.
+ */
+export function replayable(metaUrl: string, list: Listing = listed): Replayable[] {
+  const { repository, version } = projectFacts(metaUrl)
+  let printed: string
+  try {
+    printed = list(new URL(repository).pathname.slice(1))
+  } catch (error) {
+    throw new Error(`gh cannot list the releases of ${repository}`, { cause: error })
+  }
+  const releases = printed.split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line) as Listed)
+    .filter(({ assets, draft, prerelease, tag }) =>
+      !draft && !prerelease && VERSIONS.compare(tag, version) <= 0
+      && assets.some(({ name }) => name === SITE))
+    .toSorted((a, b) => VERSIONS.compare(b.tag, a.tag))
+    .map(({ assets, tag }) => ({ bytes: assets.reduce((sum, { size }) => sum + size, 0), tag }))
+  if (releases.length === 0) {
+    throw new Error(`no published release of ${repository} up to ${version} carries ${SITE}`)
+  }
+  return releases
+}
 
 /**
  * Each name a page's `html` sets on a visual or on a stamp, beside how many

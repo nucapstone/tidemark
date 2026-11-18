@@ -516,7 +516,7 @@ DRIFTS = [
             check       = KitCheck,
             message     = "jobs install tool subsets no 🌊 Warm job saves",
             path        = ".github/workflows/site.yml",
-            pattern     = r"lychee bun node",
+            pattern     = r"lychee bun gh node",
             replacement = "lychee bun"
         ),
         id = "kits-subset-unsaved"
