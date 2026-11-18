@@ -848,17 +848,6 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     The shadow a spotlight casts over everything around the part it holds.
     """
 
-    stone: str = (
-        "0 var(--tm-space-2) var(--tm-space-6) calc(-1 * var(--tm-space-2)) "
-        "color-mix(in srgb, var(--tm-ink) var(--tm-share-35), transparent), "
-        "inset 0 0 0 var(--tm-stroke-1) color-mix(in srgb, var(--tm-link) "
-        "var(--tm-share-45), var(--tm-rule))"
-    )
-    """
-    The shadow and the ring the step a fresh clone shows casts on its track,
-    the ring drawn in the link half washed into the rule.
-    """
-
     stuck: str = (
         "0 var(--tm-space-12) var(--tm-space-24) calc(-1 * var(--tm-space-20)) "
         "rgb(0 0 0 / 0.55), 0 var(--tm-stroke-1) 0 var(--tm-rule)"
@@ -879,14 +868,6 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     tread: str = "0 var(--tm-stroke-2) 0 0 var(--tm-hue-ink)"
-    """
-    The shadow the track a fresh clone sets its steps on sinks into.
-    """
-
-    trough: str = (
-        "inset 0 var(--tm-space-1) var(--tm-space-2) "
-        "color-mix(in srgb, var(--tm-ink) var(--tm-share-14), transparent)"
-    )
     """
     The line a blank of the command line treads on while the keyboard's
     focus stands on it, drawn in the ink of the subcommand's hue.

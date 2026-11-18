@@ -22,6 +22,11 @@ export interface Shown {
 }
 
 /**
+ * The names of the widgets a preview draws as a still, every one but the Data
+ * overview's clone, which the replay's seed draws live.
+ */
+export type Stilled = Exclude<keyof Widgets, 'shelf'>
+/**
  * The widgets the previews draw, each by the name a step gives it.
  */
 export type Widgets = Readonly<Record<'heights' | 'residuals' | 'shelf', Component>>

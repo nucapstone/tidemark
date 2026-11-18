@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi }                  from 'vitest'
-import { h, nextTick }                           from 'vue'
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi }   from 'vitest'
+import { h, nextTick }            from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -21,8 +21,8 @@ import { GLOSSARY }                        from '../../../../lib/glossary/entrie
 import { HOLDINGS, PUBLISHERS, holdingOf } from '../../../../lib/shared/data/holdings.ts'
 import * as clone                          from '../../../../lib/shared/data/clone.ts'
 import { FreshClone }                      from '../../../../theme/components/data/clone.tsx'
-import { cloned, overview }                from '../../../common/front/front.ts'
-import { after, overfineOn, test }         from '../../../common/harness/mounting.ts'
+import { cloned, overview, unpacking }     from '../../../common/front/front.ts'
+import { after, asking, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
 
 Object.assign(site.frontmatter, overview)
 
@@ -57,10 +57,26 @@ const nodeOf = (figure: VueWrapper, key: string) => figure.get(`[data-node="${ke
 const edgeOf = (figure: VueWrapper) => figure.get('[data-tiles] + div > span')
 
 /**
- * Which step of how many the clone's foot names as shown.
+ * How many of the tars the strip at the clone's foot says have unpacked.
  */
-const countOf = (figure: VueWrapper): string | null =>
-  figure.get('[role="group"]').element.previousElementSibling!.lastElementChild!.textContent
+const noteOf = (figure: VueWrapper): string =>
+  figure.findAll('span').map(one => one.text()).find(text => /^\d+ of \d+ tars unpacked$/u.test(text))!
+
+/**
+ * The places a fetch fills that the clone shows empty.
+ */
+const emptied = (figure: VueWrapper): (string | undefined)[] =>
+  figure.findAll('[data-tiles] > [data-empty]').map(tile => tile.attributes('data-node'))
+
+/**
+ * The press on each tar of the strip, in its order.
+ */
+const tarsOn = (figure: VueWrapper) => figure.findAll('button[aria-label^="Unpack "]')
+
+/**
+ * The tars of the strip not yet lit, those off the shelf included.
+ */
+const unlit = (figure: VueWrapper) => tarsOn(figure).filter(one => one.attributes('data-done') === undefined)
 
 describe('the clone’s shelf', () => {
   test('stands every kind of data under its side’s instrument, the fetched before the shipped', () => {
@@ -147,68 +163,122 @@ describe('the clone’s cards', () => {
   })
 })
 
-describe('the steps that fill the clone', () => {
-  test('opens on the clone once every fetch has run, the earlier steps ticked', () => {
+describe('unpacking the clone once seen', () => {
+  test('opens with every tar lit and every place filled, as a page without script shows it', () => {
     const figure = placed()
-    expect([countOf(figure), figure.findAll('[role="group"] button svg').length])
-      .toStrictEqual([`Step ${clone.FETCHED.length + 1} of ${clone.FETCHED.length + 1}`, clone.FETCHED.length])
+    expect([noteOf(figure), emptied(figure)])
+      .toStrictEqual([`${unpacking.count} of ${unpacking.count} tars unpacked`, []])
   })
 
-  test('empties every place a fetch fills while a reader points at the step before any fetch', async () => {
+  test('empties every place a fetch fills once a reader first sees the figure', async () => {
+    const see    = seeing()
     const figure = placed()
-    await figure.get('[role="group"] button').trigger('pointerenter')
-    expect(figure.findAll('[data-tiles] > [data-empty]').map(tile => tile.attributes('data-node'))).toStrictEqual(clone.FETCHED.map(one => one.key))
-    expect(countOf(figure)).toBe(`Step 1 of ${clone.FETCHED.length + 1}`)
+    await see(true)
+    expect([noteOf(figure), emptied(figure)])
+      .toStrictEqual([`0 of ${unpacking.count} tars unpacked`, clone.FETCHED.map(one => one.key)])
   })
 
-  test('shows the step the keyboard’s focus stops on, and the step kept once it leaves', async () => {
+  test('fills a place as its tars light, stamping how much of it has unpacked', async () => {
+    const see    = seeing()
     const figure = placed()
-    await figure.get('[role="group"] button').trigger('focus')
-    expect(countOf(figure)).toBe(`Step 1 of ${clone.FETCHED.length + 1}`)
-    await figure.get('[role="group"] button').trigger('blur')
-    await after(PAUSES.reach)
-    expect(countOf(figure)).toBe(`Step ${clone.FETCHED.length + 1} of ${clone.FETCHED.length + 1}`)
+    await see(true)
+    await after(unpacking.pace.beat)
+    const share = unpacking.shares(1)[clone.FETCHED[0]!.key]!
+    expect(nodeOf(figure, clone.FETCHED[0]!.key).get('.tm-stamp').text())
+      .toBe(`${Math.round(share * 100)}% unpacked`)
   })
 
-  test('goes back to the step kept a beat after the pointer leaves the stones', async () => {
+  test('runs the wires of a place full while its tars unpack, and stills them once the unpack ends', async () => {
+    const see    = seeing()
     const figure = placed()
-    await figure.get('[role="group"] button').trigger('pointerenter')
-    await figure.get('[role="group"] button').trigger('pointerleave')
-    await after(PAUSES.reach)
-    expect(figure.findAll('[data-empty]')).toStrictEqual([])
-  })
-
-  test('keeps the clone at the step a reader presses', async () => {
-    const figure = placed()
-    await figure.get('[role="group"] button').trigger('click')
-    await figure.get('[role="group"] button').trigger('pointerleave')
-    await after(PAUSES.reach)
-    expect([figure.get('[role="group"] button').attributes('aria-pressed'), countOf(figure)]).toStrictEqual(['true', `Step 1 of ${clone.FETCHED.length + 1}`])
-  })
-})
-
-describe('filling the clone', () => {
-  test('runs the wires of a place full while a fetch fills it, for as long as the fetch’s motion runs', async () => {
-    const figure = placed()
-    const [, first] = figure.findAll('[role="group"] button')
-    await first!.trigger('click')
-    await figure.findAll('[role="group"] button')[2]!.trigger('click')
+    await see(true)
+    await after(unpacking.pace.beat)
     expect(figure.findAll('[data-filling]').length).toBeGreaterThan(0)
+    await after(unpacking.pace.beat * unpacking.total)
     await after(DURATIONS.travel)
     expect(figure.findAll('[data-filling]')).toStrictEqual([])
   })
 
-  test('copies a step’s command with one press, and ticks the chip it copied', async () => {
+  test('ends with every tar lit, those off the shelf too, and every place filled', async () => {
+    const see    = seeing()
     const figure = placed()
-    const [copy] = figure.findAll('button[aria-label^="Copy"]')
-    // The clipboard's permission is read once the figure mounts, and a press before it lands copies the legacy way.
-    await flushPromises()
-    await copy!.trigger('click')
-    await flushPromises()
-    expect(await navigator.clipboard.readText()).toBe(cloned.clone)
-    expect(copy!.attributes('data-copied')).toBe('')
+    await see(true)
+    await after(unpacking.pace.beat * unpacking.total)
+    expect([unlit(figure), emptied(figure)]).toStrictEqual([[], []])
   })
 
+})
+
+describe('a place partway unpacked', () => {
+  test('draws as much of its well as its tars have unpacked, over a bar as long', async () => {
+    const see    = seeing()
+    const figure = placed()
+    await see(true)
+    await after(unpacking.pace.beat)
+    const key   = clone.FETCHED[0]!.key
+    const share = unpacking.shares(1)[key]!
+    const well  = nodeOf(figure, key).get('[data-well]')
+    expect([well.get('[aria-hidden="true"]').attributes('style'), well.find('[style*="scaleX"]').attributes('style')])
+      .toStrictEqual([`clip-path: inset(0 ${((1 - share) * 100).toFixed(1)}% 0 0);`, `transform: scaleX(${share.toFixed(3)});`])
+  })
+})
+
+describe('seeing the figure again', () => {
+  test('plays only the first time a reader sees the figure, leaving no timer once it ends', async () => {
+    const see    = seeing()
+    const figure = placed()
+    await see(true)
+    await after(unpacking.pace.beat * unpacking.total)
+    await after(DURATIONS.travel)
+    const timers = vi.getTimerCount()
+    await see(false)
+    await see(true)
+    await after(unpacking.pace.beat)
+    expect([noteOf(figure), timers]).toStrictEqual([`${unpacking.count} of ${unpacking.count} tars unpacked`, 0])
+  })
+})
+
+describe('pressing the strip', () => {
+  test('unpacks a pressed tar and every tar after it again, ending with every tar lit', async () => {
+    const figure = placed()
+    const at     = unpacking.tars.findIndex(one => one.place === clone.FETCHED[1]!.key)
+    await tarsOn(figure)[at]!.trigger('click')
+    expect([tarsOn(figure).map(one => one.attributes('data-done') === ''), emptied(figure)])
+      .toStrictEqual([unpacking.tars.map((_, index) => index < at), [clone.FETCHED[1]!.key]])
+    await after(unpacking.pace.beat * (unpacking.total - unpacking.starts[at]!))
+    expect(noteOf(figure)).toBe(`${unpacking.count} of ${unpacking.count} tars unpacked`)
+  })
+
+  test('unpacks every tar again on the strip’s own press', async () => {
+    const figure = placed()
+    await figure.findAll('button').find(one => one.text() === 'Unpack again')!.trigger('click')
+    expect(noteOf(figure)).toBe(`0 of ${unpacking.count} tars unpacked`)
+  })
+
+})
+
+describe('holding the site’s drawings', () => {
+  test('keeps every tar lit, those off the shelf too, and every place filled once seen while the site’s drawings hold', async () => {
+    await asking('reduce')
+    const see    = seeing()
+    const figure = placed()
+    await see(true)
+    expect([unlit(figure), emptied(figure)]).toStrictEqual([[], []])
+  })
+
+  test('fills every place at once when the site’s drawings come to hold partway through', async () => {
+    const see    = seeing()
+    const figure = placed()
+    await see(true)
+    await after(unpacking.pace.beat)
+    await asking('reduce')
+    expect([noteOf(figure), emptied(figure)])
+      .toStrictEqual([`${unpacking.count} of ${unpacking.count} tars unpacked`, []])
+  })
+
+})
+
+describe('the figure', () => {
   test('folds the section’s own words beneath the figure', () => {
     expect(placed().get('details').text()).toContain('The table.')
   })

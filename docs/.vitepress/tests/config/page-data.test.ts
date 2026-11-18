@@ -10,7 +10,7 @@ import { cloned, credited, plates } from '../common/front/front.ts'
 import { transform }                from '../common/site/added.ts'
 import { SIDEBAR }                  from '../common/site/sidebar.ts'
 
-const { CLONE_KEY, CLOSING_KEY, CREDITS_KEY, FRONT_KEY, KIT_KEY } = content
+const { CLONE_KEY, CLOSING_KEY, CREDITS_KEY, FRONT_KEY, KIT_KEY, WALKTHROUGH_KEY } = content
 
 /**
  * What each drawing a page may place reads, as the configuration hands it over.
@@ -86,4 +86,9 @@ describe('the transform the configuration hands VitePress', () => {
     ({ described, file }) => {
       expect(transform(page(file))?.description).toBe(described)
     })
+  it('gives the Reproduce overview’s replay the tars the Data overview’s clone unpacks, in its order', () => {
+    const tars = transform(page('data/index.md'))?.frontmatter?.[CLONE_KEY]?.tars
+    expect(tars?.length).toBeGreaterThan(0)
+    expect(transform(page('reproduce/index.md'))?.frontmatter?.[WALKTHROUGH_KEY]?.tars).toStrictEqual(tars)
+  })
 })

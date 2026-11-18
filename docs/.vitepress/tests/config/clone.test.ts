@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { tarsOf }               from '../../lib/config/clone.ts'
 import { HOLDINGS, PUBLISHERS } from '../../lib/shared/data/holdings.ts'
 import { RUNS }                 from '../../lib/shared/data/clone.ts'
-import { projectFacts }         from '../../lib/shared/site/manifest.ts'
 import { cloned }               from '../common/front/front.ts'
 
 /**
@@ -28,9 +28,39 @@ describe('the commands the figure of a fresh clone shows', () => {
   it('renders a block for every kind of data and every service, and none besides', () => {
     expect(Object.keys(cloned.blocks).toSorted()).toStrictEqual([...HOLDINGS, ...PUBLISHERS].map(one => one.key).toSorted())
   })
+})
 
-  it('clones the repository from the address the manifest declares', () => {
-    expect(cloned.clone).toBe(`git clone ${projectFacts(import.meta.url).repository}.git`)
+describe('the tars a fresh clone unpacks', () => {
+  it('reads every tar the package pins, the gauges’ first, then the passes’, then those no place holds', () => {
+    expect(cloned.tars.map(tar => [tar.place, tar.name])).toStrictEqual([
+      ['series', 'NOAA stations'], ['series', 'ERDDAP gauges'], ['series', 'USGS gauges'],
+      ['passes', 'Level 2 Expert'], ['passes', 'Level 3 Unsmoothed'], ['passes', 'Level 2 Unsmoothed'],
+      [null, 'service answers'], [null, 'coastline'], [null, 'GEOID18'], [null, 'NGL']
+    ])
+  })
+
+  it('counts the pieces of one tar once, and leaves out a file that is no tar', () => {
+    expect(tarsOf(['NOTICE.md', 'coast.tar.zst.1', 'coast.tar.zst.2']))
+      .toStrictEqual([{ asset: 'coast.tar.zst', name: 'coastline', place: null, tars: 1 }])
+  })
+
+  it('sets a pack’s manifest ahead of one run of its cycles, counted once each', () => {
+    const assets = [
+      'swot-expert.tar.zst', 'swot-expert-012.tar.zst.1', 'swot-expert-012.tar.zst.2', 'swot-expert-009.tar.zst'
+    ]
+    expect(tarsOf(assets)).toStrictEqual([
+      { asset: 'swot-expert.tar.zst', name: 'Level 2 Expert manifest', place: 'passes', tars: 1 },
+      { asset: 'swot-expert-009.tar.zst', name: 'Level 2 Expert cycles', place: 'passes', tars: 2 }
+    ])
+  })
+
+  it('draws no manifest for a pack whose own tar the release does not name', () => {
+    expect(tarsOf(['swot-expert-012.tar.zst', 'swot-expert-013.tar.zst.1']))
+      .toStrictEqual([{ asset: 'swot-expert-012.tar.zst', name: 'Level 2 Expert cycles', place: 'passes', tars: 2 }])
+  })
+
+  it('names the pack it pins no tar for', () => {
+    expect(() => tarsOf(['tides.tar.zst'])).toThrow('packs.json pins tides')
   })
 })
 

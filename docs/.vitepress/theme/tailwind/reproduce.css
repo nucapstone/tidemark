@@ -114,7 +114,7 @@
    color. */
 @utility paint-stroke { paint-order: stroke; }
 
-/* The still of the Data overview's clone as a replay seeds it, set flush with its frame. */
+/* The Data overview's clone as a replay seeds it, set flush with its frame. */
 @utility seed-shelf {
   & figure, & [data-shelf] { margin: 0; }
 }

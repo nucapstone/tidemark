@@ -1,9 +1,8 @@
 import { type Component, type FunctionalComponent, h } from 'vue'
 
-import heights          from '../../../lib/rendered/still-heights.html?raw'
-import residuals        from '../../../lib/rendered/still-residuals.html?raw'
-import shelf            from '../../../lib/rendered/still-shelf.html?raw'
-import type { Widgets } from './previews.tsx'
+import heights                   from '../../../lib/rendered/still-heights.html?raw'
+import residuals                 from '../../../lib/rendered/still-residuals.html?raw'
+import type { Stilled, Widgets } from './previews.tsx'
 
 /**
  * A widget's still, the markup `markup` the widget draws at 640 px with its
@@ -15,6 +14,6 @@ const still = (markup: string): Component => {
 }
 
 /**
- * The previews' widgets as stills, each by the name a step gives it.
+ * The previews' widgets drawn as stills, each by the name a step gives it.
  */
-export const STILLS: Widgets = { heights: still(heights), residuals: still(residuals), shelf: still(shelf) }
+export const STILLS: Pick<Widgets, Stilled> = { heights: still(heights), residuals: still(residuals) }

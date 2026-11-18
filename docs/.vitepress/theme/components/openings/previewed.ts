@@ -1,12 +1,12 @@
 import { type Component, defineAsyncComponent } from 'vue'
 
-import type { Widgets } from '../reproduce/previews.tsx'
+import type { Stilled, Widgets } from '../reproduce/previews.tsx'
 
 /**
  * The still of the widget `name` names, loaded with the others when the
  * first preview draws one.
  */
-const still = (name: keyof Widgets): Component =>
+const still = (name: Stilled): Component =>
   defineAsyncComponent(async () => (await import('../reproduce/stills.tsx')).STILLS[name])
 
 /**
@@ -28,12 +28,13 @@ export const PassHeights = defineAsyncComponent(async () =>
 export const Walkthrough = defineAsyncComponent(async () =>
   (await import('../reproduce/walkthrough.tsx')).Walkthrough)
 /**
- * The stills the walkthrough's previews draw of their widgets, each by the
- * name its step gives it, loaded together apart from the walkthrough, since
- * they carry each widget's markup.
+ * The widgets the walkthrough's previews draw, each by the name its step gives
+ * it: the stills, loaded together apart from the walkthrough, since they carry
+ * each widget's markup, and the Data overview's clone, loaded apart from the
+ * page holding it, which the replay's seed fills as it unpacks.
  */
-export const STILLS: Widgets = {
+export const PREVIEWS: Widgets = {
   heights   : still('heights'),
   residuals : still('residuals'),
-  shelf     : still('shelf')
+  shelf     : defineAsyncComponent(async () => (await import('../data/shelf.tsx')).Shelf)
 }

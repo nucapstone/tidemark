@@ -250,11 +250,11 @@ def test_a_shadow_is_every_surface_but_the_hairline():
     leaving out the hairline, which a border draws.
     """
     assert SHIPPED.surfaces.shadows.keys() == {
-        "frame", "grasp", "groove", "handle", "handled", "highlighted", "knob",
-        "knobbed", "knotted", "lift", "looked", "marked", "miniature", "pane",
-        "parted", "picked", "railed", "refused", "rim", "rise",
-        "ruled", "seam", "sighted", "spotlight", "stone", "stuck",
-        "tagged", "tread", "trough", "turn", "turned", "well"
+        "frame", "grasp", "groove", "handle", "handled", "highlighted",
+        "knob", "knobbed", "knotted", "lift", "looked", "marked",
+        "miniature", "pane", "parted", "picked", "railed", "refused",
+        "rim", "rise", "ruled", "seam", "sighted", "spotlight",
+        "stuck", "tagged", "tread", "turn", "turned", "well"
     }
 
 
