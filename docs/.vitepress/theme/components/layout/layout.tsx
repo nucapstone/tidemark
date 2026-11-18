@@ -6,7 +6,6 @@ import { READY, SPLASH } from '../../../lib/shared/site/constants.ts'
 import { CLOSING_KEY }   from '../../../lib/shared/site/content-schemas.ts'
 import { Figure }        from '../provenance/stamp.tsx'
 import { MARKS }         from '../../shared/marks.tsx'
-import { SidebarRule }   from './rule.tsx'
 
 /**
  * The switch that holds and plays the drawings, loaded as a chunk of its own.
@@ -16,6 +15,11 @@ import { SidebarRule }   from './rule.tsx'
  * on every page, whereas this chunk holds the switch's machine alone.
  */
 const MotionSwitch = defineAsyncComponent(async () => (await import('./motion.tsx')).MotionSwitch)
+/**
+ * The rule that brings a splash's sidebar over, loaded as a chunk of its own,
+ * since only a page opening on a splash draws it.
+ */
+const SidebarRule = defineAsyncComponent(async () => (await import('./rule.tsx')).SidebarRule)
 /**
  * The page a reader meets at an address the site carries no page for, loaded
  * as a chunk of its own, since no other page draws its orbit.

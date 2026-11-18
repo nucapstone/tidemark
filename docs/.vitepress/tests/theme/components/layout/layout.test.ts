@@ -36,7 +36,9 @@ vi.mock('vitepress/theme-without-fonts', async () => {
 })
 
 // The rule reads the theme's sidebar module, which reads the VitePress client only a VitePress build provides.
-vi.mock('../../../../theme/components/layout/rule.tsx', () => ({ SidebarRule: { name: 'SidebarRule' } }))
+vi.mock('../../../../theme/components/layout/rule.tsx', () => ({
+  SidebarRule: () => h('button', { class: 'tm-rule' })
+}))
 
 const open = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown>, relativePath: '' }))
 
@@ -100,11 +102,11 @@ describe('what a page closes on', () => {
 
 describe('what a page opens beside', () => {
   it.each([
-    { frontmatter: { pageClass: SPLASH }, rule: { name: 'SidebarRule' }, where: 'the rule on a splash' },
-    { frontmatter: {}, rule: undefined, where: 'nothing on an ordinary page' }
-  ])('sets $where at the layout’s top', ({ frontmatter, rule }) => {
+    { frontmatter: { pageClass: SPLASH }, rule: '<button class="tm-rule"></button>', where: 'the rule on a splash' },
+    { frontmatter: {}, rule: '<!---->', where: 'nothing on an ordinary page' }
+  ])('sets $where at the layout’s top', async ({ frontmatter, rule }) => {
     open.frontmatter = frontmatter
-    expect((slots()['layout-top']!() as VNode | null)?.type).toStrictEqual(rule)
+    expect(await renderToString(h(() => slots()['layout-top']!()))).toBe(rule)
   })
 })
 
