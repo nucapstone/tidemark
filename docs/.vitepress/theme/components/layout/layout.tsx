@@ -54,8 +54,9 @@ const ready = (): void => { void nextTick(() => { document.documentElement.setAt
  * The default theme's layout with the site's own pieces in its slots, meaning
  * the marks, the switch that holds and plays the drawings at the bar's end, the
  * drawing a page closes on, the rule a splash brings its sidebar over with, and
- * the page a reader meets at an address the site carries no page for. The front page is the site's own `Home`, which the
- * theme registers under the home layout's name.
+ * the page a reader meets at an address the site carries no page for. The front
+ * page is the site's own `Home`, which the theme registers under the home
+ * layout's name.
  */
 export const filled = (): VNode => (
   <DefaultTheme.Layout>

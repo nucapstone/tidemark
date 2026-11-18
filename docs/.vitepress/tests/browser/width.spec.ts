@@ -223,7 +223,9 @@ for (const width of WIDE) {
       const hides   = page.getByRole('button', { name: 'Hide sidebar' })
       const nav     = page.locator('#VPSidebarNav')
       await expect(sidebar).toBeHidden()
-      await shows.click()
+      await page.keyboard.press('Tab')
+      await expect(shows).toBeFocused()
+      await page.keyboard.press('Enter')
       await expect(sidebar).toBeInViewport({ ratio: 1 })
       await expect(nav).toBeFocused()
       await expect(sidebar.getByRole('link', { name: 'From a Fresh Clone' })).toBeVisible()
@@ -231,7 +233,7 @@ for (const width of WIDE) {
       await hides.click()
       await expect(sidebar).toBeHidden()
       await expect(shows).toBeFocused()
-      await shows.click()
+      await page.keyboard.press('Space')
       await nav.press('Escape')
       await expect(sidebar).toBeHidden()
       await expect(shows).toBeFocused()
@@ -240,11 +242,12 @@ for (const width of WIDE) {
       await expect(sidebar).toBeHidden()
     })
 
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const [scheme, dark] of [['light', false], ['dark', true]] as const) {
     test(`the rule and the bar’s left section take the sidebar’s color in the ${scheme} scheme at ${width} px`,
       async ({ page }) => {
-        await page.emulateMedia({ colorScheme: scheme })
         await opened(page, '/reproduce/', width)
+        await page.locator('.VPNavBarAppearance').getByRole('switch').setChecked(dark)
+        await expect(page.locator('html.dark')).toHaveCount(Number(dark))
         const { bar, rule, sidebar } = await page.evaluate(painted)
         expect(rule).toBe(sidebar)
         expect(bar).toContain(`linear-gradient(to right, ${sidebar} `)

@@ -95,11 +95,10 @@ describe('the rule that brings a splash’s sidebar over', () => {
     ruled()
     useSidebarControl().open()
     document.querySelector('h1')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await nextTick()
+    await after(0)
     expect(useSidebarControl().isOpen.value).toBe(true)
     expect(document.activeElement?.id).not.toBe('VPSidebarNav')
   })
-
 })
 
 describe('the peek a splash’s sidebar gives on arrival', () => {
@@ -116,6 +115,18 @@ describe('the peek a splash’s sidebar gives on arrival', () => {
     shown.value = true
     await nextTick()
     expect(rule.attributes('data-wiggling')).toBeUndefined()
+  })
+
+  test('waits to mark the sidebar wiggling until the page’s tab comes to the front', async () => {
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    const rule   = ruled()
+    shown.value  = true
+    await nextTick()
+    expect(rule.attributes('data-wiggling')).toBeUndefined()
+    hidden.mockRestore()
+    document.dispatchEvent(new Event('visibilitychange'))
+    await nextTick()
+    expect(rule.attributes('data-wiggling')).toBe('true')
   })
 
   test('never marks the sidebar wiggling for a reader who prefers reduced motion', async () => {
