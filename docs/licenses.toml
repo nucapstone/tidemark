@@ -336,6 +336,12 @@ redistribution = "Permitted for a modified copy carrying the four items §3.1 as
 short          = "AVISO"
 terms          = "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf"
 
+[sources.aviso2024.seal]
+changed = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part."
+license = "AVISO License"
+term    = "§3.1 Attribution"
+version = "Issue 20"
+
 [sources.ngs2026]
 assets         = ["catalog.tar.zst", "site.tar"]
 files          = ["docs/.vitepress/lib/rendered/stations.json", "src/tidemark/sources/gauges/tables/stations.parquet"]
@@ -429,6 +435,12 @@ redistribution = "Permitted under Statistics Canada's Open Licence, each value-a
 short          = "Statistics Canada"
 terms          = "https://www.statcan.gc.ca/en/reference/licence"
 
+[sources.statcan2021.seal]
+changed = "Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product."
+license = "Statistics Canada Open Licence"
+rim     = "Open Licence"
+term    = "Acknowledgment of Source (b)"
+
 [sources.osm2026]
 acknowledgment = "© OpenStreetMap contributors, available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>. The releases and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the passes the heights page draws, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances. `mise run data:fetch:coast` makes the cut."
 assets         = ["coast.tar.zst", "site.tar", "swot-l3-unsmoothed.tar.zst"]
@@ -449,6 +461,12 @@ quoted         = [
 redistribution = "Permitted under the Open Database License, as that entry sets out."
 short          = "OpenStreetMap"
 terms          = "https://www.openstreetmap.org/copyright"
+
+[sources.osm2026.seal]
+changed = "The releases and the site ship two tables derived from it, the cut of the coastline in each release and each sample's distance to the coast in the passes the heights page draws, and each Level 3 part a release carries holds a third, its `coastline_distance`, so Tidemark offers them under the same license, as its share-alike terms set out, and a table a run derives from the coastline takes the same terms wherever it is shared, the samples table for its coastline_distance column and the coasts table whole, every value of which is computed from those distances."
+license = "ODbL"
+term    = "§4.2 Notices and §4.3 Notice for using output"
+version = "1.0"
 
 [sources.naturalearth2022]
 acknowledgment = "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com. In the public domain."
@@ -497,3 +515,11 @@ quoted         = [
 redistribution = "Permitted under CC BY 4.0, with the acknowledgment and the citation its terms ask."
 short          = "GMRT"
 terms          = "https://www.gmrt.org/about/terms_of_use.php"
+
+[sources.ryan2009.seal]
+changed   = "Tidemark modified them, tracing closed steps of depth and height from the grid as lines."
+doi       = "10.1594/IEDA/100001"
+license   = "CC BY"
+publisher = "Integrated Earth Data Applications (IEDA)"
+term      = "§3(a) Attribution"
+version   = "4.0"

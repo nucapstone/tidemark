@@ -61,9 +61,21 @@ A source can revise what an earlier release carries, as NOAA does when it verifi
 
 A reader comparing two releases therefore tells a revision in the data from a change in method through the replacements fetched after the earlier release was published, and a fetch seeding from a release takes the release's replacements beside its files. A preliminary NOAA month read again on every rerun is replaced with no entry, since only a verification or a changed mean counts, and a change of request, such as another reach, empties a directory's record with its files. A revision these checks miss, such as a NOAA correction to a reading's flags that leaves its month's verified mean as it was, or a correction a source announces, reaches the next release once [`mise run data:update -- --refresh`](../reproduce/tasks.md#data) asks every source for every file again ahead of it, which carries the revision into the data with no entry, since only what the checks show enters the record.
 
+## The Pages
+
+[Inside the Station Catalog](stations.md) follows the table of every gauge back to the services behind it, and the first steps of [The Analysis Graph](../methods/graph.md#anchors-and-targets) read its anchors and its targets.
+
+[The Gauge Series](series.md) then follows each of those gauges' water levels from the service that publishes them into one table.
+
+[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC and AVISO into a table of samples for each of the three products it keeps, and [The Pass Schedule](../methods/schedule.md#distance-across-the-swath) measures each gauge's place across the swath from its nadir tracks.
+
+[The Service Records](records.md) closes the section on the record each service answers in, for a reader adding a source.
+
+Each kind of data brings an error of its own into the comparison, and [Studies](../studies/index.md) sets out how other teams have measured and worked around each place one can enter.
+
 ## Credits
 
-Each source's notice below names who produced its data, the acknowledgment its terms ask of work using those data, and where those terms are published, quoting each passage a copy shared onward keeps. `docs/licenses.toml` writes this list and the release's `NOTICE.md`, the one file of a release carrying its credits, which closes on how the fetch cut the files of each tar, and [the site's `CREDITS.md`](https://tidemark.fyi/CREDITS.md) sets out each license.
+Each source's notice below names who produced its data, the acknowledgment its terms ask of work using those data, and where those terms are published, quoting each passage a copy shared onward keeps. `docs/licenses.toml` writes this list and the release's `NOTICE.md`, the one file of a release carrying its credits, which closes on how the fetch cut the files of each tar, and [the site's `CREDITS.md`](https://tidemark.fyi/CREDITS.md) sets out each license. Each source whose license requires a visible credit also takes a seal, its creators and year over the top and its license along the bottom, and each figure whose caption cites one closes that caption on a link to the seal of the first such source it cites.
 
 <!-- tidemark-credits -->
 
@@ -89,18 +101,6 @@ The coastline this page reads is a derivative database under the [Open Database 
 <!-- /tidemark-credits -->
 
 We read the distances as a derivative database in the license's terms, because each one is measured against the whole cut, which has far more than the **100** coastline features the OpenStreetMap Foundation's [Substantial Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Substantial_-_Guideline) counts as insubstantial. Each is kept as data to extract rather than as a map or an image, which the Foundation's [Produced Work Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline) sets apart as a produced work. The SWOT values beside them include no OpenStreetMap data, so under the Foundation's [Collective Database Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline) the table is a collective database and the share-alike terms reach the distances alone.
-
-## The Pages
-
-[Inside the Station Catalog](stations.md) follows the table of every gauge back to the services behind it, and the first steps of [The Analysis Graph](../methods/graph.md#anchors-and-targets) read its anchors and its targets.
-
-[The Gauge Series](series.md) then follows each of those gauges' water levels from the service that publishes them into one table.
-
-[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC and AVISO into a table of samples for each of the three products it keeps, and [The Pass Schedule](../methods/schedule.md#distance-across-the-swath) measures each gauge's place across the swath from its nadir tracks.
-
-[The Service Records](records.md) closes the section on the record each service answers in, for a reader adding a source.
-
-Each kind of data brings an error of its own into the comparison, and [Studies](../studies/index.md) sets out how other teams have measured and worked around each place one can enter.
 
 [^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
 

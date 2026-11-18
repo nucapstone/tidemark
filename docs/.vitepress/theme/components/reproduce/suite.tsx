@@ -2,8 +2,8 @@ import { tv }                                    from 'tailwind-variants/lite'
 import { type VNode, computed, defineComponent } from 'vue'
 
 import { useCount } from '../../../lib/shared/reproduce/counting.ts'
-import { PHASES }   from '../../../lib/shared/reproduce/script.ts'
 import { code }     from './parts.tsx'
+import { data }     from './suite.data.ts'
 
 /**
  * The pieces of the suite's run: its head naming the command and the count
@@ -39,48 +39,6 @@ const LANES = tv({
   }
 })
 /**
- * What the setup script's own run of the suite reported.
- */
-const RAN = { deselected: 27, passed: 6090, workers: 10 } as const
-/**
- * The test functions in each module of each folder under `tests/`, as the
- * tree holds them, the folders by size.
- */
-const SUITE: readonly { folder: string, modules: readonly number[] }[] = [
-  {
-    folder  : 'sources',
-    modules : [
-      5, 17, 2, 3, 45, 17, 14, 3, 11, 55, 112, 8, 2, 7, 5, 6, 53, 2, 41, 2, 41, 5, 20, 10,
-      15, 22, 25, 92, 47
-    ]
-  },
-  {
-    folder  : 'site',
-    modules : [29, 10, 5, 21, 4, 15, 31, 16, 4, 4, 19, 16, 12, 8, 11, 4, 30, 38, 8, 41, 12, 24]
-  },
-  {
-    folder  : 'tooling',
-    modules : [
-      6, 5, 12, 4, 1, 5, 2, 64, 36, 1, 5, 28, 1, 7, 8, 7, 3, 1, 3, 6, 8, 2, 2, 1, 25, 1,
-      5, 9, 23, 10, 10, 4, 16, 5, 4
-    ]
-  },
-  {
-    folder  : 'analysis',
-    modules : [17, 5, 12, 12, 4, 8, 8, 9, 10, 25, 12, 2, 15, 7, 6, 10, 3, 33, 46, 6, 17, 15, 5]
-  },
-  { folder: 'hooks', modules: [15, 6, 11, 11, 8, 2, 5, 9, 14, 27, 3, 14, 21, 13, 13, 16, 7, 1] },
-  {
-    folder  : 'tasks',
-    modules : [
-      5, 4, 3, 2, 1, 6, 2, 2, 4, 1, 4, 4, 10, 1, 7, 5, 5, 9, 25, 6, 1, 4, 21, 7, 21, 8,
-      10
-    ]
-  },
-  { folder: 'drafts', modules: [27, 2] },
-  { folder: 'project', modules: [1, 1, 9, 5] }
-]
-/**
  * Sets a count of tests with its thousands grouped.
  */
 const TESTS = new Intl.NumberFormat('en-US')
@@ -89,14 +47,17 @@ const TESTS = new Intl.NumberFormat('en-US')
  */
 const TICK = 34
 /**
- * How long the suite took in the setup script's own run.
+ * The tests of each module, in a lane for each folder directly under
+ * `tests/`, the lanes and their modules in the order of their paths, as the
+ * suite's recorded run counted them.
  */
-const took = PHASES.find(step => step.label === 'Tests')!.took
+const lanes = [...Map.groupBy(data.folders, ({ folder }) => folder.split('/', 2).join('/'))]
+  .map(([folder, held]) => ({ folder, modules: held.flatMap(({ modules }) => modules) }))
 /**
  * The tests each folder holds, all of them together, and the most any one
  * folder holds, which sets the longest lane.
  */
-const sums   = SUITE.map(({ modules }) => modules.reduce((sum, count) => sum + count, 0))
+const sums   = lanes.map(({ modules }) => modules.reduce((sum, count) => sum + count, 0))
 const weight = sums.reduce((sum, count) => sum + count, 0)
 const widest = Math.max(...sums)
 /**
@@ -104,7 +65,7 @@ const widest = Math.max(...sums)
  * finish them, a fixed shuffle, so every render finishes them alike.
  */
 const finished: readonly (readonly [number, number])[] = shuffled(
-  SUITE.flatMap(({ modules }, folder) => modules.map((_, at) => [folder, at] as const))
+  lanes.flatMap(({ modules }, folder) => modules.map((_, at) => [folder, at] as const))
 )
 /**
  * How many modules finish before each one, under its folder and its place in
@@ -127,9 +88,8 @@ function shuffled<Each>(all: readonly Each[]): Each[] {
  * The suite as `mise test` runs it: a lane for each folder under `tests/`,
  * long as the tests it holds, and a block in it for each module, long as the
  * module's tests, each block filling as a worker finishes it, the count of
- * tests passed climbing as they do. The blocks are the tree's own modules and
- * the totals the setup script's own run, whereas the order the modules finish
- * in is illustrative.
+ * tests passed climbing as they do. The blocks and the totals are the suite's
+ * recorded run, whereas the order the modules finish in is illustrative.
  */
 export const SuiteLanes = defineComponent({
   name: 'ReproduceSuiteLanes',
@@ -137,25 +97,23 @@ export const SuiteLanes = defineComponent({
   setup() {
     const done = useCount(finished.length, TICK)
     const sum  = computed(() =>
-      finished.slice(0, done.value).reduce((total, [folder, at]) => total + SUITE[folder]!.modules[at]!, 0))
+      finished.slice(0, done.value).reduce((total, [folder, at]) => total + lanes[folder]!.modules[at]!, 0))
     return (): VNode => {
       const over  = done.value >= finished.length
       const parts = LANES({ over })
       return (
         <span class={parts.suite()}>
           <span class={parts.head()}>
-            <span class={parts.run()}>
-              {code('mise test')}<span class='caps'>{`${RAN.workers} workers`}</span>
-            </span>
+            <span class={parts.run()}>{code('mise test')}</span>
             <span class={parts.count()}>
-              <span class={parts.n()}>{TESTS.format(Math.round(RAN.passed * sum.value / weight))}</span>
-              {` of ${TESTS.format(RAN.passed)} passed`}
+              <span class={parts.n()}>{TESTS.format(Math.round(data.passed * sum.value / weight))}</span>
+              {` of ${TESTS.format(data.passed)} passed`}
             </span>
           </span>
           <span class={parts.lanes()}>
-            {SUITE.map(({ folder, modules }, at) => (
+            {lanes.map(({ folder, modules }, at) => (
               <span class={parts.lane()}>
-                <span class={parts.name()}>{`tests/${folder}`}</span>
+                <span class={parts.name()}>{folder}</span>
                 <span class={parts.track()}>
                   <span class={parts.fill()} style={{ width: `${100 * sums[at]! / widest}%` }}>
                     {modules.map((count, module) => (
@@ -171,9 +129,7 @@ export const SuiteLanes = defineComponent({
             ))}
           </span>
           <span class={parts.foot()}>
-            <span class={parts.total()}>{over ? `${TESTS.format(RAN.passed)} passed` : 'running'}</span>
-            <span>{`${RAN.deselected} deselected`}</span>
-            <span>{over ? took : '…'}</span>
+            <span class={parts.total()}>{over ? `${TESTS.format(data.passed)} passed` : 'running'}</span>
             <span class={parts.key()}>a block is one module, long as its tests · illustrative</span>
           </span>
         </span>

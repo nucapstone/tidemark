@@ -55,6 +55,13 @@ The licenses are MIT, OFL-1.1, [ODbL-1.0](https://opendatacommons.org/licenses/o
 
 <!-- /tidemark-licenses -->
 
+<div align="center">
+<a href="https://tidemark.fyi/data/#credits"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="../docs/assets/seals/dark.svg">
+<img src="../docs/assets/seals/light.svg" alt="The seals crediting AVISO, OpenStreetMap, GMRT, and Statistics Canada, each naming its creators and year over the top and its license along the bottom" width="608">
+</picture></a>
+</div>
+
 Each data source's notice stands in full on **[Credits](https://tidemark.fyi/data/#credits)**, and the citation is in `CITATION.cff`.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

@@ -3,6 +3,7 @@ import path from 'node:path'
 import { type ModuleInfo, type OutputBundle, type PluginContext, rolldown } from 'rolldown'
 
 import { DATA, type Datum }                                  from '../shared/sandbox/schemas.ts'
+import { LOADERS }                                           from './loaders.ts'
 import { type Node, bindings, declaring, isNode, statements } from './syntax.ts'
 import { type Table, tableOf }                                from './tabled.ts'
 
@@ -45,7 +46,8 @@ export const RENDERED = path.join('lib', 'rendered')
 /**
  * Every file a scan reads, by its id, meaning each TypeScript or TSX module and
  * JSON file a relative import names, whereas a package, a virtual module, and
- * an asset or a query Vite resolves are left for the site's own build.
+ * an asset or a query Vite resolves are left for the site's own build, as is a
+ * VitePress data loader, whose `data` export only the site's build writes.
  */
 const SCANNED = /^[./].*\.(?:json|tsx?)$/u
 /**
@@ -141,7 +143,7 @@ async function registered(context: PluginContext, id: string, table: string): Pr
 export async function scanned(site: string): Promise<Scanned> {
   let found: Scanned | undefined
   const build = await rolldown({
-    external : id => !SCANNED.test(id),
+    external : id => !SCANNED.test(id) || LOADERS.test(id),
     input    : [...REGISTRIES.map(registry => registry.file), CARDS.file, CARDS.frame].map(file => path.join(site, file)),
     logLevel : 'silent',
     plugins  : [{

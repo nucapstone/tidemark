@@ -30,7 +30,7 @@ const PARTS = tv({
     strip  : 'relative grid min-w-0',
 
     links: [
-      'm-0 ml-auto flex flex-wrap gap-x-22 gap-y-4 text-16 leading-1.5 @max-600:ml-0 @max-600:basis-full',
+      'm-0 ml-auto flex flex-wrap gap-x-22 gap-y-4 text-16/1.5 @max-600:ml-0 @max-600:basis-full',
       '*:font-500 *:wrap-anywhere *:no-underline *:hover:underline'
     ]
   }

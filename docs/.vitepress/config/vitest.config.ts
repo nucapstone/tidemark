@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 import talk                        from '../../classroom/presentations/config/vite.config.ts'
+import { unrecorded }              from '../lib/config/loaders.ts'
 import { components, stylesheets } from '../lib/config/plugins.ts'
 import { placedModule }            from '../lib/config/sandbox.ts'
 import { projectFacts }            from '../lib/shared/site/manifest.ts'
@@ -15,7 +16,7 @@ export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
   // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
-  plugins  : [stylesheets(), components(), placedModule({})],
+  plugins  : [stylesheets(), components(), placedModule({}), unrecorded()],
   test     : {
     expect              : { requireAssertions: true },
     forceRerunTriggers  : [
@@ -39,6 +40,7 @@ export default defineConfig({
         '.vitepress/lib/**', '.vitepress/theme/**', 'classroom/presentations/**/*.ts',
         'kit/{chrome,controls,drawing,motion}/**'
       ],
+      exclude          : ['**/*.data.ts'],
       provider         : 'v8',
       reportOnFailure  : true,
       reportsDirectory : cacheDir(import.meta.url, 'coverage/site'),

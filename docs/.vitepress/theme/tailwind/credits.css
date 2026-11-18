@@ -134,21 +134,3 @@
     35%, 55% { translate: calc(-1 * var(--tm-space-68)) 0; }
   }
 }
-
-/* The wall of the Credits, two kinds abreast, each pair of lists over its pair of posters with the
-   posters meeting in the middle, and on a phone each list taking the whole width above the posters. */
-@utility credits-wall {
-  --tm-poster           : min(100%, var(--tm-space-160));
-  grid-template-areas   : 'l0 l1' 'p0 p1' 'l2 l3' 'p2 p3' 'l4 l5' 'p4 p5';
-  grid-template-columns : repeat(2, minmax(0, 1fr));
-
-  @container (width < 30rem) {
-    --tm-poster         : 100%;
-    grid-template-areas : 'l0 l0' 'l1 l1' 'p0 p1' 'l2 l2' 'l3 l3' 'p2 p3' 'l4 l4' 'l5 l5' 'p4 p5';
-  }
-}
-
-/* A poster as wide as the wall sets it. */
-@utility credits-poster {
-  width : var(--tm-poster);
-}
