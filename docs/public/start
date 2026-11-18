@@ -2,7 +2,7 @@
 set -eu
 
 dest=$HOME/tidemark
-gh_version=2.103.3
+gh_version=2.104.0
 held='^Port [0-9]* is taken by .*, so stop it and run the replay again$'
 repo=nucapstone/tidemark
 

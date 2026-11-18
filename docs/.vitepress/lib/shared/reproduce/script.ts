@@ -109,7 +109,7 @@ export const SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
 /**
  * The mise the session installs, and the gh every call to it runs.
  */
-export const TOOLS = { gh: 'mise x gh@2.103.3 -- gh', mise: '/Users/you/.local/bin/mise' } as const
+export const TOOLS = { gh: 'mise x gh@2.104.0 -- gh', mise: '/Users/you/.local/bin/mise' } as const
 /**
  * The six steps a run takes on a Mac before its replay.
  */

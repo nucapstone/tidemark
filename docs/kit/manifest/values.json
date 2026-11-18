@@ -68,6 +68,7 @@
     "glide": [0.32, 0.72, 0, 1],
 
     "grids": {
+        "axis"     : "1fr auto auto auto",
         "banded"   : "auto 1fr",
         "bar"      : "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
         "cabinet"  : "max-content minmax(0, 1fr) max-content",
@@ -164,6 +165,7 @@
     "pauses": {
         "aim"      : 450,
         "beat"     : 150,
+        "calm"     : 200,
         "deal"     : 70,
         "fold"     : 700,
         "glossary" : 250,
@@ -178,6 +180,7 @@
         "station"  : 200,
         "step"     : 200,
         "swap"     : 190,
+        "swell"    : 1300,
         "tile"     : 90
     },
 
@@ -410,6 +413,7 @@
         "parted"          : "0 0 0 var(--tm-stroke-1) rgb(0 0 0 / 0.22)",
         "pause-aim"       : "450ms",
         "pause-beat"      : "150ms",
+        "pause-calm"      : "200ms",
         "pause-deal"      : "70ms",
         "pause-fold"      : "700ms",
         "pause-glossary"  : "250ms",
@@ -424,6 +428,7 @@
         "pause-station"   : "200ms",
         "pause-step"      : "200ms",
         "pause-swap"      : "190ms",
+        "pause-swell"     : "1300ms",
         "pause-tile"      : "90ms",
         "pennant-caption" : "23px",
         "pennant-caption-inset" : "calc((23px - 1cap) / 2)",

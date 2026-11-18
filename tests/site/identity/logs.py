@@ -4,6 +4,7 @@ Pins the route into loguru, covering the warnings Python's `logging` and
 """
 
 from collections.abc import Callable
+from common.workers  import worked
 from functools       import partial
 from logging         import DEBUG, WARNING, getLogger
 from loguru          import logger
@@ -98,20 +99,21 @@ def test_a_warning_python_shows_reaches_loguru_naming_its_category(logged: list[
             partial(getLogger("library").warning, "a record a worker wrote"),
             "a record a worker wrote",
             id = "record"
-        )
+        ),
+        param(worked, "a line a worker logged", id="line")
     ]
 )
-def test_a_warning_or_record_a_worker_writes_reaches_this_process(
+def test_a_warning_record_or_line_a_worker_writes_reaches_this_process(
     logged  : list[str],
     said    : str,
     written : Callable[[], None]
 ):
     """
     Asserts that once this process routes the warnings Python shows, a
-    warning a worker of the pool it opens shows, named by its category, and
-    a record of a warning a library's logger writes in the worker where no
-    handler takes it each reach the queued sink of this process from the
-    worker.
+    warning a worker of the pool it opens shows, named by its category,
+    a record of a warning a library's logger writes in the worker where
+    no handler takes it, and a line any module of the worker logs through
+    loguru each reach the queued sink of this process from the worker.
     """
     route()
 

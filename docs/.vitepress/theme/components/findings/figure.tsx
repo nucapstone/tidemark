@@ -1,4 +1,4 @@
-import { PAUSES, lerp }                             from '@tidemark/kit/drawing'
+import { PAUSES, lerp }                            from '@tidemark/kit/drawing'
 import { useSettled }                              from '@tidemark/kit/motion'
 import { type VNode, Transition, defineComponent } from 'vue'
 
@@ -9,6 +9,7 @@ import type { Family } from './page.ts'
 
 export { figureOf, footOf } from '../../shared/cards.tsx'
 export { pickOf }           from '../../shared/picks.ts'
+export { Facts }            from './facts.tsx'
 
 /**
  * The classes of a mark that travels to its new place along the site's
