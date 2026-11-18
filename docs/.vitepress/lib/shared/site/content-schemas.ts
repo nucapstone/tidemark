@@ -19,10 +19,9 @@ export interface Entry {
 
 /**
  * Which drawing sits inside a page, at the end of the section headed `after`,
- * after the code block of that section opening on `fence` and the list
- * annotating it, right beneath its heading where it `opens` the section, or
- * around that section's own words where it `wraps` them, so the drawing lays
- * those words out beside itself. Where the section also embeds the committed
+ * right beneath its heading where it `opens` the section, or around that
+ * section's own words where it `wraps` them, so the drawing lays those words
+ * out beside itself. Where the section also embeds the committed
  * drawing the widget opens on, `rests` names it, and the renderer sets the
  * widget in that image's place, since the widget draws it. `of` names what the
  * drawing is of, where one drawing stands in several sections, as a table's
@@ -32,7 +31,6 @@ interface Headed {
   after   : string
   draw    : Opening
   defers? : never
-  fence?  : string
   of?     : string
   opens?  : boolean
   region? : never
@@ -121,7 +119,6 @@ interface Regioned {
   region  : string
   after?  : never
   defers? : true
-  fence?  : never
   of?     : never
   opens?  : never
   rests?  : string
@@ -161,7 +158,7 @@ export const OPENINGS  = [
   'establish', 'install', 'kit', 'offset', 'pairing', 'pass', 'plate', 'rail', 'residuals', 'sandbox', 'tides',
   'averaging', 'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window', 'held', 'recompute',
   'credits', 'traced', 'telescope', 'crossing', 'spreads', 'compared', 'causes', 'brook', 'filter', 'jumps',
-  'pass-lanes', 'cycle-slots', 'looks-kept', 'spread-rings', 'tide-short', 'tide-gaps', 'tide-check'
+  'pass-lanes', 'cycle-slots', 'looks-kept', 'spread-rings', 'tide-short', 'tide-gaps', 'tide-check', 'walkthrough'
 ] as const
 /**
  * The drawing the front page opens on beneath its title.

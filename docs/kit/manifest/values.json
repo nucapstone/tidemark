@@ -9,7 +9,7 @@
     },
 
     "breakpoints" : [40, 48, 60, 80],
-    "containers"  : [380, 460, 480, 520, 600, 640, 660, 784, 832],
+    "containers"  : [352, 380, 460, 480, 520, 600, 640, 660, 784, 832, 1000],
 
     "contents": {
         "aim"    : "'\\203A'",
@@ -34,13 +34,16 @@
         "move"    : 180,
         "poster"  : 3200,
         "pulse"   : 1100,
+        "ride"    : 2600,
         "rise"    : 450,
+        "roll"    : 3200,
         "settle"  : 480,
         "shake"   : 320,
         "stagger" : 120,
         "travel"  : 900,
         "turn"    : 620,
         "type"    : 28,
+        "unveil"  : 1000,
         "zoom"    : 680
     },
 
@@ -56,8 +59,13 @@
         125, 130, 140, 170, 240
     ],
 
-    "fits"  : {"sample": {"share": 4.6, "size": 27}},
-    "glide" : [0.32, 0.72, 0, 1],
+    "fits": {
+        "sample"   : {"inset": 0, "share": 4.6, "size": 27},
+        "terminal" : {"inset": 38, "share": 2.0833333333333335, "size": 14},
+        "windowed" : {"inset": 38, "share": 2.604166666666667, "size": 14}
+    },
+
+    "glide": [0.32, 0.72, 0, 1],
 
     "grids": {
         "axis"     : "1fr auto auto auto",
@@ -284,6 +292,8 @@
         "em-5"           : "5em",
         "eureka"         : "#e8c840",
         "fit-sample"     : "min(var(--tm-text-27), 4.6cqi)",
+        "fit-terminal"   : "min(var(--tm-text-14), calc((100cqi - 38px) * 0.0208333))",
+        "fit-windowed"   : "min(var(--tm-text-14), calc((100cqi - 38px) * 0.0260417))",
         "flood"          : "999px",
         "font-system"    : "system-ui, -apple-system, 'Segoe UI', sans-serif",
         "formula"        : "1.21em",
@@ -397,7 +407,6 @@
         "opacity-80"      : "80%",
         "opacity-85"      : "85%",
         "opacity-90"      : "90%",
-        "opened"          : "0.96",
         "orbit"           : "min(100%, 560px)",
         "page"            : "light-dark(var(--tm-ground), var(--tm-dark))",
         "pane"            : "0 0 0 var(--tm-stroke-1) var(--tm-rule), var(--tm-lift)",
@@ -799,13 +808,16 @@
         "time-move"    : "180ms",
         "time-poster"  : "3200ms",
         "time-pulse"   : "1100ms",
+        "time-ride"    : "2600ms",
         "time-rise"    : "450ms",
+        "time-roll"    : "3200ms",
         "time-settle"  : "480ms",
         "time-shake"   : "320ms",
         "time-stagger" : "120ms",
         "time-travel"  : "900ms",
         "time-turn"    : "620ms",
         "time-type"    : "28ms",
+        "time-unveil"  : "1000ms",
         "time-zoom"    : "680ms",
 
         "tint":
@@ -871,7 +883,6 @@
         "half"   : 0.2,
         "lifted" : 1.05,
         "mark"   : 18,
-        "opened" : 0.96,
 
         "dashes": {
             "bench"     : "2 3",

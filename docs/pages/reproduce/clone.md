@@ -23,22 +23,35 @@ echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
 echo 'eval "$(mise activate bash)"' >> ~/.bashrc
 ```
 
-### Clone and Install
+### The Setup Script
 
-Once the activation line above is written, open a new terminal, since activation reaches only a shell started after it, then clone the repository and install the rest:
+The setup script the site serves at `https://tidemark.fyi/start` runs the line above for the shell in use and the clone below, printing each command before it runs it, so on macOS and on Linux, WSL included, one line takes an empty machine to a clone with its tools installed:
 
 ```bash
-git clone https://github.com/nucapstone/tidemark.git
-mise trust tidemark
-mise -C tidemark install
-cd tidemark
-tidemark
+curl -fsSL https://tidemark.fyi/start | sh
 ```
 
-1. `mise trust tidemark` marks the clone's own configuration as one `mise` may read, which mise 2026.10.9's `mise install` also does on its own, as mise's account of [implicit trust](https://mise.jdx.dev/security.html#implicit-trust) sets out
-2. `mise -C tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none, rather than finding the tool some other way
-3. `cd tidemark` enters the clone once its tools are in place, so the shell's path gains each tool's folder and `.mise/bin` as the directory changes, and a block pasted whole runs `tidemark` on its last line
-4. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed, before the command prints its help, so the package needs no install step of its own
+1. It checks for what a source build of a dev dependency needs and names whatever is missing before it changes anything, meaning the [Xcode Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/) on macOS, which `xcode-select --install` installs, and [`build-essential`](https://packages.ubuntu.com/noble/build-essential), `git`, and `curl` on Linux, which it names in the one `sudo apt install -y` line that installs them
+2. It installs `mise` through the installer for the shell `$SHELL` names where no `mise` is on the path or at `~/.local/bin/mise`, and keeps a `mise` already installed, which then stops at `mise install` below where it is older than the `min_version` `.mise/config.toml` sets, naming both versions and `mise self-update`
+3. It runs the `gh` `.mise/config.toml` pins through `mise x`, before any clone, and logs in through [`gh auth login --git-protocol https --web`](https://cli.github.com/manual/gh_auth_login) where `gh auth status` finds no login, which needs a terminal, so a run with no terminal attached stops and says so
+4. It runs [`gh auth setup-git`](https://cli.github.com/manual/gh_auth_setup-git) wherever git's credential helper for `https://github.com` is not that `gh`, so `git` clones the private repository over HTTPS, and a run after the pinned `gh` moves points git at the new one, since the helper names the path of the `gh` that wrote it
+5. It checks through [`gh repo view`](https://cli.github.com/manual/gh_repo_view) that the account can read the repository, and where it cannot, stops naming the account and the command that logs in to another
+6. It clones the repository to `~/tidemark`, keeps a clone of it already there, and stops where anything else stands at that path, then runs `mise trust` and `mise install` on it as [What the Script Runs](#what-the-script-runs) below sets out
+7. It ends on the commands that run the tests and replay the newest release, as **[The Sandbox](sandbox/index.md)** sets out
+
+A second run changes nothing it finds in place. With `sh -s -- --replay <tag>` after the `sh`, the script goes on to run `mise test` and then `mise replay --no-serve <tag>`, the `site:replay` task stopping once it prints whether every check passed and checks that no other process holds port 4173 or 4174, and ends on a line stating whether the replay passed, exiting 1 where it or the tests failed. Where a process holds either port, the replay prints a line such as `Port 4174 is taken by node (PID 4821), so stop it and run the replay again`, which the script shows beside a FAILED chip in place of the Ready block. `mise replay <tag>` without `--no-serve` then serves the release's site at `http://127.0.0.1:4173/` beside its rebuild at `http://127.0.0.1:4174/`.
+
+On a terminal the script prints a row for each step it finishes above a strip of its steps, which it redraws in place with the command running beneath it, and shows a command's own output only where that command fails, the GitHub login's excepted, since its code and prompt print as it runs. Where the replay fails, its row takes a red FAILED chip, and the strip draws the replay's segment and its label in red. Where its output reaches no terminal, `NO_COLOR` is set, or `TERM` is `dumb`, it prints the same rows as plain text, each command and its output between them, and the strip once at the end.
+
+### What the Script Runs
+
+Once the login can read the repository, the script reaches the clone and its tools through three commands, each printed before it runs with `mise` and `~` written out as full paths:
+
+1. `git clone https://github.com/nucapstone/tidemark.git ~/tidemark` clones the repository over HTTPS through the `gh` login, and runs only where nothing stands at `~/tidemark` yet
+2. `mise trust ~/tidemark` marks the clone's own configuration as one `mise` may read, which mise 2026.10.9's `mise install` also does on its own, as mise's account of [implicit trust](https://mise.jdx.dev/security.html#implicit-trust) sets out
+3. `mise -C ~/tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none, rather than finding the tool some other way
+
+Activation reaches only a shell started after the installer wrote its line, so the clone is used from a new terminal. There, `cd ~/tidemark` enters the clone, so the shell's path gains each tool's folder and `.mise/bin` as the directory changes, and `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed, before the command prints its help, so the package needs no install step of its own.
 
 A bare `tidemark` is found only in a shell running [`mise activate`](https://mise.jdx.dev/cli/activate.html), since activation is what puts `.mise/bin` on the path. A shell relying on mise's shims alone or an editor's terminal that `mise` does not activate runs `mise x -- tidemark` instead, which applies the same configuration to that one command.
 
@@ -52,7 +65,7 @@ A clone's first fetch seeds from the newest release, whose data can span several
 
 1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
 2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
-3. Inside Ubuntu, run the Linux line under [Install the Toolchain](#install-the-toolchain), `curl -fsSL https://mise.run/bash | sh`, which installs `mise` and activates it in bash, then open a new Ubuntu terminal
+3. Inside Ubuntu, run the line under [The Setup Script](#the-setup-script), `curl -fsSL https://tidemark.fyi/start | sh`, which installs `mise`, activates it in bash, and clones the repository, then open a new Ubuntu terminal
 4. Run `sudo apt install -y jq`, which installs the [`jq`](https://jqlang.org/) that the Claude Code hooks read each payload through, since a fresh Ubuntu does not carry it
 
 Every command on this page then runs from Ubuntu, with the clone in the Linux home directory, rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.

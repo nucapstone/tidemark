@@ -166,7 +166,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
-| `🪼 Clone` | | The commands **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** gives install every tool and the environment from the runner's checkout with no cache, and `tidemark` prints its help |
+| `🪼 Clone` | | The setup script **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-setup-script)** gives installs `mise`, every tool, and the environment on the runner's checkout with no cache, and `mise test` passes there |
 | `🪚 Build` | `mise build` | VitePress builds every page under `docs/`, failing on a link between pages that leads nowhere or on a `docs/bundled.json` differing from the packages the bundle's modules and assets name, with their licenses and copyright lines |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript or in the Tailwind classes it sets, and Stylelint reports no problem in the site's stylesheets beyond the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds where the branch leaves `main`, which shrinks as the sheets do and never grows |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |

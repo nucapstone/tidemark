@@ -1,47 +1,40 @@
-import {
-  formatDate,
-  useElementVisibility,
-  useEventListener,
-  usePreferredReducedMotion,
-  useTimeoutFn
-} from '@vueuse/core'
-import { tv }                                                                                    from 'tailwind-variants/lite'
-import { type Ref, type VNode, computed, defineComponent, nextTick, onMounted, ref, watch } from 'vue'
+import { formatDate, useElementVisibility, useEventListener } from '@vueuse/core'
+import { tv }                                                  from 'tailwind-variants/lite'
+import { type DefaultTheme, useData }                          from 'vitepress'
+import { type Ref, type VNode, type WatchSource, defineComponent, nextTick, onMounted, ref, watch } from 'vue'
 
-import * as replay                        from '../../../lib/shared/install/replay.ts'
-import { lights }                         from '../../shared/lights.tsx'
-import { Printed, loginLine, promptLine } from './printed.tsx'
-
-/**
- * What a window draws from, meaning what plays the install again, every line
- * each window holds, the login line each opens on, and each window's screen.
- */
-interface Windowed {
-  again   : () => void
-  lines   : replay.Laid['windows']
-  logins  : readonly string[]
-  screens : readonly [Ref<HTMLElement | undefined>, Ref<HTMLElement | undefined>]
-}
+import { PLAYBACK, usePlayed }   from '../../../lib/shared/reproduce/playback.ts'
+import { Session }               from '../../../lib/shared/reproduce/session.ts'
+import type { Replayable }       from '../../../lib/shared/sandbox/schemas.ts'
+import { lights }                from '../../shared/lights.tsx'
+import { strokes }               from '../../shared/strokes.tsx'
 
 /**
  * The parts of the install's terminal, a Mac's terminal window, its title bar
- * with the three window buttons, its title centered, and the control that
- * plays the install again, over its screen, which scrolls back through
- * everything printed in it. The window a new terminal opens stands over the
- * first, offset as a new window opens, the first then dimmed behind it with
- * its buttons gray. On a page the desk stands about twenty rows tall, and on
- * First Soundings it fills the window it stands in. The control that plays
- * the install again stands quiet at the bar's right end, an arrow turning
- * back on itself, and darkens under a pointer.
+ * with the three window buttons, its title centered, and the control that plays
+ * the install again, over its screen, which scrolls back through everything
+ * printed in it and sideways along a row wider than the window, each row
+ * standing whole so the setup script's strip keeps its shape, and the
+ * terminal's steady block cursor ending the row it stands on. On a page the
+ * screen holds 80 columns and the desk stands about twenty rows tall, and on
+ * First Soundings it holds 64 and fills the window it stands in. In a window
+ * 600 px wide or wider on a page, or 460 px on First Soundings, the type
+ * shrinks with the window from 14 px, to about 11.7 and 11 px at those widths,
+ * so the columns fit beside the widest scrollbar and no row scrolls sideways,
+ * whereas in a narrower window it stands at 14 px and the rows scroll. The
+ * control that plays the install again stands quiet at the bar's right end, an
+ * arrow turning back on itself, and darkens under a pointer.
  */
 const PARTS = tv({
   slots: {
     bar    : 'grid h-30 flex-none grid-cols-bar items-center border-b border-rule bg-raised px-10',
     base   : 'relative',
+    cursor : 'ml-1 inline-block h-em-1.2 w-em-0.6 bg-ink opacity-75',
     light  : 'size-12 rounded-pill',
     lights : 'flex gap-7',
+    row    : 'relative min-h-em-1.5 w-max whitespace-pre',
     title  : 'truncate text-center font-text text-14/1.4 font-500 text-quiet',
-    window : 'absolute flex flex-col overflow-hidden rounded-10 bg-vp-code shadow-pane',
+    window : '@container absolute inset-0 flex flex-col overflow-hidden rounded-10 bg-vp-code shadow-pane',
 
     again: [
       'grid h-22 w-24 cursor-pointer place-items-center justify-self-end rounded-5 text-quiet hover:wash-ink/8 hover:text-ink',
@@ -56,94 +49,53 @@ const PARTS = tv({
   },
 
   variants: {
-    back  : { true: { screen: 'opacity-55' } },
-    place : {
-      ahead  : { window: 'top-30 right-0 bottom-0 left-22 motion-safe:animate-window-opens' },
-      alone  : { window: 'inset-0' },
-      behind : { window: 'top-0 right-22 bottom-30 left-0' }
-    },
-    windowed : { false: { base: 'my-24 h-480' }, true: { base: 'm-12 h-auto flex-1' } }
+    windowed: {
+      false : { base: 'my-24 h-480', screen: '@min-600:text-fit-terminal/1.5' },
+      true  : { base: 'm-12 h-auto flex-1', screen: '@min-460:text-fit-windowed/1.5' }
+    }
   }
 })
 /**
- * A window as a Mac's terminal opens it, on the line naming the last login and
- * the terminal it was made on, `ago` minutes before the replay starts.
+ * The columns the screen holds on a page and on First Soundings.
  */
-const LOGINS = [{ ago: 100, on: 'console' }, { ago: 3, on: 'ttys000' }] as const
+const COLUMNS = { false: 80, true: 64 } as const
 /**
- * The words standing in a terminal for the installer's own output, which
- * writes its activation line to zsh's startup file, the shell a Mac opens.
+ * How long before the session starts the shell last logged in, in minutes,
+ * and the terminal it was made on.
  */
-const NOTE   = 'mise’s installer installs mise and adds its activation line to ~/.zshrc. Activation '
-             + 'reaches only a shell started after that, so a new terminal opens next.'
-
-
+const LOGIN = { ago: 3, on: 'ttys000' } as const
 /**
- * The time a login line names, as a Mac writes it, the weekday, the month,
- * the day padded to two places, and the time of day.
+ * How far the cursor sits below the baseline, as a terminal's block stands
+ * on the line beneath the letters.
  */
-const loginAt = (when: Date): string =>
-  formatDate(when, `ddd MMM [${String(when.getDate()).padStart(2)}] HH:mm:ss`, { locales: 'en-US' })
-
-/**
- * The program a terminal names in its title while `command` runs, which a
- * shell's own `cd` leaves as the shell.
- */
-const programOf = (command: string): string | null =>
-  command.startsWith('cd ') ? null : command.split(' ')[0]!
+const SUNK  = { verticalAlign: 'calc(-1 * var(--tm-em-0\\.22))' }
 
 
 /**
- * Keeps each window's screen at its foot as lines arrive, unless a reader has
- * scrolled back from it.
+ * The line the window opens on, naming when the shell last logged in, as a
+ * Mac writes the time: the weekday, the month, the day padded to two places,
+ * and the time of day.
  */
-function useFollowing(screens: readonly Ref<HTMLElement | undefined>[], arrived: () => unknown): void {
-  const pinned = screens.map(() => true)
-  for (const [index, screen] of screens.entries()) {
-    useEventListener(screen, 'scroll', () => {
-      const one     = screen.value!
-      pinned[index] = one.scrollHeight - one.scrollTop - one.clientHeight < 24
-    }, { passive: true })
-  }
-  watch(arrived, () => {
-    void nextTick(() => {
-      for (const [index, screen] of screens.entries()) {
-        if (pinned[index] && screen.value) screen.value.scrollTop = screen.value.scrollHeight
-      }
-    })
-  })
+function loginOf(now: number): string {
+  const when = new Date(now - LOGIN.ago * 60_000)
+  const at   = formatDate(when, `ddd MMM [${String(when.getDate()).padStart(2)}] HH:mm:ss`, { locales: 'en-US' })
+  return `Last login: ${at} on ${LOGIN.on}`
 }
 
+
 /**
- * Plays the replay `laid` sets out on the browser's clock while `playing`
- * holds, from its first beat to its last, where it rests until `again` plays
- * it from the first beat once more. A reader who prefers reduced motion meets
- * the screen as the replay leaves it at once.
+ * Keeps the screen at its foot as rows arrive and as it comes on the
+ * screen, which `arrived` reads, unless a reader has scrolled back from it.
  */
-function useReplay(laid: replay.Laid, playing: () => boolean) {
-  const { beats } = laid
-  const count     = ref(0)
-  const reduced   = usePreferredReducedMotion()
-  const moment    = computed(() => beats[Math.max(0, count.value - 1)]!.moment)
-  const stepping  = useTimeoutFn(() => {
-    count.value += 1
-    play()
-  }, () => beats[count.value]?.wait ?? 0, { immediate: false })
-  const play = (): void => {
-    if (!playing() || count.value >= beats.length) return
-    if (reduced.value === 'reduce') count.value = beats.length
-    else stepping.start()
-  }
-  watch(playing, now => { if (now) play(); else stepping.stop() })
-  onMounted(play)
-  return {
-    again: (): void => {
-      stepping.stop()
-      count.value = 0
-      play()
-    },
-    moment
-  }
+function useFollowing(screen: Readonly<Ref<HTMLElement | undefined>>, arrived: WatchSource[]): void {
+  let pinned = true
+  useEventListener(screen, 'scroll', () => {
+    const one = screen.value!
+    pinned    = one.scrollHeight - one.scrollTop - one.clientHeight < 24
+  }, { passive: true })
+  watch(arrived, () => {
+    void nextTick(() => { if (pinned && screen.value) screen.value.scrollTop = screen.value.scrollHeight })
+  })
 }
 
 
@@ -166,85 +118,65 @@ const againOf = (again: () => void): VNode => (
 )
 
 /**
- * One window as the replay leaves it at `moment`, its title naming its folder
- * and what runs in it beside the control that plays the install again, in
- * the window in use, over its screen.
- */
-function windowOf(windowed: Windowed, index: 0 | 1, moment: replay.Moment, place: 'ahead' | 'alone' | 'behind'): VNode {
-  const { active, done, running, shown, typing } = moment
-  const on      = active === index
-  const lines   = windowed.lines[index]
-  const dir     = on ? replay.dirAfter(done) : lines.findLast(line => line.kind === 'command')?.dir ?? '~'
-  const program = on && running ? programOf(replay.COMMANDS[typing]!.command) : null
-  return (
-    <div class={PARTS({ place }).window()}>
-      <div class={PARTS().bar()}>
-        <span aria-hidden='true' class={PARTS().lights()}>
-          {lights(PARTS().light(), on)}
-        </span>
-        <span class={PARTS().title()}>{`${dir === '~' ? 'you' : dir} — ${program ?? '-zsh'} — 80×24`}</span>
-        {on ? againOf(windowed.again) : null}
-      </div>
-      <div
-        aria-label='Terminal, showing a fresh install'
-        class={PARTS({ back: !on }).screen()}
-        ref={windowed.screens[index]}
-        tabindex={on ? 0 : -1}
-      >
-        {loginLine(windowed.logins[index]!)}
-        <Printed count={shown[index]} done={done} lines={lines} />
-        {on ? promptLine(moment, dir) : null}
-      </div>
-    </div>
-  )
-}
-
-/**
- * A Mac's terminal playing the fresh install From a Fresh Clone sets out,
- * from the installer, or `from` a later command alone in its window. It plays
- * once, the first time it is on the screen and `shown`, each command typing
- * itself at the prompt and running, and its real output printing after as
- * long as it took, a long wait cut short. Once the installer has run, a new
- * window opens over the first on its own login line, as a new terminal does.
- * It then rests on the settled screen, which scrolls back through everything
- * printed in it, until the control in its title bar plays it again, which
- * says it has been `used`. A command line offers Copy under a pointer or the
- * focus, and a reader who prefers reduced motion meets the settled screen.
+ * A Mac's terminal playing the setup script's session, run with `--replay`
+ * on the newest release a replay rebuilds, in the reader's scheme. It plays
+ * once, the first time it is on the screen and `shown`, each chunk the
+ * script prints landing as long after the command as it did, and holds
+ * where it stands while it is off the screen. It then rests on the settled
+ * screen, which scrolls back through everything printed in it, until the
+ * control in its title bar plays it again, which says it has been `used`.
+ * While the site's drawings hold, it shows the settled screen at once.
  */
 export const InstallTerminal = defineComponent({
   name  : 'InstallTerminal',
   props : {
-    from     : { default: 1, type: Number },
     shown    : { default: true, type: Boolean },
     windowed : Boolean
   },
   emits : { used: () => true },
 
   setup(props, { emit }) {
-    const laid              = replay.laid(props.from, NOTE)
-    const logins            = ref<readonly string[]>(['', ''])
-    const root              = ref<HTMLElement>()
-    const screens           = [ref<HTMLElement>(), ref<HTMLElement>()] as const
-    const visible           = useElementVisibility(root)
-    const { again, moment } = useReplay(laid, () => props.shown && visible.value)
-    const playedAgain       = (): void => {
+    const { isDark, theme }           = useData<DefaultTheme.Config & { replayable: readonly Replayable[] }>()
+    const { tag }                     = theme.value.replayable[0]!
+    const login                       = ref('')
+    const root                        = ref<HTMLElement>()
+    const element                     = ref<HTMLElement>()
+    const visible                     = useElementVisibility(root)
+    const going                       = (): boolean => props.shown && visible.value
+    const cols                        = COLUMNS[`${props.windowed}`]
+    const { again, playing, screen }  = usePlayed(
+      still => new Session(isDark.value ? 'dark' : 'light', tag, cols).tape(still),
+      going,
+      { ...PLAYBACK, cols }
+    )
+    const playedAgain                 = (): void => {
       again()
       emit('used')
     }
-    useFollowing(screens, () => moment.value.shown)
-    onMounted(() => {
-      const now    = Date.now()
-      logins.value = LOGINS.map(({ ago, on }) =>
-        `Last login: ${loginAt(new Date(now - ago * 60_000))} on ${on}`)
-    })
+    useFollowing(element, [screen, going])
+    onMounted(() => { login.value = loginOf(Date.now()) })
 
     return (): VNode => {
-      const windowed = { again: playedAgain, lines: laid.windows, logins: logins.value, screens }
-      const two      = props.from === 0 && moment.value.open
+      const parts = PARTS({ windowed: props.windowed })
+      const shown = screen.value
       return (
-        <div class={PARTS({ windowed: props.windowed }).base()} ref={root}>
-          {props.from === 0 ? windowOf(windowed, 0, moment.value, two ? 'behind' : 'alone') : null}
-          {moment.value.open ? windowOf(windowed, 1, moment.value, two ? 'ahead' : 'alone') : null}
+        <div class={parts.base()} ref={root}>
+          <div class={parts.window()}>
+            <div class={parts.bar()}>
+              <span aria-hidden='true' class={parts.lights()}>{lights(parts.light())}</span>
+              <span class={parts.title()}>{`you — ${playing.value ? 'sh' : '-zsh'} — ${cols}×24`}</span>
+              {againOf(playedAgain)}
+            </div>
+            <div aria-label='Terminal, showing a fresh install' class={parts.screen()} ref={element} tabindex={0}>
+              <div class={parts.row()}>{login.value}</div>
+              {shown.rows.map((cells, at) => (
+                <div class={parts.row()}>
+                  {strokes(cells)}
+                  {shown.cursor && at === shown.row ? <span aria-hidden='true' class={parts.cursor()} style={SUNK} /> : null}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )
     }

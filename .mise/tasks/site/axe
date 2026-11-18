@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "axe"
 #MISE depends     = ["site:build", "site:chromium"]
-#MISE description = "Check every built page in both schemes for accessibility violations through `axe-core`, and at 390 and 768 px for a page wider than the viewport, under Playwright Test"
+#MISE description = "Check every built page in both schemes for accessibility violations through `axe-core`, at 390 and 768 px for a page wider than the viewport, at 390 and 1024 px for install terminal type other than 14 px, and at 1280 px for an install terminal row wider than its screen, under Playwright Test"
 #MISE dir         = "docs"
 
 node_modules/.bin/playwright test --config .vitepress/config/playwright.config.ts "$@"

@@ -299,13 +299,15 @@ def test_a_failed_read_of_the_merged_pull_request_stops_the_task(
 def test_the_build_job_holds_the_reads_the_reuse_task_makes():
     """
     Asserts the `🪸 Build` job holds the read permissions the reuse task
-    reads the merged pull request and its runs through, and that the reuse
-    step alone hands `gh` the job's token, since a read GitHub answers with
+    reads the merged pull request and its runs through, and that only the
+    reuse step and the site build, which lists the releases a replay can
+    rebuild, hand `gh` the job's token, since a read GitHub answers with
     an empty listing rather than a refusal would leave every suite running
     again on every deploy with nothing failing.
     """
     job    = build()
-    reused = next(step for step in job["steps"] if step.get("id") == "reused")
+    steps  = job["steps"]
+    reused = next(step for step in steps if step.get("id") == "reused")
 
     assert job["permissions"] == {
         "actions"       : "read",
@@ -313,9 +315,8 @@ def test_the_build_job_holds_the_reads_the_reuse_task_makes():
         "pull-requests" : "read"
     }
     assert reused["env"] == {"GH_TOKEN": "${{ github.token }}"}
-    assert [step for step in job["steps"] if "GH_TOKEN" in step.get("env", {})] == [
-        reused
-    ]
+    tokened = [step["name"] for step in steps if "GH_TOKEN" in step.get("env", {})]
+    assert tokened == [reused["name"], "Build the site"]
 
 
 def test_the_build_reuses_every_report_a_pull_request_row_attaches(
