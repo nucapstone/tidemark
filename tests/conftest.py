@@ -522,9 +522,10 @@ def released(
 ) -> Iterator[Releasing]:
     """
     Answers the `gh release list`, `gh release view`, and `gh release
-    download` a seed runs through `fp`, letting every other command run,
-    so no case reaches GitHub, and keeps each download under a cache of the
-    case's own inside `tmp_path`.
+    download` a seed runs through `fp`, letting every other command run, so
+    no case reaches GitHub, keeps each download under a cache of the case's
+    own inside `tmp_path`, and reads no `packs.json` at any tag, as for a
+    release published before a release could span another's files.
 
     Yields:
         The stand-in registering the releases a case names, as `Releasing`
@@ -532,6 +533,7 @@ def released(
     """
     fp.allow_unregistered(True)
     monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
+    monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
 
     with ExitStack() as stack:
         yield Releasing(fp=fp, stack=stack)

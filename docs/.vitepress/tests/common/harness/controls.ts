@@ -4,7 +4,7 @@ import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
  * An element a test has found, whether through `find` or through `get`, which
  * leaves out `exists` since it throws where the element is missing.
  */
-type Found = Omit<DOMWrapper<Element>, 'exists'>
+export type Found = Omit<DOMWrapper<Element>, 'exists'>
 
 type Wrapper = DOMWrapper<Element> | VueWrapper
 

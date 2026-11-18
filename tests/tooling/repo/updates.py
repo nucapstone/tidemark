@@ -33,9 +33,13 @@ from tidemark.tooling.repo         import updates
 from tidemark.tooling.repo.updates import Hub, Outcome, Progress, Pull, Report, Shell, Stop, Update
 
 type Updating = Callable[..., tuple[Update, list[tuple[str, bool]]]]
-FETCH         = [command for wave in Pack.fetch_all() for command in wave]
-HEAD          = "4f1c2a9e"
-OPEN          = Pull(
+COAST         = next(
+    command for wave in Pack.fetch_all() for command, packs in wave.items()
+    if Pack.COAST in packs
+)
+FETCH = [command for wave in Pack.fetch_all() for command in wave]
+HEAD  = "4f1c2a9e"
+OPEN  = Pull(
     headRefName = "update/2026-11-01",
     number      = 412,
     url         = "https://github.com/o/r/pull/412"
@@ -589,16 +593,59 @@ def test_a_failed_fetch_keeps_its_tars_pins(
     monkeypatch.setattr(Packs, "at", lambda ref: ref == "0b1d2e3f" and earlier)
     monkeypatch.setattr(Packs, "shipped", lambda: packed)
     monkeypatch.setattr(Packs, "write", lambda self: written.append(self))
-    command = next(
-        command
-        for wave in Pack.fetch_all()
-        for command, packs in wave.items()
-        if Pack.COAST in packs
+    released = Release.model_validate(
+        {
+            "publishedAt" : "2026-10-10T00:00:00Z",
+            "tagName"     : "0.4.0",
+            "assets"      : [
+                {"digest": pin.digest, "name": "coast.tar.zst", "state": "uploaded"}
+            ]
+        }
     )
-    update, _ = updating(failing={command})
+    monkeypatch.setattr(Release, "every", lambda: [released])
+    update, _ = updating(failing={COAST})
     update.report()
 
-    assert written == [packed.keeping(earlier, [Pack.COAST])]
+    assert written == [
+        Packs(
+            assets = frozendict(
+                {
+                    "coast.tar.zst" : pin.model_copy(update={"release": "0.4.0"}),
+                    Release.notice  : packed.assets[Release.notice]
+                }
+            ),
+            parts = "b"
+        )
+    ]
+
+
+def test_a_rerun_after_a_failed_fetch_fetches_again(
+    fp       : FakeProcess,
+    updating : Updating
+):
+    """
+    Asserts that a run in which a fetch failed records no step finished,
+    so a rerun from the same commit, once the first stops at a declined
+    rebuild, runs every fetch again rather than carrying on past them.
+    """
+    first, _ = updating(
+        answers = (False, False),
+        failing = {FETCH[0], Rebuild.COMPARE.check}
+    )
+    second, _ = updating()
+
+    assert (first.report(), second.report(), ran(fp)) == (
+        Report(
+            failures = (Stop(command=FETCH[0], step="fetch"),),
+            stop     = Stop(
+                command = Rebuild.COMPARE.rebuild,
+                problem = "differs from the store and was left as it is",
+                step    = "compare"
+            )
+        ),
+        Report(),
+        [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
+    )
 
 
 @mark.parametrize(
@@ -668,32 +715,41 @@ def test_progress_reads_only_what_a_run_from_the_same_commit_wrote(
     assert Progress.read(commit, path) == read
 
 
-def test_a_rerun_after_a_failed_fetch_fetches_again(
-    fp       : FakeProcess,
-    updating : Updating
+def test_an_unlisted_release_stops_the_update_at_the_pack(
+    monkeypatch : MonkeyPatch,
+    updating    : Updating
 ):
     """
-    Asserts that a run in which a fetch failed records no step finished,
-    so a rerun from the same commit, once the first stops at a declined
-    rebuild, runs every fetch again rather than carrying on past them.
+    Asserts that once a fetch fails and `gh` cannot list the published
+    releases, the update stops at the pack, naming the refusal, and writes
+    no pins.
     """
-    first, _ = updating(
-        answers = (False, False),
-        failing = {FETCH[0], Rebuild.COMPARE.check}
-    )
-    second, _ = updating()
+    pin     = Pin(digest="sha256:0a", size=1)
+    earlier = Packs(assets=frozendict({"coast.tar.zst": pin}), parts="a")
+    written = []
 
-    assert (first.report(), second.report(), ran(fp)) == (
-        Report(
-            failures = (Stop(command=FETCH[0], step="fetch"),),
-            stop     = Stop(
-                command = Rebuild.COMPARE.rebuild,
-                problem = "differs from the store and was left as it is",
-                step    = "compare"
-            )
+    def unlisted() -> list[Release]:
+        """
+        Raises the refusal `gh` meets.
+
+        Raises:
+            Unseeded: Always.
+        """
+        raise Unseeded("gh could not reach api.github.com")
+
+    monkeypatch.setattr(Packs, "at", lambda ref: earlier)
+    monkeypatch.setattr(Packs, "shipped", lambda: earlier)
+    monkeypatch.setattr(Packs, "write", lambda self: written.append(self))
+    monkeypatch.setattr(Release, "every", unlisted)
+    update, _ = updating(failing={COAST})
+
+    assert (update.report().stop, written) == (
+        Stop(
+            command = "tidemark update",
+            problem = "gh could not reach api.github.com",
+            step    = "pack"
         ),
-        Report(),
-        [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
+        []
     )
 
 

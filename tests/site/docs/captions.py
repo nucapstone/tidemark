@@ -31,6 +31,62 @@ def test_a_caption_lists_each_product_by_its_marker_ahead_of_its_short_name(
 
 
 @mark.parametrize(
+    ("sealed", "closing"),
+    [
+        param(
+            ("ryan2009", "statcan2021"),
+            "\n\n[Credits ↓](/data/index.md#statcan2021)",
+            id = "first-sealed"
+        ),
+        param((), "", id="none-sealed")
+    ]
+)
+def test_a_caption_ends_on_a_link_to_the_first_seal_it_cites(
+    closing    : str,
+    references : Bibliography,
+    sealed     : tuple[str, ...]
+):
+    """
+    Asserts that a caption citing a sealed product ends on a link to the
+    seal of the first such product in the caption's own order, and that one
+    citing none ends on its list.
+    """
+    caption = Caption(
+        cited   = ("census2024", "statcan2021", "ryan2009"),
+        drawing = "network_cycle"
+    )
+
+    assert caption.written(references, sealed) == (
+        "Data from\n\n"
+        "- [^census2024] U.S. Census Bureau\n"
+        "- [^statcan2021] Statistics Canada\n"
+        f"- [^ryan2009] GMRT{closing}"
+    )
+
+
+@mark.parametrize(
+    ("drawing", "linked"),
+    [
+        param("network_map", [False, True], id="map"),
+        param("network_cycle", [True], id="cycle")
+    ]
+)
+def test_a_caption_links_to_a_seal_only_on_a_page_the_site_sets(
+    drawing    : str,
+    linked     : list[bool],
+    references : Bibliography
+):
+    """
+    Asserts that a caption ends on its link to a seal on each page the site
+    sets and on no other tracked page embedding its drawing.
+    """
+    caption = Caption(cited=("statcan2021",), drawing=drawing)
+    regions = caption.regions(references, ["statcan2021"])
+
+    assert ["Credits" in region.rendered() for region in regions] == linked
+
+
+@mark.parametrize(
     ("drawing", "pages"),
     [
         param(

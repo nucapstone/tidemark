@@ -2,7 +2,7 @@
 import { PAUSES }                                  from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
-import { type VNode, h }                           from 'vue'
+import { type VNode, h, nextTick }                 from 'vue'
 
 import { CODES }       from '../../../../lib/shared/data/holdings.ts'
 import { FlagScale }   from '../../../../theme/components/tables/flags.tsx'
@@ -68,8 +68,9 @@ describe('the scale of the codes a QARTOD column holds', () => {
 })
 
 describe('the card beneath the scale', () => {
-  test('opens on the first code, sets every code in its stack, and leaves every other one inert', () => {
+  test('opens on the first code, sets every code in its stack, and leaves the rest inert', async () => {
     const scale = placed()
+    await nextTick()
     expect(scale.findAll('[aria-live] .tm-stack-layer').map(layer => [
       layer.get('p').text(),
       layer.attributes('inert')

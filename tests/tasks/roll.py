@@ -88,7 +88,7 @@ REDEPLOY = [
 ]
 READY = [
     f"ready: {len(PINNED)} of the {len(PINNED)} files packs.json on {HEAD} pins "
-    "differ on the draft, each kept in .cache/releases/",
+    "to the draft differ there, each kept in .cache/releases/",
     f"ready: the runs on {HEAD}: 🌊 CI passed, 🌊 Draft passed, 🌊 Pages passed"
 ]
 TIDINGS = f"{'#' * 3} 🌊 Tidings"
@@ -1026,6 +1026,29 @@ def test_the_shipment_names_each_file_its_draft_and_the_record_hold_otherwise(
     assert shipment.differing(pinning(*pinned)) == differing
 
 
+def test_a_refused_run_names_the_descriptions_it_drafted(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a run a condition refuses still names each description it
+    drafted, so the run it points at never sends them unread.
+    """
+    answered(pinned_at=())
+    for path in descriptions.values():
+        path.unlink()
+
+    with raises(SystemExit) as refusal:
+        rolled()
+
+    assert (
+        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
+            "above, to review before running again."
+        in str(refusal.value)
+    )
+
+
 @mark.parametrize(
     "later, released, version",
     [
@@ -1304,29 +1327,6 @@ def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_fil
     assert not writes(fp.calls)
 
 
-def test_a_refused_run_names_the_descriptions_it_drafted(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    rolled       : Roller
-):
-    """
-    Asserts that a run a condition refuses still names each description it
-    drafted, so the run it points at never sends them unread.
-    """
-    answered(pinned_at=())
-    for path in descriptions.values():
-        path.unlink()
-
-    with raises(SystemExit) as refusal:
-        rolled()
-
-    assert (
-        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
-            "above, to review before running again."
-        in str(refusal.value)
-    )
-
-
 def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
     data : Store,
     roll : ModuleType,
@@ -1347,6 +1347,32 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
     assert [
         loads(body)["description"] for body in sent if "description" in loads(body)
     ] == [DRAFTED["opening"], DRAFTED["closing"]]
+
+
+def test_the_files_kept_for_the_draft_leave_out_those_an_earlier_release_carries(
+    pinning : Pinner,
+    roll    : ModuleType
+):
+    """
+    Asserts that the count of files `packs.json` pins to the draft leaves
+    out each file it pins to an earlier release.
+    """
+    pinning(*PINNED, earlier={PINNED[0]: "0.3.0"})
+    shipment = roll.Shipment(
+        draft = ListedRelease(
+            assets   = [],
+            draft    = True,
+            html_url = "u",
+            tag_name = "0.4.0"
+        ),
+        milestones = [],
+        released   = roll.Milestone.model_validate(RELEASED)
+    )
+
+    assert roll.Preflight.kept(HEAD, shipment).found == (
+        f"{len(PINNED) - 1} of the {len(PINNED) - 1} files packs.json on {HEAD} "
+        "pins to the draft differ there, each kept in .cache/releases/"
+    )
 
 
 def test_the_rollover_publishes_nothing_once_its_patience_runs_out(
