@@ -81,8 +81,8 @@ def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
     would otherwise cut it at.
 
     Args:
-        docstring : The docstring Hamilton holds for the step.
-        expected  : The line the drawing shows for it.
+        docstring: The docstring Hamilton holds for the step.
+        expected: The line the drawing shows for it.
     """
     assert DeclaredStep.summarized(docstring) == expected
 

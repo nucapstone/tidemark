@@ -330,10 +330,10 @@ class Region(Output):
         one place a marker's shape is written.
 
         Args:
-            name    : The region the marker brackets.
-            closing : Whether to write the marker that ends the region,
-                      which carries a leading slash the way a closing HTML
-                      tag does.
+            name: The region the marker brackets.
+            closing: Whether to write the marker that ends the region,
+                     which carries a leading slash the way a closing HTML
+                     tag does.
         """
         return f"<!-- {'/' if closing else ''}tidemark-{name} -->"
 
@@ -344,8 +344,8 @@ class Region(Output):
         whose name opens with `prefix`.
 
         Args:
-            page   : The page whose markers are read.
-            prefix : What each region's name opens with.
+            page: The page whose markers are read.
+            prefix: What each region's name opens with.
 
         Returns:
             What follows `prefix` in each of those names, in alphabetical

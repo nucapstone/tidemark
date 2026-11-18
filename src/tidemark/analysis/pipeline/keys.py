@@ -46,10 +46,10 @@ class StepCache(HamiltonCacheAdapter):
         Builds the adapter for the steps `modules` define.
 
         Args:
-            modules  : The dotted name of each module whose functions define
-                       the steps.
-            settings : The keyword arguments Hamilton's adapter takes, such
-                       as the cache's `path` and each behavior.
+            modules: The dotted name of each module whose functions define
+                     the steps.
+            settings: The keyword arguments Hamilton's adapter takes, such
+                      as the cache's `path` and each behavior.
         """
         super().__init__(**settings)
         self.modules = tuple(modules)

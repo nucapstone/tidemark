@@ -18,16 +18,17 @@ Mechanical Python style in *Tidemark* is whatever `prose format` produces, so li
 | `0` | Clean |
 | `1` | Formatting would change something |
 | `2` | A lint rule fired |
+| `3` | A file failed to parse, including one holding syntax its `target-version` does not read |
 
-The `🪻 Prose` row fails on either nonzero code, so a lint finding is cleared on the branch rather than deferred. The formatter reads its config from the nearest `pyproject.toml` carrying a `[tool.prose]` table, so the repository's manifest is the one table every file formats against.
+The `🪻 Prose` row fails on any nonzero code, so a lint finding is cleared on the branch rather than deferred. The formatter reads its config from the nearest `pyproject.toml` carrying a `[tool.prose]` table, so the repository's manifest is the one table every file formats against.
 
 ### Clearing a Finding
 
-Nothing in the source suppresses a rule inline, so a change carries no `# prose: ignore` and no `# prose: skip`. Every rewrite the formatter makes stands, and every lint finding is cleared by restructuring the code into its idiomatic shape. A change of syntax made only to get past a rule is a suppression by another route, meaning a `/` added to a signature, a lambda wrapped around a callback, an `*args` the body unpacks back into names, or a rename chosen because it sorts, so each finding takes the shape the table below names instead.
+Every rewrite the formatter makes stands, and every lint finding is cleared by giving the code a shape that needs no `# prose:` directive. Where no shape clears a finding, a spec filed on `prose` covers the case, and the narrowest directive the [suppression guide](https://prose.fyi/guide/suppression) names stands with that issue's URL beside it until the fix ships. An escape the formatter documents outside a comment is no suppression, meaning a positional-only `/` ending a run of parameters a caller orders, which [`unsorted-positionals`](https://prose.fyi/rules/lint/unsorted-positionals) drops from the run, a rule facet, and a `[[tool.prose.overrides]]` entry. A change of syntax made only to get past a rule is a suppression by another route, meaning a lambda wrapped around a callback, an `*args` the body unpacks back into names, or a rename chosen because it sorts, so each finding takes the shape the table below names instead.
 
 | **Finding** | **Idiomatic Shape** |
 |---|---|
-| `unsorted-positionals` on a callback an outside API calls with arguments the body never reads | *The unread parameters folded into `*_`, as the filter passed to `sys.set_lazy_imports_filter` names the importing module, the one argument it reads, and takes the rest as `*_`* |
+| `unsorted-positionals` on a callback an outside API calls with arguments the body never reads | *The unread parameters folded into `*_`, as the filter passed to `sys.set_lazy_imports_filter` names the importing module, the one argument it reads, and takes the rest as `*_`, or the run ended with a positional-only `/`* |
 | `unsorted-positionals` on a parameter holding what another argument already carries | *The value read from the object that carries it, as a warning's category is read as `type(message)`* |
 | `unsorted-positionals` on a hand-written hook around work the standard library already wraps | *The library's higher-level tool, as `cProfile.Profile` takes the place of a raw `sys.setprofile` callback* |
 | `inlinable-bindings` on a stand-in bound only to read what it recorded | *What the stand-in recorded, read off the fixture that registered it, so the test binds nothing to read once* |
@@ -43,16 +44,15 @@ Nothing in the source suppresses a rule inline, so a change carries no `# prose:
 | Format | Alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, alphabetization | *`prose format` rewrites the code, and the result is the house style by definition, with nothing exempt* |
 | Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is cleared in the source, per Clearing a Finding above* |
 
-The most common lint finding is `inlinable-bindings`, and a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
+The most common lint finding is `inlinable-bindings`, which [its page](https://prose.fyi/rules/lint/inlinable-bindings) leaves to the reader, since a binding written once and read once is no defect on its own. A scratch binding is inlined, whereas a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) stays, and where the rule reports it, the finding is cleared as Clearing a Finding above sets out.
 
 ### Code the Formatter Moves
 
 The formatter moves code as well as reshaping it, and a move produces a diff that reads as a deliberate restructuring when none was intended.
 
-- A module-level function moves to the end of the file once one of its parameters is annotated with a class that same module declares, so changing a signature to take a local record moves the function out of the alphabetical position its neighbors hold. The same function without that annotation stays where it sat
-- A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. A record written as `zebra`, `beta = "x"`, `mid`, and `alpha = 1` comes back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left where they sat. A constraint inlined onto a field sorts with the assigned group because of the `=` alone, even where the field stays required
+- A record's fields are reordered, the ones whose line carries no assignment first and each group alphabetically, while their attribute docstrings stay where they sat, so each field ends up carrying the sentence written for whichever field moved into its place. A record written as `zebra`, `beta = "x"`, `mid`, and `alpha = 1` comes back as `mid`, `zebra`, `alpha`, `beta` with all four docstrings left where they sat (*measured at Prose 0.11.0*). A constraint inlined onto a field sorts with the assigned group because of the `=` alone, even where the field stays required
 
-So a definition in a new position is checked against an annotation change before any intent is read into it. What the field reorder does to a record's published descriptions, and what to do about it, sits under Descriptions Are Written Once below.
+What the field reorder does to a record's published descriptions, and what to do about it, sits under Descriptions Are Written Once below.
 
 ## Configured Divergences
 
@@ -60,8 +60,10 @@ So a definition in a new position is checked against an annotation change before
 |---|---|---|
 | `[tool.prose].target-version` | `"3.15"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
 | `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
+| `[tool.prose.rules.align-colons].align-docstring-entries` | `false` | An `Args` entry keeps its `:` flush against the parameter's name, since `docstring_parser`, which cyclopts reads a command's help from, takes everything before the `:` as the name, padding included, per [`align-colons`](https://prose.fyi/rules/alignment/align-colons) |
+| `[[tool.prose.overrides]]` on `cut.py`, `prune.py`, and `task_io.py` under `.mise/tasks/gha/` | `target-version = "3.14"` | Those scripts run on the `python3` `ubuntu-26.04` carries, which is 3.14, per `ci.md`, so a form of syntax 3.14 does not read fails `mise lint` at exit code `3`, whereas a name the standard library adds in 3.15 (*`frozendict`, `TypeForm`*) passes the check and fails only on the runner |
 
-Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Before adding an entry, measure what the default does to the file with a diff, since most of what looks like it needs an override turns out to be harmless or advisory-only.
+Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Every key the [configuration reference](https://prose.fyi/reference/configuration) documents is ordinary surface.
 
 ---
 
@@ -109,7 +111,6 @@ src/tidemark/
 - A subpackage per subject holds the steps for that subject, where a function two subjects use lives in the one that owns the data it reads and a function used by exactly one stays private to it
 - **A fetch is a task rather than a function's side effect.** The first fetch lands a task under `.mise/tasks/data/` that downloads a granule or a gauge series into `data/`, and a function reads a file that task already produced
 - **Imports go at the top.** The formatter groups and aligns them, with the package's own modules in their own group beneath the external ones, and a module imports a sibling by its package path (*`from tidemark.analysis.geodesy import to_navd88`*)
-- **The runner's scripts keep to 3.14.** `cut.py` and `prune.py` under `.mise/tasks/gha/`, and the `task_io.py` they import, run on the `python3` that `ubuntu-26.04` carries, which is 3.14, so they take none of the 3.15 forms this guide sets, meaning a `frozendict`, unpacking in a comprehension, and `TypeForm`, per `ci.md`
 - **An import loads where a line first reads it.** `start` in `tidemark.tooling.startup.imports`, the entry point the wheel installs as `tidemark.start`, sets Python's global mode `all` beside the filter `lazily`, so every import at the top of a module binds its name at once and loads the module once a line reads that name. The one exception is an import that a module of a package `EAGER` names makes, which loads as it runs, since each of those packages raises once its own imports load lazily, per `ci.md` → Lifting the Pins. A module therefore marks no import `lazy` and keeps no `if TYPE_CHECKING:` block, a command imports only the modules it runs, and `tidemark --help` imports none of the analysis stack. An import made for what it does as it runs is an explicit call where that effect is needed, since a lazy import whose name no line reads never loads, so `tidemark.sources.gauges.frames` calls `import_module("pandera.backends.base.builtin_checks")`, the import that registers pandera's built-in checks, and a fetch writing AVISO parts calls `import_module("netCDF4")` on the thread writing them, the one thread netCDF-C turns HDF5's error report off on
 - **An import keeps its own name.** An `as` alias earns its place only where the bare name would collide with another import, with a name the module defines, or with a builtin it would shadow (*`from polars import DataFrame as Frame` beside pandera's `DataFrame`, `from tomllib import loads as from_toml` beside `json`'s `loads`*), and a builtin the library would shadow is better left unimported in favor of the library's own method (*`col("seen").len()` rather than polars' `len`*)
 - **Tests live under `tests/`.** Their folders mirror the groups and the subpackages, one module landing per subpackage as it gains functions, per `testing.md`
@@ -173,7 +174,7 @@ The judgment calls beyond the casing:
 - A quantity carries its unit in its name where the unit is not the obvious one (*`radius_m`, `window_minutes`*), and a height carries its reference where two are in play (*`height_ellipsoid`, `height_navd88`*), because a bare `height` is the mistake this project exists to catch
 - One-letter names stay in clear math contexts only, where `x` and `y` for axes, `i` for a tight loop index, and `n` for a count are fine
 - **Avoid constants as much as possible.** Most numeric thresholds sit inline at the point of use (*`radius_m=500`*) and most run settings are fields of `PipelineConfig`, read as `config.field`, the surviving case being a cross-module single source whose keys carry meaning a literal would lose (*`PALETTE["toronto"]`, `STATIONS["portland"]`*), where a constant earns its place only once two or more modules read it
-- **A block of constants carries one comment above it,** naming each constant it explains in backticks (*`` `LATITUDE` and `LONGITUDE` hold Maine's extent ``*), because the formatter sorts the block and aligns it on `=`, so a comment written above one line stays behind when that line moves and splits the alignment besides
+- **A comment above a constant travels with it,** since [`band-constants`](https://prose.fyi/rules/ordering/band-constants) carries an own-line comment wherever it places the member below it, whereas a comment line ends a run for [`align-equals`](https://prose.fyi/rules/alignment/align-equals), so the constants above it and below it align as two runs
 - **A name is distinct across the repository.** A class, a function, and a module-level name each read as one clear word where one reads clearly and as a compound otherwise, and no two modules define the same top-level name, so the drafts lint names its record `Body` because `gha/cut.py` already defines `Draft`, and each audit check takes a `Check` suffix because `tidemark.site.docs` already defines `Labels` and `Tasks`. A name that a contract outside the module fixes stays as that contract spells it:
 
    - A CLI subcommand, which cyclopts names from its function

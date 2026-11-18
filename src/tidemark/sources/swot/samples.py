@@ -443,9 +443,9 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         measured only for the few samples beside each gauge.
 
         Args:
-            meters   : The distance from a gauge a sample is read within.
-            stations : The gauges.
-            tables   : The samples files to read.
+            meters: The distance from a gauge a sample is read within.
+            stations: The gauges.
+            tables: The samples files to read.
 
         Returns:
             The samples as a lazy frame, read from the files only once a
@@ -510,12 +510,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         reads them, ahead of the join and the distance.
 
         Args:
-            config   : The settings naming the radius and every condition.
-            stations : Every gauge the catalog holds.
-            tables   : The samples files to read, such as the ones a
-                       `Snapshot` of the samples table lists.
-            usable   : Whether to read only the samples those conditions
-                       keep.
+            config: The settings naming the radius and every condition.
+            stations: Every gauge the catalog holds.
+            tables: The samples files to read, such as the ones a `Snapshot`
+                    of the samples table lists.
+            usable: Whether to read only the samples those conditions keep.
         """
         rows = {Level.L2: self.unsmoothed.rows, Level.L3: self.level3.rows}
 

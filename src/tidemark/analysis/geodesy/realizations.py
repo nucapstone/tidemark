@@ -72,8 +72,8 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         for each of its parameters.
 
         Args:
-            latitude  : Degrees north of each position.
-            longitude : Degrees east of each position.
+            latitude: Degrees north of each position.
+            longitude: Degrees east of each position.
 
         Returns:
             The vertical rate in meters a year, which a rate measured in the
@@ -105,10 +105,10 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         instant it was measured.
 
         Args:
-            epoch     : The decimal year each height was measured in.
-            height    : Meters above the source frame's ellipsoid.
-            latitude  : Degrees north of each position.
-            longitude : Degrees east of each position.
+            epoch: The decimal year each height was measured in.
+            height: Meters above the source frame's ellipsoid.
+            latitude: Degrees north of each position.
+            longitude: Degrees east of each position.
 
         Returns:
             Meters above the target frame's ellipsoid at the same instant.

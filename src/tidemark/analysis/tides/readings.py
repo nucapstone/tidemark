@@ -146,10 +146,10 @@ class TidePair(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         and along the straight line between the two.
 
         Args:
-            count : The stretches of each length to hide.
-            gaps  : The length of each stretch in hours.
-            rng   : The generator the instants and the hidden readings are
-                    drawn from.
+            count: The stretches of each length to hide.
+            gaps: The length of each stretch in hours.
+            rng: The generator the instants and the hidden readings are
+                 drawn from.
 
         Returns:
             One row per stretch holding a hidden reading, the stretch's

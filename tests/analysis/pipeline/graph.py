@@ -599,8 +599,8 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     pass of the render task promises to write nothing.
 
     Args:
-        monkeypatch : Points the cache at a directory of this test's own.
-        tmp_path    : The directory the cache would land in.
+        monkeypatch: Points the cache at a directory of this test's own.
+        tmp_path: The directory the cache would land in.
     """
     monkeypatch.setattr(
         Graph,

@@ -150,10 +150,10 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
             What `recalled` read back out of the entry.
 
         Raises:
-            Refused : When the service rejects the credential, before
-                      anything is written.
-            Unsaved : When the entry just written does not read back, which
-                      puts the file back as it was before the write.
+            Refused: When the service rejects the credential, before
+                     anything is written.
+            Unsaved: When the entry just written does not read back, which
+                     puts the file back as it was before the write.
         """
         try:
             self.check(credential)
@@ -459,10 +459,10 @@ class AvisoLogin(Login):
         Asks the THREDDS server for the head of `probe` with `credential`.
 
         Raises:
-            HTTPError : When the server answers with a server error.
-            Refused   : When the server answers with a client error other
-                        than 401.
-            Rejected  : When the server rejects the credential.
+            HTTPError: When the server answers with a server error.
+            Refused: When the server answers with a client error other
+                     than 401.
+            Rejected: When the server rejects the credential.
         """
         self.opens(credential.pair)
 
@@ -514,10 +514,10 @@ class AvisoLogin(Login):
         answers with.
 
         Raises:
-            HTTPError : When the server answers with a server error.
-            Refused   : When the server answers with a client error other
-                        than 401.
-            Rejected  : When the server rejects `login`, answering 401.
+            HTTPError: When the server answers with a server error.
+            Refused: When the server answers with a client error other
+                     than 401.
+            Rejected: When the server rejects `login`, answering 401.
         """
         try:
             head(
@@ -584,10 +584,10 @@ class AvisoLogin(Login):
             none is saved.
 
         Raises:
-            HTTPError : When the server answers with a server error.
-            Refused   : When the server answers with a client error other
-                        than 401.
-            Rejected  : When the server rejects the entry.
+            HTTPError: When the server answers with a server error.
+            Refused: When the server answers with a client error other
+                     than 401.
+            Rejected: When the server rejects the entry.
         """
         if (saved := self.saved()) is not None:
             self.opens(saved)
@@ -849,9 +849,9 @@ class UsgsLogin(Login):
         holds as its password.
 
         Raises:
-            HTTPError : When the API answers with an error other than 403
-                        and 429.
-            Rejected  : When the API rejects the key.
+            HTTPError: When the API answers with an error other than 403
+                       and 429.
+            Rejected: When the API rejects the key.
         """
         self.opens(credential.password)
 
@@ -929,9 +929,9 @@ class UsgsLogin(Login):
         Asks the API for one monitoring location with `key`.
 
         Raises:
-            HTTPError : When the API answers with an error other than 403
-                        and 429.
-            Rejected  : When the API rejects `key`, answering 403.
+            HTTPError: When the API answers with an error other than 403
+                       and 429.
+            Rejected: When the API rejects `key`, answering 403.
         """
         with self.mounted(key, Session()) as session:
             answer = session.get(
@@ -973,9 +973,9 @@ class UsgsLogin(Login):
             That key, or `None` where `source` holds none.
 
         Raises:
-            HTTPError : When the API answers with an error other than 403
-                        and 429.
-            Rejected  : When the API rejects the key.
+            HTTPError: When the API answers with an error other than 403
+                       and 429.
+            Rejected: When the API rejects the key.
         """
         if key := self.held(source):
             self.opens(key)

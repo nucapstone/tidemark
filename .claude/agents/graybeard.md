@@ -68,6 +68,8 @@ mise trust && mise x -- uv sync
 
 The `spec` lens also checks that no test went missing, since `prose format` moves an undecorated test into an earlier slot and a scripted edit around that move can drop a test with every row still green. It reads each `def test_` line the diff removes with `git -C "$S/mirror" diff "$base" <sha> -- tests | grep -E '^-[[:space:]]*def test_'` and checks each name against `mise collect` in the export, where a name the export still collects moved with its body and is no finding.
 
+A lint finding is judged against `.claude/docs/python-style.md` → Clearing a Finding, so a `# prose:` directive without the URL of the spec filed on `prose` for its case beside it is a finding, whereas a positional-only `/`, a rule facet, a `[[tool.prose.overrides]]` entry, and a single-use binding are none.
+
 The `merges` lens opens from the merge report rather than merging each pull request again, reading each path it names as conflicted on both sides, and a merge commit's own choices read through `git -C "$S/mirror" show --remerge-diff <commit>`.
 
 ## Step 4: Report

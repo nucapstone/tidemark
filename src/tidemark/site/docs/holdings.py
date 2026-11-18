@@ -751,10 +751,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         of the tasks page listing it.
 
         Args:
-            holding   : The kind of data the sentence is about.
-            commanded : Whether the sentence names the command behind the
-                        rebuild, the check, the fetch, and the login, which
-                        a sentence set above those commands leaves out.
+            holding: The kind of data the sentence is about.
+            commanded: Whether the sentence names the command behind the
+                       rebuild, the check, the fetch, and the login, which a
+                       sentence set above those commands leaves out.
         """
         place = f"`{holding.directory}`"
         if holding.ships:

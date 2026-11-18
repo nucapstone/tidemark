@@ -181,8 +181,8 @@ class EarthdataExpiry(
         it alone.
 
         Args:
-            auth : The login `earthaccess` returned.
-            page : Where Earthdata issues a new token.
+            auth: The login `earthaccess` returned.
+            page: Where Earthdata issues a new token.
 
         Raises:
             InvalidTokenError: When a token from `EARTHDATA_TOKEN` has

@@ -83,8 +83,8 @@ class DeclaredStep(BaseModel, extra="forbid", frozen=True):
         it reads.
 
         Args:
-            reads    : The steps it reads, in any order and with repeats.
-            variable : The node Hamilton holds for the step.
+            reads: The steps it reads, in any order and with repeats.
+            variable: The node Hamilton holds for the step.
         """
         return cls(
             kind     = cls.returned(variable),

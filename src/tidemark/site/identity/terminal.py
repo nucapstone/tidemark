@@ -936,10 +936,10 @@ class Screen:
         no bar for a step with nothing to count, whose `total` is 0.
 
         Args:
-            items : What the step works through.
-            unit  : What each item is.
-            word  : What the step is doing, such as `Fetching`.
-            total : How many items there are, where `items` cannot say.
+            items: What the step works through.
+            unit: What each item is.
+            word: What the step is doing, such as `Fetching`.
+            total: How many items there are, where `items` cannot say.
         """
         if total == 0:
             yield from items

@@ -113,15 +113,15 @@ class Fetched(Retrieved):
             which is the response itself unless a caller names a `read`.
 
         Raises:
-            Exception  : Whatever `read` raises, at once where `refused`
-                         reads it as no refusal, or once `patience` stops.
-            HTTPError  : When the service answers with an error status
-                         `refused` does not read as a refusal to retry, or
-                         still refuses once `patience` stops, so a refused
-                         request names the address and the status rather
-                         than failing later on an unreadable body.
-            Unrecorded : When a replaying tape holds no answer for the
-                         request.
+            Exception: Whatever `read` raises, at once where `refused` reads
+                       it as no refusal, or once `patience` stops.
+            HTTPError: When the service answers with an error status
+                       `refused` does not read as a refusal to retry, or
+                       still refuses once `patience` stops, so a refused
+                       request names the address and the status rather than
+                       failing later on an unreadable body.
+            Unrecorded: When a replaying tape holds no answer for the
+                        request.
         """
         tape = Fetched.tape
 

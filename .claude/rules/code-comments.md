@@ -34,13 +34,13 @@ The repository is graded on whether a peer can reproduce its results six months 
 
 ## Docstrings
 
-Every module, function, and class gets a multi-line docstring, even a trivial helper. The frame (*the quote placement, the wrapping, the alignment inside `Args`*) comes out of `mise format`, so the substance is what is written carefully.
+Every module, function, and class gets a multi-line docstring, even a trivial helper. The frame (*the quote placement, the wrapping, the spacing inside `Args`*) comes out of `mise format`, so the substance is what is written carefully.
 
 1. A one-sentence summary opening on the verb of the operation in the third person (*"Interpolates the gauge `readings` to the pass `instant`"*) rather than on a noun phrase, and never on *"Returns"*, since the value a function returns belongs in the `Returns` section where a reader looks for it
 2. A blank line, then any extended description
 3. Google-style sections (*`Args`, `Returns`, `Raises`*) when the parameters or the value are worth naming, skipped when the function takes none, when the type hints carry the whole story, or when the section on a one-line helper would only say the summary again, and never restating a type the signature already has
 4. For a module, a statement of what it produces and, where a task or a `tidemark` subcommand runs it, which one, in one to four sentences, because a reader opens the module before the site's methods page. The statement names the records the module holds rather than restating what each record's own docstring says, and it never lists the subcommands a cyclopts `App` registers, since such a list drifts with every addition
-5. For a function registered through `app.command`, a summary and the help for each parameter, since cyclopts reads the docstring as the help text. A command taking one parameter describes it in an `Args` block, whereas a command taking two or more writes each description inline as `Annotated[..., Parameter(help=...)]`, as `tidemark run` and `tidemark fetch gauges` do, because `mise format` pads the names in an `Args` block to align their colons and docstring_parser keeps that padding in each name, so cyclopts matches no parameter to its entry and renders no help for any of them. Everything a reader of `--help` needs stays in the summary and the extended description, covering each condition that exits 1 and what the command prints, because cyclopts renders no `Returns` section at all and the pages under `docs/` carry what it renders. That section then holds only what a caller reading the function in Python takes from it. The docstring closes on an `Examples` section, which cyclopts leaves out of the help and the command page sets beneath the subcommand's options, each example a sentence ending on a colon above a fenced `bash` block
+5. For a function registered through `app.command`, a summary and the help for each parameter, since cyclopts reads the docstring as the help text. A parameter's help sits in the `Args` block, or inline as `Annotated[..., Parameter(help=...)]` the way `tidemark run` and `tidemark fetch gauges` write theirs, and `align-docstring-entries = false` keeps each `Args` name unpadded, since docstring_parser takes everything before the `:` as the name and cyclopts would otherwise match no parameter to its entry. Everything a reader of `--help` needs stays in the summary and the extended description, covering each condition that exits 1 and what the command prints, because cyclopts renders no `Returns` section at all and the pages under `docs/` carry what it renders. That section then holds only what a caller reading the function in Python takes from it. The docstring closes on an `Examples` section, which cyclopts leaves out of the help and the command page sets beneath the subcommand's options, each example a sentence ending on a colon above a fenced `bash` block
 
 ```python
 def interpolate_at(readings: pl.DataFrame, instant: datetime, window: timedelta) -> float | None:
@@ -49,9 +49,9 @@ def interpolate_at(readings: pl.DataFrame, instant: datetime, window: timedelta)
     `window` on either side of it.
 
     Args:
-        readings : Water levels beside the UTC instant each was taken at.
-        instant  : The time of the satellite pass.
-        window   : Half-width of the span the interpolation reads from.
+        readings: Water levels beside the UTC instant each was taken at.
+        instant: The time of the satellite pass.
+        window: Half-width of the span the interpolation reads from.
 
     Returns:
         The interpolated water level in meters, or `None` where fewer than
