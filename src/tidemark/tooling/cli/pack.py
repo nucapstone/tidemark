@@ -222,10 +222,11 @@ def pack(
     beside the SHA-256 of the package's `parts.json`, and links each into
     `.cache/releases/` under its SHA-256, where `gha:attach` uploads it
     from and a seed finds it, so committing `packs.json` beside `parts.json`
-    names what the next release spans. Each file a published release already
-    carries under the same name and digest, as `gh` lists every release,
-    is pinned to the first release published carrying it, which a seed
-    downloads it from, and `gha:attach` uploads only the rest.
+    names what the next release spans. Each tar or piece a published release
+    already carries under the same name and digest, as `gh` lists every
+    release, is pinned to the first release published carrying it, which a
+    seed downloads it from, and `gha:attach` uploads only the rest, beside
+    `NOTICE.md`, which every release carries itself.
 
     Where the catalog's answers, any gauge, the grid, the table, or a
     SWOT file holds no file under `data/` beyond its `manifest.json`

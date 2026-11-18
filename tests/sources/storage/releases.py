@@ -1766,11 +1766,23 @@ def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
         }
     )
 
-    kept = PINS.keeping(PINS, [Pack.COOPS], [published])
+    later = Packs(
+        assets = frozendict(
+            {
+                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
+                "geoid.tar.zst" : Pin(digest="sha256:gg", release="0.3.0", size=3),
+                Release.notice  : Pin(digest="sha256:mm", size=7)
+            }
+        ),
+        parts = "qq"
+    )
+
+    kept = later.keeping(PINS, [Pack.COOPS], [published])
 
     assert {name: pin.release for name, pin in kept.assets.items()} == {
         "coops.tar.zst.1" : "0.4.0",
         "coops.tar.zst.2" : "0.4.0",
+        "geoid.tar.zst"   : "0.3.0",
         Release.notice    : None
     }
 

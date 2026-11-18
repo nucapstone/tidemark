@@ -810,12 +810,12 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     Every file a release spans but its site, as `tidemark pack` pins them
     in the `packs.json` beside `parts.json`, meaning each tar or each of
     its pieces and the notice, beside the SHA-256 of the `parts.json` the
-    pack ran beside, which `tidemark pack --check` compares with the one the
-    package ships. A file an earlier release carries under the same name and
-    digest is pinned to that release, and `gha:attach` uploads every other
-    one a draft lacks from `Release.cache`, where the pack keeps each under
-    its digest, and `gha:roll` publishes the draft once it carries every
-    one.
+    pack ran beside, which `tidemark pack --check` compares with the one
+    the package ships. A tar or piece an earlier release carries under the
+    same name and digest is pinned to that release, and `gha:attach` uploads
+    every other file a draft lacks from `Release.cache`, where the pack
+    keeps each under its digest, and `gha:roll` publishes the draft once it
+    carries every one.
     """
 
     assets: frozendict[str, Pin]
