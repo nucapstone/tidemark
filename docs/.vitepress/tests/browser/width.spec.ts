@@ -3,12 +3,24 @@ import { type Page, expect } from '@playwright/test'
 import { READY, STARTING } from '../../lib/shared/site/constants.ts'
 import { built, test }     from '../common/browser/fixtures.ts'
 
+/**
+ * The furthest right the sidebar's edge reached, and whether the rule ever
+ * marked the sidebar wiggling, as a page records them each frame.
+ */
+type Seen = { peak: number, wiggled: boolean }
+
 const WIDTHS = [390, 768] as const
 /**
  * The widths the Reproduce overview's walkthrough is checked at, one beneath
  * the layout's widest measure and one past it.
  */
 const WIDE   = [1280, 1920] as const
+/**
+ * How long a reduced-motion test waits for a peek on arrival that must not
+ * come, in milliseconds: the peek's wait and motion, `--tm-time-settle` and
+ * `--tm-time-travel`, with 400 to spare.
+ */
+const PEEK   = 480 + 900 + 400
 
 /**
  * Each page the install terminal stands on, the window width below which its
@@ -34,6 +46,26 @@ const TERMINALS = [
 ] as const
 
 /**
+ * Whether a line of the Reproduce overview's title card words crosses the
+ * compass rose in the card's corner.
+ *
+ * Args:
+ *   header: The title card.
+ */
+const crossesRose = (header: Element): boolean => {
+  const rose  = header.querySelector(':scope > svg')!.getBoundingClientRect()
+  const lines = document.createTreeWalker(header.querySelector(':scope > div')!, NodeFilter.SHOW_TEXT)
+  const boxes = [] as DOMRect[]
+  for (let text = lines.nextNode(); text; text = lines.nextNode()) {
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    boxes.push(...range.getClientRects())
+  }
+  return boxes.some(box => box.left < rose.right && box.right > rose.left
+    && box.top < rose.bottom && box.bottom > rose.top)
+}
+
+/**
  * Opens the page at `path` in a window `width` pixels wide, once every
  * component the page loads late has rendered.
  *
@@ -46,6 +78,42 @@ const opened = async (page: Page, path: string, width: number) => {
   await page.setViewportSize({ height: 900, width })
   await page.goto(path)
   await page.locator(`html[${READY}]`).waitFor({ state: 'attached' })
+}
+
+/**
+ * The colors the bar, the rule along the window's edge, and the sidebar
+ * compute, the bar's as the gradient its left section takes.
+ */
+const painted = () => {
+  const [bar, rule, sidebar] = ['.VPNavBar', '.tm-rule', '.VPSidebar']
+    .map(selector => getComputedStyle(document.querySelector(selector)!))
+  return { bar: bar!.backgroundImage, rule: rule!.backgroundColor, sidebar: sidebar!.backgroundColor }
+}
+
+/**
+ * Records on the page's root, each frame from before the page loads, the
+ * furthest right the sidebar's edge has reached and whether the rule has
+ * marked the sidebar wiggling.
+ */
+const recording = () => {
+  const seen = { peak: -Infinity, wiggled: false }
+  const look = () => {
+    const sidebar = document.querySelector('.VPSidebar')
+    if (sidebar) seen.peak = Math.max(seen.peak, sidebar.getBoundingClientRect().right)
+    seen.wiggled ||= document.querySelector('.tm-rule[data-wiggling]') !== null
+    document.documentElement.dataset.seen = JSON.stringify(seen)
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+}
+
+/**
+ * What `recording` has seen on the page, the sidebar's peak rounded to a
+ * pixel.
+ */
+const seenOn = async (page: Page): Promise<[boolean, number]> => {
+  const { peak, wiggled } = JSON.parse((await page.locator('html').getAttribute('data-seen'))!) as Seen
+  return [wiggled, Math.round(peak)]
 }
 
 for (const { floor, narrow, path, shown, where } of TERMINALS) {
@@ -70,16 +138,6 @@ for (const { floor, narrow, path, shown, where } of TERMINALS) {
 }
 
 for (const width of WIDE) {
-  test(`the Reproduce overview opens on its walkthrough across the whole window at ${width} px`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', width)
-      const walk = (await page.locator('[data-visual="walkthrough"]').boundingBox())!
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(STARTING)
-      await expect(page.locator('.VPSidebar')).toBeHidden()
-      await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
-      expect([walk.x, walk.x + walk.width]).toStrictEqual([0, width])
-    })
-
   test(`an open step of the Reproduce overview sets its words 340 px wide in one column at ${width} px`,
     async ({ page }) => {
       await opened(page, '/reproduce/', width)
@@ -89,6 +147,11 @@ for (const width of WIDE) {
       await expect(words).toHaveCSS('grid-template-columns', /^\d+(\.\d+)?px$/u)
     })
 
+  test(`the Reproduce overview sets its footer in a 688 px column at ${width} px`, async ({ page }) => {
+    await opened(page, '/reproduce/', width)
+    expect((await page.locator('.VPDocFooter').boundingBox())!.width).toBe(688)
+  })
+
   test(`every other page of the section keeps its On This Page column at ${width} px`, async ({ page }) => {
     await opened(page, '/reproduce/clone', width)
     await expect(page.locator('.VPDoc .aside')).toBeVisible()
@@ -96,14 +159,28 @@ for (const width of WIDE) {
 }
 
 for (const width of [...WIDTHS, ...WIDE]) {
+  test(`the Reproduce overview opens on its walkthrough across the whole window at ${width} px`,
+    async ({ page }) => {
+      await opened(page, '/reproduce/', width)
+      const walk    = (await page.locator('[data-visual="walkthrough"]').boundingBox())!
+      const crossed = await page.locator('[data-visual="walkthrough"] > div > header').evaluate(crossesRose)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(STARTING)
+      await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
+      expect(crossed, 'the title words stand clear of the rose').toBe(false)
+      expect([walk.x, walk.x + walk.width]).toStrictEqual([0, width])
+    })
+
   test(`the Reproduce overview’s title card and every step card share two edges at ${width} px`,
     async ({ page }) => {
       await opened(page, '/reproduce/', width)
-      const cards = page.locator('[data-visual="walkthrough"] > div > :is(header, ol > li > div)')
+      const cards = page.locator(
+        '[data-visual="walkthrough"] > div > header, [data-visual="walkthrough"] > div > ol > li > div'
+      )
       const edges = await cards.evaluateAll(boxes => boxes.map(box => {
         const { left, right } = box.getBoundingClientRect()
         return `${left} ${right}`
       }))
+      expect(edges.length, 'the title card and the step cards').toBe(7)
       expect(new Set(edges).size, 'every card stands between the same two edges').toBe(1)
     })
 
@@ -124,11 +201,75 @@ for (const width of [...WIDTHS, ...WIDE]) {
     })
 }
 
-test('the Reproduce overview opens with no sidebar or On This Page in a narrow window', async ({ page }) => {
-  await opened(page, '/reproduce/', WIDTHS[0])
-  await expect(page.locator('.VPSidebar')).toBeHidden()
-  await expect(page.getByRole('button', { name: 'On This Page' })).toHaveCount(0)
-})
+for (const width of WIDTHS) {
+  test(`the Reproduce overview keeps the theme’s Menu for its sidebar and no On This Page at ${width} px`,
+    async ({ page }) => {
+      await opened(page, '/reproduce/', width)
+      const sidebar = page.locator('.VPSidebar')
+      await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeHidden()
+      await expect(page.getByRole('button', { name: 'On This Page' })).toHaveCount(0)
+      await expect(sidebar).not.toBeInViewport()
+      await page.locator('.VPLocalNav').getByRole('button', { name: 'Menu' }).click()
+      await expect(sidebar).toBeInViewport({ ratio: 1 })
+    })
+}
+
+for (const width of WIDE) {
+  test(`the rule along the Reproduce overview’s edge brings its sidebar over and takes it away at ${width} px`,
+    async ({ page }) => {
+      await opened(page, '/reproduce/', width)
+      const sidebar = page.locator('.VPSidebar')
+      const shows   = page.getByRole('button', { name: 'Show sidebar' })
+      const hides   = page.getByRole('button', { name: 'Hide sidebar' })
+      const nav     = page.locator('#VPSidebarNav')
+      await expect(sidebar).toBeHidden()
+      await shows.click()
+      await expect(sidebar).toBeInViewport({ ratio: 1 })
+      await expect(nav).toBeFocused()
+      await expect(sidebar.getByRole('link', { name: 'From a Fresh Clone' })).toBeVisible()
+      await expect(sidebar.locator('.is-active')).toHaveText('Overview')
+      await hides.click()
+      await expect(sidebar).toBeHidden()
+      await expect(shows).toBeFocused()
+      await shows.click()
+      await nav.press('Escape')
+      await expect(sidebar).toBeHidden()
+      await expect(shows).toBeFocused()
+      await shows.click()
+      await page.mouse.click(width / 2, (await page.locator('[data-visual="walkthrough"]').boundingBox())!.y + 8)
+      await expect(sidebar).toBeHidden()
+    })
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the rule and the bar’s left section take the sidebar’s color in the ${scheme} scheme at ${width} px`,
+      async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme })
+        await opened(page, '/reproduce/', width)
+        const { bar, rule, sidebar } = await page.evaluate(painted)
+        expect(rule).toBe(sidebar)
+        expect(bar).toContain(`linear-gradient(to right, ${sidebar} `)
+      })
+  }
+
+  test(`the Reproduce overview’s sidebar peeks out 32 px once on arrival at ${width} px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.addInitScript(recording)
+    await opened(page, '/reproduce/', width)
+    const rule = page.getByRole('button', { name: 'Show sidebar' })
+    await expect(rule).toHaveAttribute('data-wiggling')
+    await expect(rule).not.toHaveAttribute('data-wiggling')
+    await expect(page.locator('.VPSidebar')).toBeHidden()
+    expect(await seenOn(page)).toStrictEqual([true, 32])
+  })
+
+  test(`the Reproduce overview’s sidebar stays still on arrival under reduced motion at ${width} px`,
+    async ({ page }) => {
+      await page.addInitScript(recording)
+      await opened(page, '/reproduce/', width)
+      await page.waitForTimeout(PEEK)
+      expect(await seenOn(page)).toStrictEqual([false, 0])
+    })
+}
 
 for (const name of built) {
   for (const width of WIDTHS) {

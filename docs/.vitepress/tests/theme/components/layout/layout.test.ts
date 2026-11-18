@@ -5,7 +5,7 @@ import { describe, expect, it, vi }         from 'vitest'
 import { Suspense, type VNode, h, isVNode } from 'vue'
 import { renderToString }                   from 'vue/server-renderer'
 
-import { READY }          from '../../../../lib/shared/site/constants.ts'
+import { READY, SPLASH }  from '../../../../lib/shared/site/constants.ts'
 import { Layout, filled } from '../../../../theme/components/layout/layout.tsx'
 import { NotFound }       from '../../../../theme/components/orbit/not-found.tsx'
 import { Figure }         from '../../../../theme/components/provenance/stamp.tsx'
@@ -34,6 +34,9 @@ vi.mock('vitepress/theme-without-fonts', async () => {
   })
   return { default: { Layout: () => vue.h(outer) } }
 })
+
+// The rule reads the theme's sidebar module, which reads the VitePress client only a VitePress build provides.
+vi.mock('../../../../theme/components/layout/rule.tsx', () => ({ SidebarRule: { name: 'SidebarRule' } }))
 
 const open = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown>, relativePath: '' }))
 
@@ -92,6 +95,16 @@ describe('what a page closes on', () => {
     open.frontmatter  = {}
     open.relativePath = 'data/stations.md'
     expect(slots()['doc-after']!()).toBeNull()
+  })
+})
+
+describe('what a page opens beside', () => {
+  it.each([
+    { frontmatter: { pageClass: SPLASH }, rule: { name: 'SidebarRule' }, where: 'the rule on a splash' },
+    { frontmatter: {}, rule: undefined, where: 'nothing on an ordinary page' }
+  ])('sets $where at the layout’s top', ({ frontmatter, rule }) => {
+    open.frontmatter = frontmatter
+    expect((slots()['layout-top']!() as VNode | null)?.type).toStrictEqual(rule)
   })
 })
 

@@ -14,8 +14,8 @@ export type Page = Pick<PageData, 'filePath' | 'frontmatter' | 'params' | 'relat
  * Everything the configuration adds to one page as VitePress renders it, so a
  * page carries no framework option of its own. The front page takes a layout,
  * a page placing a drawing that reads the repository takes what each such
- * drawing reads, the page opening on a splash takes no sidebar, no On This
- * Page, and the class its layout reads, and the rest may take a closing drawing, no page
+ * drawing reads, the page opening on a splash takes no On This Page and the
+ * class its layout reads, and the rest may take a closing drawing, no page
  * taking two of these. A page given a description takes it in place of the
  * site's, which VitePress then writes into the page's head.
  *

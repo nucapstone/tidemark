@@ -67,9 +67,9 @@ describe('what the configuration adds to a page', () => {
     expect(added(file, { title: 'Kept' })?.frontmatter).toStrictEqual({ ...read, title: 'Kept' })
   })
 
-  it('opens the Reproduce overview on a splash with no sidebar or On This Page, keeping its own keys', () => {
+  it('opens the Reproduce overview on a splash with no On This Page, keeping its own keys', () => {
     expect(added('reproduce/index.md', { title: 'Kept' })?.frontmatter)
-      .toStrictEqual({ aside: false, outline: false, pageClass: 'tm-splash', sidebar: false, title: 'Kept' })
+      .toStrictEqual({ aside: false, outline: false, pageClass: 'tm-splash', title: 'Kept' })
   })
 
   it('never gives one page both a layout and a closing drawing', () => {

@@ -69,7 +69,9 @@ it('holds every module Tailwind reads, the site’s and the kit’s, and no othe
 it.each([
   `.${SPLASH} .vp-doc > div > :not([data-visual], [data-visual] ~ *)`,
   `.${SPLASH} .vp-doc > div > [data-visual]:not([data-visual] ~ *)`,
-  `.Layout.${SPLASH} .VPDoc:not(.has-sidebar) :is(.container, .content)`
+  `.Layout.${SPLASH} .VPContent.has-sidebar`,
+  `.Layout.${SPLASH} .VPSidebar:not(.open)`,
+  `.Layout.${SPLASH} .VPNavBar.has-sidebar`
 ])('lays a splash out on the class the configuration sets on its page, in %s', async selector => {
   expect((await compiled(PROSE)).build([])).toContain(selector)
 })

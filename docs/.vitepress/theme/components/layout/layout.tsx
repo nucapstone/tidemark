@@ -2,10 +2,11 @@ import { useData }                                              from 'vitepress'
 import DefaultTheme                                             from 'vitepress/theme-without-fonts'
 import { Suspense, type VNode, defineAsyncComponent, nextTick } from 'vue'
 
-import { READY }       from '../../../lib/shared/site/constants.ts'
-import { CLOSING_KEY } from '../../../lib/shared/site/content-schemas.ts'
-import { Figure }      from '../provenance/stamp.tsx'
-import { MARKS }       from '../../shared/marks.tsx'
+import { READY, SPLASH } from '../../../lib/shared/site/constants.ts'
+import { CLOSING_KEY }   from '../../../lib/shared/site/content-schemas.ts'
+import { Figure }        from '../provenance/stamp.tsx'
+import { MARKS }         from '../../shared/marks.tsx'
+import { SidebarRule }   from './rule.tsx'
 
 /**
  * The switch that holds and plays the drawings, loaded as a chunk of its own.
@@ -34,6 +35,12 @@ const closes = () => {
 }
 
 /**
+ * The rule that brings the sidebar over a page opening on a splash, which
+ * keeps the sidebar hidden until the reader asks for it.
+ */
+const ruled = () => useData().frontmatter.value.pageClass === SPLASH ? <SidebarRule /> : null
+
+/**
  * Sets the ready mark on the page's root element once the flush that renders
  * the last late component ends, after each component's own mounted hooks run.
  */
@@ -42,14 +49,15 @@ const ready = (): void => { void nextTick(() => { document.documentElement.setAt
 /**
  * The default theme's layout with the site's own pieces in its slots, meaning
  * the marks, the switch that holds and plays the drawings at the bar's end, the
- * drawing a page closes on, and the page a reader meets at an address the site
- * carries no page for. The front page is the site's own `Home`, which the
+ * drawing a page closes on, the rule a splash brings its sidebar over with, and
+ * the page a reader meets at an address the site carries no page for. The front page is the site's own `Home`, which the
  * theme registers under the home layout's name.
  */
 export const filled = (): VNode => (
   <DefaultTheme.Layout>
     {{
       'doc-after'             : closes,
+      'layout-top'            : ruled,
       'nav-bar-content-after' : () => <MotionSwitch />,
       'nav-bar-title-before'  : () => <img alt='tidemark' class='logo' src={MARKS.monogram} />,
       'not-found'             : () => <NotFound />
