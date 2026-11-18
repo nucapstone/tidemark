@@ -24,11 +24,18 @@ from syrupy.assertion import SnapshotAssertion
 from types            import ModuleType
 
 from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.releases import Pack, Release, Tar
 
 type Answerer = Callable[..., None]
 PINNED        = (*(pack.asset for pack in Pack), Release.notice)
-RELEASED      = {
+SPANNING      = tuple(
+    Tar(cycle=cycle, pack=Pack.SWOT_UNSMOOTHED).asset for cycle in ("012", "013")
+)
+"""
+The tars of two cycles of the Unsmoothed file, the first of which an earlier
+release carries in the case pinning it there.
+"""
+RELEASED = {
     "description" : "",
     "due_on"      : None,
     "number"      : 4,
@@ -98,12 +105,19 @@ def attach(load_task: TaskLoader) -> ModuleType:
 
 
 @mark.parametrize(
-    "names, attached",
+    "names, earlier, attached",
     [
-        param(PINNED, {}, id="fresh"),
-        param(PIECED, dict.fromkeys((*PIECED, Release.site), {}), id="kept"),
+        param(PINNED, {}, {}, id="fresh"),
+        param(PIECED, {}, dict.fromkeys((*PIECED, Release.site), {}), id="kept"),
+        param(
+            (*PINNED, *SPANNING),
+            dict.fromkeys(("coops.tar.zst", SPANNING[0]), "0.3.0"),
+            {SPANNING[0]: {}},
+            id = "spanning"
+        ),
         param(
             PIECED,
+            {},
             {
                 "NOTICE.md"               : {"digest": "sha256:0000"},
                 "coops.tar.zst"           : {},
@@ -126,6 +140,7 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
     attach   : ModuleType,
     attached : dict[str, dict],
     capsys   : CaptureFixture[str],
+    earlier  : dict[str, str],
     fp       : FakeProcess,
     names    : tuple[str, ...],
     pinning  : Pinner,
@@ -136,13 +151,14 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
     site the newest successful run of `🌊 Pages` there built, deletes each
     file of a tar the draft carries that `packs.json` there does not pin, a
     piece past the pinned count and a tar whole where the record pins pieces
-    among them, with a file of no tar left alone, then uploads in one call,
-    under `--clobber`, each pinned file the draft lacks under its digest,
-    one listing another digest or none and one in another state among them,
-    beside the site, the commands followed by the line printed for each
-    deletion and the upload.
+    among them, and a tar `packs.json` pins to an earlier release, with a
+    file of no tar left alone, then uploads in one call, under `--clobber`,
+    each file pinned to no earlier release that the draft lacks under its
+    digest, one listing another digest or none and one in another state
+    among them, beside the site, the commands followed by the line printed
+    for each deletion and the upload.
     """
-    pinning(*names)
+    pinning(*names, earlier=earlier)
     answered(attached=attached)
 
     attach.Attachment.read().apply()

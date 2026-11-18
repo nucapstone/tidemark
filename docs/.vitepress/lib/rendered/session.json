@@ -291,7 +291,7 @@
                     {"text": "  ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "Prints how many times GitHub has served the tar of AVISO's      │",
+                            "Prints how many times GitHub has served the tars of AVISO's     │",
                         "styles" : []
                     }
                 ],
@@ -309,14 +309,14 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {"text": "row per release, newest first, through ", "styles": []},
                     {"text": "gh", "styles": ["bold", "cyan", "on-black"]},
-                    {"text": ", writing nothing. A   │", "styles": []}
+                    {"text": ", writing nothing. The │", "styles": []}
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "tar a release carries in pieces counts as its most served       │",
+                            "tars a release carries, one for each cycle and each in pieces   │",
                         "styles" : []
                     }
                 ],
@@ -325,7 +325,25 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "piece, and a release carrying no such tar prints no row.        │",
+                            "where it is large, count as the most served of their files, and │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "a release carrying no such tar, as one whose tars earlier       │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "releases carry, prints no row.                                  │",
                         "styles" : []
                     }
                 ],

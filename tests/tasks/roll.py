@@ -88,7 +88,7 @@ REDEPLOY = [
 ]
 READY = [
     f"ready: {len(PINNED)} of the {len(PINNED)} files packs.json on {HEAD} pins "
-    "differ on the draft, each kept in .cache/releases/",
+    "to the draft differ there, each kept in .cache/releases/",
     f"ready: the runs on {HEAD}: 🌊 CI passed, 🌊 Draft passed, 🌊 Pages passed"
 ]
 TIDINGS = f"{'#' * 3} 🌊 Tidings"

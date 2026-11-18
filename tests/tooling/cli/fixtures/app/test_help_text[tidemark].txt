@@ -24,11 +24,13 @@ surface heights against the water levels Maine's tide gauges record.
 │              gauge's residuals and the passes behind them beside the lab's   │
 │              rating of the gauge, and the readings each screen removes from  │
 │              each gauge's series.                                            │
-│ downloads    Prints how many times GitHub has served the tar of AVISO's      │
+│ downloads    Prints how many times GitHub has served the tars of AVISO's     │
 │              Level 3 Unsmoothed product each published release carries, one  │
-│              row per release, newest first, through gh, writing nothing. A   │
-│              tar a release carries in pieces counts as its most served       │
-│              piece, and a release carrying no such tar prints no row.        │
+│              row per release, newest first, through gh, writing nothing. The │
+│              tars a release carries, one for each cycle and each in pieces   │
+│              where it is large, count as the most served of their files, and │
+│              a release carrying no such tar, as one whose tars earlier       │
+│              releases carry, prints no row.                                  │
 │ fetch        Fetches what each source publishes into its directory under     │
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │

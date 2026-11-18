@@ -12,6 +12,9 @@ sets out.
 
 from collections.abc import Iterable, Sequence
 from cyclopts        import Parameter
+from itertools       import chain
+from more_itertools  import map_reduce
+from operator        import itemgetter
 from pathlib         import Path
 from shutil          import rmtree
 from typing          import Annotated
@@ -27,11 +30,11 @@ from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.responses   import Responses
 from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.releases   import Pack, Packed, Packs, Release
-from tidemark.sources.storage.store      import Store
+from tidemark.sources.storage.releases   import Pack, Packed, Packs, Release, Tar
+from tidemark.sources.storage.store      import Fingerprint, Store
 from tidemark.sources.swot.aviso         import AvisoSubset
 from tidemark.sources.swot.origins       import Origins
-from tidemark.sources.swot.schemas       import Subset
+from tidemark.sources.swot.schemas       import Parts, Subset
 from tidemark.tooling.cli.fetch          import published
 from tidemark.tooling.cli.screen         import screen
 
@@ -74,37 +77,49 @@ def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
 def ledgered(
     each  : Pack,
     files : int,
-    paths : Sequence[Path],
+    tars  : Sequence[Sequence[Path]],
     *,
-    kept  : bool = False
+    kept  : int = 0
 ) -> Item:
     """
-    Writes the ledger's row for the tar of `each`, naming how many `files`
-    it holds and its size in bytes across `paths`, beside how many pieces it
-    takes where it takes more than one and whether a pack `kept` it.
+    Writes the ledger's row for the tars of `each`, naming how many `files`
+    they hold and their size in bytes across the pieces of `tars`, beside
+    how many tars they take where they take more than one, or else how many
+    pieces where the one tar takes more than one, and how many of them a
+    pack `kept`.
     """
-    size = f"{sum(path.stat().st_size for path in paths):,} bytes"
-    note = f"{size} in {len(paths)} pieces" if paths[1:] else size
+    paths = [*chain.from_iterable(tars)]
+    size  = f"{sum(path.stat().st_size for path in paths):,} bytes"
+    note  = (
+        f"{size} in {len(tars)} tars" if tars[1:]
+        else f"{size} in {len(paths)} pieces" if paths[1:]
+        else size
+    )
 
     return Item(
         count = files,
         label = each.asset,
         link  = paths[0],
-        rest  = ("file", f"{note}, kept" if kept else note)
+        rest  = (
+            "file",
+            note if not kept
+            else f"{note}, kept" if kept == len(tars)
+            else f"{note}, {kept} kept"
+        )
     )
 
 
-def modified(paths: Iterable[Path], shown: Screen) -> bool:
+def modified(pieces: Iterable[Iterable[Path]], shown: Screen) -> bool:
     """
-    Reads the Level 3 tar at `paths`, or its pieces, for any part a release
-    would carry as the fetch cut it, as `AvisoSubset.unmodified` reads them,
+    Reads the `pieces` of each Level 3 tar for any part a release would
+    carry as the fetch cut it, as `AvisoSubset.unmodified` reads them,
     printing a failure line for each.
 
     Returns:
         Whether every part holds what `AvisoSubset.added` names.
     """
     with shown.waiting("Checking"):
-        lacking = AvisoSubset.unmodified(paths)
+        lacking = [name for paths in pieces for name in AvisoSubset.unmodified(paths)]
 
     shown.errors.print(
         *(
@@ -164,8 +179,11 @@ def pack(
     - `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each
       file of PO.DAAC's Level 2 product the SWOT fetch keeps, and
       `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file,
-      each holding that file's manifest and every pass's part, from which
-      a fetch reads their samples again
+      each holding that file's manifest, beside one tar for each cycle,
+      such as `swot-unsmoothed-012.tar.zst`, holding every part of that
+      cycle's passes, from which a fetch reads their samples again, so a
+      cycle's tar changes only where a pass of that cycle arrives or its
+      source revises it
 
     The directory of each gauge and of each SWOT file travels with the
     `revisions.json` its fetches wrote, wherever they replaced a range or a
@@ -190,33 +208,40 @@ def pack(
     `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
     Beside each tar it writes the record of what the tar was packed from,
-    such as `coops.json`, the fingerprint of each record whose files it
-    holds. A tar whose record reads the same on the next pack and whose
+    such as `coops.json`, the fingerprint of the files it holds of each
+    record. A tar whose record reads the same on the next pack and whose
     files are whole is kept as it stands, and every other tar is written
     again.
+
+    Where `gh` cannot read the published releases, it prints a failure line
+    naming `packs.json` and exits 1 writing no tar.
 
     Once every tar is written, it pins each tar or piece and `NOTICE.md`
     in the package's `packs.json`, by the SHA-256 and the size of each,
     beside the SHA-256 of the package's `parts.json`, and links each into
     `.cache/releases/` under its SHA-256, where `gha:attach` uploads it
     from and a seed finds it, so committing `packs.json` beside `parts.json`
-    names what the next release carries.
+    names what the next release spans. Each file a published release already
+    carries under the same name and digest, as `gh` lists every release,
+    is pinned to the first release published carrying it, which a seed
+    downloads it from, and `gha:attach` uploads only the rest.
 
     Where the catalog's answers, any gauge, the grid, the table, or a
     SWOT file holds no file under `data/` beyond its `manifest.json`
     and `revisions.json`, it prints a failure line for each, naming its
     directory and the fetch that fills it, and exits 1 writing no tar. A
     tar falling under no source in `docs/licenses.toml`, or holding a source
-    whose terms it does not list, prints a failure line and exits 1 the
-    same way. Otherwise it keeps each tar whose record reads the same beside
-    that record, removes every other file in `data/packs/`, such as a piece
-    past a count that shrank, then draws a bar with no count while each
-    other tar is written, and closes on the folder it packed into beside the
-    time the command took, over a ledger naming each tar, how many files it
-    holds, and its size in bytes, beside how many pieces it takes where it
-    takes more than one and `kept` where it kept the tar. Should the Level 3
-    tar, read back, hold a part lacking what the pipeline adds, it prints a
-    failure line for each and exits 1.
+    whose terms it does not list, prints a failure line and exits 1 the same
+    way. Otherwise it keeps each tar whose record reads the same beside that
+    record, removes every other file in `data/packs/`, such as a piece past
+    a count that shrank, then draws a bar with no count while each other tar
+    is written, and closes on the folder it packed into beside the time the
+    command took, over a ledger naming each source's tar, how many files its
+    tars hold, and their size in bytes, beside how many tars they take where
+    they take more than one, or how many pieces where the one tar takes
+    more than one, and `kept` where it kept every tar, or how many it kept.
+    Should the Level 3 tar, read back, hold a part lacking what the pipeline
+    adds, it prints a failure line for each and exits 1.
 
     Under `--release`, it packs nothing under `data/packs/`,
     and instead writes the Level 3 tar that release carries into
@@ -303,6 +328,19 @@ def pack(
         shown.errors.print(*failures)
         return 1
 
+    try:
+        earlier = Release.every()
+    except Unseeded as why:
+        shown.errors.print(
+            Failure(
+                item    = relative(Packs.destination()),
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = f"cannot name the releases carrying its files, since {why}",
+                remedy  = "gh auth status"
+            )
+        )
+        return 1
+
     coastline = Coastline.over(catalog)
     level3    = AvisoSubset.over(catalog)
 
@@ -310,44 +348,40 @@ def pack(
         with shown.waiting("Deriving"), pool() as cores:
             level3.derive(coastline, cores, parts)
 
-    packed = {
-        each: Packed(
-            fingerprints = {
-                str(record.directory.relative_to(store.root)): record.fingerprint
-                for record in records
-            }
-        )
-        for each, records in held.items()
-    }
+    tars = {each: tarred(each, records, store.root) for each, records in held.items()}
     kept = {
-        each: paths
-        for each, record in packed.items()
-        if (paths := record.kept(store.packs, each))
+        tar: paths
+        for grouped in tars.values()
+        for tar, (record, _) in grouped.items()
+        if (paths := record.kept(store.packs, tar))
     }
 
-    keeping = {*[*paths, store.packs / each.packed] for each, paths in kept.items()}
+    keeping = {*[*paths, store.packs / tar.packed] for tar, paths in kept.items()}
     for path in {*store.packs.glob("*")} - keeping:
         path.unlink()
 
     written = []
 
-    for each, records in held.items():
-        files = [*record.files for record in records]
+    for each, grouped in tars.items():
+        pieces = []
 
-        if not (paths := kept.get(each)):
-            with shown.waiting("Packing"):
-                paths = each.write(files, directory=store.packs, root=store.root)
-            packed[each].write(store.packs, each)
+        for tar, (record, files) in grouped.items():
+            if not (paths := kept.get(tar)):
+                with shown.waiting("Packing"):
+                    paths = tar.write(files, directory=store.packs, root=store.root)
+                record.write(store.packs, tar)
 
-        if each is level3.pack and not modified(paths, shown):
+            pieces.append(paths)
+
+        if each is level3.pack and not modified(pieces, shown):
             return 1
 
         written.append(
             ledgered(
                 each  = each,
-                files = len(files),
-                kept  = each in kept,
-                paths = paths
+                files = sum(len(files) for _, files in grouped.values()),
+                kept  = len(grouped.keys() & kept.keys()),
+                tars  = pieces
             )
         )
 
@@ -359,7 +393,7 @@ def pack(
         encoding = "utf-8"
     )
 
-    pins = Packs.pinned(store.packs, Origins.destination())
+    pins = Packs.pinned(store.packs, earlier, Origins.destination())
     pins.cache(store.packs)
     pins.write()
 
@@ -442,7 +476,7 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
             subset.derive(coastline, cores, parts)
             rmtree(cache / release.tag, ignore_errors=True)
 
-            paths = each.write(files, directory=cache / release.tag, root=staged)
+            paths = each.tar.write(files, directory=cache / release.tag, root=staged)
     except Unseeded as why:
         shown.errors.print(
             Failure(
@@ -454,14 +488,75 @@ def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
         )
         return 1
 
-    if not modified(paths, shown):
+    if not modified([paths], shown):
         return 1
 
     shown.closed(
         guide = Guide(read="data/#the-release"),
-        sheet = Sheet.counts([ledgered(each, len(files), paths)]),
+        sheet = Sheet.counts([ledgered(each, len(files), [paths])]),
         where = paths[0].parent,
         word  = "Packed"
     )
 
     return 0
+
+
+def tarred(
+    each    : Pack,
+    records : Iterable[Holder],
+    root    : Path
+) -> dict[Tar, tuple[Packed, list[Path]]]:
+    """
+    Groups the files of `records`, each holding files of `each`, into the
+    tars of `each`, beside the record of what each tar is packed from, the
+    fingerprint of its files under each record's directory below `root`.
+    The pack's own tar holds every file of a pack `Pack.cycled` leaves out,
+    under each record's own fingerprint, and of a SWOT pack each record's
+    manifest and record of revisions, while each cycle's tar holds that
+    cycle's parts, as `Parts.numbered` reads the cycle, under a fingerprint
+    holding no manifest, since the tar holds none.
+
+    Returns:
+        Each tar beside its record and its files, the pack's own tar first,
+        then each cycle's in the order of the cycles.
+    """
+    if not each.cycled:
+        return {
+            each.tar: (
+                Packed(
+                    fingerprints = {
+                        str(record.directory.relative_to(root)): record.fingerprint
+                        for record in records
+                    }
+                ),
+                [*record.files for record in records]
+            )
+        }
+
+    grouped = map_reduce(
+        ((record.directory, path) for record in records for path in record.files),
+        lambda held: Tar(
+            cycle = Parts.numbered(held[1])[0] if held[1].suffix == ".nc" else None,
+            pack  = each
+        )
+    )
+
+    return {
+        tar: (
+            Packed(
+                fingerprints = {
+                    str(directory.relative_to(root)): Fingerprint.read(
+                        directory,
+                        paths
+                    ).model_copy(update={"manifest": None} if tar.cycle else {})
+                    for directory, paths in map_reduce(
+                        held,
+                        itemgetter(0),
+                        itemgetter(1)
+                    ).items()
+                }
+            ),
+            [path for _, path in held]
+        )
+        for tar, held in sorted(grouped.items(), key=lambda item: item[0].cycle or "")
+    }

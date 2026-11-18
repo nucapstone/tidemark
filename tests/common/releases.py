@@ -67,13 +67,13 @@ class Releasing:
         Registers the published releases `skipped` names, newest first and
         carrying the tars `others` names alone, then release `0.4.0` where
         `carried` names a tar, published `days` days ago and carrying each
-        tar `carried` names, whole or in pieces, each file downloaded alone
-        as the one given of its name and listed under the digest `digest`
-        names or its own, or the listing as one `gh` refuses with the line
-        `refused` names, each answering once for every tar a command can
-        seed from, and the open milestones as titled in `opened`, a page
-        apiece, or their listing as one `gh` refuses where `opened` is
-        `None`.
+        tar `carried` names, whole or in pieces, each file of `carried` or
+        `others` downloaded alone as the one given of its name and listed
+        under the digest `digest` names or its own, or the listing as one
+        `gh` refuses with the line `refused` names, each answering once for
+        every tar a command can seed from, and the open milestones as titled
+        in `opened`, a page apiece, or their listing as one `gh` refuses
+        where `opened` is `None`.
         """
         process = self.stack.enter_context(self.fp.context())
         process.allow_unregistered(True)
@@ -121,7 +121,11 @@ class Releasing:
                 ]
             )
         )
-        files = {path.name: path for paths in carried.values() for path in paths}
+        files = {
+            path.name: path
+            for paths in [*carried.values(), *others.values()]
+            for path in paths
+        }
         process.register(
             ["gh", "release", "download", self.fp.any()],
             callback        = downloaded,
@@ -172,7 +176,7 @@ def tarred(pack: Pack, *within: Path, directory: Path, root: Path) -> list[Path]
         path for folder in within for path in folder.rglob("*") if path.is_file()
     )
 
-    return pack.write(files, directory=directory, root=root)
+    return pack.tar.write(files, directory=directory, root=root)
 
 
 def uploaded(name: str, **fields: object) -> dict[str, object]:

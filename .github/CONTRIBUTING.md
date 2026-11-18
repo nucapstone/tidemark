@@ -223,7 +223,7 @@ A fix merged after the bump ships in that release, because the version on `main`
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the day its release ships |
-| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, carrying the files `packs.json` pins, one Zstandard tar for each gauge source, one for the GEOID18 grid, one for NGL's table, and one for each SWOT file, which a clone's first fetch seeds from, beside `NOTICE.md`, the one file holding the credits of every source and license, and the site its build deployed as `site.tar` |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list beneath the line naming its replay, spanning the files `packs.json` pins, one Zstandard tar for each gauge source, one for the GEOID18 grid, one for NGL's table, and for each SWOT file one beside one per cycle, which a clone's first fetch seeds from, carrying only those no earlier release carries and never deleted once published, beside `NOTICE.md`, the one file holding the credits of every source and license, and the site its build deployed as `site.tar` |
 
 ---
 

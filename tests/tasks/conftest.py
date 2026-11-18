@@ -11,7 +11,7 @@ a stand-in for a command a bash task runs ahead of the real one on the path,
 and `repository`, a scratch git repository on one commit.
 """
 
-from collections.abc   import Collection, Iterable, Sequence
+from collections.abc   import Collection, Iterable, Mapping, Sequence
 from common.releases   import uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, Repository, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
@@ -167,24 +167,31 @@ def pinning(monkeypatch: MonkeyPatch, pins: Path) -> Pinner:
 
     Returns:
         A function pinning each file it is given under the digest `uploaded`
-        lists for it and a size of one byte for each letter of its name,
-        held by each commit `heads` names and by no other, which keeps each
+        lists for it and a size of one byte for each letter of its name, to
+        the earlier release `earlier` names for it where it names one, held
+        by each commit `heads` names and by no other, which keeps each
         file `kept` names, or every one where it names none, in the release
         cache as the bytes of its name, and returns the record.
     """
 
     def answer(
-        *names : str,
-        heads  : Collection[str]      = (HEAD,),
-        kept   : Iterable[str] | None = None
+        *names  : str,
+        earlier : Mapping[str, str]    = {},
+        heads   : Collection[str]      = (HEAD,),
+        kept    : Iterable[str] | None = None
     ) -> Packs:
         """
-        Pins `names` at each of `heads`, keeping `kept` in the cache.
+        Pins `names` at each of `heads`, to the release `earlier` names for
+        each, keeping `kept` in the cache.
         """
         packs = Packs(
             assets = frozendict(
                 {
-                    name: Pin(digest=uploaded(name)["digest"], size=len(name))
+                    name: Pin(
+                        digest  = uploaded(name)["digest"],
+                        release = earlier.get(name),
+                        size    = len(name)
+                    )
                     for name in names
                 }
             ),
