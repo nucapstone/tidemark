@@ -121,6 +121,18 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 <!-- /tidemark-tasks-repo -->
 
+### Setup
+
+The `setup:` group holds `setup`, the task [the setup script](clone.md#the-setup-script) runs on a clone, which installs each tool `.mise/config.toml` pins and then the site's dependencies, and with `--replay <tag>` goes on to replay that release.
+
+<!-- tidemark-tasks-setup -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise run setup` | `setup` | *Install the tools and the site's dependencies, then replay the release `--replay` names* |
+
+<!-- /tidemark-tasks-setup -->
+
 ### Site
 
 The `site:` group builds, serves, and checks the [VitePress](https://vitepress.dev/) site under `docs/`, and `mise verify` runs its checks beside the package's, as [One Gate per Change](gates.md#one-gate-per-change) lists.

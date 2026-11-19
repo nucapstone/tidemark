@@ -115,6 +115,19 @@ description = "Clear the scratch one issue left under /tmp, keeping what is busy
 hide        = true
 run         = "uv run --exact --locked python -m hooks.sweep"
 
+[tasks.setup]
+depends     = ["setup:install"]
+description = "Install the tools and the site's dependencies, then replay the release `--replay` names"
+quiet       = true
+raw         = true
+run         = "{% if usage.replay %}mise run site:replay {{ usage.replay }}{% endif %}"
+usage       = 'flag "--replay <tag>" help="The release tag to replay once the setup finishes"'
+
+[tasks."setup:install"]
+description = "Install the tools, then the site's dependencies through the bun those tools include"
+hide        = true
+run         = "mise install && mise run site:install"
+
 [tool_config]
 locked = true
 

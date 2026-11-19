@@ -36,7 +36,7 @@ TOOLS = mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
         param(".claude/settings.json", ("hooks",), id="settings"),
         param(".claude/hooks/bash.py", ("hooks",), id="hook-module"),
         param(".claude/hooks/advice.toml", ("hooks",), id="hook-advice"),
-        param(".claude/hooks/command.scm", ("hooks",), id="hook-query"),
+        param(".claude/hooks/hook.sh", ("hooks",), id="hook-script"),
         param("README.md", ("published",), id="readme"),
         param(".github/README.md", ("published",), id="readme-under-github"),
         param(

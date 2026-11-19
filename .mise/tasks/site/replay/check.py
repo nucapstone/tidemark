@@ -2,6 +2,7 @@
 # MISE description = "Run a replay's checks inside its clone"
 # MISE dir         = "{{ get_env(name='REPLAYED', default='.cache/replay') }}"
 # MISE outputs     = ["checks.json"]
+# MISE quiet       = true
 # MISE sources     = [
 # MISE     "repo/.claude/CLAUDE.md",
 # MISE     "repo/.github/**/*",
