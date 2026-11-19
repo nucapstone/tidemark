@@ -10,14 +10,16 @@ beside them, so no test reaches the network or installs anything.
 
 from common.hooks import MISE, ROOT
 from common.tasks import Placer
+from itertools    import takewhile
 from json         import loads as parsed
-from os           import environ
+from os           import environ, killpg, mkfifo
 from pathlib      import Path
 from pydantic     import BaseModel
 from pytest       import FixtureRequest, ParameterSet, fixture, mark, param
 from re           import MULTILINE, findall
 from shutil       import which
-from subprocess   import DEVNULL, run
+from signal       import SIGINT
+from subprocess   import DEVNULL, PIPE, Popen, run
 from tomllib      import loads
 from typing       import Protocol
 
@@ -48,12 +50,15 @@ class Starting(Protocol):
 
     def __call__(
         self,
-        *argv   : str,
-        script  : Path = PUBLIC / "start",
-        **posed : str
+        *argv     : str,
+        interrupt : bool = False,
+        script    : Path = PUBLIC / "start",
+        **posed   : str
     ) -> Started:
         """
-        Runs `script` with `argv` under the variables `posed` names.
+        Runs `script` with `argv` under the variables `posed` names, sending
+        its process group SIGINT once the setup starts where `interrupt`
+        is set.
         """
         ...
 
@@ -84,13 +89,15 @@ def shell(request: FixtureRequest) -> str:
 @fixture
 def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
     """
-    Puts the stand-in `fixtures/stand-in.sh` in place of `curl` and `mise`,
-    which records each call in the file `CALLS` names and fails the call
-    holding `FAILS` with the status `STATUS` names, 1 where it names none,
-    its `curl` writing an installer that copies the stand-in `mise` to
-    `MISE_INSTALL_PATH` where no file is there yet and runs what is there
-    through `exec -a`, as the installer `mise generate install-script`
-    writes does.
+    Puts the stand-in `fixtures/stand-in.sh` in place of `curl` and
+    `mise`, which records each call in the file `CALLS` names and fails
+    the call holding `FAILS` with the status `STATUS` names, 1 where it
+    names none, its `curl` writing an installer that copies the stand-in
+    `mise` to `MISE_INSTALL_PATH` where no file is there yet, saying so
+    unless `MISE_QUIET` is 1, and runs what is there through `exec -a`,
+    as the installer `mise generate install-script` writes does, and its
+    setup printing `held` and waiting on the fifo `HOLD` names, where one
+    is named.
 
     Returns:
         A function running a script under `shell` in a UTF-8 locale with no
@@ -104,37 +111,53 @@ def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
         "mise"
     )
     calls, home, tools = tmp_path / "calls", tmp_path / "home dir", tmp_path / "tools"
+    hold               = tmp_path / "hold"
     home.mkdir()
     tools.mkdir()
+    mkfifo(hold)
 
     for tool in ("awk", "bash", "cp", "mkdir", "mktemp", "mv", "rm", "sh"):
         (tools / tool).symlink_to(which(tool))
 
-    def start(*argv: str, script: Path = PUBLIC / "start", **posed: str) -> Started:
+    def start(
+        *argv     : str,
+        interrupt : bool = False,
+        script    : Path = PUBLIC / "start",
+        **posed   : str
+    ) -> Started:
         """
         Runs `script` with `argv` under the variables `posed` names, its
         standard input closed, as a pipe to `sh` leaves it once the script
-        is read.
+        is read, in a session of its own, so SIGINT reaches the script and
+        each command it runs, as Ctrl-C does.
         """
         calls.write_text("", encoding="utf-8")
-        ran = run(
+
+        with Popen(
             [shell, str(script), *argv],
-            capture_output = True,
-            encoding       = "utf-8",
-            env            = {
+            encoding = "utf-8",
+            env      = {
                 "CALLS"  : str(calls),
                 "HOME"   : str(home),
                 "LC_ALL" : "C.UTF-8",
                 "PATH"   : f"{folder}:{tools}"
-            } | posed,
-            stdin = DEVNULL
-        )
+            } | ({"HOLD": str(hold)} if interrupt else {}) | posed,
+            start_new_session = True,
+            stderr            = PIPE,
+            stdin             = DEVNULL,
+            stdout            = PIPE
+        ) as ran:
+            printed = []
+            if interrupt:
+                printed = list(takewhile("held\n".__ne__, ran.stdout))
+                killpg(ran.pid, SIGINT)
+            stdout, stderr = ran.communicate(timeout=60)
 
         return Started(
             calls      = calls.read_text(encoding="utf-8").splitlines(),
             returncode = ran.returncode,
-            stderr     = ran.stderr,
-            stdout     = ran.stdout
+            stderr     = stderr,
+            stdout     = "".join(printed) + stdout
         )
 
     return start
@@ -303,6 +326,7 @@ def test_a_run_replaces_only_an_older_mise(
         "2026.11.9 macos-arm64 (2026-11-16)" if replaced
         else f"{found} macos-arm64 (2026-11-01)"
     )
+    assert ran.stderr == ""
 
 
 def test_a_download_cut_short_runs_nothing(started: Starting, tmp_path: Path):
@@ -356,7 +380,10 @@ def test_a_run_hands_its_arguments_to_the_setup(started: Starting):
     assert started("--replay", "1.4.0").calls[-1] == "TIDEMARK_START=--replay 1.4.0"
 
 
-def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(started: Starting):
+def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(
+    started  : Starting,
+    tmp_path : Path
+):
     """
     Asserts that a run downloads the installer and the bootstrap config into
     one temporary folder, installs `mise` at `~/.local/bin/mise` through
@@ -385,7 +412,9 @@ def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(started: Starting):
             "mise test"
         )
     ]
-    assert ran.stderr == ""
+    assert ran.stderr.splitlines() == [
+        f"mise: installed successfully to {tmp_path}/home dir/.local/bin/mise"
+    ]
     assert not Path(folder).exists()
 
 
@@ -452,9 +481,30 @@ def test_an_interrupted_setup_exits_without_naming_a_step(started: Starting):
     """
     Asserts that a setup exiting 130, as `mise` does once the reader presses
     Ctrl-C during a replay, stops the script under each shell with that
-    status and prints neither a failed step nor the closing line.
+    status and prints neither a failed step nor the closing line, on a
+    second run, which finds `mise` installed and prints no install line.
     """
+    started()
+
     ran = started(FAILS="bootstrap --only", STATUS="130")
 
     assert (ran.returncode, ran.stderr) == (130, "")
+    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
+    assert "Next" not in ran.stdout
+
+
+def test_ctrl_c_during_the_setup_exits_130_removing_the_folder(started: Starting):
+    """
+    Asserts that SIGINT sent to the script's process group while the setup
+    runs, as Ctrl-C sends it, stops the script under each shell with status
+    130, printing nothing on stderr and removing its temporary folder, since
+    dash ends on SIGINT without running an `EXIT` trap of its own, on a
+    second run, which finds `mise` installed and prints no install line.
+    """
+    started()
+
+    ran = started(interrupt=True)
+
+    assert (ran.returncode, ran.stderr) == (130, "")
+    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
     assert "Next" not in ran.stdout

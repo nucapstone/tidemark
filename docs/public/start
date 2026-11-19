@@ -3,6 +3,7 @@
   set -eu
   step=download
   trap 'status=$?; [ -z "${folder-}" ] || rm -rf "$folder"; case $status in 0 | 130) ;; *) echo "tidemark: $step failed" >&2 ;; esac' EXIT
+  trap 'exit 130' INT
   folder=$(mktemp -d)
   site=${TIDEMARK_SITE:-https://tidemark.fyi}
   curl -fsSL "$site/mise" -o "$folder/mise"
@@ -17,7 +18,7 @@
     for (part = 1; part <= 3; part++) if ($part + 0 != floor[part] + 0) exit ($part + 0 > floor[part] + 0)
     exit 1
   }'; then
-    MISE_INSTALL_PATH=$folder/pinned/mise bash "$folder/mise" --version
+    MISE_INSTALL_PATH=$folder/pinned/mise MISE_QUIET=1 bash "$folder/mise" --version
     mv "$folder/pinned/mise" "$bin"
   else
     MISE_INSTALL_PATH=$bin bash "$folder/mise" --version
