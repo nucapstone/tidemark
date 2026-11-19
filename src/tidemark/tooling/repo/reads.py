@@ -14,19 +14,20 @@ from contextlib      import contextmanager
 from dataclasses     import dataclass, field
 from functools       import _lru_cache_wrapper, cached_property, reduce
 from hashlib         import file_digest
-from operator        import or_
-from os              import O_TRUNC, O_WRONLY, PathLike, environ, fsdecode
-from pathlib         import Path, PurePosixPath
-from pydantic        import BaseModel, Field, ValidationError
-from pytest          import CallInfo, Collector, Config, ExitCode, FixtureDef, Item, Module, Parser, Session, StashKey
-from pytest          import TestReport, hookimpl
-from subprocess      import check_output
-from sys             import _getframe, addaudithook, modules, stdlib_module_names
-from traceback       import walk_stack
-from types           import CodeType, FrameType, FunctionType
-from typing          import ClassVar, Literal, Self
-from urllib.parse    import urlsplit
-from urllib.request  import url2pathname
+from multiprocessing.resource_tracker import ensure_running
+from operator       import or_
+from os             import O_TRUNC, O_WRONLY, PathLike, environ, fsdecode
+from pathlib        import Path, PurePosixPath
+from pydantic       import BaseModel, Field, ValidationError
+from pytest         import CallInfo, Collector, Config, ExitCode, FixtureDef, Item, Module, Parser, Session, StashKey
+from pytest         import TestReport, hookimpl
+from subprocess     import check_output
+from sys            import _getframe, addaudithook, modules, stdlib_module_names
+from traceback      import walk_stack
+from types          import CodeType, FrameType, FunctionType
+from typing         import ClassVar, Literal, Self
+from urllib.parse   import urlsplit
+from urllib.request import url2pathname
 
 
 class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -557,8 +558,11 @@ class Listener:
 
     def install(self):
         """
-        Starts hearing every audit event of the process.
+        Starts hearing every audit event of the process, once the resource
+        tracker every `multiprocessing` lock shares runs, so no test starts
+        it by taking the first lock.
         """
+        ensure_running()
         addaudithook(self.heard)
 
     def kept_here(self, getter: cached_property) -> bool:

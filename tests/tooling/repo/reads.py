@@ -243,18 +243,19 @@ def test_the_header_says_what_the_run_takes(message: str, selection: Selection):
     assert selection.message == message
 
 
-def ran(project: Pytester, *arguments: str) -> RunResult:
+def ran(project: Pytester, *arguments: str, apart: bool = False) -> RunResult:
     """
-    Stages the project and runs `pytest` over it with the plugin in this
+    Stages the project and runs `pytest` over it with the plugin, in this
     process, where the audit hook each run adds hears nothing once the run
-    ends.
+    ends, or in a fresh one where `apart` is set.
 
     Returns:
         The result of the run.
     """
     check_output(["git", "add", "--all"], cwd=project.path)
+    run = project.runpytest_subprocess if apart else project.runpytest_inprocess
 
-    return project.runpytest_inprocess(
+    return run(
         "-p",
         "tidemark.tooling.repo.reads",
         "-p",
@@ -999,6 +1000,34 @@ def test_a_process_its_module_leaves_undeclared_fails_its_test(
     ) == ([failed] if failed else [], bool(failed), bool(failed), not failed)
 
 
+def test_the_plugin_without_a_record_named_keeps_nothing(
+    monkeypatch : MonkeyPatch,
+    pytester    : Pytester
+):
+    """
+    Pins that loading the plugin with no `--reads` hears nothing, keeps no
+    record, and prints no header.
+    """
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    pytester.makeini("[pytest]\n")
+    pytester.makepyfile(test_plain="def test_plain(): ...\n")
+    result = pytester.runpytest_inprocess(
+        "-p",
+        "tidemark.tooling.repo.reads",
+        "-p",
+        "no:randomly",
+        "-p",
+        "no:syrupy",
+        "-p",
+        "no:pytest-testmon"
+    )
+
+    assert (
+        result.ret,
+        any(line.startswith("reads: ") for line in result.outlines)
+    ) == (0, False)
+
+
 @mark.parametrize(
     ("source", "outcomes"),
     [
@@ -1038,32 +1067,19 @@ def test_a_report_fails_once_where_its_module_starts_an_undeclared_process(
     ) == (outcomes, outcomes[0] == "failed")
 
 
-def test_the_plugin_without_a_record_named_keeps_nothing(
-    monkeypatch : MonkeyPatch,
-    pytester    : Pytester
-):
+def test_the_resource_tracker_a_first_lock_needs_fails_no_test(project: Pytester):
     """
-    Pins that loading the plugin with no `--reads` hears nothing, keeps no
-    record, and prints no header.
+    Pins that a test taking the first `multiprocessing` lock of a fresh
+    process passes with no `reads` mark, since the resource tracker every
+    lock shares runs before the record hears a process start.
     """
-    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    pytester.makeini("[pytest]\n")
-    pytester.makepyfile(test_plain="def test_plain(): ...\n")
-    result = pytester.runpytest_inprocess(
-        "-p",
-        "tidemark.tooling.repo.reads",
-        "-p",
-        "no:randomly",
-        "-p",
-        "no:syrupy",
-        "-p",
-        "no:pytest-testmon"
+    (project.path / "tests/test_locked.py").write_text(
+        "from multiprocessing import Lock\n\n\ndef test_locked():\n    Lock()\n"
     )
 
-    assert (
-        result.ret,
-        any(line.startswith("reads: ") for line in result.outlines)
-    ) == (0, False)
+    assert ran(project, "tests/test_locked.py", apart=True).parseoutcomes() == {
+        "passed": 1
+    }
 
 
 def test_the_staged_tree_holds_each_path_beside_its_mode_and_blob(tmp_path: Path):
