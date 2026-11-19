@@ -15,6 +15,8 @@ from warnings        import warn
 
 from tidemark.site.identity.logs import pool, route
 
+pytestmark = mark.reads("src/tidemark")
+
 
 @mark.parametrize(
     "level, named",

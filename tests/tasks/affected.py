@@ -19,6 +19,8 @@ from subprocess      import CompletedProcess, run
 
 from tidemark.tooling.repo.tree import Tree
 
+pytestmark = mark.reads(".mise", "src/tidemark/tooling/repo/reads.py")
+
 PYTHON = ".mise/tasks/py/affected"
 SITE   = ".mise/tasks/site/affected"
 
@@ -129,17 +131,15 @@ def test_the_check_runs_the_lints_and_the_selected_tests():
 @mark.parametrize(
     ("change", "selected"),
     [
+        param({"data/a.txt": "b\n"}, {"tests/test_reader.py"}, id="read"),
+        param({"data/b.txt": "b\n"}, {"tests/test_lister.py"}, id="listed"),
+        param({"README.md": "r\n"}, set(), id="unread"),
+        param({"data/c.toml": "c = 2\n"}, {"tests/test_spawner.py"}, id="declared"),
         param(
-            {"data/a.txt": "b\n"},
-            {"tests/test_reader.py", "tests/test_spawner.py"},
-            id = "read"
+            {"listed/two.txt": "two\n"},
+            {"tests/test_spawner.py"},
+            id = "declared-listing"
         ),
-        param(
-            {"data/b.txt": "b\n"},
-            {"tests/test_lister.py", "tests/test_spawner.py"},
-            id = "listed"
-        ),
-        param({"README.md": "r\n"}, {"tests/test_spawner.py"}, id="unread"),
         param(
             {"tests/test_bystander.py": "def test_nothing(): assert True\n"},
             {"tests/test_bystander.py"},
@@ -168,9 +168,9 @@ def test_a_change_reruns_the_tests_reading_it(
     """
     Pins that the first run takes every test, and that the next takes, of
     the tests whose Python `pytest-testmon` finds unchanged, each module
-    reading the changed file or listing its folder beside the module
-    starting a process, every test once a manifest changes, and only the
-    module whose Python changed otherwise.
+    reading the changed file or listing its folder, the module starting a
+    process once a path its `reads` mark declares changes, every test once a
+    manifest changes, and only the module whose Python changed otherwise.
     """
     assert passed(suite.root, "-n", workers) == {
         "tests/test_bystander.py", "tests/test_lister.py",

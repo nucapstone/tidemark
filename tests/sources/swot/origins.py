@@ -28,7 +28,7 @@ from tidemark.sources.storage.store    import Fingerprint, Pinned, Store
 from tidemark.sources.swot.origins     import Command, Origins
 from tidemark.sources.swot.schemas     import Subset
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
 SWOT = tuple(command for command in get_args(Command.__value__) if command != "catalog")
 """

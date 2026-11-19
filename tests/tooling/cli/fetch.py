@@ -50,7 +50,7 @@ from tidemark.sources.swot.schemas      import Granule, Listing, Subset
 from tidemark.tooling.cli               import fetch, login
 from tidemark.tooling.cli.fetch         import estimated
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
 type Asked     = tuple[str, bool]
 type Carrying  = Callable[..., None]

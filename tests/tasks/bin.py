@@ -14,6 +14,8 @@ from subprocess   import run
 
 from tidemark.tooling.repo.tree import Tree
 
+pytestmark = mark.reads(".mise")
+
 
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])
 def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(name: str):

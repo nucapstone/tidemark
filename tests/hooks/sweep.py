@@ -18,6 +18,8 @@ from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
 from hooks.sweep    import Sweep, Volume, main
 
+pytestmark = mark.reads(".claude/hooks")
+
 FLOOR = Advice.declared().scratch.floor_bytes
 
 

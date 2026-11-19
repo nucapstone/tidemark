@@ -30,6 +30,8 @@ from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
 from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
 
+pytestmark = mark.reads("src/tidemark")
+
 BOUND = 3_500_000_000
 STORE = 2_534_262_512
 WELLS = "Hohonu_tide_Wells_ME"

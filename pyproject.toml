@@ -175,6 +175,7 @@ filterwarnings           = [
 markers                  = [
     "data: pins a value the shipped tables hold through a snapshot, which `tidemark update` records again once a rebuild moves it",
     "network: reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, NOAA's VDatum, or GitHub's advisory API, so the default run deselects it and a selected run lets it open a connection",
+    "reads(*paths, lists=()): names each glob or folder, relative to the checkout, whose files a process the module starts reads, and through `lists` each one whose paths such a process lists, so `py:affected` reruns the module once a file it matches changes or a path it matches is added or removed",
     "slow: runs longer than a few seconds, so a fast local run deselects it"
 ]
 norecursedirs            = ["common", "fixtures"]

@@ -18,7 +18,8 @@ from operator        import or_
 from os              import O_TRUNC, O_WRONLY, PathLike, environ, fsdecode
 from pathlib         import Path, PurePosixPath
 from pydantic        import BaseModel, Field, ValidationError
-from pytest          import Collector, Config, ExitCode, FixtureDef, Item, Module, Parser, Session, hookimpl
+from pytest          import CallInfo, Collector, Config, ExitCode, FixtureDef, Item, Module, Parser, Session, StashKey
+from pytest          import TestReport, hookimpl
 from subprocess      import check_output
 from sys             import _getframe, addaudithook, modules, stdlib_module_names
 from traceback       import walk_stack
@@ -33,6 +34,12 @@ class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
     What one test module, one fixture built once for a run, one cached
     loader, or the collection read from the checkout, each path relative
     to it.
+    """
+
+    declared: set[str] = Field(default_factory=set)
+    """
+    The globs or folders the module's `reads` mark names, each matching
+    a file the processes it starts read.
     """
 
     files: set[str] = Field(default_factory=set)
@@ -50,14 +57,22 @@ class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
     The folders listed, the checkout itself as `.`.
     """
 
+    lists: set[str] = Field(default_factory=set)
+    """
+    The globs or folders the `lists` of the module's `reads` mark names,
+    each matching a path the processes it starts list, so adding or
+    removing one reaches them.
+    """
+
     loaders: set[str] = Field(default_factory=set)
     """
     The cached loaders called, each by its module and qualified name.
     """
 
-    opaque: bool = False
+    started: set[str] = Field(default_factory=set)
     """
-    Whether a process was started, whose reads no record follows.
+    The programs started, whose reads no record follows, each by its file
+    name.
     """
 
     def __or__(self, other: Self) -> Self:
@@ -68,15 +83,22 @@ class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
             **{name: value | getattr(other, name) for name, value in self}
         )
 
-    def touched(self, changed: Collection[str], listed: Collection[str]) -> bool:
+    def touched(
+        self,
+        changed : Collection[str],
+        listed  : Collection[str],
+        moved   : Collection[str],
+        unseen  : Collection[str]
+    ) -> bool:
         """
-        Whether a change reaches these reads, through a file of `changed`,
-        a folder of `listed` whose entries moved, or any change at all where
-        they hold a read no record follows.
+        Whether a change reaches these reads, through a file of `unseen`
+        read, a folder of `listed` whose entries moved, a file of `changed`
+        that a glob or folder of `declared` matches, or a path of `moved`
+        that one of `lists` matches.
         """
-        return bool(changed or listed) and self.opaque or not (
-            self.files.isdisjoint(changed) and self.folders.isdisjoint(listed)
-        )
+        return not (
+            self.files.isdisjoint(unseen) and self.folders.isdisjoint(listed)
+        ) or matched(self.declared, changed) or matched(self.lists, moved)
 
 
 class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -96,14 +118,14 @@ class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     The test modules reading a changed file, each by its path.
     """
 
-    opaque: int = 0
-    """
-    How many of `modules` started a process, whose reads no record follows.
-    """
-
     reason: str | None = None
     """
     Why every test runs, where one does.
+    """
+
+    starting: int = 0
+    """
+    How many of `modules` started a process.
     """
 
     @property
@@ -118,7 +140,7 @@ class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             f"reads: {self.changed} file{'s' * (self.changed != 1)} changed since the "
             f"last passing run reach{'es' * (self.changed == 1)} "
             f"{len(self.modules)} test module{'s' * (len(self.modules) != 1)}, "
-            f"{self.opaque} of them starting a process"
+            f"{self.starting} of them starting a process"
         )
 
 
@@ -283,8 +305,9 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         Returns:
             The selection, taking every test where a file every test reads
-            changed, a file compiled code reads changed, or a change reached
-            what the collection read.
+            changed, a file compiled code reads changed, a change reached
+            what the collection read, or anything changed once the
+            collection started a process.
         """
         changed = {path for path, _ in self.tree.items() ^ tree.items()} | {
             path for path, held in self.ignored.items() if digest(root / path) != held
@@ -302,22 +325,27 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
             return Selection(
                 reason = f"`{compiled[0]}` changed, which compiled code reads unheard"
             )
-        if self.readings.reach(self.readings.collection).touched(unseen, listed):
+        collection = self.readings.reach(self.readings.collection)
+        if collection.started and (changed or listed):
+            return Selection(reason="the collection started a process")
+        if collection.touched(changed, listed, moved, unseen):
             return Selection(reason="a change reaches what the collection read")
 
         reached = {
             path: reach
             for path, reads in self.readings.modules.items()
             if path in tree and (reach := self.readings.reach(reads)).touched(
-                unseen,
-                listed
+                changed,
+                listed,
+                moved,
+                unseen
             )
         }
 
         return Selection(
-            changed = len(unseen),
-            modules = frozenset(reached),
-            opaque  = sum(reads.opaque for reads in reached.values())
+            changed  = len(unseen),
+            modules  = frozenset(reached),
+            starting = sum(bool(reads.started) for reads in reached.values())
         )
 
     def unseen(self, changed: Collection[str]) -> set[str]:
@@ -344,6 +372,11 @@ class Listener:
     reaches it. A value a `functools.cached_property` of the checkout keeps
     is dropped as each test module ends, so a later module reading the value
     reads its file again.
+    """
+
+    failed: ClassVar[StashKey[bool]] = StashKey()
+    """
+    Whether a test already failed for a process its module left undeclared.
     """
 
     getter: ClassVar[CodeType] = cached_property.__get__.__code__
@@ -485,10 +518,10 @@ class Listener:
             return
         if event == "socket.connect":
             if isinstance(arguments[1], str | bytes):
-                self.landed(None, "")
+                self.landed("started", PurePosixPath(fsdecode(arguments[1])).name)
             return
         if event not in {"open", "os.listdir", "os.scandir", "sqlite3.connect"}:
-            self.landed(None, "")
+            self.landed("started", program(arguments, event))
             return
 
         named = "." if arguments[0] is None else arguments[0]
@@ -537,14 +570,13 @@ class Listener:
             and self.checked(getter.func.__code__.co_filename)
         )
 
-    def landed(self, field: Literal["files", "folders"] | None, path: str):
+    def landed(self, field: Literal["files", "folders", "started"], path: str):
         """
-        Keeps `path` in `field` of `at`, or marks `at` opaque where `field`
-        is `None`, and does the same for each cached loader running on the
-        stack. Hands it to the collection instead where a module of the
-        checkout other than the test module runs its import on the stack,
-        and holds each instance a cached value of the checkout is being
-        kept on.
+        Keeps `path` in `field` of `at`, and does the same for each cached
+        loader running on the stack. Hands it to the collection instead
+        where a module of the checkout other than the test module runs its
+        import on the stack, and holds each instance a cached value of the
+        checkout is being kept on.
         """
         targets = [self.at]
         self.scan()
@@ -568,10 +600,7 @@ class Listener:
                 break
 
         for target in targets:
-            if field is None:
-                target.opaque = True
-            else:
-                getattr(target, field).add(path)
+            getattr(target, field).add(path)
 
     @contextmanager
     def landing(self, at: Reads, module: str | None = None) -> Iterator[None]:
@@ -640,16 +669,51 @@ class Listener:
                     self.ended()
 
     @hookimpl(wrapper=True)
+    def pytest_runtest_makereport(self, call: CallInfo, item: Item) -> Generator[None, TestReport, TestReport]:
+        """
+        Fails the call or the teardown of a test whose module, through
+        its own tests or a fixture or cached loader they reach, started
+        a process while no `reads` mark declares what the process reads,
+        failing each test once.
+        """
+        report = yield
+        if (
+            call.when == "setup"
+            or not report.passed
+            or item.stash.get(self.failed, False)
+        ):
+            return report
+
+        self.counted()
+        module  = checkout_relative(item.path, self.root)
+        started = self.readings.reach(self.readings.modules[module]).started
+        if started and item.get_closest_marker("reads") is None:
+            item.stash[self.failed] = True
+            report.outcome          = "failed"
+            report.longrepr         = (
+                f"{module} started "
+                f"{', '.join(f'`{name}`' for name in sorted(started))}, whose "
+                "reads no record follows, so add `pytestmark = mark.reads(...)` "
+                "to the module, naming each glob or folder, relative to the "
+                "checkout, that the process reads, or none"
+            )
+
+        return report
+
+    @hookimpl(wrapper=True)
     def pytest_runtest_protocol(self, item: Item, nextitem: Item | None) -> Generator[None, object, object]:
         """
         Lands what a test reads under its module, beside the fixtures it
-        requests.
+        requests and the paths its `reads` marks declare.
         """
         reads = self.readings.modules.setdefault(
             checkout_relative(item.path, self.root),
             Reads()
         )
         reads.fixtures.update(item.fixturenames)
+        for declared in item.iter_markers("reads"):
+            reads.declared.update(declared.args)
+            reads.lists.update(declared.kwargs.get("lists", ()))
         self.moved(reads, str(item.path))
         try:
             return (yield)
@@ -923,6 +987,38 @@ def entries(tree: Collection[str]) -> set[str]:
         *tree,
         *(str(folder) for path in tree for folder in PurePosixPath(path).parents)
     } - {"."}
+
+
+def matched(globs: Collection[str], paths: Collection[str]) -> bool:
+    """
+    Whether a glob of `globs`, or a folder of them, matches a path of
+    `paths`.
+    """
+    return any(
+        PurePosixPath(path).full_match(glob) or PurePosixPath(path).full_match(
+            f"{glob}/**"
+        )
+        for glob in globs
+        for path in paths
+    )
+
+
+def program(arguments: tuple, event: str) -> str:
+    """
+    Names the program an audit event starting a process runs.
+
+    Returns:
+        The file name of the program, or `fork` and `forkpty` where the
+        process forks without running one.
+    """
+    match event, arguments:
+        case "_posixsubprocess.fork_exec", (_, [named, *_], *_): pass
+        case "os.fork" | "os.forkpty", _ : return event.removeprefix("os.")
+        case "os.spawn", (_, named, *_)  : pass
+        case "os.system", (command,)     : named = fsdecode(command).split()[0]
+        case _, (named, *_)              : pass
+
+    return PurePosixPath(fsdecode(named)).name
 
 
 def pytest_addoption(parser: Parser):

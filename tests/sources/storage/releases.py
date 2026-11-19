@@ -35,6 +35,8 @@ from tidemark.sources.storage.releases   import (
 from tidemark.sources.storage.store import Fingerprint, Store
 from tidemark.sources.swot.origins  import Origins
 
+pytestmark = mark.reads("pyproject.toml")
+
 
 @fixture
 def coops(tmp_path: Path) -> Path:

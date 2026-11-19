@@ -28,6 +28,8 @@ from re              import MULTILINE, search
 from shutil          import which
 from subprocess      import CompletedProcess, check_output
 
+pytestmark = mark.reads(lists=[".mise/tasks"])
+
 type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
 ADVISORY = "GHSA-fc5q-39xc-vjpf"

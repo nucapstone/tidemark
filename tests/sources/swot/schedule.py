@@ -24,7 +24,7 @@ from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.schedule    import Schedule
 from tidemark.sources.swot.schemas     import Reach, Subset
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
 
 def answering() -> tuple[Graph, list[tuple[tuple[str, ...], dict[str, object]]]]:

@@ -19,6 +19,8 @@ from subprocess   import run
 
 from tidemark.tooling.repo.tree import Tree
 
+pytestmark = mark.reads(".mise")
+
 
 @mark.parametrize(
     ("given", "built", "status", "printed", "said"),

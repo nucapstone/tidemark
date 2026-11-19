@@ -25,6 +25,8 @@ from termios      import ECHO, ICANON, TIOCSCTTY, TIOCSWINSZ, tcgetattr
 from tomllib      import loads
 from typing       import Protocol
 
+pytestmark = mark.reads("docs/public/start")
+
 INDENT = " " * 14
 """
 The indent that each ledger, Ready, and Next row after a block's first opens on.

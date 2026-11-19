@@ -48,6 +48,8 @@ from tidemark.sources.gauges.schemas import (
 from tidemark.sources.gauges.series  import ErddapSeries, UsgsSeries
 from tidemark.sources.gauges.vendors import Vendor
 
+pytestmark = mark.reads()
+
 
 def cell(frame: DataFrame, key: str, name: str) -> object:
     """

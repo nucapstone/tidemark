@@ -30,7 +30,7 @@ from tidemark.analysis.pipeline.runs   import Legible, Recorder, Revision, Run
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import Half
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
 # The tide and measured tables, which the recorded run's two passes leave without a row
 UNFIT      = {"constituents", "gaps", "outages", "references", "shortened"}

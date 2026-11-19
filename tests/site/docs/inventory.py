@@ -28,6 +28,8 @@ from tidemark.site.docs.repository      import Pins
 from tidemark.site.identity.schemas     import Palette
 from tidemark.tooling.repo.schemas      import Citation
 
+pytestmark = mark.reads("**/.gitattributes", "pyproject.toml", lists=["**"])
+
 
 @fixture(scope="module")
 def drawn(outputs: tuple[Output, ...]) -> dict[str, dict]:

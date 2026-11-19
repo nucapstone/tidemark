@@ -21,6 +21,8 @@ from tomllib       import loads
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
 
+pytestmark = mark.reads(".claude", "**/.gitignore")
+
 AMBIENT  = dict(environ)
 COMMAND  = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
 ROUTES   = Advice.declared().routes

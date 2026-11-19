@@ -4,7 +4,10 @@ decide the line endings a clone checks each one out with.
 """
 
 from common.hooks import ROOT
+from pytest       import mark
 from subprocess   import check_output
+
+pytestmark = mark.reads("**")
 
 
 def test_every_tracked_file_checks_out_with_lf_line_endings():
