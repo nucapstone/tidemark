@@ -253,9 +253,8 @@ def ran(project: Pytester, *arguments: str, apart: bool = False) -> RunResult:
         The result of the run.
     """
     check_output(["git", "add", "--all"], cwd=project.path)
-    run = project.runpytest_subprocess if apart else project.runpytest_inprocess
 
-    return run(
+    return (project.runpytest_subprocess if apart else project.runpytest_inprocess)(
         "-p",
         "tidemark.tooling.repo.reads",
         "-p",
