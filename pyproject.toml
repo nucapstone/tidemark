@@ -161,6 +161,8 @@ addopts                  = [
     "not network",
     "--no-loadscope-reorder",
     "--numprocesses=auto",
+    "-p",
+    "pytester",
     "-ra",
     "--snapshot-dirname=fixtures"
 ]

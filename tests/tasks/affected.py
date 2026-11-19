@@ -1,17 +1,18 @@
 """
-Pins how the `py:affected` task chooses between the tests `pytest-testmon`
-selects and every test, keyed on the files outside the record it keeps, and
-the commit the `site:affected` task hands `vitest --changed`, beside the
-tasks `repo:check` runs.
+Pins what the `py:affected` task hands `pytest` and the tests it reruns for
+each change over a scratch suite, and the commit the `site:affected` task
+hands `vitest --changed`, beside the tasks `repo:check` runs.
 
 Each run reads the task's own file from a scratch repository, behind a
-stand-in for `pytest` or `vitest` that prints what it receives.
+stand-in for `pytest` or `vitest` that prints what it receives, or behind
+the environment's own `pytest`.
 """
 
 from collections.abc import Mapping
 from common.hooks    import ROOT
+from common.reads    import SUITE, passed_modules
 from common.tasks    import Placer, Repository
-from os              import environ
+from os              import environ, pathsep
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
 from subprocess      import CompletedProcess, run
@@ -20,6 +21,45 @@ from tidemark.tooling.repo.tree import Tree
 
 PYTHON = ".mise/tasks/py/affected"
 SITE   = ".mise/tasks/site/affected"
+
+
+def passed(cwd: Path, *args: str) -> set[str]:
+    """
+    Runs the task from `cwd` with `args`.
+
+    Returns:
+        The test modules whose tests passed.
+    """
+    return passed_modules(ran(cwd, PYTHON, *args).stdout.splitlines())
+
+
+@fixture
+def tested(
+    monkeypatch : MonkeyPatch,
+    placed      : Placer,
+    repository  : Repository
+) -> Repository:
+    """
+    Lays out a package with a test and a fixture on top of `repository`,
+    keeps the record under its `.cache/`, and places a `pytest` printing its
+    arguments, then the entry the index it is handed stages for the fixture.
+    """
+    monkeypatch.setenv("TESTMON_DATAFILE", str(repository.root / ".cache/testmon/data"))
+    placed(
+        'echo "$*"\nfor word; do case $word in --staged=*) '
+        "GIT_INDEX_FILE=${word#--staged=} "
+        "git ls-files --stage tests/fixtures/held.txt;; "
+        "esac; done\n",
+        "pytest"
+    )
+    repository.committed(
+        {
+            "tests/fixtures/held.txt" : "held\n",
+            "tests/pkg/code.py"       : "def test_value(): ...\n"
+        }
+    )
+
+    return repository
 
 
 def ran(cwd: Path, task: str, *args: str) -> CompletedProcess:
@@ -37,116 +77,108 @@ def ran(cwd: Path, task: str, *args: str) -> CompletedProcess:
     )
 
 
-@fixture
-def tested(
-    monkeypatch : MonkeyPatch,
-    placed      : Placer,
-    repository  : Repository
-) -> Repository:
+def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repository):
     """
-    Lays out a package with a test, a fixture, and a manifest on top
-    of `repository`, keeps the record under its `.cache/`, and places a
-    `pytest` printing its arguments, exiting with `PYTEST_EXIT`.
+    Pins that a same-size edit made in the second git last wrote the index
+    reaches the tree the run reads.
+    """
+    tested.rewritten({"tests/fixtures/held.txt": "hold\n"})
+
+    assert ran(tested.root, PYTHON).stdout.splitlines()[1].split()[1] == tested.git(
+        "hash-object",
+        "tests/fixtures/held.txt"
+    )
+
+
+@fixture
+def suite(monkeypatch: MonkeyPatch, repository: Repository) -> Repository:
+    """
+    Lays out a suite of a reader, a lister, a module starting a process,
+    and a bystander on top of `repository`, keeping the records under its
+    `.cache/` and running the environment's own `pytest`.
     """
     monkeypatch.setenv("TESTMON_DATAFILE", str(repository.root / ".cache/testmon/data"))
-    placed('echo "$*"\nexit "${PYTEST_EXIT:-0}"\n', "pytest")
+    monkeypatch.setenv("PATH", str(ROOT / ".venv/bin"), prepend=pathsep)
     repository.committed(
         {
-            "pyproject.toml"          : "[project]\n",
-            "src/pkg/code.py"         : "VALUE = 1\n",
-            "tests/fixtures/held.txt" : "held\n",
-            "tests/pkg/code.py"       : "def test_value(): ...\n"
+            **SUITE,
+            "pyproject.toml": '[tool.pytest]\naddopts = ["-p", "no:randomly", "-rA"]\n'
         }
     )
 
     return repository
 
 
+def test_the_check_runs_the_lints_and_the_selected_tests():
+    """
+    Pins that `repo:check` runs the lints and the type check `repo:verify`
+    runs, beside the two selected test runs in place of the full suites.
+    """
+    tasks = Tree().tasks
+    lints = {"gha:lint", "lock:check", "py:lint", "site:lint", "site:typecheck"}
+
+    assert (
+        set(tasks["repo:check"].depends),
+        lints <= set(tasks["repo:verify"].depends)
+    ) == (
+        lints | {"py:affected", "site:affected"},
+        True
+    )
+
+
 @mark.parametrize(
     ("change", "selected"),
     [
-        param({}, "--testmon-forceselect", id="nothing"),
-        param({"src/pkg/code.py": "VALUE = 2\n"}, "--testmon-forceselect", id="source"),
-        param({".claude/hooks/hook.py": "A = 1\n"}, "--testmon-forceselect", id="hook"),
         param(
-            {"tests/fixtures/held.txt": "moved\n"},
-            "--testmon-noselect",
-            id = "snapshot"
+            {"data/a.txt": "b\n"},
+            {"tests/test_reader.py", "tests/test_spawner.py"},
+            id = "read"
         ),
         param(
-            {"tests/fixtures/held.txt": None},
-            "--testmon-noselect",
-            id = "snapshot-removed"
+            {"data/b.txt": "b\n"},
+            {"tests/test_lister.py", "tests/test_spawner.py"},
+            id = "listed"
         ),
-        param({"pyproject.toml": "[tool]\n"}, "--testmon-noselect", id="manifest"),
-        param({"uv.lock": "version = 1\n"}, "--testmon-noselect", id="lockfile"),
-        param({".mise/tasks/py/test": "pytest\n"}, "--testmon-noselect", id="task"),
+        param({"README.md": "r\n"}, {"tests/test_spawner.py"}, id="unread"),
         param(
-            {".mise/tasks/py/run.py": "A = 1\n"},
-            "--testmon-noselect",
-            id = "python-task"
-        ),
-        param({"docs/package.json": "{}\n"}, "--testmon-noselect", id="site-manifest"),
-        param(
-            {".github/workflows/ci.yml": "on: push\n"},
-            "--testmon-noselect",
-            id = "workflow"
+            {"tests/test_bystander.py": "def test_nothing(): assert True\n"},
+            {"tests/test_bystander.py"},
+            id = "python"
         ),
         param(
-            {".claude/hooks/advice.toml": "[form]\n"},
-            "--testmon-noselect",
-            id = "advice"
-        ),
-        param({"docs/pages/data.md": "# Data\n"}, "--testmon-noselect", id="page"),
-        param({"src/pkg/tables/held.parquet": "PAR1"}, "--testmon-noselect", id="table")
+            {
+                "pyproject.toml":
+                    '[tool.pytest]\naddopts = ["-p", "no:randomly", "-rA", "-q"]\n'
+            },
+            {
+                "tests/test_bystander.py", "tests/test_lister.py",
+                "tests/test_reader.py", "tests/test_spawner.py"
+            },
+            id = "manifest"
+        )
     ]
 )
-def test_a_change_outside_the_record_runs_every_test_once(
-    change   : Mapping[str, str | None],
-    selected : str,
-    tested   : Repository
+@mark.parametrize("workers", ["0", "1"], ids=["serial", "xdist"])
+def test_a_change_reruns_the_tests_reading_it(
+    change   : Mapping[str, str],
+    selected : set[str],
+    suite    : Repository,
+    workers  : str
 ):
     """
-    Pins that the first run takes every test, and that the next selects
-    through the record unless `change` reaches a file the record cannot
-    trace, committed or not.
+    Pins that the first run takes every test, and that the next takes, of
+    the tests whose Python `pytest-testmon` finds unchanged, each module
+    reading the changed file or listing its folder beside the module
+    starting a process, every test once a manifest changes, and only the
+    module whose Python changed otherwise.
     """
-    assert ran(tested.root, PYTHON).stdout == "--testmon-noselect\n"
-    tested.written(change)
-    second = ran(tested.root, PYTHON)
+    assert passed(suite.root, "-n", workers) == {
+        "tests/test_bystander.py", "tests/test_lister.py",
+        "tests/test_reader.py", "tests/test_spawner.py"
+    }
+    suite.written(change)
 
-    assert (second.stdout, second.returncode) == (f"{selected}\n", 0)
-
-
-def test_a_failed_run_keeps_every_test_in_the_next(
-    monkeypatch : MonkeyPatch,
-    tested      : Repository
-):
-    """
-    Pins that a run failing on every test records nothing, so the run after
-    it takes every test again, and that further arguments reach `pytest`.
-    """
-    monkeypatch.setenv("PYTEST_EXIT", "1")
-    assert ran(tested.root, PYTHON).returncode == 1
-    monkeypatch.setenv("PYTEST_EXIT", "0")
-
-    assert ran(
-        tested.root,
-        PYTHON,
-        "-k",
-        "value"
-    ).stdout == "--testmon-noselect -k value\n"
-
-
-def test_an_edit_in_the_second_of_the_index_runs_every_test(tested: Repository):
-    """
-    Pins that every test runs after a same-size edit to a file the record
-    cannot trace, made in the second git last wrote the index.
-    """
-    ran(tested.root, PYTHON)
-    tested.rewritten({"tests/fixtures/held.txt": "hold\n"})
-
-    assert ran(tested.root, PYTHON).stdout == "--testmon-noselect\n"
+    assert passed(suite.root, "-n", workers) == selected
 
 
 @mark.parametrize(
@@ -178,18 +210,18 @@ def test_the_site_run_takes_the_commit_the_branch_left_main_at(
     )
 
 
-def test_the_check_runs_the_lints_and_the_selected_tests():
+def test_the_run_hands_pytest_the_record_and_the_tree_on_disk(tested: Repository):
     """
-    Pins that `repo:check` runs the lints and the type check `repo:verify`
-    runs, beside the two selected test runs in place of the full suites.
+    Pins that the task loads the plugin keeping the record of each test's
+    reads beside `pytest-testmon`'s own, hands it the index staging the
+    files on disk, and passes further arguments to `pytest`.
     """
-    tasks = Tree().tasks
-    lints = {"gha:lint", "lock:check", "py:lint", "site:lint", "site:typecheck"}
+    data = tested.root / ".cache/testmon/data"
+    tested.written({"tests/fixtures/held.txt": "moved\n"})
+    lines = ran(tested.root, PYTHON, "-k", "value").stdout.splitlines()
 
-    assert (
-        set(tasks["repo:check"].depends),
-        lints <= set(tasks["repo:verify"].depends)
-    ) == (
-        lints | {"py:affected", "site:affected"},
-        True
+    assert (lines[0], lines[1].split()[1]) == (
+        f"-p tidemark.tooling.repo.reads --reads={data}.reads --staged={data}.index "
+        "--testmon-forceselect -k value",
+        tested.git("hash-object", "tests/fixtures/held.txt")
     )
