@@ -8,10 +8,12 @@ those modules beside the tests `pytest-testmon` selects for the Python they
 run, and keeps the ledger once a run passes.
 """
 
+from _pytest.mark    import deselect_by_mark
 from collections.abc import Collection, Generator, Iterator, Mapping
 from contextlib      import contextmanager
 from dataclasses     import dataclass, field
 from functools       import _lru_cache_wrapper, cached_property, reduce
+from hashlib         import file_digest
 from operator        import or_
 from os              import O_TRUNC, O_WRONLY, PathLike, environ, fsdecode
 from pathlib         import Path, PurePosixPath
@@ -22,6 +24,8 @@ from sys             import _getframe, addaudithook, modules, stdlib_module_name
 from traceback       import walk_stack
 from types           import CodeType, FrameType, FunctionType
 from typing          import ClassVar, Literal, Self
+from urllib.parse    import urlsplit
+from urllib.request  import url2pathname
 
 
 class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -53,8 +57,7 @@ class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
     opaque: bool = False
     """
-    Whether anything was read that no record follows, through a process
-    started or a file git ignores.
+    Whether a process was started, whose reads no record follows.
     """
 
     def __or__(self, other: Self) -> Self:
@@ -95,7 +98,7 @@ class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     opaque: int = 0
     """
-    How many of `modules` read what no record follows.
+    How many of `modules` started a process, whose reads no record follows.
     """
 
     reason: str | None = None
@@ -115,7 +118,7 @@ class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             f"reads: {self.changed} file{'s' * (self.changed != 1)} changed since the "
             f"last passing run reach{'es' * (self.changed == 1)} "
             f"{len(self.modules)} test module{'s' * (len(self.modules) != 1)}, "
-            f"{self.opaque} of them starting a process or reading a file git ignores"
+            f"{self.opaque} of them starting a process"
         )
 
 
@@ -204,6 +207,12 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     The mode and the blob each path of the tree held, keyed by its path.
     """
 
+    ignored: dict[str, str] = Field(default_factory=dict)
+    """
+    The SHA-256 digest of each file read that the tree does not hold, as a
+    file git ignores, keyed by its path.
+    """
+
     readings: Readings = Field(default_factory=Readings)
     """
     What each test module read.
@@ -218,26 +227,39 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         return {path: modules[path] for path in modules.keys() & self.tree.keys()}
 
-    def kept(self, readings: Readings, root: Path) -> Self:
+    def kept(self, readings: Readings, root: Path, whole: Collection[str]) -> Self:
         """
         Joins `readings` with what the record held of each test module still
-        in its tree, marking as opaque the reads of a path that the checkout
-        at `root` holds and its tree does not, as a file git ignores.
+        in its tree, taking the reads of each module of `whole`, which ran
+        every test, from `readings` alone, and digests each file read that
+        the checkout at `root` holds outside the tree.
         """
-        held   = entries(self.tree) | {"."}
-        joined = self.readings.model_copy(update={"modules": self.standing}) | readings
-
-        for reads in [
-            joined.collection,
-            *joined.fixtures.values(),
-            *joined.loaders.values(),
-            *joined.modules.values()
-        ]:
-            reads.opaque |= any(
-                (root / path).exists() for path in (reads.files | reads.folders) - held
+        standing = {
+            path: reads for path, reads in self.standing.items() if path not in whole
+        }
+        joined = self.readings.model_copy(update={"modules": standing}) | readings
+        read   = set().union(
+            *(
+                reads.files
+                for reads in [
+                    joined.collection,
+                    *joined.fixtures.values(),
+                    *joined.loaders.values(),
+                    *joined.modules.values()
+                ]
             )
+        )
 
-        return self.model_copy(update={"readings": joined})
+        return self.model_copy(
+            update = {
+                "ignored"  : {
+                    path: held
+                    for path in read - self.tree.keys()
+                    if (held := digest(root / path)) is not None
+                },
+                "readings" : joined
+            }
+        )
 
     @classmethod
     def read(cls, path: Path) -> Self | None:
@@ -253,17 +275,20 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         except FileNotFoundError, ValidationError:
             return None
 
-    def selected(self, tree: Mapping[str, str]) -> Selection:
+    def selected(self, root: Path, tree: Mapping[str, str]) -> Selection:
         """
         Selects the test modules reading a file that changed between the
-        record's tree and `tree`, or a folder whose entries moved.
+        record's tree and `tree`, a file outside the tree whose digest in
+        the checkout at `root` changed, or a folder whose entries moved.
 
         Returns:
             The selection, taking every test where a file every test reads
             changed, a file compiled code reads changed, or a change reached
             what the collection read.
         """
-        changed  = {path for path, _ in self.tree.items() ^ tree.items()}
+        changed = {path for path, _ in self.tree.items() ^ tree.items()} | {
+            path for path, held in self.ignored.items() if digest(root / path) != held
+        }
         moved    = entries(self.tree) ^ entries(tree)
         listed   = {str(PurePosixPath(entry).parent) for entry in moved}
         compiled = sorted(
@@ -362,6 +387,12 @@ class Listener:
     How many calls each cached loader had taken when last counted.
     """
 
+    checks: dict[str, bool] = field(default_factory=dict)
+    """
+    Whether each code file `checked` named is one the checkout holds outside
+    its environment, keyed by the name the code carries.
+    """
+
     held: list[tuple[object, str]] = field(default_factory=list)
     """
     Each instance a `functools.cached_property` kept a value on since the
@@ -410,12 +441,18 @@ class Listener:
 
     def checked(self, file: str) -> bool:
         """
-        Whether `file` is one the checkout holds outside its environment.
+        Whether `file`, its symbolic links and `..` parts resolved, is one
+        the checkout holds outside its environment.
         """
-        return (
-            file.startswith(f"{self.root}/")
-            and not file.startswith(f"{self.root}/.venv/")
-        )
+        if file not in self.checks:
+            path              = Path(file).resolve()
+            self.checks[file] = (
+                Path(file).is_absolute()
+                and path.is_relative_to(self.root)
+                and not path.is_relative_to(self.root / ".venv")
+            )
+
+        return self.checks[file]
 
     def counted(self):
         """
@@ -461,7 +498,10 @@ class Listener:
         ):
             return
 
-        path = Path(fsdecode(named)).resolve()
+        named = fsdecode(named)
+        if event == "sqlite3.connect" and named.startswith("file:"):
+            named = url2pathname(urlsplit(named).path)
+        path = Path(named).resolve()
         if not path.is_relative_to(self.root) or not self.unheard.isdisjoint(
             (inside := path.relative_to(self.root)).parts[:1]
         ):
@@ -677,6 +717,22 @@ class Selector:
     The identity of each test another plugin deselected.
     """
 
+    lost: set[str] = field(default_factory=set)
+    """
+    The test modules a node id names, or holding a test the run left out
+    other than through the mark expression, each by its path.
+    """
+
+    marked: set[int] = field(default_factory=set)
+    """
+    The identity of each test the mark expression deselected.
+    """
+
+    narrowed: bool = False
+    """
+    Whether the run collects only the paths its arguments name.
+    """
+
     received: Readings = field(default_factory=Readings)
     """
     What each worker of `pytest-xdist` read.
@@ -687,26 +743,58 @@ class Selector:
     The record of the last passing run, where one is kept.
     """
 
+    taken: set[str] = field(default_factory=set)
+    """
+    The test modules the run collected, each by its path.
+    """
+
     tree: dict[str, str] = field(default_factory=dict)
     """
     The tree the run reads, which the controlling process alone stages.
     """
 
+    @property
+    def complete(self) -> bool:
+        """
+        Whether the run took every test it had to, meaning every test of
+        each module the selection names or, where every test runs, every
+        test of the collection its arguments left unnarrowed.
+        """
+        if self.selection.reason:
+            return not (self.lost or self.narrowed)
+
+        return self.selection.modules <= self.whole
+
+    @property
+    def whole(self) -> set[str]:
+        """
+        Picks the test modules collected whose every test ran, apart from
+        those the mark expression deselected.
+        """
+        return self.taken - self.lost
+
     @hookimpl(wrapper=True)
     def pytest_collection_modifyitems(self, items: list[Item]) -> Generator[None, object, object]:
         """
         Takes back each test of a module the selection names that
-        `pytest-testmon` deselected.
+        `pytest-testmon` deselected, and keeps each module collected beside
+        each holding a test the run left out.
         """
-        named = [item for item in items if checkout_relative(
+        collected = {id(item): checkout_relative(
             path = item.path,
             root = self.root
-        ) in self.selection.modules]
+        ) for item in items}
+        named = [
+            item for item in items if collected[id(item)] in self.selection.modules
+        ]
         try:
             return (yield)
         finally:
             present = {*map(id, items), *self.deselected}
             items.extend(item for item in named if id(item) not in present)
+            ran = {*map(id, items), *self.marked}
+            self.taken.update(collected.values())
+            self.lost.update(path for key, path in collected.items() if key not in ran)
 
     @hookimpl(optionalhook=True)
     def pytest_configure_node(self, node: object):
@@ -718,9 +806,13 @@ class Selector:
     def pytest_deselected(self, items: Collection[object]):
         """
         Keeps each test another plugin deselected, so the selection takes
-        none of them back.
+        none of them back, apart from those the mark expression deselected.
         """
         self.deselected.update(map(id, items))
+        if any(
+            frame.f_code is deselect_by_mark.__code__ for frame, _ in walk_stack(None)
+        ):
+            self.marked.update(map(id, items))
 
     @hookimpl(tryfirst=True)
     def pytest_ignore_collect(self, collection_path: Path) -> bool | None:
@@ -744,15 +836,23 @@ class Selector:
     @hookimpl(trylast=True)
     def pytest_sessionfinish(self, exitstatus: int, session: Session):
         """
-        Keeps the record of a passing run, from the controlling process.
+        Keeps the record of a passing run that took every test it had to,
+        from the controlling process, and hands the modules a worker of
+        `pytest-xdist` collected to that process.
         """
-        if exitstatus == ExitCode.OK and not hasattr(session.config, "workerinput"):
-            listener = session.config.pluginmanager.get_plugin("reads-listener")
+        config = session.config
+        if hasattr(config, "workerinput"):
+            config.workeroutput |= {
+                "lost"  : sorted(self.lost),
+                "taken" : sorted(self.taken)
+            }
+        elif exitstatus == ExitCode.OK and self.complete:
+            listener = config.pluginmanager.get_plugin("reads-listener")
             self.kept.write_text(
                 (
                     (self.record or Ledger(tree={}))
                     .model_copy(update={"tree": self.tree})
-                    .kept(self.received | listener.readings, self.root)
+                    .kept(self.received | listener.readings, self.root, self.whole)
                     .model_dump_json()
                 ),
                 encoding = "utf-8"
@@ -761,10 +861,14 @@ class Selector:
     @hookimpl(optionalhook=True)
     def pytest_testnodedown(self, node: object):
         """
-        Joins what a worker of `pytest-xdist` read to what the others did.
+        Joins what a worker of `pytest-xdist` read and collected to what the
+        others did.
         """
-        if "reads" in node.workeroutput:
-            self.received |= Readings.model_validate(node.workeroutput["reads"])
+        output = node.workeroutput
+        if "reads" in output:
+            self.received |= Readings.model_validate(output["reads"])
+        self.lost.update(output.get("lost", ()))
+        self.taken.update(output.get("taken", ()))
 
 
 def cached(values: Collection[object]) -> Generator[_lru_cache_wrapper]:
@@ -794,6 +898,20 @@ def checkout_relative(path: Path, root: Path) -> str:
             .relative_to(root)
             .as_posix()
     )
+
+
+def digest(path: Path) -> str | None:
+    """
+    Hashes the file at `path`.
+
+    Returns:
+        Its SHA-256 digest, or `None` where no file can be read there.
+    """
+    try:
+        with path.open("rb") as file:
+            return file_digest(file, "sha256").hexdigest()
+    except OSError:
+        return None
 
 
 def entries(tree: Collection[str]) -> set[str]:
@@ -916,10 +1034,19 @@ def pytest_configure(config: Config):
         record   = Ledger.read(config.option.reads)
         tree     = staged(config.option.staged, root)
         selector = Selector(
-            kept      = config.option.reads,
+            kept = config.option.reads,
+            lost = {
+                checkout_relative(
+                    path = config.invocation_params.dir / node.partition("::")[0],
+                    root = root
+                )
+                for node in config.args
+                if "::" in node
+            },
+            narrowed  = config.args_source is Config.ArgsSource.ARGS,
             record    = record,
             root      = root,
-            selection = record.selected(tree) if record else Selection(
+            selection = record.selected(root, tree) if record else Selection(
                 reason = "no passing run is on record"
             ),
             tree = tree

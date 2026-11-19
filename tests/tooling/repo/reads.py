@@ -8,6 +8,7 @@ over a scratch project.
 
 from collections.abc import Mapping
 from common.reads    import SUITE, passed_modules
+from hashlib         import sha256
 from json            import loads
 from os              import O_APPEND, O_RDONLY, O_RDWR, O_TRUNC, O_WRONLY
 from pathlib         import Path
@@ -21,21 +22,19 @@ from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selec
 
 def affected(project: Pytester, *arguments: str) -> tuple[set[str], str]:
     """
-    Stages the project and runs `pytest` over it with the plugin, leaving
-    out syrupy, whose session a run in this process would replace for the
-    rest of the suite.
+    Stages the project and runs `pytest` over it with the plugin in a
+    process of its own, since the audit hook the plugin adds outlives the
+    run.
 
     Returns:
         The test modules that ran, and the header the plugin printed.
     """
     check_output(["git", "add", "--all"], cwd=project.path)
-    result = project.runpytest_inprocess(
+    result = project.runpytest_subprocess(
         "-p",
         "tidemark.tooling.repo.reads",
         "-p",
         "no:randomly",
-        "-p",
-        "no:syrupy",
         "-p",
         "no:pytest-testmon",
         "-rA",
@@ -122,6 +121,11 @@ def record() -> Ledger:
             {"tests/lister.py", "tests/spawner.py"},
             id = "listed"
         ),
+        param(
+            {"data/listed/new/one.txt": "100644 w"},
+            {"tests/lister.py", "tests/spawner.py"},
+            id = "nested"
+        ),
         param({"data/listed/one.txt": "100644 n"}, {"tests/spawner.py"}, id="entry"),
         param({"docs/page.md": "100644 m"}, {"tests/spawner.py"}, id="unread"),
         param({"src/pkg/code.py": "100644 d"}, set(), id="traced"),
@@ -135,7 +139,8 @@ def record() -> Ledger:
 def test_a_change_selects_each_module_reading_it(
     change   : Mapping[str, str | None],
     record   : Ledger,
-    selected : set[str]
+    selected : set[str],
+    tmp_path : Path
 ):
     """
     Pins that a change selects each test module reading the changed file,
@@ -145,7 +150,7 @@ def test_a_change_selects_each_module_reading_it(
     """
     changed   = record.tree | change
     tree      = {path: meta for path, meta in changed.items() if meta is not None}
-    selection = record.selected(tree)
+    selection = record.selected(tmp_path, tree)
 
     assert (
         selection.modules, selection.reason, selection.opaque
@@ -179,15 +184,16 @@ def test_a_change_selects_each_module_reading_it(
     ]
 )
 def test_a_change_every_test_reads_runs_every_test(
-    change : Mapping[str, str],
-    reason : str,
-    record : Ledger
+    change   : Mapping[str, str],
+    reason   : str,
+    record   : Ledger,
+    tmp_path : Path
 ):
     """
     Pins that a change to a file every test reads, a file compiled code
     reads, or a file the collection read takes every test.
     """
-    assert record.selected(record.tree | change).reason == reason
+    assert record.selected(tmp_path, record.tree | change).reason == reason
 
 
 def heard(
@@ -225,13 +231,13 @@ def heard(
         param(
             Selection(changed=1, modules=frozenset({"tests/a.py"}), opaque=1),
             "reads: 1 file changed since the last passing run reaches 1 test "
-            "module, 1 of them starting a process or reading a file git ignores",
+            "module, 1 of them starting a process",
             id = "one"
         ),
         param(
             Selection(changed=2, modules=frozenset({"tests/a.py", "tests/b.py"})),
             "reads: 2 files changed since the last passing run reach 2 test "
-            "modules, 0 of them starting a process or reading a file git ignores",
+            "modules, 0 of them starting a process",
             id = "several"
         )
     ]
@@ -314,6 +320,30 @@ def test_an_open_writes_by_its_mode_or_its_flags(
     assert written(flags=flags, mode=mode) is writes
 
 
+def test_a_cached_value_is_read_again_by_the_next_module(project: Pytester):
+    """
+    Pins that a value a `cached_property` of the checkout kept in one test
+    module lands its read under the next module reading it as well, so a
+    change to the file selects both.
+    """
+    (project.path / "tests/holding.py").write_text(
+        "from functools import cached_property\nfrom pathlib import Path\n\n\n"
+        "class Holding:\n    @cached_property\n    def text(self):\n"
+        "        return Path('data/a.txt').read_text()\n\n\nheld = Holding()\n"
+    )
+    for name in ["first", "second"]:
+        (project.path / f"tests/test_{name}.py").write_text(
+            f"from holding import held\n\n\ndef test_{name}():\n    assert held.text\n"
+        )
+    affected(project)
+    (project.path / "data/a.txt").write_text("b\n")
+
+    assert affected(project)[0] == {
+        "tests/test_first.py", "tests/test_reader.py",
+        "tests/test_second.py", "tests/test_spawner.py"
+    }
+
+
 def test_a_cached_value_of_the_checkout_is_dropped_as_its_module_ends(
     listener : Listener,
     probe    : ModuleType
@@ -328,24 +358,6 @@ def test_a_cached_value_of_the_checkout_is_dropped_as_its_module_ends(
     listener.ended()
 
     assert ("text" in vars(loaded), listener.at.files) == (False, {"a.txt"})
-
-
-def test_a_change_every_test_reads_switches_testmon_to_every_test(project: Pytester):
-    """
-    Pins that a run handed `--testmon-forceselect` takes
-    `--testmon-noselect` in its place once a file every test reads changed,
-    so every module runs.
-    """
-    affected(project, "--testmon-forceselect")
-    (project.path / "uv.lock").write_text("")
-
-    assert affected(project, "--testmon-forceselect") == (
-        {
-            "tests/test_bystander.py", "tests/test_lister.py",
-            "tests/test_reader.py", "tests/test_spawner.py"
-        },
-        "reads: every test runs, since `uv.lock` changed"
-    )
 
 
 @mark.parametrize(
@@ -369,6 +381,13 @@ def test_a_change_every_test_reads_switches_testmon_to_every_test(project: Pytes
             {"data/held.db"},
             set(),
             id = "database"
+        ),
+        param(
+            "sqlite3.connect",
+            ("file:data/held%20copy.db?mode=ro",),
+            {"data/held copy.db"},
+            set(),
+            id = "database-uri"
         ),
         param("open", ("/outside/a.txt", "r", O_RDONLY), set(), set(), id="outside"),
         param("open", (".git/HEAD", "r", O_RDONLY), set(), set(), id="git"),
@@ -441,7 +460,28 @@ def test_a_read_the_machinery_makes_lands_nowhere(name: str, listener: Listener)
     assert listener.at.files == set()
 
 
-def test_a_change_reaching_an_opaque_collection_runs_every_test(record: Ledger):
+def test_a_change_every_test_reads_switches_testmon_to_every_test(project: Pytester):
+    """
+    Pins that a run handed `--testmon-forceselect` takes
+    `--testmon-noselect` in its place once a file every test reads changed,
+    so every module runs.
+    """
+    affected(project, "--testmon-forceselect")
+    (project.path / "uv.lock").write_text("")
+
+    assert affected(project, "--testmon-forceselect") == (
+        {
+            "tests/test_bystander.py", "tests/test_lister.py",
+            "tests/test_reader.py", "tests/test_spawner.py"
+        },
+        "reads: every test runs, since `uv.lock` changed"
+    )
+
+
+def test_a_change_reaching_an_opaque_collection_runs_every_test(
+    record   : Ledger,
+    tmp_path : Path
+):
     """
     Pins that the collection starting a process takes every test on any
     untraced change.
@@ -449,32 +489,25 @@ def test_a_change_reaching_an_opaque_collection_runs_every_test(record: Ledger):
     record.readings.collection.opaque = True
 
     assert record.selected(
+        tmp_path,
         record.tree | {"docs/page.md": "100644 m"}
     ).reason == "a change reaches what the collection read"
 
 
-def test_a_failed_run_keeps_no_record(project: Pytester):
-    """
-    Pins that a run with a failing test keeps no record, so the next one
-    takes every test.
-    """
-    (project.path / "data/a.txt").write_text("")
-    affected(project)
-
-    assert (project.path / ".reads").exists() is False
-
-
+@mark.parametrize("scope", ["package", "session"])
 def test_a_fixture_built_once_lands_its_reads_under_each_module_requesting_it(
-    project: Pytester
+    project : Pytester,
+    scope   : str
 ):
     """
-    Pins that what a session fixture reads lands under the fixture, and that
-    a change to it selects the module requesting the fixture.
+    Pins that what a package or session fixture reads lands under the
+    fixture, and that a change to it selects the module requesting the
+    fixture.
     """
     (project.path / "data/held.txt").write_text("held\n")
     (project.path / "tests/conftest.py").write_text(
         "from pathlib import Path\nfrom pytest import fixture\n\n\n"
-        "@fixture(scope='session')\ndef held():\n"
+        f"@fixture(scope='{scope}')\ndef held():\n"
         "    return Path('data/held.txt').read_text()\n"
     )
     (project.path / "tests/test_held.py").write_text(
@@ -517,38 +550,47 @@ def probe(listener: Listener, monkeypatch: MonkeyPatch) -> ModuleType:
     return module
 
 
-def test_a_kept_record_names_each_module_read(project: Pytester):
+def test_a_failed_run_keeps_no_record(project: Pytester):
     """
-    Pins what the record holds of each module after the first run.
+    Pins that a run with a failing test keeps no record, so the next one
+    takes every test.
     """
+    (project.path / "data/a.txt").write_text("")
     affected(project)
-    modules = loads((project.path / ".reads").read_text())["readings"]["modules"]
 
-    assert {path: (
-        sorted(reads["files"]),
-        sorted(reads["folders"]),
-        reads["opaque"]
-    ) for path, reads in modules.items()} == {
-        "tests/test_bystander.py" : ([], [], False),
-        "tests/test_lister.py"    : ([], ["data"], False),
-        "tests/test_reader.py"    : (["data/a.txt"], [], False),
-        "tests/test_spawner.py"   : ([], [], True)
-    }
+    assert (project.path / ".reads").exists() is False
 
 
-def test_a_read_in_another_module_import_lands_under_the_collection(listener: Listener):
+@mark.parametrize(
+    ("file", "collected"),
+    [
+        param("src/pkg.py", True, id="checkout"),
+        param(".mise/bin/../../.venv/bin/pytest", False, id="environment"),
+        param("<frozen runpy>", False, id="unnamed")
+    ]
+)
+def test_a_read_in_another_module_import_lands_under_the_collection(
+    collected : bool,
+    file      : str,
+    listener  : Listener
+):
     """
     Pins that a read made while another module of the checkout runs its
-    import lands under the collection, which every later test inherits.
+    import lands under the collection, which every later test inherits,
+    whereas one made while a script of the environment runs, named through
+    `..`, lands under the test module.
     """
     heard(
         arguments = (str(listener.root / "a.txt"), "r", O_RDONLY),
         event     = "open",
-        file      = str(listener.root / "src/pkg.py"),
+        file      = file if file.startswith("<") else str(listener.root / file),
         listener  = listener
     )
 
-    assert (listener.at.files, listener.collection.files) == (set(), {"a.txt"})
+    assert (bool(listener.at.files), listener.collection.files) == (
+        not collected,
+        {"a.txt"} if collected else set()
+    )
 
 
 @fixture
@@ -593,15 +635,23 @@ def project(monkeypatch: MonkeyPatch, pytester: Pytester) -> Pytester:
     return pytester
 
 
-def test_a_recorder_outside_any_key_hears_nothing(listener: Listener):
+def test_a_kept_record_names_each_module_read(project: Pytester):
     """
-    Pins that a read heard with no test, fixture, or collection running
-    lands nowhere.
+    Pins what the record holds of each module after the first run.
     """
-    listener.moved(None, None)
-    heard(event="_posixsubprocess.fork_exec", listener=listener)
+    affected(project)
+    modules = loads((project.path / ".reads").read_text())["readings"]["modules"]
 
-    assert listener.readings.modules["tests/case.py"].opaque is False
+    assert {path: (
+        sorted(reads["files"]),
+        sorted(reads["folders"]),
+        reads["opaque"]
+    ) for path, reads in modules.items()} == {
+        "tests/test_bystander.py" : ([], [], False),
+        "tests/test_lister.py"    : ([], ["data"], False),
+        "tests/test_reader.py"    : (["data/a.txt"], [], False),
+        "tests/test_spawner.py"   : ([], [], True)
+    }
 
 
 @mark.parametrize(
@@ -646,6 +696,17 @@ def test_a_run_collects_each_module_reading_a_change(
     assert affected(project, *workers)[0] == ran
 
 
+def test_a_recorder_outside_any_key_hears_nothing(listener: Listener):
+    """
+    Pins that a read heard with no test, fixture, or collection running
+    lands nowhere.
+    """
+    listener.moved(None, None)
+    heard(event="_posixsubprocess.fork_exec", listener=listener)
+
+    assert listener.readings.modules["tests/case.py"].opaque is False
+
+
 def test_a_selector_hands_its_selection_to_each_worker_and_joins_their_reads(
     tmp_path: Path
 ):
@@ -658,9 +719,11 @@ def test_a_selector_hands_its_selection_to_each_worker_and_joins_their_reads(
     node      = SimpleNamespace(
         workerinput  = {},
         workeroutput = {
-            "reads": Readings(modules={"tests/a.py": Reads(files={"a"})}).model_dump(
+            "lost"  : ["tests/b.py"],
+            "reads" : Readings(modules={"tests/a.py": Reads(files={"a"})}).model_dump(
                 mode = "json"
-            )
+            ),
+            "taken" : ["tests/a.py", "tests/b.py"]
         }
     )
     selector.pytest_configure_node(node)
@@ -669,8 +732,65 @@ def test_a_selector_hands_its_selection_to_each_worker_and_joins_their_reads(
 
     assert (
         Selection.model_validate(node.workerinput["reads"]),
-        selector.received.modules["tests/a.py"].files
-    ) == (selection, {"a"})
+        selector.received.modules["tests/a.py"].files,
+        selector.whole, selector.complete
+    ) == (selection, {"a"}, {"tests/a.py"}, True)
+
+
+def test_a_test_the_mark_expression_deselects_stays_out_of_a_selected_module(
+    project: Pytester
+):
+    """
+    Pins that a module the selection names leaves out each test the mark
+    expression deselected, which would fail here, and that the run still
+    keeps its record.
+    """
+    project.makeini(
+        "[pytest]\naddopts = -m 'not network'\nmarkers = network: reaches a service\n"
+    )
+    (project.path / "tests/test_fetcher.py").write_text(
+        "from pathlib import Path\nfrom pytest import mark\n\n\n"
+        "def test_read():\n    assert Path('data/a.txt').read_text()\n\n\n"
+        "@mark.network\ndef test_fetched():\n    raise AssertionError\n"
+    )
+    affected(project)
+    kept = project.path / ".reads"
+    held = loads(kept.read_text())["tree"]["data/a.txt"]
+    (project.path / "data/a.txt").write_text("b\n")
+
+    assert (
+        affected(project)[0],
+        loads(kept.read_text())["tree"]["data/a.txt"] != held
+    ) == (
+        {"tests/test_fetcher.py", "tests/test_reader.py", "tests/test_spawner.py"},
+        True
+    )
+
+
+@mark.parametrize(
+    ("text", "selected"),
+    [
+        param("A=1\n", set(), id="unchanged"),
+        param("A=2\n", {"tests/reader.py", "tests/spawner.py"}, id="changed"),
+        param(None, {"tests/reader.py", "tests/spawner.py"}, id="removed")
+    ]
+)
+def test_a_change_to_an_ignored_file_selects_each_module_reading_it(
+    record   : Ledger,
+    selected : set[str],
+    text     : str | None,
+    tmp_path : Path
+):
+    """
+    Pins that a file git ignores selects each module reading it once its
+    digest differs from the one the record kept, or the file is gone.
+    """
+    record.ignored = {".env": sha256(b"A=1\n").hexdigest()}
+    record.readings.modules["tests/reader.py"].files.add(".env")
+    if text is not None:
+        (tmp_path / ".env").write_text(text)
+
+    assert record.selected(tmp_path, record.tree).modules == selected
 
 
 def test_the_entries_of_a_tree_hold_each_folder_above_a_path():
@@ -680,35 +800,81 @@ def test_the_entries_of_a_tree_hold_each_folder_above_a_path():
     assert entries(["a/b/c.txt", "d.txt"]) == {"a", "a/b", "a/b/c.txt", "d.txt"}
 
 
-def test_the_kept_record_joins_the_runs_and_marks_ignored_reads(
+def test_the_kept_record_rebuilds_each_whole_module_and_digests_ignored_reads(
     record   : Ledger,
     tmp_path : Path
 ):
     """
-    Pins that the record a run keeps joins its reads with the earlier ones
-    of each module still in the tree, drops a module the tree lost, and
-    marks a read of a file the checkout holds but git ignores as opaque.
+    Pins that the record a run keeps takes the reads of each module that
+    ran every test from this run alone, so an opaque mark clears, joins them
+    with the earlier ones of each module that ran in part, drops a module
+    the tree lost, and digests each file read that git ignores, leaving out
+    a folder it ignores.
     """
     (tmp_path / ".env").write_text("A=1\n")
+    (tmp_path / "src/__pycache__").mkdir(parents=True)
     kept = record.kept(
         Readings(
             modules = {
-                "tests/bystander.py" : Reads(files={".env"}),
-                "tests/reader.py"    : Reads(files={"data/held.txt"}, folders={"."})
+                "tests/bystander.py" : Reads(
+                    files   = {".env"},
+                    folders = {"src/__pycache__"}
+                ),
+                "tests/reader.py"    : Reads(files={"data/held.txt"}),
+                "tests/spawner.py"   : Reads()
             }
         ),
-        tmp_path
-    ).readings.modules
+        tmp_path,
+        {"tests/bystander.py", "tests/spawner.py"}
+    )
+    modules = kept.readings.modules
 
     assert (
-        kept.keys() >= {"tests/bystander.py", "tests/reader.py"},
-        "tests/gone.py" in kept,
-        kept["tests/bystander.py"].opaque,
-        kept["tests/reader.py"]
+        sorted(modules),
+        modules["tests/bystander.py"],
+        modules["tests/reader.py"].files,
+        modules["tests/spawner.py"].opaque,
+        kept.ignored
     ) == (
-        True, False, True,
-        Reads(files={"data/a.txt", "data/held.txt"}, folders={"."})
+        [
+            "tests/bystander.py", "tests/held.py", "tests/lister.py",
+            "tests/reader.py", "tests/spawner.py"
+        ],
+        Reads(files={".env"}, folders={"src/__pycache__"}),
+        {"data/a.txt", "data/held.txt"},
+        False,
+        {".env": sha256(b"A=1\n").hexdigest()}
     )
+
+
+@mark.parametrize(
+    ("recorded", "arguments"),
+    [
+        param(True, ("-k", "spawned"), id="keyword"),
+        param(True, ("tests/test_spawner.py::test_spawned",), id="other-node"),
+        param(True, ("tests/test_reader.py::test_read",), id="named-node"),
+        param(False, ("-k", "spawned"), id="first-keyword"),
+        param(False, ("tests/test_spawner.py",), id="first-path")
+    ]
+)
+def test_a_narrowed_run_keeps_no_record(
+    arguments : tuple[str, ...],
+    project   : Pytester,
+    recorded  : bool
+):
+    """
+    Pins that a passing run leaving out a test it had to take, through a
+    keyword, a node id, or a path, keeps the record it found, so the next
+    run still takes each module reading the change.
+    """
+    if recorded:
+        affected(project)
+    kept = project.path / ".reads"
+    held = kept.read_bytes() if recorded else None
+    (project.path / "data/a.txt").write_text("b\n")
+    affected(project, *arguments)
+
+    assert (kept.read_bytes() if kept.exists() else None) == held
 
 
 def test_the_plugin_without_a_record_named_keeps_nothing(
