@@ -12,9 +12,10 @@ and the frame the saved ranges and a provided file make together.
 
 from collections.abc    import Callable, Mapping, Sequence
 from common.series      import fresh, saved, saved_levels, utc, whole_month
-from common.services    import Answered, Answering, CAMP_ELLIS, CoopsReading, HOURLY, PRELIMINARY, UsgsReading, VERIFIED
-from common.services    import coops_inventory, coops_levels, coops_means, erddap_info, erddap_nothing, erddap_readings
-from common.services    import erddap_refusal, erddap_series, erddap_tally, usgs_feature, usgs_page, usgs_series
+from common.services    import Answered, Answering, CAMP_ELLIS, CoopsReading, FLAGGED, HOURLY, PRELIMINARY, UsgsReading
+from common.services    import VERIFIED, coops_inventory, coops_levels, coops_means, erddap_info, erddap_nothing
+from common.services    import erddap_readings, erddap_refusal, erddap_series, erddap_tally, usgs_feature, usgs_page
+from common.services    import usgs_series
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import date, datetime, timedelta
 from json               import dumps
@@ -814,7 +815,7 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
     saved(
         series    = bath,
         readings  = erddap_readings([0.2], [0], qartod_qc_rollup=[1]),
-        variables = ("navd88_meters", "qartod_qc_rollup", "time")
+        variables = FLAGGED
     )
     answering(
         ErddapRecord,
@@ -1662,7 +1663,7 @@ def test_a_day_whose_flag_the_erddap_revised_is_patched_into_its_file(
             [0, 60 * 24],
             qartod_qc_rollup = [flag, 1]
         ),
-        variables = ("navd88_meters", "qartod_qc_rollup", "time")
+        variables = FLAGGED
     )
     answering(
         ErddapRecord,

@@ -12,7 +12,7 @@ from collections.abc     import Callable
 from common.interpreters import started
 from common.matchup      import GOOD, TERMS, UNSCREENED, sampled
 from common.series       import saved, utc
-from common.services     import erddap_readings
+from common.services     import FLAGGED, erddap_readings
 from datetime            import date, timedelta
 from numpy.random        import default_rng
 from os       import environ
@@ -78,7 +78,7 @@ def gauged(gauges: int) -> int:
         saved(
             ErddapSeries(station=f"Gauge_{each}"),
             readings  = readings,
-            variables = ("navd88_meters", "qartod_qc_rollup", "time")
+            variables = FLAGGED
         )
 
     return ErddapSeries(station="Gauge_0").frame(
