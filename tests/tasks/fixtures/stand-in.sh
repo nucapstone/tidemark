@@ -1,6 +1,6 @@
 printf '%s\n' "${0##*/} $*" >> "$CALLS"
 [ -z "${FAILS-}" ] || case "${0##*/} $*" in
-  *"$FAILS"*) exit 1 ;;
+  *"$FAILS"*) exit "${STATUS:-1}" ;;
 esac
 case ${0##*/} in
   curl)
@@ -8,8 +8,10 @@ case ${0##*/} in
     case $* in
       *tidemark.fyi/mise\ *)
         printf '%s\n' \
-          'mkdir -p "${MISE_INSTALL_PATH%/*}"' \
-          "cp '${0%/*}/mise' \"\$MISE_INSTALL_PATH\"" \
+          'test -f "$MISE_INSTALL_PATH" || {' \
+          '  mkdir -p "${MISE_INSTALL_PATH%/*}"' \
+          "  cp '${0%/*}/mise' \"\$MISE_INSTALL_PATH\"" \
+          '}' \
           'exec -a "$0" "$MISE_INSTALL_PATH" "$@"' > "$written"
         ;;
       *) : > "$written" ;;

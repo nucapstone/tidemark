@@ -15,7 +15,7 @@ from os           import environ
 from pathlib      import Path
 from pydantic     import BaseModel
 from pytest       import FixtureRequest, ParameterSet, fixture, mark, param
-from re           import findall
+from re           import MULTILINE, findall
 from shutil       import which
 from subprocess   import DEVNULL, run
 from tomllib      import loads
@@ -86,9 +86,11 @@ def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
     """
     Puts the stand-in `fixtures/stand-in.sh` in place of `curl` and `mise`,
     which records each call in the file `CALLS` names and fails the call
-    holding `FAILS`, its `curl` writing an installer that copies the
-    stand-in `mise` to `MISE_INSTALL_PATH` and runs it through `exec -a`, as
-    the installer `mise generate install-script` writes does.
+    holding `FAILS` with the status `STATUS` names, 1 where it names none,
+    its `curl` writing an installer that copies the stand-in `mise` to
+    `MISE_INSTALL_PATH` where no file is there yet and runs what is there
+    through `exec -a`, as the installer `mise generate install-script`
+    writes does.
 
     Returns:
         A function running a script under `shell` in a UTF-8 locale with no
@@ -105,7 +107,7 @@ def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
     home.mkdir()
     tools.mkdir()
 
-    for tool in ("bash", "cp", "mkdir", "mktemp", "sh"):
+    for tool in ("awk", "bash", "cp", "mkdir", "mktemp", "mv", "sh"):
         (tools / tool).symlink_to(which(tool))
 
     def start(*argv: str, script: Path = PUBLIC / "start", **posed: str) -> Started:
@@ -176,19 +178,21 @@ def test_the_bootstrap_config_runs_the_pinned_gh():
     assert set(findall(r"gh@(\S+)", config)) == {MISE["tools"]["gh"]}
 
 
-def test_the_installer_is_what_mise_generates_for_the_pinned_mise():
+def test_the_installer_and_the_script_pin_the_minimum_mise():
     """
-    Asserts that `docs/public/mise` is the script `mise generate
-    install-script` writes for the `min_version` `.mise/config.toml` sets.
+    Asserts that the version `docs/public/mise` installs where no
+    `MISE_VERSION` is set and the one the script holds an existing `mise` to
+    are both the `min_version` `.mise/config.toml` sets, while `lock:check`
+    holds the rest of the installer to what `mise generate install-script`
+    writes for that version.
     """
-    generated = run(
-        ["mise", "generate", "install-script", "--version", MISE["min_version"]],
-        capture_output = True,
-        check          = True,
-        encoding       = "utf-8"
-    ).stdout
+    installer = (PUBLIC / "mise").read_text(encoding="utf-8")
+    script    = (PUBLIC / "start").read_text(encoding="utf-8")
 
-    assert generated == (PUBLIC / "mise").read_text(encoding="utf-8")
+    assert [
+        *findall(r"MISE_VERSION:-([^}]+)}", installer),
+        *findall(r"^ *pinned=(\S+)$", script, MULTILINE)
+    ] == [MISE["min_version"]] * 2
 
 
 def test_the_script_holds_only_ascii_inside_one_group():
@@ -244,6 +248,42 @@ def test_the_setup_installs_before_it_replays_on_the_terminal():
     assert (setup["depends"], setup["raw"]) == (["setup:install"], True)
 
 
+@mark.parametrize(
+    "found, replaced",
+    [
+        param("2026.11.8", True, id="older"),
+        param("2026.11.9", False, id="same"),
+        param("2026.12.0", False, id="newer")
+    ]
+)
+def test_a_run_replaces_only_an_older_mise(
+    found    : str,
+    replaced : bool,
+    started  : Starting,
+    tmp_path : Path
+):
+    """
+    Asserts that a run replaces a `mise` at `~/.local/bin/mise` older than
+    the pinned version with the pinned one, and keeps one at that version
+    or newer, since `min_version` is a floor, printing the version of the
+    `mise` it leaves there either way.
+    """
+    existing = tmp_path / "home dir/.local/bin/mise"
+    held     = f"#!/bin/sh\necho '{found} macos-arm64 (2026-11-01)'\n"
+    existing.parent.mkdir(parents=True)
+    existing.write_text(held, encoding="utf-8")
+    existing.chmod(0o755)
+
+    ran = started()
+
+    assert ran.returncode == 0, ran.stderr
+    assert (existing.read_text(encoding="utf-8") != held) == replaced
+    assert ran.stdout.splitlines()[0] == (
+        "2026.11.9 macos-arm64 (2026-11-16)" if replaced
+        else f"{found} macos-arm64 (2026-11-01)"
+    )
+
+
 def test_a_download_cut_short_runs_nothing(started: Starting, tmp_path: Path):
     """
     Asserts that the first half of the script, as a download cut short
@@ -280,6 +320,38 @@ def test_a_run_hands_its_arguments_to_the_setup(started: Starting):
     task.
     """
     assert started("--replay", "1.4.0").calls[-1] == "TIDEMARK_START=--replay 1.4.0"
+
+
+def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(started: Starting):
+    """
+    Asserts that a run downloads the installer and the bootstrap config into
+    one temporary folder, installs `mise` at `~/.local/bin/mise` through
+    `bash`, runs `mise bootstrap` from that folder on that config, and ends
+    on the one line naming what to run next, printing no status line.
+    """
+    ran    = started()
+    folder = ran.calls[0].rpartition(" -o ")[2].rpartition("/")[0]
+
+    assert ran.returncode == 0, ran.stderr
+    assert ran.calls == [
+        f"curl -fsSL https://tidemark.fyi/mise -o {folder}/mise",
+        f"curl -fsSL https://tidemark.fyi/bootstrap.toml -o {folder}/bootstrap.toml",
+        "mise --version",
+        (
+            f"mise -q -C {folder} bootstrap --only "
+            "dotfiles,mise-shell-activate,repos,task --update --skip-dirty --yes"
+        ),
+        f"MISE_GLOBAL_CONFIG_FILE={folder}/bootstrap.toml",
+        "TIDEMARK_START="
+    ]
+    assert ran.stdout.splitlines() == [
+        "2026.11.9 macos-arm64 (2026-11-16)",
+        (
+            "Set up ~/tidemark and mise. Next, in a new terminal: cd ~/tidemark && "
+            "mise test"
+        )
+    ]
+    assert ran.stderr == ""
 
 
 @mark.parametrize("shell", [installed("bash"), installed("zsh")])
@@ -341,33 +413,13 @@ def test_each_task_the_page_lists_next_prints_no_command_line(task: str):
     assert info(task)["quiet"]
 
 
-def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(started: Starting):
+def test_an_interrupted_setup_exits_without_naming_a_step(started: Starting):
     """
-    Asserts that a run downloads the installer and the bootstrap config into
-    one temporary folder, installs `mise` at `~/.local/bin/mise` through
-    `bash`, runs `mise bootstrap` from that folder on that config, and ends
-    on the one line naming what to run next, printing no status line.
+    Asserts that a setup exiting 130, as `mise` does once the reader presses
+    Ctrl-C during a replay, stops the script under each shell with that
+    status and prints neither a failed step nor the closing line.
     """
-    ran    = started()
-    folder = ran.calls[0].rpartition(" -o ")[2].rpartition("/")[0]
+    ran = started(FAILS="bootstrap --only", STATUS="130")
 
-    assert ran.returncode == 0, ran.stderr
-    assert ran.calls == [
-        f"curl -fsSL https://tidemark.fyi/mise -o {folder}/mise",
-        f"curl -fsSL https://tidemark.fyi/bootstrap.toml -o {folder}/bootstrap.toml",
-        "mise --version",
-        (
-            f"mise -q -C {folder} bootstrap --only "
-            "dotfiles,mise-shell-activate,repos,task --update --skip-dirty --yes"
-        ),
-        f"MISE_GLOBAL_CONFIG_FILE={folder}/bootstrap.toml",
-        "TIDEMARK_START="
-    ]
-    assert ran.stdout.splitlines() == [
-        "2026.11.9 macos-arm64 (2026-11-16)",
-        (
-            "Set up ~/tidemark and mise. Next, in a new terminal: cd ~/tidemark && "
-            "mise test"
-        )
-    ]
-    assert ran.stderr == ""
+    assert (ran.returncode, ran.stderr) == (130, "")
+    assert "Next" not in ran.stdout

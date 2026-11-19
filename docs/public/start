@@ -2,7 +2,7 @@
 {
   set -eu
   step=download
-  trap 'status=$?; [ "$status" -eq 0 ] || echo "tidemark: $step failed" >&2' EXIT
+  trap 'case $? in 0 | 130) ;; *) echo "tidemark: $step failed" >&2 ;; esac' EXIT
   folder=$(mktemp -d)
   site=${TIDEMARK_SITE:-https://tidemark.fyi}
   curl -fsSL "$site/mise" -o "$folder/mise"
@@ -10,7 +10,16 @@
 
   step=mise
   export MISE_DISABLE_UPDATE_WARNING=1
-  MISE_INSTALL_PATH=$HOME/.local/bin/mise bash "$folder/mise" --version
+  pinned=2026.11.9
+  bin=$HOME/.local/bin/mise
+  if [ -e "$bin" ] && "$bin" --version 2> /dev/null | awk -F '[. ]' -v pinned="$pinned" '{
+    split(pinned, floor, ".")
+    for (part = 1; part <= 3; part++) if ($part + 0 != floor[part] + 0) exit ($part + 0 > floor[part] + 0)
+    exit 1
+  }'; then
+    mv "$bin" "$folder/replaced"
+  fi
+  MISE_INSTALL_PATH=$bin bash "$folder/mise" --version
   PATH=$HOME/.local/bin:$PATH
 
   step=setup
