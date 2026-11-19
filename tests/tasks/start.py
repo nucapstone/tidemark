@@ -107,7 +107,7 @@ def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
     home.mkdir()
     tools.mkdir()
 
-    for tool in ("awk", "bash", "cp", "mkdir", "mktemp", "mv", "sh"):
+    for tool in ("awk", "bash", "cp", "mkdir", "mktemp", "mv", "rm", "sh"):
         (tools / tool).symlink_to(which(tool))
 
     def start(*argv: str, script: Path = PUBLIC / "start", **posed: str) -> Started:
@@ -138,6 +138,25 @@ def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
         )
 
     return start
+
+
+def held(found: str | None, home: Path) -> str:
+    """
+    Writes a `mise` at `~/.local/bin/mise` under `home` that prints `found`
+    as its version, or exits 1 printing nothing where `found` is `None`.
+
+    Returns:
+        The text written.
+    """
+    existing = home / ".local/bin/mise"
+    text     = "#!/bin/sh\n" + (
+        f"echo '{found} macos-arm64 (2026-11-01)'\n" if found else "exit 1\n"
+    )
+    existing.parent.mkdir(parents=True)
+    existing.write_text(text, encoding="utf-8")
+    existing.chmod(0o755)
+
+    return text
 
 
 def info(task: str) -> dict[str, object]:
@@ -195,20 +214,6 @@ def test_the_installer_and_the_script_pin_the_minimum_mise():
     ] == [MISE["min_version"]] * 2
 
 
-def test_the_script_holds_only_ascii_inside_one_group():
-    """
-    Asserts that the script holds only ASCII bytes and that everything after
-    its shebang sits inside one `{ ... }` group, so a shell reading it from
-    a pipe runs nothing until the group closes.
-    """
-    script = (PUBLIC / "start").read_bytes()
-    lines  = script.decode("ascii").splitlines()
-
-    assert script.isascii()
-    assert (lines[0], lines[1], lines[-1]) == ("#!/bin/sh", "{", "}")
-    assert not any(line[:1] not in {" ", ""} for line in lines[2:-1])
-
-
 @mark.parametrize(
     "failing, step",
     [
@@ -225,15 +230,30 @@ def test_a_failing_step_exits_nonzero_naming_the_step(
 ):
     """
     Asserts that a command failing under each shell stops the script, which
-    exits nonzero on one line naming the step that failed and runs nothing
-    after it.
+    exits nonzero on one line naming the step that failed, runs nothing
+    after it, and removes its temporary folder.
     """
     ran = started(FAILS=failing)
 
     assert ran.returncode != 0
+    assert not Path(ran.calls[0].rpartition(" -o ")[2]).parent.exists()
     assert ran.stderr.splitlines()[-1:] == [f"tidemark: {step} failed"]
     assert failing in ran.calls[-1]
     assert "Next" not in ran.stdout
+
+
+def test_the_script_holds_only_ascii_inside_one_group():
+    """
+    Asserts that the script holds only ASCII bytes and that everything after
+    its shebang sits inside one `{ ... }` group, so a shell reading it from
+    a pipe runs nothing until the group closes.
+    """
+    script = (PUBLIC / "start").read_bytes()
+    lines  = script.decode("ascii").splitlines()
+
+    assert script.isascii()
+    assert (lines[0], lines[1], lines[-1]) == ("#!/bin/sh", "{", "}")
+    assert not any(line[:1] not in {" ", ""} for line in lines[2:-1])
 
 
 def test_the_setup_installs_before_it_replays_on_the_terminal():
@@ -252,32 +272,33 @@ def test_the_setup_installs_before_it_replays_on_the_terminal():
     "found, replaced",
     [
         param("2026.11.8", True, id="older"),
+        param("2026.9.0", True, id="older-minor"),
+        param(None, True, id="broken"),
         param("2026.11.9", False, id="same"),
-        param("2026.12.0", False, id="newer")
+        param("2026.11.10", False, id="newer")
     ]
 )
 def test_a_run_replaces_only_an_older_mise(
-    found    : str,
+    found    : str | None,
     replaced : bool,
     started  : Starting,
     tmp_path : Path
 ):
     """
     Asserts that a run replaces a `mise` at `~/.local/bin/mise` older than
-    the pinned version with the pinned one, and keeps one at that version
-    or newer, since `min_version` is a floor, printing the version of the
-    `mise` it leaves there either way.
+    the pinned version, comparing each part as a number, or printing no
+    version, with the pinned one, and keeps one at that version or newer,
+    since `min_version` is a floor, printing the version of the `mise` it
+    leaves there either way.
     """
-    existing = tmp_path / "home dir/.local/bin/mise"
-    held     = f"#!/bin/sh\necho '{found} macos-arm64 (2026-11-01)'\n"
-    existing.parent.mkdir(parents=True)
-    existing.write_text(held, encoding="utf-8")
-    existing.chmod(0o755)
+    text = held(found, tmp_path / "home dir")
 
     ran = started()
 
     assert ran.returncode == 0, ran.stderr
-    assert (existing.read_text(encoding="utf-8") != held) == replaced
+    assert (
+        (tmp_path / "home dir/.local/bin/mise").read_text(encoding="utf-8") != text
+    ) == replaced
     assert ran.stdout.splitlines()[0] == (
         "2026.11.9 macos-arm64 (2026-11-16)" if replaced
         else f"{found} macos-arm64 (2026-11-01)"
@@ -297,6 +318,19 @@ def test_a_download_cut_short_runs_nothing(started: Starting, tmp_path: Path):
     ran = started(script=cut)
 
     assert (ran.returncode != 0, ran.calls) == (True, [])
+
+
+def test_a_failed_install_keeps_the_older_mise(started: Starting, tmp_path: Path):
+    """
+    Asserts that a run whose install of the pinned `mise` fails leaves an
+    older `mise` at `~/.local/bin/mise` as it found it, since the pinned
+    one installs into the temporary folder and moves over it only once
+    installed.
+    """
+    text = held("2026.11.8", tmp_path / "home dir")
+
+    assert started(FAILS="mise --version").returncode != 0
+    assert (tmp_path / "home dir/.local/bin/mise").read_text(encoding="utf-8") == text
 
 
 def test_a_run_downloads_from_the_site_tidemark_site_names(started: Starting):
@@ -352,6 +386,7 @@ def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(started: Starting):
         )
     ]
     assert ran.stderr == ""
+    assert not Path(folder).exists()
 
 
 @mark.parametrize("shell", [installed("bash"), installed("zsh")])

@@ -67,7 +67,7 @@ Each check is a class under `tidemark.tooling.repo` that extends `Check`, and it
 - The `CITATION.cff` authors or repository address diverge from the manifest's, or its licenses from `docs/licenses.toml`
 - The owners `.github/CODEOWNERS` assigns every path to diverge from the GitHub logins `CITATION.cff` gives the authors as their aliases
 - The title of `LICENSE.md` diverges from the license `docs/licenses.toml` declares, or its copyright holders from the manifest's authors
-- A file the wheel or the site ships, a release asset, or a package `docs/bundled.json` records the site's build carrying falls under no license or source `docs/licenses.toml` lists
+- A file the wheel or the site ships, a release asset, or a package `docs/bundled.json` records the site's build carrying falls under no license or source `docs/licenses.toml` lists, or a file a license's holder names is one the checkout does not ship under that license
 - A committed drawing's `data-cites` names a source whose `files` in `docs/licenses.toml` leave the drawing out
 - A pattern the manifest's `license-files` names matches no file in the checkout
 - The hatchling build requirement is not an exact pin
