@@ -114,25 +114,36 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     @cached_property
     def standalone(self) -> dict[Path, dict]:
         """
-        Reads the inline metadata of every task script under `.mise/tasks/`
-        that declares its own dependencies, which uv locks into a lockfile
-        beside the script. The `script` block is found and stripped of its
-        comment marks the way the reference reader in the Python Packaging
-        Authority's Inline Script Metadata specification does it.
+        Reads the inline metadata of every task script that declares its own
+        dependencies, which uv locks into a lockfile beside the script. Only
+        the files of the tasks mise lists are read, which leaves out the
+        compiled files under `__pycache__`, the lockfiles, and the helper
+        modules beside the scripts. The `script` block is found and stripped
+        of its comment marks the way the reference reader in the Python
+        Packaging Authority's Inline Script Metadata specification does it.
 
         Returns:
             The metadata each such script declares, under its path.
         """
         return {
             path: loads(sub(r"(?m)^# ?", "", block["content"]))
-            for path in sorted(Path(".mise/tasks").rglob("*"))
-            if path.is_file() and (
+            for path in sorted(self.task_files)
+            if (
                 block := search(
                     r"(?m)^# /// script$\s(?P<content>(^#(| .*)$\s)+)^# ///$",
                     self.read(path)
                 )
             )
         }
+
+    @cached_property
+    def task_files(self) -> list[Path]:
+        """
+        Lists the file of every file task in the order of the task names,
+        each relative to the working directory, leaving out the tasks
+        `.mise/config.toml` declares inline.
+        """
+        return [task.declared for task in self.tasks.values() if task.file]
 
     @cached_property
     def tasks(self) -> dict[str, Task]:
