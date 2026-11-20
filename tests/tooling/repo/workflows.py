@@ -65,6 +65,26 @@ def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
         param(
             Altered(
                 check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n    if +: )\*draft",
+                replacement = r"\1${{ !github.event.pull_request.draft || true }}"
+            ),
+            id = "job-guard-joined"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n    if +: )\*draft",
+                replacement = r"\1false"
+            ),
+            id = "job-guard-boolean"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
                 message     = "jobs set an if other than the draft guard: gate",
                 path        = ".github/workflows/site.yml",
                 pattern     = r"always\(\) && (!github\.event\.pull_request\.draft)",
@@ -90,8 +110,10 @@ def test_the_gate_check_holds_a_pull_request_workflow_off_drafts(
     """
     Asserts that the check names a pull-request workflow whose trigger
     leaves out `ready_for_review`, a bare trigger among them, a job that
-    runs on a draft, and a gate that a failed job would skip, while reading
-    a guard inside the `${{ }}` wrapper as it reads one outside it.
+    runs on a draft, a job joining the guard to another condition, a job
+    whose `if` YAML reads as a boolean, and a gate that a failed job would
+    skip, while reading a guard inside the `${{ }}` wrapper as it reads one
+    outside it.
     """
     assert altered.reported(audited) == (altered.message or "")
 

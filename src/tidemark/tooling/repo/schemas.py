@@ -135,13 +135,16 @@ class Job(BaseModel, extra="ignore", frozen=True):
     in the parse.
     """
 
-    condition : str = Field(default="", validation_alias="if")
-    env       : frozendict[str, str] = frozendict()
-    name      : str | None           = None
-    needs     : Annotated[list[str], BeforeValidator(always_iterable)] = []
-    runs_on   : str | None = Field(default=None, validation_alias="runs-on")
-    steps     : list[dict] = []
-    strategy  : frozendict = frozendict()
+    condition: Annotated[str, BeforeValidator(str)] = Field(
+        default          = "",
+        validation_alias = "if"
+    )
+    env      : frozendict[str, str] = frozendict()
+    name     : str | None           = None
+    needs    : Annotated[list[str], BeforeValidator(always_iterable)] = []
+    runs_on  : str | None = Field(default=None, validation_alias="runs-on")
+    steps    : list[dict] = []
+    strategy : frozendict = frozendict()
 
     @property
     def expression(self) -> str:
