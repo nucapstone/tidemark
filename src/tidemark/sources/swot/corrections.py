@@ -171,7 +171,9 @@ class Correction(StrEnum):
             case Correction.OCEAN_TIDE: return (
                 "The tide raises and lowers the water against the gauge's sensor, "
                 "so the gauge reads it in full, and `ssh_karin_2` keeps it, whereas "
-                "Level 3 adds `ocean_tide` back to the anomaly"
+                "Level 3 adds `ocean_tide` back to the anomaly, and [Against the FES "
+                "Tide](../findings/tides.md#against-the-fes-tide) sets it against "
+                "each gauge's fitted tide"
             )
             case Correction.PERMANENT_TIDE: return (
                 "The product's `solid_earth_tide` leaves out the constant part of "
@@ -248,6 +250,19 @@ class Correction(StrEnum):
             case _, Level.L3, column if column in RESTORED : return col(column)
             case Correction.LOAD_TIDE, Level.L3, column    : return -col(column)
             case _: return None
+
+    @staticmethod
+    def modeled(level: Level) -> Expr:
+        """
+        Expresses the FES2022 ocean tide of a sample of `level` in meters,
+        the tide the rebuilt height keeps, read from `ocean_tide_fes` on
+        Level 2 and `ocean_tide` on Level 3 less the load tide each holds.
+        """
+        match level:
+            case Level.L2 : ocean = "ocean_tide_fes"
+            case Level.L3 : ocean = "ocean_tide"
+
+        return col(ocean) - col("load_tide_fes")
 
     @classmethod
     def rebuilt(cls, height: Expr, level: Level) -> Expr:

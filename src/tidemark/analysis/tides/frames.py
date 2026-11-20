@@ -169,6 +169,38 @@ class OutageSchema(TideReadSchema):
     )
 
 
+class ModeledSchema(TableSchema):
+    """
+    The modeled table, one row for each gauge whose fitted tide reads at
+    least two of the passes it pairs with, setting that tide at each pass's
+    instant against the FES2022 ocean tide the pass's kept samples carry.
+    """
+
+    deviation: float = Field(
+        description = (
+            "The standard deviation in meters over the passes of the fitted tide "
+            "less the FES tide"
+        ),
+        ge = 0
+    )
+    offset: float = Field(
+        description = (
+            "The mean in meters over the passes of the fitted tide less the FES "
+            "tide, which holds the mean level above NAVD 88 the fit keeps and the "
+            "FES tide leaves out"
+        )
+    )
+    passes  : int = Field(description="The passes the gauge's fitted tide reads", ge=2)
+    station : str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
+
+
 class ReferenceSchema(TableSchema):
     """
     The references table, one row for each constituent `CHECKED` names at
@@ -273,6 +305,7 @@ class ShortenedSchema(TableSchema):
 
 ConstituentFrame = DataFrame[ConstituentSchema]
 GapFrame         = DataFrame[GapSchema]
+ModeledFrame     = DataFrame[ModeledSchema]
 OutageFrame      = DataFrame[OutageSchema]
 ReferenceFrame   = DataFrame[ReferenceSchema]
 ShortenedFrame   = DataFrame[ShortenedSchema]

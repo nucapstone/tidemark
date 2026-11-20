@@ -81,6 +81,20 @@ def test_a_level_2_height_holds_no_term_of_the_crust():
     )
 
 
+@mark.parametrize(
+    ("level", "ocean"),
+    [(Level.L2, "ocean_tide_fes"), (Level.L3, "ocean_tide")]
+)
+def test_the_modeled_tide_leaves_out_the_load_tide(level: Level, ocean: str):
+    """
+    Asserts that the FES tide of a sample of either level is the ocean tide
+    its level carries less the load tide.
+    """
+    frame = DataFrame({"load_tide_fes": [0.01], ocean: [0.5]})
+
+    assert frame.select(Correction.modeled(level)).item() == approx(0.49)
+
+
 def test_the_table_of_corrections_sets_out_each_term_once():
     """
     Asserts that the table of corrections holds one row for each term,

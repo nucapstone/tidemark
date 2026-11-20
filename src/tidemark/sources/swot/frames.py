@@ -590,9 +590,10 @@ class SampleSchema(PartSchema):
     def selected(cls, config: PipelineConfig, level: Level) -> list[Expr]:
         """
         Reads each sample of `level` as a selection reads it, naming the
-        level, the height, the sample's random error, and whether it meets
-        the quality, coast, and surface conditions `config` sets, each in
-        the column the heights table reads it from.
+        level, the height, the FES ocean tide `Correction.modeled` gives,
+        the sample's random error, and whether it meets the quality, coast,
+        and surface conditions `config` sets, each in the column the heights
+        table reads it from.
 
         Both levels read the coast from `coastline_distance`, which
         `Coastline.measured` gives every sample from the one OpenStreetMap
@@ -622,6 +623,7 @@ class SampleSchema(PartSchema):
                     Correction.rebuilt(col(config.height), level).alias(
                         "height_ellipsoid"
                     ),
+                    Correction.modeled(level).alias("tide_fes"),
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
                         "quality"
@@ -637,6 +639,7 @@ class SampleSchema(PartSchema):
                     Correction.rebuilt(col("ssha_unfiltered"), level).alias(
                         "height_ellipsoid"
                     ),
+                    Correction.modeled(level).alias("tide_fes"),
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
                     lit(None, Boolean).alias("surface")
@@ -1056,8 +1059,8 @@ class PassHeightSchema(PassSchema):
     height_ellipsoid : float = Field(
         description = (
             "The pass's sea surface height in meters above the WGS 84 ellipsoid, with "
-            "the tides and the atmosphere's effect left in and the solid Earth tide "
-            "and the pole tide taken out, the median over the kept samples"
+            "the ocean tide and the atmosphere's effect left in and each term "
+            "`Correction` backs out taken out, the median over the kept samples"
         )
     )
     height_navd88: float = converted(
@@ -1104,8 +1107,14 @@ class PassHeightSchema(PassSchema):
             "unexplained"
         )
     )
-    station : str     = catalog_key()
-    time    : Instant = Field(
+    station  : str   = catalog_key()
+    tide_fes : float = Field(
+        description = (
+            "The median of the FES2022 ocean tide in meters at each kept sample, "
+            "without its load tide"
+        )
+    )
+    time: Instant = Field(
         description =
             "The median of the instants the kept samples were measured at, in UTC"
     )

@@ -305,14 +305,14 @@ class Reference(StrEnum):
         """
         Names the columns of a sample, beside its height, for which the
         heights table records the median over the samples a pass keeps,
-        meaning the height above the ellipsoid a conversion to NAVD 88
-        starts from and what each of its steps adds, and none on the
-        ellipsoid itself.
+        meaning the FES ocean tide on either reference and, on NAVD 88, the
+        height above the ellipsoid the conversion starts from and what each
+        of its steps adds.
         """
         match self:
-            case Reference.ELLIPSOID : return ()
+            case Reference.ELLIPSOID : return ("tide_fes",)
             case Reference.NAVD88    : return (
-                "frame_shift", "geoid_height", "height_ellipsoid"
+                "frame_shift", "geoid_height", "height_ellipsoid", "tide_fes"
             )
 
 

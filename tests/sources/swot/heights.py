@@ -26,7 +26,7 @@ def gathered(error: float = 0.03, heights: list[float] = HEIGHTS) -> Gathered:
     random error, 100 meters further from the gauge than the one before,
     and measured a tenth of a second after it, beside a frame change of 1.1
     m and a geoid height of -28 m at every sample, which places each 29.1 m
-    lower on the ellipsoid.
+    lower on the ellipsoid, and an FES tide of 0.4 m.
     """
     count = len(heights)
 
@@ -38,7 +38,8 @@ def gathered(error: float = 0.03, heights: list[float] = HEIGHTS) -> Gathered:
         terms     = {
             "frame_shift"      : full(count, 1.1),
             "geoid_height"     : full(count, -28.0),
-            "height_ellipsoid" : array(heights) - 29.1
+            "height_ellipsoid" : array(heights) - 29.1,
+            "tide_fes"         : full(count, 0.4)
         }
     )
 
@@ -188,9 +189,10 @@ def test_the_clipped_reduction_leaves_an_outlier_out_of_every_column():
 @mark.usefixtures("data")
 def test_the_row_records_the_median_of_each_term_beside_the_height():
     """
-    Asserts that the row on NAVD 88 carries the median over the kept
-    samples of the frame change, the geoid height, and the height above the
-    ellipsoid, and that a row on the ellipsoid carries the height alone.
+    Asserts that the row on NAVD 88 carries the median over the kept samples
+    of the frame change, the geoid height, the height above the ellipsoid,
+    and the FES tide, and that a row on the ellipsoid carries the height
+    alone.
     """
     navd88    = gathered().reduced(PipelineConfig(), default_rng(0))
     ellipsoid = replace(gathered(), terms={}).reduced(
@@ -199,7 +201,12 @@ def test_the_row_records_the_median_of_each_term_beside_the_height():
     )
 
     assert {name: navd88[name] for name in Reference.NAVD88.terms} == approx(
-        {"frame_shift": 1.1, "geoid_height": -28.0, "height_ellipsoid": -56.1}
+        {
+            "frame_shift"      : 1.1,
+            "geoid_height"     : -28.0,
+            "height_ellipsoid" : -56.1,
+            "tide_fes"         : 0.4
+        }
     )
     assert ellipsoid["height_ellipsoid"] == approx(-27.0)
     assert {"frame_shift", "geoid_height", "height_navd88"}.isdisjoint(ellipsoid)

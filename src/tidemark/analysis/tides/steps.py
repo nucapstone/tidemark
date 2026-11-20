@@ -5,19 +5,22 @@ split out of the one read of every gauge's series the `pairings` step in
 `tidemark.analysis.matchup.steps` gives: each gauge's fitted constituents,
 how far the tide's reading misses across gaps of each length at the anchors,
 and each pass the window between two readings leaves unpaired beside the
-tide's reading of the gauge. The `checks` step reads each NOAA station's
-series once to set the fit against the constants NOAA publishes and against
-them again over records as short as the low-cost gauges'.
+tide's reading of the gauge. The `modeled` step sets each gauge's fitted
+tide against the FES2022 ocean tide at its passes, and the `checks` step
+reads each NOAA station's series once to set the fit against the constants
+NOAA publishes and against them again over records as short as the low-cost
+gauges'.
 """
 
 from hamilton.function_modifiers import cache
-from polars import col
+from polars import Int64, col, len as count
 
-from tidemark.analysis.matchup.frames   import Matched
+from tidemark.analysis.matchup.frames   import Matched, TraceFrame
 from tidemark.analysis.matchup.pairing  import gathered
 from tidemark.analysis.pipeline.graph   import checked
-from tidemark.analysis.tides.frames     import ConstituentFrame, GapFrame, OutageFrame, ReferenceFrame, ReferenceSchema
-from tidemark.analysis.tides.frames     import Referenced, ShortenedFrame, ShortenedSchema
+from tidemark.analysis.tides.frames     import ConstituentFrame, GapFrame, ModeledFrame, ModeledSchema, OutageFrame
+from tidemark.analysis.tides.frames     import ReferenceFrame, ReferenceSchema, Referenced, ShortenedFrame
+from tidemark.analysis.tides.frames     import ShortenedSchema
 from tidemark.analysis.tides.references import ReferenceCheck
 from tidemark.sources.gauges.frames     import KEY, Placement, StationFrame
 from tidemark.sources.gauges.harmonics  import Harmonics
@@ -50,6 +53,34 @@ def gaps(pairings: Matched) -> GapFrame:
                   series gives.
     """
     return pairings["gaps"]
+
+
+@checked
+def modeled(traces: TraceFrame) -> ModeledFrame:
+    """
+    Sets the tide fitted from each gauge's own record against the FES2022
+    ocean tide at each pass it pairs with, the fitted tide at the pass's
+    instant less the FES tide its kept samples carry, as the mean and the
+    standard deviation of the difference over the gauge's passes, at each
+    gauge whose fitted tide reads at least two.
+
+    Args:
+        traces: Each pair beside the heights table's row for its pass.
+    """
+    difference = col("tide_navd88") - col("tide_fes")
+
+    return (
+        traces.filter(col("tide_navd88").is_not_null())
+              .group_by(KEY)
+              .agg(
+                  deviation = difference.std(),
+                  offset    = difference.mean(),
+                  passes    = count().cast(Int64)
+              )
+              .filter(col("passes") >= 2)
+              .select(ModeledSchema.columns())
+              .sort(KEY)
+    )
 
 
 @checked

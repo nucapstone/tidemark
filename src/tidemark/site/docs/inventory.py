@@ -462,6 +462,7 @@ class Outputs(RootModel[list[Output]]):
                     "checked"    : lambda: tides().checked(catalog()),
                     "matched"    : lambda: tides().matched(catalog()),
                     "missed"     : lambda: tides().missed,
+                    "modeled"    : lambda: tides().differed(catalog()),
                     "phases"     : lambda: tides().short(False, catalog()),
                     "unpaired"   : lambda: tides().unpaired
                 }

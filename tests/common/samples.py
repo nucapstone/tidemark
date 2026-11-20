@@ -85,9 +85,10 @@ def sample(
     `height` beside the permanent tide at the sample's latitude, and `coast`
     as its distance to the OpenStreetMap coastline. A Level 2 sample carries
     `height` as both of its heights beside no crossover correction and no
-    tide, and takes `quality` as the band of both, `error` as its random
-    error, `coast` as the distance to the coast its file gives as well, and
-    `surface` as its surface type.
+    tide, `load` as the `ocean_tide_fes` holding its load tide, and takes
+    `quality` as the band of both, `error` as its random error, `coast` as
+    the distance to the coast its file gives as well, and `surface` as its
+    surface type.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     posed  = height + load - DataFrame({"latitude": [float(placed.latitude)]}).select(
@@ -119,6 +120,7 @@ def sample(
         "ancillary_surface_classification_flag": surface,
         "distance_to_coast"   : coast,
         "height_cor_xover"    : 0.0,
+        "ocean_tide_fes"      : load,
         "pole_tide"           : 0.0,
         "solid_earth_tide"    : 0.0,
         "ssh_karin"           : posed,

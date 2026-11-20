@@ -1,11 +1,14 @@
 """
 Pins the `checks` step of the tide fit, covering the record length it sets
-for each low-cost gauge whose fit it measures against NOAA's constants.
+for each low-cost gauge whose fit it measures against NOAA's constants,
+and the `modeled` step, covering the fitted tide less the FES tide at each
+gauge.
 """
 
 from datetime import UTC, datetime
+from math     import sqrt
 from polars   import DataFrame
-from pytest   import MonkeyPatch
+from pytest   import MonkeyPatch, approx
 from types    import SimpleNamespace
 
 from tidemark.analysis.tides         import steps
@@ -76,3 +79,22 @@ def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
     )
 
     assert asked == [{FORE: 8}]
+
+
+def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
+    """
+    Asserts that `modeled` gives each gauge the mean and the standard
+    deviation over its passes of the fitted tide less the FES tide, leaving
+    out each pass no tide was fit at and each gauge left with one pass.
+    """
+    traces = DataFrame(
+        {
+            "station"     : [FORE, FORE, FORE, GMRI, GMRI, NOAA],
+            "tide_fes"    : [0.5, -0.5, 0.2, 0.1, 0.3, 0.0],
+            "tide_navd88" : [0.7, -0.4, None, 0.4, None, 0.1]
+        }
+    )
+
+    assert steps.modeled(traces).rows() == [
+        (FORE, approx(sqrt(0.005)), approx(0.15), 2)
+    ]

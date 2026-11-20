@@ -33,7 +33,7 @@ from tidemark.sources.swot.frames      import Half
 pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
 # The tide and measured tables, which the recorded run's two passes leave without a row
-UNFIT      = {"constituents", "gaps", "outages", "references", "shortened"}
+UNFIT      = {"constituents", "gaps", "modeled", "outages", "references", "shortened"}
 UNMEASURED = {"departures", "jumps", "spreads"}
 UNPAIRED   = {"hourly"}
 
