@@ -174,7 +174,7 @@ describe('the stars', () => {
   it('stand inside the card, the same on every drawing', () => {
     const all = placed([])
     expect(all.length).toBeGreaterThan(0)
-    expect(all.every(inside)).toBe(true)
+    expect(all.filter(value => !inside(value))).toStrictEqual([])
     expect(placed([])).toStrictEqual(all)
   })
 
@@ -182,7 +182,7 @@ describe('the stars', () => {
     const word = { bottom: 200, left: 40, right: 300, top: 150 }
     const kept = placed([word])
     const near = nearing(word)
-    expect(kept.some(near)).toBe(false)
+    expect(kept.filter(near)).toStrictEqual([])
     expect(placed([]).filter(star => !near(star))).toStrictEqual(kept)
     expect(kept.length).toBeLessThan(placed([]).length)
   })

@@ -9,7 +9,7 @@ from common.graphs import built
 from hamilton.plugins.h_experiments.cache      import JsonCache
 from hamilton.plugins.h_experiments.data_model import RunMetadata
 from importlib import import_module
-from pytest    import MonkeyPatch, mark, param
+from pytest    import MonkeyPatch, Subtests, mark, param
 from re        import search
 
 from tidemark.analysis.pipeline.graph import Graph
@@ -62,14 +62,15 @@ def test_a_config_flag_reaches_the_graph(monkeypatch: MonkeyPatch):
 
 
 @mark.usefixtures("shore")
-def test_each_run_keeps_a_record_of_its_own(clone: Store):
+def test_each_run_keeps_a_record_of_its_own(clone: Store, subtests: Subtests):
     """
     Asserts that a second run adds a record beside the first rather than
     replacing it, each holding the settings its own run read, so two runs
     compare without either being repeated.
     """
     for radius in ["99", "100"]:
-        assert invoke("run", "--radius-m", radius).code == 0
+        with subtests.test(radius=radius):
+            assert invoke("run", "--radius-m", radius).code == 0
 
     assert {record.config["settings"]["radius_m"] for record in records(clone)} == {
         100, 99

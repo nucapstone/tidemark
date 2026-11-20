@@ -4,14 +4,13 @@ import * as spreads from '../../../lib/shared/findings/spreads.ts'
 
 describe('the spreads `tidemark measure` ships', () => {
   it('leaves out the processing baseline and keeps the pooled bin', () => {
-    expect(spreads.SPREADS.some(spread => spread.condition === 'baseline')).toBe(false)
-    expect(spreads.SPREADS.some(spread => spread.condition === 'all')).toBe(true)
+    expect(spreads.SPREADS.map(spread => spread.condition)).not.toContain('baseline')
+    expect(spreads.SPREADS.map(spread => spread.condition)).toContain('all')
   })
 
   it('offers Level 3 first, naming the correction each level leaves for last', () => {
     expect(spreads.PRODUCTS[0]).toStrictEqual({ correction: 'calibration', key: 'l3 Unsmoothed', label: 'Level 3 Unsmoothed' })
-    expect(spreads.PRODUCTS.filter(product => product.key.startsWith('l2')).every(product => product.correction === 'crossover correction'))
-      .toBe(true)
+    expect(spreads.PRODUCTS.filter(product => product.key.startsWith('l2')).filter(product => product.correction !== 'crossover correction')).toStrictEqual([])
   })
 
   it('names a product of a level it does not know by its key, leaving the correction general', () => {

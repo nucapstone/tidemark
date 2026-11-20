@@ -117,8 +117,7 @@ describe('the closed sets, the numbers, and the errands', () => {
   it('name a value as the sentence spells it, and read nothing its declaration leaves unsaid', () => {
     expect(readings.choices(optionOf('--reference'), { navd88: 'NAVD 88' }).map(reading => reading.names[0]))
       .toStrictEqual(['ellipsoid', 'NAVD 88'])
-    expect(readings.choices(optionOf('--collection-variant')).every(reading => reading.readings.length === 0))
-      .toBe(true)
+    expect(readings.choices(optionOf('--collection-variant')).filter(reading => reading.readings.length > 0)).toStrictEqual([])
   })
 
   it('offer a number’s presets largest first, and none for an option that has none', () => {

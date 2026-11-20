@@ -15,7 +15,7 @@ from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
 from common.tasks      import Drafter, HEAD, Header, Pinner, TaskLoader, transcribed
 from pathlib           import Path
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from pytest            import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from re               import sub
@@ -207,10 +207,11 @@ def test_attaching_stops_before_it_changes_the_draft(
     answered : Answerer,
     attach   : ModuleType,
     fp       : FakeProcess,
-    pinning  : Pinner,
     pinned   : dict,
+    pinning  : Pinner,
     refusal  : str,
-    state    : dict
+    state    : dict,
+    subtests : Subtests
 ):
     """
     Asserts that the task stops before a file of the draft is deleted or
@@ -226,7 +227,10 @@ def test_attaching_stops_before_it_changes_the_draft(
     with raises(SystemExit, match=refusal):
         attach.Attachment.read().apply()
 
-    assert not any(command[:2] == ["gh", "release"] for command in fp.calls)
+
+    for command in fp.calls:
+        with subtests.test(command=command):
+            assert command[:2] != ["gh", "release"]
 
 
 def test_attaching_a_site_holding_a_source_with_no_terms_sends_nothing(

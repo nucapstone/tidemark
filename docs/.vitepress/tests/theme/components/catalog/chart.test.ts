@@ -98,7 +98,7 @@ describe('the pins', () => {
   test('repaints its pins once the column changes', async () => {
     const chart = charted('retired')
     await chart.setProps({ column: 'station' })
-    expect(chart.findAll('.tr-gauge').every(pin => pin.attributes('data-held') !== undefined)).toBe(true)
+    expect(chart.findAll('.tr-gauge').filter(pin => pin.attributes('data-held') === undefined)).toStrictEqual([])
   })
 
   test('draws its pins again once its plate takes a new width', async () => {
@@ -113,7 +113,7 @@ describe('the towns', () => {
   test('names each town beside its pin, hidden from a screen reader, on the side the coast leaves clear', () => {
     const chart = charted('datum')
     expect(towns(chart)).toStrictEqual(CATALOG.towns.map(town => [town.text, { east: 'start', south: 'middle', west: 'end' }[town.side]]))
-    expect(chart.findAll('[data-town]').every(town => town.attributes('aria-hidden') === 'true')).toBe(true)
+    expect(chart.findAll('[data-town]').filter(town => town.attributes('aria-hidden') !== 'true')).toStrictEqual([])
   })
 
   test('names the gauge in focus where no town stands beside it, fading every town', async () => {

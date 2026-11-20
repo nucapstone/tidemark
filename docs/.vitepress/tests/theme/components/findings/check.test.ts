@@ -16,10 +16,8 @@ describe('the check against NOAA', () => {
     const widget = mount(NoaaCheck)
     const panels = widget.findAll('svg[role=img]')
     expect(panels.map(panel => panel.attributes('aria-label'))).toStrictEqual(['The fit less NOAA, wave height', 'The fit less NOAA, timing'])
-    for (const panel of panels) {
-      expect(panel.findAll('[data-part=station]').map(row => row.find('text').text())).toStrictEqual([...tides.STATIONS])
-      expect(panel.findAll('[data-part=station] circle')).toHaveLength(tides.CHECKED.length)
-    }
+    expect(panels.map(panel => [panel.findAll('[data-part=station]').map(row => row.find('text').text()),
+      panel.findAll('[data-part=station] circle').length])).toStrictEqual(panels.map(() => [[...tides.STATIONS], tides.CHECKED.length]))
     expect(widget.text()).toContain('Timing, fit less NOAA, degrees')
   })
 

@@ -439,18 +439,17 @@ def test_each_figure_sits_in_the_middle_of_its_panel(
     assert max(abs(across), abs(down)) * ratio <= 0.5
 
 
-def test_the_values_every_page_reads_are_the_manifests_own():
+@mark.parametrize(
+    ("name", "value"),
+    [param(name, value, id=name) for name, value in SHIPPED.paged.items()]
+)
+def test_the_values_every_page_reads_are_the_manifests_own(name: str, value: object):
     """
-    Asserts each value the theme reads on every page is the one the manifest
-    carries under the same name, a family of them taking only some of its
-    names.
+    Asserts the value `name` the theme reads on every page is the one the
+    manifest carries under the same name, a family of them taking only some
+    of its names.
     """
-    dumped = SHIPPED.model_dump()
+    held     = SHIPPED.model_dump()[name]
+    expected = {key: held[key] for key in value} if isinstance(value, dict) else held
 
-    assert all(
-        value.items() <= dumped[name].items() if isinstance(
-            value,
-            dict
-        ) else value == dumped[name]
-        for name, value in SHIPPED.paged.items()
-    )
+    assert value == expected

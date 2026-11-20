@@ -7,10 +7,8 @@ describe('the gauges holding a pass', () => {
   it('orders every gauge holding a pass from west to east, its passes oldest first', () => {
     expect(gauges.TRACED.map(one => one.where.longitude))
       .toStrictEqual(gauges.TRACED.map(one => one.where.longitude).toSorted((a, b) => a - b))
-    for (const one of gauges.TRACED) {
-      expect(one.passes.map(trace => trace.time))
-        .toStrictEqual(one.passes.map(trace => trace.time).toSorted())
-    }
+    expect(gauges.TRACED.map(one => one.passes.map(trace => trace.time)))
+      .toStrictEqual(gauges.TRACED.map(one => one.passes.map(trace => trace.time).toSorted()))
   })
 
   it.for(gauges.TRACED.slice(0, 6))('sets the usual residual at $station '
@@ -46,7 +44,7 @@ describe('the pass a figure shows', () => {
     const near  = gauges.crossedOf(small, small.traces[0]!.station)
     expect([gauges.crossedOf(found.OPENS, found.OPENS_AT), near.traces.length >= 3])
       .toStrictEqual([found.OPENS, true])
-    expect(near.traces.some(trace => trace.station === small.traces[0]!.station)).toBe(true)
+    expect(near.traces.map(trace => trace.station)).toContain(small.traces[0]!.station)
   })
 
   it('leans each crossing of three gauges or more by the median of its gauges’ departures', () => {

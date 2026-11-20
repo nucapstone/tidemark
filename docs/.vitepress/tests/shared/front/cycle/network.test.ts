@@ -27,7 +27,7 @@ describe('the network a cycle plays', () => {
   it('splits the places between those a pass covers and those in the gap of every pass', () => {
     expect([...NETWORK.covered, ...NETWORK.gapped].toSorted((one, other) => one.longitude - other.longitude))
       .toStrictEqual(schedule.PLACES)
-    expect(NETWORK.gapped.every(place => passed(place) === 0)).toBe(true)
+    expect(NETWORK.gapped.filter(place => passed(place) !== 0)).toStrictEqual([])
   })
 
   it('settles a ring for each pass over each place it covers, in the order the cycle flies them', () => {
@@ -65,8 +65,7 @@ describe('the passes over a place and the places sharing one', () => {
     expect(over.map(flight => flight.number).toSorted((one, other) => one - other))
       .toStrictEqual([...PORTLAND.numbers].toSorted((one, other) => one - other))
     expect(NETWORK.sharing(PORTLAND)).not.toContain(PORTLAND)
-    expect(NETWORK.sharing(PORTLAND).every(other => over.some(flight => flight.covers.includes(other.station))))
-      .toBe(true)
+    expect(NETWORK.sharing(PORTLAND).filter(other => !over.some(flight => flight.covers.includes(other.station)))).toStrictEqual([])
   })
 
   it('looks a pass and a place up by the keys they go under', () => {

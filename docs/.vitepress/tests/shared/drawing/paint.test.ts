@@ -29,10 +29,8 @@ describe('an opacity a mark writes', () => {
 })
 
 describe('the slots', () => {
-  it('paints every slot from a color the palette declares', () => {
-    for (const scheme of palette.SCHEMES) {
-      for (const slot of paint.SLOTS) expect(painted(slot, scheme)).toMatch(/^#[0-9a-f]{6}$/u)
-    }
+  it.for(palette.SCHEMES)('paints every slot from a color the palette declares in the %s scheme', scheme => {
+    expect(paint.SLOTS.filter(slot => !/^#[0-9a-f]{6}$/u.test(painted(slot, scheme)))).toStrictEqual([])
   })
 
   it.each(SEEN_UNDER)(

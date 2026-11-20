@@ -11,16 +11,16 @@ from functools       import partial
 from io              import StringIO
 from loguru          import logger
 from pathlib         import Path
-from pytest          import MonkeyPatch, fixture, mark, param
+from pytest          import MonkeyPatch, Subtests, fixture, mark, param
 from re              import findall, fullmatch
 from rich.color      import Color
 from rich.progress   import Task, TaskID
 from rich.style      import Style
 from rich.text       import Text
-from time            import monotonic
 from unittest.mock   import MagicMock
 from warnings        import warn
 
+from tidemark.site.identity         import terminal as screens
 from tidemark.site.identity.logs    import pool, route
 from tidemark.site.identity.schemas import Palette, Terminal
 from tidemark.site.identity.terminal import (
@@ -996,7 +996,8 @@ def test_a_screen_colors_its_log_lines_where_its_error_console_writes_colors(
 def test_a_line_logged_while_a_bar_draws_shows_beneath_it_then_prints_once_it_clears(
     interactive : bool,
     screened    : Callable[..., Screen],
-    styled      : Terminal
+    styled      : Terminal,
+    subtests    : Subtests
 ):
     """
     Asserts that a line logged while a bar draws shows beneath the bar in
@@ -1022,7 +1023,11 @@ def test_a_line_logged_while_a_bar_draws_shows_beneath_it_then_prints_once_it_cl
     assert [line.endswith("a line a step wrote") for line in beneath] == (
         [True] if interactive else []
     )
-    assert all(line.spans for line in drawn.held)
+
+    for line in drawn.held:
+        with subtests.test(line=line.plain):
+            assert line.spans
+
     assert said(screen.errors.file.getvalue().splitlines()) == [
         "a line a step wrote", "a line written once the bar cleared"
     ]
@@ -1050,14 +1055,17 @@ def test_a_warning_a_worker_raises_shows_beneath_the_bar(
 
 
 def test_a_screen_writes_the_time_since_it_opened_as_rich_writes_a_steps(
-    screened: Callable[..., Screen]
+    monkeypatch : MonkeyPatch,
+    screened    : Callable[..., Screen]
 ):
     """
     Asserts that a screen writes the time since the command started in
     hours, minutes, and seconds, as Rich's own elapsed column writes a
-    step's.
+    step's, on a clock standing 3,725 seconds past the start.
     """
-    assert screened(started=monotonic() - 3_725).taken == "1:02:05"
+    monkeypatch.setattr(screens, "monotonic", lambda: 3_725.0)
+
+    assert screened(started=0).taken == "1:02:05"
 
 
 def test_a_total_row_sets_the_time_taken_at_the_right_of_its_last_column(drawn: Drawn):

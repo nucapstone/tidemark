@@ -38,7 +38,7 @@ describe('the gauges along the coast', () => {
 
 describe('the columns and the places filling them', () => {
   it('fills every column from a place the ledger names', () => {
-    expect(catalog.COLUMNS.flatMap(column => column.places).every(place => CATALOG.places.includes(place))).toBe(true)
+    expect(catalog.COLUMNS.flatMap(column => column.places).filter(place => !CATALOG.places.includes(place))).toStrictEqual([])
   })
 
   it('names every place the ledger stands somewhere a column is filled from', () => {

@@ -34,4 +34,9 @@ describe('the terrain traced onto the plate', () => {
       markup.attributeOf(path!.node, 'd')])
       .toStrictEqual(['svg', 'http://www.w3.org/2000/svg', 'step-50', markup.attributeOf(traced!.node, 'd')])
   })
+
+  it('writes the levels as the file the site serves', async () => {
+    await expect(terrain.served(SOUNDINGS, NETWORK.plate))
+      .toMatchFileSnapshot(`../../../../public${SOUNDINGS.file}`)
+  })
 })

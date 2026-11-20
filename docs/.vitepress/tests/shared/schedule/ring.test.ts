@@ -11,16 +11,12 @@ import * as schedule                         from '../../../lib/shared/schedule/
 const PLATE = ringPlate()
 
 describe('the plate the ring map draws on', () => {
-  it('takes in the frame around every place, inside its margin', () => {
+  it.for(schedule.PLACES)('takes in the frame around $name, inside its margin', place => {
     const { frame, margin } = SCHEDULE.ring
-    for (const place of schedule.PLACES) {
-      const [x, y] = PLATE.place(place)
-      const reach  = PLATE.reach(place.latitude, frame)
-      expect(x - reach).toBeGreaterThanOrEqual(margin - 1)
-      expect(x + reach).toBeLessThanOrEqual(PLATE.width - margin + 1)
-      expect(y - reach).toBeGreaterThanOrEqual(margin - 1)
-      expect(y + reach).toBeLessThanOrEqual(PLATE.height - margin + 1)
-    }
+    const [x, y] = PLATE.place(place)
+    const reach  = PLATE.reach(place.latitude, frame)
+    expect([x - reach, y - reach, PLATE.width - x - reach, PLATE.height - y - reach]
+      .filter(room => room < margin - 1)).toStrictEqual([])
   })
 
   it('draws on land that reaches past the ring around every place, so no ring meets the land’s cut edge', () => {

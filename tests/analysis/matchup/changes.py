@@ -84,7 +84,13 @@ def test_a_jump_measures_the_step_across_the_switch(jump: float, stepped: Steppe
 
     assert rows[KEY].to_list() == [None, *STEPPED]
     assert rows["jump"].to_list() == approx([jump] * 3, abs=0.01)
-    assert (rows["low"] < jump).all() and (rows["high"] > jump).all()
+    assert [low < jump < high for low, high in zip(
+        rows["low"],
+        rows["high"],
+        strict = True
+    )] == [
+        True, True, True
+    ]
     assert set(rows["days"]) == {PipelineConfig().jump_cycles * Orbit.REPEAT.days}
     assert set(zip(rows["before"], rows["after"], strict=True)) == {(42, 42)}
 
@@ -171,8 +177,9 @@ def test_resamples_draw_the_same_medians_from_one_seed(stepped: Stepped):
     side = stepped().head(200)
 
     assert (
-        resampled(50, default_rng(3), side) == resampled(50, default_rng(3), side)
-    ).all()
+        resampled(50, default_rng(3), side).tolist()
+        == resampled(50, default_rng(3), side).tolist()
+    )
 
 
 @mark.parametrize(

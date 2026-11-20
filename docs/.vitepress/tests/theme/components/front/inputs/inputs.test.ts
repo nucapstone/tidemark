@@ -38,13 +38,13 @@ describe('the inputs', () => {
   })
 
   test('stands every card on a bubble of its own', () => {
-    expect(cards.findAll('li').every(card => card.classes('tm-bubble'))).toBe(true)
+    expect(cards.findAll('li').filter(card => !card.classes('tm-bubble'))).toStrictEqual([])
   })
 
   test('sets the two readings the sum adds wider than the rest, ahead of them', () => {
     expect(cards.findAll(TITLE.replace('li', 'li.col-span-3')).map(title => title.text()))
       .toStrictEqual(["Each gauge's series", 'The SWOT passes'])
-    expect(INPUTS.slice(0, 2).every(input => input.adds)).toBe(true)
+    expect(INPUTS.slice(0, 2).filter(input => !input.adds)).toStrictEqual([])
   })
 
   test('links each kind of data to the page that explains it', () => {

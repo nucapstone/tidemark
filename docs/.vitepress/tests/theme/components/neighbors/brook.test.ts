@@ -90,7 +90,7 @@ describe('the band each pass of the brook takes', () => {
     }).toSorted(([one], [other]) => one - other)
     expect(bands).toHaveLength(crossedAt(HOURLY).length)
     expect(Math.min(...bands.map(([from, to]) => to - from))).toBeGreaterThan(0)
-    expect(bands.slice(1).every(([from], at) => from >= bands[at]![1])).toBe(true)
+    expect(bands.slice(1).filter(([from], at) => !(from >= bands[at]![1]))).toStrictEqual([])
   })
 
   test('names the day and the residual of the pass a press holds in a phone’s column, in words short enough to fit', async () => {

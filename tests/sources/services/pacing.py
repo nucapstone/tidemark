@@ -7,10 +7,9 @@ pace each host takes whichever thread asks.
 
 from common.services    import Answered
 from concurrent.futures import ThreadPoolExecutor
-from pytest             import MonkeyPatch, mark, param, raises
+from pytest             import MonkeyPatch, approx, mark, param, raises
 from requests           import HTTPError
 from threading          import Event
-from time               import monotonic
 
 from tidemark.sources.gauges.schemas  import ErddapRecord
 from tidemark.sources.services        import pacing
@@ -126,20 +125,24 @@ def test_a_refusal_halves_the_requests_a_host_takes_at_once_from_those_in_flight
 
 @mark.parametrize("silent", [param(False, id="closed"), param(True, id="silent")])
 def test_a_closed_host_holds_requests_back_until_it_reopens_unless_it_is_silent(
-    silent: bool
+    monkeypatch : MonkeyPatch,
+    silent      : bool,
+    waited      : list[float]
 ):
     """
     Asserts that a host closed for a moment holds a request back until it
     reopens, whereas one that has answered nothing for 10 minutes holds
-    none back.
+    none back, each wait moving the clock `waited` holds rather than the
+    real one.
     """
-    now  = monotonic()
+    now  = pacing.monotonic()
     pace = Pace(answered=now - 600 if silent else now, closed=now + 0.2)
+    monkeypatch.setattr(pace.turn, "wait", waited.append)
 
     with pace.sending(ErddapRecord.refused):
-        reached = monotonic() - now
+        pass
 
-    assert (reached >= 0.2) is not silent
+    assert sum(waited) == approx(0 if silent else 0.2)
 
 
 def test_an_answer_adds_one_place_for_every_places_worth_of_answers(
@@ -167,5 +170,5 @@ def test_every_request_to_one_host_shares_one_pace_whichever_thread_sends_it():
     with ThreadPoolExecutor(8) as pool:
         paces = list(pool.map(Pace.of, ["data.neracoos.org"] * 64))
 
-    assert all(pace is Pace.of("data.neracoos.org") for pace in paces)
+    assert {id(pace) for pace in paces} == {id(Pace.of("data.neracoos.org"))}
     assert Pace.of("api.waterdata.usgs.gov") is not Pace.of("data.neracoos.org")

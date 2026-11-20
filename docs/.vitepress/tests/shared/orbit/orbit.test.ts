@@ -41,7 +41,7 @@ describe('the orbit at rest', () => {
 
   it('stands the middle and every edge of each band on a whole pixel', () => {
     const edges = orbit.bands().flatMap(radius => [radius - ORBIT.swath / 2, radius + ORBIT.swath / 2])
-    expect([...MIDDLE, ORBIT.track, ...edges].every(Number.isInteger)).toBe(true)
+    expect([...MIDDLE, ORBIT.track, ...edges].filter(value => !Number.isInteger(value))).toStrictEqual([])
   })
 
   it('sets the bands a gap either side of the track, each a swath wide', () => {
@@ -67,7 +67,7 @@ describe('the orbit at rest', () => {
     const [across, down] = orbit.address()
     expect(markup.placed(ring!, 'cx', 'cy', 'r')).toStrictEqual([across, down, ORBIT.mark])
     expect(markup.placed(dot!, 'cx', 'cy')).toStrictEqual([across, down])
-    expect([across, down, ORBIT.mark].every(Number.isInteger)).toBe(true)
+    expect([across, down, ORBIT.mark].filter(value => !Number.isInteger(value))).toStrictEqual([])
     expect(down - ORBIT.mark).toBeGreaterThan(y! + ORBIT.ink.descent)
     expect(down + ORBIT.mark).toBeLessThan(MIDDLE[1] + inner - ORBIT.swath / 2)
   })

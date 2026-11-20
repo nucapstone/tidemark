@@ -14,7 +14,7 @@ from more_itertools import map_reduce
 from operator       import attrgetter
 from pathlib        import Path
 from pydantic_core  import from_json
-from pytest         import fixture, mark, param
+from pytest         import Subtests, fixture, mark, param
 from re             import MULTILINE, compile, findall
 from subprocess     import check_output
 
@@ -64,7 +64,8 @@ def named(name: str, outputs: tuple[Output, ...]) -> Output:
 
 
 def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
-    outputs: tuple[Output, ...]
+    outputs  : tuple[Output, ...],
+    subtests : Subtests
 ):
     """
     Asserts that over a store holding no sample, the listing draws a pass
@@ -84,11 +85,15 @@ def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
             RENDERED / "talk.json"
         ]
     )
-    assert all(output.kept() and output.command == "compare" for output in passes)
+
+    for output in passes:
+        with subtests.test(page=output.page.name):
+            assert output.kept()
+            assert output.command == "compare"
 
 
 @mark.usefixtures("data")
-def test_a_store_holding_a_pass_draws_its_files_from_the_store():
+def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtests):
     """
     Asserts that over a store holding a pass at one gauge, the listing draws
     that gauge's file and the talk's out of the store rather than keeping
@@ -112,7 +117,10 @@ def test_a_store_holding_a_pass_draws_its_files_from_the_store():
         RENDERED / "example.json",
         RENDERED / "talk.json"
     ]
-    assert not any(output.kept() for output in passes)
+
+    for output in passes:
+        with subtests.test(page=output.page.name):
+            assert not output.kept()
 
 
 def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(

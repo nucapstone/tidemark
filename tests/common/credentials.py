@@ -7,7 +7,8 @@ what it raises in place of one, `stored`, which leaves an entry in
 """
 
 from collections.abc        import Callable
-from datetime               import UTC, date, datetime, timedelta
+from common.clock           import NOON
+from datetime               import date, timedelta
 from earthaccess            import Auth
 from earthaccess.auth       import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
@@ -82,7 +83,8 @@ def unavailable() -> LoginStrategyUnavailable:
 
 def upcoming(days: int) -> date:
     """
-    Counts `days` forward from today in UTC, which is how far off a token's
-    expiry sits for a test reading the phrase naming what remains of it.
+    Counts `days` forward from the day of `NOON`, which is how far off a
+    token's expiry sits for a test reading the phrase naming what remains of
+    it on the clock `dated` holds.
     """
-    return datetime.now(UTC).date() + timedelta(days=days)
+    return NOON.date() + timedelta(days=days)

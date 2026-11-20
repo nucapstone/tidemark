@@ -75,6 +75,6 @@ describe('seeing a place up close', () => {
       const view   = viewOf(AT.get(place.station)!)
       const [x, y] = mapped(view, AT.get(place.station)!)
       const r      = PLATE.reach(place.latitude, schedule.SWATH.outer) * view.k
-      expect([x - r, y - r, PLATE.width - x - r, PLATE.height - y - r].every(room => room >= 0)).toBe(true)
+      expect([x - r, y - r, PLATE.width - x - r, PLATE.height - y - r].filter(room => !(room >= 0))).toStrictEqual([])
     })
 })

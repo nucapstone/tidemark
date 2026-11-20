@@ -27,7 +27,7 @@ describe('the cycle as its close begins', () => {
 
   it('counts every ring as long since landed, so the page’s settled frame carries on unbroken', () => {
     expect(closing.landed).toHaveLength(NETWORK.ringed.length)
-    expect(closing.rings.every(ring => ring.age === Infinity)).toBe(true)
+    expect(closing.rings.filter(ring => ring.age !== Infinity)).toStrictEqual([])
     expect(closing.settled).toBe(NETWORK.ringed.length)
   })
 

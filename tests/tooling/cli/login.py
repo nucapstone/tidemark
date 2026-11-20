@@ -8,9 +8,10 @@ and how much of a token's life each line reports.
 
 from collections.abc    import Iterator
 from common.cli         import invoke
+from common.clock       import NOON
 from common.credentials import Machine, account, rejection, stored, unavailable, upcoming
 from common.services    import Answered
-from datetime           import UTC, datetime, timedelta
+from datetime           import timedelta
 from earthaccess        import Auth
 from earthaccess.auth   import netrc_path
 from jwt                import encode
@@ -30,12 +31,10 @@ pytestmark = mark.reads("src/tidemark")
 
 def issued(days: int) -> str:
     """
-    Encodes an unsigned JWT whose `exp` claim sits `days` from now, which is
-    the shape a token in `EARTHDATA_TOKEN` carries.
+    Encodes an unsigned JWT whose `exp` claim sits `days` past `NOON`, which
+    is the shape a token in `EARTHDATA_TOKEN` carries.
     """
-    return unsigned(
-        claims = {"exp": int((datetime.now(UTC) + timedelta(days=days)).timestamp())}
-    )
+    return unsigned(claims={"exp": int((NOON + timedelta(days=days)).timestamp())})
 
 
 def unsigned(claims: dict[str, object]) -> str:
@@ -81,6 +80,7 @@ def unsigned(claims: dict[str, object]) -> str:
     ],
     ids = ["token", "expiring", "pair", "netrc"]
 )
+@mark.usefixtures("dated")
 def test_login_check_names_the_source_of_an_available_login(
     authenticate : MagicMock,
     days         : int,
@@ -175,6 +175,7 @@ def test_a_login_leaves_another_machine_alone(machine: Machine):
     ],
     ids = ["account", "token"]
 )
+@mark.usefixtures("dated")
 def test_login_names_the_account_or_the_token_expiry(
     authenticate : MagicMock,
     days         : int,
@@ -505,6 +506,7 @@ def test_login_says_why_a_token_expiry_cannot_be_read(
     assert f"is unusable ({reason})" in invoke("login", "earthdata").reported
 
 
+@mark.usefixtures("dated")
 def test_login_names_what_a_token_running_short_needs(authenticate: MagicMock):
     """
     Asserts that `tidemark login earthdata` exits zero and closes on what

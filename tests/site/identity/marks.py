@@ -10,7 +10,7 @@ one declaration.
 from itertools import islice, pairwise
 from math      import ceil
 from pathops   import Path
-from pytest    import approx, fixture, mark, param, raises
+from pytest    import Subtests, approx, fixture, mark, param, raises
 from re        import findall
 from xml.etree.ElementTree import Element, fromstring
 
@@ -123,8 +123,9 @@ def test_a_path_naming_no_title_pane_or_tile_raises(marks: Marks):
 
 
 def test_the_card_dashes_fall_inside_a_path_widening_toward_the_viewer(
-    marks  : Marks,
-    waters : dict[str, tuple[Element, Cut]]
+    marks    : Marks,
+    subtests : Subtests,
+    waters   : dict[str, tuple[Element, Cut]]
 ):
     """
     Asserts every dash on the section cards' water centers inside the path
@@ -142,10 +143,12 @@ def test_the_card_dashes_fall_inside_a_path_widening_toward_the_viewer(
         for dash in dashes(drawn, "g", "r")
     ]
 
-    assert all(
-        off <= (shimmer.narrow + (shimmer.reach - shimmer.narrow) * t) * cut.shown + 0.5
-        for off, t in centers
-    )
+    for number, (off, t) in enumerate(centers):
+        widened = shimmer.narrow + (shimmer.reach - shimmer.narrow) * t
+
+        with subtests.test(dash=number):
+            assert off <= widened * cut.shown + 0.5
+
     assert max(off for off, t in centers if t > 0.5) > (
         (shimmer.narrow + shimmer.reach) / 2 * cut.shown
     )

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 
-import { Sheet } from './sheet.ts'
+import { themedCss }        from '../../../lib/shared/drawing/sheet.ts'
+import { Sheet, flattened } from './sheet.ts'
 
 const KIT    = new URL('../../../../kit/styles/', import.meta.url)
 const STYLES = new URL('../../../theme/styles/', import.meta.url)
@@ -14,6 +15,17 @@ const STYLES = new URL('../../../theme/styles/', import.meta.url)
 export const WRITTEN: readonly { css: string, name: string }[] = [STYLES, KIT]
   .flatMap(root => fs.globSync('**/*.css', { cwd: root, exclude: ['kit.css', 'theme.css', 'values.css'] })
     .map(name => ({ css: fs.readFileSync(new URL(name, root), 'utf8'), name })))
+
+/**
+ * Every sheet `WRITTEN` holds, read as one.
+ */
+export const SHEETS = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
+
+/**
+ * Every sheet the site serves, the drawings' own rules among them, flattened
+ * as one text a page's style element holds.
+ */
+export const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => sheet.css)].join('\n'))
 
 /**
  * The selector of each rule in a sheet's own text that declares both
