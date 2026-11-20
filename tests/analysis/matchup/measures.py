@@ -33,12 +33,14 @@ from tidemark.sources.storage.store     import Snapshot
 BOUND = 0.7
 WELLS = "Hohonu_tide_Wells_ME"
 """
-`BOUND` is the most of the memory reading the samples near 160 gauges at
-once holds that `Measure.over` may hold reading them one gauge at a time on
-the same Polars pool, near the midpoint between the most that read held,
-0.45 at 16 threads, and the least a read holding every gauge's samples
-held, 0.98, over five runs at each of 1, 4, 10, and 16 threads. `WELLS` is
-a second gauge a pass crosses beside Bath.
+`BOUND` is the largest share of what a read holding the samples near 160
+gauges at once grows by that `Measure.over` may grow by reading them one
+gauge at a time on the same Polars pool. It sits near the midpoint between
+0.45, the most that read reached, and 0.98, the least a read holding every
+column of every gauge's samples at once reached, over five runs at each of
+1, 4, 10, and 16 threads on a 10-core Mac on Polars 2.1.0, while a read
+holding only the columns `Measure.over` reads reached 0.906 to 0.927.
+`WELLS` is a second gauge a pass crosses beside Bath.
 """
 
 
@@ -476,15 +478,18 @@ def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path
     """
     Asserts that `Measure.over` reads the samples near 160 gauges holding
     less than `BOUND` of the memory reading them all at once holds, each
-    read in a fresh interpreter on the same Polars pool, so the memory
-    follows the largest gauge rather than the whole store at any pool. It
-    reads the gauges one after another as `read` does, so it does not cover
-    the measurements step itself reading them in that order rather than on a
-    thread pool.
+    read in a fresh interpreter on the same Polars pool, after reading them
+    all at once grows by at least the bytes Polars estimates them to take,
+    so the memory follows the largest gauge rather than the whole store at
+    any pool. It reads the gauges one after another as `read` does, so it
+    does not cover the measurements step itself reading them in that order
+    rather than on a thread pool.
     """
-    samples, _ = crowded(tmp_path, 160)
+    samples, size = crowded(tmp_path, 160)
+    whole         = growth(held, str(samples))
 
-    assert growth(read, str(samples)) < BOUND * growth(held, str(samples))
+    assert whole > size
+    assert growth(read, str(samples)) < BOUND * whole
 
 
 @mark.slow

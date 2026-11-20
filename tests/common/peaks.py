@@ -153,7 +153,12 @@ def matched(gauges: int, root: str):
 def peak() -> int:
     """
     Reads the largest resident set this process has held, in bytes, which
-    `getrusage` reports in bytes on macOS and in kibibytes on Linux.
+    `getrusage` reports in bytes on macOS and in kibibytes on Linux. The
+    resident set leaves out the pages macOS's memory compressor holds, so on
+    a Mac under memory pressure a read holding every gauge's samples at once
+    passed the samples bound in 3 of 33 runs, growing by 0.558 to 0.699 of
+    what `held` grew by, which makes a pass on a loaded Mac weaker than one
+    on Linux.
     """
     return getrusage(RUSAGE_SELF).ru_maxrss * (1 if platform == "darwin" else 1024)
 
