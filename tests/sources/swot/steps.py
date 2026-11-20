@@ -35,7 +35,7 @@ from tidemark.sources.swot.samples  import Samples
 from tidemark.sources.swot.schedule import Schedule
 from tidemark.sources.swot.schemas  import Reach, Subset
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
 GAUGE    = "NWLON_8413320"
 LATITUDE = 44.0

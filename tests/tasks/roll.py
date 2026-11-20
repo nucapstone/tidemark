@@ -27,6 +27,7 @@ from types             import ModuleType
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.store    import Store
 
+pytestmark    = mark.reads(".mise")
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
 ITEMS         = [99, 64]

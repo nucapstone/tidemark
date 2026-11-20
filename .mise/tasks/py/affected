@@ -1,27 +1,17 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "affected"
-#MISE description = "Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, or every test where any file but the Python under `src/`, `tests/`, and `.claude/` changed, passing any further arguments to `pytest`"
+#MISE description = "Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`"
 
 source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
 
-untraced=(
-  .
-  ":(exclude,glob).claude/**/*.py"
-  ":(exclude,glob)src/**/*.py"
-  ":(exclude,glob)tests/**/*.py"
-)
 index=$TESTMON_DATAFILE.index
-stamp=$TESTMON_DATAFILE.untraced
 
 mkdir -p "${TESTMON_DATAFILE%/*}"
 staged_from_disk "$index"
-key=$(
-  GIT_INDEX_FILE=$index git ls-files --stage -- "${untraced[@]}" \
-    | git hash-object --stdin
-)
 
-select=--testmon-forceselect
-[[ "$(cat "$stamp" 2> /dev/null)" == "$key" ]] || select=--testmon-noselect
-
-pytest "$select" "$@"
-echo "$key" > "$stamp"
+pytest \
+  -p tidemark.tooling.repo.reads \
+  --reads="$TESTMON_DATAFILE.reads" \
+  --staged="$index" \
+  --testmon-forceselect \
+  "$@"

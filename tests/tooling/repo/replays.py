@@ -37,6 +37,8 @@ from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Compared, Replay
 
+pytestmark = mark.reads()
+
 
 @fixture
 def tagged(monkeypatch: MonkeyPatch) -> Callable[[Mapping[str, bytes]], Replay]:

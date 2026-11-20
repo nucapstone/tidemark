@@ -11,6 +11,8 @@ from pytest       import MonkeyPatch, mark, param
 
 from tidemark.tooling.repo.tree    import Tree
 
+pytestmark = mark.reads()
+
 
 def test_a_file_is_read_and_parsed_once(monkeypatch: MonkeyPatch, tmp_path: Path):
     """

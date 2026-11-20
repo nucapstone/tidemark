@@ -38,7 +38,7 @@ from tidemark.site.identity.terminal     import Item, Screen, Sheet
 from tidemark.sources.storage.store      import Store
 from tidemark.sources.swot.schemas       import Subset
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
 
 @fixture

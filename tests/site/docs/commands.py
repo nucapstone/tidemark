@@ -20,6 +20,8 @@ from tidemark.site.docs.outputs        import Output
 from tidemark.site.docs.repository     import Tasks
 from tidemark.tooling.cli              import app
 
+pytestmark = mark.reads(".mise", "**/.gitattributes", lists=["**/*.json", "**/*.md"])
+
 
 class Shade(StrEnum):
     """

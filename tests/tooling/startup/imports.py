@@ -16,6 +16,8 @@ from sys     import get_lazy_imports, get_lazy_imports_filter
 from tidemark.tooling.startup         import imports
 from tidemark.tooling.startup.imports import EAGER, lazily
 
+pytestmark = mark.reads("src/tidemark")
+
 
 def test_start_sets_the_mode_the_filter_and_the_autoload_where_it_runs(
     monkeypatch: MonkeyPatch

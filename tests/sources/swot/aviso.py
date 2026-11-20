@@ -51,7 +51,7 @@ from tidemark.sources.swot.samples       import Footer, Samples, Sampling
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Parts, Reach, Subset, Window
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads(), mark.usefixtures("shelved")]
 
 GAUGE = (43.65, -70.25)
 

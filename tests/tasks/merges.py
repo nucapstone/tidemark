@@ -10,9 +10,11 @@ from common.hooks import Command, ROOT
 from common.tasks import IDENTITY, Placer
 from dataclasses  import dataclass
 from pathlib      import Path
-from pytest       import MonkeyPatch, fixture
+from pytest       import MonkeyPatch, fixture, mark
 from shlex        import join
 from subprocess   import check_output
+
+pytestmark = mark.reads()
 
 
 @dataclass(frozen=True)

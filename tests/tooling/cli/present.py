@@ -11,6 +11,8 @@ from pytest_subprocess import FakeProcess
 
 from tidemark.site.docs.talks import Stop, Talk
 
+pytestmark = mark.reads("src/tidemark")
+
 
 @mark.usefixtures("talk")
 def test_the_present_command_refuses_a_talk_the_package_lacks():

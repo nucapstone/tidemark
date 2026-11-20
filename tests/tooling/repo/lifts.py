@@ -31,6 +31,8 @@ from tidemark.tooling.repo.lifts      import (
 )
 from tidemark.tooling.repo.registries import Advisory, Vulnerability
 
+pytestmark = mark.reads()
+
 CLONE = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
 DRY   = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
