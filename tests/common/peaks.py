@@ -1,10 +1,11 @@
 """
 Holds `crowded`, which writes a samples file of many gauges, `read`, which
 reads the samples of every gauge such a file holds through `Measure.over`
-one gauge at a time, as the measurements step reads them, `gauged`, which
-saves the series of many gauges, `matched`, which pairs the passes over
-such gauges through the pairings step, and `growth`, which runs either in a
-fresh interpreter, so the tests bounding the memory each step holds read the
+one gauge at a time, as the measurements step reads them, `held`, which
+reads them all at once, `gauged`, which saves the series of many gauges,
+`matched`, which pairs the passes over such gauges through the pairings
+step, and `growth`, which runs `read`, `held`, or `matched` in a fresh
+interpreter, so the tests bounding the memory each step holds read the
 growth of that interpreter alone.
 """
 
@@ -105,6 +106,16 @@ def growth(program: Callable[..., None], *args: object) -> int:
     )
 
     return after - before
+
+
+def held(samples: str):
+    """
+    Reads every sample the file at `samples` holds into one frame at once,
+    and prints the largest resident set before and after.
+    """
+    print(peak())
+    scan_parquet(samples).collect()
+    print(peak())
 
 
 def matched(gauges: int, root: str):
