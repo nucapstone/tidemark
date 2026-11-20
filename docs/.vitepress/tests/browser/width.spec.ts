@@ -1,5 +1,6 @@
 import { type Page, expect } from '@playwright/test'
 
+import { CLOSING }             from '../../lib/shared/reproduce/script.ts'
 import { STARTING }            from '../../lib/shared/site/constants.ts'
 import { built, opened, test } from '../common/browser/fixtures.ts'
 
@@ -116,11 +117,8 @@ for (const { floor, narrow, path, shown, where } of TERMINALS) {
     await page.evaluate(async () => { await document.fonts.ready })
     await shown(page)
     const screen = page.getByLabel('Terminal, showing a fresh install')
-    await expect(screen).toContainText('7 Replay')
-    const { inner, wide } = await screen.evaluate(element => ({
-      inner : element.clientWidth,
-      wide  : element.scrollWidth
-    }))
+    await expect(screen).toContainText(CLOSING)
+    const [inner, wide] = await screen.evaluate(element => [element.clientWidth, element.scrollWidth])
     expect(wide, 'the setup script’s strip runs no wider than the terminal’s screen').toBeLessThanOrEqual(inner)
   })
 

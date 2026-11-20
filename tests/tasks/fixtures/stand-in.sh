@@ -24,7 +24,7 @@ case ${0##*/} in
       -q)
         printf '%s\n' "MISE_GLOBAL_CONFIG_FILE=$MISE_GLOBAL_CONFIG_FILE" \
           "TIDEMARK_START=$TIDEMARK_START" >> "$CALLS"
-        [ -z "${HOLD-}" ] || { echo held; read -r _ < "$HOLD"; }
+        [ -z "${HOLD-}" ] || { echo held; read -r _ <> "$HOLD"; }
         ;;
     esac
     ;;
