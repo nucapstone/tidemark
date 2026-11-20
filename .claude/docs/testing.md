@@ -87,6 +87,7 @@ Each fixture below lives in `tests/conftest.py`. The autouse `isolated` fixture 
 | `manifest` | A writer putting the TOML text it is given into a `pyproject.toml` inside `tmp_path`, entered as the working directory, so a case reads a manifest of its own, typed as `ManifestWriter` from `common/tasks.py` |
 | `outputs` | Every file `docs:render` writes, in the order the task writes them, listed once for the session as a tuple of `Output` records for every case that only reads the listing |
 | `paced` | Nothing a case reads, since it is autouse and gives every test an empty `Pace.paces`, so a refusal one test poses never closes or narrows a host another test sends to |
+| `pinnings` | A `Mock` wrapping `Pinned.read`, which pins each frame as `Pinned.read` does and records whether each pin hashed every column apart, read by `tests/sources/storage/store.py` and `tests/sources/swot/origins.py` |
 | `pins` | The path of a `packs.json` inside `tmp_path`, holding no record until a test writes one, with every read and write of the record pointed there and the release cache moved under `tmp_path`, so a pack pins its files without touching the record the package ships or the repository's cache |
 | `pools` | A `Mock` wrapping `Fetched.pool`, which opens each pool as `Fetched.pool` does and records the requests each pool was opened for |
 | `prompted` | The `authenticate` mock answering the environment and the `~/.netrc` sources with nothing and accepting the credential `typed` answers the prompt with, which `reads` reads back |

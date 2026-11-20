@@ -1,8 +1,9 @@
-import { createHash } from 'node:crypto'
-import fs             from 'node:fs'
-import path           from 'node:path'
+import { createHash }        from 'node:crypto'
+import fs                    from 'node:fs'
+import path                  from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
-import { get, ls, put, rm, verify } from 'cacache'
+import { get, index, ls, put, rm } from 'cacache'
 
 import manifest                                  from '../../../../package.json' with { type: 'json' }
 import { cacheDir }                              from '../site/paths.ts'
@@ -18,6 +19,11 @@ import { RENDITIONS, type Rendition, renditionAt } from './renditions.ts'
 const RENDERERS = (['satori', '@resvg/resvg-js', 'sharp'] as const)
   .map(name => `${name}@${manifest.devDependencies[name]}`)
   .join(' ')
+/**
+ * What the key of the entry recording a build's cards opens on, ahead of the
+ * folder that build writes the site into.
+ */
+const BUILT = 'built '
 /**
  * The touch icon's path under the built site.
  */
@@ -82,8 +88,11 @@ export class Cards {
   async drawn(card: Card, built: string, rendition: Rendition = RENDITIONS.card): Promise<{ image: Buffer, key: string }> {
     const svg   = await card.drawn(this.kit, built)
     const key   = createHash('sha256').update(svg).update(this.#renderers).update(JSON.stringify(rendition)).digest('hex')
-    const held  = await get.info(this.#cache, key)
-    const image = held ? (await get(this.#cache, key)).data : await encoded(svg, rendition)
+    // An entry whose content another build removed throws ENOENT, as a missing entry does (cacache 21.0.1 `get.js`, `content/read.js`).
+    const held  = await get(this.#cache, key).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    const image = held?.data ?? await encoded(svg, rendition)
     if (!held) await put(this.#cache, key, image)
     return { image, key }
   }
@@ -99,9 +108,11 @@ export class Cards {
    * Writes each card into `outDir` under the path it is named by, in the form
    * its extension names, beside the touch icon, taking each one from the cache
    * wherever one drawn from the same SVG in the same form by the same renderers
-   * is held there and drawing the rest, then drops from the cache every card
-   * the build did not write. Each card is drawn beside every stylesheet the
-   * build wrote under `outDir`.
+   * is held there and drawing the rest. Each card is drawn beside every
+   * stylesheet the build wrote under `outDir`. The cache then records the
+   * cards this build wrote under `outDir` and drops every card that no build
+   * sharing the cache wrote, a build counting only while the folder it wrote
+   * into stands.
    *
    * Args:
    *   outDir : The folder the site is built into.
@@ -111,17 +122,30 @@ export class Cards {
     const built = fs.globSync('assets/**/*.css', { cwd: outDir }).toSorted()
       .map(sheet => fs.readFileSync(path.join(outDir, sheet), 'utf8'))
       .join('\n')
-    const kept  = new Set(await Promise.all([...cards].map(async ([card, shown]) => {
+    const kept  = await Promise.all([...cards].map(async ([card, shown]) => {
       const { image, key } = await this.drawn(shown, built, renditionAt(card))
       const file           = path.join(outDir, card)
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, image)
       return key
-    })))
+    }))
     fs.writeFileSync(path.join(outDir, TOUCH_ICON), await preview.touchIcon(this.kit))
+    const record = `${BUILT}${path.resolve(outDir)}`
+    if (!isDeepStrictEqual((await get.info(this.#cache, record))?.metadata, kept)) {
+      await put(this.#cache, record, '', { metadata: kept })
+      await index.compact(this.#cache, record, (newer, older) => newer.key === older.key)
+    }
 
-    const stale = Object.keys(await ls(this.#cache)).filter(key => !kept.has(key))
-    await Promise.all(stale.map(key => rm(this.#cache, key)))
-    if (stale.length > 0) await verify(this.#cache)
+    const entries = Object.values(await ls(this.#cache))
+    const builds  = entries
+      .filter(({ key }) => key.startsWith(BUILT) && fs.existsSync(key.slice(BUILT.length)))
+    const live    = new Set([...builds.map(({ key }) => key), ...builds.flatMap(({ metadata }) => metadata)])
+
+    const { held = [], stale = [] } = Object.groupBy(entries, ({ key }) => live.has(key) ? 'held' : 'stale')
+    await Promise.all(stale.map(({ key }) => rm(this.#cache, key)))
+    // `rm.content` resolves false on content another build removed first (cacache 21.0.1 `content/rm.js`).
+    const orphans = new Set(stale.map(({ integrity }) => integrity))
+      .difference(new Set(held.map(({ integrity }) => integrity)))
+    await Promise.all([...orphans].map(integrity => rm.content(this.#cache, integrity)))
   }
 }

@@ -10,20 +10,23 @@ from collections.abc import Sequence
 from enum            import StrEnum, auto
 from errno           import EADDRINUSE
 from filecmp         import cmpfiles
+from itertools       import repeat
 from json            import dumps, loads
-from os              import environ
+from os              import environ, replace
 from pathlib         import Path
 from polars          import read_parquet
 from pydantic        import BaseModel
 from re              import MULTILINE, findall
 from shlex           import join
-from shutil          import which
+from shutil          import copytree, which
 from socket          import create_server
 from subprocess      import Popen, run
+from sys             import platform
 from tarfile         import open as opened
 from tempfile        import TemporaryDirectory
 from typing          import ClassVar, Literal, Self
 
+from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Pack, Release
 from tidemark.sources.storage.shipped    import Shipped
@@ -203,14 +206,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     none.
     """
 
-    caches: ClassVar[tuple[str, ...]] = ("bun", "releases")
-    """
-    The folders under `.cache/` a clone shares with the checkout, meaning the
-    packages `bun` keeps and the files a seed downloads under their SHA-256,
-    whereas `mise` and `uv` keep the tools and the packages they install in
-    one place for every checkout.
-    """
-
     checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
         Checked.COMPARE   : ("mise", "run", "data:compare", "--", "--check"),
         Checked.MEASURE   : ("mise", "run", "data:measure", "--", "--check"),
@@ -241,6 +236,26 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The release replayed, by its tag, or none for the working tree.
     """
+
+    @property
+    def caches(self) -> dict[str, Path]:
+        """
+        Pairs each folder under the clone's `.cache/` with the checkout's
+        folder it links to, meaning the packages `bun` keeps, the files a
+        seed downloads under their SHA-256, and the preview cards a build
+        draws, which a tag keeps under a folder of its own beneath the
+        checkout's, since its own code drops every card its build did not
+        draw, whereas the working tree shares the checkout's. `mise` and
+        `uv` keep the tools and the packages they install in one place for
+        every checkout.
+        """
+        previews = Store.cache("previews")
+
+        return {
+            "bun"      : Store.cache("bun"),
+            "previews" : previews if self.tag is None else previews / self.tag,
+            "releases" : Store.cache("releases")
+        }
 
     @property
     def clone(self) -> Clone:
@@ -275,10 +290,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def directory(self) -> Path:
         """
         Locates the directory under `.cache/replay/` the replay keeps its
-        clone, the release's site, and what it found in, one per tag and one
-        for the working tree.
+        clone, the release's site, the `store` a seed lays in, and what it
+        found in, one per tag and one for the working tree.
         """
-        return Store.cache("replay") / (self.tag or "working")
+        return Release.replays() / (self.tag or "working")
 
     @property
     def failed(self) -> list[Checked]:
@@ -334,6 +349,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             )
             if site.is_dir()
         }
+
+    @property
+    def store(self) -> Path:
+        """
+        Locates the `data/` every pack of the tag unpacks into, which a
+        later seed of the tag lays into its clone as `lay` lays it.
+        """
+        return self.directory / "store"
 
     @property
     def unfed(self) -> int:
@@ -461,15 +484,48 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             for pid, command in findall(r"^p(\d+)\nc(.*)$", listed, MULTILINE)
         ) or "a process `lsof` cannot name"
 
+    def install(self):
+        """
+        Installs the clone's own toolchain and locked packages under the
+        clone's environment, each tool taking what its cache holds and
+        downloading what the clone's lockfiles pin beyond it.
+        """
+        for step in (
+            ["mise", "install", "--quiet"],
+            ["mise", "x", "--", "uv", "sync", "--quiet"],
+            ["mise", "run", "site:install"]
+        ):
+            run(step, check=True, cwd=self.clone.path, env=self.clone.environment)
+
+    def lay(self):
+        """
+        Lays `store` into the clone's `data/` through a copy-on-write clone
+        of each file, `cp -c` on macOS and `cp --reflink=always` elsewhere,
+        or, where the filesystem cannot clone, moves `store` aside whole
+        and each of its files into place as `Release.restored` moves each,
+        leaving no `store`. macOS's `cp -c` copies a file outright where it
+        cannot clone it.
+        """
+        data = self.clone.path / "data"
+        data.mkdir(exist_ok=True, parents=True)
+        cloning = (
+            ["cp", "-c", "-R"]
+            if platform == "darwin"
+            else ["cp", "-R", "--reflink=always"]
+        )
+
+        if run([*cloning, f"{self.store}/.", data], capture_output=True).returncode:
+            with TemporaryDirectory(dir=self.directory, prefix=".store-") as landing:
+                moving = self.store.replace(Path(landing, "store"))
+                copytree(moving, data, copy_function=replace, dirs_exist_ok=True)
+
     def prepare(self) -> Clone:
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, linking each entry of the checkout's `data/`
-        into the clone's, so the working tree replays over the local
-        store, then shares each of `caches` with the checkout and installs
-        the clone's own toolchain and locked packages under the clone's
-        environment, each tool taking what its cache holds and downloading
-        what the clone's lockfiles pin beyond it.
+        into the clone's, so the working tree replays over the local store,
+        then shares each of `caches` with the checkout, leaving the installs
+        to `install`.
 
         Returns:
             The clone.
@@ -485,28 +541,23 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 if not (linked := clone.path / "data" / kept.name).exists():
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
-        clone.shared(*self.caches)
-
-        for step in (
-            ["mise", "install", "--quiet"],
-            ["mise", "x", "--", "uv", "sync", "--quiet"],
-            ["mise", "run", "site:install"]
-        ):
-            run(step, check=True, cwd=clone.path, env=clone.environment)
+        clone.shared(self.caches)
 
         return clone
 
     def seed(self) -> int:
         """
         Seeds the clone's `data/` with every tar the tag's own release
-        spans, from whichever release carries each, as `Release.restored`
-        moves each, through the code running the replay, so a tag written
-        before any change to how a seed reads a tar is seeded all the same,
-        and the tag's own code then reads the store as the release packed
-        it, printing one line naming every tar it seeded. It fetches nothing
-        from any source, and seeds nothing for the working tree, which reads
-        the local store. A tag holding no `parts.json` then keeps only the
-        parts `trim` leaves.
+        spans, from whichever release carries each, unpacking every pack
+        at once into `store` as `Release.restored` moves each, through the
+        code running the replay, so a tag written before any change to how a
+        seed reads a tar is seeded all the same, and the tag's own code then
+        reads the store as the release packed it, printing one line naming
+        every tar it seeded. A `store` an earlier seed of the tag kept is
+        laid in as it stands, and `lay` lays it into `data/`. It fetches
+        nothing from any source, and seeds nothing for the working tree,
+        which reads the local store. A tag holding no `parts.json` then
+        keeps only the parts `trim` leaves.
 
         Returns:
             The exit status, 1 where `gh` cannot read the release or a tar
@@ -519,19 +570,32 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             release = Release.tagged(self.tag)
             packs   = list(filter(release.carries, Pack))
 
-            for each in packs:
-                release.restored(each, self.clone.path / "data")
+            if not self.store.is_dir():
+                self.directory.mkdir(exist_ok=True, parents=True)
 
-            if packs:
-                print(
-                    f"Seeded {', '.join(each.asset for each in packs)} from "
-                    f"{release.named}",
-                    flush = True
-                )
+                with TemporaryDirectory(
+                    dir    = self.directory,
+                    prefix = ".store-"
+                ) as landing:
+                    unpacked = Path(landing, "store")
+                    unpacked.mkdir()
+
+                    with Fetched.pool(len(packs)) as threads:
+                        list(threads.map(release.restored, packs, repeat(unpacked)))
+
+                    unpacked.replace(self.store)
         except Unseeded as why:
             print(f"{self.tag} seeded no store, since {why}", flush=True)
             return 1
 
+        if packs:
+            print(
+                f"Seeded {', '.join(each.asset for each in packs)} from "
+                f"{release.named}",
+                flush = True
+            )
+
+        self.lay()
         self.trim()
 
         return 0
