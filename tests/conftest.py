@@ -60,7 +60,7 @@ from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
 from tidemark.sources.storage.releases    import Packs, Release
-from tidemark.sources.storage.store       import Stamps, Store
+from tidemark.sources.storage.store       import Pinned, PinnedFiles, Stamps, Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
 from tidemark.sources.swot.aviso          import AvisoPass
@@ -309,21 +309,28 @@ def talk(data: Store) -> Talk:
 @fixture(autouse=True)
 def environment(isolated: Path, monkeypatch: MonkeyPatch):
     """
-    Isolates each test from the machine running it through `withhold`, in a
-    home, a ledger, and a scratch directory of its own under `isolated`, on
-    top of the variables `isolated` sets for the whole run. Keeps the stamps
-    a fingerprint writes in a directory of the test's own there rather than
-    under the checkout's `.cache/stamps/`, and puts back Python's handler
-    of last resort, which `route` replaces for the whole process wherever a
-    command opens its screen.
+    Isolates each test from the machine running it through `withhold`, in
+    a home, a ledger, and a scratch directory of its own under `isolated`,
+    on top of the variables `isolated` sets for the whole run. Keeps the
+    stamps a fingerprint writes and the pins a check keeps in a directory of
+    the test's own there rather than under the checkout's `.cache/stamps/`
+    and `.cache/pins/`, and puts back Python's handler of last resort,
+    which `route` replaces for the whole process wherever a command opens
+    its screen.
     """
     withhold(monkeypatch, isolated)
     stamps = Path(mkdtemp(dir=isolated, prefix="stamps"))
+    pins   = Path(mkdtemp(dir=isolated, prefix="pins"))
     kept   = Stamps.path
     monkeypatch.setattr(
         Stamps,
         "path",
         staticmethod(lambda directory: stamps / kept(directory).name)
+    )
+    monkeypatch.setattr(
+        PinnedFiles,
+        "path",
+        staticmethod(lambda name: pins / f"{name}.json")
     )
     monkeypatch.setattr("logging.lastResort", lastResort)
 
@@ -432,6 +439,18 @@ def paced(monkeypatch: MonkeyPatch):
     poses never closes or narrows a host another test sends to.
     """
     monkeypatch.setattr(Pace, "paces", {})
+
+
+@fixture
+def pinnings(monkeypatch: MonkeyPatch) -> Mock:
+    """
+    Wraps `Pinned.read` in a mock that pins each frame as it does and
+    records whether each pin hashed every column apart.
+    """
+    wrapped = Mock(wraps=Pinned.read)
+    monkeypatch.setattr(Pinned, "read", wrapped)
+
+    return wrapped
 
 
 @fixture
