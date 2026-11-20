@@ -130,8 +130,8 @@ describe('the map', () => {
 describe('the shore behind the gauges', () => {
   it('reads each ring back from its steps as a closed ring of points to the ten-thousandth of a degree', () => {
     const values = coast.COASTLINE.flat(2)
-    expect(coast.COASTLINE.every(ring => ring[0]!.every((value, axis) => value === ring.at(-1)![axis]))).toBe(true)
-    expect(values.every(value => Math.abs(value * 1e4 - Math.round(value * 1e4)) < 1e-6)).toBe(true)
+    expect(coast.COASTLINE.filter(ring => ring[0]!.some((value, axis) => value !== ring.at(-1)![axis]))).toStrictEqual([])
+    expect(values.filter(value => !(Math.abs(value * 1e4 - Math.round(value * 1e4)) < 1e-6))).toStrictEqual([])
     expect(coast.COASTLINE[0]![0]).toStrictEqual([-71.8, 42.3])
   })
 

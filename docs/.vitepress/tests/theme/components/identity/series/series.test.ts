@@ -51,10 +51,8 @@ describe('the series widget', () => {
   test('stands each pen’s nib at the far end of the line it has drawn whole', () => {
     const widget = mount(Series)
     const ends   = widget.findAll('path[stroke-dasharray]').map(line => line.attributes('d')!.split(/[\sLM]+/u).slice(-2))
-    widget.findAll('circle').forEach((nib, at) => {
-      expect(Number(nib.attributes('cx'))).toBeCloseTo(Number(ends[at]![0]), 1)
-      expect(Number(nib.attributes('cy'))).toBeCloseTo(Number(ends[at]![1]), 1)
-    })
+    expect(widget.findAll('circle').map(nib => [Number(nib.attributes('cx')), Number(nib.attributes('cy'))]))
+      .toStrictEqual(ends.map(end => end.map(value => expect.closeTo(Number(value), 1))))
   })
 })
 

@@ -25,10 +25,12 @@ from fnmatch         import fnmatchcase
 from os              import getuid
 from pathlib         import Path
 from pwd             import getpwuid
-from pytest          import MonkeyPatch, fixture, mark, param
+from pytest          import MonkeyPatch, Subtests, fixture, mark, param
 from re              import MULTILINE, search
 from shutil          import which
 from subprocess      import CompletedProcess, check_output
+
+pytestmark = mark.reads(lists=[".mise/tasks"])
 
 type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
@@ -222,7 +224,8 @@ def test_a_missing_lockfile_fails_the_task_and_stays_missing(
 def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
     audited     : Copy,
     calls       : Calls,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    subtests    : Subtests
 ):
     """
     Pins that the task fails before `bun audit` where an advisory
@@ -237,7 +240,10 @@ def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
     assert f"A release now patches {ADVISORY}, so delete it" in ran.stderr
     assert "from AUDIT_IGNORE in .mise/config.toml" in ran.stderr
     assert "lift picomatch to 4.0.8" in ran.stderr
-    assert not any(call.startswith("bun audit") for call in calls())
+
+    for call in calls():
+        with subtests.test(call=call):
+            assert not call.startswith("bun audit")
 
 
 @mark.parametrize(
@@ -273,7 +279,8 @@ def test_an_unpatched_advisory_is_ignored(
 def test_an_empty_ignore_list_runs_the_plain_audit(
     audited     : Copy,
     calls       : Calls,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    subtests    : Subtests
 ):
     """
     Pins that the task runs `bun audit` with no `--ignore` and reads no
@@ -285,7 +292,10 @@ def test_an_empty_ignore_list_runs_the_plain_audit(
     assert checked(audited).returncode == 0
     made = calls()
     assert "bun audit --cwd docs" in made
-    assert not any(call.startswith("gh ") for call in made)
+
+    for call in made:
+        with subtests.test(call=call):
+            assert not call.startswith("gh ")
 
 
 @mark.network
@@ -327,7 +337,8 @@ def test_the_task_reads_each_advisory_from_github(
 def test_an_unread_advisory_fails_the_task(
     audited     : Copy,
     calls       : Calls,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    subtests    : Subtests
 ):
     """
     Pins that the task fails before `bun audit` where GitHub's API refuses
@@ -340,7 +351,10 @@ def test_an_unread_advisory_fails_the_task(
 
     assert ran.returncode == 1
     assert ADVISORY in ran.stderr
-    assert not any(call.startswith("bun audit") for call in calls())
+
+    for call in calls():
+        with subtests.test(call=call):
+            assert not call.startswith("bun audit")
 
 
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(

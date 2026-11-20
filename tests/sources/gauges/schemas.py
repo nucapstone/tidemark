@@ -39,7 +39,7 @@ from earthaccess.auth    import netrc_path
 from inspect             import getmembers, isclass
 from pathlib             import Path
 from pydantic            import BaseModel, ValidationError
-from pytest              import MonkeyPatch, approx, mark, param, raises
+from pytest              import MonkeyPatch, Subtests, approx, mark, param, raises
 from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, PreparedRequest, ReadTimeout
 from requests            import RequestException
 from requests.exceptions import ChunkedEncodingError, SSLError
@@ -1085,6 +1085,7 @@ def test_a_usgs_request_carries_the_key_a_source_holds_in_one_header(
     entry       : str | None,
     key         : str | None,
     monkeypatch : MonkeyPatch,
+    subtests    : Subtests,
     transport   : list[PreparedRequest],
     variable    : str | None
 ):
@@ -1109,7 +1110,10 @@ def test_a_usgs_request_carries_the_key_a_source_holds_in_one_header(
 
     assert sent.headers.get(UsgsLogin.header) == key
     assert "Authorization" not in sent.headers
-    assert not any(secret in sent.url for secret in ("s3cret", "saved"))
+
+    for secret in ("s3cret", "saved"):
+        with subtests.test(secret=secret):
+            assert secret not in sent.url
 
 
 @mark.parametrize(
@@ -1128,6 +1132,7 @@ def test_a_usgs_request_carries_the_key_a_source_holds_in_one_header(
 def test_the_usgs_key_reaches_no_other_host(
     address     : str,
     monkeypatch : MonkeyPatch,
+    subtests    : Subtests,
     transport   : list[PreparedRequest]
 ):
     """
@@ -1144,7 +1149,10 @@ def test_the_usgs_key_reaches_no_other_host(
     ]
 
     assert elsewhere
-    assert all(UsgsLogin.header not in sent.headers for sent in elsewhere)
+
+    for sent in elsewhere:
+        with subtests.test(url=sent.url):
+            assert UsgsLogin.header not in sent.headers
 
 
 def test_a_malformed_netrc_fails_a_usgs_request_naming_the_file(

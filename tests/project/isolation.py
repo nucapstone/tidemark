@@ -1,42 +1,24 @@
 """
 Pins the isolation the suite keeps from the machine running it, covering
-the shell variables each test starts without, the home directory it reads,
-the block that stops a test without the `network` mark from opening a
-connection, the mark that lets a `network` test open one, and the record
-`shelved` reads again for a file a case rewrites and copies for each case.
+the plugin the root conftest registers, the shell variables each test starts
+without, the terminal it reports, the home directory it reads, the block
+that stops a test without the `network` mark from opening a connection,
+the mark that lets a `network` test open one, and the Unix socket a process
+pool's `forkserver` opens.
 """
 
-from collections.abc import Iterator
-from os              import environ, utime
-from pathlib         import Path
-from pytest          import FixtureRequest, MonkeyPatch, fixture, mark, param, raises, warns
-from pytest_socket   import SocketBlockedError
-from socket          import create_connection
-from sys             import modules
-from tests.conftest  import Withheld, pytest_collection_modifyitems
-
-from tidemark.site.citations.schemas import Bibliography
-
-
-def cited(key: str) -> str:
-    """
-    Writes one data product under `key` as a whole BibTeX file.
-    """
-    fields = {
-        "author"    : "{NOAA CO-OPS}",
-        "shorthand" : "NOAA",
-        "title"     : "Levels",
-        "url"       : "https://example.org/api",
-        "year"      : "2026"
-    }
-    lines = "".join(f"    {name} = {{{value}}},\n" for name, value in fields.items())
-
-    return f"@dataset{{{key},\n{lines}}}\n"
+from collections.abc  import Iterator
+from common.isolation import Withheld, pytest_collection_modifyitems
+from os               import environ
+from pathlib          import Path
+from pytest           import FixtureRequest, MonkeyPatch, fixture, mark, param, raises, warns
+from pytest_socket    import SocketBlockedError
+from socket           import AF_UNIX, create_connection, socketpair
 
 
 def test_a_network_test_gets_the_mark_that_opens_the_socket(request: FixtureRequest):
     """
-    Asserts that the collection hook in `tests/conftest.py` gives a test
+    Asserts that the collection hook in `common.isolation` gives a test
     carrying the `network` mark pytest-socket's `enable_socket` mark, which
     lets that test open a connection.
     """
@@ -60,12 +42,35 @@ def test_a_socket_stays_closed_outside_the_network_mark():
         create_connection(("blocked.invalid", 80))
 
 
+def test_a_unix_socket_stays_open_for_a_process_pool():
+    """
+    Asserts that a pair of Unix sockets opens and carries bytes between its
+    ends, since `--allow-unix-socket` leaves them open for the `forkserver`
+    a process pool starts.
+    """
+    sent, received = socketpair(AF_UNIX)
+
+    with sent, received:
+        sent.sendall(b"ready")
+
+        assert received.recv(5) == b"ready"
+
+
 def test_home_is_an_empty_directory():
     """
     Asserts that `~` resolves to an empty directory, so no test reads the
     developer's `~/.netrc` or another dotfile.
     """
     assert list(Path.home().iterdir()) == []
+
+
+def test_the_root_conftest_registers_the_isolation_plugin(request: FixtureRequest):
+    """
+    Asserts that pytest holds `common.isolation` as a plugin, the entry the
+    root conftest's `pytest_plugins` names, so its collection hook runs on
+    every test the suite collects.
+    """
+    assert request.config.pluginmanager.hasplugin("common.isolation")
 
 
 @fixture(
@@ -98,71 +103,11 @@ def test_the_shell_carries_no_variable_that_changes_a_result(name: str):
     assert name not in environ
 
 
-def test_the_suite_loads_its_conftest_once():
-    """
-    Asserts that `tests/conftest.py` is loaded only as the `tests.conftest`
-    module pytest registers, since importing it as `conftest` under
-    `--import-mode=importlib` would load the file a second time.
-    """
-    assert "conftest" not in modules
-
-
-@mark.parametrize(
-    "group, held",
-    [
-        param("console", "a console prints color", id="console"),
-        param("directories", "XDG convention", id="directories"),
-        param("login", "NASA Earthdata login", id="login"),
-        param("offline", "reaching the network", id="offline"),
-        param("prompts", "confirmation prompt mise raises", id="prompts"),
-        param("workflow", "GitHub Actions workflow run", id="workflow")
-    ]
-)
-def test_each_group_carries_the_description_written_beneath_it(group: str, held: str):
-    """
-    Asserts that the description `Withheld` gives each group names the
-    reason the variables in that group are cleared.
-    """
-    assert held in Withheld.model_fields[group].description
-
-
-def test_the_terminal_reports_as_dumb():
+@mark.parametrize(("variable", "value"), [("COLUMNS", "80"), ("TERM", "dumb")])
+def test_the_terminal_reports_one_width_and_no_color_system(variable: str, value: str):
     """
     Asserts that `TERM` reads as `dumb`, which stops a console writing to a
-    real terminal from choosing a color system.
+    real terminal from choosing a color system, and that `COLUMNS` reads as
+    `80`, so a console lays its lines out at one width.
     """
-    assert environ["TERM"] == "dumb"
-
-
-@mark.usefixtures("shelved")
-def test_a_file_rewritten_to_its_old_size_and_time_reads_afresh_through_shelved(
-    tmp_path: Path
-):
-    """
-    Asserts that `shelved` reads a file again once its bytes change, even
-    where the rewrite keeps the size and the modification time the first
-    read saw, as a copy keeping metadata or a coarse clock leaves them.
-    """
-    path = tmp_path / "references.bib"
-    path.write_text(cited("noaa2024"), encoding="utf-8")
-    Bibliography.read(path)
-    held = path.stat()
-    path.write_text(cited("noaa2025"), encoding="utf-8")
-    utime(path, ns=(held.st_atime_ns, held.st_mtime_ns))
-
-    assert list(Bibliography.read(path).datasets) == ["noaa2025"]
-
-
-@mark.usefixtures("shelved")
-def test_each_read_through_shelved_returns_a_record_of_its_own(tmp_path: Path):
-    """
-    Asserts that `shelved` returns an equal but distinct record on each read
-    of an unchanged file, so no case changes the record another reads.
-    """
-    path = tmp_path / "references.bib"
-    path.write_text(cited("noaa2024"), encoding="utf-8")
-    first, second = Bibliography.read(path), Bibliography.read(path)
-
-    assert first == second
-    assert first is not second
-    assert first.datasets["noaa2024"].names is not second.datasets["noaa2024"].names
+    assert environ[variable] == value

@@ -89,13 +89,17 @@ const onStage = (host: HTMLElement): string | null | undefined =>
 
 /**
  * Starts the talk at the address `hash` names, once the page has heard of the
- * change, which happy-dom tells on a timer of its own.
+ * change through the `hashchange` happy-dom sends, so the deck never hears of
+ * it late.
  */
 async function started(hash = ''): Promise<HTMLElement> {
-  location.hash = hash
-  await new Promise<void>(resolve => {
-    setTimeout(resolve)
-  })
+  if (location.hash !== hash) {
+    const heard = new Promise<void>(resolve => {
+      window.addEventListener('hashchange', () => resolve(), { once: true })
+    })
+    location.hash = hash
+    await heard
+  }
   Object.assign(seen, unseen())
   const host    = document.createElement('div')
   document.body.append(host)

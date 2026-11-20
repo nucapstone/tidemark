@@ -1,15 +1,14 @@
 import { execFileSync }               from 'node:child_process'
 import { existsSync, readFileSync }   from 'node:fs'
 import { dirname, join, matchesGlob } from 'node:path'
+import { describe, expect, it }       from 'vitest'
 
-import { describe, expect, it } from 'vitest'
-
-import { layered, legacyLayer, stylesheets } from '../../lib/config/plugins.ts'
-import { lettersCss }                        from '../../lib/shared/drawing/letters.ts'
-import { themedCss }                         from '../../lib/shared/drawing/sheet.ts'
-import { facesCss }                          from '../../lib/shared/identity/faces.ts'
-import { docsDir }                           from '../../lib/shared/site/paths.ts'
-import { Sheet }                             from '../common/sheet/sheet.ts'
+import { SHEETS, layered, legacyLayer, stylesheets } from '../../lib/config/plugins.ts'
+import { lettersCss }                                from '../../lib/shared/drawing/letters.ts'
+import { themedCss }                                 from '../../lib/shared/drawing/sheet.ts'
+import { facesCss }                                  from '../../lib/shared/identity/faces.ts'
+import { docsDir }                                   from '../../lib/shared/site/paths.ts'
+import { Sheet }                                     from '../common/sheet/sheet.ts'
 
 const DOCS   = docsDir(import.meta.url)
 const THEME  = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
@@ -26,13 +25,14 @@ const { load, resolveId } = stylesheets()
  * or the test of one of those, in the place mirroring it.
  */
 const LOOSE: Readonly<Record<string, string>> = {
-  '.vitepress/config.ts'                                  : 'VitePress reads the configuration only there',
-  '.vitepress/tests/classroom/presentations/index.test.ts' : 'Tests a talk’s page in the place mirroring it',
-  '.vitepress/tests/theme/index.test.ts'                  : 'Tests the theme in the place mirroring it',
-  '.vitepress/theme/index.ts'                             : 'VitePress loads the theme only from there',
-  '.vitepress/tsconfig.json'                              : 'An editor finds it by walking up from a module',
-  'classroom/presentations/*/index.html'                  : 'Vite builds the page at the talk folder’s root',
-  'classroom/presentations/*/index.ts'                    : 'A lone core file, the module the page loads'
+  '.vitepress/config.ts'                                    : 'VitePress reads the configuration only there',
+  '.vitepress/tests/classroom/presentations/*/index.test.ts' : 'Tests a talk’s page in the place mirroring it',
+  '.vitepress/tests/config.test.ts'                         : 'Tests the configuration in the place mirroring it',
+  '.vitepress/tests/theme/index.test.ts'                    : 'Tests the theme in the place mirroring it',
+  '.vitepress/theme/index.ts'                               : 'VitePress loads the theme only from there',
+  '.vitepress/tsconfig.json'                                : 'An editor finds it by walking up from a module',
+  'classroom/presentations/*/index.html'                    : 'Vite builds the page at the talk folder’s root',
+  'classroom/presentations/*/index.ts'                      : 'A lone core file, the module the page loads'
 }
 
 /**
@@ -145,5 +145,11 @@ describe('where the files sit', () => {
     const strays   = loose.filter(file => !declared.some(pattern => matchesGlob(file, pattern)))
     const stale    = declared.filter(pattern => !loose.some(file => matchesGlob(file, pattern)))
     expect([strays, stale]).toStrictEqual([[], []])
+  })
+})
+
+describe('the sheets the site serves', () => {
+  it.each(Object.keys(SHEETS))('writes %s from declared values alone', async id => {
+    expect(Sheet.read(await SHEETS[id]!()).literals).toStrictEqual([])
   })
 })

@@ -111,7 +111,9 @@ def test_the_fit_sets_each_constituent_beside_the_gauge(tide: tuple[Tide, DataFr
     constituents = tide[0].constituents
 
     assert set(constituents["station"]) == {TIDED}
-    assert constituents["phase"].is_between(0, 360).all()
+    assert constituents.filter(
+        ~constituents["phase"].is_between(0, 360)
+    )["phase"].to_list() == []
 
 
 def test_the_minutes_from_high_water_run_from_a_predicted_high(

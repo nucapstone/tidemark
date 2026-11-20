@@ -12,8 +12,8 @@ const visual  = (key: string) => built.visuals.find(each => each.key === key)!
 describe('the cabinet’s drawers', () => {
   it('holds every visual that reads data, each in the drawer of its part of the site, in the order a reader meets them', () => {
     const drawers = cabinet.drawersOf(READING)
-    expect([drawers.flatMap(drawer => drawer.visuals), drawers[0]!.name, drawers.every(drawer => drawer.visuals.length > 0)])
-      .toStrictEqual([READING, 'The Front Page', true])
+    expect([drawers.flatMap(drawer => drawer.visuals), drawers[0]!.name, drawers.filter(drawer => drawer.visuals.length === 0)])
+      .toStrictEqual([READING, 'The Front Page', []])
   })
 
   it('leaves out every visual its code alone draws', () => {

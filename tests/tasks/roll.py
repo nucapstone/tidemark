@@ -16,7 +16,7 @@ from contextlib        import AbstractContextManager, nullcontext
 from datetime          import timedelta
 from json              import dumps, loads
 from pathlib           import Path
-from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
+from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape
 from shlex             import join
@@ -31,6 +31,7 @@ from tidemark.sources.storage.releases   import Pack, Packs, Pin, Release
 from tidemark.sources.storage.store      import Fingerprint, Store
 from tidemark.tooling.repo.replays       import Check, Checked, Replay
 
+pytestmark    = mark.reads(".mise")
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
 ITEMS         = [99, 64]
@@ -664,7 +665,8 @@ def test_a_description_holds_five_or_six_themes_or_fewer_below_five_changes(
 def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
     answered : Answerer,
     fp       : FakeProcess,
-    rolled   : Roller
+    rolled   : Roller,
+    subtests : Subtests
 ):
     """
     Asserts that the rollover moves no item and closes nothing where GitHub
@@ -675,7 +677,10 @@ def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
     with raises(SystemExit, match="as 2026-10-21 rather than 2026-10-22"):
         rolled()
 
-    assert not any("PATCH" in command for command in fp.calls)
+
+    for command in fp.calls:
+        with subtests.test(command=command):
+            assert "PATCH" not in command
 
 
 @mark.parametrize(
@@ -733,7 +738,8 @@ def test_only_the_top_level_bullets_under_the_tidings_header_count_as_themes(
 def test_a_milestone_github_refuses_to_open_moves_nothing(
     answered : Answerer,
     fp       : FakeProcess,
-    rolled   : Roller
+    rolled   : Roller,
+    subtests : Subtests
 ):
     """
     Asserts that a milestone GitHub refuses to open, as one already opened
@@ -747,7 +753,10 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
     with raises(CalledProcessError):
         rolled()
 
-    assert not any("PATCH" in command for command in fp.calls)
+
+    for command in fp.calls:
+        with subtests.test(command=command):
+            assert "PATCH" not in command
 
 
 @mark.parametrize(
@@ -1124,7 +1133,8 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
 def test_each_finding_a_description_fails_on_is_printed(
     capsys       : CaptureFixture[str],
     descriptions : dict[str, Path],
-    load_task    : TaskLoader
+    load_task    : TaskLoader,
+    subtests     : Subtests
 ):
     """
     Asserts that a description the lint fails names each finding on standard
@@ -1141,7 +1151,10 @@ def test_each_finding_a_description_fails_on_is_printed(
 
     printed = capsys.readouterr().err
 
-    assert all(f"{descriptions['closing']}:{line}:" in printed for line in (1, 2))
+
+    for line in (1, 2):
+        with subtests.test(line=line):
+            assert f"{descriptions['closing']}:{line}:" in printed
 
 
 @mark.parametrize(

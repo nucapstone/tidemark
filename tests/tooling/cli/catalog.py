@@ -23,7 +23,7 @@ from tidemark.sources.storage.releases    import Pack
 from tidemark.sources.storage.store       import Store
 from tidemark.sources.swot.origins        import Origins
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
 type Assembling = Callable[[Catalog], None]
 

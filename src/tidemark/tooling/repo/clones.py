@@ -5,12 +5,12 @@ a lift in, `site:replay` replays a release or the working tree in, and
 `gha:roll` checks the tars of a release in.
 """
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib      import contextmanager
 from os              import environ, pathsep
 from pathlib         import Path
 from pydantic        import BaseModel
-from shutil          import copy2
+from shutil          import copy2, rmtree
 from subprocess      import check_output, run
 from sysconfig       import get_path
 from tempfile        import mkdtemp
@@ -176,22 +176,31 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 for step in steps
             )
 
-    def shared(self, *caches: str):
+    def shared(self, caches: Mapping[str, Path]):
         """
-        Links each folder `caches` names under the checkout's `.cache/` into
-        the clone's `.cache/`, so a step inside the clone reads and fills
-        the checkout's own, such as the packages `bun` keeps or the files
-        a seed downloads, creating each folder in the checkout where it
-        is missing.
+        Links each folder `caches` names under the clone's `.cache/` to the
+        checkout's folder it pairs with, so a step inside the clone reads
+        and fills the checkout's own, such as the packages `bun` keeps or
+        the files a seed downloads, creating each checkout folder where
+        it is missing. A folder the clone already holds in place of a link
+        moves to the checkout's place where that is missing, and is removed
+        otherwise.
         """
         (self.path / ".cache").mkdir(exist_ok=True)
 
-        for cache in caches:
-            kept = Path.cwd() / ".cache" / cache
-            kept.mkdir(exist_ok=True, parents=True)
+        for cache, kept in caches.items():
+            if (linked := self.path / ".cache" / cache).is_symlink():
+                continue
 
-            if not (linked := self.path / ".cache" / cache).is_symlink():
-                linked.symlink_to(kept, target_is_directory=True)
+            kept.parent.mkdir(exist_ok=True, parents=True)
+
+            if linked.is_dir() and not kept.exists():
+                linked.replace(kept)
+            elif linked.is_dir():
+                rmtree(linked)
+
+            kept.mkdir(exist_ok=True)
+            linked.symlink_to(kept, target_is_directory=True)
 
     @classmethod
     def tagged(cls, path: Path, tag: str) -> Self:

@@ -4,18 +4,21 @@ is defined.
 
 The autouse `isolated` and `environment` fixtures isolate the whole run and
 then every test from the machine running it, the autouse `paced` fixture
-gives every test a pace of its own for each host, the collection hook lets a
-test open a network connection only when it carries the `network` mark, and
-the worker hook runs a call naming the paths it tests in one process.
+gives every test a pace of its own for each host, `common.isolation` holds
+the variables they clear and the collection hook that lets a test open a
+network connection only when it carries the `network` mark, and the worker
+hook runs a call naming the paths it tests in one process.
 """
 
 from collections.abc    import Callable, Iterator
 from common.audit       import Copy
+from common.clock       import NOON
 from common.clones      import RecordedRun, cloned
 from common.coast       import coasted
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
+from common.isolation   import Withheld
 from common.releases    import Releasing
 from common.services    import Answering, responded
 from common.tasks       import ManifestWriter
@@ -31,7 +34,7 @@ from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import (
-    Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, TerminalReporter, fixture, mark
+    Config, FixtureRequest, MonkeyPatch, TempPathFactory, TerminalReporter, fixture
 )
 from pytest_subprocess import FakeProcess
 from requests          import PreparedRequest, Response
@@ -41,6 +44,7 @@ from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from threading     import Barrier, BrokenBarrierError
 from time          import monotonic
+from time_machine  import TimeMachineFixture
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
@@ -72,6 +76,8 @@ from tidemark.sources.swot.schedule       import Schedule
 from tidemark.sources.swot.schemas        import OpendapPass
 from tidemark.tooling.cli                 import fetch
 
+pytest_plugins = ["common.isolation"]
+
 
 class PlainFile(SingleFileSnapshotExtension):
     """
@@ -83,85 +89,6 @@ class PlainFile(SingleFileSnapshotExtension):
 
     _write_mode    = WriteMode.TEXT
     file_extension = "txt"
-
-
-class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The shell variables `withhold` clears for the whole run and again before
-    every test, any of which would let the machine running the suite change
-    a result, grouped by what the variables in each group hold.
-    """
-
-    console: tuple[str, ...] = (
-        "CLICOLOR", "COLORTERM", "COLUMNS", "FORCE_COLOR",
-        "LINES", "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE"
-    )
-    """
-    The variables that set whether a console prints color and how many
-    colors it uses, how wide and how tall it lays out what it prints, and
-    whether it treats its stream as an interactive terminal.
-    """
-
-    directories: tuple[str, ...] = (
-        "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
-    )
-    """
-    The variables naming the directories where a tool keeps its
-    configuration, data, and state, which the XDG convention defines.
-    """
-
-    github: tuple[str, ...] = (
-        "GH_CONFIG_DIR", "GH_ENTERPRISE_TOKEN", "GH_HOST", "GH_REPO",
-        "GH_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITHUB_TOKEN"
-    )
-    """
-    The variables naming a GitHub token `gh` sends, the host and the
-    repository it reaches, and the directory it reads its own login from,
-    so a `gh` a test starts holds no login and reaches no repository.
-    """
-
-    login: tuple[str, ...] = (
-        "API_USGS_PAT", "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN",
-        "EARTHDATA_USERNAME", "NETRC"
-    )
-    """
-    The variables holding a NASA Earthdata login or a USGS key, and `NETRC`,
-    which names the file every login reads a saved login from.
-    """
-
-    offline: tuple[str, ...] = ("MISE_OFFLINE", "UV_OFFLINE")
-    """
-    The variables that keep mise and uv from reaching the network, which a
-    command a test starts inherits.
-    """
-
-    prompts: tuple[str, ...] = ("CI", "MISE_YES")
-    """
-    The variables that answer yes to every confirmation prompt mise raises
-    before a task, meaning `MISE_YES`, which `jdx/mise-action` sets on the
-    runner, and `CI`, which every GitHub Actions runner sets and mise reads
-    the same way.
-    """
-
-    workflow: tuple[str, ...] = (
-        "COMMIT", "GITHUB_ACTIONS", "GITHUB_HEAD_REF",
-        "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
-    )
-    """
-    The variables a GitHub Actions workflow run carries, meaning the
-    `COMMIT` a workflow here sets in its own `env` to name the commit it
-    reports on, and the ones the runner sets to tell a lint task it runs on
-    a runner, to name the branch a pull request merges from, and to name the
-    files it collects a workflow step's outputs and the workflow run's
-    summary page from.
-    """
-
-    @property
-    def names(self) -> list[str]:
-        """
-        Lists every variable the groups hold.
-        """
-        return [*held for _, held in self]
 
 
 @fixture
@@ -308,6 +235,15 @@ def talk(data: Store) -> Talk:
     return talk
 
 
+@fixture
+def dated(time_machine: TimeMachineFixture):
+    """
+    Holds the clock at `NOON`, which the token expiries `upcoming` builds
+    and the release dates `viewed` writes count from.
+    """
+    time_machine.move_to(NOON, tick=False)
+
+
 @fixture(autouse=True)
 def environment(isolated: Path, monkeypatch: MonkeyPatch):
     """
@@ -386,7 +322,8 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
     test's `tmp_path`.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
-    from choosing a color system.
+    from choosing a color system, and `COLUMNS` to `80`, so a console lays
+    its lines out at one width whatever terminal the run starts in.
 
     mise reads a configuration file out of every directory above the one
     it runs in, as well as the files under `HOME`. Moving `HOME` therefore
@@ -404,6 +341,7 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
         withhold(patch, root)
         patch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
         patch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
+        patch.setenv("COLUMNS", "80")
         patch.setenv("TERM", "dumb")
         yield root
 
@@ -507,7 +445,12 @@ def pools(monkeypatch: MonkeyPatch) -> Mock:
 
 
 @fixture
-def prompted(authenticate: MagicMock, reads: MagicMock, typed: MagicMock) -> MagicMock:
+def prompted(
+    authenticate : MagicMock,
+    dated        : None,
+    reads        : MagicMock,
+    typed        : MagicMock
+) -> MagicMock:
     """
     Answers the environment and the `~/.netrc` strategies with nothing and
     accepts the credential typed at the prompt, which is the path every test
@@ -521,18 +464,6 @@ def prompted(authenticate: MagicMock, reads: MagicMock, typed: MagicMock) -> Mag
     ]
 
     return authenticate
-
-
-def pytest_collection_modifyitems(items: list[Item]):
-    """
-    Adds pytest-socket's `enable_socket` mark to every test carrying the
-    `network` mark. The `--disable-socket` option in `addopts` blocks every
-    test from opening a connection, and a test carrying `enable_socket` can
-    reach a live service again.
-    """
-    for item in items:
-        if item.get_closest_marker("network"):
-            item.add_marker(mark.enable_socket)
 
 
 def pytest_terminal_summary(config: Config, terminalreporter: TerminalReporter):
@@ -560,7 +491,7 @@ def pytest_xdist_auto_num_workers(config: Config) -> int | None:
 
 
 @fixture
-def reads() -> Iterator[MagicMock]:
+def reads(dated: None) -> Iterator[MagicMock]:
     """
     Replaces the `Auth` that `tidemark.sources.credentials.logins` reads
     a written entry back through, and yields the mock, so a test reads the
@@ -594,6 +525,7 @@ def recorded_run(
 
 @fixture
 def released(
+    dated       : None,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path

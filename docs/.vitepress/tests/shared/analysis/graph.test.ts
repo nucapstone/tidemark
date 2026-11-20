@@ -11,15 +11,13 @@ const depths = (plan: analysis.Laid): Map<string, number> =>
   new Map([...plan.at].map(([name, seat]) => [name, seat.depth]))
 
 describe('what the package writes for the drawing', () => {
-  it('carries every field the drawing reads, so a rename fails here', () => {
-    for (const step of analysis.STEPS) {
-      expect(Object.keys(step).toSorted()).toEqual(['kind', 'name', 'promises', 'reads', 'says'])
-    }
+  it.for(analysis.STEPS)('carries every field the drawing reads on $name, so a rename fails here', step => {
+    expect(Object.keys(step).toSorted()).toEqual(['kind', 'name', 'promises', 'reads', 'says'])
   })
 
   it('carries the promises of each table’s check, and none for a step returning an object', () => {
-    expect(kinded('table').every(step => step.promises?.sentences.length)).toBe(true)
-    expect(kinded('object').every(step => step.promises === null)).toBe(true)
+    expect(kinded('table').filter(step => !step.promises?.sentences.length)).toStrictEqual([])
+    expect(kinded('object').filter(step => step.promises !== null)).toStrictEqual([])
   })
 })
 
@@ -31,9 +29,7 @@ describe('the layers a graph falls into', () => {
 
   it.each(graphs.GRAPHS)('sets every step of %s below every step it reads', (_, steps) => {
     const depth = depths(analysis.laid(steps))
-    for (const edge of analysis.edges(steps)) {
-      expect(depth.get(edge.to)).toBeGreaterThan(depth.get(edge.from)!)
-    }
+    expect(analysis.edges(steps).filter(edge => depth.get(edge.to)! <= depth.get(edge.from)!)).toStrictEqual([])
   })
 
   it.each(graphs.GRAPHS)('holds every step of %s in exactly one layer', (_, steps) => {
@@ -82,19 +78,14 @@ describe('the plate the steps are laid on', () => {
 
   it.each(graphs.GRAPHS)('keeps every box of %s inside the plate it sized', (_, steps) => {
     const { plan } = graphs.seats(steps)
-    for (const seat of plan.at.values()) {
-      expect(seat.left).toBeGreaterThanOrEqual(0)
-      expect(seat.right).toBeLessThanOrEqual(plan.width)
-      expect(seat.y + seat.h).toBeLessThanOrEqual(plan.height)
-    }
+    expect([...plan.at.values()]
+      .filter(seat => Math.min(seat.left, plan.width - seat.right, plan.height - seat.y - seat.h) < 0)).toStrictEqual([])
   })
 
   it('sets each box’s two edges from its own center, so a reader measures from a border', () => {
     const { plan } = graphs.seats()
-    for (const seat of plan.at.values()) {
-      expect(seat.left).toBe(seat.x - seat.w / 2)
-      expect(seat.right).toBe(seat.x + seat.w / 2)
-    }
+    const seats = [...plan.at.values()]
+    expect(seats.map(seat => [seat.left, seat.right])).toStrictEqual(seats.map(seat => [seat.x - seat.w / 2, seat.x + seat.w / 2]))
   })
 
   it('lays an empty plate for a graph declaring no step, rather than one measured from nothing', () => {
@@ -175,14 +166,12 @@ describe('the marks the drawing paints', () => {
     expect(analysis.kinds(graphs.lone('one'))).toEqual(['entry'])
   })
 
-  it('paints every mark from a slot the drawing vocabulary already declares', () => {
-    for (const slot of Object.values(analysis.SLOT)) expect(SLOTS).toContain(slot)
+  it.for(Object.entries(analysis.SLOT))('paints the mark %s from a slot the drawing vocabulary already declares', ([, slot]) => {
+    expect(SLOTS).toContain(slot)
   })
 
   it('paints every mark the package sends, so none arrives with no slot to take', () => {
-    for (const mark of [...analysis.kinds(), ...analysis.kinds(graphs.DEEP)]) {
-      expect(Object.keys(analysis.SLOT)).toContain(mark)
-    }
+    expect([...analysis.kinds(), ...analysis.kinds(graphs.DEEP)].filter(mark => !(mark in analysis.SLOT))).toStrictEqual([])
   })
 
   it('resolves a mark to the custom property the theme sets per scheme', () => {

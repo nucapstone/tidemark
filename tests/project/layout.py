@@ -1,14 +1,15 @@
 """
 Pins how the package lays its files out, with each subpackage inside a group
 that `tests/` mirrors, its modules at its top, and every other file in a
-folder named for its kind, and that `tests/` holds no module at its top
-but `conftest.py`.
+folder named for its kind, that `tests/` holds no module at its top but
+`conftest.py`, and that the suite loads that conftest once.
 """
 
 from collections  import Counter
 from common.hooks import ROOT
 from pathlib      import Path
 from pytest       import Config, fixture
+from sys          import modules
 
 TESTS = ROOT / "tests"
 
@@ -60,6 +61,15 @@ def test_every_file_sits_in_a_subpackage_of_a_group(held: list[Path]):
     Asserts that no file sits at the package's root or directly in a group.
     """
     assert [path for path in held if len(path.parts) < 3] == []
+
+
+def test_the_suite_loads_its_conftest_once():
+    """
+    Asserts that `tests/conftest.py` is loaded only as the `tests.conftest`
+    module pytest registers, since importing it as `conftest` under
+    `--import-mode=importlib` would load the file a second time.
+    """
+    assert "conftest" not in modules
 
 
 def test_the_tests_mirror_each_group_and_subpackage(held: list[Path]):

@@ -24,7 +24,7 @@ describe('the strip', () => {
   it('spaces its passes evenly, each at a round position', () => {
     const at = recorder.passesAt()
     expect(at).toHaveLength(SEA.passes)
-    expect(at.every(x => x % 10 === 0)).toBe(true)
+    expect(at.filter(x => x % 10 !== 0)).toStrictEqual([])
     expect(at.toSorted((a, b) => a - b)).toStrictEqual(at)
   })
 
@@ -41,8 +41,7 @@ describe('the strip', () => {
   it('draws each lantern where it floats on the frame the drawing rests on', () => {
     const transforms = markup.marked(DRAWN, strip.hook('lantern'))
       .map(one => markup.attributeOf(one.node, 'transform')!)
-    expect(transforms.every(transform => /^translate\([\d.]+ [\d.]+\) rotate\(-?[\d.]+\)$/u.test(transform)))
-      .toBe(true)
+    expect(transforms.filter(transform => !/^translate\([\d.]+ [\d.]+\) rotate\(-?[\d.]+\)$/u.test(transform))).toStrictEqual([])
     expect(transforms.map(transform => Number(/translate\(([\d.]+)/u.exec(transform)![1])))
       .toStrictEqual(lanternsAt().map(x => Number(fmt(x))))
   })

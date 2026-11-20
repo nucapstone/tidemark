@@ -39,7 +39,7 @@ describe('the water at the foot of the splash', () => {
   })
 
   test('draws the resting frame before anything moves, so the water is there on first paint', async () => {
-    expect((await water('reduce')).paths.every(one => one.attributes('d')!.startsWith('M'))).toBe(true)
+    expect((await water('reduce')).paths.filter(one => !one.attributes('d')!.startsWith('M'))).toStrictEqual([])
   })
 
   test.each([
@@ -55,7 +55,7 @@ describe('the water at the foot of the splash', () => {
     const { frames, paths } = await water()
     const rested            = paths.map(one => one.attributes('d'))
     for (const time of [6_000, 6_050]) frames.mock.calls.slice().forEach(([run]) => run(time))
-    expect(paths.every((one, index) => one.attributes('d') !== rested[index])).toBe(true)
+    expect(paths.filter((one, index) => one.attributes('d') === rested[index])).toStrictEqual([])
   })
 
   test('lets the clock and the scroll go once the page is left', async () => {

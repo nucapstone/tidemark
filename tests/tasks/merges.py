@@ -10,9 +10,11 @@ from common.hooks import Command, ROOT
 from common.tasks import IDENTITY, Placer
 from dataclasses  import dataclass
 from pathlib      import Path
-from pytest       import MonkeyPatch, fixture
+from pytest       import MonkeyPatch, fixture, mark
 from shlex        import join
 from subprocess   import check_output
+
+pytestmark = mark.reads()
 
 
 @dataclass(frozen=True)
@@ -235,19 +237,10 @@ def test_every_open_pull_request_is_listed(
 ):
     """
     Asserts that the task asks `gh` for up to 1000 open pull requests, since
-    its default stops at 30.
+    its default stops at 30, and that a run with none open says so, exiting
+    zero.
     """
     placed('case "$*" in *"--limit 1000"*"--state open"*) ;; *) exit 9 ;; esac\n', "gh")
-    ran = task.ran(origin.clone)
-
-    assert (ran.returncode, ran.stdout) == (0, "No pull request is open.\n")
-
-
-def test_no_open_pull_request_says_so(origin: Origin, placed: Placer, task: Command):
-    """
-    Asserts the line a run with nothing to merge prints, exiting zero.
-    """
-    placed("true\n", "gh")
     ran = task.ran(origin.clone)
 
     assert (ran.returncode, ran.stdout) == (0, "No pull request is open.\n")

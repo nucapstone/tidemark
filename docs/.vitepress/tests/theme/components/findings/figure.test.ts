@@ -1,7 +1,14 @@
-import { describe, expect, test } from 'vitest'
+// @vitest-environment happy-dom
+import { mount }            from '@vue/test-utils'
+import { describe, expect } from 'vitest'
 
+import { PassAcross }    from '../../../../theme/components/findings/crossing.tsx'
 import { alongTime, at } from '../../../../theme/components/findings/figure.tsx'
+import { GaugeGrouped }  from '../../../../theme/components/findings/gauge.tsx'
 import { reachOf }       from '../../../../theme/components/findings/marks.tsx'
+import { PassTelescope } from '../../../../theme/components/findings/pass.tsx'
+import { test }          from '../../../common/findings/page.ts'
+import { resizing }      from '../../../common/harness/mounting.ts'
 
 describe('where the findings figures place a mark', () => {
   test.each([
@@ -23,5 +30,19 @@ describe('where the findings figures place a mark', () => {
     { least: 10, reach: 25, values: [-21, 4, 22] }
   ])('spans $reach cm either side for residuals $values', ({ least, reach, values }) => {
     expect(reachOf(values, least)).toBe(reach)
+  })
+})
+
+describe('the offsets page’s figures in a phone’s column', () => {
+  test.each([
+    ['one gauge pass by pass', GaugeGrouped],
+    ['one pass across the gauges', PassAcross],
+    ['one pass at its gauge', PassTelescope]
+  ] as const)('sets %s with its readout flush with the column’s start', async (_name, figure) => {
+    const resize = resizing()
+    const widget = mount(figure, { attachTo: document.body })
+    await resize(342)
+    expect(widget.find('[data-visual] > .grid > .text-start').exists()).toBe(true)
+    widget.unmount()
   })
 })

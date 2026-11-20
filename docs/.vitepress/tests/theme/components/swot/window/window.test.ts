@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
-import { PAUSES } from '@tidemark/kit/drawing'
+import { PAUSES, polygon }      from '@tidemark/kit/drawing'
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { polygon }            from '@tidemark/kit/drawing'
-
-import { WINDOW }             from '../../../../../lib/shared/schedule/window.ts'
-import { mapDrawingOf, mapOf } from '../../../../../theme/components/swot/window/map.tsx'
-import { phasesOf }           from '../../../../../theme/components/swot/window/parts.ts'
-import { WindowSearch }       from '../../../../../theme/components/swot/window/window.tsx'
-import { after, resizing, test }     from '../../../../common/harness/mounting.ts'
+import { WINDOW }                from '../../../../../lib/shared/schedule/window.ts'
+import { mapDrawingOf, mapOf }   from '../../../../../theme/components/swot/window/map.tsx'
+import { phasesOf }              from '../../../../../theme/components/swot/window/parts.ts'
+import { WindowSearch }          from '../../../../../theme/components/swot/window/window.tsx'
+import { after, resizing, test } from '../../../../common/harness/mounting.ts'
+import { offScaleIn }            from '../../../../common/harness/served.ts'
 
 /**
  * The search on the page, its figure laid 688 pixels wide on the screen,
@@ -84,5 +83,11 @@ describe('the search’s map', () => {
 
   test.each([[0, 0], [0.6, 1], [1, 2]])('counts the read under way at %s through the search as read %s', (swept, now) => {
     expect(phasesOf(swept).now).toBe(now)
+  })
+})
+
+describe('the widget as the server renders it', () => {
+  test('holds the window search to a fixed count of places and declared opacities', async () => {
+    expect(await offScaleIn(WindowSearch)).toStrictEqual([])
   })
 })

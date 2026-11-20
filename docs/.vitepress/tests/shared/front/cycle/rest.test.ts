@@ -18,7 +18,7 @@ describe('the frame mise draw commits', () => {
     const laid  = ['tr-terrain-sea', 'tr-coast', 'tr-gap', 'tr-pass-ring', 'tr-gauge-target']
     const marks = markup.marksIn(HOLDING)
     const order = laid.map(mark => HOLDING.indexOf(mark))
-    expect([...laid, 'tr-terrain-land', 'tr-gauge-anchor'].every(mark => marks.has(mark))).toBe(true)
+    expect([...laid, 'tr-terrain-land', 'tr-gauge-anchor'].filter(mark => !marks.has(mark))).toStrictEqual([])
     expect(order).toStrictEqual(order.toSorted((one, other) => one - other))
   })
 

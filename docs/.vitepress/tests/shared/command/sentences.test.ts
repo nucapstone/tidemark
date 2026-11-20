@@ -84,7 +84,7 @@ describe('the sentences', () => {
 
   it.each(commands.SUBCOMMANDS)('name only the options $name takes, and read as one sentence', subcommand => {
     const parts = sentences.SENTENCES[subcommand.name]!
-    expect(optionsOf(parts).every(name => subcommand.options.some(option => option.name === name))).toBe(true)
+    expect(optionsOf(parts).filter(name => !subcommand.options.some(option => option.name === name))).toStrictEqual([])
     expect(read(parts)).toBeHouseSentence()
   })
 
@@ -93,7 +93,7 @@ describe('the sentences', () => {
   })
 
   it.each(LABELED)('spell only values $blank offers on $subcommand', ({ blank, labels, subcommand }) => {
-    expect(Object.keys(labels).every(value => offersOf(optionOf(subcommand, blank)).includes(value))).toBe(true)
+    expect(Object.keys(labels).filter(value => !offersOf(optionOf(subcommand, blank)).includes(value))).toStrictEqual([])
   })
 })
 
@@ -115,8 +115,7 @@ describe('the tabs and the errands', () => {
   })
 
   it('paint each tab and the errands in a hue the palette declares', () => {
-    expect([...sentences.TABS.map(tab => tab.hue), sentences.ANYTIME_HUE].every(hue => hue in PALETTE))
-      .toBe(true)
+    expect([...sentences.TABS.map(tab => tab.hue), sentences.ANYTIME_HUE].filter(hue => !(hue in PALETTE))).toStrictEqual([])
   })
 
   it('name each errand as a menu row names it', () => {
@@ -150,6 +149,6 @@ describe('the presets and the lists', () => {
 
   it('stand for arguments read by position alone', () => {
     const positional = new Set(options.filter(option => option.positional).map(option => option.name))
-    expect(Object.keys(sentences.LISTS).every(name => positional.has(name))).toBe(true)
+    expect(Object.keys(sentences.LISTS).filter(name => !positional.has(name))).toStrictEqual([])
   })
 })

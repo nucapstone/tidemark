@@ -22,6 +22,11 @@ from types      import ModuleType, SimpleNamespace
 
 from tidemark.tooling.repo.replays import Compared, Differing, Replay
 
+pytestmark = mark.reads(
+    ".mise",
+    lists = ["docs", "pyproject.toml", "src/tidemark/site/identity/fonts"]
+)
+
 SERVED = ["http://127.0.0.1:4173/", "http://127.0.0.1:4174/"]
 STEPS  = ("seed", "check", "build", "compare")
 

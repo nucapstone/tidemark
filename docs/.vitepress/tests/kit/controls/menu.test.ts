@@ -37,9 +37,9 @@ describe('the chip a menu shows', () => {
     expect([
       shown.get('.tm-menu-chip').classes(),
       shown.get('.tm-menu-name').classes(),
-      shown.findAll('.tm-menu-title').every(title => title.classes().includes('tm-dress-title')),
-      shown.findAll('.tm-menu-detail').every(detail => detail.classes().includes('tm-dress-detail'))
-    ]).toStrictEqual([expect.arrayContaining(['tm-dress-chip']), expect.arrayContaining(['tm-dress-name']), true, true])
+      shown.findAll('.tm-menu-title').filter(title => !title.classes().includes('tm-dress-title')),
+      shown.findAll('.tm-menu-detail').filter(detail => !detail.classes().includes('tm-dress-detail'))
+    ]).toStrictEqual([expect.arrayContaining(['tm-dress-chip']), expect.arrayContaining(['tm-dress-name']), [], []])
   })
 
   test('names an option whole where it splits nothing, and the first option where none is picked', () => {
@@ -233,5 +233,26 @@ describe('where the list scrolls', () => {
     shown.unmount()
     await settled()
     await expect(nextTick()).resolves.toBeUndefined()
+  })
+})
+
+describe('where a menu closes', () => {
+  test('closes once the focus leaves it, as Tab moves it on', async () => {
+    const { chip, open, press, shown } = menu()
+    await chip.trigger('click')
+    await after(FRAME)
+    await press('Tab')
+    shown.find<HTMLElement>('.elsewhere').element.focus()
+    await after(FRAME)
+    expect([open(), document.activeElement?.className]).toStrictEqual([false, 'elsewhere'])
+  })
+
+  test('closes on a press anywhere outside it', async () => {
+    const { chip, open, shown } = menu()
+    await chip.trigger('click')
+    await settled()
+    await shown.find('.elsewhere').trigger('pointerdown')
+    await after(FRAME)
+    expect(open()).toBe(false)
   })
 })

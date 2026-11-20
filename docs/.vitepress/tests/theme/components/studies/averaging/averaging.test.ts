@@ -2,8 +2,9 @@
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { PassAveraging }    from '../../../../../theme/components/studies/averaging/averaging.tsx'
+import { PassAveraging }  from '../../../../../theme/components/studies/averaging/averaging.tsx'
 import { resizing, test } from '../../../../common/harness/mounting.ts'
+import { offScaleIn }     from '../../../../common/harness/served.ts'
 
 /** How tall the offset's bracket stands in pixels, negative above the level, with every pass counted. */
 const BRACKET = -42.879
@@ -83,5 +84,11 @@ describe('the scatter and the offset as the passes count', () => {
     const tall = Number(scaled(widget)[1]!.match(/scaleY\((?<size>[^)]+)\)/u)!.groups!.size) * 100
     expect(foot()).toBe(one)
     expect(tall).toBeCloseTo(BRACKET, 3)
+  })
+})
+
+describe('the widget as the server renders it', () => {
+  test('holds the averaging of passes to a fixed count of places and declared opacities', async () => {
+    expect(await offScaleIn(PassAveraging)).toStrictEqual([])
   })
 })

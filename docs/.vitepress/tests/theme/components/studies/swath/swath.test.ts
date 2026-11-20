@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import { PAUSES } from '@tidemark/kit/drawing'
+import { PAUSES }               from '@tidemark/kit/drawing'
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { BUSIEST, OPENING, errorAt } from '../../../../../lib/shared/schedule/swath.ts'
-import { STRIPS }     from '../../../../../theme/components/studies/swath/plan.ts'
-import { SwathShape } from '../../../../../theme/components/studies/swath/swath.tsx'
-import { signed }     from '../../../../../theme/components/studies/swath/switched.tsx'
+import { BUSIEST, OPENING, errorAt }     from '../../../../../lib/shared/schedule/swath.ts'
+import { STRIPS }                        from '../../../../../theme/components/studies/swath/plan.ts'
+import { SwathShape }                    from '../../../../../theme/components/studies/swath/swath.tsx'
+import { signed }                        from '../../../../../theme/components/studies/swath/switched.tsx'
 import { after, asking, resizing, test } from '../../../../common/harness/mounting.ts'
+import { offScaleIn }                    from '../../../../common/harness/served.ts'
 
 /**
  * The line beneath the plan naming the last move, or the gauge pointed at.
@@ -123,5 +124,11 @@ describe('the swath’s plan', () => {
 describe('a size on the swath’s face', () => {
   test.each([[0.001, '\u20070.00'], [0.256, '+0.26'], [-1.5, '−1.50']])('reads %s as %j', (size, read) => {
     expect(signed(size)).toBe(read)
+  })
+})
+
+describe('the widget as the server renders it', () => {
+  test('holds the shape of the swath to a fixed count of places and declared opacities', async () => {
+    expect(await offScaleIn(SwathShape)).toStrictEqual([])
   })
 })

@@ -17,6 +17,8 @@ from subprocess    import CalledProcessError
 from tidemark.site.citations.schemas import Bibliography
 from tidemark.site.docs.outputs      import Bullets, Document, Footnotes, Layout, Noted, Region, Table
 
+pytestmark = mark.reads("pyproject.toml")
+
 
 def test_a_document_is_written_into_a_folder_it_makes(tmp_path: Path):
     """

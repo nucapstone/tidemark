@@ -194,7 +194,7 @@ describe('the palette’s widget over its table', () => {
 describe('the foot of the palette’s card', () => {
   test('lists where the palette sets the ramp step it opens on', async () => {
     const widget = await opened()
-    for (const use of palette.USES[WIDGETS.palette.start]) expect(note(widget)).toContain(use)
+    expect(palette.USES[WIDGETS.palette.start].filter(use => !note(widget).includes(use))).toStrictEqual([])
   })
 
   test('lists where the palette sets a declared color once a reader picks it', async () => {

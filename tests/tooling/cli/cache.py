@@ -8,7 +8,7 @@ from pytest     import MonkeyPatch, mark, param
 
 from tidemark.analysis.pipeline.graph import Graph
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads(), mark.usefixtures("shelved")]
 
 
 @mark.usefixtures("clone")

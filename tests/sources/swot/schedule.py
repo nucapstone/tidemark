@@ -11,7 +11,7 @@ from math            import pi, radians
 from numpy           import array
 from polars          import DataFrame, col, concat, read_parquet
 from pydantic        import ValidationError
-from pytest          import MonkeyPatch, approx, fixture, mark, raises
+from pytest          import MonkeyPatch, Subtests, approx, fixture, mark, raises
 
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import PipelineConfig, Variant
@@ -24,7 +24,7 @@ from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.schedule    import Schedule
 from tidemark.sources.swot.schemas     import Reach, Subset
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
 
 def answering() -> tuple[Graph, list[tuple[tuple[str, ...], dict[str, object]]]]:
@@ -264,7 +264,7 @@ def test_a_schedule_of_one_pass_over_two_cycles_sees_each_look_due(revisited: Sc
     Asserts that each look due at a gauge the one pass covers in either
     cycle is one the fetch kept.
     """
-    assert revisited.looks["seen"].all()
+    assert revisited.looks.filter(~revisited.looks["seen"]).rows() == []
 
 
 def test_a_table_missing_a_column_is_refused_as_invalid():
@@ -323,7 +323,7 @@ def test_each_table_the_schedule_holds_is_typed_as_its_step_returns():
     } == {table: nodes[table].type for table in Schedule.model_fields}
 
 
-def test_each_track_pairs_a_covering_pass_with_its_headings():
+def test_each_track_pairs_a_covering_pass_with_its_headings(subtests: Subtests):
     """
     Asserts that the schedule reads one nadir track for each pass number
     that covers a gauge, with a heading in radians beside every position.
@@ -331,10 +331,11 @@ def test_each_track_pairs_a_covering_pass_with_its_headings():
     schedule = Schedule.shipped()
 
     assert len(schedule.tracks) == schedule.covering.len()
-    assert all(
-        len(nadir.latitude) == len(heading) for nadir, heading in schedule.tracks
-    )
-    assert all(abs(heading).max() <= 2 * pi for _, heading in schedule.tracks)
+
+    for number, (nadir, heading) in enumerate(schedule.tracks):
+        with subtests.test(track=number):
+            assert len(nadir.latitude) == len(heading)
+            assert abs(heading).max() <= 2 * pi
 
 
 def test_every_pass_that_covers_a_gauge_takes_both_half_swaths():
@@ -425,7 +426,9 @@ def test_the_ledger_names_each_table_beside_its_rows_and_a_note_read_from_it(
     ]
 
 
-def test_the_passes_outline_each_half_swath_to_a_hundred_thousandth_of_a_degree():
+def test_the_passes_outline_each_half_swath_to_a_hundred_thousandth_of_a_degree(
+    subtests: Subtests
+):
     """
     Asserts that the site's passes carry the outline of each half swath
     the schedule outlines, point for point, each coordinate within half a
@@ -441,8 +444,11 @@ def test_the_passes_outline_each_half_swath_to_a_hundred_thousandth_of_a_degree(
     ]
 
     assert len(pairs) == len(shipped.swaths)
-    assert all(array(one) == approx(outline, abs=5e-6) for one, outline in pairs)
-    assert all((array(one).round(5) == array(one)).all() for one, _ in pairs)
+
+    for number, (one, outline) in enumerate(pairs):
+        with subtests.test(outline=number):
+            assert array(one) == approx(outline, abs=5e-6)
+            assert array(one).round(5).tolist() == array(one).tolist()
 
 
 @mark.usefixtures("scheduled")

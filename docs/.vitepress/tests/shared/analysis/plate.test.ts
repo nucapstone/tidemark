@@ -153,10 +153,7 @@ describe('the tide a held step raises', () => {
 
   it.each(graphs.GRAPHS)('keeps every wash inside the plate, on %s', (_, steps) => {
     const { plan } = graphs.seats(steps)
-    for (const step of steps) {
-      for (const x of read(markup.elementsIn(plate.tide(step.name, plan).under), 'x')) {
-        expect(Number(x)).toBeGreaterThanOrEqual(0)
-      }
-    }
+    expect(steps.flatMap(step => read(markup.elementsIn(plate.tide(step.name, plan).under), 'x'))
+      .filter(x => Number(x) < 0)).toStrictEqual([])
   })
 })

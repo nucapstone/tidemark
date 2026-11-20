@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { FIGURES }           from '../../lib/config/figures.ts'
 import { PLACED }            from '../../lib/config/placements.ts'
 import { pagesDir }          from '../../lib/shared/site/paths.ts'
+import { COMMITTED }         from '../common/drawing/drawn.ts'
 import { PAGES, markdownOf } from '../common/site/pages.ts'
 import { renderer }          from '../common/site/renderer.ts'
 
@@ -28,6 +29,11 @@ describe('the drawings a page embeds', () => {
   it('names every committed drawing, so none is left for the suite to miss', () => {
     const committed = fs.globSync('*.svg', { cwd: path.join(pagesDir(import.meta.url), 'figures') })
     expect(drawings(committed)).toStrictEqual(Object.keys(FIGURES).toSorted())
+  })
+
+  // The snapshot is the committed file, so `mise draw` writes what a page embeds.
+  it.for(Object.entries(COMMITTED))('writes %s as the file its page embeds', async ([name, { file }]) => {
+    await expect(file).toMatchFileSnapshot(`../../../pages/figures/${name}.svg`)
   })
 })
 

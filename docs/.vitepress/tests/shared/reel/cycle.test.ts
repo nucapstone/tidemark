@@ -34,8 +34,7 @@ describe('the file the README embeds', () => {
 
 describe('the ruler beneath the plate', () => {
   it('draws the ruler and the craft flying its lane on every frame', () => {
-    const drawn = ['tr-cycle-axis', 'tr-cycle-craft']
-    expect(DRAWN.every(marks => drawn.every(mark => marks.includes(mark)))).toBe(true)
+    expect(DRAWN.filter(marks => !['tr-cycle-axis', 'tr-cycle-craft'].every(mark => marks.includes(mark)))).toStrictEqual([])
   })
 })
 
@@ -56,7 +55,7 @@ describe('the lines the reel runs', () => {
     { hue: PALETTE.apricot, name: 'the north' },
     { hue: PALETTE['seacaller-lift'], name: 'the south' }
   ])('sets a line off in the hue of a pass flying $name, written as a color', ({ hue }) => {
-    expect(lines.some(line => line.includes(`stroke="${hue}"`))).toBe(true)
+    expect(lines).toContainEqual(expect.stringContaining(`stroke="${hue}"`))
   })
 })
 
@@ -96,7 +95,7 @@ describe('the pins on the ruler', () => {
   })
 
   it('fills a pin once the satellite reaches its pass', () => {
-    expect(DRAWN.flatMap(fillsOf).some(fill => fill !== opacityOf(0))).toBe(true)
+    expect(DRAWN.flatMap(fillsOf).filter(fill => fill !== opacityOf(0))).not.toStrictEqual([])
   })
 })
 

@@ -9,17 +9,17 @@ prints.
 """
 
 from collections.abc   import Callable, Iterator
+from common.clock      import NOON
 from common.clones     import tagging
 from common.releases   import Releasing, tarred, uploaded, viewed
 from compression.zstd  import CompressionParameter
-from datetime          import UTC, datetime
 from hashlib           import sha256
 from io                import StringIO
 from json              import dumps
 from numpy.random      import default_rng
 from os                import utime
 from pathlib           import Path
-from pytest            import MonkeyPatch, fixture, mark, param, raises
+from pytest            import MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape
 from subprocess        import PIPE, Popen
@@ -37,6 +37,8 @@ from tidemark.sources.storage.releases   import (
 )
 from tidemark.sources.storage.store import Fingerprint, Store
 from tidemark.sources.swot.origins  import Origins
+
+pytestmark = mark.reads("pyproject.toml")
 
 
 @fixture
@@ -443,7 +445,7 @@ def test_a_joined_stream_reads_each_file_in_turn_and_leaves_each_in_place(
         True, b"abcdef",
         [path.name for path in paths]
     )
-    assert all(each.closed for each in streams)
+    assert [each.name for each in streams if not each.closed] == []
     assert sorted(path.name for path in tmp_path.iterdir()) == asked
 
 
@@ -676,7 +678,7 @@ def test_a_piece_gh_fails_to_stream_stops_the_seed_naming_why(
         with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
             raise AssertionError("the block ran")
 
-    assert not any(Release.cache().iterdir())
+    assert list(Release.cache().iterdir()) == []
 
 
 @mark.parametrize(
@@ -748,7 +750,7 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
         with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, root):
             raise AssertionError("the block ran")
 
-    assert not any(root.iterdir())
+    assert list(root.iterdir()) == []
 
 
 def test_a_record_reads_back_as_written_and_as_none_before(pinned: Packs):
@@ -827,6 +829,7 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
     coops    : Path,
     released : Releasing,
     skipped  : tuple[str, ...],
+    subtests : Subtests,
     tmp_path : Path
 ):
     """
@@ -856,9 +859,10 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
         *(["gh", "release", "view", tag] for tag in (*skipped, "0.4.0"))
     ]
     assert released.calls[0][4:7] == ["--exclude-pre-releases", "--limit", "1000"]
-    assert all(
-        call[-2:] == ["--repo", "nucapstone/tidemark"] for call in released.calls
-    )
+
+    for command in released.calls:
+        with subtests.test(command=" ".join(command)):
+            assert command[-2:] == ["--repo", "nucapstone/tidemark"]
 
 
 def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_records(
@@ -1165,6 +1169,7 @@ def test_an_asset_names_the_hexadecimal_digest_github_lists(
         param("2026-10-21", None, id="day before")
     ]
 )
+@mark.usefixtures("dated")
 def test_a_named_release_is_read_by_its_tag_or_the_newest_published_by_a_day(
     chosen : str | None,
     fp     : FakeProcess,
@@ -1223,6 +1228,7 @@ def test_a_release_keeps_its_downloads_in_the_repository_s_cache():
     assert Release.cache() == Store.repository() / ".cache" / "releases"
 
 
+@mark.usefixtures("dated")
 def test_a_seed_from_a_chosen_release_lacking_the_tar_seeds_nothing(
     coops    : Path,
     fp       : FakeProcess,
@@ -1357,7 +1363,7 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
     )
 
     for file in station.iterdir():
-        utime(file, (0, datetime.now(UTC).timestamp()))
+        utime(file, (0, NOON.timestamp()))
 
     (again,) = tarred(
         Pack.COOPS,

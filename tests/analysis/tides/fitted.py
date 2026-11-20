@@ -7,7 +7,7 @@ unpaired.
 
 from math   import sqrt
 from polars import col, lit
-from pytest import fixture, mark, param
+from pytest import Subtests, fixture, mark, param
 
 from tidemark.analysis.tides.fitted  import Tides
 from tidemark.analysis.tides.frames  import CHECKED
@@ -88,9 +88,10 @@ def test_the_check_lists_each_station_and_constituent_by_label(
 
 @mark.parametrize("spans", [param(False, id="alike"), param(True, id="ranging")])
 def test_the_match_names_each_station_and_the_largest_difference(
-    catalog : Catalog,
-    spans   : bool,
-    tides   : Tides
+    catalog  : Catalog,
+    spans    : bool,
+    subtests : Subtests,
+    tides    : Tides
 ):
     """
     Asserts that the sentence the check opens on names every NOAA station
@@ -105,9 +106,11 @@ def test_the_match_names_each_station_and_the_largest_difference(
     largest  = years["amplitude_difference"].abs().max() * 1000
 
     assert ("5 to 6 calendar years" if spans else "5 calendar years") in sentence
-    assert all(
-        label in sentence for label in catalog.labeled(years[KEY])["label"]
-    )
+
+    for label in catalog.labeled(years[KEY])["label"]:
+        with subtests.test(label=label):
+            assert label in sentence
+
     assert f"within {largest:.1f} mm" in sentence
 
 

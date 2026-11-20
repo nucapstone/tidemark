@@ -254,9 +254,9 @@ def test_each_distance_is_rounded_to_the_millimeter(shore: Coastline):
     )["coastline_distance"].to_numpy()
     unrounded = shore.segments.distances(latitude, longitude)
 
-    assert (measured == measured.round(3)).all()
+    assert measured.round(3).tolist() == measured.tolist()
     assert measured == approx(unrounded, abs=5e-4)
-    assert (measured != unrounded).any()
+    assert measured.tolist() != unrounded.tolist()
 
 
 @mark.parametrize(

@@ -25,6 +25,8 @@ from typing       import Protocol
 
 from tidemark.sources.services.schemas import Fetched
 
+pytestmark = mark.reads(".mise", "docs/public/bootstrap.toml", "docs/public/start")
+
 PUBLIC = ROOT / "docs/public"
 """
 The folder the site serves at its root, holding the script and its downloads.
@@ -280,7 +282,7 @@ def test_the_script_holds_only_ascii_inside_one_group():
 
     assert script.isascii()
     assert (lines[0], lines[1], lines[-1]) == ("#!/bin/sh", "{", "}")
-    assert not any(line[:1] not in {" ", ""} for line in lines[2:-1])
+    assert [line for line in lines[2:-1] if line[:1] not in {" ", ""}] == []
 
 
 def test_the_setup_installs_before_it_replays_on_the_terminal():

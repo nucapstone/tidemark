@@ -54,7 +54,7 @@ describe('the sheer surface over the water', () => {
   it('declares the sheer surface in the sheet the site serves, laying the raised role', () => {
     const { dark, light } = palette.TRANSLUCENT.sheer
     expect(SERVED).toContain('--tm-sheer: ')
-    for (const share of [light, dark]) expect(SERVED).toContain(`var(--tm-raised) ${share}%`)
+    expect([light, dark].filter(share => !SERVED.includes(`var(--tm-raised) ${share}%`))).toStrictEqual([])
   })
 })
 

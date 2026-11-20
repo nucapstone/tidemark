@@ -11,11 +11,11 @@ GitHub, or the roll.
 """
 
 from collections.abc   import Callable, Collection
-from datetime          import date
+from common.clock      import NOON
 from io                import StringIO
 from json              import dumps
 from pathlib           import Path
-from pytest            import MonkeyPatch, fixture, mark, param
+from pytest            import MonkeyPatch, Subtests, fixture, mark, param
 from pytest_subprocess import FakeProcess
 from rich.console      import Console
 from rich.prompt       import Confirm
@@ -48,7 +48,7 @@ ROLL = [
     "mise", "run", "--yes", "gha:roll",
     "--", "--closing=shipped.md", "--opening=next.md"
 ]
-TODAY = f"update/{date.today()}"
+TODAY = f"update/{NOON.date()}"
 NEW   = Pull(headRefName=TODAY, number=413, url="https://github.com/o/r/pull/413")
 EVERY = Progress(
     commit   = "0b1d2e3f",
@@ -174,12 +174,17 @@ class Unpushed(Recorded):
 
 
 @fixture
-def updating(fp: FakeProcess, monkeypatch: MonkeyPatch, tmp_path: Path) -> Updating:
+def updating(
+    dated       : None,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+) -> Updating:
     """
-    Answers every command an update runs through `fp`, runs each wave of
-    fetches one command after the next so `fp` records them in order, and
-    builds the update over a screen printing into memory, a hub recording
-    each call, and a progress file under `tmp_path`.
+    Holds the clock at `NOON`, answers every command an update runs through
+    `fp`, runs each wave of fetches one command after the next so `fp`
+    records them in order, and builds the update over a screen printing into
+    memory, a hub recording each call, and a progress file under `tmp_path`.
 
     Returns:
         A function registering each command, `failing` naming the commands
@@ -1118,7 +1123,10 @@ def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):
 
 
 @mark.parametrize("refresh", [False, True])
-def test_each_pooled_fetch_runs_alone_and_the_coastline_once(refresh: bool):
+def test_each_pooled_fetch_runs_alone_and_the_coastline_once(
+    refresh  : bool,
+    subtests : Subtests
+):
     """
     Asserts that under either `refresh`, no wave `Pack.fetch_all` writes
     holds a fetch of a `pooled` tar beside another command, that each such
@@ -1130,11 +1138,14 @@ def test_each_pooled_fetch_runs_alone_and_the_coastline_once(refresh: bool):
         pack.pooled for packs in wave.values() for pack in packs
     )]
 
-    assert (
-        {len(wave) for wave in pooled},
-        all("--skip-deps" in split(command) for wave in pooled for command in wave),
-        sum("data:fetch:coast" in split(command) for wave in waves for command in wave)
-    ) == ({1}, True, 1)
+    assert {len(wave) for wave in pooled} == {1}
+    assert sum(
+        "data:fetch:coast" in split(command) for wave in waves for command in wave
+    ) == 1
+
+    for command in (command for wave in pooled for command in wave):
+        with subtests.test(command=command):
+            assert "--skip-deps" in split(command)
 
 
 @mark.parametrize(

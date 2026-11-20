@@ -25,18 +25,18 @@ describe('what the schedule holds for each gauge', () => {
   const held = [...schedule.SCHEDULE.values()]
 
   it('gives every gauge the counts hold its own looks in the order they fall, and every look to one gauge', () => {
-    expect(held.flatMap(gauge => gauge.looks)).toHaveLength(schedule.LOOKS.length)
-    for (const gauge of held) {
-      const times = gauge.looks.map(look => look.time)
-      expect(times).toStrictEqual(times.toSorted((one, other) => one - other))
-      expect(gauge.looks).toStrictEqual(schedule.LOOKS.filter(row => row.station === gauge.station))
-    }
+    const timed = (gauge: (typeof held)[number]): number[] => gauge.looks.map(look => look.time)
+    expect([held.flatMap(gauge => gauge.looks).length, held.map(timed), held.map(gauge => gauge.looks)]).toStrictEqual([
+      schedule.LOOKS.length,
+      held.map(gauge => timed(gauge).toSorted((one, other) => one - other)),
+      held.map(gauge => schedule.LOOKS.filter(row => row.station === gauge.station))
+    ])
   })
 
   it('gives a gauge with no look in the file an empty list of looks', () => {
     const looked = new Set(shipped.looks.station)
     const unseen = held.filter(gauge => !looked.has(gauge.station))
-    expect([unseen.length > 0, unseen.every(gauge => gauge.looks.length === 0)]).toStrictEqual([true, true])
+    expect([unseen.length > 0, unseen.filter(gauge => gauge.looks.length > 0)]).toStrictEqual([true, []])
   })
 
   it('keeps every gauge the counts hold, in their order, with every side of every pass near it', () => {
@@ -87,17 +87,16 @@ describe('the places the schedule draws', () => {
     expect(schedule.placeOf('NWLON_8418150').locality).toBeNull()
   })
 
-  it('lists the passes covering a place before those leaving it in the gap, each nearest the track first', () => {
-    for (const place of schedule.PLACES) {
-      const covered = place.sides.map(side => schedule.covering(side))
-      const reach   = (covering: boolean): number[] => place.sides
-        .filter(side => schedule.covering(side) === covering)
-        .map(side => Math.abs(side.cross_track_distance))
-      expect(covered).toStrictEqual(covered.toSorted((one, other) => Number(other) - Number(one)))
-      for (const covering of [true, false]) {
-        expect(reach(covering)).toStrictEqual(reach(covering).toSorted((one, other) => one - other))
-      }
-    }
+  it.for(schedule.PLACES)('lists the passes covering $name before those leaving it in the gap, each nearest the track first', place => {
+    const covered = place.sides.map(side => schedule.covering(side))
+    const reach   = (covering: boolean): number[] => place.sides
+      .filter(side => schedule.covering(side) === covering)
+      .map(side => Math.abs(side.cross_track_distance))
+    expect([covered, reach(true), reach(false)]).toStrictEqual([
+      covered.toSorted((one, other) => Number(other) - Number(one)),
+      reach(true).toSorted((one, other) => one - other),
+      reach(false).toSorted((one, other) => one - other)
+    ])
   })
 
   it('files a key the catalog lacks under the first place, so a stale key still draws a place', () => {
@@ -122,7 +121,7 @@ describe('the menu’s gatherings', () => {
 
   it('leaves out the places no pass covers where asked to', () => {
     const offered = schedule.gathered(true).flatMap(group => group.places)
-    expect(offered.every(place => place.numbers.length > 0)).toBe(true)
+    expect(offered.filter(place => place.numbers.length === 0)).toStrictEqual([])
   })
 })
 
