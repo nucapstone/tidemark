@@ -39,6 +39,7 @@ from shutil             import rmtree
 from subprocess         import run
 from sys                import platform, version
 from tempfile           import mkstemp
+from threading          import Lock
 from time               import time_ns
 from typing             import ClassVar, Self
 
@@ -965,6 +966,12 @@ class PinnedFiles(
     The pin, or none where the series held no readings.
     """
 
+    lock: ClassVar[Lock] = Lock()
+    """
+    The lock a check holds while it reads `code`, so the threads pinning
+    series at once compute it once between them.
+    """
+
     @classmethod
     def checked(cls, files: Fingerprint, name: str, readings: LazyFrame) -> Pinned | None:
         """
@@ -977,8 +984,10 @@ class PinnedFiles(
         Returns:
             The pin, or `None` where `readings` holds none.
         """
-        path  = cls.path(name)
-        basis = cls.code()
+        path = cls.path(name)
+
+        with cls.lock:
+            basis = cls.code()
 
         try:
             kept = cls.model_validate_json(path.read_bytes())
