@@ -1,13 +1,14 @@
 """
 Holds the fixtures the command tests share, `landing`, running a command
-from the folder holding the test's own data root, and `opened`, recording
-each step the bars a command draws counted, and `rebuilding`, posing what a
-rebuild of a shipped record computes.
+from the folder holding the test's own data root, `opened`, recording each
+step the bars a command draws counted, `rebuilding`, posing what a rebuild
+of a shipped record computes, and `sourced`, handing every case the code
+digests `digests` reads once for the worker.
 """
 
 from common.cli    import Rebuilding, Step
 from common.midas  import MEASURED
-from pytest        import MonkeyPatch, fixture
+from pytest        import FixtureRequest, MonkeyPatch, fixture
 from rich.progress import Progress
 
 from tidemark.analysis.geodesy.motion import MidasTable
@@ -16,6 +17,18 @@ from tidemark.site.identity.terminal  import Count
 from tidemark.sources.storage.store   import Store
 from tidemark.sources.storage.tables  import Tables
 from tidemark.sources.swot.origins    import Origins
+from tidemark.sources.swot.samples    import Sampling
+
+
+@fixture(scope="session")
+def digests() -> frozendict[str, str]:
+    """
+    Reads the code digests `Sampling.sourced` reads, once for the worker.
+
+    Returns:
+        Each digest, under the definition's name or the module's.
+    """
+    return Sampling.sourced()
 
 
 @fixture
@@ -103,3 +116,17 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
         return handed
 
     return point
+
+
+@fixture(autouse=True)
+def sourced(
+    digests     : frozendict[str, str],
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest
+):
+    """
+    Points `Sampling.sourced` at `digests` for every case but one carrying
+    the `afresh` mark, which reads each digest from the source again.
+    """
+    if not request.node.get_closest_marker("afresh"):
+        monkeypatch.setattr(Sampling, "sourced", classmethod(lambda cls: digests))

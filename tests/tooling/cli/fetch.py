@@ -4,7 +4,8 @@ the flags it passes each one, how many it fetches at once, and what it
 prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
-and the closing each of the two prints once it fetches or keeps.
+the closing each of the two prints once it fetches or keeps, and the code
+digests the samples record of each case reads.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -46,6 +47,7 @@ from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.releases  import Credit, Pack
 from tidemark.sources.storage.store     import Evidence, Fingerprint, Replacements, Source, Store
 from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.samples      import Sampling
 from tidemark.sources.swot.schemas      import Granule, Listing, Subset
 from tidemark.tooling.cli               import fetch, login
 from tidemark.tooling.cli.fetch         import estimated
@@ -2200,3 +2202,21 @@ def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing
         int(not carried),
         carried, carried
     )
+
+
+@mark.parametrize(
+    "afresh",
+    [param(False, id="shared"), param(True, id="afresh", marks=mark.afresh)]
+)
+def test_sampling_reads_the_worker_digests_unless_marked_afresh(
+    afresh  : bool,
+    digests : frozendict[str, str]
+):
+    """
+    Asserts that `Sampling.sourced` hands an unmarked case the digests read
+    once for the worker, and reads them from the source again for a case
+    carrying the `afresh` mark, finding the same digests.
+    """
+    read = Sampling.sourced()
+
+    assert (read is digests, read) == (not afresh, digests)

@@ -119,6 +119,7 @@ Each fixture below lives in the `conftest.py` of the folder its row names, which
 | `bath` | `tests/sources/gauges/` | The series of the Hohonu gauge at Bath, with its files under the data root the `data` fixture makes |
 | `checkout` | `tests/hooks/` | The root the hooks resolve a written file against |
 | `compiled` | `tests/tooling/repo/` | A function answering `uv pip compile --format pylock.toml` with a lockfile pinning each release it is given beside the upload time of each wheel the release holds, for as many runs as a case names, typed as `Compiler` from `common/tasks.py` |
+| `digests` | `tests/tooling/cli/` | The code digests `Sampling.sourced` reads, read once for the worker's session |
 | `drafted` | `tests/tasks/` | A function answering one read of the open milestones and the releases carrying `0.4.0`, as `Shipment.read` in the rollover task makes it, from the milestones, whether each release is a draft, and the files each carries, typed as `Drafter` from `common/tasks.py` |
 | `drawn` | `tests/site/identity/` | A printer drawing what it is given through a console built as the app builds its own, eighty columns wide unless a case names another width, returning what the console wrote with every escape code a terminal reads or as a pipe reads it, typed as `Drawn` from `common/cli.py` |
 | `free` | `tests/hooks/` | The free space the disk advisory reads, set for every hook test to a pebibyte, well above the floor, unless a case names fewer bytes through an indirect parameter |
@@ -132,6 +133,7 @@ Each fixture below lives in the `conftest.py` of the folder its row names, which
 | `pinning` | `tests/tasks/` | A function answering each read of the `packs.json` a commit holds, as `Packs.at` makes it, without `git`, pinning each file it is given under the digest `uploaded` lists for it, to the earlier release a case names for it, at each commit a case names and keeping each file it names in the release cache, typed as `Pinner` from `common/tasks.py` |
 | `placed` | `tests/tasks/` | A function writing the shell script it is given as the stand-in for each command it names, in a folder of the test's own put first on the path apart from `tmp_path`, and returning that folder, typed as `Placer` from `common/tasks.py` |
 | `scratch` | `tests/hooks/` | A directory outside every checkout, for a file no rule matches |
+| `sourced` | `tests/tooling/cli/` | Nothing a case reads, since it is autouse and points `Sampling.sourced` at `digests` for every case but one carrying the `afresh` mark, so a command recording the samples folder's `manifest.json` hashes no definition again, while every case outside the folder reads each digest afresh |
 | `stocked` | `tests/sources/gauges/` | The range covering the whole series of `bath` up to 2025-06-03, once one reading taken at midnight on 2025-06-01 is saved as the answer to it |
 | `styled` | `tests/site/identity/` | The terminal's shipped styles, read once for the session for every case that only reads them |
 | `tree` | `tests/tooling/repo/` | A writer that enters `tmp_path` and puts the text it is given at the path it is given there, making its folders, so a case writes the files the code under test reads, typed as `TreeWriter` from `common/tasks.py` |
@@ -187,6 +189,7 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 | **Mark** | **Meaning** | **Selecting** |
 |---|---|---|
 | `network` | Reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, NOAA's VDatum, or GitHub's advisory API | *`mise test -- -m network` runs only these, the default run deselects them through `addopts`, and `tests/conftest.py` gives each one pytest-socket's `enable_socket` mark so the socket `--disable-socket` closed is open for it* |
+| `afresh` | Reads the code digests `Sampling.sourced` reads from the source again in a test under `tests/tooling/cli/`, for a case checking a digest changing with a definition, where every other case there takes the digests `sourced` hands it | *Selects nothing itself, and one case carries it, the `afresh` case of `test_sampling_reads_the_worker_digests_unless_marked_afresh` in `tests/tooling/cli/fetch.py`, which pins both sides of `sourced`, since no case there changes a definition* |
 | `data` | Pins a value the shipped tables hold through a snapshot | *`mise test -- -m data --snapshot-update -n 0` records every one again, which `tidemark update` runs once a rebuild moves a value, since syrupy writes no snapshot from a worker* |
 | `slow` | Runs longer than a few seconds | *`mise test -- -m "not slow and not network"` for a fast local run, since a second `-m` replaces the one `addopts` sets* |
 
@@ -202,7 +205,7 @@ The native `[tool.pytest]` table in `pyproject.toml` carries the suite's configu
 | `cache_dir` | `".cache/pytest"` | The cache lands under `.cache/` with every other tool's, per `reproducibility.md` → Caches |
 | `empty_parameter_set_mark` | `"fail_at_collect"` | A `parametrize` whose list of cases comes out empty fails collection rather than skipping, so a case list read out of a file cannot quietly stop testing anything |
 | `filterwarnings` | `"error"`, followed by one ignore for a defect in apache-hamilton 1.90.0 | Every warning is an error, so a deprecation in the scientific stack surfaces the day it appears rather than the day the call disappears. The release's `io/utils.py` stamps a saved file's metadata through `datetime.now().utcnow()`, an instance call to a classmethod that every file saver reaches, so every `@save_to` step would raise under the error filter. Re-check the ignore against the release in `uv.lock` before removing its line |
-| `markers` | `network`, `slow` | The registered marks above |
+| `markers` | `afresh`, `data`, `network`, `slow` | The registered marks above |
 | `norecursedirs` | `["common", "fixtures"]` | The helpers and the fixtures are never collected as tests |
 | `python_files` | `["*.py"]` | A test module is named for its surface with no `test_` prefix, and pytest still skips `conftest.py` |
 | `pythonpath` | `[".claude", "tests"]` | `common/` imports as a package from any test module, and `hooks` imports from `.claude` ahead of `tests`, whose own `tests/hooks/` would otherwise shadow it, since the `.pth` line `dev-mode-dirs` writes places `.claude` after `site-packages` |
