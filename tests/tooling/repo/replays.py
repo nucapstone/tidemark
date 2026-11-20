@@ -338,6 +338,10 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
         "passed"  : False,
         "lines"   : [str(replay.clone.path / ".cache" / "hamilton" / "schedule")]
     }
+    assert {name: each["lines"] for name, each in written.items()} == {
+        name: [str(replay.clone.path / ".cache" / "hamilton" / name)]
+        for name in Checked
+    }
 
 
 @mark.usefixtures("data")
@@ -347,6 +351,8 @@ def test_a_replay_runs_its_checks_at_once(checking: Callable[[str], Replay]):
     started and passing only once it reads every other check's mark, which
     checks run one after another never read.
     """
+    # Each check waits up to 30 s for the others, against the 0.16 s the
+    # whole test takes when every check starts at once.
     replay = checking(
         "from pathlib import Path\n"
         "from sys import argv, exit\n"
