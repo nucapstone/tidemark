@@ -196,14 +196,6 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     none.
     """
 
-    caches: ClassVar[tuple[str, ...]] = ("bun", "releases")
-    """
-    The folders under `.cache/` a clone shares with the checkout, meaning the
-    packages `bun` keeps and the files a seed downloads under their SHA-256,
-    whereas `mise` and `uv` keep the tools and the packages they install in
-    one place for every checkout.
-    """
-
     checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
         Checked.COMPARE   : ("mise", "run", "data:compare", "--", "--check"),
         Checked.MEASURE   : ("mise", "run", "data:measure", "--", "--check"),
@@ -233,6 +225,26 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The release replayed, by its tag, or none for the working tree.
     """
+
+    @property
+    def caches(self) -> dict[str, Path]:
+        """
+        Pairs each folder under the clone's `.cache/` with the checkout's
+        folder it links to, meaning the packages `bun` keeps, the files a
+        seed downloads under their SHA-256, and the preview cards a build
+        draws, which a tag keeps under a folder of its own beneath the
+        checkout's, since its own code drops every card its build did not
+        draw, whereas the working tree shares the checkout's. `mise` and
+        `uv` keep the tools and the packages they install in one place for
+        every checkout.
+        """
+        previews = Store.cache("previews")
+
+        return {
+            "bun"      : Store.cache("bun"),
+            "previews" : previews if self.tag is None else previews / self.tag,
+            "releases" : Store.cache("releases")
+        }
 
     @property
     def clone(self) -> Clone:
@@ -467,7 +479,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 if not (linked := clone.path / "data" / kept.name).exists():
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
-        clone.shared(*self.caches)
+        clone.shared(self.caches)
 
         for step in (
             ["mise", "install", "--quiet"],

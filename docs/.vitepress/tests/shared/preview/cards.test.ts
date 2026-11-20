@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import fs             from 'node:fs'
 import path           from 'node:path'
 
-import { ls, put }                          from 'cacache'
+import { get, ls, put }                     from 'cacache'
 import { beforeEach, describe, expect, vi } from 'vitest'
 
 import manifest              from '../../../../package.json' with { type: 'json' }
@@ -15,6 +15,7 @@ const SHOWN = new Map([
   ['index.png', new preview.Previewed('Tidemark')],
   ['data/stations.png', new preview.Previewed('Inside the Station Catalog', SECOND)]
 ])
+const RENAMED = new Map([['data/stations.png', new preview.Previewed('Renamed', SECOND)]])
 
 beforeEach(() => {
   vi.spyOn(preview, 'rasterized')
@@ -62,9 +63,8 @@ describe('the cache a build keeps', () => {
     async ({ checkout }) => {
       const { root } = checkout()
       const cards    = new Cards(path.join(root, 'cache'), KIT)
-      const renamed  = new Map(SHOWN).set('data/stations.png', new preview.Previewed('Renamed', SECOND))
       await cards.write(path.join(root, 'first'), SHOWN)
-      await cards.write(path.join(root, 'second'), renamed)
+      await cards.write(path.join(root, 'second'), new Map([...SHOWN, ...RENAMED]))
       expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size + 1)
       expect(fs.readFileSync(path.join(root, 'second', 'index.png')))
         .toStrictEqual(fs.readFileSync(path.join(root, 'first', 'index.png')))
@@ -88,15 +88,46 @@ describe('the cache a build keeps', () => {
       await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
       const keys = await Promise.all([...SHOWN.values()].map(async shown =>
         createHash('sha256').update(await shown.drawn(KIT)).update(pinned).update(JSON.stringify({ extension: '.png', type: 'image/png', width: 1200 })).digest('hex')))
-      expect(Object.keys(await ls(cache)).toSorted()).toStrictEqual(keys.toSorted())
+      expect(Object.keys(await ls(cache)).toSorted()).toStrictEqual([...keys, `built ${path.join(root, 'dist')}`].toSorted())
     })
 
-  test('drops every card the build did not write from the cache', async ({ checkout }) => {
+  test('drops every card no build wrote from the cache', async ({ checkout }) => {
     const { root } = checkout()
     const cache    = path.join(root, 'cache')
     await put(cache, 'a card no page names', Buffer.from('stale'))
     await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
     expect(Object.keys(await ls(cache))).not.toContain('a card no page names')
+  })
+})
+
+describe('the cache builds share', () => {
+  test('keeps every card another build sharing the cache wrote', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    await new Cards(cache, KIT).write(path.join(root, 'checkout'), SHOWN)
+    await new Cards(cache, KIT).write(path.join(root, 'replay'), RENAMED)
+    await new Cards(cache, KIT).write(path.join(root, 'checkout'), SHOWN)
+    expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size + 1)
+  })
+
+  test('records a build again only once the cards it wrote change', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    const dist     = path.join(root, 'dist')
+    const recorded = async () => (await get.info(cache, `built ${dist}`))?.time
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    const first = await recorded()
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    expect(await recorded()).toBe(first)
+  })
+
+  test('drops the cards of a build whose site is gone', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    await new Cards(cache, KIT).write(path.join(root, 'replay'), RENAMED)
+    fs.renameSync(path.join(root, 'replay'), path.join(root, 'gone'))
+    await new Cards(cache, KIT).write(path.join(root, 'checkout'), SHOWN)
+    expect(Object.keys(await ls(cache))).toHaveLength(SHOWN.size + 1)
   })
 })
 

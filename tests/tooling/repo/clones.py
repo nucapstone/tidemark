@@ -119,20 +119,52 @@ def test_a_tag_is_cloned_once_at_its_commit(
 def test_each_shared_cache_links_to_the_checkout_s_own(tree: TreeWriter):
     """
     Asserts that each cache a clone shares is a link from the clone's
-    `.cache/` to the checkout's folder of that name, created in the checkout
-    where it is missing, and that linking again keeps the link.
+    `.cache/` to the checkout's folder it pairs with, created in the
+    checkout where it is missing, and that linking again keeps the link.
     """
     tree("clone/.keep", "")
+    clone  = Clone(path=Path("clone").resolve())
+    caches = {
+        "bun"      : Path.cwd() / ".cache" / "bun",
+        "previews" : Path.cwd() / ".cache" / "previews" / "1.1.0"
+    }
+
+    clone.shared(caches)
+    clone.shared({"bun": caches["bun"]})
+
+    assert {
+        cache: ((clone.path / ".cache" / cache).readlink(), kept.is_dir())
+        for cache, kept in caches.items()
+    } == {cache: (kept, True) for cache, kept in caches.items()}
+
+
+@mark.parametrize(
+    "held, cards",
+    [param(False, ["drawn"], id="moved"), param(True, ["kept"], id="removed")]
+)
+def test_a_cache_the_clone_held_moves_to_the_checkout_or_is_removed(
+    cards : list[str],
+    held  : bool,
+    tree  : TreeWriter
+):
+    """
+    Asserts that a cache folder a clone held before sharing it moves to the
+    checkout's place where the checkout holds none, and otherwise gives way
+    to the link, leaving the checkout's folder as it stood.
+    """
+    tree("clone/.cache/previews/drawn", "")
+    kept = Path.cwd() / ".cache" / "previews"
+
+    if held:
+        tree(".cache/previews/kept", "")
+
     clone = Clone(path=Path("clone").resolve())
+    clone.shared({"previews": kept})
 
-    clone.shared("bun", "releases")
-    clone.shared("bun")
-
-    for cache in ("bun", "releases"):
-        kept = Path.cwd() / ".cache" / cache
-
-        assert (clone.path / ".cache" / cache).readlink() == kept
-        assert kept.is_dir()
+    assert (
+        (clone.path / ".cache" / "previews").readlink(),
+        sorted(path.name for path in kept.iterdir())
+    ) == (kept, cards)
 
 
 def test_the_scratch_is_junked_however_the_block_ends():

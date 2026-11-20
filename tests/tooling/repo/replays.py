@@ -255,6 +255,34 @@ def test_a_replay_keeps_its_clone_under_the_cache_one_per_tag(
     )
 
 
+@mark.parametrize(
+    "tag, previews",
+    [
+        param("1.1.0", ("previews", "1.1.0"), id="tag"),
+        param(None, ("previews",), id="working tree")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
+    previews : tuple[str, ...],
+    tag      : str | None
+):
+    """
+    Asserts that a replay of a tag shares a preview cache of that tag's
+    own under the checkout's, so a later clone of the tag reads the cards
+    an earlier one drew while its own code empties no other build's, and
+    that a replay of the working tree shares the checkout's own, beside the
+    packages `bun` keeps and the files a seed downloads.
+    """
+    cache = Store.repository() / ".cache"
+
+    assert Replay(tag=tag).caches == {
+        "bun"      : cache / "bun",
+        "previews" : cache.joinpath(*previews),
+        "releases" : cache / "releases"
+    }
+
+
 @mark.parametrize("tag", ["1.1.0", ""], ids=["tag", "working tree"])
 def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     monkeypatch : MonkeyPatch,
@@ -637,7 +665,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     )
     offline = []
     shared  = []
-    monkeypatch.setattr(Clone, "shared", lambda clone, *caches: shared.extend(caches))
+    monkeypatch.setattr(Clone, "shared", lambda clone, caches: shared.extend(caches))
     fp.register(
         ["mise", fp.any()],
         callback = lambda process: offline.append(
@@ -663,7 +691,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         ["mise", "x", "--"],
         ["mise", "run", "site:install"]
     ]
-    assert (shared, offline) == (["bun", "releases"], [{None}] * 3)
+    assert (shared, offline) == (["bun", "previews", "releases"], [{None}] * 3)
 
 
 @mark.usefixtures("data")
