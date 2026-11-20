@@ -39,13 +39,19 @@ class GateCheck(Check):
     reads as an empty string, so every job runs there. `ready_for_review` is
     not among the trigger's default types, so the workflow lists it beside
     them, and `.claude/docs/ci.md` cites GitHub for each.
+
+    A run joining a concurrency group cancels the group's pending run, and
+    its in-progress run too under `cancel-in-progress`, so a run a draft's
+    last push starts could cancel the run marking it ready starts. The group
+    key of such a workflow therefore ends on the draft state, keeping the
+    two runs in separate groups. A string `concurrency` is the group key.
     """
 
     def drafted(self) -> Iterator[Finding]:
         """
         Names each workflow a pull request triggers whose types leave out
-        `ready_for_review`, and each of its jobs whose `if` is not the draft
-        guard.
+        `ready_for_review`, whose concurrency group a draft run shares with
+        a ready one, and each of its jobs whose `if` is not the draft guard.
         """
         draft  = "!github.event.pull_request.draft"
         guards = {"gate": f"always() && {draft}"}
@@ -53,6 +59,18 @@ class GateCheck(Check):
         for path, jobs in self.tree.jobs.items():
             if "pull_request" not in (triggers := self.tree.triggers(path)):
                 continue
+
+            state       = "-${{ github.event.pull_request.draft }}"
+            concurrency = self.tree.parsed(path).get("concurrency", state)
+            if not str(
+                concurrency.get("group") if isinstance(concurrency, dict)
+                else concurrency
+            ).endswith(state):
+                yield Finding(
+                    file    = path,
+                    message = "the concurrency group leaves out the draft state, "
+                    "so a draft run can cancel the run on a ready pull request"
+                )
 
             types = (triggers["pull_request"] or {}).get("types", [])
             if "ready_for_review" not in types:
