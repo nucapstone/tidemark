@@ -85,6 +85,16 @@ def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
         param(
             Altered(
                 check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n    if +: )\*draft",
+                replacement = r"\1true"
+            ),
+            id = "job-guard-true"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
                 message     = "jobs set an if other than the draft guard: gate",
                 path        = ".github/workflows/site.yml",
                 pattern     = r"always\(\) && (!github\.event\.pull_request\.draft)",
