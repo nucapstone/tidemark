@@ -9,6 +9,7 @@ run, and keeps the ledger once a run passes.
 """
 
 from _pytest.mark    import deselect_by_mark
+from argparse        import ArgumentParser
 from collections.abc import Collection, Generator, Iterator, Mapping
 from contextlib      import contextmanager
 from dataclasses     import dataclass, field
@@ -110,8 +111,7 @@ class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     changed: int = 0
     """
-    How many files `pytest-testmon` leaves untraced changed since the last
-    passing run.
+    How many files changed since the last passing run.
     """
 
     modules: frozenset[str] = frozenset()
@@ -344,7 +344,7 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         }
 
         return Selection(
-            changed  = len(unseen),
+            changed  = len(changed),
             modules  = frozenset(reached),
             starting = sum(bool(reads.started) for reads in reached.values())
         )
@@ -785,6 +785,11 @@ class Selector:
     The identity of each test another plugin deselected.
     """
 
+    filtered: bool = False
+    """
+    Whether the run's mark expression differs from the one `addopts` sets.
+    """
+
     lost: set[str] = field(default_factory=set)
     """
     The test modules a node id names, or holding a test the run left out
@@ -826,8 +831,11 @@ class Selector:
         """
         Whether the run took every test it had to, meaning every test of
         each module the selection names or, where every test runs, every
-        test of the collection its arguments left unnarrowed.
+        test of the collection its arguments left unnarrowed, under the mark
+        expression `addopts` sets.
         """
+        if self.filtered:
+            return False
         if self.selection.reason:
             return not (self.lost or self.narrowed)
 
@@ -968,6 +976,16 @@ def checkout_relative(path: Path, root: Path) -> str:
     )
 
 
+def configured(config: Config) -> str:
+    """
+    Reads the mark expression the `addopts` of the configuration sets.
+    """
+    parser = ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("-m", default="")
+
+    return parser.parse_known_args(config.getini("addopts"))[0].m
+
+
 def digest(path: Path) -> str | None:
     """
     Hashes the file at `path`.
@@ -1089,16 +1107,6 @@ def written(*, flags: int, mode: str | None) -> bool:
     return "w" in mode or "x" in mode or "a" in mode and "+" not in mode
 
 
-def joined(first: Mapping[str, Reads], second: Mapping[str, Reads]) -> dict[str, Reads]:
-    """
-    Joins the reads `first` and `second` each hold under a key.
-    """
-    return {key: first.get(key, Reads()) | second.get(
-        key,
-        Reads()
-    ) for key in first.keys() | second.keys()}
-
-
 @hookimpl(tryfirst=True)
 def pytest_load_initial_conftests(early_config: Config):
     """
@@ -1110,6 +1118,16 @@ def pytest_load_initial_conftests(early_config: Config):
         listener.moved(listener.collection, None)
         listener.install()
         early_config.pluginmanager.register(listener, "reads-listener")
+
+
+def joined(first: Mapping[str, Reads], second: Mapping[str, Reads]) -> dict[str, Reads]:
+    """
+    Joins the reads `first` and `second` each hold under a key.
+    """
+    return {key: first.get(key, Reads()) | second.get(
+        key,
+        Reads()
+    ) for key in first.keys() | second.keys()}
 
 
 @hookimpl(tryfirst=True)
@@ -1134,8 +1152,9 @@ def pytest_configure(config: Config):
         record   = Ledger.read(config.option.reads)
         tree     = staged(config.option.staged, root)
         selector = Selector(
-            kept = config.option.reads,
-            lost = {
+            filtered = config.option.markexpr != configured(config),
+            kept     = config.option.reads,
+            lost     = {
                 checkout_relative(
                     path = config.invocation_params.dir / node.partition("::")[0],
                     root = root

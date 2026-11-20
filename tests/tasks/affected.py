@@ -19,7 +19,11 @@ from subprocess      import CompletedProcess, run
 
 from tidemark.tooling.repo.tree import Tree
 
-pytestmark = mark.reads(".mise", "src/tidemark/tooling/repo/reads.py")
+pytestmark = mark.reads(
+    ".mise",
+    "src/tidemark/tooling/repo/reads.py",
+    "src/tidemark/tooling/startup"
+)
 
 PYTHON = ".mise/tasks/py/affected"
 SITE   = ".mise/tasks/site/affected"

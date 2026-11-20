@@ -11,7 +11,7 @@ from shlex               import split
 
 from hooks.gh import Gh
 
-pytestmark = mark.reads(".claude/hooks")
+pytestmark = mark.reads(".claude/hooks", "src/tidemark/tooling/startup")
 
 BYPASSES = [
     param("gh issue create --title x --body y", True, id="create-with-an-inline-body"),
