@@ -142,6 +142,20 @@ describe('the cache builds share', () => {
   })
 })
 
+describe('the record a build keeps', () => {
+  test('keeps one entry in the record of a build whose cards changed', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    const dist     = path.join(root, 'dist')
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    await new Cards(cache, KIT).write(dist, RENAMED)
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    const hashed   = createHash('sha256').update(`built ${dist}`).digest('hex')
+    const bucket   = path.join(cache, 'index-v5', hashed.slice(0, 2), hashed.slice(2, 4), hashed.slice(4))
+    expect(fs.readFileSync(bucket, 'utf8').split('\n').filter(Boolean)).toHaveLength(1)
+  })
+})
+
 describe('the content builds sharing the cache drop', () => {
   test('lets two builds drop the same stale cards at once', async ({ checkout }) => {
     const { root } = checkout()
@@ -173,6 +187,7 @@ describe('the card another build removed', () => {
     await new Cards(cache, KIT).write(dist, SHOWN)
     const cards    = Object.values(await ls(cache)).filter(({ key }) => !key.startsWith('built '))
     await Promise.all(cards.map(({ integrity }) => rm.content(cache, integrity)))
+    await new Cards(cache, KIT).write(dist, SHOWN)
     await new Cards(cache, KIT).write(dist, SHOWN)
     expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size * 2)
   })

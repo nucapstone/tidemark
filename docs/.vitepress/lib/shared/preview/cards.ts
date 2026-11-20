@@ -88,7 +88,7 @@ export class Cards {
   async drawn(card: Card, built: string, rendition: Rendition = RENDITIONS.card): Promise<{ image: Buffer, key: string }> {
     const svg   = await card.drawn(this.kit, built)
     const key   = createHash('sha256').update(svg).update(this.#renderers).update(JSON.stringify(rendition)).digest('hex')
-    // An entry whose content another build removed throws ENOENT, as a missing entry does (cacache 21.0.1 `get.js`).
+    // An entry whose content another build removed throws ENOENT, as a missing entry does (cacache 21.0.1 `get.js`, `content/read.js`).
     const held  = await get(this.#cache, key).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error
     })
