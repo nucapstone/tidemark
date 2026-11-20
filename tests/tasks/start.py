@@ -18,8 +18,8 @@ from pydantic     import BaseModel
 from pytest       import FixtureRequest, ParameterSet, fixture, mark, param
 from re           import MULTILINE, findall
 from shutil       import which
-from signal       import SIGINT
-from subprocess   import DEVNULL, PIPE, Popen, run
+from signal       import SIGINT, SIGKILL
+from subprocess   import DEVNULL, PIPE, Popen, TimeoutExpired, run
 from tomllib      import loads
 from typing       import Protocol
 
@@ -151,7 +151,11 @@ def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
             if interrupt:
                 printed = list(takewhile("held\n".__ne__, ran.stdout))
                 killpg(ran.pid, SIGINT)
-            stdout, stderr = ran.communicate(timeout=60)
+            try:
+                stdout, stderr = ran.communicate(timeout=60)
+            except TimeoutExpired:
+                killpg(ran.pid, SIGKILL)
+                raise
 
         return Started(
             calls      = calls.read_text(encoding="utf-8").splitlines(),
