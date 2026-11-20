@@ -28,7 +28,7 @@ from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import ValidationError
 from pydantic_core      import from_json
-from pytest             import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
+from pytest             import FixtureRequest, MonkeyPatch, Subtests, approx, fixture, mark, param, raises
 from requests           import HTTPError
 from subprocess         import check_output
 from threading          import Event
@@ -50,6 +50,8 @@ from tidemark.sources.gauges.series     import CoopsRequest, CoopsSeries, Erddap
 from tidemark.sources.gauges.series     import Series, UsgsSeries
 from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.store     import Evidence, Pinned, Replacements, Store
+
+pytestmark = mark.reads()
 
 # `VERIFIED_EDGES` and `PRELIMINARY_EDGES` hold the first and the last reading
 # of March 2025 and of April 2025, one verified and one preliminary.
@@ -740,7 +742,7 @@ def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
     bath.fetch()
 
     assert answering.calls(ErddapRecord)[1]["url"].endswith("&time>=0.0")
-    assert not any(bath.directory.glob("*.part"))
+    assert list(bath.directory.glob("*.part")) == []
     assert bath.frame(june)["navd88_meters"].to_list() == [0.259]
 
 
@@ -1440,7 +1442,7 @@ def test_a_patch_the_erddap_answers_with_no_parquet_raises_and_leaves_the_day(
         bath.fetch()
 
     assert bath.frame(june)["navd88_meters"].to_list() == [0.2, 0.3]
-    assert not any(bath.directory.glob("*.part"))
+    assert list(bath.directory.glob("*.part")) == []
 
 
 @mark.parametrize("station", ["..", ".", "../Hohonu_tide_Bath_ME", "Hohonu/tide"])
@@ -1636,7 +1638,7 @@ def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
     assert "time<1748822400.0" in answering.calls(ErddapRecord)[4]["url"]
     assert bath.ranges.held == [Range.whole(utc(2025, 6, 3))]
     assert bath.frame(june)["navd88_meters"].to_list() == revised
-    assert not any(bath.directory.glob("*.part"))
+    assert list(bath.directory.glob("*.part")) == []
 
 
 @mark.parametrize(
@@ -3485,7 +3487,9 @@ def test_a_usgs_series_reads_a_span_no_range_reaches_as_no_reading(
     assert series.frame(Span(date(2024, 1, 1), date(2024, 1, 2))).is_empty()
 
 
-def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address():
+def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address(
+    subtests: Subtests
+):
     """
     Asserts that the declaration quotes the opening of USGS's provisional
     data statement in the producer line of the source the USGS tar credits,
@@ -3499,7 +3503,10 @@ def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address():
 
     assert "<https://waterdata.usgs.gov/provisional-data-statement/>" in source.producer
     assert opening in source.producer
-    assert not any(opening in passage for passage in source.quoted)
+
+    for passage in source.quoted:
+        with subtests.test(passage=passage):
+            assert opening not in passage
 
 
 @mark.parametrize(
@@ -3531,7 +3538,8 @@ def test_a_usgs_gauge_lags_where_it_holds_no_reading_or_another_request(
 
 def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
     answering : Answering,
-    gardiner  : Callable[..., UsgsSeries]
+    gardiner  : Callable[..., UsgsSeries],
+    subtests  : Subtests
 ):
     """
     Asserts that a fetch of a gauge's whole record that a later window's
@@ -3558,7 +3566,10 @@ def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
 
     assert series.ranges.held == []
     assert series.fetch().added == 1
-    assert all("time" in call["params"] for call in answering.calls(UsgsPage))
+
+    for number, call in enumerate(answering.calls(UsgsPage)):
+        with subtests.test(call=number):
+            assert "time" in call["params"]
 
 
 def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(

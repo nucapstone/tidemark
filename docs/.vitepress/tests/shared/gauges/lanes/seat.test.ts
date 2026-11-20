@@ -70,7 +70,7 @@ describe('the way round a box', () => {
 
   it('runs all the way round where the route enters and leaves at one place', () => {
     const points = pointsOf(LOOK.orbit([112, 66], [112, 66]))
-    expect([points.length > 200, points.some(([, y]) => y === 110)]).toStrictEqual([true, true])
+    expect([points.length > 200, points.map(([, y]) => y)]).toStrictEqual([true, expect.arrayContaining([110])])
   })
 
   it('keeps to the box’s own outline', () => {

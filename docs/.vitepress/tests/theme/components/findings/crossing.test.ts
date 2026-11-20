@@ -91,17 +91,20 @@ describe('one pass across the gauges, its readout and its bars', () => {
     const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
     const cut  = bars.filter(bar => bar.find('text').text().endsWith('…'))
     expect(cut.length).toBeGreaterThan(0)
-    for (const bar of bars) expect(bar.attributes('aria-label')!.startsWith(bar.find('text').text())).toBe(true)
     const names = found.OPENS.traces.map(trace => found.namedOf(trace.station))
-    for (const bar of cut) expect(names.some(name => bar.attributes('aria-label')!.endsWith(`, ${name}`))).toBe(true)
+    expect([
+      bars.filter(bar => !bar.attributes('aria-label')!.startsWith(bar.find('text').text())),
+      cut.filter(bar => !names.some(name => bar.attributes('aria-label')!.endsWith(`, ${name}`)))
+    ]).toStrictEqual([[], []])
   })
 })
 
 describe('one pass across the gauges, as a screen reader check reads its bars', () => {
   test('keeps the words each bar draws, its text joined with nothing between, within its name', () => {
     const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
-    expect(found.OPENS.traces.some(trace => figure(gauges.departureOf(trace)) === '0.0')).toBe(true)
-    for (const bar of bars) expect(wordsOf(bar.attributes('aria-label')!)).toContain(wordsOf(bar.element.textContent!))
+    expect(found.OPENS.traces.map(trace => figure(gauges.departureOf(trace)))).toContain('0.0')
+    expect(bars.filter(bar => !wordsOf(bar.attributes('aria-label')!).includes(wordsOf(bar.element.textContent!))))
+      .toStrictEqual([])
   })
 })
 
@@ -115,7 +118,7 @@ describe('one pass across the gauges, leaning below and past its reach', () => {
   test('holds a bar past its reach at the plot’s edge, its value marked toward the side it runs', () => {
     const crossing = gauges.CROSSED.find(each => each.traces.some(trace => gauges.departureOf(trace) > 40))!
     const widget   = mounted(crossing.traces[0]!.station, crossing.key)
-    expect(widget.findAll('[data-part=bar] text').some(label => label.text().startsWith('› '))).toBe(true)
+    expect(widget.findAll('[data-part=bar] text').map(label => label.text())).toContainEqual(expect.stringMatching(/^› /u))
   })
 })
 
@@ -150,7 +153,7 @@ describe('one pass across the gauges, pressed and along time', () => {
     const widget = mounted(found.OPENS_AT, LONE.key)
     expect(widget.findAll('details tbody tr')).toHaveLength(shown.traces.length)
     expect(PASS.value).toBe(LONE.key)
-    expect(shown.traces.some(trace => trace.station === found.OPENS_AT)).toBe(true)
+    expect(shown.traces.map(trace => trace.station)).toContain(found.OPENS_AT)
   })
 })
 

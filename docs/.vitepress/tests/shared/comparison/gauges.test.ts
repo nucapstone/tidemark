@@ -32,7 +32,7 @@ describe('the gauges the comparison draws', () => {
     expect(compared.GAUGES.map(one => one.station).toSorted()).toStrictEqual(residuals.GAUGES.map(one => one.station).toSorted())
     const west = compared.GAUGES.map(one => one.where.longitude)
     expect(west).toStrictEqual(west.toSorted((a, b) => a - b))
-    for (const one of compared.GAUGES) expect(one.traces).toStrictEqual(tracesAt(one.station))
+    expect(compared.GAUGES.map(one => one.traces)).toStrictEqual(compared.GAUGES.map(one => tracesAt(one.station)))
   })
 
   it('orders the gauges by median, runs them by step, and keeps a pool as large as the most passes', () => {

@@ -7,7 +7,7 @@ site.
 
 from pathlib  import Path
 from pydantic import ValidationError
-from pytest   import Config, fixture, mark, param, raises
+from pytest   import Config, Subtests, fixture, mark, param, raises
 from re       import M, findall, search
 
 from tidemark.site.citations.licenses  import Family, Holder, License, Licensing
@@ -681,12 +681,13 @@ def test_the_expression_names_each_license_covering_a_shipped_file(declared: Lic
 
 def test_the_level_3_tar_carries_each_modification_beside_the_coastline_s_license(
     references : Bibliography,
-    shipped    : Licensing
+    shipped    : Licensing,
+    subtests   : Subtests
 ):
     """
     Asserts that the Level 3 tar falls under the AVISO License and the Open
     Database License, and that the data page's credits and the release's
-    notice state each variable a pack adds beside the share-alike terms over
+    notice state the modifications beside the share-alike terms over
     `coastline_distance`.
     """
     asset = Pack.SWOT_L3_UNSMOOTHED.asset
@@ -694,11 +695,32 @@ def test_the_level_3_tar_carries_each_modification_beside_the_coastline_s_licens
     assert [*shipped.holding(asset)] == ["aviso2024", "osm2026"]
     assert shipped.licenses["ODbL-1.0"].carries(asset)
 
-    for written in (shipped.credits, shipped.notice(references, {})):
-        assert shipped.sources["aviso2024"].modified in written
-        assert "Open Database License" in written
-        assert "under the same license" in written
-        assert all(f"`{name}`" in written for name in AvisoSubset.added)
+    for kind, written in {
+        "credits" : shipped.credits,
+        "notice"  : shipped.notice(references, {})
+    }.items():
+        with subtests.test(kind):
+            assert shipped.sources["aviso2024"].modified in written
+            assert "Open Database License" in written
+            assert "under the same license" in written
+
+
+@mark.parametrize("name", AvisoSubset.added)
+def test_the_credits_and_the_notice_name_each_variable_a_pack_adds(
+    name       : str,
+    references : Bibliography,
+    shipped    : Licensing
+):
+    """
+    Asserts that the data page's credits and the release's notice each name
+    the variable `name` that a pack adds to the Level 3 tar.
+    """
+    assert [
+        f"`{name}`" in written for written in (
+            shipped.credits,
+            shipped.notice(references, {})
+        )
+    ] == [True, True]
 
 
 def test_the_opening_line_of_each_text_is_read_in_sorted_order(tmp_path: Path):
@@ -743,28 +765,28 @@ def test_the_release_notice_closes_on_how_each_tar_was_cut_under_its_name(
 
 def test_the_release_notice_holds_every_established_source_and_every_license(
     references : Bibliography,
-    shipped    : Licensing
+    shipped    : Licensing,
+    subtests   : Subtests
 ):
     """
     Asserts that the notice holds a section for each source whose terms
     are established and each license, each font family's and each bundled
     package's copyright lines, and one copy of the font license's body.
     """
-    notice = shipped.notice(references, {})
+    notice      = shipped.notice(references, {})
+    established = [each for each in shipped.sources.values() if each.established]
 
-    assert all(
-        f"## {source.name}\n" in notice
-        for source in shipped.sources.values()
-        if source.established
-    )
-    assert all(f"## {each.name}\n" in notice for each in shipped.licenses.values())
-    assert all(
-        family.copyright in notice for family in shipped.licenses["OFL-1.1"].families
-    )
     assert notice.count("PREAMBLE") == 1
-    assert all(
-        line in notice for lines in shipped.packaged.values() for line in lines[1:]
-    )
+
+    for held in [
+        *(f"## {source.name}\n" for source in established),
+        *(f"## {each.name}\n" for each in shipped.licenses.values()),
+        *(family.copyright for family in shipped.licenses["OFL-1.1"].families),
+        *(line for lines in shipped.packaged.values() for line in lines[1:])
+    ]:
+        with subtests.test(held=held):
+            assert held in notice
+
     assert "`katex`: Copyright (c) 2013-2020 Khan Academy" in notice
     assert "with Reserved Font Names KaTeX_AMS" in notice
     assert "`culori`: Copyright (c) 2021 Björn Ottosson" in notice

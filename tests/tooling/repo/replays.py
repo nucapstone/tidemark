@@ -10,6 +10,7 @@ shipped files, which a replay finds by name.
 
 from collections.abc   import Callable, Mapping
 from common.clones     import tagging
+from common.hooks      import ROOT
 from common.releases   import Releasing, tarred, viewed
 from contextlib        import nullcontext
 from datetime          import UTC, datetime
@@ -19,13 +20,16 @@ from json              import dumps, loads
 from os                import getpid, strerror
 from pathlib           import Path
 from polars            import DataFrame
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from pytest            import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from shlex             import join
+from shutil            import copytree
 from socket            import create_server
-from subprocess        import run
+from subprocess        import PIPE, Popen, run
+from sys               import executable
 from tarfile           import ReadError, open as opened
 from tempfile          import TemporaryDirectory
+from unittest.mock     import Mock, call
 
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.store    import Store
@@ -33,6 +37,8 @@ from tidemark.sources.swot.origins     import Origins
 from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Compared, Replay
+
+pytestmark = mark.reads()
 
 
 @fixture
@@ -255,6 +261,34 @@ def test_a_replay_keeps_its_clone_under_the_cache_one_per_tag(
     )
 
 
+@mark.parametrize(
+    "tag, previews",
+    [
+        param("1.1.0", ("previews", "1.1.0"), id="tag"),
+        param(None, ("previews",), id="working tree")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
+    previews : tuple[str, ...],
+    tag      : str | None
+):
+    """
+    Asserts that a replay of a tag shares a preview cache of that tag's
+    own under the checkout's, so a later clone of the tag reads the cards
+    an earlier one drew while its own code empties no other build's, and
+    that a replay of the working tree shares the checkout's own, beside the
+    packages `bun` keeps and the files a seed downloads.
+    """
+    cache = Store.repository() / ".cache"
+
+    assert Replay(tag=tag).caches == {
+        "bun"      : cache / "bun",
+        "previews" : cache.joinpath(*previews),
+        "releases" : cache / "releases"
+    }
+
+
 @mark.parametrize("tag", ["1.1.0", ""], ids=["tag", "working tree"])
 def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     monkeypatch : MonkeyPatch,
@@ -267,6 +301,52 @@ def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     monkeypatch.setenv("REPLAYED_TAG", tag)
 
     assert Replay.from_environment().tag == (tag or None)
+
+
+def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
+    tmp_path: Path
+):
+    """
+    Asserts that a comparison counts the files both sites hold alike, names
+    each file that differs beside each visual the rebuild's `visuals.json`
+    says it feeds, names each file one site holds alone, and leaves out the
+    hidden files the Pages artifact leaves out.
+    """
+    weighed = {
+        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "front"    : {"data": [], "files": ["index.html"]},
+        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
+    }
+    released = site(
+        files = {
+            ".nojekyll"             : b"",
+            "coverage.json"         : b"{}",
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"old"
+        },
+        root = tmp_path / "released"
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"new",
+            "visuals.json"          : dumps(weighed).encode()
+        }
+    )
+
+    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
+        "same"   : 1,
+        "differ" : [
+            {"file": "coverage.json",          "held": "released", "visuals": []},
+            {
+                "file"    : "methods/schedule.html",
+                "held"    : "both",
+                "visuals" : ["calendar", "ring"]
+            },
+            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
+        ]
+    }
 
 
 @mark.usefixtures("data")
@@ -337,13 +417,16 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],
+    gathered : Callable[[int, str, type], None],
+    pools    : Mock,
     released : Releasing,
+    subtests : Subtests,
     tmp_path : Path
 ):
     """
     Asserts that a replay of a tag moves each file of every tar its release
     carries beneath the clone's `data/`, under whichever manifest it records
-    and through no command of the tag's own.
+    and through no command of the tag's own, unpacking every pack at once.
     """
     root   = tmp_path / "root"
     folder = root / "gauges" / "noaa"
@@ -368,6 +451,7 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
             )
         }
     )
+    gathered(2, "restored", Release)
     replay = Replay(tag="0.4.0")
 
     assert replay.seed() == 0
@@ -378,11 +462,141 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
         '{"recorded": "by the tag"}'
     )
     assert (data / "swot" / "pass.nc").read_bytes() == b"part"
-    assert not any(call[:2] == ["mise", "run"] for call in released.calls)
+
+    for command in released.calls:
+        with subtests.test(command=command):
+            assert command[:2] != ["mise", "run"]
+
     assert [
         line.partition(", published")[0]
         for line in capsys.readouterr().out.splitlines()
     ] == ["Seeded coops.tar.zst, swot-l3-unsmoothed.tar.zst from release 0.4.0"]
+    assert pools.call_args_list == [call(2), call(1), call(1)]
+
+
+@mark.parametrize(
+    "system, cloning",
+    [
+        param("darwin", ["cp", "-c", "-R"], id="macOS"),
+        param("linux", ["cp", "-R", "--reflink=always"], id="Linux")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
+    cloning     : list[str],
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    system      : str,
+    tmp_path    : Path
+):
+    """
+    Asserts that a second seed of a tag lays the store the first one
+    kept into a fresh clone's `data/` through the system's cloning `cp`,
+    downloading no tar again.
+    """
+    root = tmp_path / "root"
+    (root / "swot").mkdir(parents=True)
+    (root / "swot" / "pass.nc").write_bytes(b"part")
+    written = tarred(
+        Pack.SWOT_L3_UNSMOOTHED,
+        root / "swot",
+        directory = tmp_path / "tars",
+        root      = root
+    )
+    released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
+    released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
+    monkeypatch.setattr(replays, "platform", system)
+    released.contexts[-1].register(
+        [*cloning, released.fp.any(max=2, min=2)],
+        callback = lambda process: copytree(
+            process.args[-2],
+            process.args[-1],
+            dirs_exist_ok = True
+        ),
+        occurrences = 2
+    )
+    replay = Replay(tag="0.4.0")
+
+    assert replay.seed() == 0
+
+    downloads = sum(call[2] == "download" for call in released.calls)
+    (replay.clone.path / "data" / "swot" / "pass.nc").unlink()
+
+    assert replay.seed() == 0
+    assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
+    assert sum(call[2] == "download" for call in released.calls) == downloads
+    assert [
+        list(each[:-2]) for each in released.calls if each[0] == "cp"
+    ] == [cloning, cloning]
+
+
+@mark.usefixtures("data")
+def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that where one pack of a seed fails to download, the seed exits
+    1 after a line naming the piece and why, keeping no store, so a later
+    seed downloads every pack again rather than laying in part of one.
+    """
+    root = tmp_path / "root"
+
+    for folder in ("gauges", "swot"):
+        (root / folder).mkdir(parents=True)
+        (root / folder / "kept.nc").write_bytes(b"part")
+
+    released(
+        carried = {
+            pack: tarred(pack, root / folder, directory=tmp_path / "tars", root=root)
+            for pack, folder in (
+                (Pack.COOPS, "gauges"),
+                (Pack.SWOT_L3_UNSMOOTHED, "swot")
+            )
+        }
+    )
+    streaming = Release.streamed
+    monkeypatch.setattr(
+        Release,
+        "streamed",
+        classmethod(
+            lambda cls, asset, tag: Popen(
+                [executable, "-c", "raise SystemExit('HTTP 404: Not Found')"],
+                stderr = PIPE,
+                stdout = PIPE
+            )
+            if asset.name == Pack.COOPS.asset
+            else streaming(asset, tag)
+        )
+    )
+    replay = Replay(tag="0.4.0")
+
+    assert replay.seed() == 1
+    assert capsys.readouterr().out == (
+        "0.4.0 seeded no store, since gh answered HTTP 404: Not Found "
+        "downloading coops.tar.zst\n"
+    )
+    assert not replay.store.exists()
+    assert not list(replay.directory.glob(".store-*"))
+
+
+@mark.usefixtures("data")
+def test_a_replay_moves_its_store_into_the_clone_where_it_cannot_clone(fp: FakeProcess):
+    """
+    Asserts that where `cp` cannot clone the store a seed kept, the replay
+    moves each file of the store into the clone's `data/`, keeping no store.
+    """
+    replay = Replay(tag="0.4.0")
+    (replay.store / "swot").mkdir(parents=True)
+    (replay.store / "swot" / "pass.nc").write_bytes(b"part")
+    fp.register(["cp", fp.any()], returncode=1)
+
+    replay.lay()
+
+    assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
+    assert not replay.store.exists()
 
 
 @mark.parametrize(
@@ -481,7 +695,7 @@ def test_a_replay_of_the_working_tree_seeds_nothing(fp: FakeProcess):
     assert not fp.calls
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_writes_what_it_found_beside_the_rebuild(
     fp       : FakeProcess,
     tmp_path : Path
@@ -523,6 +737,7 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(
     "carrying, compared",
     [param(True, "0.5.0", id="carried"), param(False, None, id="none carried")]
 )
+@mark.usefixtures("dated")
 def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
     carrying : bool,
     compared : str | None,
@@ -566,6 +781,7 @@ def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
     "carrying, compared",
     [param(True, "1.1.0", id="carried"), param(False, None, id="none carried")]
 )
+@mark.usefixtures("dated")
 def test_a_tag_is_compared_with_its_own_release_where_it_carries_a_site(
     carrying : bool,
     compared : str | None,
@@ -581,7 +797,7 @@ def test_a_tag_is_compared_with_its_own_release_where_it_carries_a_site(
     assert getattr(Replay(tag="1.1.0").compared_with, "tag", None) == compared
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_release_carrying_no_site_leaves_the_replay_nothing_to_compare(
     fp       : FakeProcess,
     tmp_path : Path
@@ -640,7 +856,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     )
     offline = []
     shared  = []
-    monkeypatch.setattr(Clone, "shared", lambda clone, *caches: shared.extend(caches))
+    monkeypatch.setattr(Clone, "shared", lambda clone, caches: shared.extend(caches))
     fp.register(
         ["mise", fp.any()],
         callback = lambda process: offline.append(
@@ -650,6 +866,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     )
 
     replay.prepare()
+    replay.install()
 
     linked = replay.clone.path / "data" / "swot"
     assert (
@@ -666,10 +883,10 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         ["mise", "x", "--"],
         ["mise", "run", "site:install"]
     ]
-    assert (shared, offline) == (["bun", "releases"], [{None}] * 3)
+    assert (shared, offline) == (["bun", "previews", "releases"], [{None}] * 3)
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -697,7 +914,7 @@ def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     ) == (1, b"front")
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -907,50 +1124,31 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
 
 
-def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
-    tmp_path: Path
-):
+def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
     """
-    Asserts that a comparison counts the files both sites hold alike, names
-    each file that differs beside each visual the rebuild's `visuals.json`
-    says it feeds, names each file one site holds alone, and leaves out the
-    hidden files the Pages artifact leaves out.
+    Asserts that the snapshot check a replay runs names each test file
+    `site:draw` writes a committed file from, the Reproduce walkthrough's
+    stills aside, and names no file that task leaves out.
     """
-    weighed = {
-        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
-        "front"    : {"data": [], "files": ["index.html"]},
-        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
-    }
-    released = site(
-        files = {
-            ".nojekyll"             : b"",
-            "coverage.json"         : b"{}",
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"old"
-        },
-        root = tmp_path / "released"
-    )
-    rebuilt = site(
-        root  = tmp_path / "rebuilt",
-        files = {
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"new",
-            "visuals.json"          : dumps(weighed).encode()
-        }
-    )
+    drawn = [
+        word.removeprefix(".vitepress/tests/")
+        for word in (ROOT / ".mise" / "tasks" / "site" / "draw").read_text(
+            encoding = "utf-8"
+        ).split()
+        if word.endswith(".test.ts")
+    ]
+    snapshots = Replay.checks["snapshots"]
+    named     = snapshots[snapshots.index("--update=none") + 1 :]
+    checked   = [
+        path
+        for path in drawn
+        if path != "theme/components/reproduce/stills.test.ts"
+    ]
 
-    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
-        "same"   : 1,
-        "differ" : [
-            {"file": "coverage.json",          "held": "released", "visuals": []},
-            {
-                "file"    : "methods/schedule.html",
-                "held"    : "both",
-                "visuals" : ["calendar", "ring"]
-            },
-            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
-        ]
-    }
+    assert [
+        *(path for path in checked if not path.endswith(named)),
+        *(name for name in named if not any(path.endswith(name) for path in checked))
+    ] == []
 
 
 @mark.parametrize(

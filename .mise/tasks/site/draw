@@ -7,5 +7,7 @@
 node_modules/.bin/vitest run \
   --config .vitepress/config/vitest.config.ts \
   --update=all \
-  .vitepress/tests/shared/drawing/figures.test.ts \
+  .vitepress/tests/config/figures.test.ts \
+  .vitepress/tests/shared/preview/seals.test.ts \
+  .vitepress/tests/shared/reel/terrain.test.ts \
   .vitepress/tests/theme/components/reproduce/stills.test.ts

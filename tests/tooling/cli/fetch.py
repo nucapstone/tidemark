@@ -20,9 +20,9 @@ from common.services    import Answered, Answering, usgs_feature
 from datetime           import date
 from hashlib            import sha256
 from pathlib            import Path
-from polars             import DataFrame, read_parquet
+from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
-from pytest             import MonkeyPatch, fixture, mark, param, raises
+from pytest             import MonkeyPatch, Subtests, fixture, mark, param, raises
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -52,7 +52,10 @@ from tidemark.sources.swot.schemas      import Granule, Listing, Subset
 from tidemark.tooling.cli               import fetch, login
 from tidemark.tooling.cli.fetch         import estimated
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [
+    mark.reads("pyproject.toml"),
+    mark.usefixtures("shelved")
+]
 
 type Asked     = tuple[str, bool]
 type Carrying  = Callable[..., None]
@@ -839,6 +842,7 @@ def test_fetching_counts_passes_in_its_progress_bar(
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     data     : Store,
     granules : list[Granule],
+    subtests : Subtests,
     threaded : MagicMock
 ):
     """
@@ -860,11 +864,16 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     threaded.assert_called_once_with()
     assert result.code == 0
     assert search(fetches(), result.unwrapped)
-    assert all(
-        sorted(path.name for path in (swot / "l2" / variant.lower()).iterdir())
-        == [*held, "manifest.json"]
-        for variant, held in names.items()
-    )
+
+    for variant, held in names.items():
+        with subtests.test(variant=variant):
+            assert sorted(
+                path.name for path in (swot / "l2" / variant.lower()).iterdir()
+            ) == [
+                *held,
+                "manifest.json"
+            ]
+
     assert sorted(path.name for path in (swot / "samples").iterdir()) == sorted(
         [
             *(name.replace(
@@ -874,9 +883,9 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
             "manifest.json"
         ]
     )
-    assert written.filter(file=Variant.UNSMOOTHED)["dac"].is_in(
-        written.filter(file=Variant.EXPERT)["dac"].implode()
-    ).all()
+    assert written.filter(file=Variant.UNSMOOTHED).filter(
+        ~col("dac").is_in(written.filter(file=Variant.EXPERT)["dac"].implode())
+    )["dac"].to_list() == []
 
 
 @mark.parametrize("variant", [Variant.EXPERT, Variant.UNSMOOTHED])

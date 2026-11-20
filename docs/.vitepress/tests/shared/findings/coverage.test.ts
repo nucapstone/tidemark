@@ -36,8 +36,8 @@ describe('the passes reaching each place', () => {
 
   it('sets a pass pairing past the 60 km the schedule measures past the swath’s edge', () => {
     const edges = coverage.LANES.flatMap(lane => lane.cells).filter(cell => cell.zone === 'edge')
-    expect([edges.every(cell => cell.paired > 0), edges.every(cell => Math.abs(cell.km) > schedule.SWATH.outer / 1000)])
-      .toStrictEqual([true, true])
+    expect([edges.filter(cell => cell.paired <= 0), edges.filter(cell => Math.abs(cell.km) <= schedule.SWATH.outer / 1000)])
+      .toStrictEqual([[], []])
   })
 
   it('orders the places west to east', () => {
@@ -121,8 +121,8 @@ describe('the fate of every look due', () => {
 
   it('sets every held look at a place no pass pairs at as never compared', () => {
     const never = coverage.FATED.filter(row => row.first === null)
-    expect([never.length > 0, never.every(row => row.fates.kept + row.fates.screened + row.fates.before + row.fates.unpaired === 0)])
-      .toStrictEqual([true, true])
+    expect([never.length > 0, never.filter(row => row.fates.kept + row.fates.screened + row.fates.before + row.fates.unpaired !== 0)])
+      .toStrictEqual([true, []])
   })
 
   it('dates each place’s first pair at the earliest pass pairing at any of its sensors', () => {
@@ -131,7 +131,7 @@ describe('the fate of every look due', () => {
 
   it('orders the places west to east, each holding a look', () => {
     const west = coverage.FATED.map(row => row.place.longitude)
-    expect([west, coverage.FATED.every(row => coverage.FATES.some(fate => row.fates[fate] > 0))])
-      .toStrictEqual([west.toSorted((one, other) => one - other), true])
+    expect([west, coverage.FATED.filter(row => coverage.FATES.every(fate => row.fates[fate] === 0))])
+      .toStrictEqual([west.toSorted((one, other) => one - other), []])
   })
 })

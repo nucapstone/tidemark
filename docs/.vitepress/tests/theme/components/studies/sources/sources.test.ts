@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { type VNode, h, nextTick } from 'vue'
-import { renderToString } from 'vue/server-renderer'
+import { describe, expect, vi }             from 'vitest'
+import { type VNode, h, nextTick }          from 'vue'
+import { renderToString }                   from 'vue/server-renderer'
 
 import { opening }     from '../../../../../theme/components/openings/openings.tsx'
 import { SHAPES }      from '../../../../../theme/components/studies/sources/shapes.ts'
 import { FourSources } from '../../../../../theme/components/studies/sources/sources.tsx'
 import { tableOf }     from '../../../../../theme/components/studies/sources/table.ts'
-import { Equation }    from '../../../../../theme/components/studies/sources/terms.tsx'
 import { test }        from '../../../../common/harness/mounting.ts'
+import { offScaleIn }  from '../../../../common/harness/served.ts'
 
 const NAMES = ['Water moving', 'The satellite', 'The gauge', 'The sensor height']
 
@@ -150,14 +150,8 @@ describe('the chart beneath the faders', () => {
   })
 })
 
-describe('the equation the faders light', () => {
-  test('sets every letter in full where none is lit, centered', () => {
-    const widget = mount(Equation)
-    expect([widget.findAll('.opacity-45'), widget.classes('justify-center')]).toStrictEqual([[], true])
-  })
-
-  test('sets back every letter but those lit, from the column’s left edge', () => {
-    const widget = mount(Equation, { props: { lit: ['d'], start: true } })
-    expect([widget.findAll('.opacity-45').length, widget.classes('justify-start')]).toStrictEqual([4, true])
+describe('the widget as the server renders it', () => {
+  test('holds the four sources to a fixed count of places and declared opacities', async () => {
+    expect(await offScaleIn(FourSources)).toStrictEqual([])
   })
 })

@@ -11,7 +11,7 @@ from common.series    import utc
 from contextlib       import nullcontext
 from operator         import itemgetter
 from polars           import DataFrame, Expr, col, concat, lit, when
-from pytest           import MonkeyPatch, fixture, mark, param
+from pytest           import MonkeyPatch, Subtests, fixture, mark, param
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 
@@ -296,7 +296,8 @@ def test_the_document_labels_a_gauge_by_its_place(
 
 def test_the_document_carries_an_uncertain_anchors_offset(
     catalog  : Catalog,
-    document : dict[str, object]
+    document : dict[str, object],
+    subtests : Subtests
 ):
     """
     Asserts that every uncertain anchor carries the uncertainty of its NAVD
@@ -307,11 +308,11 @@ def test_the_document_carries_an_uncertain_anchors_offset(
         catalog.stations.select(KEY, "navd88_offset_uncertainty_m").iter_rows()
     )
 
-    assert all(
-        entry["anchor"] and entry["offset"] == round(offsets[entry[KEY]] * 100, 1)
-        for entry in document["gauges"]
-        if entry["uncertain"]
-    )
+    for entry in document["gauges"]:
+        if entry["uncertain"]:
+            with subtests.test(gauge=entry[KEY]):
+                assert entry["anchor"]
+                assert entry["offset"] == round(offsets[entry[KEY]] * 100, 1)
 
 
 @mark.parametrize("anchor", [param(True, id="anchors"), param(False, id="targets")])
@@ -548,7 +549,7 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
     sides = comparison.sides(catalog, neighbors).filter(col("side") == "whole")
 
     assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
-    assert (sides.filter(col(KEY) != BROOK)["drift"] < 2).all()
+    assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 2))[KEY].to_list() == []
 
 
 @mark.parametrize(

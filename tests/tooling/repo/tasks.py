@@ -17,6 +17,8 @@ from tidemark.site.docs.outputs      import Document, Footnotes, Output, Region
 from tidemark.site.identity.marks    import Marks
 from tidemark.tooling.repo.tasks     import RenderCheck, SyncCheck, TaskCheck
 
+pytestmark = mark.reads("**/.gitattributes", lists=["**/*.json", "**/*.md"])
+
 
 @mark.parametrize(
     "page, reported",

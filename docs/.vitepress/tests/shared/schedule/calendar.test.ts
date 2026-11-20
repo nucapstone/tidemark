@@ -40,14 +40,14 @@ describe('the weeks the calendar draws', () => {
   it('names the month on the first day it draws and on the first of every month', () => {
     const named = days.filter(day => day.named)
     expect(named[0]).toBe(days[0])
-    expect(named.slice(1).every(day => day.key.endsWith('-01'))).toBe(true)
-    expect(named.every(day => /^[A-Z][a-z]{2} \d+$/u.test(day.label))).toBe(true)
+    expect(named.slice(1).filter(day => !day.key.endsWith('-01'))).toStrictEqual([])
+    expect(named.filter(day => !/^[A-Z][a-z]{2} \d+$/u.test(day.label))).toStrictEqual([])
   })
 
   it('marks the day each cycle opens, and tints every other cycle', () => {
     const opens = days.filter(day => day.opens)
     expect(opens.map(day => day.cycle)).toContain(11)
-    expect(days.every(day => day.odd === (Number(day.cycle) % 2 === 1))).toBe(true)
+    expect(days.filter(day => day.odd !== (Number(day.cycle) % 2 === 1))).toStrictEqual([])
   })
 
   it('names the year beside the week a new year opens in, and beside no other', () => {
@@ -58,7 +58,7 @@ describe('the weeks the calendar draws', () => {
   it('fades the days before the span opens, which fall in no cycle', () => {
     const opening = calendar.weeksFrom(calendar.sundayOf(schedule.BOUNDS[0]) - 7 * dates.DAY)
     const before  = opening[0]!.days
-    expect(before.every(day => day.out)).toBe(true)
+    expect(before.filter(day => !day.out)).toStrictEqual([])
     expect(before[0]!.cycle).toBeUndefined()
   })
 })
@@ -122,9 +122,8 @@ describe('where the calendar opens', () => {
 describe('the axis across the swath', () => {
   it('sets each pass where the gauge sits across it, from 0 at the far left edge to 1 at the far right', () => {
     const spots = calendar.spotted(PORTLAND.sides, 600)
-    for (const spot of spots) {
-      expect(spot.at).toBeCloseTo((spot.side.cross_track_distance / schedule.SWATH.outer + 1) / 2)
-    }
+    expect(spots.map(spot => spot.at))
+      .toStrictEqual(spots.map(spot => expect.closeTo((spot.side.cross_track_distance / schedule.SWATH.outer + 1) / 2)))
   })
 
   it('sets a chip on the second lane where it would overlap one already set', () => {

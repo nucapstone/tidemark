@@ -64,7 +64,7 @@ describe('the card while nothing moves', () => {
 
   it('fills the strip with the pass covering the most places, and names the places most passes cover', () => {
     expect(words.cells).toHaveLength(NETWORK.widest.covers.length)
-    expect(words.cells.every(cell => cell.lit > 0)).toBe(true)
+    expect(words.cells.filter(cell => !(cell.lit > 0))).toStrictEqual([])
     expect(words.last).toBe(listed(NETWORK.most.map(place => place.title)))
     expect(words.lastAs).toBe(`Most covered · ${NETWORK.most[0]!.numbers.length} rings`)
     expect(words.next)

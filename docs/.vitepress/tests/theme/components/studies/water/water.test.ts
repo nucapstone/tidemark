@@ -2,9 +2,10 @@
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { Tides, framed }                    from '../../../../../theme/components/studies/water/tide.tsx'
-import { VanDeCasteele }                    from '../../../../../theme/components/studies/water/water.tsx'
+import { Tides, framed }                  from '../../../../../theme/components/studies/water/tide.tsx'
+import { VanDeCasteele }                  from '../../../../../theme/components/studies/water/water.tsx'
 import { frames, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
+import { offScaleIn }                     from '../../../../common/harness/served.ts'
 
 /**
  * The diagram on the page, its drawing laid `across` by `down` pixels on the
@@ -84,5 +85,11 @@ describe('the moment on the diagram', () => {
     const narrow = [widget.find('svg[role=group]').attributes('viewBox'), widget.find('.dash-guide.pen-quiet').exists()]
     await resize(688)
     expect([narrow, widget.find('line.dash-guide').exists()]).toStrictEqual([['0 0 342 508', false], true])
+  })
+})
+
+describe('the widget as the server renders it', () => {
+  test('holds the van de Casteele sweep to a fixed count of places and declared opacities', async () => {
+    expect(await offScaleIn(VanDeCasteele)).toStrictEqual([])
   })
 })

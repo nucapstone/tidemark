@@ -47,8 +47,8 @@ describe('the card each visual the sandbox lists takes', () => {
 
   it.each(CARDS)('says what $key shows by its name and the data it reads', ({ card, drawn }) => {
     const { name, visual } = card.shown
-    expect([card.described().startsWith(name), visual.data.every(file => card.described().includes(file)),
-      drawn.includes(`aria-label="${svg.escape(card.described())}"`)]).toStrictEqual([true, true, true])
+    expect([card.described().startsWith(name), visual.data.filter(file => !card.described().includes(file)),
+      drawn.includes(`aria-label="${svg.escape(card.described())}"`)]).toStrictEqual([true, [], true])
   })
 })
 

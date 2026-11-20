@@ -27,12 +27,9 @@ const RASTERED = {
 const RASTER   = await rasterSheet([RASTERED], 'dark', [SHEET])
 
 describe('the rules the site serves', () => {
-  it('reads custom properties it defines for both schemes', () => {
-    const tokens = THEMED.declaredFor('dark', 'tr')
-    for (const slot of [...paint.SLOTS, 'land', 'sea', 'sink'] as const) {
-      expect(tokens[paint.slotted(slot)]).toBeDefined()
-      expect(THEMED.reads).toContain(paint.slotted(slot))
-    }
+  it.for([...paint.SLOTS, 'land', 'sea', 'sink'] as const)('reads the custom property it defines for %s in both schemes', slot => {
+    expect([THEMED.declaredFor('dark', 'tr')[paint.slotted(slot)], THEMED.reads.has(paint.slotted(slot))])
+      .toStrictEqual([expect.anything(), true])
   })
 
   it('mixes the terrain’s slots in the browser, in oklab', async () => {
@@ -45,13 +42,13 @@ describe('the rules the site serves', () => {
     expect([filled('arrow'), filled('serif')]).toStrictEqual([[paint.slotted(slot)], [paint.slotted(slot)]])
   })
 
-  it('points every slot at the palette property the site declares rather than at a hex', async () => {
-    const dark = THEMED.declaredFor('dark', 'tr')
+  it('writes no slot as a hex', async () => {
     expect(await themedCss()).not.toMatch(/#[\da-f]{6}/u)
-    for (const slot of paint.SLOTS) {
-      expect(dark[paint.slotted(slot)]?.reads).toStrictEqual([`--tm-${paint.PAINTS.dark[slot]}`])
-      expect(THEMED.reads).toContain(`--tm-${paint.PAINTS.light[slot]}`)
-    }
+  })
+
+  it.for(paint.SLOTS)('points %s at the palette property the site declares in each scheme', slot => {
+    expect([THEMED.declaredFor('dark', 'tr')[paint.slotted(slot)]?.reads, THEMED.reads.has(`--tm-${paint.PAINTS.light[slot]}`)])
+      .toStrictEqual([[`--tm-${paint.PAINTS.dark[slot]}`], true])
   })
 
   it.each(paint.MARKS)('paints %s through a rule of its own', mark => {
@@ -173,5 +170,18 @@ describe('a sheet a rasterizer reads', () => {
   ])('writes the declared opacity step $step as the number $written, since resvg reads no custom property', ({ step, written }) => {
     const marked = { ...drawn, marks: [`<circle fill-opacity="${paint.opacityOf(step / 100)}"/>`] }
     expect(rastered(marked, sheet)).toContain(`fill-opacity="${written}"`)
+  })
+})
+
+describe('the paper a drawing lays', () => {
+  it('paints a drawing paper from a custom property the dark class redefines', () => {
+    expect(THEMED.declaredFor('tr-paper').fill?.reads).toContain('--tr-ground')
+    expect(THEMED.declaredFor('dark', 'tr')['--tr-ground']).toBeDefined()
+  })
+})
+
+describe('the marks on a turned coin', () => {
+  it('takes the pointer over the still circle about each mark', () => {
+    expect(THEMED.declaredFor('tr-disk-reach')['pointer-events']?.values).toStrictEqual(['all'])
   })
 })

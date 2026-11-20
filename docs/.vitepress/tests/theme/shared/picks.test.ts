@@ -1,25 +1,14 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
-import { nextTick }         from 'vue'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect }                 from 'vitest'
+import { nextTick }                         from 'vue'
 
-import { CycleSlots }         from '../../../theme/components/findings/cycles.tsx'
-import { LooksKept }          from '../../../theme/components/findings/looks.tsx'
 import { BrookAgainstHarbor } from '../../../theme/components/neighbors/brook.tsx'
 import { TwoCauses }          from '../../../theme/components/neighbors/causes.tsx'
-import { GaugeResiduals }     from '../../../theme/components/residuals/residuals.tsx'
 import { PASS, STATION }      from '../../../theme/shared/picks.ts'
 import { test }               from '../../common/findings/page.ts'
+import { FIGURES, PASSES }    from '../../common/findings/pressed.ts'
 
-/**
- * Every figure beyond the offsets page drawing gauges a reader presses, under
- * the marks naming them.
- */
-const FIGURES = [
-  { figure: GaugeResiduals, marks: '[data-part=row]', name: 'a row of every gauge’s offset' },
-  { figure: LooksKept, marks: 'svg[role=list] [data-station]', name: 'a row of the looks at each gauge' },
-  { figure: CycleSlots, marks: '[data-slot] svg [data-station]', name: 'a dot on the strip of a cycle’s gauges' }
-]
 /**
  * Every figure whose press on a mark also shows its readout, under the marks
  * a press picks by, the page's pick each holds, and the attribute naming the
@@ -68,10 +57,55 @@ describe('the figures whose press also shows a readout', () => {
   })
 })
 
+/**
+ * Reads the key of the pass a pass mark names.
+ */
+const keyIn = (mark: DOMWrapper<Element>): string => mark.attributes('data-pass')!
+
+describe('the pass every figure follows', () => {
+  test.for(PASSES.flatMap(one => [
+    { ...one, press: { event: 'click', key: undefined } },
+    { ...one, press: { event: 'keydown', key: ' ' } }
+  ]))('picks the pass of $name pressed by $press.event, '
+    + 'its mark pressed', async ({ figure, press, runs }) => {
+    const widget = mount(figure, { attachTo: document.body })
+    await nextTick()
+    const run    = widget.find(runs)
+    const other  = run.findAll('[data-pass]').find(mark => mark.attributes('data-pass') !== PASS.value)!
+    const picked = other.attributes('data-pass')!
+    await other.trigger(press.event, { key: press.key })
+    expect([PASS.value, run.findAll(`[data-pass="${picked}"][aria-pressed=true]`).length > 0])
+      .toStrictEqual([picked, true])
+  })
+
+  test.for(PASSES)('stops the Tab key once in each run of $name, '
+                 + 'the arrow keys stepping the pass', async ({ figure, runs }) => {
+    const widget = mount(figure, { attachTo: document.body })
+    await nextTick()
+    const stops  = widget.findAll(runs).map(run => run.findAll('[data-pass][tabindex="0"]').map(keyIn))
+    const keys   = [...new Set(widget.find(runs).findAll('[data-pass]').map(keyIn))]
+    const was    = stops[0]![0]!
+    await widget.find(runs).trigger('keydown', { key: 'ArrowRight' })
+    await flushPromises()
+    expect(stops.map(one => one.length)).toStrictEqual(stops.map(() => 1))
+    expect([PASS.value, (document.activeElement as SVGElement | null)?.dataset.pass])
+      .toStrictEqual([keys[keys.indexOf(was) + 1], keys[keys.indexOf(was) + 1]])
+  })
+
+  test.for(PASSES)('holds the pass on $name at a key that steps nothing', async ({ figure, runs }) => {
+    const widget = mount(figure, { attachTo: document.body })
+    await nextTick()
+    const was    = PASS.value
+    await widget.find(runs).trigger('keydown', { key: 'a' })
+    expect(PASS.value).toBe(was)
+  })
+})
+
 describe('the marks a press picks by', () => {
   test.for([
     ...FIGURES.map(({ figure, marks, name }) => ({ figure, name, picks: `${marks}[data-station]` })),
-    ...READOUTS.map(({ figure, marks, name }) => ({ figure, name, picks: marks }))
+    ...READOUTS.map(({ figure, marks, name }) => ({ figure, name, picks: marks })),
+    ...PASSES.map(({ figure, name, runs }) => ({ figure, name, picks: `${runs} [data-pass]` }))
   ])('show the pointer and a focus ring on $name '
    + 'and name what the press picks', async ({ figure, picks }) => {
     const widget = mount(figure, { attachTo: document.body })

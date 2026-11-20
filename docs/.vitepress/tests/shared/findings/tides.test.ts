@@ -25,8 +25,8 @@ describe('the record lengths the short records figure draws', () => {
     expect(tides.LENGTHS.flatMap(length => length.gauges).toSorted()).toStrictEqual([...new Set(tides.SHORT.map(row => row.label))].toSorted())
   })
 
-  it('holds a departure of every constituent at every length', () => {
-    expect(tides.LENGTHS.every(length => tides.CONSTITUENTS.every(name => length.values[name]?.constituent === name))).toBe(true)
+  it.for(tides.LENGTHS)('holds a departure of every constituent at the length of $days days', length => {
+    expect(tides.CONSTITUENTS.filter(name => length.values[name]?.constituent !== name)).toStrictEqual([])
   })
 })
 

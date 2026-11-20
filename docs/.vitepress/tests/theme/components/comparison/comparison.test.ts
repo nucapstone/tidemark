@@ -96,6 +96,8 @@ describe('the reach each pin on the coast takes', () => {
     expect(pins).toHaveLength(compared.GAUGES.length)
     expect(Math.min(...pins.map(pin => pin.r))).toBeGreaterThan(0)
     // Each center and radius rounds to a tenth, so two reaches meeting halfway may cross by a quarter pixel.
-    expect(pins.every((one, at) => pins.slice(at + 1).every(other => one.r + other.r <= Math.hypot(one.x - other.x, one.y - other.y) + 0.25))).toBe(true)
+    expect(pins.flatMap((one, at) => pins.slice(at + 1)
+      .filter(other => one.r + other.r > Math.hypot(one.x - other.x, one.y - other.y) + 0.25)
+      .map(other => [one, other]))).toStrictEqual([])
   })
 })

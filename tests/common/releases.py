@@ -67,13 +67,14 @@ class Releasing:
         Registers the published releases `skipped` names, newest first and
         carrying the tars `others` names alone, then release `0.4.0` where
         `carried` names a tar, published `days` days ago and carrying each
-        tar `carried` names, whole or in pieces, each file of `carried` or
-        `others` downloaded alone as the one given of its name and listed
-        under the digest `digest` names or its own, or the listing as one
-        `gh` refuses with the line `refused` names, each answering once for
-        every tar a command can seed from, and the open milestones as titled
-        in `opened`, a page apiece, or their listing as one `gh` refuses
-        where `opened` is `None`.
+        tar `carried` names, whole or in pieces, each file of `carried`
+        or `others` downloaded alone as the one given of its name, into
+        the folder `--dir` names or to the standard output `--output -`
+        names, and listed under the digest `digest` names or its own, or
+        the listing as one `gh` refuses with the line `refused` names, each
+        answering once for every tar a command can seed from, and the open
+        milestones as titled in `opened`, a page apiece, or their listing as
+        one `gh` refuses where `opened` is `None`.
         """
         process = self.stack.enter_context(self.fp.context())
         process.allow_unregistered(True)
@@ -126,6 +127,17 @@ class Releasing:
             for paths in [*carried.values(), *others.values()]
             for path in paths
         }
+        for name, path in files.items():
+            process.register(
+                [
+                    "gh", "release", "download",
+                    self.fp.any(max=1, min=1),
+                    "--output", "-", "--pattern", name,
+                    self.fp.any()
+                ],
+                occurrences = len(Pack),
+                stdout      = path.read_bytes()
+            )
         process.register(
             ["gh", "release", "download", self.fp.any()],
             callback        = downloaded,
@@ -203,10 +215,10 @@ def viewed(
 ) -> str:
     """
     Writes what `gh release view --json assets,publishedAt,tagName` prints
-    for release `tag`, published `days` days before now, carrying each file
-    of each tar in `carried`, the tar or its pieces, under the file's own
-    name with the SHA-256 digest of its bytes, or `digest` where a case
-    names another.
+    for release `tag`, published `days` days before the clock the case
+    holds, carrying each file of each tar in `carried`, the tar or its
+    pieces, under the file's own name with the SHA-256 digest of its bytes,
+    or `digest` where a case names another.
     """
     return dumps(
         {

@@ -21,7 +21,7 @@ describe('the plate the lanes are laid on', () => {
 
   it('links only seats it holds', () => {
     const ends = [...PLAN.links.values()].flatMap(link => [link.from.key, link.to.key])
-    expect(ends.every(key => PLAN.seats.has(key))).toBe(true)
+    expect(ends.filter(key => !PLAN.seats.has(key))).toStrictEqual([])
   })
 
   it('sends every question down one link for each answer', () => {
@@ -59,8 +59,8 @@ describe('what a held mark lights', () => {
 
   it('lights every seat in a lane whose head is held, and no link', () => {
     const lit = PLAN.lit({ lane: 'disk' }, situation)
-    expect([lit.links.size, [...lit.seats].every(seat => STEPS[PLAN.seats.get(seat)!.step].where === 'disk')])
-      .toStrictEqual([0, true])
+    expect([lit.links.size, [...lit.seats].filter(seat => STEPS[PLAN.seats.get(seat)!.step].where !== 'disk')])
+      .toStrictEqual([0, []])
   })
 
   it('lights a held box, each link touching it, and the seat at the far end of each', () => {

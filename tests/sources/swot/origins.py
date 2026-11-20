@@ -6,6 +6,7 @@ reads in place of NGL's table and the gauge they leave out, the failure line
 naming each, and the file the record is written to and read back from.
 """
 
+from collections.abc import Callable
 from common.midas    import line
 from common.series   import pinned_through, saved, utc
 from common.services import erddap_readings, taped
@@ -13,7 +14,9 @@ from os              import utime
 from pathlib         import Path
 from polars          import DataFrame, lit
 from pytest          import MonkeyPatch, mark, param
+from shutil          import rmtree
 from typing          import get_args
+from unittest.mock   import Mock
 
 from tidemark.analysis.geodesy.motion  import MidasTable, Velocity
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -28,7 +31,7 @@ from tidemark.sources.storage.store    import Fingerprint, Pinned, Store
 from tidemark.sources.swot.origins     import Command, Origins
 from tidemark.sources.swot.schemas     import Subset
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
 SWOT = tuple(command for command in get_args(Command.__value__) if command != "catalog")
 """
@@ -40,6 +43,21 @@ GNSS = ("compare", "measure")
 Each command taking the land's motion from NGL's table, which records the
 GNSS station rates it read.
 """
+
+
+class Mirrored(ErddapSeries):
+    """
+    A series reading a gauge's files exactly as `ErddapSeries` reads them,
+    under a type of its own.
+    """
+
+
+def emptied(series: ErddapSeries):
+    """
+    Removes the file of every range `series` holds, leaving its directory.
+    """
+    for path in series.ranges.files:
+        path.unlink()
 
 
 def gauges() -> DataFrame:
@@ -80,28 +98,6 @@ def midas(up: float) -> MidasTable:
     )
 
     return table
-
-
-def parts(names: tuple[str, ...]) -> tuple[Subset, list[Path]]:
-    """
-    Writes the manifest of the Expert fetch and a part under each name in
-    `names` into its directory, each holding its own name as its bytes.
-
-    Returns:
-        The fetch and the path of each part.
-    """
-    subset = Subset.over()
-    subset.directory.mkdir(parents=True)
-    (
-        Store.manifest(subset.directory)
-             .write_text('{"fetch": "expert"}\n', encoding="utf-8")
-    )
-    paths = [subset.directory / name for name in names]
-
-    for path in paths:
-        path.write_bytes(path.name.encode())
-
-    return subset, paths
 
 
 @mark.usefixtures("data", "recorded")
@@ -512,6 +508,164 @@ def test_a_record_holds_a_series_whose_later_fetch_only_adds_readings_after_it(
             problem, "mise run data:fetch:gauges, then mise run data:compare"
         )
     ])
+
+
+def parts(names: tuple[str, ...]) -> tuple[Subset, list[Path]]:
+    """
+    Writes the manifest of the Expert fetch and a part under each name in
+    `names` into its directory, each holding its own name as its bytes.
+
+    Returns:
+        The fetch and the path of each part.
+    """
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+    (
+        Store.manifest(subset.directory)
+             .write_text('{"fetch": "expert"}\n', encoding="utf-8")
+    )
+    paths = [subset.directory / name for name in names]
+
+    for path in paths:
+        path.write_bytes(path.name.encode())
+
+    return subset, paths
+
+
+def revised(series: ErddapSeries):
+    """
+    Saves the second of the readings `series` recorded as another level.
+    """
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.4], [0, 6]))
+
+
+@mark.parametrize(
+    "changed, problems, reads",
+    [
+        param(lambda series: None, [], [False], id="unchanged"),
+        param(
+            revised,
+            [
+                "holds 2 readings up to 2025-06-01 00:06:00 UTC differing in "
+                "navd88_meters"
+            ],
+            [False, True, True],
+            id = "revised"
+        ),
+        param(
+            emptied,
+            [
+                "holds no readings up to 2025-06-01 00:06:00 UTC, where readings "
+                "were recorded"
+            ],
+            [False, True, True],
+            id = "emptied"
+        ),
+        param(
+            lambda series: rmtree(series.directory),
+            ["is missing"],
+            [False, True, True],
+            id = "removed"
+        )
+    ]
+)
+@mark.usefixtures("data", "recorded")
+def test_a_check_of_both_commands_pins_each_series_once(
+    changed  : Callable[[ErddapSeries], None],
+    pinnings : Mock,
+    problems : list[str],
+    reads    : list[bool]
+):
+    """
+    Asserts that the checks of the comparison and the measures pin a gauge's
+    readings once between them while its files read the same, hashing each
+    column apart only for each check whose recorded readings differ, which
+    names how they differ, a gauge holding none of them included.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
+    kept = Origins().kept("compare", {series: series.ranges.files}).kept(
+        "measure",
+        {series: series.ranges.files}
+    )
+    changed(series)
+    pinnings.reset_mock()
+
+    assert (
+        {command: list(kept.lacking(command).values()) for command in GNSS},
+        [call.kwargs.get("columns", True) for call in pinnings.call_args_list]
+    ) == ({command: problems for command in GNSS}, reads)
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_check_pins_a_series_again_once_its_files_change_after_an_earlier_check(
+    pinnings: Mock
+):
+    """
+    Asserts that a check run after the files of a gauge it already checked
+    change pins the readings again, without the digest of each column,
+    rather than reading the pin the earlier check kept.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
+    kept = Origins().kept("compare", {series: series.ranges.files})
+    kept.lacking("compare")
+    revised(series)
+    pinnings.reset_mock()
+
+    assert (
+        list(kept.lacking("compare").values()),
+        [call.kwargs.get("columns", True) for call in pinnings.call_args_list]
+    ) == (
+        [
+            "holds 2 readings up to 2025-06-01 00:06:00 UTC differing in "
+            "navd88_meters"
+        ],
+        [False, True]
+    )
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_check_of_both_commands_pins_each_instant_they_recorded_apart(pinnings: Mock):
+    """
+    Asserts that the checks of the comparison and the measures, recorded
+    up to different readings of the same files, each pin the readings up
+    to their own instant, without the digest of each column, and find them
+    as recorded.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
+    kept = Origins().kept("compare", {series: series.ranges.files}).kept(
+        "measure",
+        {series.model_copy(update={"through": utc(2025, 6, 1)}): series.ranges.files}
+    )
+    pinnings.reset_mock()
+
+    assert (
+        {command: list(kept.lacking(command).values()) for command in GNSS},
+        [call.kwargs.get("columns", True) for call in pinnings.call_args_list]
+    ) == ({command: [] for command in GNSS}, [False, False])
+
+
+@mark.usefixtures("data")
+def test_series_of_two_types_over_the_same_files_each_keep_their_own_pin(
+    pinnings: Mock
+):
+    """
+    Asserts that two series of different types naming the same gauge, which
+    read the same files, each take a pin of their own once and read it back
+    after, rather than reading the pin the other kept.
+    """
+    series = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
+    mirrored = Mirrored(station=series.station)
+    pinnings.reset_mock()
+    pins = [each.checked for each in (series, mirrored, series, mirrored)]
+
+    assert (pins, [call.kwargs for call in pinnings.call_args_list]) == (
+        [pins[0]] * 4,
+        [{"columns": False}] * 2
+    )
 
 
 @mark.parametrize(

@@ -11,6 +11,11 @@ import { renderer }                       from '../common/site/renderer.ts'
 
 const site = await renderer(markdownRules)
 
+/**
+ * A sentence holding a formula over every length and one letter naming none.
+ */
+const SUM = 'The fit reads $h + d = z + a$ at each pass.'
+
 const rendered = (page: string): markup.Held[] =>
   markup.elementsIn(site.render(markdownOf(page), { relativePath: page }))
 
@@ -61,11 +66,12 @@ describe('the formulas a page writes between dollar signs', () => {
     expect(page).toContain('$75,000 to more than $1,000,000')
   })
 
-  it('paints each length inside a formula in its letter’s color, and no other letter', () => {
-    const sum = site.render('The fit reads $h + d = z + a$ at each pass.')
-    for (const length of LENGTH_ORDER) {
-      expect(sum).toMatch(new RegExp(`mathnormal ${tinted(length)}"[^>]*>${length}<`, 'u'))
-    }
+  it.for(LENGTH_ORDER)('paints the length %s inside a formula in its letter’s color', length => {
+    expect(site.render(SUM)).toMatch(new RegExp(`mathnormal ${tinted(length)}"[^>]*>${length}<`, 'u'))
+  })
+
+  it('paints no other letter inside a formula', () => {
+    const sum = site.render(SUM)
     expect(sum).toContain('<span class="mord mathnormal">a</span>')
     expect(sum).toContain(`${tinted('z')}" style="margin-right:`)
   })

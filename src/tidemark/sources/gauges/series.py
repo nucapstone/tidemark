@@ -10,6 +10,7 @@ reads it.
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime        import date, datetime, time, timedelta
 from functools       import cached_property, partial
+from hashlib         import sha256
 from pathlib         import Path
 from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, arg_where, col, concat
 from polars          import datetime as instant_from, exclude, int_range, lit, read_csv, read_parquet, struct, when
@@ -30,7 +31,8 @@ from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, Coop
 from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.releases  import Credit, Pack
-from tidemark.sources.storage.store     import Evidence, Fingerprint, Pinned, Replacements, Request, Source, Store
+from tidemark.sources.storage.store     import Evidence, Fingerprint, Pinned, PinnedFiles, Replacements, Request, Source
+from tidemark.sources.storage.store     import Store
 
 type GaugeSeries = CoopsSeries | ErddapSeries | UsgsSeries
 
@@ -536,6 +538,21 @@ class Series(BaseModel, extra="forbid", frozen=True):
     station : Identifier
     through : AwareDatetime | None = None
 
+    @property
+    def checked(self) -> Pinned | None:
+        """
+        Pins what `pinned` pins without the digest of each column, through
+        the pin `PinnedFiles` keeps for this series up to `through`, which
+        holds for as long as `files` read as they did when it was taken.
+        """
+        return PinnedFiles.checked(
+            self.fingerprint,
+            sha256(
+                f"{type(self).__name__} {self.model_dump_json()}".encode()
+            ).hexdigest(),
+            self.pinnable
+        )
+
     @cached_property
     def directory(self) -> Path:
         """
@@ -578,19 +595,24 @@ class Series(BaseModel, extra="forbid", frozen=True):
         return Fingerprint.read(self.directory, self.files)
 
     @property
+    def pinnable(self) -> LazyFrame:
+        """
+        Reads every reading the ranges hold that `reached` keeps, through
+        the columns `pinning` selects.
+        """
+        return (
+            self.ranges.scanned(self.ranges.held)
+                .filter(self.reached)
+                .select(self.pinning)
+        )
+
+    @property
     def pinned(self) -> Pinned | None:
         """
-        Pins every reading the ranges hold that `reached` keeps, through
-        the columns `pinning` selects, as `Pinned.read` reads them, or none
-        where they hold none.
+        Pins `pinnable` as `Pinned.read` reads it, or none where it holds
+        no readings.
         """
-        return Pinned.read(
-            (
-                self.ranges.scanned(self.ranges.held)
-                    .filter(self.reached)
-                    .select(self.pinning)
-            )
-        )
+        return Pinned.read(self.pinnable)
 
     @property
     def pinning(self) -> list[Expr]:

@@ -11,6 +11,8 @@ from common.hooks import Command, MISE, ROOT
 from pathlib      import Path
 from pytest       import mark, param
 
+pytestmark = mark.reads()
+
 
 @mark.parametrize(
     "check",

@@ -10,6 +10,8 @@ from pytest        import fixture, mark, param
 
 from tidemark.sources.storage.shipped import Shipped
 
+pytestmark = mark.reads()
+
 
 @fixture
 def moved(tmp_path: Path) -> Path:

@@ -29,10 +29,8 @@ describe('a length’s letter among words', () => {
     expect(new Set(classes.map(([, named]) => named)).size).toBe(LENGTHS.length)
   })
 
-  it('names the class a letter shares with the same letter inside a formula among its classes', () => {
-    for (const length of LENGTHS) {
-      expect(letters.lettered(length).split(' ')).toContain(letters.tinted(length))
-    }
+  it.for(LENGTHS)('names the class the letter %s shares with the same letter inside a formula among its classes', length => {
+    expect(letters.lettered(length).split(' ')).toContain(letters.tinted(length))
   })
 
   it('sets a lone letter at the declared size KaTeX sets a formula at', () => {

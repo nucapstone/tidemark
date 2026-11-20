@@ -2,11 +2,13 @@
 Pins `Study`, `Dataset`, `Bibliography`, and `Resolved`, covering
 the footnote definition each form of entry takes, the entries
 `Bibliography.read` refuses, the keys `unknown` names as holding no entry,
-and the fields `drift` reads differently from the DOI resolver's.
+the fields `drift` reads differently from the DOI resolver's, and the record
+`shelved` reads again for a file a case rewrites and copies for each case.
 """
 
 from bibtexparser       import parse_file
 from bibtexparser.model import Entry
+from os                 import utime
 from pathlib            import Path
 from pydantic           import ValidationError
 from pytest             import MonkeyPatch, mark, param, raises
@@ -651,3 +653,34 @@ def test_a_dash_or_a_quotation_mark_reads_as_its_plain_form(reduced: str, value:
     typographic dash or quotation mark reads alike the entry's.
     """
     assert Cited.plain(value) == reduced
+
+
+@mark.usefixtures("shelved")
+def test_a_file_rewritten_to_its_old_size_and_time_reads_afresh_through_shelved(
+    tmp_path: Path
+):
+    """
+    Asserts that `shelved` reads a file again once its bytes change, even
+    where the rewrite keeps the size and the modification time the first
+    read saw, as a copy keeping metadata or a coarse clock leaves them.
+    """
+    bibliography(dataset(), tmp_path)
+    path = tmp_path / "references.bib"
+    held = path.stat()
+    path.write_text(dataset(year="2025"), encoding="utf-8")
+    utime(path, ns=(held.st_atime_ns, held.st_mtime_ns))
+
+    assert Bibliography.read(path).datasets["noaa2024"].year == "2025"
+
+
+@mark.usefixtures("shelved")
+def test_each_read_through_shelved_returns_a_record_of_its_own(tmp_path: Path):
+    """
+    Asserts that `shelved` returns an equal but distinct record on each read
+    of an unchanged file, so no case changes the record another reads.
+    """
+    first, second = bibliography(dataset(), tmp_path), bibliography(dataset(), tmp_path)
+
+    assert first == second
+    assert first is not second
+    assert first.datasets["noaa2024"].names is not second.datasets["noaa2024"].names

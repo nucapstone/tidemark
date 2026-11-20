@@ -77,9 +77,8 @@ describe('painting the strip', () => {
   it('stands the track where the pass has reached and shows the beam with it', () => {
     const face = painted()
     expect(written(face, 'track', 'd')[0]).toBe(FRAME.track)
-    for (const mark of ['beam', 'lit'] as const) {
-      expect(written(face, mark, 'opacity')[0]).toBe(svg.fixed(FRAME.shown, 2))
-    }
+    expect((['beam', 'lit'] as const).map(mark => written(face, mark, 'opacity')[0]))
+      .toStrictEqual([svg.fixed(FRAME.shown, 2), svg.fixed(FRAME.shown, 2)])
   })
 
   // The cone stands as long as the distance the gauge last read, so its wash ends where it does.
@@ -200,8 +199,8 @@ describe('lighting an entry of the strip’s key', () => {
     await nextTick()
     const marks = drawn.findAll('figure > div [data-entry]')
     expect(marks.filter(mark => mark.attributes('data-dim') === undefined)
-      .every(mark => mark.attributes('data-entry')!.split(' ').includes(entry))).toBe(true)
-    expect(marks.some(mark => mark.attributes('data-dim') !== undefined)).toBe(true)
+      .filter(mark => !mark.attributes('data-entry')!.split(' ').includes(entry))).toStrictEqual([])
+    expect(marks.filter(mark => mark.attributes('data-dim') !== undefined)).not.toStrictEqual([])
     drawn.unmount()
   })
 })
