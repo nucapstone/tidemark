@@ -11,7 +11,7 @@ reading every gauge's samples one gauge at a time holds.
 
 from collections.abc import Iterator
 from common.matchup  import BATH, Measuring, TERMS, UNSCREENED, sampled
-from common.peaks    import crowded, growth, read
+from common.peaks    import crowded, growth, held, read
 from common.series   import utc
 from contextlib      import AbstractContextManager
 from datetime        import timedelta
@@ -32,14 +32,17 @@ from tidemark.sources.storage.store     import Snapshot
 
 pytestmark = mark.reads("src/tidemark")
 
-BOUND = 3_500_000_000
-STORE = 2_534_262_512
+BOUND = 0.7
 WELLS = "Hohonu_tide_Wells_ME"
 """
-`BOUND` is the most memory in bytes `tidemark measure` may hold on the full
-store, `STORE` the bytes Polars estimates the samples near every gauge the
-lab keeps there to take, and `WELLS` a second gauge a pass crosses beside
-Bath.
+`BOUND` is the largest share of what a read holding the samples near 160
+gauges at once grows by that `Measure.over` may grow by reading them one
+gauge at a time on the same Polars pool. It sits near the midpoint between
+0.45, the most that read reached, and 0.98, the least a read holding every
+column of every gauge's samples at once reached, over five runs at each of
+1, 4, 10, and 16 threads on a 10-core Mac on Polars 2.1.0, while a read
+holding only the columns `Measure.over` reads reached 0.906 to 0.927.
+`WELLS` is a second gauge a pass crosses beside Bath.
 """
 
 
@@ -473,18 +476,22 @@ def test_the_block_writes_aside_only_the_terms_a_gauge_reads(
 
 
 @mark.slow
-def test_reading_the_samples_holds_within_the_bound_scaled_to_the_store(tmp_path: Path):
+def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path):
     """
-    Asserts that `Measure.over` reads the samples near 40 gauges holding
-    no more memory than the bound `tidemark measure` holds to on the full
-    store, scaled by the samples here against the samples near every gauge
-    there. It reads the gauges one after another as `read` does, so it does
-    not cover the measurements step itself reading them in that order rather
-    than on a thread pool.
+    Asserts that `Measure.over` reads the samples near 160 gauges holding
+    less than `BOUND` of the memory reading them all at once holds, each
+    read in a fresh interpreter on the same Polars pool, after reading them
+    all at once grows by at least the bytes Polars estimates them to take,
+    so the memory follows the largest gauge rather than the whole store at
+    any pool. It reads the gauges one after another as `read` does, so it
+    does not cover the measurements step itself reading them in that order
+    rather than on a thread pool.
     """
-    samples, size = crowded(tmp_path, 40)
+    samples, size = crowded(tmp_path, 160)
+    whole         = growth(held, str(samples))
 
-    assert growth(read, str(samples)) <= BOUND * size / STORE
+    assert whole > size
+    assert growth(read, str(samples)) < BOUND * whole
 
 
 @mark.slow
