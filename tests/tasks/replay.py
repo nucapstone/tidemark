@@ -15,6 +15,7 @@ from pytest            import (
 )
 from pytest_subprocess import FakeProcess
 from subprocess        import run
+from threading         import Event
 from tomllib           import loads
 from types             import ModuleType, SimpleNamespace
 
@@ -150,6 +151,29 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     )
     assert asked == ["prepare", "install", *(["serve"] if failing is None else [])]
     assert set(named) == {(str(Replay(tag=tag).directory), tag or "")}
+
+
+@mark.usefixtures("asked")
+def test_the_replay_installs_while_the_seed_runs(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    replay      : ModuleType
+):
+    """
+    Asserts that the task installs the clone's toolchain and packages while
+    the seed still runs, rather than once it ends.
+    """
+    installed = Event()
+    seeded    = []
+    fp.register(
+        ["mise", "run", "site:replay:seed"],
+        callback = lambda process: seeded.append(installed.wait(timeout=10))
+    )
+    stepping(fp)
+    monkeypatch.setattr(Replay, "install", lambda replayed: installed.set())
+
+    assert replay.replay("1.1.0") == 0
+    assert seeded == [True]
 
 
 @mark.parametrize(

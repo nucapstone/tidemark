@@ -979,8 +979,8 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         record of a tag a replay seeded pins, as `replayed` reads them, such
         as a tar an earlier `packs.json` pinned, once a download or a roll
         finishes, leaving a cache that a clone links to another checkout's
-        as it stands, since that checkout's own `packs.json` decides what
-        it keeps.
+        as it stands, since that checkout's own `packs.json` decides what it
+        keeps. A file another prune removed first is passed over.
         """
         cache = Release.cache()
 
@@ -995,7 +995,7 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         for path in cache.iterdir():
             if path.is_file() and path not in pinned:
-                path.unlink()
+                path.unlink(missing_ok=True)
 
     @classmethod
     def replayed(cls) -> list[Self]:
@@ -1636,12 +1636,14 @@ class TarPiece(RawIOBase):
 
         Raises:
             Unseeded: When `gh` exits with an error, as `Release.refusal`
-                      names it, or the piece differs from its listed digest
-                      or GitHub lists none for it, a kept piece then removed
-                      from the cache so the next seed downloads it.
+                      names it beside the piece, or the piece differs from
+                      its listed digest or GitHub lists none for it, a kept
+                      piece then removed from the cache so the next seed
+                      downloads it.
         """
         if self.process is not None and (status := self.process.wait()):
-            raise Release.refusal(self.process.stderr.read().decode(), status)
+            refused = Release.refusal(self.process.stderr.read().decode(), status)
+            raise Unseeded(f"{refused} downloading {self.asset.name}")
 
         try:
             self.asset.check(self.hashed.hexdigest())
