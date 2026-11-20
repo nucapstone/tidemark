@@ -49,6 +49,8 @@ from tidemark.sources.swot.samples       import Samples
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Subset, Tally
 
+pytestmark = mark.reads("src/tidemark")
+
 
 @fixture(scope="module")
 def palette(styled: Terminal) -> Palette:

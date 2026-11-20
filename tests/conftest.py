@@ -27,6 +27,7 @@ from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
 from hashlib            import sha256
+from inspect            import getattr_static
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -41,6 +42,7 @@ from requests.adapters import HTTPAdapter
 from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
+from threading     import Barrier, BrokenBarrierError
 from time          import monotonic
 from time_machine  import TimeMachineFixture
 from types         import SimpleNamespace
@@ -269,6 +271,45 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
         staticmethod(lambda name: pins / f"{name}.json")
     )
     monkeypatch.setattr("logging.lastResort", lastResort)
+
+
+@fixture
+def gathered(monkeypatch: MonkeyPatch) -> Callable[[int, str, type], None]:
+    """
+    Wraps the method `name` of `owner` so each call waits until `calls`
+    calls of it have started before it runs, failing the test with a line
+    naming the method where they run one after another.
+    """
+
+    def gather(calls: int, name: str, owner: type):
+        """
+        Holds each call of `owner.name` at a barrier sized to `calls`.
+        """
+        # `timeout=10` is 100 times the 0.10 s the slower seed test takes whole.
+        together = Barrier(calls, timeout=10)
+        declared = getattr_static(owner, name)
+        method   = getattr(owner, name)
+
+        def waiting(*arguments: object) -> object:
+            """
+            Runs `method` once every call has reached the barrier.
+            """
+            try:
+                together.wait()
+            except BrokenBarrierError:
+                raise AssertionError(
+                    f"{owner.__name__}.{name} ran fewer than {calls} calls at once"
+                ) from None
+
+            return method(*arguments)
+
+        monkeypatch.setattr(
+            owner,
+            name,
+            staticmethod(waiting) if isinstance(declared, staticmethod) else waiting
+        )
+
+    return gather
 
 
 @fixture(autouse=True, scope="session")

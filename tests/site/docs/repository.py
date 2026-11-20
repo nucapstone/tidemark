@@ -19,6 +19,8 @@ from tidemark.tooling.cli          import app
 from tidemark.tooling.repo.schemas import Task
 from tidemark.tooling.repo.tree    import Tree
 
+pytestmark = mark.reads(".mise")
+
 # `PAGE` is the tasks page at the repository root.
 PAGE          = ROOT / Tasks().page
 type Declarer = Callable[[dict[str, dict]], Tree]

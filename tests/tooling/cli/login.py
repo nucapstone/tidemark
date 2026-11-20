@@ -26,6 +26,8 @@ from tidemark.sources.credentials         import logins
 from tidemark.sources.credentials.logins  import AvisoLogin, EarthdataLogin, Login, UsgsLogin
 from tidemark.sources.credentials.schemas import EarthdataAuth
 
+pytestmark = mark.reads("src/tidemark")
+
 
 def issued(days: int) -> str:
     """

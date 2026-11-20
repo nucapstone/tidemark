@@ -26,6 +26,8 @@ from types            import ModuleType
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.sources.storage.releases import Pack, Release, Tar
 
+pytestmark = mark.reads(".mise")
+
 type Answerer = Callable[..., None]
 PINNED        = (*(pack.asset for pack in Pack), Release.notice)
 SPANNING      = tuple(

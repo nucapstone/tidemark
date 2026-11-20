@@ -12,6 +12,8 @@ from tidemark.sources.storage.store  import Fingerprint
 from tidemark.sources.swot.origins   import Origins
 from tidemark.sources.swot.schedule  import Schedule
 
+pytestmark = mark.reads("pyproject.toml")
+
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
 @mark.usefixtures("scheduled")

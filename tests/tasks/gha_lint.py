@@ -20,6 +20,8 @@ from subprocess      import CompletedProcess, run
 
 from tidemark.tooling.repo.tree import Tree
 
+pytestmark = mark.reads(".mise/tasks/gha/lint")
+
 type Linter = Callable[..., CompletedProcess]
 
 

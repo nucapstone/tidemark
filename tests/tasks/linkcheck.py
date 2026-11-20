@@ -16,6 +16,8 @@ from common.tasks import Placer
 from pytest       import mark, param
 from subprocess   import run
 
+pytestmark = mark.reads(".mise")
+
 
 @mark.parametrize(
     ("words", "offline", "forwarded"),

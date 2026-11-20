@@ -5,10 +5,11 @@
 # MISE raw         = true
 """
 Replays the release a tag names, as the `site:replay` task, through
-`Replay` in `tidemark.tooling.repo.replays`, in a clone of the tag kept
-under `.cache/replay/`, or the working tree's changes in a clone over
-the local store where no tag is given. It prepares the clone, runs the
-steps `site:replay:seed`, `site:replay:check`, `site:replay:build`, and
+`Replay` in `tidemark.tooling.repo.replays`, in a clone of the tag
+kept under `.cache/replay/`, or the working tree's changes in a clone
+over the local store where no tag is given. It prepares the clone, runs
+the step `site:replay:seed` while the clone installs its toolchain and
+packages, then the steps `site:replay:check`, `site:replay:build`, and
 `site:replay:compare`, each skipped where its outputs are current, prints
 whether every check passed beside how many differing files feed no visual,
 then serves the rebuild beside the release's site, where a release carries
@@ -17,7 +18,7 @@ one, unless `--no-serve` is given.
 
 from cyclopts   import App, Parameter
 from os         import EX_TEMPFAIL, environ
-from subprocess import run
+from subprocess import Popen, run
 from sys        import exit
 from typing     import Annotated
 
@@ -62,7 +63,13 @@ def replay(
         "REPLAYED_TAG" : tag or ""
     }
 
-    for step in ("seed", "check", "build", "compare"):
+    with Popen(["mise", "run", "site:replay:seed"], env=stepping) as seeding:
+        replayed.install()
+
+    if seeding.returncode:
+        return 1
+
+    for step in ("check", "build", "compare"):
         if run(["mise", "run", f"site:replay:{step}"], env=stepping).returncode:
             return 1
 

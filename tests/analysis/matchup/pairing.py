@@ -20,6 +20,8 @@ from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot, Store
 
+pytestmark = mark.reads("src/tidemark")
+
 
 def test_a_dropped_gauge_levels_no_pass(paired: Paired):
     """

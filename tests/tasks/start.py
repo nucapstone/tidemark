@@ -25,6 +25,8 @@ from typing       import Protocol
 
 from tidemark.sources.services.schemas import Fetched
 
+pytestmark = mark.reads(".mise", "docs/public/bootstrap.toml", "docs/public/start")
+
 PUBLIC = ROOT / "docs/public"
 """
 The folder the site serves at its root, holding the script and its downloads.

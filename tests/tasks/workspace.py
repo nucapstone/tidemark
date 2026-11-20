@@ -15,6 +15,8 @@ from pathlib      import Path
 from pytest       import fixture, mark, param
 from shutil       import rmtree
 
+pytestmark = mark.reads()
+
 FOLDERS = ["agents", "hooks", "skills"]
 PIECES  = sorted([*FOLDERS, "settings.json"])
 

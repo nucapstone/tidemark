@@ -94,7 +94,7 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise affected` | `py:affected` | *Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, or every test where any file but the Python under `src/`, `tests/`, and `.claude/` changed, passing any further arguments to `pytest`* |
+| `mise affected` | `py:affected` | *Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`* |
 | `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
 | `mise cover` | `py:cover` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports beside the JUnit XML results, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
@@ -105,7 +105,7 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions, and `repo:stamp` runs `repo:verify` unless a passing run already holds the same tree, tool versions, platform, and day. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps of the Python each test runs and a record of the files each test module reads from disk, and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions, and `repo:stamp` runs `repo:verify` unless a passing run already holds the same tree, tool versions, platform, and day. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
 
 <!-- tidemark-tasks-repo -->
 

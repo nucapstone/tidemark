@@ -16,6 +16,8 @@ from pathlib         import Path
 from pytest          import MonkeyPatch, TempPathFactory, fixture, mark, param
 from subprocess      import CompletedProcess, run
 
+pytestmark = mark.reads(".mise/lib/git.sh", ".mise/tasks/repo/stamp")
+
 MISE = """case "$1" in
   --version) echo "2026.11.4 macos-arm64" ;;
   ls) echo "python 3.15.2 ~/config.toml 3.15.2" ;;

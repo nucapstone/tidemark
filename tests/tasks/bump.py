@@ -13,6 +13,8 @@ from pytest           import mark, param
 from subprocess       import run
 from syrupy.assertion import SnapshotAssertion
 
+pytestmark = mark.reads(".mise")
+
 
 @mark.parametrize(
     "words, status",

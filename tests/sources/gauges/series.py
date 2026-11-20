@@ -51,6 +51,8 @@ from tidemark.sources.gauges.series     import Series, UsgsSeries
 from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.store     import Evidence, Pinned, Replacements, Store
 
+pytestmark = mark.reads()
+
 # `VERIFIED_EDGES` and `PRELIMINARY_EDGES` hold the first and the last reading
 # of March 2025 and of April 2025, one verified and one preliminary.
 PRELIMINARY_EDGES: list[CoopsReading] = [

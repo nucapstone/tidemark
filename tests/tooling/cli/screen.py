@@ -13,6 +13,8 @@ from tidemark.site.identity.terminal import Unit
 from tidemark.tooling.cli            import app, terminal
 from tidemark.tooling.cli.screen     import screen
 
+pytestmark = mark.reads()
+
 
 def test_a_screen_prints_through_the_consoles_and_the_styles_the_app_carries():
     """

@@ -43,6 +43,8 @@ from tidemark.sources.swot.frames      import Held, Orbit, SampleSchema, TrackSc
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Granule, Listing, OpendapPass, Parts, Reach, Subset, Tally, Window
 
+pytestmark = mark.reads("src/tidemark")
+
 
 class Stalled(Executor):
     """

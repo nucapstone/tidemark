@@ -15,6 +15,8 @@ from tidemark.sources.services.tapes  import Tape
 from tidemark.sources.storage.store   import Fingerprint, Store
 from tidemark.sources.swot.origins    import Origins
 
+pytestmark = mark.reads("pyproject.toml")
+
 
 @mark.usefixtures("recorded")
 def test_the_lineage_names_what_each_file_written_from_a_shipped_table_reads():
