@@ -12,7 +12,7 @@ setting aside no pass, and `sampled`, which stands in for the samples table
 
 from collections.abc import Callable, Sequence
 from common.series   import saved, utc
-from common.services import erddap_readings
+from common.services import FLAGGED, erddap_readings
 from functools       import partial
 from polars          import DataFrame, LazyFrame, col
 from types           import SimpleNamespace
@@ -81,7 +81,7 @@ def flagged(
     saved(
         series,
         readings  = erddap_readings(levels, minutes, qartod_qc_rollup=list(flags)),
-        variables = ("navd88_meters", "qartod_qc_rollup", "time")
+        variables = FLAGGED
     )
 
     return series

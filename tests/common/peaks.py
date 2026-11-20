@@ -10,8 +10,9 @@ growth of that interpreter alone.
 
 from collections.abc     import Callable
 from common.interpreters import started
-from common.matchup      import GOOD, TERMS, UNSCREENED, flagged, sampled
-from common.series       import utc
+from common.matchup      import GOOD, TERMS, UNSCREENED, sampled
+from common.series       import saved, utc
+from common.services     import FLAGGED, erddap_readings
 from datetime            import date, timedelta
 from numpy.random        import default_rng
 from os       import environ
@@ -61,16 +62,24 @@ def crowded(folder: Path, gauges: int) -> tuple[Path, int]:
 def gauged(gauges: int) -> int:
     """
     Saves the series of `gauges` gauges under the store's root, each gauge
-    holding one good reading a minute over `DAYS` days.
+    holding the same readings, one good reading a minute over `DAYS` days.
 
     Returns:
         The bytes Polars estimates one gauge's series to take once read.
     """
-    minutes = range(DAYS * 24 * 60)
-    levels  = default_rng(0).normal(size=len(minutes)).tolist()
+    minutes  = range(DAYS * 24 * 60)
+    readings = erddap_readings(
+        default_rng(0).normal(size=len(minutes)).tolist(),
+        minutes,
+        qartod_qc_rollup = [GOOD] * len(minutes)
+    )
 
     for each in range(gauges):
-        flagged([GOOD] * len(minutes), levels, minutes, f"Gauge_{each}")
+        saved(
+            ErddapSeries(station=f"Gauge_{each}"),
+            readings  = readings,
+            variables = FLAGGED
+        )
 
     return ErddapSeries(station="Gauge_0").frame(
         Span(date(2025, 6, 1), date(2025, 6, DAYS))

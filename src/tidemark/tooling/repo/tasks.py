@@ -68,8 +68,7 @@ class SyncCheck(Check):
         Names each command `unsynced` reports at its line in a script under
         `.mise/bin/` or in a task file, reading each line `scripted` yields.
         """
-        files = [task.declared for task in self.tree.tasks.values() if task.file]
-        for path in [*self.tree.scripts, *files]:
+        for path in [*self.tree.scripts, *self.tree.task_files]:
             for number, line in self.scripted(path):
                 if message := self.unsynced(line):
                     yield Finding(file=path, line=number, message=message)
