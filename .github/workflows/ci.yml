@@ -24,7 +24,7 @@ jobs:
   check:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
-    if              : ${{ !github.event.pull_request.draft }}
+    if              : &draft ${{ !github.event.pull_request.draft }}
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
     runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
@@ -80,7 +80,7 @@ jobs:
 
   clone:
     name            : 🪼 Clone
-    if              : ${{ !github.event.pull_request.draft }}
+    if              : *draft
     runs-on         : *runner
     timeout-minutes : *timeout
 
