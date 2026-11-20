@@ -303,6 +303,98 @@ def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     assert Replay.from_environment().tag == (tag or None)
 
 
+def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
+    tmp_path: Path
+):
+    """
+    Asserts that a check runs under `MISE_QUIET`, which keeps the line mise
+    prints naming each task it starts out of the lines the check records.
+    """
+    checked = replays.Check.ran(
+        Clone(path=tmp_path),
+        [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
+    )
+
+    assert checked.lines == ["1"]
+
+
+@mark.usefixtures("data")
+def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
+    """
+    Asserts that a replay runs every check inside the clone, one after
+    another whatever each finds, and writes beside the clone whether each
+    passed and every line it printed, to stdout and to stderr alike, as
+    `data:compare --check` prints each gauge whose readings differ to
+    stderr.
+    """
+    replay = Replay(tag="1.1.0")
+    replay.directory.mkdir(parents=True)
+
+    for name, command in Replay.checks.items():
+        fp.register(
+            list(command),
+            returncode = int(name in {"compare", "schedule"}),
+            stderr     = "Hohonu_tide_Bath_ME holds other readings\n"
+            if name == "compare"
+            else "",
+            stdout = "looks holds 3309 rows\n\n" if name == "schedule" else ""
+        )
+
+    assert {name: each.passed for name, each in replay.check().items()} == {
+        "compare"   : False,
+        "measure"   : True,
+        "render"    : True,
+        "schedule"  : False,
+        "snapshots" : True
+    }
+
+    written = loads((replay.directory / "checks.json").read_text(encoding="utf-8"))
+
+    assert "--update=none" in written["snapshots"]["command"]
+    assert {name: written[name] for name in ("compare", "schedule")} == {
+        "compare"  : {
+            "command" : join(Replay.checks["compare"]),
+            "passed"  : False,
+            "lines"   : ["Hohonu_tide_Bath_ME holds other readings"]
+        },
+        "schedule" : {
+            "command" : join(Replay.checks["schedule"]),
+            "passed"  : False,
+            "lines"   : ["looks holds 3309 rows"]
+        }
+    }
+
+
+@mark.parametrize(
+    "failing",
+    [
+        param((), id="every check passing"),
+        param(("render", "schedule"), id="two failing")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
+    failing: tuple[str, ...]
+):
+    """
+    Asserts that a replay reads each check `checks.json` records as failing,
+    in the order the checks run, and none where every check passed.
+    """
+    replay = Replay(tag="1.1.0")
+    replay.directory.mkdir(parents=True)
+    replay.results.write_text(
+        dumps(
+            {
+                name: {"command": "", "passed": name not in failing, "lines": []}
+                for name in reversed(Replay.checks)
+            }
+        ),
+        encoding = "utf-8"
+    )
+
+    assert replay.failed == list(failing)
+
+
 def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
     tmp_path: Path
 ):
@@ -347,71 +439,6 @@ def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visua
             {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
         ]
     }
-
-
-@mark.usefixtures("data")
-def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
-    """
-    Asserts that a replay runs every check inside the clone, one after
-    another whatever each finds, and writes beside the clone whether each
-    passed and every line it printed.
-    """
-    replay = Replay(tag="1.1.0")
-    replay.directory.mkdir(parents=True)
-
-    for name, command in Replay.checks.items():
-        fp.register(
-            list(command),
-            returncode = int(name == "schedule"),
-            stdout     = "looks holds 3309 rows\n\n" if name == "schedule" else ""
-        )
-
-    assert {name: each.passed for name, each in replay.check().items()} == {
-        "compare"   : True,
-        "measure"   : True,
-        "render"    : True,
-        "schedule"  : False,
-        "snapshots" : True
-    }
-
-    written = loads((replay.directory / "checks.json").read_text(encoding="utf-8"))
-
-    assert "--update=none" in written["snapshots"]["command"]
-    assert written["schedule"] == {
-        "command" : join(Replay.checks["schedule"]),
-        "passed"  : False,
-        "lines"   : ["looks holds 3309 rows"]
-    }
-
-
-@mark.parametrize(
-    "failing",
-    [
-        param((), id="every check passing"),
-        param(("render", "schedule"), id="two failing")
-    ]
-)
-@mark.usefixtures("data")
-def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
-    failing: tuple[str, ...]
-):
-    """
-    Asserts that a replay reads each check `checks.json` records as failing,
-    in the order the checks run, and none where every check passed.
-    """
-    replay = Replay(tag="1.1.0")
-    replay.directory.mkdir(parents=True)
-    replay.results.write_text(
-        dumps(
-            {
-                name: {"command": "", "passed": name not in failing, "lines": []}
-                for name in reversed(Replay.checks)
-            }
-        ),
-        encoding = "utf-8"
-    )
-
-    assert replay.failed == list(failing)
 
 
 @mark.usefixtures("data")
