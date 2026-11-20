@@ -1,12 +1,13 @@
 """
 Holds `Licensing`, every license and every data source `docs/licenses.toml`
 declares, beside `License`, one license's terms and what they cover,
-`Family`, one font family under a license, `Holder`, the packages under a
-license that share copyright lines, and `DataSource`, one source's terms
-and where its data ship. `tidemark pack` writes the release's `NOTICE.md`
-through them, `docs:render` writes the data page's credits, each source's
-entry in the Credits widget, the README's list of licenses, and the site's
-`CREDITS.md`, and `repo:audit` compares the checkout with them.
+`Family`, one font family under a license, `Holder`, the packages or the
+copied files under a license that share copyright lines, and `DataSource`,
+one source's terms and where its data ship. `tidemark pack` writes the
+release's `NOTICE.md` through them, `docs:render` writes the data page's
+credits, each source's entry in the Credits widget, the README's list
+of licenses, and the site's `CREDITS.md`, and `repo:audit` compares the
+checkout with them.
 """
 
 from collections.abc import Collection, Iterable, Mapping
@@ -82,18 +83,14 @@ class Family(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
 class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The packages under a license that share one set of copyright lines,
-    whose code or data the site's bundle carries.
-    """
-
-    packages: tuple[str, ...]
-    """
-    Each package's name, as `docs/bundled.json` records it.
+    The packages whose code or data the site's bundle carries, or the files
+    the repository copies from another project, under a license that share
+    one set of copyright lines.
     """
 
     copyrights: tuple[str, ...] = ()
     """
-    The lines each copy keeps, as the package states them.
+    The lines each copy keeps, as the package or the project states them.
     """
 
     embedded: bool = False
@@ -102,14 +99,38 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     name table, rather than in the license text `docs/bundled.json` reads.
     """
 
+    files: tuple[str, ...] = ()
+    """
+    Each file the repository copies from the project, by its path below the
+    repository's root.
+    """
+
+    packages: tuple[str, ...] = ()
+    """
+    Each package's name, as `docs/bundled.json` records it.
+    """
+
     @property
     def line(self) -> str:
         """
-        Writes the holder's item in a notice, naming each package ahead of
-        its copyright lines.
+        Writes the holder's item in a notice, naming each package and then
+        each file ahead of its copyright lines.
         """
-        names = ", ".join(f"`{package}`" for package in self.packages)
+        names = ", ".join(f"`{name}`" for name in (*self.packages, *self.files))
         return f"- {names}: {' '.join(self.copyrights)}".removesuffix(": ")
+
+    @model_validator(mode="after")
+    def named(self) -> Self:
+        """
+        Holds the holder to a package or a file.
+
+        Raises:
+            ValueError: Where it names neither.
+        """
+        if not (self.packages or self.files):
+            raise ValueError("a holder names neither a package nor a file")
+
+        return self
 
 
 class Seal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -408,7 +429,8 @@ class License(Covering):
 
     holders: tuple[Holder, ...] = ()
     """
-    Each set of packages the site's bundle carries under the license.
+    Each set of packages the site's bundle carries, or of files the
+    repository copies, under the license.
     """
 
     offer: str | None = None

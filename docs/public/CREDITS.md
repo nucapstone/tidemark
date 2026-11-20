@@ -4,7 +4,7 @@ Each data source's notice stands on **[Credits](https://tidemark.fyi/data/#credi
 
 ## MIT License
 
-The MIT License covers the code, the site, the tables the package computes, and the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it, each under its own copyright line. Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`.
+The MIT License covers the code, the site, the tables the package computes, the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it, and the `mise` installer the site serves, each under its own copyright line. Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`.
 
 MIT License
 
@@ -32,6 +32,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `tailwindcss`: Copyright (c) Tailwind Labs, Inc.
 - `vitepress`: Copyright (c) 2019-present, Yuxi (Evan) You
 - `vitepress`: Copyright (c) 2013-present Cole Bemis
+- `docs/public/mise`: Copyright (c) 2025 Jeff Dickey
 
 ## SIL Open Font License 1.1
 

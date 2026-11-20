@@ -29,11 +29,13 @@ from loguru             import logger
 from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
-from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from pytest_subprocess  import FakeProcess
-from requests           import PreparedRequest, Response
-from requests.adapters  import HTTPAdapter
-from syrupy.assertion   import SnapshotAssertion
+from pytest             import (
+    Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, TerminalReporter, fixture, mark
+)
+from pytest_subprocess import FakeProcess
+from requests          import PreparedRequest, Response
+from requests.adapters import HTTPAdapter
+from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from time          import monotonic
@@ -123,6 +125,12 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
     The variables holding a NASA Earthdata login or a USGS key, and `NETRC`,
     which names the file every login reads a saved login from.
+    """
+
+    offline: tuple[str, ...] = ("MISE_OFFLINE", "UV_OFFLINE")
+    """
+    The variables that keep mise and uv from reaching the network, which a
+    command a test starts inherits.
     """
 
     prompts: tuple[str, ...] = ("CI", "MISE_YES")
@@ -484,6 +492,16 @@ def pytest_collection_modifyitems(items: list[Item]):
     for item in items:
         if item.get_closest_marker("network"):
             item.add_marker(mark.enable_socket)
+
+
+def pytest_terminal_summary(config: Config, terminalreporter: TerminalReporter):
+    """
+    Writes the seed pytest-randomly shuffled the run with beneath the
+    summary, since `--no-header` drops the header line pytest-randomly
+    writes it on, and writes nothing where a run turns the plugin off.
+    """
+    if (seed := config.getoption("randomly_seed", None)) is not None:
+        terminalreporter.write_line(f"Using --randomly-seed={seed}")
 
 
 def pytest_xdist_auto_num_workers(config: Config) -> int | None:
