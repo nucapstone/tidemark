@@ -31,7 +31,7 @@
             "offset"    : null,
             "passes"    : 81,
             "station"   : "Hohonu_tide_Bath_ME",
-            "tier"      : "lower",
+            "tier"      : "high",
             "uncertain" : false
         },
         {
