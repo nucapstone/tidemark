@@ -2,6 +2,7 @@
 # MISE description = "Seed a replay's clone from its release's tars alone"
 # MISE dir         = "{{ get_env(name='REPLAYED', default='.cache/replay') }}"
 # MISE outputs     = ["seeded"]
+# MISE quiet       = true
 # MISE sources     = ["repo/pyproject.toml"]
 """
 Seeds the clone a replay runs in from its release, as the `site:replay:seed`

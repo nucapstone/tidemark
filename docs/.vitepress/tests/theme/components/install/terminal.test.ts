@@ -3,28 +3,19 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-const isDark = vi.hoisted(() => ({ value: false }))
+import { CLOSING }                      from '../../../../lib/shared/reproduce/script.ts'
+import { COMMAND, PROMPT }              from '../../../../lib/shared/reproduce/session.ts'
+import { InstallTerminal }              from '../../../../theme/components/install/terminal.tsx'
+import { after, holding, seeing, test } from '../../../common/harness/mounting.ts'
 
 /**
- * VitePress hands a component the reader's scheme and the releases a replay
- * rebuilds only inside a running site.
- */
-vi.mock('vitepress', async original => ({
-  ...await original<object>(),
-  useData: () => ({ isDark, theme: { value: { replayable: [{ tag: '1.3.0' }, { tag: '1.2.0' }] } } })
-}))
-
-import { InstallTerminal }                       from '../../../../theme/components/install/terminal.tsx'
-import { after, holding, seeing, test }          from '../../../common/harness/mounting.ts'
-
-/**
- * The command the session types, replaying the newest release.
- */
-const TYPED = 'you@Mac ~ % curl -fsSL https://tidemark.fyi/start | sh -s -- --replay 1.3.0'
-/**
- * Longer than the session takes from the command to its verdict.
+ * Longer than the session takes from the command to its closing line.
  */
 const PLAYED = 60_000
+/**
+ * The command the session types.
+ */
+const TYPED = `${PROMPT}${COMMAND}`
 /**
  * The columns the terminal shows on a page and in First Soundings' window.
  */
@@ -55,27 +46,18 @@ describe('the install’s terminal', () => {
     expect([login, typed]).toStrictEqual([expect.stringMatching(/^Last login: \w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d on ttys000$/u), TYPED])
   })
 
-  test('plays once to the verdict and the prompt it leaves', async () => {
+  test('plays once to the closing line and the prompt it leaves', async () => {
     const { terminal } = await mounted()
     await after(PLAYED)
-    expect(rows(terminal).slice(-2)).toStrictEqual(['Replay of 1.3.0 passed', 'you@Mac ~ %'])
+    expect(rows(terminal).slice(-2)).toStrictEqual([CLOSING, PROMPT.trimEnd()])
   })
 
-  test('draws the cursor on the row it stands on, and only while the script shows it', async () => {
+  test('draws the cursor on the one row it stands on', async () => {
     const { terminal } = await mounted()
     await after(100)
     const typed = terminal.findAll('.bg-ink').length
-    await after(1500)
-    expect([typed, terminal.findAll('.bg-ink').length]).toStrictEqual([1, 0])
-  })
-
-  test('prints in the dark scheme’s ink on a dark page', async () => {
-    const light  = (await mounted()).terminal
-    isDark.value = true
-    const dark   = (await mounted()).terminal
-    isDark.value = false
-    await after(2000)
-    expect(dark.get('[aria-label^="Terminal"]').html()).not.toBe(light.get('[aria-label^="Terminal"]').html())
+    await after(PLAYED)
+    expect([typed, terminal.findAll('.bg-ink').length]).toStrictEqual([1, 1])
   })
 })
 
@@ -89,14 +71,16 @@ describe('the install terminal’s columns', () => {
       .toStrictEqual([`you — sh — ${cols}×24`, `you — -zsh — ${cols}×24`])
   })
 
-  test.for(WINDOWS)('sets its strip once, to its $cols columns', async ({ cols, windowed }) => {
+  test.for(WINDOWS)('draws curl’s finished bar once, to its $cols columns', async ({ cols, windowed }) => {
     const { terminal } = await mounted({ windowed })
     await after(PLAYED)
-    expect(rows(terminal).filter(row => row.includes('▄')).map(row => row.trimEnd().length))
-      .toStrictEqual([(Math.floor((cols - 7) / 7) + 1) * 7])
+    const bars = rows(terminal)
+      .filter(row => row.endsWith('100.0%'))
+      .map(row => row.length)
+    expect(bars).toStrictEqual([cols - 1])
   })
 
-  test('stands each row whole, so the strip keeps its shape and the screen scrolls sideways', async () => {
+  test('stands each row whole, so curl’s bar keeps its shape and the screen scrolls sideways', async () => {
     const { terminal } = await mounted()
     await after(PLAYED)
     const screen = terminal.get('[aria-label^="Terminal"]')
@@ -123,7 +107,7 @@ describe('the session as a reader meets it', () => {
     const held = rows(terminal).slice(1)
     await terminal.setProps({ shown: true })
     await after(PLAYED)
-    expect([held, rows(terminal).at(-2)]).toStrictEqual([[''], 'Replay of 1.3.0 passed'])
+    expect([held, rows(terminal).at(-2)]).toStrictEqual([[''], CLOSING])
   })
 
   test('holds where it stands while it is off the screen, and plays on from there once it is back', async () => {
@@ -137,7 +121,8 @@ describe('the session as a reader meets it', () => {
     await after(1000)
     const resumed = rows(terminal)
     await after(PLAYED)
-    expect([still, resumed.join('\n') === held.join('\n'), rows(terminal).at(-2)]).toStrictEqual([held, false, 'Replay of 1.3.0 passed'])
+    expect([still, resumed.join('\n') === held.join('\n'), rows(terminal).at(-2)])
+      .toStrictEqual([held, false, CLOSING])
   })
 
   test('keeps to the newest row while the reader has not scrolled back from it', async () => {
@@ -156,7 +141,7 @@ describe('the session while the drawings hold', () => {
     await nextTick()
     const settled = rows(terminal)
     await after(PLAYED)
-    expect([settled.at(-2), rows(terminal)]).toStrictEqual(['Replay of 1.3.0 passed', settled])
+    expect([settled.at(-2), rows(terminal)]).toStrictEqual([CLOSING, settled])
   })
 
   test('opens at the settled screen’s newest row once its window is shown', async () => {

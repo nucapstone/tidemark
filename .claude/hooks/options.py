@@ -4,7 +4,7 @@ path naming it, an option from an operand and from the value it takes, and a
 short cluster from a long flag, for the git rules in `hooks.git`, the write
 detection in `hooks.writes`, and the parser in `hooks.shell`.
 
-Nothing here depends on git, on tree-sitter, or on this project, so each
+Nothing here depends on git, on `ast-grep-py`, or on this project, so each
 record and function reads an arbitrary command line and nothing more.
 """
 

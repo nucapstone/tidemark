@@ -1,29 +1,28 @@
 import { formatDate, useElementVisibility, useEventListener } from '@vueuse/core'
 import { tv }                                                  from 'tailwind-variants/lite'
-import { type DefaultTheme, useData }                          from 'vitepress'
 import { type Ref, type VNode, type WatchSource, defineComponent, nextTick, onMounted, ref, watch } from 'vue'
 
-import { PLAYBACK, usePlayed }   from '../../../lib/shared/reproduce/playback.ts'
-import { Session }               from '../../../lib/shared/reproduce/session.ts'
-import type { Replayable }       from '../../../lib/shared/sandbox/schemas.ts'
-import { lights }                from '../../shared/lights.tsx'
-import { strokes }               from '../../shared/strokes.tsx'
+import { PLAYBACK, usePlayed } from '../../../lib/shared/reproduce/playback.ts'
+import { COLS }                from '../../../lib/shared/reproduce/script.ts'
+import { startTape }           from '../../../lib/shared/reproduce/session.ts'
+import { lights }              from '../../shared/lights.tsx'
+import { strokes }             from '../../shared/strokes.tsx'
 
 /**
  * The parts of the install's terminal, a Mac's terminal window, its title bar
  * with the three window buttons, its title centered, and the control that plays
  * the install again, over its screen, which scrolls back through everything
  * printed in it and sideways along a row wider than the window, each row
- * standing whole so the setup script's strip keeps its shape, and the
- * terminal's steady block cursor ending the row it stands on. On a page the
- * screen holds 80 columns and the desk stands about twenty rows tall, and on
- * First Soundings it holds 64 and fills the window it stands in. In a window
- * 600 px wide or wider on a page, or 460 px on First Soundings, the type
- * shrinks with the window from 14 px, to about 11.7 and 11 px at those widths,
- * so the columns fit beside the widest scrollbar and no row scrolls sideways,
- * whereas in a narrower window it stands at 14 px and the rows scroll. The
- * control that plays the install again stands quiet at the bar's right end, an
- * arrow turning back on itself, and darkens under a pointer.
+ * standing whole so curl's bar keeps its shape, and the terminal's steady block
+ * cursor ending the row it stands on. On a page the screen holds 80 columns and
+ * the desk stands about twenty rows tall, and on First Soundings it holds 64
+ * and fills the window it stands in. In a window 600 px wide or wider on a
+ * page, or 460 px on First Soundings, the type shrinks with the window from 14
+ * px, to about 11.7 and 11 px at those widths, so the columns fit beside the
+ * widest scrollbar and no row scrolls sideways, whereas in a narrower window it
+ * stands at 14 px and the rows scroll. The control that plays the install again
+ * stands quiet at the bar's right end, an arrow turning back on itself, and
+ * darkens under a pointer.
  */
 const PARTS = tv({
   slots: {
@@ -58,7 +57,7 @@ const PARTS = tv({
 /**
  * The columns the screen holds on a page and on First Soundings.
  */
-const COLUMNS = { false: 80, true: 64 } as const
+const COLUMNS = { false: COLS, true: 64 } as const
 /**
  * How long before the session starts the shell last logged in, in minutes,
  * and the terminal it was made on.
@@ -118,14 +117,13 @@ const againOf = (again: () => void): VNode => (
 )
 
 /**
- * A Mac's terminal playing the setup script's session, run with `--replay`
- * on the newest release a replay rebuilds, in the reader's scheme. It plays
- * once, the first time it is on the screen and `shown`, each chunk the
- * script prints landing as long after the command as it did, and holds
- * where it stands while it is off the screen. It then rests on the settled
- * screen, which scrolls back through everything printed in it, until the
- * control in its title bar plays it again, which says it has been `used`.
- * While the site's drawings hold, it shows the settled screen at once.
+ * A Mac's terminal playing the setup script's session on a Mac with no mise, no
+ * gh login, and no clone. It plays once, the first time it is on the screen and
+ * `shown`, each chunk the script prints landing as long after the command as it
+ * did, and holds where it stands while it is off the screen. It then rests on
+ * the settled screen, which scrolls back through everything printed in it,
+ * until the control in its title bar plays it again, which says it has been
+ * `used`. While the site's drawings hold, it shows the settled screen at once.
  */
 export const InstallTerminal = defineComponent({
   name  : 'InstallTerminal',
@@ -136,8 +134,6 @@ export const InstallTerminal = defineComponent({
   emits : { used: () => true },
 
   setup(props, { emit }) {
-    const { isDark, theme }           = useData<DefaultTheme.Config & { replayable: readonly Replayable[] }>()
-    const { tag }                     = theme.value.replayable[0]!
     const login                       = ref('')
     const root                        = ref<HTMLElement>()
     const element                     = ref<HTMLElement>()
@@ -145,7 +141,7 @@ export const InstallTerminal = defineComponent({
     const going                       = (): boolean => props.shown && visible.value
     const cols                        = COLUMNS[`${props.windowed}`]
     const { again, playing, screen }  = usePlayed(
-      still => new Session(isDark.value ? 'dark' : 'light', tag, cols).tape(still),
+      () => startTape(cols),
       going,
       { ...PLAYBACK, cols }
     )

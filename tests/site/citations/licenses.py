@@ -167,7 +167,7 @@ def test_a_font_license_sets_each_family_s_line_above_one_body(tmp_path: Path):
             ("LICENSE.md",),
             [
                 "The MIT covers the code. Keep it.", "The permission.",
-                "- `a`, `b`: Copyright A Copyright B\n- `c`"
+                "- `a`, `b`: Copyright A Copyright B\n- `c`\n- `e`, `d.sh`: Copyright D"
             ],
             id = "full-text"
         ),
@@ -176,7 +176,7 @@ def test_a_font_license_sets_each_family_s_line_above_one_body(tmp_path: Path):
             (),
             [
                 "The MIT, <https://example.org>, covers the code. Keep it.",
-                "- `a`, `b`: Copyright A Copyright B\n- `c`"
+                "- `a`, `b`: Copyright A Copyright B\n- `c`\n- `e`, `d.sh`: Copyright D"
             ],
             id = "address"
         )
@@ -189,8 +189,9 @@ def test_a_license_lists_each_package_it_holds_last(
     tmp_path : Path
 ):
     """
-    Asserts that a license holding packages closes its notice on a line for
-    each holder, naming every package ahead of any copyright lines.
+    Asserts that a license holding packages closes its notice on a line
+    for each holder, naming every package and then every file ahead of any
+    copyright lines.
     """
     (tmp_path / "LICENSE.md").write_text("The permission.\n")
 
@@ -199,7 +200,8 @@ def test_a_license_lists_each_package_it_holds_last(
         asks    = "Keep it.",
         holders = (
             Holder(copyrights=("Copyright A", "Copyright B"), packages=("a", "b")),
-            Holder(packages=("c",))
+            Holder(packages=("c",)),
+            Holder(copyrights=("Copyright D",), files=("d.sh",), packages=("e",))
         ),
         name           = "MIT",
         redistribution = "",
@@ -208,6 +210,14 @@ def test_a_license_lists_each_package_it_holds_last(
     )
 
     assert held.notice(tmp_path) == expected
+
+
+def test_a_holder_naming_neither_a_package_nor_a_file_is_refused():
+    """
+    Asserts that a holder naming no package and no file fails to validate.
+    """
+    with raises(ValidationError, match="neither a package nor a file"):
+        Holder(copyrights=("Copyright A",))
 
 
 def test_a_holder_of_embedded_lines_stays_out_of_the_record_the_audit_compares(

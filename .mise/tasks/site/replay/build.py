@@ -2,6 +2,7 @@
 # MISE description = "Build a replay's site inside its clone"
 # MISE dir         = "{{ get_env(name='REPLAYED', default='.cache/replay') }}"
 # MISE outputs     = ["repo/docs/.vitepress/dist/index.html"]
+# MISE quiet       = true
 # MISE sources     = [
 # MISE     "repo/docs/.vitepress/config.ts",
 # MISE     "repo/docs/.vitepress/lib/**/*",
@@ -21,7 +22,8 @@
 # MISE ]
 """
 Builds the site a replay's clone holds, as the `site:replay:build` step,
-through the clone's own `site:build`.
+through the clone's own `site:build`, whose `site:install` the replay
+already ran as it prepared the clone.
 """
 
 from subprocess import run
@@ -31,5 +33,9 @@ from tidemark.tooling.repo.replays import Replay
 
 clone = Replay.from_environment().clone
 exit(
-    run(["mise", "run", "site:build"], cwd=clone.path, env=clone.environment).returncode
+    run(
+        ["mise", "run", "--skip-deps", "site:build"],
+        cwd = clone.path,
+        env = clone.environment
+    ).returncode
 )
