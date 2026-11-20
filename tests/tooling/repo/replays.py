@@ -10,6 +10,7 @@ shipped files, which a replay finds by name.
 
 from collections.abc   import Callable, Mapping
 from common.clones     import tagging
+from common.hooks      import ROOT
 from common.releases   import Releasing, tarred, viewed
 from contextlib        import nullcontext
 from datetime          import UTC, datetime
@@ -1121,6 +1122,33 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     assert [argv[argv.index("--port") + 1] for argv in started] == list(map(str, ports))
     assert {argv[argv.index("--logLevel") + 1] for argv in started} <= {"warn"}
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
+
+
+def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
+    """
+    Asserts that the snapshot check a replay runs names each test file
+    `site:draw` writes a committed file from, the Reproduce walkthrough's
+    stills aside, and names no file that task leaves out.
+    """
+    drawn = [
+        word.removeprefix(".vitepress/tests/")
+        for word in (ROOT / ".mise" / "tasks" / "site" / "draw").read_text(
+            encoding = "utf-8"
+        ).split()
+        if word.endswith(".test.ts")
+    ]
+    snapshots = Replay.checks["snapshots"]
+    named     = snapshots[snapshots.index("--update=none") + 1 :]
+    checked   = [
+        path
+        for path in drawn
+        if path != "theme/components/reproduce/stills.test.ts"
+    ]
+
+    assert [
+        *(path for path in checked if not path.endswith(named)),
+        *(name for name in named if not any(path.endswith(name) for path in checked))
+    ] == []
 
 
 @mark.parametrize(

@@ -1,9 +1,10 @@
 """
-Pins the isolation the suite keeps from the machine running it, covering the
-shell variables each test starts without, the terminal it reports, the home
-directory it reads, the block that stops a test without the `network` mark
-from opening a connection, the mark that lets a `network` test open one, and
-the Unix socket a process pool's `forkserver` opens.
+Pins the isolation the suite keeps from the machine running it, covering
+the plugin the root conftest registers, the shell variables each test starts
+without, the terminal it reports, the home directory it reads, the block
+that stops a test without the `network` mark from opening a connection,
+the mark that lets a `network` test open one, and the Unix socket a process
+pool's `forkserver` opens.
 """
 
 from collections.abc  import Iterator
@@ -61,6 +62,15 @@ def test_home_is_an_empty_directory():
     developer's `~/.netrc` or another dotfile.
     """
     assert list(Path.home().iterdir()) == []
+
+
+def test_the_root_conftest_registers_the_isolation_plugin(request: FixtureRequest):
+    """
+    Asserts that pytest holds `common.isolation` as a plugin, the entry the
+    root conftest's `pytest_plugins` names, so its collection hook runs on
+    every test the suite collects.
+    """
+    assert request.config.pluginmanager.hasplugin("common.isolation")
 
 
 @fixture(
