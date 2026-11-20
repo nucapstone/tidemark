@@ -19,10 +19,11 @@ from compression.zstd    import CompressionParameter, ZstdError, ZstdFile
 from contextlib          import contextmanager
 from datetime            import UTC, date, datetime, time, timedelta
 from enum                import StrEnum, auto
+from hashlib             import sha256
 from importlib.metadata  import version
 from importlib.resources import files
 from io                import RawIOBase
-from itertools         import chain, count, takewhile
+from itertools         import chain, count, repeat, takewhile
 from more_itertools    import map_reduce, partition
 from operator          import attrgetter
 from os                import replace
@@ -34,10 +35,10 @@ from rich.table        import Table
 from rich.text         import Text
 from shlex             import join, split
 from shutil            import copytree, ignore_patterns
-from subprocess        import run
+from subprocess        import PIPE, Popen, run
 from tarfile           import ReadError, TarInfo, open as opened
 from tempfile          import TemporaryDirectory
-from typing            import BinaryIO, ClassVar, Self
+from typing            import BinaryIO, ClassVar, IO, Self
 from urllib.parse      import urlparse
 
 from tidemark.site.docs.outputs          import Document
@@ -80,15 +81,15 @@ class Asset(BaseModel, extra="ignore", frozen=True):
         """
         return self.state == "uploaded"
 
-    def check(self, path: Path):
+    def check(self, read: str):
         """
-        Compares the SHA-256 digest of the file at `path` with the one
-        GitHub lists for the asset.
+        Compares `read`, the SHA-256 digest a copy of the asset reads as in
+        hexadecimal, with the one GitHub lists for the asset.
 
         Raises:
             Unseeded: When the two differ or GitHub lists none.
         """
-        if not self.lists(read := Fingerprint.digest(path)):
+        if not self.lists(read):
             raise Unseeded(
                 f"{self.name} reads as sha256:{read}, where GitHub lists "
                 f"{self.digest or 'no digest'}"
@@ -974,22 +975,42 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def prune(self):
         """
-        Removes from `Release.cache` each file the record does not pin, such
+        Removes from `Release.cache` each file neither the record nor the
+        record of a tag a replay seeded pins, as `replayed` reads them, such
         as a tar an earlier `packs.json` pinned, once a download or a roll
         finishes, leaving a cache that a clone links to another checkout's
-        as it stands, since that checkout's own `packs.json` decides what
-        it keeps.
+        as it stands, since that checkout's own `packs.json` decides what it
+        keeps. A file another prune removed first is passed over.
         """
         cache = Release.cache()
 
         if cache.is_symlink() or not cache.is_dir():
             return
 
-        pinned = {pin.kept for pin in self.assets.values()}
+        pinned = {
+            pin.kept
+            for record in [self, *self.replayed()]
+            for pin in record.assets.values()
+        }
 
         for path in cache.iterdir():
             if path.is_file() and path not in pinned:
-                path.unlink()
+                path.unlink(missing_ok=True)
+
+    @classmethod
+    def replayed(cls) -> list[Self]:
+        """
+        Reads the record each tag a replay seeded holds, as `at` reads it,
+        one for each folder `Release.replays` holds, leaving out each tag
+        holding none and the working tree's folder, which names no tag.
+        """
+        replays = Release.replays()
+
+        return [
+            record
+            for folder in (replays.iterdir() if replays.is_dir() else ())
+            if folder.is_dir() and (record := cls.at(folder.name)) is not None
+        ]
 
     @classmethod
     def shipped(cls) -> Self | None:
@@ -1124,8 +1145,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
             raise Unseeded(f"gh could not run ({error})") from error
 
         if ran.returncode:
-            said = ran.stderr.strip() or f"exit status {ran.returncode}"
-            raise Unseeded(f"gh answered {said.splitlines()[0]}")
+            raise Release.refusal(ran.stderr, ran.returncode)
 
         return ran.stdout
 
@@ -1237,7 +1257,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
                     "--pattern",
                     asset.name
                 )
-                asset.check(Path(landing, asset.name))
+                asset.check(Fingerprint.digest(Path(landing, asset.name)))
                 Path(landing, asset.name).replace(kept)
 
         return kept
@@ -1268,6 +1288,25 @@ class Release(BaseModel, extra="ignore", frozen=True):
             Unseeded: When `gh` cannot read the releases, as `gh` sets out.
         """
         return [cls.tagged(listed.tag) for listed in cls.listed()]
+
+    @staticmethod
+    def extracted(pieces: Sequence[tuple[Asset, str]], staged: Path):
+        """
+        Unpacks the tar `pieces` spans into `staged`, reading each piece in
+        order, as `TarPiece` reads it beside the tag of the release carrying
+        it, as one stream through one zstd reader and tar's streaming `r|`
+        reader, never joined on disk, each file the tar holds unpacked
+        through tar's `data` filter. It reads the tar's zstd frame to the
+        end, so each piece reads to its end and is checked there.
+        """
+        with (
+            Joined(TarPiece(*piece) for piece in pieces) as stream,
+            ZstdFile(stream) as whole
+        ):
+            with opened(fileobj=whole, mode="r|") as tar:
+                tar.extractall(staged, filter="data")
+            # The checksum ends the frame, past the tar's last block.
+            whole.read()
 
     @classmethod
     def gh(cls, *arguments: str) -> str:
@@ -1319,6 +1358,24 @@ class Release(BaseModel, extra="ignore", frozen=True):
             dirs_exist_ok = True,
             ignore        = ignore_patterns(Credit.path)
         )
+
+    @staticmethod
+    def refusal(said: str, status: int) -> Unseeded:
+        """
+        Names why `gh` exited with `status`, by the first line it wrote to
+        its standard error, `said`, or by `status` where it wrote none.
+        """
+        return Unseeded(
+            f"gh answered {(said.strip() or f'exit status {status}').splitlines()[0]}"
+        )
+
+    @staticmethod
+    def replays() -> Path:
+        """
+        Locates `.cache/replay/`, where each replay keeps its clone in a
+        folder named for its tag, as `Store.cache` resolves it.
+        """
+        return Store.cache("replay")
 
     @staticmethod
     def repository() -> str:
@@ -1390,27 +1447,22 @@ class Release(BaseModel, extra="ignore", frozen=True):
         cls,
         reason : str,
         root   : Path,
-        tars   : Iterable[Sequence[tuple[Asset, str]]]
+        tars   : Sequence[Sequence[tuple[Asset, str]]]
     ) -> Iterator[Path]:
         """
-        Unpacks each of `tars`, each a list of its pieces beside the tag of
-        the release carrying each, into a staging directory under `root`,
-        reading each tar, or each of its pieces in order, as one stream
-        through one zstd reader and tar's streaming `r|` reader, never
-        joined on disk, where each file is taken from the download cache or
-        downloaded into it and checked as `download` sets out, and each file
-        a tar holds is unpacked through tar's `data` filter. It reads the
-        tar's zstd frame to the end and removes the directory once the block
-        ends, however it ends.
+        Unpacks every one of `tars` at once, each a list of its pieces
+        beside the tag of the release carrying each, into a staging
+        directory under `root`, each as `extracted` reads it, and removes
+        the directory once the block ends, however it ends.
 
         Yields:
             The staging directory, holding each file of the tars under its
             path below `data/`.
 
         Raises:
-            Unseeded: When a file cannot be downloaded or differs from its
-                      listed digest, as `download` sets out, or, naming
-                      `reason`, a tar ends early or differs from the
+            Unseeded: When a piece cannot be downloaded or differs from
+                      its listed digest, as `TarPiece` sets out, or,
+                      naming `reason`, a tar ends early or differs from the
                       checksum its frame closes on, as where a release holds
                       some of its pieces or pieces of two packs.
         """
@@ -1420,19 +1472,35 @@ class Release(BaseModel, extra="ignore", frozen=True):
             staged = Path(staging)
 
             try:
-                for pieces in tars:
-                    with (
-                        Joined(cls.download(*piece) for piece in pieces) as stream,
-                        ZstdFile(stream) as whole
-                    ):
-                        with opened(fileobj=whole, mode="r|") as tar:
-                            tar.extractall(staged, filter="data")
-                        # The checksum ends the frame, past the tar's last block.
-                        whole.read()
+                with Fetched.pool(len(tars)) as threads:
+                    list(threads.map(cls.extracted, tars, repeat(staged)))
             except (EOFError, ReadError, ZstdError) as error:
                 raise Unseeded(reason) from error
 
             yield staged
+
+    @classmethod
+    def streamed(cls, asset: Asset, tag: str) -> Popen[bytes]:
+        """
+        Starts `gh release download` writing `asset`, a file the release
+        `tag` names carries, to its standard output, which the process
+        returned reads from, beside its standard error.
+
+        Raises:
+            Unseeded: When `gh` cannot run.
+        """
+        try:
+            return Popen(
+                [
+                    "gh", "release", "download", tag, "--output",
+                    "-", "--pattern", asset.name, "--repo",
+                    cls.repository()
+                ],
+                stderr = PIPE,
+                stdout = PIPE
+            )
+        except OSError as error:
+            raise Unseeded(f"gh could not run ({error})") from error
 
     @classmethod
     def tagged(cls, tag: str) -> Self:
@@ -1454,11 +1522,11 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @contextmanager
     def unpacked(self, pack: Pack, root: Path) -> Iterator[Path]:
         """
-        Unpacks each tar of `pack` the release spans into a staging
+        Unpacks every tar of `pack` the release spans at once into a staging
         directory under `root`, from whichever release carries it, as
-        `spanned` names them and `staged` unpacks them. Once the tar is read
-        whole, the cache keeps only the files the package's `packs.json`
-        pins, as `Packs.prune` leaves it.
+        `spanned` names them and `staged` unpacks them. Once every tar is
+        read whole, the cache keeps only the files `Packs.prune` leaves,
+        given the package's `packs.json`.
 
         Yields:
             The staging directory, holding each file of the tar under its
@@ -1482,22 +1550,23 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
 class Joined(RawIOBase):
     """
-    A stream reading each file `paths` yields in turn as one, such as a tar
-    and each piece `Pieces` wrote it across, leaving each file in place.
+    A stream reading each stream `pieces` yields in turn as one, such as
+    each file `Pieces` wrote a tar across, opened in order, closing each
+    once it is read to its end.
     """
 
-    def __init__(self, paths: Iterator[Path]):
+    def __init__(self, pieces: Iterator[BinaryIO | RawIOBase]):
         """
-        Opens the stream, which takes no file from `paths` before the first
+        Opens the stream, which takes nothing from `pieces` before the first
         read.
         """
         super().__init__()
-        self.paths : Iterator[Path]  = paths
-        self.piece : BinaryIO | None = None
+        self.piece  : BinaryIO | RawIOBase | None    = None
+        self.pieces : Iterator[BinaryIO | RawIOBase] = pieces
 
     def close(self):
         """
-        Closes the file being read, leaving it in place.
+        Closes the stream being read.
         """
         if not self.closed and self.piece is not None:
             self.piece.close()
@@ -1512,25 +1581,135 @@ class Joined(RawIOBase):
 
     def readinto(self, buffer: Buffer) -> int:
         """
-        Reads into `buffer` from the file being read, moving on to the next
-        file `paths` yields wherever that file is read to its end.
+        Reads into `buffer` from the stream being read, moving on to the
+        next stream `pieces` yields wherever that one is read to its end.
 
         Returns:
-            How many bytes it read, which is none once `paths` yields no
-            further file.
+            How many bytes it read, which is none once `pieces` yields no
+            further stream.
         """
         while True:
             if self.piece is None:
-                if (path := next(self.paths, None)) is None:
+                if (piece := next(self.pieces, None)) is None:
                     return 0
 
-                self.piece = path.open("rb")
+                self.piece = piece
 
             if read := self.piece.readinto(buffer):
                 return read
 
             self.piece.close()
             self.piece = None
+
+
+class TarPiece(RawIOBase):
+    """
+    One piece of a tar a seed reads, the file `asset` names, which the
+    release `tag` names carries, read from `Release.cache` where the cache
+    keeps it under its digest, and otherwise through `gh release download`
+    while each byte is written to a temporary folder in the cache. Every
+    byte read passes through SHA-256, and at its end the piece is checked
+    against the digest GitHub lists, a download then taking its digest's
+    name in the cache.
+    """
+
+    def __init__(self, asset: Asset, tag: str):
+        """
+        Opens the piece, taking it from the cache where the cache keeps it
+        and starting its download otherwise.
+
+        Raises:
+            Unseeded: When `gh` cannot run, as `Release.streamed` sets out.
+        """
+        super().__init__()
+        self.asset  = asset
+        self.hashed = sha256()
+        self.kept   = Release.cache() / (asset.hexdigest or asset.name)
+        self.landing : TemporaryDirectory[str] | None = None
+        self.process : Popen[bytes] | None            = None
+        self.written : BinaryIO | None                = None
+
+        if self.kept.is_file():
+            self.source: IO[bytes] = self.kept.open("rb")
+            return
+
+        self.kept.parent.mkdir(exist_ok=True, parents=True)
+        self.process = Release.streamed(asset, tag)
+        self.source  = self.process.stdout
+        self.landing = TemporaryDirectory(dir=self.kept.parent, prefix=".download-")
+        self.written = Path(self.landing.name, asset.name).open("wb")
+
+    def close(self):
+        """
+        Closes the piece, stopping a download still running and removing the
+        temporary folder with whatever it holds.
+        """
+        if not self.closed:
+            self.source.close()
+
+            if self.process is not None:
+                self.process.kill()
+                self.process.wait()
+                self.process.stderr.close()
+            if self.written is not None:
+                self.written.close()
+                self.landing.cleanup()
+
+        super().close()
+
+    def end(self):
+        """
+        Checks the piece once it is read to its end, the download's exit
+        status first, then the digest it read as, and gives a download its
+        digest's name in the cache.
+
+        Raises:
+            Unseeded: When `gh` exits with an error, as `Release.refusal`
+                      names it beside the piece, or the piece differs from
+                      its listed digest or GitHub lists none for it, a kept
+                      piece then removed from the cache so the next seed
+                      downloads it.
+        """
+        if self.process is not None and (status := self.process.wait()):
+            refused = Release.refusal(self.process.stderr.read().decode(), status)
+            raise Unseeded(f"{refused} downloading {self.asset.name}")
+
+        try:
+            self.asset.check(self.hashed.hexdigest())
+        except Unseeded:
+            if self.written is None:
+                self.kept.unlink()
+            raise
+
+        if self.written is not None:
+            self.written.close()
+            Path(self.written.name).replace(self.kept)
+
+    def readable(self) -> bool:
+        """
+        Reads whether the piece takes reads, which it always does.
+        """
+        return True
+
+    def readinto(self, buffer: Buffer) -> int:
+        """
+        Reads into `buffer` from the piece, hashing each byte and writing it
+        to the temporary folder where the piece is downloading, and checks
+        the piece as `end` sets out once it is read to its end.
+
+        Returns:
+            How many bytes it read, which is none at the piece's end.
+        """
+        if read := self.source.readinto(buffer):
+            taken = memoryview(buffer)[:read]
+            self.hashed.update(taken)
+
+            if self.written is not None:
+                self.written.write(taken)
+        else:
+            self.end()
+
+        return read
 
 
 class Pieces(RawIOBase):

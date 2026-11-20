@@ -24,6 +24,7 @@ from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
 from hashlib            import sha256
+from inspect            import getattr_static
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -38,6 +39,7 @@ from requests.adapters import HTTPAdapter
 from syrupy.assertion  import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
+from threading     import Barrier, BrokenBarrierError
 from time          import monotonic
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
@@ -60,7 +62,7 @@ from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
 from tidemark.sources.storage.releases    import Packs, Release
-from tidemark.sources.storage.store       import Stamps, Store
+from tidemark.sources.storage.store       import Pinned, PinnedFiles, Stamps, Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
 from tidemark.sources.swot.aviso          import AvisoPass
@@ -309,23 +311,69 @@ def talk(data: Store) -> Talk:
 @fixture(autouse=True)
 def environment(isolated: Path, monkeypatch: MonkeyPatch):
     """
-    Isolates each test from the machine running it through `withhold`, in a
-    home, a ledger, and a scratch directory of its own under `isolated`, on
-    top of the variables `isolated` sets for the whole run. Keeps the stamps
-    a fingerprint writes in a directory of the test's own there rather than
-    under the checkout's `.cache/stamps/`, and puts back Python's handler
-    of last resort, which `route` replaces for the whole process wherever a
-    command opens its screen.
+    Isolates each test from the machine running it through `withhold`, in
+    a home, a ledger, and a scratch directory of its own under `isolated`,
+    on top of the variables `isolated` sets for the whole run. Keeps the
+    stamps a fingerprint writes and the pins a check keeps in a directory of
+    the test's own there rather than under the checkout's `.cache/stamps/`
+    and `.cache/pins/`, and puts back Python's handler of last resort,
+    which `route` replaces for the whole process wherever a command opens
+    its screen.
     """
     withhold(monkeypatch, isolated)
     stamps = Path(mkdtemp(dir=isolated, prefix="stamps"))
+    pins   = Path(mkdtemp(dir=isolated, prefix="pins"))
     kept   = Stamps.path
     monkeypatch.setattr(
         Stamps,
         "path",
         staticmethod(lambda directory: stamps / kept(directory).name)
     )
+    monkeypatch.setattr(
+        PinnedFiles,
+        "path",
+        staticmethod(lambda name: pins / f"{name}.json")
+    )
     monkeypatch.setattr("logging.lastResort", lastResort)
+
+
+@fixture
+def gathered(monkeypatch: MonkeyPatch) -> Callable[[int, str, type], None]:
+    """
+    Wraps the method `name` of `owner` so each call waits until `calls`
+    calls of it have started before it runs, failing the test with a line
+    naming the method where they run one after another.
+    """
+
+    def gather(calls: int, name: str, owner: type):
+        """
+        Holds each call of `owner.name` at a barrier sized to `calls`.
+        """
+        # `timeout=10` is 100 times the 0.10 s the slower seed test takes whole.
+        together = Barrier(calls, timeout=10)
+        declared = getattr_static(owner, name)
+        method   = getattr(owner, name)
+
+        def waiting(*arguments: object) -> object:
+            """
+            Runs `method` once every call has reached the barrier.
+            """
+            try:
+                together.wait()
+            except BrokenBarrierError:
+                raise AssertionError(
+                    f"{owner.__name__}.{name} ran fewer than {calls} calls at once"
+                ) from None
+
+            return method(*arguments)
+
+        monkeypatch.setattr(
+            owner,
+            name,
+            staticmethod(waiting) if isinstance(declared, staticmethod) else waiting
+        )
+
+    return gather
 
 
 @fixture(autouse=True, scope="session")
@@ -432,6 +480,18 @@ def paced(monkeypatch: MonkeyPatch):
     poses never closes or narrows a host another test sends to.
     """
     monkeypatch.setattr(Pace, "paces", {})
+
+
+@fixture
+def pinnings(monkeypatch: MonkeyPatch) -> Mock:
+    """
+    Wraps `Pinned.read` in a mock that pins each frame as it does and
+    records whether each pin hashed every column apart.
+    """
+    wrapped = Mock(wraps=Pinned.read)
+    monkeypatch.setattr(Pinned, "read", wrapped)
+
+    return wrapped
 
 
 @fixture
