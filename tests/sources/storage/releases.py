@@ -1001,6 +1001,7 @@ def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
 
 
 def test_a_release_unpacks_each_tar_from_the_release_its_record_names(
+    gathered    : Callable[[int, str, type], None],
     monkeypatch : MonkeyPatch,
     pools       : Mock,
     released    : Releasing,
@@ -1051,6 +1052,8 @@ def test_a_release_unpacks_each_tar_from_the_release_its_record_names(
         "at",
         classmethod(lambda cls, ref: record if ref == "0.5.0" else None)
     )
+
+    gathered(2, "extracted", Release)
 
     with Release.tagged("0.5.0").unpacked(
         Pack.SWOT_EXPERT,

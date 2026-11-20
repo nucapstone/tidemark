@@ -340,6 +340,7 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],
+    gathered : Callable[[int, str, type], None],
     pools    : Mock,
     released : Releasing,
     tmp_path : Path
@@ -372,6 +373,7 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
             )
         }
     )
+    gathered(2, "restored", Release)
     replay = Replay(tag="0.4.0")
 
     assert replay.seed() == 0

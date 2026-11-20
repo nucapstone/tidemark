@@ -13,11 +13,12 @@ from pathlib      import PurePosixPath
 from pytest            import (
     CaptureFixture, Config, FixtureRequest, MonkeyPatch, fixture, mark, param
 )
-from pytest_subprocess import FakeProcess
-from subprocess        import run
-from threading         import Event
-from tomllib           import loads
-from types             import ModuleType, SimpleNamespace
+from pytest_subprocess            import FakeProcess
+from pytest_subprocess.fake_popen import FakePopen
+from subprocess import run
+from threading  import Event
+from tomllib    import loads
+from types      import ModuleType, SimpleNamespace
 
 from tidemark.tooling.repo.replays import Compared, Differing, Replay
 
@@ -170,7 +171,23 @@ def test_the_replay_installs_while_the_seed_runs(
         callback = lambda process: seeded.append(installed.wait(timeout=10))
     )
     stepping(fp)
-    monkeypatch.setattr(Replay, "install", lambda replayed: installed.set())
+    def install(replayed: Replay):
+        """
+        Stands in for the install, marking it done only once the seed has
+        started.
+        """
+        if fp.call_count(["mise", "run", "site:replay:seed"]):
+            installed.set()
+
+    def exited(process: FakePopen, *raised: object):
+        """
+        Waits for the stand-in seed as its `with` block ends, as `Popen`
+        waits for its process there.
+        """
+        process.wait()
+
+    monkeypatch.setattr(FakePopen, "__exit__", exited)
+    monkeypatch.setattr(Replay, "install", install)
 
     assert replay.replay("1.1.0") == 0
     assert seeded == [True]
