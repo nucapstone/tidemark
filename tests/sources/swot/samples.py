@@ -17,7 +17,7 @@ from pathlib            import Path
 from polars             import DataFrame, col, lit, read_parquet, scan_parquet
 from polars.testing     import assert_frame_equal
 from pydantic_core      import from_json
-from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
+from pytest             import MonkeyPatch, Subtests, approx, fixture, mark, param, raises
 from unittest.mock      import MagicMock
 
 from tidemark.analysis.geodesy.coast   import Coastline
@@ -251,6 +251,7 @@ def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
     granules : list[Granule],
     recorded : object,
     subset   : Subset,
+    subtests : Subtests,
     table    : Samples
 ):
     """
@@ -269,9 +270,11 @@ def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
     )
 
     assert table.update(cores) == dict.fromkeys(parts, 6)
-    assert all(
-        table.table(part).stat().st_mtime_ns != at for part, at in written.items()
-    )
+
+    for part, at in written.items():
+        with subtests.test(part=part.name):
+            assert table.table(part).stat().st_mtime_ns != at
+
     assert Store.matches(Samples.folder(), table.sampling)
 
 
@@ -333,7 +336,8 @@ def test_an_unsmoothed_part_staged_before_its_expert_part_is_staged_again_once_i
 
 @mark.usefixtures("shore")
 def test_an_update_where_no_fetch_kept_a_part_creates_no_fetch_directory(
-    cores: ThreadPoolExecutor
+    cores    : ThreadPoolExecutor,
+    subtests : Subtests
 ):
     """
     Asserts that an update where no fetch has kept a part reads none and
@@ -343,21 +347,23 @@ def test_an_update_where_no_fetch_kept_a_part_creates_no_fetch_directory(
     table = Samples.over()
 
     assert table.update(cores) == {}
-    assert not any(fetch.directory.exists() for fetch in table.fetches)
+
+    for fetch in table.fetches:
+        with subtests.test(fetch=fetch.directory.name):
+            assert not fetch.directory.exists()
 
 
 @mark.usefixtures("data")
-def test_the_folder_sits_apart_from_every_directory_a_tar_packs():
+def test_the_folder_sits_apart_from_every_directory_a_tar_packs(subtests: Subtests):
     """
     Asserts that the folder sits beside every fetch's directory rather than
     inside one, so no release's tar carries it.
     """
-    table = Samples.over()
-
     assert Samples.folder().parent == Store().directory(Source.SWOT)
-    assert not any(
-        Samples.folder().is_relative_to(fetch.directory) for fetch in table.fetches
-    )
+
+    for fetch in Samples.over().fetches:
+        with subtests.test(fetch=fetch.directory.name):
+            assert not Samples.folder().is_relative_to(fetch.directory)
 
 
 @mark.usefixtures("data")

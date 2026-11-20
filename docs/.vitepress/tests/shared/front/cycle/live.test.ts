@@ -69,7 +69,7 @@ describe('the rings the widget keeps', () => {
     { after: draw / 2, stands: false },
     { after: draw, stands: true }
   ])('holds a ring $after days past its landing back unless its line has closed it: $stands', ({ after, stands }) => {
-    expect(live(RING.landing + after).rings.some(ring => ring.key === KEY)).toBe(stands)
+    expect(live(RING.landing + after).rings.map(ring => ring.key).includes(KEY)).toBe(stands)
   })
 
   it('stands every ring settled where no cycle runs', () => {
@@ -84,7 +84,7 @@ describe('the rings the widget keeps', () => {
   it('draws no ring the close has wholly carried off', () => {
     const { rings } = live(NETWORK.length - 0.001)
     expect(rings.length).toBeLessThan(NETWORK.ringed.length)
-    expect(rings.every(ring => Number(ring['stroke-opacity']) > 0.005)).toBe(true)
+    expect(rings.filter(ring => !(Number(ring['stroke-opacity']) > 0.005))).toStrictEqual([])
   })
 
   it.each([
@@ -112,7 +112,7 @@ describe('the lines the widget keeps', () => {
     { after: draw - 0.01, runs: true },
     { after: draw + 0.01, runs: false }
   ])('runs a line $after days from its landing: $runs', ({ after, runs }) => {
-    expect(live(RING.landing + after).traces(RULER, STOOD).some(trace => trace.key === KEY)).toBe(runs)
+    expect(live(RING.landing + after).traces(RULER, STOOD).map(trace => trace.key).includes(KEY)).toBe(runs)
   })
 
   it('sets a line off from its pass’s pin in the hue of the way it flies', () => {
@@ -132,7 +132,7 @@ describe('the lines the widget keeps', () => {
 
   it('runs none for a ring the close has wholly carried off', () => {
     const spent = new Live(flownAt(NETWORK.length - 0.001)).traces(RULER, STOOD)
-    expect(spent.every(trace => Number(trace.opacity) > 0)).toBe(true)
+    expect(spent.filter(trace => !(Number(trace.opacity) > 0))).toStrictEqual([])
   })
 })
 

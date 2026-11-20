@@ -53,7 +53,7 @@ describe('the residuals figure', () => {
     const widget   = mount(GaugeResiduals)
     const labels   = widget.findAll('[data-part=section]').map(label => Number(label.attributes('y')))
     const dividers = widget.findAll('[data-part=divider]').map(line => Number(/^M[\d.]+ ([\d.]+)/u.exec(line.attributes('d')!)![1]))
-    for (const [index, label] of labels.entries()) expect(label).toBeLessThan(dividers[index]!)
+    expect(labels.filter((label, index) => label >= dividers[index]!)).toStrictEqual([])
     expect(labels[1]! - labels[0]!).toBeGreaterThan(residuals.TUNINGS.wide.heading + residuals.TUNINGS.wide.parted)
   })
 

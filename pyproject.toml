@@ -146,6 +146,9 @@ first-party = ["drafts", "hooks", "tidemark"]
 [tool.prose.rules.align-colons]
 align-docstring-entries = false
 
+[tool.prose.rules.miscased-constants]
+allow-pattern = "pytest_plugins"
+
 [[tool.prose.overrides]]
 paths          = [".mise/tasks/gha/cut.py", ".mise/tasks/gha/prune.py", ".mise/tasks/gha/task_io.py"]
 target-version = "3.14"

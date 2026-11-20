@@ -8,7 +8,7 @@ from collections.abc   import Callable
 from common.hooks      import MISE, ROOT
 from common.tables     import tabulated
 from pathlib           import Path
-from pytest            import Config, MonkeyPatch, fixture, mark, param, raises
+from pytest            import Config, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from tomllib           import loads
 
@@ -69,7 +69,9 @@ def rooted(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Path:
 
 
 @mark.usefixtures("rooted")
-def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types():
+def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types(
+    subtests: Subtests
+):
     """
     Asserts a group's table carries only that group's tasks, leading each
     row with the alias where the task has one and with `mise run` and its
@@ -80,7 +82,11 @@ def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types():
     rows  = table.splitlines()[2:]
 
     assert rows
-    assert all(row.split(" | ")[1].startswith("`py:") for row in rows)
+
+    for row in rows:
+        with subtests.test(row=row):
+            assert row.split(" | ")[1].startswith("`py:")
+
     assert "| `mise test` | `py:test` |" in table
     assert "| `mise run data:catalog` | `data:catalog` |" in tasks.tabled("data")
 

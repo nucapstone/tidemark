@@ -34,11 +34,11 @@ describe('the pass the widget draws', () => {
 
   it('holds every sample within the radius the samples were kept within', () => {
     expect(pass.SAMPLES.length).toBeGreaterThan(0)
-    expect(pass.SAMPLES.every(sample => sample.distance <= pass.PASS.radius)).toBe(true)
+    expect(pass.SAMPLES.filter(sample => !(sample.distance <= pass.PASS.radius))).toStrictEqual([])
   })
 
   it('leaves out every sample over land, and offers no switch for it', () => {
-    expect(pass.SAMPLES.some(sample => sample.surface === 'land')).toBe(false)
+    expect(pass.SAMPLES.filter(sample => sample.surface === 'land')).toStrictEqual([])
     expect(pass.SURFACES).not.toContain('land')
   })
 
@@ -65,8 +65,8 @@ describe('the pass the widget draws', () => {
 describe('the selection', () => {
   it('keeps the samples within the radius over a surface it admits', () => {
     const { usable, within } = pass.selected(pass.DEFAULTS)
-    expect(within.every(sample => sample.distance <= pass.DEFAULTS.radius)).toBe(true)
-    expect(usable.every(sample => pass.DEFAULTS.surfaces.includes(sample.surface))).toBe(true)
+    expect(within.filter(sample => !(sample.distance <= pass.DEFAULTS.radius))).toStrictEqual([])
+    expect(usable.filter(sample => !pass.DEFAULTS.surfaces.includes(sample.surface))).toStrictEqual([])
     expect(usable.length).toBeLessThan(within.length)
   })
 
@@ -140,7 +140,7 @@ describe('the reductions the talk and the widget share', () => {
     const made                   = pass.reductionOf(NEAR)
     for (const key of filled) cache.set(key, made)
     expect(cache.has(generateKey(NEAR))).toBe(false)
-    expect(filled.every(key => cache.has(key))).toBe(true)
+    expect(filled.filter(key => !cache.has(key))).toStrictEqual([])
     for (const key of filled) cache.delete(key)
   })
 })

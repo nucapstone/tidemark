@@ -2,8 +2,9 @@
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { WrongHeight }      from '../../../../../theme/components/studies/height/height.tsx'
+import { WrongHeight }            from '../../../../../theme/components/studies/height/height.tsx'
 import { asking, resizing, test } from '../../../../common/harness/mounting.ts'
+import { offScaleIn }             from '../../../../common/harness/served.ts'
 
 /**
  * The gauge on the page, its drawing laid at its own size on the screen,
@@ -71,5 +72,11 @@ describe('the satellite beside the record', () => {
     const { widget } = shown()
     await resize(342)
     expect(widget.find('svg[role=group]').attributes('viewBox')).toBe('0 0 342 362')
+  })
+})
+
+describe('the widget as the server renders it', () => {
+  test('holds the wrong height to a fixed count of places and declared opacities', async () => {
+    expect(await offScaleIn(WrongHeight)).toStrictEqual([])
   })
 })

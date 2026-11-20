@@ -10,7 +10,7 @@ from common.series    import utc
 from datetime         import datetime, timedelta
 from polars           import DataFrame
 from pydantic         import ValidationError
-from pytest           import approx, mark, param, raises
+from pytest           import Subtests, approx, mark, param, raises
 from syrupy.assertion import SnapshotAssertion
 
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
@@ -172,7 +172,8 @@ def test_the_shipped_neighbors_draw_every_hour_of_the_brook_alone(
 
 def test_the_shipped_neighbors_name_catalogued_gauges(
     catalog   : Catalog,
-    neighbors : Neighbors
+    neighbors : Neighbors,
+    subtests  : Subtests
 ):
     """
     Asserts that every gauge the package sets beside a neighbor, and every
@@ -180,9 +181,9 @@ def test_the_shipped_neighbors_name_catalogued_gauges(
     """
     keys = set(catalog.written[KEY])
 
-    assert all(
-        {entry.neighbor, entry.station} <= keys for entry in neighbors.neighbors
-    )
+    for entry in neighbors.neighbors:
+        with subtests.test(neighbor=entry.neighbor, station=entry.station):
+            assert {entry.neighbor, entry.station} - keys == set()
 
 
 @mark.data

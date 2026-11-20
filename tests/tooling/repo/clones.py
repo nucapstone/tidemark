@@ -7,7 +7,7 @@ runs under, with every `git` command answered by `pytest-subprocess`.
 from common.tasks      import TreeWriter
 from os                import pathsep
 from pathlib           import Path
-from pytest            import MonkeyPatch, mark, param
+from pytest            import MonkeyPatch, Subtests, mark, param
 from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from sysconfig import get_path
@@ -116,7 +116,10 @@ def test_a_tag_is_cloned_once_at_its_commit(
     assert [call[1] for call in fp.calls] == expected
 
 
-def test_each_shared_cache_links_to_the_checkout_s_own(tree: TreeWriter):
+def test_each_shared_cache_links_to_the_checkout_s_own(
+    subtests : Subtests,
+    tree     : TreeWriter
+):
     """
     Asserts that each cache a clone shares is a link from the clone's
     `.cache/` to the checkout's folder of that name, created in the checkout
@@ -129,10 +132,11 @@ def test_each_shared_cache_links_to_the_checkout_s_own(tree: TreeWriter):
     clone.shared("bun")
 
     for cache in ("bun", "releases"):
-        kept = Path.cwd() / ".cache" / cache
+        with subtests.test(cache=cache):
+            kept = Path.cwd() / ".cache" / cache
 
-        assert (clone.path / ".cache" / cache).readlink() == kept
-        assert kept.is_dir()
+            assert (clone.path / ".cache" / cache).readlink() == kept
+            assert kept.is_dir()
 
 
 def test_the_scratch_is_junked_however_the_block_ends():

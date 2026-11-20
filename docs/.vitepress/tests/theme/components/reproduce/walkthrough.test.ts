@@ -127,9 +127,9 @@ describe('the replay’s seed', () => {
     const shown = await opened()
     expect([
       shown.findAll('button[aria-label^="Unpack "]').length,
-      shown.findAll('button').some(one => one.text() === 'Unpack again'),
+      shown.findAll('button').filter(one => one.text() === 'Unpack again'),
       shown.find('[inert] [data-shelf]').exists()
-    ]).toStrictEqual([0, false, true])
+    ]).toStrictEqual([0, [], true])
   })
 
   test('stamps each place a fetch fills as unpacked from the release', async () => {

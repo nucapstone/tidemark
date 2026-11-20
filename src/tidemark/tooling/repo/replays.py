@@ -217,8 +217,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Checked.RENDER    : ("mise", "run", "docs:render", "--", "--check"),
         Checked.SCHEDULE  : ("mise", "run", "data:schedule", "--", "--check"),
         Checked.SNAPSHOTS : (
-            "mise", "run", "--skip-deps", "site:test",
-            "--", "--update=none", "figures.test.ts"
+            "mise", "run", "--skip-deps",
+            "site:test", "--", "--update=none",
+            "config/figures.test.ts", "preview/seals.test.ts", "reel/terrain.test.ts"
         )
     }
     """

@@ -30,12 +30,10 @@ describe('where an edge leaves and where it lands', () => {
   it.each(graphs.GRAPHS)('leaves the foot of its step and meets the head of the next, on %s', (_, steps) => {
     const { plan, routes } = graphs.seats(steps)
     expect(routes).toHaveLength(analysis.edges(steps).length)
-    for (const route of routes) {
-      const from = plan.at.get(route.from)!
-      const to   = plan.at.get(route.to)!
-      expect(route.points[0]![1]).toBeCloseTo(from.y + from.h, 1)
-      expect(route.points.at(-1)![1]).toBeCloseTo(to.y, 1)
-    }
+    expect(routes.map(route => [route.points[0]![1], route.points.at(-1)![1]])).toStrictEqual(routes.map(({ from, to }) => {
+      const { h, y } = plan.at.get(from)!
+      return [expect.closeTo(y + h, 1), expect.closeTo(plan.at.get(to)!.y, 1)]
+    }))
   })
 
   it('gives two edges into one step ports of their own, so they never arrive on one line', () => {
@@ -46,11 +44,8 @@ describe('where an edge leaves and where it lands', () => {
 
   it.each(graphs.GRAPHS)('ranks the ports at each step by the way each edge turns, on %s', (_, steps) => {
     const { routes } = graphs.seats(steps)
-    for (const [end, port, turn] of [['from', 0, 2], ['to', -1, -3]] as const) {
-      for (const list of Map.groupBy(routes, route => route[end]).values()) {
-        expect(along(list, port)).toEqual(along(list, turn))
-      }
-    }
+    const ports = (end: 'from' | 'to', at: number) => [...Map.groupBy(routes, route => route[end]).values()].map(list => along(list, at))
+    expect([ports('from', 0), ports('to', -1)]).toEqual([ports('from', 2), ports('to', -3)])
   })
 
   it.each(graphs.GRAPHS)('keeps the edges of %s from crossing one another', (_, steps) => {
@@ -63,14 +58,8 @@ describe('where an edge leaves and where it lands', () => {
 
   it.each(graphs.GRAPHS)('keeps every corner of %s inside the plate', (_, steps) => {
     const { plan, routes } = graphs.seats(steps)
-    for (const route of routes) {
-      for (const [x, y] of route.points) {
-        expect(x).toBeGreaterThanOrEqual(0)
-        expect(x).toBeLessThanOrEqual(plan.width)
-        expect(y).toBeGreaterThanOrEqual(0)
-        expect(y).toBeLessThanOrEqual(plan.height)
-      }
-    }
+    expect(routes.flatMap(route => route.points)
+      .filter(([x, y]) => Math.min(x, y, plan.width - x, plan.height - y) < 0)).toStrictEqual([])
   })
 })
 

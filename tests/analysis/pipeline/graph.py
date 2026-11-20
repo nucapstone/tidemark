@@ -24,7 +24,7 @@ from pathlib        import Path
 from polars         import DataFrame, Int64, List, lit, read_parquet
 from polars.testing import assert_frame_equal
 from pydantic       import ValidationError
-from pytest         import MonkeyPatch, fixture, mark, param, raises
+from pytest         import MonkeyPatch, Subtests, fixture, mark, param, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
@@ -433,7 +433,10 @@ def test_a_step_returning_a_table_no_schema_names_is_refused():
         checked(bare)
 
 
-def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
+def test_cached_names_the_file_each_step_kept(
+    config   : PipelineConfig,
+    subtests : Subtests
+):
     """
     Asserts that every entry the cache reports points at a file that exists
     under the cache directory, which is the step-to-file map `tidemark
@@ -442,8 +445,11 @@ def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
     kept = run_twice(config)
 
     assert kept
-    assert all(entry.path.is_file() for entry in kept)
-    assert all(entry.path.parent == Graph.destination() for entry in kept)
+
+    for entry in kept:
+        with subtests.test(path=entry.path.name):
+            assert entry.path.is_file()
+            assert entry.path.parent == Graph.destination()
 
 
 @mark.parametrize(
@@ -812,7 +818,10 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     assert [step.name for step in shape] == sorted(step.name for step in shape)
 
 
-def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):
+def test_the_shape_names_each_step_and_what_it_reads(
+    config   : PipelineConfig,
+    subtests : Subtests
+):
     """
     Asserts the shape holds every step a reader can ask for and no other
     node, resolving a dependency that runs through the nodes Hamilton adds
@@ -825,7 +834,10 @@ def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):
     assert sorted(named) == sorted(graph.declared)
     assert named["samples"].reads == ("granules",)
     assert named["granules"].reads == ()
-    assert all(read in named for step in shape for read in step.reads)
+
+    for step in shape:
+        with subtests.test(step=step.name):
+            assert set(step.reads) - set(named) == set()
 
 
 @mark.usefixtures("data")

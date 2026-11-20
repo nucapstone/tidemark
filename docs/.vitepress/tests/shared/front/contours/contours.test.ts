@@ -166,8 +166,8 @@ describe('driving the backdrop', () => {
     window.scrollTo(0, 800)
     scrolled()
     for (const time of [12_000, 12_050]) view.frames.slice().forEach(run => run(time))
-    expect(seen.some(([travel]) => travel === 800 / window.innerHeight)).toBe(true)
-    expect(seen.some(([, roll]) => roll > 0)).toBe(true)
+    expect(seen.map(([travel]) => travel)).toContain(800 / window.innerHeight)
+    expect(Math.max(...seen.map(([, roll]) => roll))).toBeGreaterThan(0)
   })
 
   it('reads a scroll once a frame however many events the browser sends', () => {

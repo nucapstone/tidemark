@@ -26,21 +26,15 @@ describe('the traces `tidemark compare` ships', () => {
   })
 
   it('reads each residual as the height less the level, to the tenth the file keeps', () => {
-    expect(found.TRACES.every(trace => Math.abs(trace.height - trace.level - trace.residual) <= 0.11))
-      .toBe(true)
+    expect(found.TRACES.filter(trace => !(Math.abs(trace.height - trace.level - trace.residual) <= 0.11))).toStrictEqual([])
   })
 
-  it('reads each gauge’s offset as the median the residuals table ships, to a tenth', () => {
-    for (const gauge of GAUGES) {
-      expect(Math.abs(found.offsetOf(found.tracesAt(gauge.station)) - gauge.median))
-        .toBeLessThanOrEqual(0.11)
-    }
+  it.for(GAUGES)('reads the offset at $station as the median the residuals table ships, to a tenth', gauge => {
+    expect(Math.abs(found.offsetOf(found.tracesAt(gauge.station)) - gauge.median)).toBeLessThanOrEqual(0.11)
   })
 
-  it('keeps at each gauge as many passes as the residuals table counts', () => {
-    for (const gauge of GAUGES) {
-      expect(found.keptOf(found.tracesAt(gauge.station))).toHaveLength(gauge.passes)
-    }
+  it.for(GAUGES)('keeps at $station as many passes as the residuals table counts', gauge => {
+    expect(found.keptOf(found.tracesAt(gauge.station))).toHaveLength(gauge.passes)
   })
 })
 
@@ -63,10 +57,8 @@ describe('the crossings', () => {
   it('keeps each pass once, its gauges from south to north, ordered by instant', () => {
     const keys = found.CROSSINGS.map(crossing => crossing.key)
     expect(new Set(keys).size).toBe(keys.length)
-    for (const crossing of found.CROSSINGS) {
-      const latitudes = crossing.traces.map(trace => latitudeOf(trace.station))
-      expect(latitudes).toStrictEqual(latitudes.toSorted((a, b) => a - b))
-    }
+    const latitudes = found.CROSSINGS.map(crossing => crossing.traces.map(trace => latitudeOf(trace.station)))
+    expect(latitudes).toStrictEqual(latitudes.map(each => each.toSorted((a, b) => a - b)))
     expect(found.CROSSINGS.map(crossing => crossing.time))
       .toStrictEqual(found.CROSSINGS.map(crossing => crossing.time).toSorted())
   })

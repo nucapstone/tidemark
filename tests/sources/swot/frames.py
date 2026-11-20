@@ -8,7 +8,7 @@ each level's height and reads the conditions a selection sets.
 from common.samples import sample
 from pandera.errors import SchemaError
 from polars         import DataFrame, Float64, col, lit
-from pytest         import approx, mark, param, raises
+from pytest         import Subtests, approx, mark, param, raises
 
 from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
 from tidemark.sources.swot.exceptions  import Unattributed
@@ -199,8 +199,9 @@ def selected(frame: DataFrame, **settings: object) -> dict[str, object]:
     ]
 )
 def test_every_column_names_where_a_granule_of_each_level_holds_it(
-    named  : list[str],
-    schema : type[PartSchema]
+    named    : list[str],
+    schema   : type[PartSchema],
+    subtests : Subtests
 ):
     """
     Asserts that a granule of each level holds a column as one kind at
@@ -210,7 +211,11 @@ def test_every_column_names_where_a_granule_of_each_level_holds_it(
     """
     held = {level: [*(*schema.held(kind, level) for kind in Held)] for level in Level}
 
-    assert all(len(columns) == len(set(columns)) for columns in held.values())
+
+    for level, columns in held.items():
+        with subtests.test(level=level):
+            assert sorted(columns) == sorted(set(columns))
+
     assert sorted({*(*columns for columns in held.values()), *named}) == sorted(
         schema.columns()
     )

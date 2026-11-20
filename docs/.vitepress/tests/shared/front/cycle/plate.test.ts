@@ -56,10 +56,10 @@ describe('the plate the cycle is drawn on', () => {
 
   it('keeps no point nearer the last one kept than the thinning gap, and no ring of fewer than three', () => {
     const shore = rings(PLATE.shore)
-    expect(shore.every(ring => ring.length >= 3)).toBe(true)
+    expect(shore.filter(ring => !(ring.length >= 3))).toStrictEqual([])
     // The outline is written to a tenth, so two points kept apart can round a tenth nearer.
-    expect(shore.every(ring => ring.slice(1).every((point, at) => distance(point, ring[at]!) >= thin - 0.15)))
-      .toBe(true)
+    expect(shore.flatMap(ring => ring.slice(1).filter((point, at) => distance(point, ring[at]!) < thin - 0.15)))
+      .toStrictEqual([])
   })
 })
 
@@ -94,7 +94,7 @@ describe('what a drawing of the plate defines and lays', () => {
     const drawn = range(0, 1, 0.01).map(arc)
       .map(([longitude, latitude]) => PLATE.at({ latitude, longitude }))
       .filter(([x]) => Math.abs(x - side('x') - half) < half)
-    expect([drawn.length > 0, drawn.every(([, y]) => y < side('y') - thin / 2)]).toStrictEqual([true, true])
+    expect([drawn.length > 0, drawn.filter(([, y]) => y >= side('y') - thin / 2)]).toStrictEqual([true, []])
   })
 
   it('tints the land under the fade beneath the shore’s pen line, both drawn from the one trace', () => {

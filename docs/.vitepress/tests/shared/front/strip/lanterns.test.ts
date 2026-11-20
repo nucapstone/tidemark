@@ -30,7 +30,7 @@ describe('the lanterns', () => {
 
   it.each(CARVES)('carves the %s face as pumpkin under a stem and a face, each a path', carve => {
     const drawn = elementsIn(`<g>${lanterns.carved({ after: 0, carve, size: 20 }).join('')}</g>`)
-    expect(drawn.slice(1).every(({ node }) => node.tag === 'path')).toBe(true)
+    expect(drawn.slice(1).filter(({ node }) => node.tag !== 'path')).toStrictEqual([])
     expect([of('lantern'), of('lantern-stem'), of('lantern-face')].map(mark => marked(drawn, mark).length))
       .toStrictEqual([3, 1, 3])
   })
@@ -39,7 +39,7 @@ describe('the lanterns', () => {
     const { size } = STRIP.lanterns.at[0]!
     const rode     = TIMES.map(time => floated(time).slice(0, 2))
     const water    = TIMES.map(time => [AT[0]!, recorder.surfaceAt(AT[0]!, time) + STRIP.lanterns.sunk * size])
-    expect(rode.flat().every((value, index) => Math.abs(value - water.flat()[index]!) < 0.06)).toBe(true)
+    expect(rode.flat().filter((value, index) => !(Math.abs(value - water.flat()[index]!) < 0.06))).toStrictEqual([])
   })
 
   it('leans the way the water slopes beneath it', () => {
@@ -48,6 +48,6 @@ describe('the lanterns', () => {
       .map(time => [recorder.surfaceAt(x + STRIP.sample, time) - recorder.surfaceAt(x - STRIP.sample, time), time])
       .filter(([slope]) => Math.abs(slope!) > 0.5)
     expect(sloped.length).toBeGreaterThan(0)
-    expect(sloped.every(([slope, time]) => Math.sign(floated(time!)[2]!) === Math.sign(slope!))).toBe(true)
+    expect(sloped.filter(([slope, time]) => Math.sign(floated(time!)[2]!) !== Math.sign(slope!))).toStrictEqual([])
   })
 })

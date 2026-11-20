@@ -19,7 +19,7 @@ from json              import dumps, loads
 from os                import getpid, strerror
 from pathlib           import Path
 from polars            import DataFrame
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from pytest            import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from shlex             import join
 from socket            import create_server
@@ -338,6 +338,7 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],
     released : Releasing,
+    subtests : Subtests,
     tmp_path : Path
 ):
     """
@@ -378,7 +379,11 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
         '{"recorded": "by the tag"}'
     )
     assert (data / "swot" / "pass.nc").read_bytes() == b"part"
-    assert not any(call[:2] == ["mise", "run"] for call in released.calls)
+
+    for call in released.calls:
+        with subtests.test(call=call):
+            assert call[:2] != ["mise", "run"]
+
     assert [
         line.partition(", published")[0]
         for line in capsys.readouterr().out.splitlines()
@@ -481,7 +486,7 @@ def test_a_replay_of_the_working_tree_seeds_nothing(fp: FakeProcess):
     assert not fp.calls
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_writes_what_it_found_beside_the_rebuild(
     fp       : FakeProcess,
     tmp_path : Path
@@ -523,6 +528,7 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(
     "carrying, compared",
     [param(True, "0.5.0", id="carried"), param(False, None, id="none carried")]
 )
+@mark.usefixtures("dated")
 def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
     carrying : bool,
     compared : str | None,
@@ -566,6 +572,7 @@ def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
     "carrying, compared",
     [param(True, "1.1.0", id="carried"), param(False, None, id="none carried")]
 )
+@mark.usefixtures("dated")
 def test_a_tag_is_compared_with_its_own_release_where_it_carries_a_site(
     carrying : bool,
     compared : str | None,
@@ -581,7 +588,7 @@ def test_a_tag_is_compared_with_its_own_release_where_it_carries_a_site(
     assert getattr(Replay(tag="1.1.0").compared_with, "tag", None) == compared
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_release_carrying_no_site_leaves_the_replay_nothing_to_compare(
     fp       : FakeProcess,
     tmp_path : Path
@@ -669,7 +676,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     assert (shared, offline) == (["bun", "releases"], [{None}] * 3)
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -697,7 +704,7 @@ def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     ) == (1, b"front")
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,

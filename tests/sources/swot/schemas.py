@@ -22,7 +22,7 @@ from polars              import DataFrame, col
 from polars.exceptions   import InvalidOperationError
 from polars.testing      import assert_frame_equal
 from pydantic            import ValidationError
-from pytest              import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
+from pytest              import FixtureRequest, MonkeyPatch, Subtests, approx, fixture, mark, param, raises
 from requests            import HTTPError
 from threading           import Event, current_thread, get_ident, main_thread
 from time_machine        import TimeMachineFixture
@@ -612,13 +612,14 @@ def test_a_part_reads_the_instant_its_pass_began_with_or_without_a_zone(
     ids = ["the lookup moves on", "every lookup fails"]
 )
 def test_a_lookup_that_fails_moves_on_to_the_next_pass_on_its_track(
-    archive : Archive,
-    cores   : ThreadPoolExecutor,
-    failing : tuple[int, ...],
-    landed  : list[bool],
-    service : Service,
-    subset  : Subset,
-    track   : list[Granule]
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    failing  : tuple[int, ...],
+    landed   : list[bool],
+    service  : Service,
+    subset   : Subset,
+    subtests : Subtests,
+    track    : list[Granule]
 ):
     """
     Asserts that a lookup of a track's lines failing on something other than
@@ -631,11 +632,12 @@ def test_a_lookup_that_fails_moves_on_to_the_next_pass_on_its_track(
     outcomes        = dict(fetched(cores, subset, [*track, other], threads=3))
 
     assert [outcomes[granule] is None for granule in [*track, other]] == landed
-    assert all(
-        isinstance(outcome, ConnectionError)
-        for outcome in outcomes.values()
-        if outcome is not None
-    )
+
+    for granule, outcome in outcomes.items():
+        if outcome is not None:
+            with subtests.test(granule=str(granule)):
+                assert isinstance(outcome, ConnectionError)
+
     assert archive.asked == []
 
 
@@ -1026,9 +1028,10 @@ def test_a_pass_crossing_none_of_the_box_keeps_a_part_holding_no_line(
         assert kept.sizes["num_lines"] == 0
         assert (kept.attrs["cycle_number"], kept.attrs["pass_number"]) == (29, 214)
 
-    assert any(
-        constraint.startswith("/num_lines=[0:0];") for _, constraint in service.asked
-    )
+    assert [
+        constraint for _, constraint in service.asked
+        if constraint.startswith("/num_lines=[0:0];")
+    ] != []
     assert subset.read(part).height == 0
     assert archive.asked == []
 
@@ -1905,7 +1908,8 @@ def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
     archive     : Archive,
     granules    : list[Granule],
     monkeypatch : MonkeyPatch,
-    subset      : Subset
+    subset      : Subset,
+    subtests    : Subtests
 ):
     """
     Asserts that closing a fetch while its cuts still wait cancels each of
@@ -1950,7 +1954,11 @@ def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
     assert granule == granules[-1]
     assert isinstance(error, ConnectionError)
     assert stalled.waiting
-    assert all(future.cancelled() for future in stalled.waiting)
+
+    for number, future in enumerate(stalled.waiting):
+        with subtests.test(future=number):
+            assert future.cancelled()
+
     assert subset.passes == []
     assert not (subset.directory / ".partial").exists()
 

@@ -2,9 +2,10 @@
 import { DOMWrapper, mount }    from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { speed }                            from '../../../../../theme/components/studies/gauge/air.ts'
-import { SoundAir }                         from '../../../../../theme/components/studies/gauge/gauge.tsx'
+import { speed }                          from '../../../../../theme/components/studies/gauge/air.ts'
+import { SoundAir }                       from '../../../../../theme/components/studies/gauge/gauge.tsx'
 import { frames, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
+import { offScaleIn }                     from '../../../../common/harness/served.ts'
 
 /**
  * The two sensors on the page, the drawing laid at its own size on the screen,
@@ -58,5 +59,11 @@ describe('the air under the sensors', () => {
     const { widget } = shown()
     await resize(342)
     expect(widget.find('svg[role=group]').attributes('viewBox')).toBe('0 0 342 370')
+  })
+})
+
+describe('the widget as the server renders it', () => {
+  test('holds the air over the gauge to a fixed count of places and declared opacities', async () => {
+    expect(await offScaleIn(SoundAir)).toStrictEqual([])
   })
 })

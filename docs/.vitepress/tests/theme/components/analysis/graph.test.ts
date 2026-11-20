@@ -127,7 +127,7 @@ describe('the key the drawing carries', () => {
   })
 
   test('names every mark it shows, so no dot stands with nothing to say', () => {
-    for (const said of keyed()) expect(said).not.toBe('')
+    expect(keyed().filter(said => said === '')).toStrictEqual([])
   })
 
   test('draws the graph itself beside the key', () => {
