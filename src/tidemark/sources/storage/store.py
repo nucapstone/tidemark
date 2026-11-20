@@ -5,7 +5,8 @@ filled it beside the `Replacements` its fetches made once the source revised
 what the directory held, and reads the `Fingerprint` of what a fetch keeps
 there, hashing only the files whose `Stamps` no longer match them, which
 an analysis step reads the directory through as a `Snapshot`, beside the
-`Pinned` readings of a series a table records it read. A fetch whose request
+`Pinned` readings of a series a table records it read, which a check keeps
+as `PinnedFiles` beside the files it read them from. A fetch whose request
 differs from the recorded one, the two compared as parsed JSON, empties the
 directory first. `tidemark clean`, which the `data:clean` task runs, removes
 everything under `data/` except the stakeholder's files and the record of
@@ -636,7 +637,8 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The SHA-256 digest of each column's values, sorted on their own by the
     key `ranked` writes and laid out as `encoded` lays them out, in
-    hexadecimal, under the column's name.
+    hexadecimal, under the column's name, or none where `read` took the pin
+    without them.
     """
 
     digest: str
@@ -824,11 +826,12 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         ).list.join("")
 
     @classmethod
-    def read(cls, readings: LazyFrame) -> Self | None:
+    def read(cls, readings: LazyFrame, *, columns: bool = True) -> Self | None:
         """
         Reads the readings `readings` holds, each carrying its instant under
         `time`, ordering them for `digest` by `time` and sorting on every
-        other column only the readings sharing an instant.
+        other column only the readings sharing an instant, and hashing each
+        column apart only where `columns` is set.
 
         Returns:
             Their pin, or `None` where `readings` holds none.
@@ -867,6 +870,7 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                         frame.select(name).sort(keys[name], nulls_last=True)
                     )
                     for name in named
+                    if columns
                 }
             ),
             digest = cls.hashed(frame.get_column(name).gather(order) for name in named),
@@ -884,6 +888,71 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             and other.digest      == self.digest
             and other.through     == self.through
         )
+
+
+class PinnedFiles(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    The pin a check took of one series without the digest of each column,
+    beside the `Fingerprint` of the files it read the series from, kept
+    under `.cache/pins/`, which a later check reads in place of pinning the
+    series again for as long as those files read the same.
+    """
+
+    files: Fingerprint
+    """
+    The fingerprint of the files holding the series when the pin was taken.
+    """
+
+    pinned: Pinned | None
+    """
+    The pin, or none where the series held no readings.
+    """
+
+    @classmethod
+    def checked(cls, files: Fingerprint, name: str, readings: LazyFrame) -> Pinned | None:
+        """
+        Pins `readings` without the digest of each column, reading the pin
+        kept under `name` wherever it was taken from files fingerprinted
+        as `files`, and otherwise pinning them and keeping that pin under
+        `name` in place of the one kept before, as `Store.replacing` writes
+        a file.
+
+        Returns:
+            The pin, or `None` where `readings` holds none.
+        """
+        path = cls.path(name)
+
+        try:
+            kept = cls.model_validate_json(path.read_bytes())
+        except FileNotFoundError, ValidationError:
+            kept = None
+
+        if kept is not None and kept.files == files:
+            return kept.pinned
+
+        pinned = Pinned.read(readings, columns=False)
+        path.parent.mkdir(exist_ok=True, parents=True)
+
+        with Store.replacing(path) as partial:
+            partial.write_text(
+                cls(files=files, pinned=pinned).model_dump_json(),
+                encoding = "utf-8"
+            )
+
+        return pinned
+
+    @staticmethod
+    def path(name: str) -> Path:
+        """
+        Locates the file keeping the pin kept under `name`, under
+        `Store.cache`.
+        """
+        return Store.cache("pins") / f"{name}.json"
 
 
 class Snapshot[R: BaseModel](
