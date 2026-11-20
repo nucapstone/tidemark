@@ -142,6 +142,29 @@ describe('the cache builds share', () => {
   })
 })
 
+describe('the content builds sharing the cache drop', () => {
+  test('lets two builds drop the same stale cards at once', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    const stale    = await Promise.all(Array.from({ length: 64 }, (_, n) => `stale ${n}`)
+      .map(key => put(cache, key, Buffer.from(key))))
+    await Promise.all(['checkout', 'replay']
+      .map(dist => new Cards(cache, KIT).write(path.join(root, dist), SHOWN)))
+    expect(await Promise.all(stale.map(integrity => get.hasContent(cache, integrity))))
+      .toStrictEqual(stale.map(() => false))
+  })
+
+  test('keeps the content a dropped entry shares with an entry a build still holds', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    const dist     = path.join(root, 'checkout')
+    await new Cards(cache, KIT).write(path.join(root, 'replay'), RENAMED)
+    fs.renameSync(path.join(root, 'replay'), path.join(root, 'gone'))
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    expect((await get(cache, `built ${dist}`)).metadata).toHaveLength(SHOWN.size)
+  })
+})
+
 describe('the card the dev server draws', () => {
   test('draws a card once for the dev server, taking it from the cache the build keeps after', async ({ checkout }) => {
     const { root } = checkout()

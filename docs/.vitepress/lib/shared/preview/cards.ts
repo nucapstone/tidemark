@@ -3,7 +3,7 @@ import fs                    from 'node:fs'
 import path                  from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
-import { get, ls, put, rm, verify } from 'cacache'
+import { get, ls, put, rm } from 'cacache'
 
 import manifest                                  from '../../../../package.json' with { type: 'json' }
 import { cacheDir }                              from '../site/paths.ts'
@@ -132,12 +132,16 @@ export class Cards {
       await put(this.#cache, record, '', { metadata: kept })
     }
 
-    const entries = await ls(this.#cache)
-    const builds  = Object.values(entries)
+    const entries = Object.values(await ls(this.#cache))
+    const builds  = entries
       .filter(({ key }) => key.startsWith(BUILT) && fs.existsSync(key.slice(BUILT.length)))
-    const stale   = new Set(Object.keys(entries))
-      .difference(new Set([...builds.map(({ key }) => key), ...builds.flatMap(({ metadata }) => metadata)]))
-    await Promise.all([...stale].map(key => rm(this.#cache, key)))
-    if (stale.size > 0) await verify(this.#cache)
+    const live    = new Set([...builds.map(({ key }) => key), ...builds.flatMap(({ metadata }) => metadata)])
+
+    const { held = [], stale = [] } = Object.groupBy(entries, ({ key }) => live.has(key) ? 'held' : 'stale')
+    await Promise.all(stale.map(({ key }) => rm(this.#cache, key)))
+    // `rm.content` resolves false on content another build removed first (cacache 21.0.1 `content/rm.js`).
+    const orphans = new Set(stale.map(({ integrity }) => integrity))
+      .difference(new Set(held.map(({ integrity }) => integrity)))
+    await Promise.all([...orphans].map(integrity => rm.content(this.#cache, integrity)))
   }
 }
