@@ -30,7 +30,8 @@ def asked(
     request     : FixtureRequest
 ) -> list[str]:
     """
-    Stands in for `Replay.prepare`, for `Replay.serve`, serving the
+    Stands in for `Replay.prepare` and `Replay.install`, for `Replay.serve`,
+    serving the
     addresses a case names through an indirect parameter, or `SERVED`, and
     none where a port is taken, for `Replay.vacant`, finding every port free
     where `serve` would serve on some, and for `Replay.failed`, which reads
@@ -40,6 +41,7 @@ def asked(
         What the stand-ins were asked to do, in order.
     """
     asked = []
+    monkeypatch.setattr(Replay, "install", lambda replayed: asked.append("install"))
     monkeypatch.setattr(Replay, "prepare", lambda replayed: asked.append("prepare"))
     monkeypatch.setattr(
         Replay,
@@ -118,8 +120,9 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     tag     : str | None
 ):
     """
-    Asserts that the task prepares the clone, runs each step in turn under
-    the variables naming the replay's directory and tag, stops at the first
+    Asserts that the task prepares the clone, runs the seed while the clone
+    installs, then each other step in turn, each under the variables naming
+    the replay's directory and tag, stops at the first
     step that fails exiting 1, and serves both sites once every step passes,
     exiting 1 where a port taken leaves it serving neither.
     """
@@ -132,7 +135,7 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
         status,
         list(ran)
     )
-    assert asked == ["prepare", *(["serve"] if failing is None else [])]
+    assert asked == ["prepare", "install", *(["serve"] if failing is None else [])]
     assert set(named) == {(str(Replay(tag=tag).directory), tag or "")}
 
 
@@ -176,7 +179,7 @@ def test_the_replay_prints_its_verdict_before_serving_and_exits_1_on_a_failed_ch
 
     assert replay.replay(tag) == status
     assert capsys.readouterr().out.splitlines() == [verdict]
-    assert asked == ["prepare", "serve"]
+    assert asked == ["prepare", "install", "serve"]
 
 
 def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
@@ -263,4 +266,4 @@ def test_the_replay_stops_at_its_verdict_under_no_serve(
     stepping(fp)
 
     assert replay.app(["1.1.0", "--no-serve"], result_action="return_value") == status
-    assert asked == ["prepare", "vacant"]
+    assert asked == ["prepare", "install", "vacant"]

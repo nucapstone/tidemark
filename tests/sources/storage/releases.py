@@ -23,6 +23,7 @@ from pytest            import MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape
 from tarfile           import OutsideDestinationError, TarInfo, open as opened
+from typing            import BinaryIO
 from unittest.mock     import Mock
 
 from tidemark.site.identity.schemas      import Terminal
@@ -79,12 +80,13 @@ def test_an_asset_reading_otherwise_than_its_listed_digest_is_refused(
     GitHub lists, or that GitHub lists no digest for, is refused, naming the
     digest the file reads as beside the listed one.
     """
-    downloaded = tmp_path / "coops.tar.zst"
-    downloaded.write_bytes(b"tar")
-    read = f"sha256:{sha256(b'tar').hexdigest()}"
+    read = sha256(b"tar").hexdigest()
 
-    with raises(Unseeded, match=f"coops.tar.zst reads as {read}, where GitHub lists"):
-        Asset(digest=digest, name="coops.tar.zst", state="uploaded").check(downloaded)
+    with raises(
+        Unseeded,
+        match = f"coops.tar.zst reads as sha256:{read}, where GitHub lists"
+    ):
+        Asset(digest=digest, name="coops.tar.zst", state="uploaded").check(read)
 
 
 @mark.parametrize(
@@ -408,9 +410,9 @@ def test_a_joined_stream_reads_each_file_in_turn_and_leaves_each_in_place(
     tmp_path: Path
 ):
     """
-    Asserts that a joined stream reads each file it is given in turn as one
-    stream, asking for the next only once it reads to the end of the one
-    before, and leaves every file where it found it.
+    Asserts that a joined stream reads each stream it is given in turn as
+    one, asking for the next only once it reads to the end of the one
+    before, closing each it read, and leaves every file where it found it.
     """
     paths = [tmp_path / f"coops.tar.zst.{piece}" for piece in (1, 2, 3)]
     asked = []
@@ -418,13 +420,16 @@ def test_a_joined_stream_reads_each_file_in_turn_and_leaves_each_in_place(
     for path, data in zip(paths, (b"abc", b"de", b"f"), strict=True):
         path.write_bytes(data)
 
-    def given() -> Iterator[Path]:
+    streams = []
+
+    def given() -> Iterator[BinaryIO]:
         """
-        Yields each file, recording each as it is asked for.
+        Yields each file opened, recording each as it is asked for.
         """
         for path in paths:
             asked.append(path.name)
-            yield path
+            streams.append(path.open("rb"))
+            yield streams[-1]
 
     with Joined(given()) as stream:
         unread   = list(asked)
@@ -436,6 +441,7 @@ def test_a_joined_stream_reads_each_file_in_turn_and_leaves_each_in_place(
         True, b"abcdef",
         [path.name for path in paths]
     )
+    assert all(each.closed for each in streams)
     assert sorted(path.name for path in tmp_path.iterdir()) == asked
 
 
@@ -587,6 +593,44 @@ def test_pruning_keeps_only_the_pinned_files_of_a_cache_no_clone_shares(
             *(pin.hexdigest for pin in pinned.assets.values()),
             *(["0" * 64] if shared else [])
         ]
+    )
+
+
+@mark.usefixtures("data")
+def test_pruning_keeps_the_files_the_record_of_each_tag_a_replay_seeded_pins(
+    monkeypatch : MonkeyPatch,
+    pinned      : Packs,
+    tmp_path    : Path
+):
+    """
+    Asserts that pruning keeps each file the record of a tag a replay keeps
+    a folder for pins, beside each the record itself pins, and removes one
+    only a tag no replay seeded pins, the working tree's folder naming no
+    tag.
+    """
+    records = {
+        tag: Packs(
+            assets = frozendict(
+                {Pack.COOPS.asset: Pin(digest=f"sha256:{digit * 64}", size=3)}
+            ),
+            parts = "0" * 64
+        )
+        for tag, digit in (("1.2.0", "2"), ("1.3.0", "1"))
+    }
+    monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: records.get(ref)))
+
+    for folder in ("1.3.0", "working"):
+        (Release.replays() / folder).mkdir(parents=True)
+
+    pinned.cache(tmp_path / "packs")
+
+    for digit in "12":
+        (Release.cache() / (digit * 64)).write_bytes(b"tar")
+
+    pinned.prune()
+
+    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
+        ["1" * 64, *(pin.hexdigest for pin in pinned.assets.values())]
     )
 
 
@@ -973,8 +1017,8 @@ def test_a_release_unpacks_each_tar_from_the_release_its_record_names(
         )
 
     assert unpacked == [f"swot/l2/expert/{part}", "swot/l2/expert/manifest.json"]
-    assert [each[3] for each in released.calls if each[2] == "download"] == [
-        "0.5.0", "0.4.0"
+    assert sorted(each[3] for each in released.calls if each[2] == "download") == [
+        "0.4.0", "0.5.0"
     ]
 
 
@@ -1732,20 +1776,15 @@ def test_a_seed_reads_no_release_later_than_the_code_running(
         assert Release.carrying(Pack.COOPS).tag == read
 
 
-def test_an_asset_reading_as_its_listed_digest_passes(tmp_path: Path):
+def test_an_asset_reading_as_its_listed_digest_passes():
     """
     Asserts that a downloaded file whose SHA-256 digest is the one GitHub
     lists passes the check.
     """
-    downloaded = tmp_path / "swot-expert.tar.zst"
-    downloaded.write_bytes(b"tar")
+    read = sha256(b"tar").hexdigest()
 
-    Asset(
-        digest = f"sha256:{sha256(b'tar').hexdigest()}",
-        name   = "swot-expert.tar.zst",
-        state  = "uploaded"
-    ).check(
-        downloaded
+    Asset(digest=f"sha256:{read}", name="swot-expert.tar.zst", state="uploaded").check(
+        read
     )
 
 
@@ -1919,17 +1958,22 @@ def test_unpacking_a_tar_whose_later_piece_differs_from_its_digest_moves_nothing
     tmp_path    : Path
 ):
     """
-    Asserts that a tar whose last piece no longer reads as the digest GitHub
-    lists for it stops the seed on that piece before the block runs.
+    Asserts that a tar whose last piece the download cache keeps no longer
+    reading as the digest GitHub lists for it stops the seed on that piece
+    before the block runs, removing the piece from the cache.
     """
     monkeypatch.setattr(Release, "largest", 64)
     written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
     released(carried={Pack.COOPS: written})
-    written[-1].write_bytes(b"other")
+    kept = Release.cache() / Fingerprint.digest(written[-1])
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(b"other")
 
     with raises(Unseeded, match=rf"^{written[-1].name} reads as sha256:"):
         with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
             raise AssertionError("the block ran")
+
+    assert not kept.exists()
 
 
 def test_unpacking_pieces_of_two_tars_moves_nothing(

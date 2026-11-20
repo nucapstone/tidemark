@@ -647,6 +647,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     )
 
     replay.prepare()
+    replay.install()
 
     linked = replay.clone.path / "data" / "swot"
     assert (
