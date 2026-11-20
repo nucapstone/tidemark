@@ -18,6 +18,7 @@ from types           import CodeType
 
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, Variant
+from tidemark.sources.swot.corrections import Correction
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Reach
@@ -81,13 +82,17 @@ def sample(
     A Level 3 sample carries `height` as its mean sea surface beside no
     anomaly and no correction, and takes `quality` as its `quality_flag`.
     Either level carries `load` as its load tide, which it takes out of
-    `height`, and `coast` as its distance to the OpenStreetMap coastline.
-    A Level 2 sample carries `height` as both of its heights beside no
-    crossover correction and no tide, and takes `quality` as the band of
-    both, `error` as its random error, `coast` as the distance to the coast
-    its file gives as well, and `surface` as its surface type.
+    `height` beside the permanent tide at the sample's latitude, and `coast`
+    as its distance to the OpenStreetMap coastline. A Level 2 sample carries
+    `height` as both of its heights beside no crossover correction and no
+    tide, and takes `quality` as the band of both, `error` as its random
+    error, `coast` as the distance to the coast its file gives as well, and
+    `surface` as its surface type.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
+    posed  = height + load - DataFrame({"latitude": [float(placed.latitude)]}).select(
+        Correction.PERMANENT_TIDE.added(level)
+    ).item()
     shared = {
         "coastline_distance" : coast,
         "cycle_number"       : cycle_number,
@@ -104,7 +109,7 @@ def sample(
         return shared | {
             "dac"             : 0.0,
             "internal_tide"   : 0.0,
-            "mss"             : height + load,
+            "mss"             : posed,
             "ocean_tide"      : 0.0,
             "quality_flag"    : quality,
             "ssha_unfiltered" : 0.0
@@ -116,8 +121,8 @@ def sample(
         "height_cor_xover"    : 0.0,
         "pole_tide"           : 0.0,
         "solid_earth_tide"    : 0.0,
-        "ssh_karin"           : height + load,
-        "ssh_karin_2"         : height + load,
+        "ssh_karin"           : posed,
+        "ssh_karin_2"         : posed,
         "ssh_karin_2_quality" : quality,
         "ssh_karin_quality"   : quality,
         "ssh_karin_uncert"    : error

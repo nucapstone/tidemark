@@ -21,8 +21,6 @@ out as `_quality`.
 from collections.abc import Mapping
 from datetime        import timedelta
 from enum            import StrEnum, auto, nonmember
-from functools       import reduce
-from operator        import add, sub
 from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
 from polars                import Boolean, Expr, Float64, Int64, List, String, col, lit, when
@@ -30,19 +28,8 @@ from typing                import Any, Self
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
 from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
+from tidemark.sources.swot.corrections import Correction
 from tidemark.sources.swot.exceptions  import Unattributed
-
-RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
-"""
-The terms a Level 3 height adds back to `ssha_unfiltered`, in the order they
-are added.
-"""
-
-CRUST = ("solid_earth_tide", "pole_tide", "load_tide_fes")
-"""
-The tides that move the crust a gauge stands on, which the Level 2 pass
-height and `surfaced` subtract in the order they are named.
-"""
 
 GOOD = ("good", "eclipse")
 """
@@ -614,45 +601,27 @@ class SampleSchema(PartSchema):
         distance of zero therefore keeps every sample, and one above zero
         keeps the samples at least that far out to sea.
 
-        On Level 2, the height is the one `config` names, with the
-        crossover correction added and the solid Earth tide, the pole tide,
-        and the load tide taken out. JPL D-56407 computes the crossover
-        correction without applying it to any height, and leaves the
-        three tides in `ssh_karin` and `ssh_karin_2`, taking them out
-        only from the anomaly, and over land keeping only the load tide in
-        `ocean_tide_fes` (§4.1.3). Each tide moves the ground a gauge stands
-        on, so the gauge records none of them. No Level 3 file carries the
-        solid Earth tide or the pole tide to add back, so the height holds
-        the terms the Level 3 height holds.
-
-        On Level 3, the height adds back to `ssha_unfiltered` the mean sea
-        surface, the ocean tide, the dynamic atmospheric correction, and
-        the internal tide, the terms the handbook's `comment` attributes
-        name as removed (§6.1). Rong and colleagues rebuilt the total water
-        level from this product by adding back the first three, and the
-        internal tide joins them since a gauge records the water's rise and
-        fall with it. The load tide then comes out, as the Level 2 height
-        takes it out, since `ocean_tide` holds the ocean tide and its load
-        tide summed (Table 5) and only AVISO's Technical file separates
-        the load tide (Table 6). `Samples.nearby` gives each sample the
+        Each level rebuilds its height through `Correction.rebuilt`,
+        on Level 2 from the height `config` names and on Level 3 from
+        `ssha_unfiltered`. `Samples.nearby` gives each Level 3 sample the
         load tide as `load_tide_fes`, which the Level 2 Expert file of the
-        same pass computes from the same FES2022 model. The file names no
-        ellipsoid for the sum, whereas it names its mean sea surface as
-        CNES_CLS_2025, which AVISO publishes above WGS 84. A sample counts
-        as good at a `quality_flag` of `good` or `eclipse`, the values 0
-        and 3 the handbook recommends keeping (§2.5), whatever band `config`
-        names. The product carries no random error or surface type, so those
-        columns stay empty, and the editing that set `quality_flag` already
-        read the surface type (§2.5).
+        same pass computes from the same FES2022 model, since only AVISO's
+        Technical file separates the load tide from `ocean_tide` (Table
+        6). The Level 3 file names no ellipsoid for its sum, whereas it
+        names its mean sea surface as CNES_CLS_2025, which AVISO publishes
+        above WGS 84. A Level 3 sample counts as good at a `quality_flag`
+        of `good` or `eclipse`, the values 0 and 3 the handbook recommends
+        keeping (§2.5), whatever band `config` names. The product carries
+        no random error or surface type, so those columns stay empty, and
+        the editing that set `quality_flag` already read the surface type
+        (§2.5).
         """
         match level:
             case Level.L2:
                 measures = [
-                    reduce(
-                        sub,
-                        map(col, CRUST),
-                        col(config.height) + col("height_cor_xover")
-                    ).alias("height_ellipsoid"),
+                    Correction.rebuilt(col(config.height), level).alias(
+                        "height_ellipsoid"
+                    ),
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
                         "quality"
@@ -665,10 +634,9 @@ class SampleSchema(PartSchema):
                 ]
             case Level.L3:
                 measures = [
-                    (
-                        reduce(add, map(col, ("ssha_unfiltered", *RESTORED)))
-                        - col("load_tide_fes")
-                    ).alias("height_ellipsoid"),
+                    Correction.rebuilt(col("ssha_unfiltered"), level).alias(
+                        "height_ellipsoid"
+                    ),
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
                     lit(None, Boolean).alias("surface")

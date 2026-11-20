@@ -26,7 +26,8 @@ from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
-from tidemark.sources.swot.frames      import CRUST, GOOD, Temporality
+from tidemark.sources.swot.corrections import CRUST
+from tidemark.sources.swot.frames      import GOOD, Temporality
 from tidemark.sources.swot.samples     import Samples
 
 CENTERED = col("difference") - (

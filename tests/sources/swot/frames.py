@@ -296,22 +296,27 @@ def test_a_table_missing_a_declared_column_fails_its_schema():
 
 
 @mark.usefixtures("data")
-def test_a_level_2_height_adds_the_crossover_and_takes_out_both_tides():
+def test_a_level_2_height_adds_the_crossover_and_takes_out_the_tides_of_the_crust():
     """
     Asserts that a Level 2 height adds the crossover correction to the
-    height the settings name and takes out the solid Earth tide and the pole
-    tide, which the product leaves in it.
+    height the settings name and takes out the solid Earth tide, the pole
+    tide, and the permanent tide, 30.14 mm at 45 degrees north, which the
+    product leaves in it.
     """
     frame = DataFrame([sample(-27.0, Level.L2)]).with_columns(
         height_cor_xover = lit(0.05),
+        latitude         = lit(45.0),
         pole_tide        = lit(0.002),
         solid_earth_tide = lit(0.1),
-        ssh_karin        = lit(-30.0)
+        ssh_karin        = lit(-30.0),
+        ssh_karin_2      = lit(-27.0)
     )
 
-    assert selected(frame)["height_ellipsoid"] == approx(-27.0 + 0.05 - 0.1 - 0.002)
+    assert selected(frame)["height_ellipsoid"] == approx(
+        -27.0 + 0.05 - 0.1 - 0.002 + 0.03014375
+    )
     assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(
-        -30.0 + 0.05 - 0.1 - 0.002
+        -30.0 + 0.05 - 0.1 - 0.002 + 0.03014375
     )
 
 
@@ -319,17 +324,20 @@ def test_a_level_2_height_adds_the_crossover_and_takes_out_both_tides():
 def test_a_level_3_height_adds_back_every_correction_its_anomaly_removed():
     """
     Asserts that a Level 3 height adds the mean sea surface, the ocean tide,
-    the atmosphere's effect, and the internal tide back onto the anomaly.
+    the atmosphere's effect, and the internal tide back onto the anomaly,
+    and takes out the permanent tide, 30.14 mm at 45 degrees north.
     """
     frame = DataFrame([sample(-27.0, Level.L3)]).with_columns(
         dac             = lit(0.03),
         internal_tide   = lit(0.01),
+        latitude        = lit(45.0),
+        mss             = lit(-27.0),
         ocean_tide      = lit(1.5),
         ssha_unfiltered = lit(0.2)
     )
 
     assert selected(frame)["height_ellipsoid"] == approx(
-        -27.0 + 0.2 + 1.5 + 0.03 + 0.01
+        -27.0 + 0.2 + 1.5 + 0.03 + 0.01 + 0.03014375
     )
 
 

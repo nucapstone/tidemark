@@ -33,6 +33,7 @@ from tidemark.site.identity.terminal      import documented
 from tidemark.site.identity.values        import Values
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.releases    import Release
+from tidemark.sources.swot.corrections    import Correction
 from tidemark.sources.swot.example        import Example
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
@@ -416,6 +417,11 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/methods/comparison.md"),
                 "comparison-",
                 {"outlined": Comparison.outlined}
+            ),
+            Region(
+                name     = "corrections",
+                page     = Path("docs/pages/methods/heights.md"),
+                rendered = Correction.tabled
             ),
             *Region.each(
                 Path("docs/pages/findings/statistics.md"),

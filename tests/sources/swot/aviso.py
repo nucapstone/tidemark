@@ -45,15 +45,15 @@ from tidemark.sources.storage.releases   import Credit, Pack, Release
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.sources.swot               import schemas
 from tidemark.sources.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.sources.swot.corrections   import RESTORED
 from tidemark.sources.swot.exceptions    import Truncated
-from tidemark.sources.swot.frames        import RESTORED, SampleSchema
+from tidemark.sources.swot.frames        import SampleSchema
 from tidemark.sources.swot.samples       import Footer, Samples, Sampling
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Parts, Reach, Subset, Window
 
 pytestmark = [mark.reads(), mark.usefixtures("shelved")]
-
-GAUGE = (43.65, -70.25)
+GAUGE      = (43.65, -70.25)
 
 
 def catalog(*hrefs: str, datasets: tuple[str, ...] = ()) -> Answered:
