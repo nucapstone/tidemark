@@ -2219,30 +2219,33 @@ def test_sampling_reads_the_digests_once_for_the_worker(
     pytester    : Pytester
 ):
     """
-    Asserts that two cases under the command tests' conftest take one
-    reading of the code digests between them, as `Sampling.sourced` hands
-    each one.
+    Asserts that two cases in two modules under the command tests' conftest
+    take one reading of the code digests between them, as `Sampling.sourced`
+    hands each one.
+    """
+    case = """
+        from read import read
+
+        from tidemark.sources.swot.samples import Sampling
+
+        def test_case():
+            read.append(Sampling.sourced())
+
+            assert read[0] is read[-1]
     """
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     pytester.makeini("[pytest]\n")
     pytester.makeconftest(Path(__file__).with_name("conftest.py").read_text())
-    pytester.makepyfile(
-        """
-        from pytest import mark
+    pytester.makepyfile(read="read = []", test_first=case, test_second=case)
 
-        from tidemark.sources.swot.samples import Sampling
-
-        read = []
-
-        @mark.parametrize("case", ["first", "second"])
-        def test_case(case):
-            read.append(Sampling.sourced())
-
-            assert read[0] is read[-1]
-        """
-    )
-
-    pytester.runpytest().assert_outcomes(passed=2)
+    pytester.runpytest_inprocess(
+        "-p",
+        "no:randomly",
+        "-p",
+        "no:syrupy",
+        "-p",
+        "no:pytest-testmon"
+    ).assert_outcomes(passed=2)
 
 
 @mark.parametrize(
