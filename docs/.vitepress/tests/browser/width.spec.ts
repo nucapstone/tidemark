@@ -119,7 +119,7 @@ for (const { floor, narrow, path, shown, where } of TERMINALS) {
     const screen = page.getByLabel('Terminal, showing a fresh install')
     await expect(screen).toContainText(CLOSING)
     const [inner, wide] = await screen.evaluate(element => [element.clientWidth, element.scrollWidth])
-    expect(wide, 'the setup script’s strip runs no wider than the terminal’s screen').toBeLessThanOrEqual(inner)
+    expect(wide, 'the install terminal’s rows run no wider than its screen').toBeLessThanOrEqual(inner)
   })
 
   test(`the install terminal ${where} holds its type at 14 px in a window narrower than ${floor} px`, async ({ page }) => {
