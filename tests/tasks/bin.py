@@ -17,7 +17,7 @@ from subprocess   import PIPE, STDOUT, run
 
 from tidemark.tooling.repo.tree import Tree
 
-pytestmark = mark.reads(".mise")
+pytestmark = mark.reads(".mise", "src/tidemark/tooling/startup")
 
 
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])

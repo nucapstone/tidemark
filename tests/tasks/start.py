@@ -25,7 +25,7 @@ from typing       import Protocol
 
 from tidemark.sources.services.schemas import Fetched
 
-pytestmark = mark.reads("docs/public/bootstrap.toml", "docs/public/start")
+pytestmark = mark.reads(".mise", "docs/public/bootstrap.toml", "docs/public/start")
 
 PUBLIC = ROOT / "docs/public"
 """
