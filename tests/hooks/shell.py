@@ -57,6 +57,33 @@ def test_parse_reads_past_an_env_s_string_whose_quote_never_closes(
     assert Script.parsed(command).commands == commands
 
 
+def test_parse_reads_words_and_scopes_past_text_of_several_bytes():
+    """
+    Pins that a command holding characters of several bytes ahead of its
+    nodes reads each word, each written file, and each scope whole, the
+    scope of a subshell or a substitution starting at the character, not the
+    byte, that opens it.
+    """
+    command = 'echo "🪼 é" > ñ.txt && (cd "dé" && git stash); echo $(ls ñ)'
+    script  = Script.parsed(command)
+
+    assert script.commands == (
+        ("echo", "🪼 é"),
+        ("cd", "dé"),
+        ("git", "stash"),
+        ("echo", "$(ls ñ)"),
+        ("ls", "ñ")
+    )
+    assert script.writes == ("ñ.txt",)
+    assert script.scopes == (
+        (),
+        (command.index("("),),
+        (command.index("("),),
+        (),
+        (command.index("$("),)
+    )
+
+
 def test_parse_splits_a_command_line_into_argument_vectors():
     """
     Pins one argument vector per simple command, in source order.

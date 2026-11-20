@@ -1,5 +1,6 @@
 import type { VNode } from 'vue'
 
+import { COMMAND }                            from '../../../lib/shared/reproduce/session.ts'
 import * as pages                             from './pages.tsx'
 import { PORTS, type Side, Who, bold, code }  from './parts.tsx'
 import type { Preview }                       from './previews.tsx'
@@ -79,12 +80,12 @@ export const LEGS: readonly ((tag: string) => Omit<Leg, 'n'>)[] = [
     summary : ['WSL 2 gives Windows the Linux every later step runs in.'],
     title   : 'Linux on Windows'
   }),
-  tag => ({
+  () => ({
     act     : {
       kind  : 'run',
       label : 'Run in a terminal',
       lang  : 'bash',
-      lines : ['curl -fsSL https://tidemark.fyi/start | sh']
+      lines : [COMMAND]
     },
     does    : [
       ['Installs ', code('mise'), ', which installs ', bold('everything else')],
@@ -97,7 +98,7 @@ export const LEGS: readonly ((tag: string) => Omit<Leg, 'n'>)[] = [
       '.'
     ],
     preview : {
-      body   : () => <StartSession tag={tag} />,
+      body   : () => <StartSession />,
       href   : '/reproduce/clone#the-setup-script',
       title  : 'The Setup Script',
       titled : true

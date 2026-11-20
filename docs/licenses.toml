@@ -17,8 +17,10 @@ files          = [
     "docs/kit/**/*.tsx",
     "docs/pages/**",
     "docs/public/CREDITS.md",
+    "docs/public/bootstrap.toml",
     "docs/public/coverage*.json",
     "docs/public/favicon.svg",
+    "docs/public/mise",
     "docs/public/start",
     "src/tidemark/**/*.css",
     "src/tidemark/**/*.json",
@@ -29,7 +31,7 @@ files          = [
 ]
 name           = "MIT License"
 redistribution = "Permitted on that condition, for any use."
-scope          = "the code, the site, the tables the package computes, and the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it, each under its own copyright line"
+scope          = "the code, the site, the tables the package computes, the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it, and the `mise` installer the site serves, each under its own copyright line"
 text           = ["LICENSE.md"]
 
 [[licenses.MIT.holders]]
@@ -119,6 +121,10 @@ packages   = ["vitepress"]
 copyrights = ["Copyright (c) 2013-present Cole Bemis"]
 embedded   = true
 packages   = ["vitepress"]
+
+[[licenses.MIT.holders]]
+copyrights = ["Copyright (c) 2025 Jeff Dickey"]
+files      = ["docs/public/mise"]
 
 [licenses."OFL-1.1"]
 asks           = "Each copy of a font carries its family's copyright line and this license, as a file beside it or in the font's metadata. One text may cover several families where each family's copyright line stays. A modified font takes no Reserved Font Name its family declares."
