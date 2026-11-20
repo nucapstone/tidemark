@@ -15,10 +15,11 @@ from pytest  import MonkeyPatch, mark, param
 from re      import fullmatch
 from types   import SimpleNamespace
 
-from tidemark.analysis.pipeline        import keys
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.analysis.pipeline.keys   import StepCache, hash_frame
+from tidemark.sources.storage          import store
+from tidemark.sources.storage.store    import Fingerprint
 
 TABLE = DataFrame({"pass_number": [214, 242], "station": ["8413320", "8418150"]})
 
@@ -86,8 +87,8 @@ def test_a_module_outside_any_package_is_located_as_its_own_file(
     """
     root = packaged(modules)
 
-    assert StepCache.located("outside") == {"outside.py": root / "outside.py"}
-    assert StepCache.located("posed") == {
+    assert Fingerprint.located("outside") == {"outside.py": root / "outside.py"}
+    assert Fingerprint.located("posed") == {
         "posed/helper.py" : root / "posed" / "helper.py",
         "posed/steps.py"  : root / "posed" / "steps.py"
     }
@@ -114,7 +115,7 @@ def test_the_basis_moves_with_the_distributions_and_the_interpreter(
     distributions or the interpreter's version read differently.
     """
     with monkeypatch.context() as patched:
-        patched.setattr(keys, name, value)
+        patched.setattr(store, name, value)
         moved = based(MODULE)
 
     assert based(MODULE) != moved

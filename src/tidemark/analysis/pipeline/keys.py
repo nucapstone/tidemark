@@ -13,14 +13,11 @@ from hamilton.caching         import fingerprinting
 from hamilton.caching.adapter import HamiltonCacheAdapter
 from hamilton.caching.stores.file   import FileResultStore
 from hamilton.caching.stores.memory import InMemoryMetadataStore
-from hashlib            import sha256
-from importlib.metadata import distributions
-from importlib.util     import find_spec
-from pathlib            import Path
-from polars             import DataFrame
-from sys                import version
-from tempfile           import TemporaryDirectory
-from typing             import Any, Self
+from hashlib  import sha256
+from pathlib  import Path
+from polars   import DataFrame
+from tempfile import TemporaryDirectory
+from typing   import Any, Self
 
 from tidemark.sources.storage.store import Fingerprint
 
@@ -58,44 +55,10 @@ class StepCache(HamiltonCacheAdapter):
     def basis(self) -> str:
         """
         Fingerprints what every step's result rests on beyond its own
-        source, meaning the SHA-256 of every `.py` file of the package
-        each module of `modules` belongs to under its path in that package,
-        the name and version of each installed distribution, and the
-        interpreter's version, read once per adapter.
-
-        Returns:
-            The fingerprint Hamilton takes of the three, as `hash_value`
-            takes one of a mapping.
+        source, as `Fingerprint.code` reads it of `modules`, once per
+        adapter.
         """
-        sources = {
-            name: Fingerprint.digest(path)
-            for package in {module.partition(".")[0] for module in self.modules}
-            for name, path in self.located(package).items()
-        }
-        installed = {held.name: held.version for held in distributions()}
-
-        return fingerprinting.hash_value(
-            {"distributions": installed, "interpreter": version, "sources": sources}
-        )
-
-    @staticmethod
-    def located(package: str) -> dict[str, Path]:
-        """
-        Finds the `.py` files of `package`, or the one file of a module
-        that is no package, each under its path in the package, such as
-        `tidemark/analysis/pipeline/keys.py`.
-        """
-        spec = find_spec(package)
-
-        if spec.submodule_search_locations is None:
-            origin = Path(spec.origin)
-            return {origin.name: origin}
-
-        return {
-            f"{package}/{path.relative_to(root).as_posix()}": path
-            for root in map(Path, spec.submodule_search_locations)
-            for path in root.rglob("*.py")
-        }
+        return Fingerprint.code(self.modules)
 
     @classmethod
     @contextmanager

@@ -6,11 +6,11 @@ what the directory held, and reads the `Fingerprint` of what a fetch keeps
 there, hashing only the files whose `Stamps` no longer match them, which
 an analysis step reads the directory through as a `Snapshot`, beside the
 `Pinned` readings of a series a table records it read, which a check keeps
-as `PinnedFiles` beside the files it read them from. A fetch whose request
-differs from the recorded one, the two compared as parsed JSON, empties the
-directory first. `tidemark clean`, which the `data:clean` task runs, removes
-everything under `data/` except the stakeholder's files and the record of
-each run.
+as `PinnedFiles` beside the files it read them from and the code pinning
+them. A fetch whose request differs from the recorded one, the two compared
+as parsed JSON, empties the directory first. `tidemark clean`, which
+the `data:clean` task runs, removes everything under `data/` except the
+stakeholder's files and the record of each run.
 """
 
 from abc                import abstractmethod
@@ -19,14 +19,16 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from datetime           import date
 from enum               import StrEnum, auto
-from functools          import cached_property
+from functools          import cache, cached_property
+from hamilton.caching   import fingerprinting
 from hashlib            import file_digest, sha256
-from importlib.metadata import distribution
+from importlib.metadata import distribution, distributions
+from importlib.util     import find_spec
 from json               import dumps
 from math               import nan
 from numpy              import ndarray, packbits
 from operator           import attrgetter
-from os                 import stat_result
+from os                 import close, stat_result
 from pathlib            import Path
 from polars             import Categorical, DataFrame, DataType, Datetime, Enum, Expr, Int64, LazyFrame, List, Series
 from polars             import String, UInt32, UInt64, arg_sort_by, col, concat_str, element, int_range, lit, when
@@ -35,7 +37,8 @@ from pydantic           import AwareDatetime, BaseModel, Field, RootModel, Valid
 from pydantic_core      import from_json
 from shutil             import rmtree
 from subprocess         import run
-from sys                import platform
+from sys                import platform, version
+from tempfile           import mkstemp
 from time               import time_ns
 from typing             import ClassVar, Self
 
@@ -449,6 +452,30 @@ class Fingerprint(
     """
 
     @staticmethod
+    def code(modules: Iterable[str]) -> str:
+        """
+        Fingerprints what a result computed by the code of `modules` rests
+        on beyond its inputs, meaning the SHA-256 of every `.py` file of
+        the package each module belongs to under its path in that package,
+        the name and version of each installed distribution, and the
+        interpreter's version.
+
+        Returns:
+            The fingerprint Hamilton takes of the three, as `hash_value`
+            takes one of a mapping.
+        """
+        sources = {
+            name: Fingerprint.digest(path)
+            for package in {module.partition(".")[0] for module in modules}
+            for name, path in Fingerprint.located(package).items()
+        }
+        installed = {held.name: held.version for held in distributions()}
+
+        return fingerprinting.hash_value(
+            {"distributions": installed, "interpreter": version, "sources": sources}
+        )
+
+    @staticmethod
     def digest(path: Path) -> str:
         """
         Hashes the file at `path` through SHA-256, the digest GitHub lists
@@ -459,6 +486,25 @@ class Fingerprint(
         """
         with path.open("rb") as read:
             return file_digest(read, "sha256").hexdigest()
+
+    @staticmethod
+    def located(package: str) -> dict[str, Path]:
+        """
+        Finds the `.py` files of `package`, or the one file of a module
+        that is no package, each under its path in the package, such as
+        `tidemark/analysis/pipeline/keys.py`.
+        """
+        spec = find_spec(package)
+
+        if spec.submodule_search_locations is None:
+            origin = Path(spec.origin)
+            return {origin.name: origin}
+
+        return {
+            f"{package}/{path.relative_to(root).as_posix()}": path
+            for root in map(Path, spec.submodule_search_locations)
+            for path in root.rglob("*.py")
+        }
 
     @classmethod
     def read(cls, directory: Path, files: Iterable[Path]) -> Self:
@@ -898,9 +944,15 @@ class PinnedFiles(
 ):
     """
     The pin a check took of one series without the digest of each column,
-    beside the `Fingerprint` of the files it read the series from, kept
-    under `.cache/pins/`, which a later check reads in place of pinning the
-    series again for as long as those files read the same.
+    beside the `Fingerprint` of the files it read the series from and the
+    fingerprint of the code that took it, kept under `.cache/pins/`, which
+    a later check reads in place of pinning the series again for as long as
+    both read the same.
+    """
+
+    basis: str
+    """
+    The `Fingerprint.code` of the package when the pin was taken.
     """
 
     files: Fingerprint
@@ -917,22 +969,23 @@ class PinnedFiles(
     def checked(cls, files: Fingerprint, name: str, readings: LazyFrame) -> Pinned | None:
         """
         Pins `readings` without the digest of each column, reading the pin
-        kept under `name` wherever it was taken from files fingerprinted
-        as `files`, and otherwise pinning them and keeping that pin under
-        `name` in place of the one kept before, as `Store.replacing` writes
-        a file.
+        kept under `name` wherever it was taken from files fingerprinted as
+        `files` by code that `code` reads the same, and otherwise pinning
+        them and keeping that pin under `name` in place of the one kept
+        before, as `Store.replacing` writes a file.
 
         Returns:
             The pin, or `None` where `readings` holds none.
         """
-        path = cls.path(name)
+        path  = cls.path(name)
+        basis = cls.code()
 
         try:
             kept = cls.model_validate_json(path.read_bytes())
         except FileNotFoundError, ValidationError:
             kept = None
 
-        if kept is not None and kept.files == files:
+        if kept is not None and (kept.basis, kept.files) == (basis, files):
             return kept.pinned
 
         pinned = Pinned.read(readings, columns=False)
@@ -940,11 +993,20 @@ class PinnedFiles(
 
         with Store.replacing(path) as partial:
             partial.write_text(
-                cls(files=files, pinned=pinned).model_dump_json(),
+                cls(basis=basis, files=files, pinned=pinned).model_dump_json(),
                 encoding = "utf-8"
             )
 
         return pinned
+
+    @staticmethod
+    @cache
+    def code() -> str:
+        """
+        Reads the `Fingerprint.code` of the package taking every pin, once
+        per process.
+        """
+        return Fingerprint.code([__name__])
 
     @staticmethod
     def path(name: str) -> Path:
@@ -1298,19 +1360,29 @@ class Store(BaseModel, extra="forbid"):
     @contextmanager
     def replacing(path: Path) -> Iterator[Path]:
         """
-        Opens a block writing `path` under its name with a `.part` suffix
-        in place of its own, and renames that file over `path` once the
-        block ends without an error, so an interrupted write never leaves a
-        partial file under the name.
+        Opens a block writing a file `mkstemp` names for this block alone
+        beside `path`, its name opening on that of `path` and ending in
+        `.part`, and renames that file over `path` once the block ends
+        without an error, removing it otherwise, so an interrupted write
+        never leaves a partial file under the name and two writers of one
+        path never share a temporary file.
 
         Yields:
             The temporary name to write.
         """
-        partial = path.with_suffix(Store.incomplete)
+        descriptor, name = mkstemp(
+            dir    = path.parent,
+            prefix = f"{path.name}.",
+            suffix = Store.incomplete
+        )
+        close(descriptor)
+        partial = Path(name)
 
-        yield partial
-
-        partial.replace(path)
+        try:
+            yield partial
+            partial.replace(path)
+        finally:
+            partial.unlink(missing_ok=True)
 
     @classmethod
     def repository(cls) -> Path:
