@@ -1486,6 +1486,36 @@ def test_a_tar_the_check_cannot_read_reaches_no_draft(
     )
 
 
+def test_the_check_of_a_release_s_tars_seeds_every_pack_at_once(
+    fp          : FakeProcess,
+    gathered    : Callable[[int, str, type], None],
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that the check of a release's tars moves every pack's tars
+    into the clone at once before it runs `data:compare --check` and
+    `data:measure --check`.
+    """
+    monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path))
+    fp.register(["git", "clone", "--quiet", "--shared", ".", fp.any()])
+    fp.register(
+        ["git", "-C", fp.any(max=1, min=1), "checkout", "--quiet", "--detach", HEAD]
+    )
+    fp.register(["mise", "install", "--quiet"])
+    fp.register(["mise", "x", "--", "uv", "sync", "--quiet"])
+    fp.register(list(Replay.checks[Checked.COMPARE]))
+    fp.register(list(Replay.checks[Checked.MEASURE]))
+    gathered(len(Pack), "seeded", roll.Matching)
+
+    assert roll.Matching.read(
+        HEAD,
+        Packs(assets=frozendict(), parts="0" * 64),
+        "0.4.0"
+    ).failed == []
+
+
 def test_the_files_kept_for_the_draft_leave_out_those_an_earlier_release_carries(
     pinning : Pinner,
     roll    : ModuleType
