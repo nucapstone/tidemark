@@ -303,50 +303,19 @@ def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     assert Replay.from_environment().tag == (tag or None)
 
 
-def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
+def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
     tmp_path: Path
 ):
     """
-    Asserts that a comparison counts the files both sites hold alike, names
-    each file that differs beside each visual the rebuild's `visuals.json`
-    says it feeds, names each file one site holds alone, and leaves out the
-    hidden files the Pages artifact leaves out.
+    Asserts that a check runs under `MISE_QUIET`, which keeps the line mise
+    prints naming each task it starts out of the lines the check records.
     """
-    weighed = {
-        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
-        "front"    : {"data": [], "files": ["index.html"]},
-        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
-    }
-    released = site(
-        files = {
-            ".nojekyll"             : b"",
-            "coverage.json"         : b"{}",
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"old"
-        },
-        root = tmp_path / "released"
-    )
-    rebuilt = site(
-        root  = tmp_path / "rebuilt",
-        files = {
-            "index.html"            : b"front",
-            "methods/schedule.html" : b"new",
-            "visuals.json"          : dumps(weighed).encode()
-        }
+    checked = replays.Check.ran(
+        Clone(path=tmp_path),
+        [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
     )
 
-    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
-        "same"   : 1,
-        "differ" : [
-            {"file": "coverage.json",          "held": "released", "visuals": []},
-            {
-                "file"    : "methods/schedule.html",
-                "held"    : "both",
-                "visuals" : ["calendar", "ring"]
-            },
-            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
-        ]
-    }
+    assert checked.lines == ["1"]
 
 
 @mark.usefixtures("data")
@@ -426,19 +395,50 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
     assert replay.failed == list(failing)
 
 
-def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
+def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
     tmp_path: Path
 ):
     """
-    Asserts that a check runs under `MISE_QUIET`, which keeps the line mise
-    prints naming each task it starts out of the lines the check records.
+    Asserts that a comparison counts the files both sites hold alike, names
+    each file that differs beside each visual the rebuild's `visuals.json`
+    says it feeds, names each file one site holds alone, and leaves out the
+    hidden files the Pages artifact leaves out.
     """
-    checked = replays.Check.ran(
-        Clone(path=tmp_path),
-        [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
+    weighed = {
+        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "front"    : {"data": [], "files": ["index.html"]},
+        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
+    }
+    released = site(
+        files = {
+            ".nojekyll"             : b"",
+            "coverage.json"         : b"{}",
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"old"
+        },
+        root = tmp_path / "released"
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"new",
+            "visuals.json"          : dumps(weighed).encode()
+        }
     )
 
-    assert checked.lines == ["1"]
+    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
+        "same"   : 1,
+        "differ" : [
+            {"file": "coverage.json",          "held": "released", "visuals": []},
+            {
+                "file"    : "methods/schedule.html",
+                "held"    : "both",
+                "visuals" : ["calendar", "ring"]
+            },
+            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
+        ]
+    }
 
 
 @mark.usefixtures("data")
