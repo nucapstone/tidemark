@@ -1344,6 +1344,22 @@ class Release(BaseModel, extra="ignore", frozen=True):
         )
 
     @staticmethod
+    def placed(root: Path, staged: Path):
+        """
+        Moves each file a tar unpacked into `staged`, its manifests among
+        them, to its path below `root`, whichever code wrote the tar and
+        whichever manifest it records, leaving out the `Credit.path` a tar
+        packed before the notice carried the cut opens on.
+        """
+        copytree(
+            staged,
+            root,
+            copy_function = replace,
+            dirs_exist_ok = True,
+            ignore        = ignore_patterns(Credit.path)
+        )
+
+    @staticmethod
     def refusal(said: str, status: int) -> Unseeded:
         """
         Names why `gh` exited with `status`, by the first line it wrote to
@@ -1371,23 +1387,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
     def restored(self, pack: Pack, root: Path):
         """
-        Moves each file of the release's tar of `pack`, its manifests among
-        them, to its path below `root`, whichever code wrote the tar and
-        whichever manifest it records, leaving out the `Credit.path` a tar
-        packed before the notice carried the cut opens on, as `unpacked`
-        reads it.
+        Moves each file of the release's tar of `pack` to its path below
+        `root`, as `unpacked` reads it and `placed` moves it.
 
         Raises:
             Unseeded: When the tar cannot be read, as `unpacked` sets out.
         """
         with self.unpacked(pack, root) as staged:
-            copytree(
-                staged,
-                root,
-                copy_function = replace,
-                dirs_exist_ok = True,
-                ignore        = ignore_patterns(Credit.path)
-            )
+            self.placed(root, staged)
 
     def served(self, pack: Pack) -> int:
         """
@@ -1435,6 +1442,44 @@ class Release(BaseModel, extra="ignore", frozen=True):
         ]
 
     @classmethod
+    @contextmanager
+    def staged(
+        cls,
+        reason : str,
+        root   : Path,
+        tars   : Sequence[Sequence[tuple[Asset, str]]]
+    ) -> Iterator[Path]:
+        """
+        Unpacks every one of `tars` at once, each a list of its pieces
+        beside the tag of the release carrying each, into a staging
+        directory under `root`, each as `extracted` reads it, and removes
+        the directory once the block ends, however it ends.
+
+        Yields:
+            The staging directory, holding each file of the tars under its
+            path below `data/`.
+
+        Raises:
+            Unseeded: When a piece cannot be downloaded or differs from
+                      its listed digest, as `TarPiece` sets out, or,
+                      naming `reason`, a tar ends early or differs from the
+                      checksum its frame closes on, as where a release holds
+                      some of its pieces or pieces of two packs.
+        """
+        root.mkdir(exist_ok=True, parents=True)
+
+        with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
+            staged = Path(staging)
+
+            try:
+                with Fetched.pool(len(tars)) as threads:
+                    list(threads.map(cls.extracted, tars, repeat(staged)))
+            except (EOFError, ReadError, ZstdError) as error:
+                raise Unseeded(reason) from error
+
+            yield staged
+
+    @classmethod
     def streamed(cls, asset: Asset, tag: str) -> Popen[bytes]:
         """
         Starts `gh release download` writing `asset`, a file the release
@@ -1479,10 +1524,9 @@ class Release(BaseModel, extra="ignore", frozen=True):
         """
         Unpacks every tar of `pack` the release spans at once into a staging
         directory under `root`, from whichever release carries it, as
-        `spanned` names them, each as `extracted` reads it. Once every tar
-        is read whole, the cache keeps only the files `Packs.prune` leaves,
-        given the package's `packs.json`. It removes the directory once the
-        block ends, however it ends.
+        `spanned` names them and `staged` unpacks them. Once every tar is
+        read whole, the cache keeps only the files `Packs.prune` leaves,
+        given the package's `packs.json`.
 
         Yields:
             The staging directory, holding each file of the tar under its
@@ -1490,29 +1534,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         Raises:
             Unseeded: When the release spans no tar of `pack` or the clone
-                      cannot read what it spans, as `spanned` sets out, a
-                      piece cannot be downloaded or differs from its listed
-                      digest, as `TarPiece` sets out, or a tar ends early
-                      or differs from the checksum its frame closes on, as
-                      where the release holds some of its pieces or pieces
-                      of two packs.
+                      cannot read what it spans, as `spanned` sets out, or a
+                      tar cannot be read, as `staged` sets out.
         """
+        reason = f"{self.named}, carries no whole {pack.asset}"
         if not (tars := self.spanned(pack)):
-            raise Unseeded(f"{self.named}, carries no whole {pack.asset}")
+            raise Unseeded(reason)
 
-        root.mkdir(exist_ok=True, parents=True)
-
-        with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
-            staged = Path(staging)
-
-            try:
-                with Fetched.pool(len(tars)) as threads:
-                    list(threads.map(self.extracted, tars, repeat(staged)))
-            except (EOFError, ReadError, ZstdError) as error:
-                raise Unseeded(
-                    f"{self.named}, carries no whole {pack.asset}"
-                ) from error
-
+        with self.staged(reason, root, tars) as staged:
             if (pins := Packs.shipped()) is not None:
                 pins.prune()
 
