@@ -3,7 +3,7 @@ import fs                    from 'node:fs'
 import path                  from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
-import { get, ls, put, rm } from 'cacache'
+import { get, index, ls, put, rm } from 'cacache'
 
 import manifest                                  from '../../../../package.json' with { type: 'json' }
 import { cacheDir }                              from '../site/paths.ts'
@@ -88,8 +88,11 @@ export class Cards {
   async drawn(card: Card, built: string, rendition: Rendition = RENDITIONS.card): Promise<{ image: Buffer, key: string }> {
     const svg   = await card.drawn(this.kit, built)
     const key   = createHash('sha256').update(svg).update(this.#renderers).update(JSON.stringify(rendition)).digest('hex')
-    const held  = await get.info(this.#cache, key)
-    const image = held ? (await get(this.#cache, key)).data : await encoded(svg, rendition)
+    // An entry whose content another build removed throws ENOENT, as a missing entry does (cacache 21.0.1 `get.js`).
+    const held  = await get(this.#cache, key).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    const image = held?.data ?? await encoded(svg, rendition)
     if (!held) await put(this.#cache, key, image)
     return { image, key }
   }
@@ -130,6 +133,7 @@ export class Cards {
     const record = `${BUILT}${path.resolve(outDir)}`
     if (!isDeepStrictEqual((await get.info(this.#cache, record))?.metadata, kept)) {
       await put(this.#cache, record, '', { metadata: kept })
+      await index.compact(this.#cache, record, (newer, older) => newer.key === older.key)
     }
 
     const entries = Object.values(await ls(this.#cache))

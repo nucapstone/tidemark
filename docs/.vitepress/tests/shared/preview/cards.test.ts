@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import fs             from 'node:fs'
 import path           from 'node:path'
 
-import { get, ls, put }                     from 'cacache'
+import { get, ls, put, rm }                 from 'cacache'
 import { beforeEach, describe, expect, vi } from 'vitest'
 
 import manifest              from '../../../../package.json' with { type: 'json' }
@@ -146,7 +146,7 @@ describe('the content builds sharing the cache drop', () => {
   test('lets two builds drop the same stale cards at once', async ({ checkout }) => {
     const { root } = checkout()
     const cache    = path.join(root, 'cache')
-    const stale    = await Promise.all(Array.from({ length: 64 }, (_, n) => `stale ${n}`)
+    const stale    = await Promise.all(Array.from({ length: 256 }, (_, n) => `stale ${n}`)
       .map(key => put(cache, key, Buffer.from(key))))
     await Promise.all(['checkout', 'replay']
       .map(dist => new Cards(cache, KIT).write(path.join(root, dist), SHOWN)))
@@ -162,6 +162,19 @@ describe('the content builds sharing the cache drop', () => {
     fs.renameSync(path.join(root, 'replay'), path.join(root, 'gone'))
     await new Cards(cache, KIT).write(dist, SHOWN)
     expect((await get(cache, `built ${dist}`)).metadata).toHaveLength(SHOWN.size)
+  })
+})
+
+describe('the card another build removed', () => {
+  test('draws a card again whose content another build sharing the cache removed', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    const dist     = path.join(root, 'dist')
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    const cards    = Object.values(await ls(cache)).filter(({ key }) => !key.startsWith('built '))
+    await Promise.all(cards.map(({ integrity }) => rm.content(cache, integrity)))
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size * 2)
   })
 })
 
