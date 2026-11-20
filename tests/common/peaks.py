@@ -1,10 +1,11 @@
 """
 Holds `crowded`, which writes a samples file of many gauges, `read`, which
 reads the samples of every gauge such a file holds through `Measure.over`
-one gauge at a time, as the measurements step reads them, `gauged`, which
-saves the series of many gauges, `matched`, which pairs the passes over
-such gauges through the pairings step, and `growth`, which runs either in a
-fresh interpreter, so the tests bounding the memory each step holds read the
+one gauge at a time, as the measurements step reads them, `held`, which
+reads them all at once, `gauged`, which saves the series of many gauges,
+`matched`, which pairs the passes over such gauges through the pairings
+step, and `growth`, which runs `read`, `held`, or `matched` in a fresh
+interpreter, so the tests bounding the memory each step holds read the
 growth of that interpreter alone.
 """
 
@@ -107,6 +108,16 @@ def growth(program: Callable[..., None], *args: object) -> int:
     return after - before
 
 
+def held(samples: str):
+    """
+    Reads every sample the file at `samples` holds into one frame at once,
+    and prints the largest resident set before and after.
+    """
+    print(peak())
+    scan_parquet(samples).collect()
+    print(peak())
+
+
 def matched(gauges: int, root: str):
     """
     Pairs two passes over each of the first `gauges` gauges whose series
@@ -142,7 +153,12 @@ def matched(gauges: int, root: str):
 def peak() -> int:
     """
     Reads the largest resident set this process has held, in bytes, which
-    `getrusage` reports in bytes on macOS and in kibibytes on Linux.
+    `getrusage` reports in bytes on macOS and in kibibytes on Linux. The
+    resident set leaves out the pages macOS's memory compressor holds, so on
+    a Mac under memory pressure a read holding every gauge's samples at once
+    passed the samples bound in 3 of 33 runs, growing by 0.558 to 0.699 of
+    what `held` grew by, which makes a pass on a loaded Mac weaker than one
+    on Linux.
     """
     return getrusage(RUSAGE_SELF).ru_maxrss * (1 if platform == "darwin" else 1024)
 
