@@ -22,7 +22,7 @@ from hashlib            import sha256
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
-from pytest             import MonkeyPatch, Subtests, fixture, mark, param, raises
+from pytest             import MonkeyPatch, Pytester, Subtests, fixture, mark, param, raises
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -2211,6 +2211,38 @@ def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing
         int(not carried),
         carried, carried
     )
+
+
+@mark.afresh
+def test_sampling_reads_the_digests_once_for_the_worker(
+    monkeypatch : MonkeyPatch,
+    pytester    : Pytester
+):
+    """
+    Asserts that two cases under the command tests' conftest take one
+    reading of the code digests between them, as `Sampling.sourced` hands
+    each one.
+    """
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    pytester.makeini("[pytest]\n")
+    pytester.makeconftest(Path(__file__).with_name("conftest.py").read_text())
+    pytester.makepyfile(
+        """
+        from pytest import mark
+
+        from tidemark.sources.swot.samples import Sampling
+
+        read = []
+
+        @mark.parametrize("case", ["first", "second"])
+        def test_case(case):
+            read.append(Sampling.sourced())
+
+            assert read[0] is read[-1]
+        """
+    )
+
+    pytester.runpytest().assert_outcomes(passed=2)
 
 
 @mark.parametrize(
