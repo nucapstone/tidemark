@@ -18,7 +18,7 @@ from datetime        import timedelta
 from functools       import partial
 from numpy.random    import default_rng
 from pathlib         import Path
-from polars          import DataFrame, Float32, lit, read_parquet_schema
+from polars          import DataFrame, Float32, lit, read_parquet_schema, thread_pool_size
 from pytest          import MonkeyPatch, TempPathFactory, approx, mark, param
 from tempfile        import TemporaryDirectory
 from types           import SimpleNamespace
@@ -31,13 +31,14 @@ from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
 
 BOUND = 3_500_000_000
+POOL  = 4
 STORE = 2_534_262_512
 WELLS = "Hohonu_tide_Wells_ME"
 """
 `BOUND` is the most memory in bytes `tidemark measure` may hold on the full
-store, `STORE` the bytes Polars estimates the samples near every gauge the
-lab keeps there to take, and `WELLS` a second gauge a pass crosses beside
-Bath.
+store, `POOL` the Polars threads that bound holds on, `STORE` the bytes
+Polars estimates the samples near every gauge the lab keeps there to take,
+and `WELLS` a second gauge a pass crosses beside Bath.
 """
 
 
@@ -476,13 +477,19 @@ def test_reading_the_samples_holds_within_the_bound_scaled_to_the_store(tmp_path
     Asserts that `Measure.over` reads the samples near 40 gauges holding
     no more memory than the bound `tidemark measure` holds to on the full
     store, scaled by the samples here against the samples near every gauge
-    there. It reads the gauges one after another as `read` does, so it does
+    there. That bound holds on `POOL` Polars threads, and each thread more
+    or fewer moves it by three gauges' samples. Five runs at each pool from
+    2 to 10 threads grew 26.7 MB for each thread added, against 8.95 MB a
+    gauge. It reads the gauges one after another as `read` does, so it does
     not cover the measurements step itself reading them in that order rather
     than on a thread pool.
     """
-    samples, size = crowded(tmp_path, 40)
+    gauges        = 40
+    samples, size = crowded(tmp_path, gauges)
 
-    assert growth(read, str(samples)) <= BOUND * size / STORE
+    assert growth(read, str(samples)) <= (
+        BOUND * size / STORE + (thread_pool_size() - POOL) * 3 * size / gauges
+    )
 
 
 @mark.slow
