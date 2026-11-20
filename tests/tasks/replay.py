@@ -8,6 +8,7 @@ serves anything.
 
 from common.tasks import TaskLoader
 from json         import loads as parsed
+from os           import EX_TEMPFAIL
 from pathlib      import PurePosixPath
 from pytest            import (
     CaptureFixture, Config, FixtureRequest, MonkeyPatch, fixture, mark, param
@@ -15,9 +16,9 @@ from pytest            import (
 from pytest_subprocess import FakeProcess
 from subprocess        import run
 from tomllib           import loads
-from types             import ModuleType
+from types             import ModuleType, SimpleNamespace
 
-from tidemark.tooling.repo.replays import Replay
+from tidemark.tooling.repo.replays import Compared, Differing, Replay
 
 SERVED = ["http://127.0.0.1:4173/", "http://127.0.0.1:4174/"]
 STEPS  = ("seed", "check", "build", "compare")
@@ -27,14 +28,16 @@ STEPS  = ("seed", "check", "build", "compare")
 def asked(
     failed      : list[str],
     monkeypatch : MonkeyPatch,
-    request     : FixtureRequest
+    request     : FixtureRequest,
+    unfed       : int
 ) -> list[str]:
     """
     Stands in for `Replay.prepare`, for `Replay.serve`, serving the
     addresses a case names through an indirect parameter, or `SERVED`, and
     none where a port is taken, for `Replay.vacant`, finding every port free
     where `serve` would serve on some, and for `Replay.failed`, which reads
-    the checks `failed` names as failing.
+    the checks `failed` names as failing, and for `Replay.unfed`, counting
+    the differing files feeding no visual `unfed` names.
 
     Returns:
         What the stand-ins were asked to do, in order.
@@ -47,6 +50,7 @@ def asked(
         lambda replayed: asked.append("serve") or getattr(request, "param", SERVED)
     )
     monkeypatch.setattr(Replay, "failed", property(lambda replayed: failed))
+    monkeypatch.setattr(Replay, "unfed", property(lambda replayed: unfed))
     monkeypatch.setattr(
         Replay,
         "vacant",
@@ -65,6 +69,15 @@ def failed(request: FixtureRequest) -> list[str]:
     or none.
     """
     return getattr(request, "param", [])
+
+
+@fixture
+def unfed(request: FixtureRequest) -> int:
+    """
+    Reads how many differing files feed no visual through an indirect
+    parameter, or none.
+    """
+    return getattr(request, "param", 0)
 
 
 @fixture
@@ -103,7 +116,7 @@ def stepping(
     [
         param("1.1.0", None, SERVED, STEPS, 0, id="every step"),
         param("1.1.0", "check", SERVED, STEPS[:2], 1, id="check failing"),
-        param("1.1.0", None, [], STEPS, 1, id="port taken"),
+        param("1.1.0", None, [], STEPS, EX_TEMPFAIL, id="port taken"),
         param(None, None, SERVED, STEPS, 0, id="working tree")
     ],
     indirect = ["asked"]
@@ -121,7 +134,7 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     Asserts that the task prepares the clone, runs each step in turn under
     the variables naming the replay's directory and tag, stops at the first
     step that fails exiting 1, and serves both sites once every step passes,
-    exiting 1 where a port taken leaves it serving neither.
+    exiting 75 where a port taken leaves it serving neither.
     """
     named = []
     stepping(fp, failing, named)
@@ -137,11 +150,12 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
 
 
 @mark.parametrize(
-    "failed, tag, status, verdict",
+    "failed, unfed, tag, status, verdict",
     [
-        param([], "1.1.0", 0, "Replay of 1.1.0 passed every check", id="passing"),
+        param([], 0, "1.1.0", 0, "Replay of 1.1.0 passed every check", id="passing"),
         param(
             ["render", "snapshots"],
+            0,
             "1.1.0",
             1,
             "Replay of 1.1.0 failed: render, snapshots",
@@ -149,13 +163,23 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
         ),
         param(
             [],
+            0,
             None,
             0,
             "Replay of the working tree passed every check",
             id = "working tree"
+        ),
+        param(
+            [],
+            1204,
+            "1.1.0",
+            0,
+            "Replay of 1.1.0 passed every check, and 1,204 files that differ feed no "
+            "visual",
+            id = "files feeding no visual"
         )
     ],
-    indirect = ["failed"]
+    indirect = ["failed", "unfed"]
 )
 def test_the_replay_prints_its_verdict_before_serving_and_exits_1_on_a_failed_check(
     asked   : list[str],
@@ -169,8 +193,9 @@ def test_the_replay_prints_its_verdict_before_serving_and_exits_1_on_a_failed_ch
 ):
     """
     Asserts that once every step passes, the task prints whether every check
-    passed, naming each that failed, serves both sites whatever the checks
-    found, and exits 1 where a check failed.
+    passed, naming each that failed and counting the differing files that
+    feed no visual, serves both sites whatever the checks found, and exits 1
+    where a check failed.
     """
     stepping(fp)
 
@@ -246,7 +271,7 @@ def test_the_replay_answers_to_its_alias(pytestconfig: Config):
 
 @mark.parametrize(
     "asked, status",
-    [param(SERVED, 0, id="ports free"), param([], 1, id="port taken")],
+    [param(SERVED, 0, id="ports free"), param([], EX_TEMPFAIL, id="port taken")],
     indirect = ["asked"]
 )
 def test_the_replay_stops_at_its_verdict_under_no_serve(
@@ -257,10 +282,54 @@ def test_the_replay_stops_at_its_verdict_under_no_serve(
 ):
     """
     Asserts that under `--no-serve` the task checks the ports it would serve
-    on once it prints its verdict and exits, serving nothing and exiting 1
+    on once it prints its verdict and exits, serving nothing and exiting 75
     where another process holds a port.
     """
     stepping(fp)
 
     assert replay.app(["1.1.0", "--no-serve"], result_action="return_value") == status
     assert asked == ["prepare", "vacant"]
+
+
+@mark.parametrize(
+    "differ, printed",
+    [
+        param(None, "", id="no release"),
+        param(
+            [
+                Differing(file="a.js", held="both", visuals=[]),
+                Differing(file="b.js", held="rebuilt", visuals=["heights", "tides"])
+            ],
+            "b.js differs, feeding heights, tides\n",
+            id = "one feeding visuals"
+        ),
+        param(
+            [Differing(file="c.json", held="released", visuals=[])],
+            "",
+            id = "none feeding"
+        )
+    ]
+)
+def test_the_compare_step_names_only_the_differing_files_that_feed_a_visual(
+    capsys      : CaptureFixture[str],
+    differ      : list[Differing] | None,
+    load_task   : TaskLoader,
+    monkeypatch : MonkeyPatch,
+    printed     : str
+):
+    """
+    Asserts that the `site:replay:compare` step prints one line for each
+    differing file that feeds a visual, beside the visuals it feeds, and
+    none for a file feeding no visual, which the verdict counts instead, or
+    where the replay compared with no release.
+    """
+    compared = None if differ is None else Compared(differ=differ, same=9)
+    monkeypatch.setattr(
+        Replay,
+        "from_environment",
+        lambda: SimpleNamespace(compare=lambda: compared)
+    )
+
+    load_task(".mise/tasks/site/replay/compare.py")
+
+    assert capsys.readouterr().out == printed

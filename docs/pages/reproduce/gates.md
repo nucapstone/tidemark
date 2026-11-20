@@ -25,7 +25,7 @@ Most of what a repository states about itself sits in more than one file, and a 
 - The owners `.github/CODEOWNERS` assigns every path to are held against the GitHub login `CITATION.cff` gives each author, in the citation's order
 - The title and the copyright line of `LICENSE.md` are held against the license `docs/licenses.toml` declares and the authors in `pyproject.toml`
 - The license expression and each pattern `license-files` names in `pyproject.toml` are held against `docs/licenses.toml` and the files each pattern matches, so a license text the wheel ships cannot drop out of it unnoticed
-- Each file the wheel and the site ship, each release asset, and each package `docs/bundled.json` records the site's build carrying is held against the licenses and the source terms `docs/licenses.toml` lists, so a file under no listed terms fails the row
+- Each file the wheel and the site ship, each release asset, and each package `docs/bundled.json` records the site's build carrying is held against the licenses and the source terms `docs/licenses.toml` lists, so a file under no listed terms fails the row, as does a file copied from another project whose copyright line a license lists where the site ships no such file under that license
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it
 - The runner image one job names is held against every other job's
