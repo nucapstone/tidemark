@@ -1,8 +1,10 @@
 """
 Pins that the checks on the workflows and the composite action read a file
-ending in `.yaml` as they read one ending in `.yml`, that the kit check
-reads past a job calling a reusable workflow, and that the template check
-holds a summary template to the name of its workflow.
+ending in `.yaml` as they read one ending in `.yml`, that the gate check
+holds each pull-request workflow to running nothing on a draft and running
+once it is marked ready, that the kit check reads past a job calling a
+reusable workflow, and that the template check holds a summary template to
+the name of its workflow.
 """
 
 from common.audit import Altered, Copy
@@ -23,6 +25,64 @@ def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
     source.rename(source.with_suffix(".yaml"))
 
     assert "ends on no gate job" in audited.scanned(GateCheck)
+
+
+@mark.parametrize(
+    "altered",
+    [
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the pull_request trigger leaves out ready_for_review, so "
+                "marking a draft ready runs nothing",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"    types : \[[^\]]*\]\n",
+                replacement = ""
+            ),
+            id = "types-absent"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n)    if +: [^\n]*\n",
+                replacement = r"\1"
+            ),
+            id = "job-unguarded"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: gate",
+                path        = ".github/workflows/site.yml",
+                pattern     = r"always\(\) && (!github\.event\.pull_request\.draft)",
+                replacement = r"${{ \1 }}"
+            ),
+            id = "gate-without-always"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                path        = ".github/workflows/site.yml",
+                pattern     = r"always\(\) && !github\.event\.pull_request\.draft",
+                replacement = "${{ always() && !github.event.pull_request.draft }}"
+            ),
+            id = "gate-wrapped"
+        )
+    ]
+)
+def test_the_gate_check_holds_a_pull_request_workflow_off_drafts(
+    altered : Altered,
+    audited : Copy
+):
+    """
+    Asserts that the check names a pull-request workflow whose trigger
+    leaves out `ready_for_review`, a job that runs on a draft, and a gate
+    that a failed job would skip, while reading a guard inside the `${{ }}`
+    wrapper as it reads one outside it.
+    """
+    assert altered.reported(audited) == (altered.message or "")
 
 
 def test_the_kit_check_reads_past_a_job_calling_a_reusable_workflow(audited: Copy):

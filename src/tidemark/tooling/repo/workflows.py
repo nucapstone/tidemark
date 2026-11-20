@@ -28,7 +28,17 @@ class GateCheck(Check):
     """
     Every workflow ends on a gate job that waits for every other job in it,
     and each gate job's name is the status check the main-branch ruleset
-    requires.
+    requires. A workflow a pull request triggers runs nothing on a draft and
+    runs once more when the draft is marked ready.
+
+    A job its `if` skips reports `Success` and blocks no merge,
+    even as a required check, so every job of such a workflow takes
+    `!github.event.pull_request.draft` as its `if`, and the gate
+    takes `always()` before it so a failed job still fails the gate. A
+    `workflow_dispatch` run carries no pull request, whose missing property
+    reads as an empty string, so every job runs there. `ready_for_review` is
+    not among the trigger's default types, so the workflow lists it beside
+    them, and `.claude/docs/ci.md` cites GitHub for each.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -40,6 +50,9 @@ class GateCheck(Check):
           in its workflow
         - A status check the main-branch ruleset requires that no gate job is
           named for, and a gate job the ruleset does not require
+        - A workflow a pull request triggers whose types leave out
+          `ready_for_review`, and each of its jobs whose `if` is not the
+          draft guard
         """
         required = {
             check["context"]
@@ -47,6 +60,8 @@ class GateCheck(Check):
             if rule["type"] == "required_status_checks"
             for check in rule["parameters"]["required_status_checks"]
         }
+        draft    = "!github.event.pull_request.draft"
+        guards   = {"gate": f"always() && {draft}"}
         flows    = self.tree.jobs
         closings = {
             path: jobs["gate"]
@@ -73,6 +88,28 @@ class GateCheck(Check):
                     message = "the gate job does not wait for "
                     f"{self.serial(sorted(unwatched))}"
                 )
+
+        for path, jobs in flows.items():
+            if "pull_request" not in (triggers := self.tree.triggers(path)):
+                continue
+
+            types = (triggers["pull_request"] or {}).get("types", [])
+            if "ready_for_review" not in types:
+                yield Finding(
+                    file    = path,
+                    message = "the pull_request trigger leaves out ready_for_review, "
+                    "so marking a draft ready runs nothing"
+                )
+
+            yield from self.listed(
+                {
+                    name
+                    for name, job in jobs.items()
+                    if job.expression != guards.get(name, draft)
+                },
+                "jobs set an if other than the draft guard",
+                path
+            )
 
         yield from self.listed(
             required - gates,
