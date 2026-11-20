@@ -59,7 +59,7 @@ The nadir tracks of passes 313 and 548 both run within 10 km of every gauge on t
 Heights within 5 km of each gauge below still pair with its level, though no swath covers it:
 
 - Fort Popham, Phippsburg, ME, on passes 313 and 548, 24 passes the screen keeps
-- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, 81 passes the screen keeps
+- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, 82 passes the screen keeps
 
 <!-- /tidemark-paired-reached -->
 

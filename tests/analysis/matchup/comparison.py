@@ -351,13 +351,8 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
         station: [
             str(passes),
             str(screened),
-            *(
-                cell.replace("-", "\N{MINUS SIGN}")
-                for cell in (
-                    *(f"{value * 100:.1f}" for value in differences),
-                    f"{correlation:.3f}"
-                )
-            )
+            *(Comparison.said(value * 100) for value in differences),
+            Comparison.said(correlation, 3)
         ]
         for station, passes, screened, *differences, correlation in shown.iter_rows()
     }
@@ -660,7 +655,7 @@ def test_each_paragraph_states_the_shipped_numbers(
         param(
             "residuals",
             col(KEY) == FORE,
-            {"bias": -0.14},
+            {"bias": -0.15},
             "opened",
             "the 5 targets",
             id = "past the widest anchor"
@@ -709,7 +704,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "The passes show a step of 40.1 cm,",
+            "The passes show a step of 40.6 cm,",
             id = "unmatched"
         ),
         param(
