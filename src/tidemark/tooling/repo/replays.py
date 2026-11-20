@@ -19,7 +19,7 @@ from re              import MULTILINE, findall
 from shlex           import join
 from shutil          import which
 from socket          import create_server
-from subprocess      import Popen, run
+from subprocess      import PIPE, Popen, STDOUT, run
 from tarfile         import open as opened
 from tempfile        import TemporaryDirectory
 from typing          import ClassVar, Literal, Self
@@ -45,8 +45,9 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     lines: list[str]
     """
-    Each line the command printed, which names what a rebuild reads
-    differently where the check fails.
+    Each line the command printed to stdout or stderr, in the order it
+    printed them, which names what a rebuild reads differently where the
+    check fails.
     """
 
     passed: bool
@@ -58,14 +59,16 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def ran(cls, clone: Clone, command: Sequence[str]) -> Self:
         """
         Runs `command` inside `clone` under its environment and reads what
-        it printed and how it exited.
+        it printed to either stream, stderr written into stdout, and how
+        it exited.
         """
         ran = run(
             command,
-            capture_output = True,
-            cwd            = clone.path,
-            encoding       = "utf-8",
-            env            = clone.environment
+            cwd      = clone.path,
+            encoding = "utf-8",
+            env      = clone.environment,
+            stderr   = STDOUT,
+            stdout   = PIPE
         )
 
         return cls(
@@ -447,11 +450,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, linking each entry of the checkout's `data/`
-        into the clone's, so the working tree replays over the local
-        store, then shares each of `caches` with the checkout and installs
-        the clone's own toolchain and locked packages under the clone's
-        environment, each tool taking what its cache holds and downloading
-        what the clone's lockfiles pin beyond it.
+        into the clone's, so the working tree replays over the local store,
+        then shares each of `caches` with the checkout and installs the
+        clone's own toolchain and locked packages, as `Clone.install`
+        installs them, and the site's packages.
 
         Returns:
             The clone.
@@ -468,13 +470,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
         clone.shared(*self.caches)
-
-        for step in (
-            ["mise", "install", "--quiet"],
-            ["mise", "x", "--", "uv", "sync", "--quiet"],
-            ["mise", "run", "site:install"]
-        ):
-            run(step, check=True, cwd=clone.path, env=clone.environment)
+        clone.install(["mise", "run", "site:install"])
 
         return clone
 

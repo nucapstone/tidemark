@@ -1305,6 +1305,22 @@ class Release(BaseModel, extra="ignore", frozen=True):
         )
 
     @staticmethod
+    def placed(root: Path, staged: Path):
+        """
+        Moves each file a tar unpacked into `staged`, its manifests among
+        them, to its path below `root`, whichever code wrote the tar and
+        whichever manifest it records, leaving out the `Credit.path` a tar
+        packed before the notice carried the cut opens on.
+        """
+        copytree(
+            staged,
+            root,
+            copy_function = replace,
+            dirs_exist_ok = True,
+            ignore        = ignore_patterns(Credit.path)
+        )
+
+    @staticmethod
     def repository() -> str:
         """
         Reads the repository's owner and name off the `Repository` address
@@ -1314,23 +1330,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
     def restored(self, pack: Pack, root: Path):
         """
-        Moves each file of the release's tar of `pack`, its manifests among
-        them, to its path below `root`, whichever code wrote the tar and
-        whichever manifest it records, leaving out the `Credit.path` a tar
-        packed before the notice carried the cut opens on, as `unpacked`
-        reads it.
+        Moves each file of the release's tar of `pack` to its path below
+        `root`, as `unpacked` reads it and `placed` moves it.
 
         Raises:
             Unseeded: When the tar cannot be read, as `unpacked` sets out.
         """
         with self.unpacked(pack, root) as staged:
-            copytree(
-                staged,
-                root,
-                copy_function = replace,
-                dirs_exist_ok = True,
-                ignore        = ignore_patterns(Credit.path)
-            )
+            self.placed(root, staged)
 
     def served(self, pack: Pack) -> int:
         """
@@ -1378,6 +1385,56 @@ class Release(BaseModel, extra="ignore", frozen=True):
         ]
 
     @classmethod
+    @contextmanager
+    def staged(
+        cls,
+        reason : str,
+        root   : Path,
+        tars   : Iterable[Sequence[tuple[Asset, str]]]
+    ) -> Iterator[Path]:
+        """
+        Unpacks each of `tars`, each a list of its pieces beside the tag of
+        the release carrying each, into a staging directory under `root`,
+        reading each tar, or each of its pieces in order, as one stream
+        through one zstd reader and tar's streaming `r|` reader, never
+        joined on disk, where each file is taken from the download cache or
+        downloaded into it and checked as `download` sets out, and each file
+        a tar holds is unpacked through tar's `data` filter. It reads the
+        tar's zstd frame to the end and removes the directory once the block
+        ends, however it ends.
+
+        Yields:
+            The staging directory, holding each file of the tars under its
+            path below `data/`.
+
+        Raises:
+            Unseeded: When a file cannot be downloaded or differs from its
+                      listed digest, as `download` sets out, or, naming
+                      `reason`, a tar ends early or differs from the
+                      checksum its frame closes on, as where a release holds
+                      some of its pieces or pieces of two packs.
+        """
+        root.mkdir(exist_ok=True, parents=True)
+
+        with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
+            staged = Path(staging)
+
+            try:
+                for pieces in tars:
+                    with (
+                        Joined(cls.download(*piece) for piece in pieces) as stream,
+                        ZstdFile(stream) as whole
+                    ):
+                        with opened(fileobj=whole, mode="r|") as tar:
+                            tar.extractall(staged, filter="data")
+                        # The checksum ends the frame, past the tar's last block.
+                        whole.read()
+            except (EOFError, ReadError, ZstdError) as error:
+                raise Unseeded(reason) from error
+
+            yield staged
+
+    @classmethod
     def tagged(cls, tag: str) -> Self:
         """
         Reads the release `tag` names through `gh release view`, beside
@@ -1399,15 +1456,9 @@ class Release(BaseModel, extra="ignore", frozen=True):
         """
         Unpacks each tar of `pack` the release spans into a staging
         directory under `root`, from whichever release carries it, as
-        `spanned` names them, reading each tar, or each of its pieces in
-        order, as one stream through one zstd reader and tar's streaming
-        `r|` reader, never joined on disk, where each file is taken from
-        the download cache or downloaded into it and checked as `download`
-        sets out, and each file a tar holds is unpacked through tar's `data`
-        filter. Once the tar is read whole, the cache keeps only the files
-        the package's `packs.json` pins, as `Packs.prune` leaves it. It
-        reads the tar's zstd frame to the end and removes the directory once
-        the block ends, however it ends.
+        `spanned` names them and `staged` unpacks them. Once the tar is read
+        whole, the cache keeps only the files the package's `packs.json`
+        pins, as `Packs.prune` leaves it.
 
         Yields:
             The staging directory, holding each file of the tar under its
@@ -1415,36 +1466,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         Raises:
             Unseeded: When the release spans no tar of `pack` or the clone
-                      cannot read what it spans, as `spanned` sets out, a
-                      file cannot be downloaded or differs from its listed
-                      digest, as `download` sets out, or a tar ends early
-                      or differs from the checksum its frame closes on, as
-                      where the release holds some of its pieces or pieces
-                      of two packs.
+                      cannot read what it spans, as `spanned` sets out, or a
+                      tar cannot be read, as `staged` sets out.
         """
+        reason = f"{self.named}, carries no whole {pack.asset}"
         if not (tars := self.spanned(pack)):
-            raise Unseeded(f"{self.named}, carries no whole {pack.asset}")
+            raise Unseeded(reason)
 
-        root.mkdir(exist_ok=True, parents=True)
-
-        with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
-            staged = Path(staging)
-
-            try:
-                for pieces in tars:
-                    with (
-                        Joined(self.download(*piece) for piece in pieces) as stream,
-                        ZstdFile(stream) as whole
-                    ):
-                        with opened(fileobj=whole, mode="r|") as tar:
-                            tar.extractall(staged, filter="data")
-                        # The checksum ends the frame, past the tar's last block.
-                        whole.read()
-            except (EOFError, ReadError, ZstdError) as error:
-                raise Unseeded(
-                    f"{self.named}, carries no whole {pack.asset}"
-                ) from error
-
+        with self.staged(reason, root, tars) as staged:
             if (pins := Packs.shipped()) is not None:
                 pins.prune()
 

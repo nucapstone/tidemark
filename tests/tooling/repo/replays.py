@@ -274,7 +274,9 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
     """
     Asserts that a replay runs every check inside the clone, one after
     another whatever each finds, and writes beside the clone whether each
-    passed and every line it printed.
+    passed and every line it printed, to stdout and to stderr alike, as
+    `data:compare --check` prints each gauge whose readings differ to
+    stderr.
     """
     replay = Replay(tag="1.1.0")
     replay.directory.mkdir(parents=True)
@@ -282,12 +284,15 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
     for name, command in Replay.checks.items():
         fp.register(
             list(command),
-            returncode = int(name == "schedule"),
-            stdout     = "looks holds 3309 rows\n\n" if name == "schedule" else ""
+            returncode = int(name in {"compare", "schedule"}),
+            stderr     = "Hohonu_tide_Bath_ME holds other readings\n"
+            if name == "compare"
+            else "",
+            stdout = "looks holds 3309 rows\n\n" if name == "schedule" else ""
         )
 
     assert {name: each.passed for name, each in replay.check().items()} == {
-        "compare"   : True,
+        "compare"   : False,
         "measure"   : True,
         "render"    : True,
         "schedule"  : False,
@@ -297,10 +302,17 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
     written = loads((replay.directory / "checks.json").read_text(encoding="utf-8"))
 
     assert "--update=none" in written["snapshots"]["command"]
-    assert written["schedule"] == {
-        "command" : join(Replay.checks["schedule"]),
-        "passed"  : False,
-        "lines"   : ["looks holds 3309 rows"]
+    assert {name: written[name] for name in ("compare", "schedule")} == {
+        "compare"  : {
+            "command" : join(Replay.checks["compare"]),
+            "passed"  : False,
+            "lines"   : ["Hohonu_tide_Bath_ME holds other readings"]
+        },
+        "schedule" : {
+            "command" : join(Replay.checks["schedule"]),
+            "passed"  : False,
+            "lines"   : ["looks holds 3309 rows"]
+        }
     }
 
 
