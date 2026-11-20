@@ -99,11 +99,12 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     directories: tuple[str, ...] = (
-        "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
+        "HAMILTON_CACHE_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
     )
     """
     The variables naming the directories where a tool keeps its
-    configuration, data, and state, which the XDG convention defines.
+    configuration, data, and state, which the XDG convention defines, and
+    the directory `Graph.destination` locates the analysis graph's cache in.
     """
 
     github: tuple[str, ...] = (

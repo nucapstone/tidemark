@@ -17,6 +17,7 @@ from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_outp
 from hamilton.io.materialization import MaterializerFactory, partial_materializer
 from importlib      import import_module
 from loguru         import logger
+from os             import environ
 from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
 from polars         import DataFrame
@@ -447,11 +448,12 @@ class Graph(BaseModel, extra="forbid"):
     @classmethod
     def destination(cls) -> Path:
         """
-        Locates `.cache/hamilton/`, the directory beside the repository's
-        `data/` where Hamilton keeps its results, as `Store.cache` resolves
-        it.
+        Locates the directory where Hamilton keeps its results, reading it
+        from `HAMILTON_CACHE_DIR` where that is set, as a replay sets it
+        for each check, and otherwise taking `.cache/hamilton/` beside the
+        repository's `data/`, as `Store.cache` resolves it.
         """
-        return Store.cache("hamilton")
+        return Path(environ.get("HAMILTON_CACHE_DIR") or Store.cache("hamilton"))
 
     def followed(self, name: str) -> Iterator[str]:
         """

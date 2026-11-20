@@ -433,17 +433,17 @@ def test_a_step_returning_a_table_no_schema_names_is_refused():
         checked(bare)
 
 
-def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
+def test_an_empty_cache_variable_leaves_the_cache_beside_the_data_root(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
     """
-    Asserts that every entry the cache reports points at a file that exists
-    under the cache directory, which is the step-to-file map `tidemark
-    cache` prints.
+    Asserts that `HAMILTON_CACHE_DIR` set to an empty string names no
+    directory, so the cache stays at `.cache/hamilton/` beside `data/`.
     """
-    kept = run_twice(config)
+    monkeypatch.setenv("HAMILTON_CACHE_DIR", "")
 
-    assert kept
-    assert all(entry.path.is_file() for entry in kept)
-    assert all(entry.path.parent == Graph.destination() for entry in kept)
+    assert Graph.destination() == data.root.parent / ".cache" / "hamilton"
 
 
 @mark.parametrize(
@@ -475,23 +475,25 @@ def test_a_ledger_counts_each_table_a_recorded_run_saved(
     assert counts["saved"] == saved
 
 
+def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
+    """
+    Asserts that every entry the cache reports points at a file that exists
+    under the cache directory, which is the step-to-file map `tidemark
+    cache` prints.
+    """
+    kept = run_twice(config)
+
+    assert kept
+    assert all(entry.path.is_file() for entry in kept)
+    assert all(entry.path.parent == Graph.destination() for entry in kept)
+
+
 def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     """
     Asserts that a cache no run has written reports no entry rather than
     raising.
     """
     assert Graph(config=config, modules=()).cached == []
-
-
-def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
-    """
-    Asserts that the check over a cache no run has written finds nothing to
-    compare and computes no step.
-    """
-    graph = Graph.over(config, MODULE)
-
-    assert graph.check() == []
-    assert graph.driver.cache.run_ids == []
 
 
 @mark.usefixtures("data")
@@ -503,6 +505,17 @@ def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
     Graph.over(PipelineConfig(collection_short_name="OTHER"), MODULE).compute("samples")
 
     assert Graph.over(PipelineConfig(), MODULE).check() == []
+
+
+def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
+    """
+    Asserts that the check over a cache no run has written finds nothing to
+    compare and computes no step.
+    """
+    graph = Graph.over(config, MODULE)
+
+    assert graph.check() == []
+    assert graph.driver.cache.run_ids == []
 
 
 def test_checking_finds_a_kept_result_its_step_no_longer_computes(
@@ -612,19 +625,6 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     assert list(tmp_path.rglob("*")) == []
 
 
-def test_hamilton_s_cache_keeps_a_polars_frame_through_the_package_s_adapters():
-    """
-    Asserts that Hamilton's cache, which keeps a result through the
-    first writer and the first reader registered under the name a step's
-    `@cache(format=...)` gives, keeps a polars frame under `polars_parquet`
-    through `ParquetWriter` and reads it back through `ParquetReader`, the
-    pair the graph registers as it loads.
-    """
-    assert search_data_adapter_registry("polars_parquet", DataFrame) == (
-        ParquetWriter, ParquetReader
-    )
-
-
 @mark.usefixtures("clone")
 def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
     """
@@ -638,6 +638,19 @@ def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
     assert Graph.over(config).adapters == []
     assert recorded.adapters == [recorded.recorder]
     assert isinstance(recorded.recorder, Recorder)
+
+
+def test_hamilton_s_cache_keeps_a_polars_frame_through_the_package_s_adapters():
+    """
+    Asserts that Hamilton's cache, which keeps a result through the
+    first writer and the first reader registered under the name a step's
+    `@cache(format=...)` gives, keeps a polars frame under `polars_parquet`
+    through `ParquetWriter` and reads it back through `ParquetReader`, the
+    pair the graph registers as it loads.
+    """
+    assert search_data_adapter_registry("polars_parquet", DataFrame) == (
+        ParquetWriter, ParquetReader
+    )
 
 
 def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfig):
@@ -675,6 +688,19 @@ def test_the_cache_sits_beside_the_data_root(data: Store):
     repository's `data/` rather than beneath the working directory.
     """
     assert Graph.destination() == data.root.parent / ".cache" / "hamilton"
+
+
+def test_the_cache_sits_where_its_variable_names(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `HAMILTON_CACHE_DIR`, where set, names the cache directory
+    in place of `.cache/hamilton/`, as a replay sets it for each check.
+    """
+    monkeypatch.setenv("HAMILTON_CACHE_DIR", str(tmp_path / "compare"))
+
+    assert Graph.destination() == tmp_path / "compare"
 
 
 def test_the_driver_is_built_once(config: PipelineConfig):

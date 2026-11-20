@@ -99,7 +99,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
 | The startup entry point a wheel build writes | `.cache/hatch/` | `[tool.hatch.build.targets.wheel.hooks.version]` in `pyproject.toml` |
 | Node's compiled modules | `.cache/node/` | `NODE_COMPILE_CACHE` in the mise `[env]` block |
-| Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.analysis.pipeline` |
+| Hamilton | `.cache/hamilton/` | The driver's `with_cache` path, which `Graph.destination` in `tidemark.analysis.pipeline.graph` moves to the directory `HAMILTON_CACHE_DIR` names |
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
