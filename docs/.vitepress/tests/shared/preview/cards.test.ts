@@ -94,9 +94,10 @@ describe('the cache a build keeps', () => {
   test('drops every card no build wrote from the cache', async ({ checkout }) => {
     const { root } = checkout()
     const cache    = path.join(root, 'cache')
-    await put(cache, 'a card no page names', Buffer.from('stale'))
+    const stale    = await put(cache, 'a card no page names', Buffer.from('stale'))
     await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
-    expect(Object.keys(await ls(cache))).not.toContain('a card no page names')
+    expect([Object.keys(await ls(cache)).includes('a card no page names'), await get.hasContent(cache, stale)])
+      .toStrictEqual([false, false])
   })
 })
 
@@ -119,6 +120,16 @@ describe('the cache builds share', () => {
     const first = await recorded()
     await new Cards(cache, KIT).write(dist, SHOWN)
     expect(await recorded()).toBe(first)
+  })
+
+  test('records a build again once the cards it wrote change', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    const dist     = path.join(root, 'dist')
+    await new Cards(cache, KIT).write(dist, SHOWN)
+    await new Cards(cache, KIT).write(dist, RENAMED)
+    await new Cards(cache, KIT).write(dist, RENAMED)
+    expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size + 1)
   })
 
   test('drops the cards of a build whose site is gone', async ({ checkout }) => {
