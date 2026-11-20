@@ -3,6 +3,7 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out"
 #MISE dir         = "docs"
+#MISE quiet       = true
 
 if [[ -z "${SITE_BUILT:-}" ]]; then
   node_modules/.bin/vitepress build "$@"

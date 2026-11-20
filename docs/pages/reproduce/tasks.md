@@ -80,7 +80,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
 | `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
@@ -120,6 +120,18 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 
 <!-- /tidemark-tasks-repo -->
+
+### Setup
+
+The `setup:` group holds `setup`, the task [the setup script](clone.md#the-setup-script) runs on a clone, which installs each tool `.mise/config.toml` pins and then the site's dependencies, and with `--replay <tag>` goes on to replay that release.
+
+<!-- tidemark-tasks-setup -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise run setup` | `setup` | *Install the tools and the site's dependencies, then replay the release `--replay` names* |
+
+<!-- /tidemark-tasks-setup -->
 
 ### Site
 
