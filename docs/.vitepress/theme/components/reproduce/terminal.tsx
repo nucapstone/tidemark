@@ -1,13 +1,12 @@
 import { useElementSize, useScroll } from '@vueuse/core'
 import { tv }                        from 'tailwind-variants/lite'
-import { useData }                   from 'vitepress'
 import { type VNode, defineComponent, nextTick, ref, watch } from 'vue'
 
-import { usePlayed }             from '../../../lib/shared/reproduce/playback.ts'
-import { COLS }                  from '../../../lib/shared/reproduce/script.ts'
-import { Session }               from '../../../lib/shared/reproduce/session.ts'
-import { lights }                from '../../shared/lights.tsx'
-import { strokes }               from '../../shared/strokes.tsx'
+import { usePlayed } from '../../../lib/shared/reproduce/playback.ts'
+import { COLS }      from '../../../lib/shared/reproduce/script.ts'
+import { startTape } from '../../../lib/shared/reproduce/session.ts'
+import { lights }    from '../../shared/lights.tsx'
+import { strokes }   from '../../shared/strokes.tsx'
 
 /**
  * The pieces of the session's terminal: a Mac's window, its title bar with
@@ -35,23 +34,17 @@ const PARTS = tv({
 const ems = COLS * 0.6 + 0.4
 
 /**
- * The setup script's session as a terminal plays it, run with `--replay tag`
- * on a Mac in the reader's scheme, its screen keeping to the newest row while
- * the reader has not scrolled back from it.
+ * The setup script's session as a terminal plays it on a Mac, its screen
+ * keeping to the newest row while the reader has not scrolled back from it.
  */
 export const StartSession = defineComponent({
   name: 'ReproduceStartSession',
 
-  props: { tag: { required: true, type: String } },
-
-  setup(props) {
-    const { isDark }       = useData()
+  setup() {
     const element          = ref<HTMLElement>()
     const { arrivedState } = useScroll(element)
     const { width }        = useElementSize(element)
-    const { screen }       = usePlayed(
-      still => new Session(isDark.value ? 'dark' : 'light', props.tag).tape(still)
-    )
+    const { screen }       = usePlayed(() => startTape())
     watch(screen, () => {
       if (arrivedState.bottom) {
         void nextTick(() => { element.value?.scrollTo({ top: element.value.scrollHeight }) })

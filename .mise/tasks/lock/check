@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names"
+#MISE description = "Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
 restore() {
   [[ -s "$snapshot" ]] || return 0
@@ -34,6 +34,12 @@ for advisory in ${AUDIT_IGNORE:-}; do
   set -- "$@" "--ignore=$advisory"
 done
 bun audit --cwd docs "$@"
+minimum=$(mise config get --file .mise/config.toml min_version)
+installer=$(mise generate install-script --version "$minimum")
+diff docs/public/mise <(printf '%s\n' "$installer") >&2 || {
+  echo "docs/public/mise is not the installer for mise $minimum, so rewrite it with: mise generate install-script --version $minimum --write docs/public/mise" >&2
+  exit 1
+}
 mkdir -p "${snapshot%/*}"
 : > "$snapshot"
 trap restore EXIT
