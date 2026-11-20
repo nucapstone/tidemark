@@ -385,6 +385,55 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     ] == ["Seeded coops.tar.zst, swot-l3-unsmoothed.tar.zst from release 0.4.0"]
 
 
+@mark.usefixtures("data")
+def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a second seed of a tag lays the store the first one kept
+    into a fresh clone's `data/`, downloading no tar again.
+    """
+    root = tmp_path / "root"
+    (root / "swot").mkdir(parents=True)
+    (root / "swot" / "pass.nc").write_bytes(b"part")
+    written = tarred(
+        Pack.SWOT_L3_UNSMOOTHED,
+        root / "swot",
+        directory = tmp_path / "tars",
+        root      = root
+    )
+    released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
+    released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
+    replay = Replay(tag="0.4.0")
+
+    assert replay.seed() == 0
+
+    downloads = sum(call[2] == "download" for call in released.calls)
+    (replay.clone.path / "data" / "swot" / "pass.nc").unlink()
+
+    assert replay.seed() == 0
+    assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
+    assert sum(call[2] == "download" for call in released.calls) == downloads
+
+
+@mark.usefixtures("data")
+def test_a_replay_moves_its_store_into_the_clone_where_it_cannot_clone(fp: FakeProcess):
+    """
+    Asserts that where `cp` cannot clone the store a seed kept, the replay
+    moves each file of the store into the clone's `data/`, keeping no store.
+    """
+    replay = Replay(tag="0.4.0")
+    (replay.store / "swot").mkdir(parents=True)
+    (replay.store / "swot" / "pass.nc").write_bytes(b"part")
+    fp.register(["cp", fp.any()], returncode=1)
+
+    replay.lay()
+
+    assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
+    assert not replay.store.exists()
+
+
 @mark.parametrize(
     "tables, manifests",
     [

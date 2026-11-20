@@ -6,27 +6,27 @@ the `site:replay` task and each step it runs read, the clone kept under
 run.
 """
 
-from collections.abc    import Sequence
-from concurrent.futures import ThreadPoolExecutor
-from enum               import StrEnum, auto
-from errno              import EADDRINUSE
-from filecmp            import cmpfiles
-from itertools          import repeat
-from json               import dumps, loads
-from os                 import environ, replace
-from pathlib            import Path
-from polars             import read_parquet
-from pydantic           import BaseModel
-from re                 import MULTILINE, findall
-from shlex              import join
-from shutil             import copytree, rmtree, which
-from socket             import create_server
-from subprocess         import Popen, run
-from sys                import platform
-from tarfile            import open as opened
-from tempfile           import TemporaryDirectory
-from typing             import ClassVar, Literal, Self
+from collections.abc import Sequence
+from enum            import StrEnum, auto
+from errno           import EADDRINUSE
+from filecmp         import cmpfiles
+from itertools       import repeat
+from json            import dumps, loads
+from os              import environ, replace
+from pathlib         import Path
+from polars          import read_parquet
+from pydantic        import BaseModel
+from re              import MULTILINE, findall
+from shlex           import join
+from shutil          import copytree, which
+from socket          import create_server
+from subprocess      import Popen, run
+from sys             import platform
+from tarfile         import open as opened
+from tempfile        import TemporaryDirectory
+from typing          import ClassVar, Literal, Self
 
+from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Pack, Release
 from tidemark.sources.storage.shipped    import Shipped
@@ -278,8 +278,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def directory(self) -> Path:
         """
         Locates the directory under `.cache/replay/` the replay keeps its
-        clone, the release's site, and what it found in, one per tag and one
-        for the working tree.
+        clone, the release's site, the `store` a seed lays in, and what it
+        found in, one per tag and one for the working tree.
         """
         return Release.replays() / (self.tag or "working")
 
@@ -489,9 +489,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Lays `store` into the clone's `data/` through a copy-on-write clone
         of each file, `cp -c` on macOS and `cp --reflink=always` elsewhere,
-        or, where the filesystem cannot clone, moves each file of `store`
-        into place as `Release.restored` moves each, leaving no `store`.
-        macOS's `cp -c` copies a file outright where it cannot clone it.
+        or, where the filesystem cannot clone, moves `store` aside whole
+        and each of its files into place as `Release.restored` moves each,
+        leaving no `store`. macOS's `cp -c` copies a file outright where it
+        cannot clone it.
         """
         data = self.clone.path / "data"
         data.mkdir(exist_ok=True, parents=True)
@@ -502,8 +503,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
 
         if run([*cloning, f"{self.store}/.", data], capture_output=True).returncode:
-            copytree(self.store, data, copy_function=replace, dirs_exist_ok=True)
-            rmtree(self.store)
+            with TemporaryDirectory(dir=self.directory, prefix=".store-") as landing:
+                moving = self.store.replace(Path(landing, "store"))
+                copytree(moving, data, copy_function=replace, dirs_exist_ok=True)
 
     def prepare(self) -> Clone:
         """
@@ -566,7 +568,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     unpacked = Path(landing, "store")
                     unpacked.mkdir()
 
-                    with ThreadPoolExecutor(max(len(packs), 1)) as threads:
+                    with Fetched.pool(len(packs)) as threads:
                         list(threads.map(release.restored, packs, repeat(unpacked)))
 
                     unpacked.replace(self.store)

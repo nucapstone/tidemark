@@ -16,7 +16,6 @@ fetch` seeds from them.
 
 from collections.abc     import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from compression.zstd    import CompressionParameter, ZstdError, ZstdFile
-from concurrent.futures  import ThreadPoolExecutor
 from contextlib          import contextmanager
 from datetime            import UTC, date, datetime, time, timedelta
 from enum                import StrEnum, auto
@@ -1294,14 +1293,14 @@ class Release(BaseModel, extra="ignore", frozen=True):
     def extracted(pieces: Sequence[tuple[Asset, str]], staged: Path):
         """
         Unpacks the tar `pieces` spans into `staged`, reading each piece in
-        order, as `Piece` reads it beside the tag of the release carrying
+        order, as `TarPiece` reads it beside the tag of the release carrying
         it, as one stream through one zstd reader and tar's streaming `r|`
         reader, never joined on disk, each file the tar holds unpacked
         through tar's `data` filter. It reads the tar's zstd frame to the
         end, so each piece reads to its end and is checked there.
         """
         with (
-            Joined(Piece(*piece) for piece in pieces) as stream,
+            Joined(TarPiece(*piece) for piece in pieces) as stream,
             ZstdFile(stream) as whole
         ):
             with opened(fileobj=whole, mode="r|") as tar:
@@ -1493,8 +1492,8 @@ class Release(BaseModel, extra="ignore", frozen=True):
             Unseeded: When the release spans no tar of `pack` or the clone
                       cannot read what it spans, as `spanned` sets out, a
                       piece cannot be downloaded or differs from its listed
-                      digest, as `Piece` sets out, or a tar ends early or
-                      differs from the checksum its frame closes on, as
+                      digest, as `TarPiece` sets out, or a tar ends early
+                      or differs from the checksum its frame closes on, as
                       where the release holds some of its pieces or pieces
                       of two packs.
         """
@@ -1507,7 +1506,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
             staged = Path(staging)
 
             try:
-                with ThreadPoolExecutor(len(tars)) as threads:
+                with Fetched.pool(len(tars)) as threads:
                     list(threads.map(self.extracted, tars, repeat(staged)))
             except (EOFError, ReadError, ZstdError) as error:
                 raise Unseeded(
@@ -1574,7 +1573,7 @@ class Joined(RawIOBase):
             self.piece = None
 
 
-class Piece(RawIOBase):
+class TarPiece(RawIOBase):
     """
     One piece of a tar a seed reads, the file `asset` names, which the
     release `tag` names carries, read from `Release.cache` where the cache
