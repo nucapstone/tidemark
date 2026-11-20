@@ -1556,7 +1556,9 @@ def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
 
 
+@mark.parametrize("cached", [param(True, id="cached"), param(False, id="drafted")])
 def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
+    cached      : bool,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
     pins        : Path,
@@ -1567,9 +1569,10 @@ def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
     Asserts that the check of a release's tars clones the checkout at the
     commit it publishes, installs the clone's toolchain and packages, moves
     each tar `packs.json` pins into the clone's `data/` from the release
-    cache, and runs there the `data:compare --check` and `data:measure
-    --check` a replay runs, reading each line either prints to stderr, in a
-    scratch directory left for the sweep.
+    cache or, where the cache lacks it, the draft, and runs there the
+    `data:compare --check` and `data:measure --check` a replay runs, reading
+    each line either prints to stderr, in a scratch directory left for the
+    sweep.
     """
     monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path))
     store   = tmp_path / "store"
@@ -1583,7 +1586,18 @@ def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
         root      = store
     )
     Release.cache().mkdir(parents=True)
-    copyfile(tar, Release.cache() / (digest := Fingerprint.digest(tar)))
+    digest = Fingerprint.digest(tar)
+    if cached:
+        copyfile(tar, Release.cache() / digest)
+    else:
+        fp.register(
+            [
+                "gh", "release", "download", "0.4.0",
+                "--output", "-", "--pattern", tar.name,
+                fp.any()
+            ],
+            stdout = tar.read_bytes()
+        )
     packs = Packs(
         assets = frozendict(
             {tar.name: Pin(digest=f"sha256:{digest}", size=tar.stat().st_size)}
@@ -1605,6 +1619,7 @@ def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
 
     assert (
         roll.Matching.read(HEAD, packs, "0.4.0").failed,
+        [call for call in fp.calls if call[:2] in (["mise", "install"], ["mise", "x"])],
         (
             next(tmp_path.glob("tidemark-roll.*.junk"))
             / "repo"
@@ -1619,6 +1634,7 @@ def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
                 passed  = False
             )
         ],
+        [["mise", "install", "--quiet"], ["mise", "x", "--", "uv", "sync", "--quiet"]],
         b"revised"
     )
 

@@ -349,6 +349,21 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
     assert replay.failed == list(failing)
 
 
+def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
+    tmp_path: Path
+):
+    """
+    Asserts that a check runs under `MISE_QUIET`, which keeps the line mise
+    prints naming each task it starts out of the lines the check records.
+    """
+    checked = replays.Check.ran(
+        Clone(path=tmp_path),
+        [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
+    )
+
+    assert checked.lines == ["1"]
+
+
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],

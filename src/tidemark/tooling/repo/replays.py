@@ -61,15 +61,16 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @classmethod
     def ran(cls, clone: Clone, command: Sequence[str]) -> Self:
         """
-        Runs `command` inside `clone` under its environment and reads what
-        it printed to either stream, stderr written into stdout, and how
-        it exited.
+        Runs `command` inside `clone` under its environment, with
+        `MISE_QUIET` keeping out the line mise prints naming each task it
+        starts, and reads what it printed to either stream, stderr written
+        into stdout, and how it exited.
         """
         ran = run(
             command,
             cwd      = clone.path,
             encoding = "utf-8",
-            env      = clone.environment,
+            env      = clone.environment | {"MISE_QUIET": "1"},
             stderr   = STDOUT,
             stdout   = PIPE
         )

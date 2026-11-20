@@ -153,7 +153,7 @@ describe('the releases a replay can rebuild', () => {
     ])
   })
 
-  it.each([...visuals.FAILING])('leaves out %s, whose replay fails', tag => {
+  it.each(['1.3.0'])('leaves out %s, whose replay fails', tag => {
     const printed = [release(tag), release('1.2.0')].join('\n')
     expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([{ bytes: 2e9, tag: '1.2.0' }])
   })
