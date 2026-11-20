@@ -9,7 +9,7 @@ each writes as `parts.json` in the manifests folder and reads back under
 from.
 """
 
-from collections.abc     import Iterable, Mapping
+from collections.abc     import Callable, Iterable, Mapping
 from concurrent.futures  import ThreadPoolExecutor
 from importlib.resources import files
 from json                import dumps
@@ -192,8 +192,10 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Compares each part `command` recorded with the part of that name
         the store holds now, hashing each one the store holds, the readings
         of each gauge's series it recorded with the ones `series` reads up
-        to the newest of them, and, where it recorded any velocities, the
-        gauges they name with every gauge the catalog names.
+        to the newest of them, as `Series.checked` pins them, hashing each
+        column apart only for a gauge whose readings differ, and, where it
+        recorded any velocities, the gauges they name with every gauge the
+        catalog names.
 
         Returns:
             Each part the store lacks or holds under another SHA-256 than
@@ -206,11 +208,15 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         root     = self.root(command)
         recorded = getattr(self, command)
-        pinned   = {
-            self.folder(command, each): pin
-            for each, pin in self.pinned(self.series(command)).items()
+        series   = {self.folder(command, each): each for each in self.series(command)}
+        checked  = self.pinned(series.values(), attrgetter("checked"))
+        differ   = {
+            folder: kept.readings
+            for folder, kept in recorded.items()
+            if kept.readings and not kept.readings.same(checked.get(series.get(folder)))
         }
-        held = {
+        pinned = self.pinned(series[folder] for folder in differ if folder in series)
+        held   = {
             folder: Fingerprint.read(
                 root / folder,
                 [
@@ -235,11 +241,10 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if held[folder].get(name) != digest
         } | {
             root / folder: (
-                kept.readings.against(pinned.get(folder))
+                readings.against(pinned.get(series.get(folder)))
                 if (root / folder).is_dir() else "is missing"
             )
-            for folder, kept in recorded.items()
-            if kept.readings and not kept.readings.same(pinned.get(folder))
+            for folder, readings in differ.items()
         } | (
             {self.destination(): f"records no GNSS station for {', '.join(missing)}"}
             if missing else {}
@@ -284,11 +289,15 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         }
 
     @staticmethod
-    def pinned(series: Iterable[Series]) -> dict[Series, Pinned | None]:
+    def pinned(
+        series : Iterable[Series],
+        pin    : Callable[[Series], Pinned | None] = attrgetter("pinned")
+    ) -> dict[Series, Pinned | None]:
         """
-        Pins the readings of each of `series`, as `Series.pinned` reads
-        them, on a pool of threads, which Polars and `hashlib` release the
-        GIL to while they read and hash.
+        Pins the readings of each of `series` through `pin`, which reads
+        them as `Series.pinned` does unless a caller names another, on a
+        pool of threads, which Polars and `hashlib` release the GIL to while
+        they read and hash.
 
         Returns:
             Each series beside its pin.
@@ -296,9 +305,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         listed = list(series)
 
         with ThreadPoolExecutor() as threads:
-            return dict(
-                zip(listed, threads.map(attrgetter("pinned"), listed), strict=True)
-            )
+            return dict(zip(listed, threads.map(pin, listed), strict=True))
 
     def responses(self, command: str) -> int:
         """
