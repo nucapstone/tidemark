@@ -22,10 +22,13 @@ from polars            import DataFrame
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from shlex             import join
+from shutil            import copytree
 from socket            import create_server
-from subprocess        import run
+from subprocess        import PIPE, Popen, run
+from sys               import executable
 from tarfile           import ReadError, open as opened
 from tempfile          import TemporaryDirectory
+from unittest.mock     import Mock, call
 
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.store    import Store
@@ -365,13 +368,15 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],
+    gathered : Callable[[int, str, type], None],
+    pools    : Mock,
     released : Releasing,
     tmp_path : Path
 ):
     """
     Asserts that a replay of a tag moves each file of every tar its release
     carries beneath the clone's `data/`, under whichever manifest it records
-    and through no command of the tag's own.
+    and through no command of the tag's own, unpacking every pack at once.
     """
     root   = tmp_path / "root"
     folder = root / "gauges" / "noaa"
@@ -396,6 +401,7 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
             )
         }
     )
+    gathered(2, "restored", Release)
     replay = Replay(tag="0.4.0")
 
     assert replay.seed() == 0
@@ -411,6 +417,132 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
         line.partition(", published")[0]
         for line in capsys.readouterr().out.splitlines()
     ] == ["Seeded coops.tar.zst, swot-l3-unsmoothed.tar.zst from release 0.4.0"]
+    assert pools.call_args_list == [call(2), call(1), call(1)]
+
+
+@mark.parametrize(
+    "system, cloning",
+    [
+        param("darwin", ["cp", "-c", "-R"], id="macOS"),
+        param("linux", ["cp", "-R", "--reflink=always"], id="Linux")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_second_seed_of_a_tag_lays_in_the_store_the_first_kept(
+    cloning     : list[str],
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    system      : str,
+    tmp_path    : Path
+):
+    """
+    Asserts that a second seed of a tag lays the store the first one
+    kept into a fresh clone's `data/` through the system's cloning `cp`,
+    downloading no tar again.
+    """
+    root = tmp_path / "root"
+    (root / "swot").mkdir(parents=True)
+    (root / "swot" / "pass.nc").write_bytes(b"part")
+    written = tarred(
+        Pack.SWOT_L3_UNSMOOTHED,
+        root / "swot",
+        directory = tmp_path / "tars",
+        root      = root
+    )
+    released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
+    released(carried={Pack.SWOT_L3_UNSMOOTHED: written})
+    monkeypatch.setattr(replays, "platform", system)
+    released.contexts[-1].register(
+        [*cloning, released.fp.any(max=2, min=2)],
+        callback = lambda process: copytree(
+            process.args[-2],
+            process.args[-1],
+            dirs_exist_ok = True
+        ),
+        occurrences = 2
+    )
+    replay = Replay(tag="0.4.0")
+
+    assert replay.seed() == 0
+
+    downloads = sum(call[2] == "download" for call in released.calls)
+    (replay.clone.path / "data" / "swot" / "pass.nc").unlink()
+
+    assert replay.seed() == 0
+    assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
+    assert sum(call[2] == "download" for call in released.calls) == downloads
+    assert [
+        list(each[:-2]) for each in released.calls if each[0] == "cp"
+    ] == [cloning, cloning]
+
+
+@mark.usefixtures("data")
+def test_a_seed_where_one_pack_fails_to_download_exits_1_keeping_no_store(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    tmp_path    : Path
+):
+    """
+    Asserts that where one pack of a seed fails to download, the seed exits
+    1 after a line naming the piece and why, keeping no store, so a later
+    seed downloads every pack again rather than laying in part of one.
+    """
+    root = tmp_path / "root"
+
+    for folder in ("gauges", "swot"):
+        (root / folder).mkdir(parents=True)
+        (root / folder / "kept.nc").write_bytes(b"part")
+
+    released(
+        carried = {
+            pack: tarred(pack, root / folder, directory=tmp_path / "tars", root=root)
+            for pack, folder in (
+                (Pack.COOPS, "gauges"),
+                (Pack.SWOT_L3_UNSMOOTHED, "swot")
+            )
+        }
+    )
+    streaming = Release.streamed
+    monkeypatch.setattr(
+        Release,
+        "streamed",
+        classmethod(
+            lambda cls, asset, tag: Popen(
+                [executable, "-c", "raise SystemExit('HTTP 404: Not Found')"],
+                stderr = PIPE,
+                stdout = PIPE
+            )
+            if asset.name == Pack.COOPS.asset
+            else streaming(asset, tag)
+        )
+    )
+    replay = Replay(tag="0.4.0")
+
+    assert replay.seed() == 1
+    assert capsys.readouterr().out == (
+        "0.4.0 seeded no store, since gh answered HTTP 404: Not Found "
+        "downloading coops.tar.zst\n"
+    )
+    assert not replay.store.exists()
+    assert not list(replay.directory.glob(".store-*"))
+
+
+@mark.usefixtures("data")
+def test_a_replay_moves_its_store_into_the_clone_where_it_cannot_clone(fp: FakeProcess):
+    """
+    Asserts that where `cp` cannot clone the store a seed kept, the replay
+    moves each file of the store into the clone's `data/`, keeping no store.
+    """
+    replay = Replay(tag="0.4.0")
+    (replay.store / "swot").mkdir(parents=True)
+    (replay.store / "swot" / "pass.nc").write_bytes(b"part")
+    fp.register(["cp", fp.any()], returncode=1)
+
+    replay.lay()
+
+    assert (replay.clone.path / "data" / "swot" / "pass.nc").read_bytes() == b"part"
+    assert not replay.store.exists()
 
 
 @mark.parametrize(
@@ -678,6 +810,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     )
 
     replay.prepare()
+    replay.install()
 
     linked = replay.clone.path / "data" / "swot"
     assert (

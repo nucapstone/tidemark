@@ -111,10 +111,11 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
 | Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
-| Each release file a seed or a replay downloads, under its SHA-256, kept only while `packs.json` pins it | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| Each release file a seed or a replay downloads, under its SHA-256, kept only while `packs.json` or that of a tag a replay keeps pins it | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| The pin a check took of each gauge's readings without the digest of each column, beside the fingerprint of the files it read and of the code that took it, one file per series and instant | `.cache/pins/` | `PinnedFiles.path` in `tidemark.sources.storage.store` |
 | The digest of each file a check of a folder hashed, beside the size, inode, and modification time it held, one file per folder | `.cache/stamps/` | `Stamps.path` in `tidemark.sources.storage.store` |
 | Each preview card a build of the site draws, under the hash of its SVG, its form, and the renderers' pins, kept while a build sharing the folder writes it, beside a folder for each tag a replay builds | `.cache/previews/` | `Cards.under` in `docs/.vitepress/lib/shared/preview/cards.ts` and `Replay.caches` in `tidemark.tooling.repo.replays` |
-| The clone, the release's site, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.tooling.repo.replays` |
+| The clone, the release's site, the unpacked tree a seed lays in, and the findings of each replay, one directory per tag and one for the working tree | `.cache/replay/` | `Replay.directory` in `tidemark.tooling.repo.replays` |
 | The Python suite's coverage reports and its JUnit XML results | `.cache/coverage/py/` | `[tool.coverage.html].directory`, `[tool.coverage.json].output`, and `--junit-xml` in `.mise/tasks/py/cover` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
 

@@ -6,25 +6,29 @@ snapshot of a directory lists, which readings pin alike, and what `clean`
 leaves in place.
 """
 
-from collections.abc import Callable
-from datetime        import UTC, date, datetime
-from hashlib         import sha256
-from io              import BytesIO
-from math            import nan
-from os              import utime
-from pathlib         import Path
-from polars          import Categorical, DataFrame, Datetime, Float64, Int32, Int64, LazyFrame, List, Series as Column
-from polars          import String, col, concat, read_parquet
-from pydantic        import BaseModel, ValidationError
-from pydantic_core   import from_json
-from pytest          import Config, MonkeyPatch, TempPathFactory, mark, param, raises
-from struct          import pack, unpack
-from types           import SimpleNamespace
+from collections.abc    import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime           import UTC, date, datetime
+from functools          import cache
+from hashlib            import sha256
+from io                 import BytesIO
+from math               import nan
+from os                 import utime
+from pathlib            import Path
+from polars             import Categorical, DataFrame, Datetime, Float64, Int32, Int64, LazyFrame, List
+from polars             import Series as Column, String, col, concat, read_parquet
+from pydantic           import BaseModel, ValidationError
+from pydantic_core      import from_json
+from pytest             import Config, MonkeyPatch, TempPathFactory, mark, param, raises
+from struct             import pack, unpack
+from threading          import Barrier, BrokenBarrierError
+from types              import SimpleNamespace
+from unittest.mock      import Mock
 
 from tidemark.analysis.pipeline.config import Box, Span
 from tidemark.sources.storage          import store
-from tidemark.sources.storage.store    import Evidence, Fingerprint, Pinned, Replacement, Replacements, Request
-from tidemark.sources.storage.store    import Snapshot, Source, Stamps, Store
+from tidemark.sources.storage.store    import Evidence, Fingerprint, Pinned, PinnedFiles, Replacement, Replacements
+from tidemark.sources.storage.store    import Request, Snapshot, Source, Stamps, Store
 
 # `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
 # one revising an earlier range of the series.
@@ -297,12 +301,14 @@ def stored(readings: DataFrame) -> DataFrame:
     return read_parquet(buffer.getvalue())
 
 
-def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike():
+@mark.parametrize("columns", [True, False], ids=["with-columns", "without-columns"])
+def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike(columns: bool):
     """
     Asserts that a pin's digests match SHA-256 over the bytes the pin
     lays out, built here through `struct` alone, so a digest depends on no
     release of Polars, with the column of lists sorting `["a", "z"]` ahead
-    of `["a", None]`, which releases of Polars order apart.
+    of `["a", None]`, which releases of Polars order apart, and that a pin
+    taken without the digest of each column holds the same digest.
     """
     instants = [datetime(2025, 6, 1, hour, tzinfo=UTC) for hour in range(2)]
     readings = DataFrame(
@@ -339,8 +345,10 @@ def test_a_pin_hashes_the_bytes_every_polars_release_lays_out_alike():
             )
         ).hexdigest()
 
-    assert Pinned.read(readings.lazy()) == Pinned(
-        columns = frozendict({name: hashed(ranked, name) for name in named}),
+    assert Pinned.read(readings.lazy(), columns=columns) == Pinned(
+        columns = frozendict(
+            {name: hashed(ranked, name) for name in named if columns}
+        ),
         digest  = hashed(named, *named),
         rows    = 2,
         through = instants[1]
@@ -403,6 +411,23 @@ def test_a_pin_lays_out_only_the_items_a_column_of_lists_holds():
     )
 
 
+def test_a_pin_taken_without_its_columns_reads_the_same_as_the_one_recorded():
+    """
+    Asserts that a pin a record keeps, read back from the JSON it is written
+    as, reads as the same readings as a pin taken without the digest of each
+    column, which differs from it in those digests alone.
+    """
+    recorded = Pinned.model_validate_json(
+        Pinned.read(READINGS.lazy()).model_dump_json()
+    )
+    checked = Pinned.read(READINGS.lazy(), columns=False)
+
+    assert (recorded.same(checked), checked) == (
+        True,
+        recorded.model_copy(update={"columns": frozendict()})
+    )
+
+
 def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
     tmp_path: Path
 ):
@@ -419,21 +444,6 @@ def test_a_rebuild_for_the_same_request_writes_into_the_folder_the_link_reads(
     with Store.rebuilding(link, gauge) as again:
         assert again == built
         assert (link / "kept.parquet").read_bytes() == b"kept"
-
-
-def test_a_rebuild_refusing_its_request_moves_nothing(tmp_path: Path):
-    """
-    Asserts that a rebuild whose request holds a value JSON has no type for
-    raises before it moves the folder standing where its link belongs.
-    """
-    link = tmp_path / "samples"
-    Store.prepare(link, Gauge(station="8418150"))
-
-    with raises(TypeError), Store.rebuilding(link, Loose(variables={"time"})):
-        pass
-
-    assert link.is_dir(follow_symlinks=False)
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["samples"]
 
 
 @mark.parametrize(
@@ -501,6 +511,21 @@ def test_a_move_stopped_before_its_rename_leaves_the_folder_for_the_next_rebuild
     assert not (link / "held.parquet").exists()
 
 
+def test_a_rebuild_refusing_its_request_moves_nothing(tmp_path: Path):
+    """
+    Asserts that a rebuild whose request holds a value JSON has no type for
+    raises before it moves the folder standing where its link belongs.
+    """
+    link = tmp_path / "samples"
+    Store.prepare(link, Gauge(station="8418150"))
+
+    with raises(TypeError), Store.rebuilding(link, Loose(variables={"time"})):
+        pass
+
+    assert link.is_dir(follow_symlinks=False)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["samples"]
+
+
 def test_a_rebuild_replaces_a_link_a_swap_stopped_before_its_rename_left(
     tmp_path: Path
 ):
@@ -518,28 +543,6 @@ def test_a_rebuild_replaces_a_link_a_swap_stopped_before_its_rename_left(
     assert sorted(path.name for path in tmp_path.iterdir()) == sorted(
         ["samples", built.name]
     )
-
-
-def test_a_rebuild_restores_the_link_a_move_stopped_before_its_rename_left(
-    tmp_path: Path
-):
-    """
-    Asserts that a rebuild finding no link, beside the `.part` link a move
-    stopped before its rename left, renames that link into place before it
-    fills its own folder, so a read through the link finds the old files
-    until the rebuild ends.
-    """
-    link = tmp_path / "samples"
-    Store.prepare(link, Gauge(station="8413320"))
-    (link / "held.parquet").write_bytes(b"held")
-    moved = Store.generation(link, Store.manifest(link).read_text(encoding="utf-8"))
-    link.with_suffix(Store.incomplete).symlink_to(moved.name)
-    link.rename(moved)
-
-    with Store.rebuilding(link, Gauge(station="8418150")):
-        assert (link / "held.parquet").read_bytes() == b"held"
-
-    assert not (link / "held.parquet").exists()
 
 
 @mark.parametrize(
@@ -571,6 +574,54 @@ def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_tex
 
     assert (tmp_path / "month.parquet").exists()
     assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
+
+
+def test_a_rebuild_restores_the_link_a_move_stopped_before_its_rename_left(
+    tmp_path: Path
+):
+    """
+    Asserts that a rebuild finding no link, beside the `.part` link a move
+    stopped before its rename left, renames that link into place before it
+    fills its own folder, so a read through the link finds the old files
+    until the rebuild ends.
+    """
+    link = tmp_path / "samples"
+    Store.prepare(link, Gauge(station="8413320"))
+    (link / "held.parquet").write_bytes(b"held")
+    moved = Store.generation(link, Store.manifest(link).read_text(encoding="utf-8"))
+    link.with_suffix(Store.incomplete).symlink_to(moved.name)
+    link.rename(moved)
+
+    with Store.rebuilding(link, Gauge(station="8418150")):
+        assert (link / "held.parquet").read_bytes() == b"held"
+
+    assert not (link / "held.parquet").exists()
+
+
+@mark.parametrize(
+    "value",
+    [
+        param({"ssh_karin", "ssha_karin"}, id="set"),
+        param(frozenset({"ssh_karin", "ssha_karin"}), id="frozenset"),
+        param(object(), id="object")
+    ]
+)
+def test_prepare_refuses_a_value_json_has_no_type_for(
+    tmp_path : Path,
+    value    : object
+):
+    """
+    Asserts that `prepare` raises an error naming the field that holds a
+    value JSON has no type for, leaving the files an earlier request wrote
+    in place.
+    """
+    Store.prepare(tmp_path, Gauge(station="8418150"))
+    (tmp_path / "pass.nc").touch()
+
+    with raises(TypeError, match="dict item 'variables'"):
+        Store.prepare(tmp_path, Loose(variables=value))
+
+    assert (tmp_path / "pass.nc").exists()
 
 
 def test_a_rebuild_stopped_partway_leaves_the_folder_it_replaces_whole(tmp_path: Path):
@@ -606,32 +657,6 @@ def test_a_rebuild_stopped_partway_leaves_the_folder_it_replaces_whole(tmp_path:
     )
 
 
-@mark.parametrize(
-    "value",
-    [
-        param({"ssh_karin", "ssha_karin"}, id="set"),
-        param(frozenset({"ssh_karin", "ssha_karin"}), id="frozenset"),
-        param(object(), id="object")
-    ]
-)
-def test_prepare_refuses_a_value_json_has_no_type_for(
-    tmp_path : Path,
-    value    : object
-):
-    """
-    Asserts that `prepare` raises an error naming the field that holds a
-    value JSON has no type for, leaving the files an earlier request wrote
-    in place.
-    """
-    Store.prepare(tmp_path, Gauge(station="8418150"))
-    (tmp_path / "pass.nc").touch()
-
-    with raises(TypeError, match="dict item 'variables'"):
-        Store.prepare(tmp_path, Loose(variables=value))
-
-    assert (tmp_path / "pass.nc").exists()
-
-
 def test_a_request_reads_back_the_manifest_prepare_wrote(tmp_path: Path):
     """
     Asserts that the request `prepare` recorded reads back equal to itself.
@@ -650,22 +675,6 @@ def test_a_request_refuses_a_set_for_a_list_of_names():
     """
     with raises(ValidationError, match="variables"):
         Named(variables={"ssh_karin", "ssha_karin"})
-
-
-def test_a_request_refuses_a_span_of_instants():
-    """
-    Asserts that a request refuses a span whose ends are instants rather
-    than days, whose name would otherwise carry the time of day into the
-    directory it names.
-    """
-    with raises(ValidationError, match="Input should be a valid date"):
-        Series(
-            span = Span(
-                datetime(2026, 1, 1, tzinfo=UTC),
-                datetime(2026, 6, 30, tzinfo=UTC)
-            ),
-            station = "Hohonu_tide_Bath_ME"
-        )
 
 
 @mark.parametrize(
@@ -762,6 +771,22 @@ def test_replacements_add_each_one_once_in_the_order_fetched(
     ) == (recorded, bool(recorded))
 
 
+def test_a_request_refuses_a_span_of_instants():
+    """
+    Asserts that a request refuses a span whose ends are instants rather
+    than days, whose name would otherwise carry the time of day into the
+    directory it names.
+    """
+    with raises(ValidationError, match="Input should be a valid date"):
+        Series(
+            span = Span(
+                datetime(2026, 1, 1, tzinfo=UTC),
+                datetime(2026, 6, 30, tzinfo=UTC)
+            ),
+            station = "Hohonu_tide_Bath_ME"
+        )
+
+
 def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     tmp_path: Path
 ):
@@ -784,21 +809,6 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
         [*Store.records(tmp_path), tmp_path / "a.nc"]
     )
     assert snapshot.record is record
-
-
-def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path: Path):
-    """
-    Asserts that a block writing a file under its temporary name that stops
-    on an error renames nothing over the file, which keeps its bytes.
-    """
-    held = tmp_path / "revisions.json"
-    held.write_text("held", encoding="utf-8")
-
-    with raises(OSError), Store.replacing(held) as partial:
-        partial.write_text("half", encoding="utf-8")
-        raise OSError("stopped")
-
-    assert held.read_text(encoding="utf-8") == "held"
 
 
 @mark.parametrize(
@@ -829,25 +839,71 @@ def test_the_records_of_a_directory_are_its_manifest_and_its_revisions(
     assert Store.records(tmp_path) == [tmp_path / name for name in records]
 
 
-def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
+def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path: Path):
     """
-    Asserts that `clean` removes every fetched directory and stray file
-    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
-    in place.
+    Asserts that a block writing a file under its temporary name that stops
+    on an error renames nothing over the file, which keeps its bytes, and
+    leaves no temporary file beside it.
     """
-    for name in [
-        ".gitkeep", "provided/survey.csv", "runs/json_cache",
-        "stray.txt", "swot/pass.nc"
-    ]:
-        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
-        (data.root / name).touch()
-    data.clean()
+    held = tmp_path / "revisions.json"
+    held.write_text("held", encoding="utf-8")
 
-    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
+    with raises(OSError), Store.replacing(held) as partial:
+        partial.write_text("half", encoding="utf-8")
+        raise OSError("stopped")
 
-    assert left == {
-        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
-    }
+    assert (held.read_text(encoding="utf-8"), list(tmp_path.iterdir())) == (
+        "held",
+        [held]
+    )
+
+
+def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that checks pinning several series at once from their own
+    threads compute the fingerprint of the code taking the pins once between
+    them, the second thread reaching it only after the first has cached it.
+    """
+    # Both threads pass `arrived` before either takes the lock, within 10 s
+    # however late the pool starts the second, and a break fails the test.
+    # With the lock held, the second thread never reaches `met`, so its
+    # 0.5 s bounds the test's run (0.54 s measured); without the lock, both
+    # meet there and each computes the fingerprint.
+    arrived  = Barrier(2, timeout=10)
+    met      = Barrier(2, timeout=0.5)
+    computed = []
+    located  = PinnedFiles.path
+
+    def path(name: str) -> Path:
+        arrived.wait()
+
+        return located(name)
+
+    def code() -> str:
+        computed.append(None)
+
+        try:
+            met.wait()
+        except BrokenBarrierError:
+            pass
+
+        return "0" * 16
+
+    monkeypatch.setattr(PinnedFiles, "code", staticmethod(cache(code)))
+    monkeypatch.setattr(PinnedFiles, "path", staticmethod(path))
+    files = Fingerprint(digests=frozendict(), manifest=None)
+
+    with ThreadPoolExecutor() as pool:
+        list(
+            pool.map(
+                lambda name: PinnedFiles.checked(files, name, READINGS.lazy()),
+                ["bath", "portland"]
+            )
+        )
+
+    assert len(computed) == 1
 
 
 @mark.parametrize(
@@ -944,21 +1000,25 @@ def test_readings_pin_alike_wherever_they_hold_the_same_values(
     assert (Pinned.read(readings) == Pinned.read(READINGS.lazy())) is same
 
 
-def test_clean_unlinks_a_linked_directory(
-    data             : Store,
-    tmp_path_factory : TempPathFactory
-):
+def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
-    Asserts that `clean` removes a symlinked source directory as a link,
-    leaving the files it points to in place.
+    Asserts that `clean` removes every fetched directory and stray file
+    under `data/`, leaving `data/provided/`, `data/runs/`, and `.gitkeep`
+    in place.
     """
-    external = tmp_path_factory.mktemp("external")
-    (external / "pass.nc").touch()
-    data.directory(Source.SWOT).symlink_to(external)
+    for name in [
+        ".gitkeep", "provided/survey.csv", "runs/json_cache",
+        "stray.txt", "swot/pass.nc"
+    ]:
+        (data.root / name).parent.mkdir(exist_ok=True, parents=True)
+        (data.root / name).touch()
     data.clean()
 
-    assert list(data.root.iterdir()) == []
-    assert (external / "pass.nc").exists()
+    left = {path.relative_to(data.root).as_posix() for path in data.root.rglob("*")}
+
+    assert left == {
+        ".gitkeep", "provided", "provided/survey.csv", "runs", "runs/json_cache"
+    }
 
 
 VARIED = DataFrame(
@@ -1066,15 +1126,21 @@ def test_readings_of_any_column_pin_alike_wherever_they_hold_the_same_values(
     assert (Pinned.read(readings.lazy()) == Pinned.read(VARIED.lazy())) is same
 
 
-def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
+def test_clean_unlinks_a_linked_directory(
+    data             : Store,
+    tmp_path_factory : TempPathFactory
+):
     """
-    Asserts that `prepare` removes the files in a directory no manifest
-    describes before writing its own.
+    Asserts that `clean` removes a symlinked source directory as a link,
+    leaving the files it points to in place.
     """
-    (tmp_path / "stray.nc").touch()
-    Store.prepare(tmp_path, Gauge(station="8418150"))
+    external = tmp_path_factory.mktemp("external")
+    (external / "pass.nc").touch()
+    data.directory(Source.SWOT).symlink_to(external)
+    data.clean()
 
-    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
+    assert list(data.root.iterdir()) == []
+    assert (external / "pass.nc").exists()
 
 
 @mark.parametrize(
@@ -1117,6 +1183,17 @@ def test_a_pin_names_how_the_readings_now_differ(now: DataFrame | None, words: s
         words.format("2025-06-01 02:00:00 UTC"),
         False
     )
+
+
+def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
+    """
+    Asserts that `prepare` removes the files in a directory no manifest
+    describes before writing its own.
+    """
+    (tmp_path / "stray.nc").touch()
+    Store.prepare(tmp_path, Gauge(station="8418150"))
+
+    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
 def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
@@ -1174,29 +1251,6 @@ def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
     }
 
 
-def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
-    """
-    Asserts that `prepare` creates the directory with its parents and writes
-    the request's fields as JSON, a tuple as a list and a date or a datetime
-    as its `str`.
-    """
-    directory = tmp_path / "swot" / "l2" / "expert"
-    Store.prepare(
-        directory,
-        Swath(
-            box   = Box(-71.2, 43.0, -66.8, 45.2),
-            start = date(2024, 1, 1),
-            stop  = datetime(2024, 2, 1, tzinfo=UTC)
-        )
-    )
-
-    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "start" : "2024-01-01",
-        "stop"  : "2024-02-01 00:00:00+00:00",
-        "box"   : [-71.2, 43.0, -66.8, 45.2]
-    }
-
-
 @mark.parametrize(
     ("recorded", "kept"),
     [
@@ -1233,6 +1287,29 @@ def test_a_rebuild_moves_a_folder_in_place_of_the_link_behind_one(
     assert Store.matches(link, gauge)
 
 
+def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+    """
+    Asserts that `prepare` creates the directory with its parents and writes
+    the request's fields as JSON, a tuple as a list and a date or a datetime
+    as its `str`.
+    """
+    directory = tmp_path / "swot" / "l2" / "expert"
+    Store.prepare(
+        directory,
+        Swath(
+            box   = Box(-71.2, 43.0, -66.8, 45.2),
+            start = date(2024, 1, 1),
+            stop  = datetime(2024, 2, 1, tzinfo=UTC)
+        )
+    )
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "start" : "2024-01-01",
+        "stop"  : "2024-02-01 00:00:00+00:00",
+        "box"   : [-71.2, 43.0, -66.8, 45.2]
+    }
+
+
 def test_readings_pin_through_the_newest_and_none_pins_nothing():
     """
     Asserts that a pin runs through the instant of the newest reading, and
@@ -1259,6 +1336,87 @@ def test_replacements_leave_a_file_recording_each_one_as_it_stands(tmp_path: Pat
     assert Store.revisions(tmp_path).read_bytes() == written + b"\n"
 
 
+def test_the_code_a_pin_rests_on_reads_every_module_of_the_package(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the fingerprint of the code taking a pin digests every
+    `.py` file of the package, so a change to how a series is pinned pins
+    every series again.
+    """
+    digests = Mock(wraps=Fingerprint.digest)
+    monkeypatch.setattr(Fingerprint, "digest", digests)
+    PinnedFiles.code.__wrapped__()
+
+    assert {call.args[0] for call in digests.call_args_list} == set(
+        Fingerprint.located("tidemark").values()
+    )
+
+
+@mark.usefixtures("data")
+def test_a_check_pins_readings_again_only_once_their_files_change(pinnings: Mock):
+    """
+    Asserts that the pin a check keeps for a series is read back while the
+    fingerprint of its files reads the same, and taken again, without the
+    digest of each column, once it reads otherwise.
+    """
+    files = Fingerprint(digests=frozendict({"a.parquet": "0" * 64}), manifest=None)
+    pins  = [
+        PinnedFiles.checked(each, "bath", READINGS.lazy())
+        for each in (files, files, files.model_copy(update={"manifest": "{}"}))
+    ]
+
+    assert (pins, [call.kwargs for call in pinnings.call_args_list]) == (
+        [pins[0]] * 3,
+        [{"columns": False}] * 2
+    )
+
+
+@mark.usefixtures("data")
+def test_a_check_pins_readings_again_where_the_kept_pin_no_longer_reads(pinnings: Mock):
+    """
+    Asserts that a check whose kept pin no longer reads as `PinnedFiles`
+    pins the readings again, without the digest of each column, and keeps
+    that pin in its place.
+    """
+    path = PinnedFiles.path("bath")
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_text("{}", encoding="utf-8")
+    files = Fingerprint(digests=frozendict(), manifest=None)
+
+    pinned = PinnedFiles.checked(files, "bath", READINGS.lazy())
+
+    assert (
+        PinnedFiles.model_validate_json(path.read_bytes()),
+        [call.kwargs for call in pinnings.call_args_list]
+    ) == (
+        PinnedFiles(basis=PinnedFiles.code(), files=files, pinned=pinned),
+        [{"columns": False}]
+    )
+
+
+@mark.usefixtures("data")
+def test_a_check_pins_readings_again_once_the_code_taking_the_pin_changes(
+    monkeypatch : MonkeyPatch,
+    pinnings    : Mock
+):
+    """
+    Asserts that the pin a check keeps for a series is taken again, without
+    the digest of each column, once the fingerprint of the code taking it
+    reads otherwise, though the files read the same, and is read back while
+    that fingerprint holds.
+    """
+    files = Fingerprint(digests=frozendict(), manifest=None)
+    PinnedFiles.checked(files, "bath", READINGS.lazy())
+    monkeypatch.setattr(PinnedFiles, "code", staticmethod(lambda: "0" * 16))
+    pins = [PinnedFiles.checked(files, "bath", READINGS.lazy()) for _ in range(2)]
+
+    assert (pins, [call.kwargs for call in pinnings.call_args_list]) == (
+        [pins[0]] * 2,
+        [{"columns": False}] * 2
+    )
+
+
 def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
     """
     Asserts that a store names the stakeholder's directory and the record of
@@ -1266,3 +1424,29 @@ def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
     """
     assert data.provided == data.root / "provided"
     assert data.runs     == data.root / "runs"
+
+
+def test_two_writes_of_one_file_at_once_each_write_their_own_temporary_file(
+    tmp_path: Path
+):
+    """
+    Asserts that two blocks writing one file at once each write a temporary
+    file of their own beside it, ending in `.part`, so the block ending last
+    leaves its bytes under the name and no temporary file behind.
+    """
+    held = tmp_path / "pins.json"
+
+    with Store.replacing(held) as first, Store.replacing(held) as second:
+        first.write_text("first", encoding="utf-8")
+        second.write_text("second", encoding="utf-8")
+        partials = {first, second}
+
+    assert (
+        len(partials),
+        {
+            (partial.parent, partial.name.startswith(f"{held.name}."), partial.suffix)
+            for partial in partials
+        },
+        held.read_text(encoding="utf-8"),
+        list(tmp_path.iterdir())
+    ) == (2, {(tmp_path, True, Store.incomplete)}, "first", [held])

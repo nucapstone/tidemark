@@ -714,7 +714,9 @@ class AvisoSubset(Parts):
         """
         lacking = []
 
-        with Joined(iter(tar)) as stream, ZstdFile(stream) as whole:
+        with Joined(path.open("rb") for path in tar) as stream, ZstdFile(
+            stream
+        ) as whole:
             with opened(fileobj=whole, mode="r|") as members:
                 for member in members:
                     if member.name.endswith(".nc"):
