@@ -10,25 +10,25 @@ its version, beside the next milestone where an earlier run already opened
 it, every open `Item` outside that milestone, and a `Description` for each
 milestone it changes, drafted from the released milestone's merged pull
 requests and the open issues as `Tidings` writes them under `.cache/roll/`
-wherever no file is given and shown with the plan for approval. It
-fetches, packs, and rebuilds nothing. Where the draft is unpublished,
-`Preflight` checks that the commit `main` heads pins the release's files in
-`packs.json`, that `.cache/releases/` keeps each one the draft lacks, and
-that no run `Runs` waits on failed there. The rollover then waits up to an
-hour for those runs, runs `data:compare --check` and `data:measure --check`
-in a clone of that commit seeded from the tars it pins, as `Matching` reads
-them, refusing where either fails, runs `gha:attach` to put the pinned files
-and the site on the draft, and publishes the draft at that commit once it
-carries every one and `main` still heads it. It then opens the next minor
-release's milestone or the one `--next` names, moves every open issue and
-pull request into it, and closes the released one, skipping each step an
-earlier run already took. Every run also starts `🌊 Pages` on `main` for the
-published release.
+wherever no file is given and shown with the plan for approval. It fetches
+and packs nothing and writes none of the tables its checks rebuild. Where
+the draft is unpublished, `Preflight` checks that the commit `main` heads
+pins the release's files in `packs.json`, that `.cache/releases/` keeps
+each one the draft lacks, and that no run `Runs` waits on failed there.
+The rollover then waits up to an hour for those runs, runs `data:compare
+--check` and `data:measure --check` in a clone of that commit seeded from
+the tars it pins, as `Matching` reads them, refusing where either fails,
+runs `gha:attach` to put the pinned files and the site on the draft, and
+publishes the draft at that commit once it carries every one and `main`
+still heads it. It then opens the next minor release's milestone or the one
+`--next` names, moves every open issue and pull request into it, and closes
+the released one, skipping each step an earlier run already took. Every run
+also starts `🌊 Pages` on `main` for the published release.
 """
 
 from cyclopts          import App, Parameter
 from datetime          import date, datetime, timedelta
-from itertools         import takewhile
+from itertools         import repeat, takewhile
 from markdown_it       import MarkdownIt
 from operator          import attrgetter
 from packaging.version import Version
@@ -45,6 +45,7 @@ from typing            import Annotated, ClassVar, Self
 from yaml              import safe_load
 
 from drafts.lint import Body
+from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Asset, Milestone, Pack, Packs, Release
 from tidemark.sources.storage.store      import Store
@@ -231,11 +232,12 @@ class Matching(BaseModel, extra="forbid", frozen=True):
     def read(cls, head: str, packs: Packs, version: str) -> Self:
         """
         Clones the checkout at `head` into a scratch directory the sweep
-        clears, installs it as `Clone.install` installs it, moves into its
-        `data/` every tar `packs` pins, each piece of the release `version`
-        names taken from `.cache/releases/` or the draft and each of an
-        earlier release from that release, as `Packs.tars` names them, and
-        runs each of `checked` inside the clone.
+        clears, installs it as `Clone.install` installs it, moves into
+        its `data/` every tar `packs` pins, every pack's at once through
+        `seeded`, each piece of the release `version` names taken from
+        `.cache/releases/` or the draft and each of an earlier release from
+        that release, as `Packs.tars` names them, and runs each of `checked`
+        inside the clone.
 
         Raises:
             Unseeded: Where a piece cannot be taken or a tar cannot be read,
@@ -246,19 +248,39 @@ class Matching(BaseModel, extra="forbid", frozen=True):
             data  = clone.path / "data"
             clone.install()
 
-            for pack in Pack:
-                with Release.staged(
-                    f"{version} carries no whole {pack.asset}",
-                    data,
-                    packs.tars(pack, version)
-                ) as staged:
-                    Release.placed(data, staged)
+            with Fetched.pool(len(Pack)) as threads:
+                list(
+                    threads.map(
+                        cls.seeded,
+                        repeat(data),
+                        Pack,
+                        repeat(packs),
+                        repeat(version)
+                    )
+                )
 
             return cls(
                 checks = tuple(
                     Check.ran(clone, Replay.checks[name]) for name in cls.checked
                 )
             )
+
+    @staticmethod
+    def seeded(data: Path, pack: Pack, packs: Packs, version: str):
+        """
+        Moves into `data` every tar of `pack` that `packs` pins, each piece
+        taken as `read` takes it, as one of the seeds `read` runs at once.
+
+        Raises:
+            Unseeded: Where a piece cannot be taken or a tar cannot be read,
+                      as `Release.staged` sets out.
+        """
+        with Release.staged(
+            f"{version} carries no whole {pack.asset}",
+            data,
+            packs.tars(pack, version)
+        ) as staged:
+            Release.placed(data, staged)
 
 
 class Merge(BaseModel, extra="ignore", frozen=True):
@@ -854,9 +876,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             matching = Matching.read(self.head, pinned, version)
         except Unseeded as why:
             raise SystemExit(
-                f"{why}, so mise run gha:roll published nothing. Run mise run "
-                f"data:pack from a checkout of {self.head} on the machine holding the "
-                f"data it was packed from, then run {self.rerun} again."
+                f"{why}, so mise run gha:roll published nothing. Where a tar is cut "
+                "short or differs from its pin, run mise run data:pack from a checkout "
+                f"of {self.head} on the machine holding the data it was packed from. "
+                f"Then run {self.rerun} again."
             ) from why
 
         if matching.failed:
