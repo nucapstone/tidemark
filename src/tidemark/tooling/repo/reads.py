@@ -787,7 +787,8 @@ class Selector:
 
     filtered: bool = False
     """
-    Whether the run's mark expression differs from the one `addopts` sets.
+    Whether the run's mark expression differs from the one `addopts` sets,
+    or the command line overrides `addopts`.
     """
 
     lost: set[str] = field(default_factory=set)
@@ -1152,9 +1153,12 @@ def pytest_configure(config: Config):
         record   = Ledger.read(config.option.reads)
         tree     = staged(config.option.staged, root)
         selector = Selector(
-            filtered = config.option.markexpr != configured(config),
-            kept     = config.option.reads,
-            lost     = {
+            filtered = config.option.markexpr != configured(config) or any(
+                entry.partition("=")[0] == "addopts"
+                for entry in config.option.override_ini or ()
+            ),
+            kept = config.option.reads,
+            lost = {
                 checkout_relative(
                     path = config.invocation_params.dir / node.partition("::")[0],
                     root = root

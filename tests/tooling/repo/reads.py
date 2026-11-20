@@ -874,6 +874,7 @@ def test_the_entries_of_a_tree_hold_each_folder_above_a_path():
         param(True, ("tests/test_spawner.py::test_spawned",), id="other-node"),
         param(True, ("tests/test_reader.py::test_read",), id="named-node"),
         param(True, ("-m", "not slow"), id="mark-expression"),
+        param(True, ("-o", "addopts=-m 'not slow'"), id="overridden-addopts"),
         param(False, ("-k", "spawned"), id="first-keyword"),
         param(False, ("tests/test_spawner.py",), id="first-path")
     ]
@@ -884,10 +885,11 @@ def test_a_narrowed_run_keeps_no_record(
     recorded  : bool
 ):
     """
-    Pins that a passing run leaving out a test it had to take, through a
-    keyword, a node id, a path, or a mark expression other than the one
-    `addopts` sets, keeps the record it found, so the next run still takes
-    each module reading the change.
+    Pins that a passing run leaving out a test it had to take, through
+    a keyword, a node id, a path, a mark expression other than the one
+    `addopts` sets, or an `addopts` the command line overrides, keeps the
+    record it found, so the next run still takes each module reading the
+    change.
     """
     if recorded:
         affected(project)

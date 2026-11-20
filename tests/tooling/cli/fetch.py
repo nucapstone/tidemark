@@ -51,7 +51,7 @@ from tidemark.tooling.cli               import fetch, login
 from tidemark.tooling.cli.fetch         import estimated
 
 pytestmark = [
-    mark.reads("pyproject.toml", "src/tidemark/tooling/startup"),
+    mark.reads("pyproject.toml"),
     mark.usefixtures("shelved")
 ]
 
