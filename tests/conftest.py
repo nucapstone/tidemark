@@ -127,6 +127,12 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     which names the file every login reads a saved login from.
     """
 
+    offline: tuple[str, ...] = ("MISE_OFFLINE", "UV_OFFLINE")
+    """
+    The variables that keep mise and uv from reaching the network, which a
+    command a test starts inherits.
+    """
+
     prompts: tuple[str, ...] = ("CI", "MISE_YES")
     """
     The variables that answer yes to every confirmation prompt mise raises
