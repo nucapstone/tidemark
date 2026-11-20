@@ -96,8 +96,9 @@ class ParityCheck(Check):
     lines the declaration lists for it, each family's copyright line with
     the license text beside the face, each asset the declaration names with
     the assets a release carries, each package it lists with the record,
-    each data product in `docs/references.bib` with a source, and each
-    source with an entry.
+    each file a holder names with the files the checkout ships under its
+    license, each data product in `docs/references.bib` with a source, and
+    each source with an entry.
 
     The manifest's `requires-python` is compared with three values:
 
@@ -632,17 +633,19 @@ class ParityCheck(Check):
         """
         Names each file and release asset the declaration leaves under no
         entry, each asset it names that no release carries, each package
-        it lists that the site's bundle does not carry, each drawing the
-        files of a source it cites leave out, each data product no source
-        declares, and each source no entry cites.
+        it lists that the site's bundle does not carry, each file a holder
+        names that the checkout does not ship under the holder's license,
+        each drawing the files of a source it cites leave out, each data
+        product no source declares, and each source no entry cites.
         """
-        assets = [*(each.asset for each in Pack), Release.site, Release.notice]
-        cited  = Bibliography.read(Bibliography.file)
-        terms  = self.declared
+        assets  = [*(each.asset for each in Pack), Release.site, Release.notice]
+        cited   = Bibliography.read(Bibliography.file)
+        shipped = self.shipped
+        terms   = self.declared
 
         for found, message in (
             (
-                terms.lacking(assets=assets, files=self.shipped),
+                terms.lacking(assets=assets, files=shipped),
                 "files and release assets falling under no license or source"
             ),
             (
@@ -654,6 +657,16 @@ class ParityCheck(Check):
                 "release assets no release carries"
             ),
             (terms.packages - self.carried.keys(), "packages no bundle carries"),
+            (
+                {
+                    file
+                    for entry in terms.licenses.values()
+                    for holder in entry.holders
+                    for file in holder.files
+                    if file not in shipped or not entry.covers(file)
+                },
+                "holder files missing or outside their license's files"
+            ),
             (
                 {
                     f"{caption.file} under {key}"

@@ -2,15 +2,18 @@
 Pins that mise puts each command under `.mise/bin/` on the path of a
 command it runs, and that each passes every argument it receives to `uv
 run --exact --locked` on the program of its name in the `.venv` of the
-checkout holding it, whatever directory it runs from, each being a copy of
-`.mise/bin/tidemark`.
+checkout holding it, whatever directory it runs from, each being a copy
+of `.mise/bin/tidemark`, and that `py:test` run through it prints only the
+progress, the seed, and the summary of `pytest`.
 """
 
 from common.hooks import ROOT
 from common.tasks import Placer
+from os           import environ, pathsep
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark
-from subprocess   import run
+from re           import search
+from subprocess   import PIPE, STDOUT, run
 
 from tidemark.tooling.repo.tree import Tree
 
@@ -43,9 +46,9 @@ def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
 ):
     """
     Asserts that the script named `name`, started from a directory outside
-    the checkout, runs `uv run --exact --locked` on the program of the
-    same name in the `.venv` of the checkout holding it, followed by each
-    argument as it was given, a word holding a space included.
+    the checkout, runs `uv run --exact --locked --quiet` on the program of
+    the same name in the `.venv` of the checkout holding it, followed by
+    each argument as it was given, a word holding a space included.
     """
     placed('printf "%s\\n" "$@"\n', "uv")
 
@@ -58,11 +61,11 @@ def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
     ).stdout.splitlines()
 
     assert started[:4] == ["run", "--exact", "--locked", "--project"]
-    assert [Path(word).resolve() for word in started[4:6]] == [
+    assert [Path(word).resolve() for word in started[4:7:2]] == [
         ROOT,
         ROOT / ".venv/bin" / name
     ]
-    assert started[6:] == ["fetch", "two words"]
+    assert (started[5], started[7:]) == ("--quiet", ["fetch", "two words"])
 
 
 def test_every_command_under_the_folder_is_a_copy_of_the_one_script(
@@ -78,3 +81,39 @@ def test_every_command_under_the_folder_is_a_copy_of_the_one_script(
     assert {(path.is_symlink(), path.read_bytes()) for path in Tree().scripts} == {
         (False, Path(".mise/bin/tidemark").read_bytes())
     }
+
+
+def test_the_suite_prints_its_progress_seed_and_summary_alone(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `py:test` prints the progress, the seed, and the summary
+    of `pytest`, leaving out the command line `mise` prints for a task, the
+    lines `uv` prints as it builds the environment, and the header `pytest`
+    opens on, under the `uv` running this suite, which `UV` names, ahead of
+    every other on the path.
+    """
+    monkeypatch.setenv("PATH", str(Path(environ["UV"]).parent), prepend=pathsep)
+    printed = run(
+        [
+            "mise", "run", "--skip-deps", "--skip-tools", "py:test", "--", "-o",
+            f"cache_dir={tmp_path}",
+            (
+                "tests/tasks/bin.py::"
+                "test_every_command_under_the_folder_is_a_copy_of_the_one_script"
+            )
+        ],
+        cwd      = ROOT,
+        encoding = "utf-8",
+        stderr   = STDOUT,
+        stdout   = PIPE
+    ).stdout
+
+    assert search(r"(?m)^tests/tasks/bin\.py \.\s+\[100%\]$", printed), printed
+    assert search(r"(?m)^Using --randomly-seed=\d+$", printed), printed
+    assert search(r"(?m)^=+ 1 passed", printed), printed
+    assert not search(
+        r"(?m)^(\[py:test\] |platform |rootdir: |Using CPython|Installed \d+)",
+        printed
+    ), printed

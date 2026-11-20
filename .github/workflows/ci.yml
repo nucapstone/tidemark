@@ -84,7 +84,7 @@ jobs:
     steps:
       - *checkout
 
-      - name : Run the checkout's setup script on the checkout, then its tests
+      - name : Run the checkout's setup script on the checkout, from the files the checkout serves, then its tests
         env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}" }
         run  : |
           cat /etc/os-release
@@ -94,7 +94,7 @@ jobs:
           fi
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ln -s "$GITHUB_WORKSPACE" "$HOME/tidemark"
-          sh docs/public/start
+          TIDEMARK_SITE="file://$GITHUB_WORKSPACE/docs/public" sh docs/public/start
           PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" test
 
   gate:

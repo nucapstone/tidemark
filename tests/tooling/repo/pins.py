@@ -382,7 +382,7 @@ from tidemark.tooling.repo.pins import ParityCheck
                 check       = ParityCheck,
                 path        = "docs/licenses.toml",
                 pattern     = r'packages   = \["katex"\]',
-                replacement = "packages   = []",
+                replacement = 'packages   = ["ghost"]',
                 subject     = "bundled package license"
             ),
             id = "bundled-package-unlisted"
@@ -499,6 +499,26 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 replacement = 'embedded   = true\npackages   = ["culori", "ghost"]'
             ),
             id = "embedded-package-uncarried"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "outside their license's files: docs/pages/none.md",
+                path        = "docs/licenses.toml",
+                pattern     = r'files      = \["docs/public/mise"\]',
+                replacement = 'files      = ["docs/pages/none.md"]'
+            ),
+            id = "holder-file-unshipped"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                message     = "outside their license's files: docs/public/mise",
+                path        = "docs/licenses.toml",
+                pattern     = r'"docs/public/mise",\n',
+                replacement = ""
+            ),
+            id = "holder-file-uncovered"
         ),
         param(
             Altered(

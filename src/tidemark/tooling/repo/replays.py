@@ -136,6 +136,13 @@ class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     How many files both sites hold byte for byte alike.
     """
 
+    @property
+    def unfed(self) -> int:
+        """
+        Counts the files that differ while feeding no visual.
+        """
+        return sum(not differing.visuals for differing in self.differ)
+
     @classmethod
     def read(cls, *, rebuilt: Path, released: Path) -> Self:
         """
@@ -213,7 +220,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Checked.RENDER    : ("mise", "run", "docs:render", "--", "--check"),
         Checked.SCHEDULE  : ("mise", "run", "data:schedule", "--", "--check"),
         Checked.SNAPSHOTS : (
-            "mise", "run", "site:test", "--", "--update=none", "figures.test.ts"
+            "mise", "run", "--skip-deps", "site:test",
+            "--", "--update=none", "figures.test.ts"
         )
     }
     """
@@ -337,6 +345,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         later seed of the tag lays into its clone as `lay` lays it.
         """
         return self.directory / "store"
+
+    @property
+    def unfed(self) -> int:
+        """
+        Counts the files `replay.json` records as differing from the
+        release's site while feeding no visual.
+        """
+        compared = loads(self.found.read_text(encoding="utf-8"))["compared"]
+
+        return 0 if compared is None else Compared.model_validate(compared).unfed
 
     def check(self) -> dict[Checked, Check]:
         """
@@ -518,13 +536,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Seeds the clone's `data/` with every tar the tag's own release
         spans, from whichever release carries each, unpacking every pack
         at once into `store` as `Release.restored` moves each, through the
-        code running the replay, so a tag written before any change to how
-        a seed reads a tar is seeded all the same, and the tag's own code
-        then reads the store as the release packed it. A `store` an earlier
-        seed of the tag kept is laid in as it stands, and `lay` lays it
-        into `data/`. It fetches nothing from any source, and seeds nothing
-        for the working tree, which reads the local store. A tag holding no
-        `parts.json` then keeps only the parts `trim` leaves.
+        code running the replay, so a tag written before any change to how a
+        seed reads a tar is seeded all the same, and the tag's own code then
+        reads the store as the release packed it, printing one line naming
+        every tar it seeded. A `store` an earlier seed of the tag kept is
+        laid in as it stands, and `lay` lays it into `data/`. It fetches
+        nothing from any source, and seeds nothing for the working tree,
+        which reads the local store. A tag holding no `parts.json` then
+        keeps only the parts `trim` leaves.
 
         Returns:
             The exit status, 1 where `gh` cannot read the release or a tar
@@ -555,8 +574,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             print(f"{self.tag} seeded no store, since {why}", flush=True)
             return 1
 
-        for each in packs:
-            print(f"Seeded {each.asset} from {release.named}", flush=True)
+        if packs:
+            print(
+                f"Seeded {', '.join(each.asset for each in packs)} from "
+                f"{release.named}",
+                flush = True
+            )
 
         self.lay()
         self.trim()
@@ -584,8 +607,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         served    = [
             Popen(
                 [
-                    "node_modules/.bin/vite", "preview", "--host",
-                    self.host, "--outDir",
+                    "node_modules/.bin/vite", "preview", "--host", self.host,
+                    "--logLevel", "warn", "--outDir",
                     str(site),
                     "--port",
                     str(port),
