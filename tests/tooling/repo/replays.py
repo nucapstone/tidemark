@@ -381,7 +381,10 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     )
     assert (data / "swot" / "pass.nc").read_bytes() == b"part"
     assert not any(call[:2] == ["mise", "run"] for call in released.calls)
-    assert "Seeded coops.tar.zst from release 0.4.0" in capsys.readouterr().out
+    assert [
+        line.partition(", published")[0]
+        for line in capsys.readouterr().out.splitlines()
+    ] == ["Seeded coops.tar.zst, swot-l3-unsmoothed.tar.zst from release 0.4.0"]
 
 
 @mark.parametrize(
@@ -864,7 +867,7 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     own port, prints where each stands or why the rebuild stands alone,
     and stops each where the reader interrupts it, a rebuild served alone
     reading no port but its own, so another process holding the release's
-    port leaves it served.
+    port leaves it served, and each server logging only its warnings.
     """
     started = []
 
@@ -902,6 +905,7 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
 
     assert addresses == [f"http://127.0.0.1:{port}/" for port in ports]
     assert [argv[argv.index("--port") + 1] for argv in started] == list(map(str, ports))
+    assert {argv[argv.index("--logLevel") + 1] for argv in started} <= {"warn"}
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
 
 
@@ -999,3 +1003,38 @@ def test_a_replay_serves_neither_site_where_a_port_is_taken(
             f"Port {line}, so stop it and run the replay again\n" for line in printed
         )
     )
+
+
+@mark.usefixtures("data")
+@mark.parametrize(
+    "compared, unfed",
+    [
+        param(None, 0, id="no release"),
+        param(
+            {
+                "same"   : 9,
+                "differ" : [
+                    {"file": "a.js", "held": "both", "visuals": []},
+                    {"file": "b.js", "held": "rebuilt", "visuals": ["heights"]},
+                    {"file": "c.json", "held": "released", "visuals": []}
+                ]
+            },
+            2,
+            id = "two feeding none"
+        )
+    ]
+)
+def test_a_replay_counts_the_differing_files_that_feed_no_visual(
+    compared : dict[str, object] | None,
+    unfed    : int
+):
+    """
+    Asserts that a replay counts each file `replay.json` records as
+    differing while feeding no visual, and none where it compared with no
+    release.
+    """
+    replay = Replay(tag="1.1.0")
+    replay.found.parent.mkdir(parents=True)
+    replay.found.write_text(dumps({"compared": compared}), encoding="utf-8")
+
+    assert replay.unfed == unfed

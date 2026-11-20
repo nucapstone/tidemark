@@ -1,7 +1,8 @@
 """
-Parses a Bash tool command with tree-sitter's bash grammar into the simple
-commands it runs and the files it writes, for the rules in `hooks.bash` and
-for the `repo:audit` task, which reads a task's invocations the same way.
+Parses a Bash tool command with the bash grammar `ast-grep-py` ships into
+the simple commands it runs and the files it writes, for the rules in
+`hooks.bash` and for the `repo:audit` task, which reads a task's invocations
+the same way.
 
 A script handed to `bash -c`, `sh -c`, or `eval` is parsed in turn, as is
 a heredoc body or a here-string fed to a shell reading standard input, and
@@ -12,18 +13,15 @@ the launches `Launcher` declares, such as `mise exec` and `uv run`, the way
 each one reads its own options.
 """
 
-from collections.abc  import Mapping, Sequence, Set
-from contextlib       import suppress
-from dataclasses      import dataclass
-from functools        import cache
-from itertools        import chain, dropwhile
-from operator         import attrgetter
-from pathlib          import Path
-from re               import sub
-from shlex            import split
-from tree_sitter      import Language, Node, Parser, Query, QueryCursor
-from tree_sitter_bash import language
-from typing           import Self
+from ast_grep_py     import SgNode, SgRoot
+from collections.abc import Mapping, Sequence, Set
+from contextlib      import suppress
+from dataclasses     import dataclass
+from functools       import cache
+from itertools       import chain, dropwhile
+from re              import sub
+from shlex           import split
+from typing          import Self
 
 from hooks.options import Usage, program
 from hooks.writes  import edits, python_writes
@@ -48,19 +46,6 @@ class Script:
     joins    : tuple[str, ...]
     scopes   : tuple[tuple[int, ...], ...]
     writes   : tuple[str, ...]
-
-    @staticmethod
-    @cache
-    def grammar() -> tuple[Parser, Query]:
-        """
-        Builds the bash parser and the query in `command.scm` once per
-        process, the query capturing every command, the file each writing
-        redirection names, and each heredoc body and here-string.
-        """
-        bash  = Language(language())
-        query = Path(__file__).with_name("command.scm").read_text(encoding="utf-8")
-
-        return Parser(bash), Query(bash, query)
 
     @classmethod
     def parsed(cls, command: str, nesting: int = 0) -> Self:
@@ -100,7 +85,7 @@ class Script:
 
         for scope, script in scripts if nesting < 3 else []:
             inner = cls.parsed(script, nesting + 1)
-            # A negative count marks the nested script's shell apart from byte offsets.
+            # A negative count marks the nested script's shell apart from offsets.
             around    = (*scope, -len(scopes))
             commands += inner.commands
             joins    += inner.joins
@@ -476,7 +461,7 @@ class Launcher(Usage):
         return verb.runs(rest[1:]) if verb else None
 
 
-def argv(node: Node) -> tuple[str, ...]:
+def argv(node: SgNode) -> tuple[str, ...]:
     """
     Reads the argument vector of a `command` node, its name first.
 
@@ -484,43 +469,53 @@ def argv(node: Node) -> tuple[str, ...]:
     command as a further destination of that redirection, so those words are
     taken back into the vector after the command's own arguments.
     """
-    parts = [node.child_by_field_name("name"), *node.children_by_field_name("argument")]
-    if (parent := node.parent) and parent.type == "redirected_statement":
-        for trailing in parent.children_by_field_name("redirect"):
-            parts += trailing.children_by_field_name("destination")[1:]
+    parts = [node.field("name"), *node.field_children("argument")]
+    if (parent := node.parent()) and parent.kind() == "redirected_statement":
+        for trailing in parent.field_children("redirect"):
+            parts += trailing.field_children("destination")[1:]
     return tuple(word(part) for part in parts if part is not None)
 
 
-def captures(command: str) -> dict[str, list[Node]]:
+def captures(command: str) -> dict[str, list[SgNode]]:
     """
-    Collects the `command`, `redirect`, and `body` nodes the query captures
-    from `command`, each list in source order.
+    Collects from `command` every `command` node, the destination following
+    the operator of each redirection writing a file, and each heredoc body
+    and the word of each here-string, under `command`, `redirect`, and
+    `body`, each list in source order.
     """
-    parser, query = Script.grammar()
-    found = QueryCursor(query).captures(parser.parse(command.encode()).root_node)
+    root   = SgRoot(command, "bash").root()
+    bodies = [
+        *root.find_all(kind="heredoc_body"),
+        *(named(node)[-1] for node in root.find_all(kind="herestring_redirect"))
+    ]
     return {
-        name: sorted(found.get(name, []), key=attrgetter("start_byte"))
-        for name in ("body", "command", "redirect")
+        "body"     : sorted(bodies, key=lambda node: node.range().start.index),
+        "command"  : root.find_all(kind="command"),
+        "redirect" : [
+            destination
+            for node in root.find_all(kind="file_redirect")
+            if (destination := node.field("destination"))
+            and (operator := destination.prev())
+            and operator.kind() in {"&>", "&>>", ">", ">>", ">|"}
+        ]
     }
 
 
-def enclosing(node: Node) -> tuple[int, ...]:
+def enclosing(node: SgNode) -> tuple[int, ...]:
     """
     Lists where each subshell, command substitution, and process
     substitution around a command starts, outermost first, each running in
     a shell of its own, so two commands share the directory scope a `cd`
     belongs to only as far as the two lists agree.
     """
-    starts, parent = [], node.parent
-    while parent is not None:
-        if parent.type in {"command_substitution", "process_substitution", "subshell"}:
-            starts.append(parent.start_byte)
-        parent = parent.parent
-
-    return tuple(reversed(starts))
+    return tuple(
+        around.range().start.index
+        for around in reversed(node.ancestors())
+        if around.kind() in {"command_substitution", "process_substitution", "subshell"}
+    )
 
 
-def joined(node: Node) -> str:
+def joined(node: SgNode) -> str:
     """
     Names the operator joining the command `node` to the commands before it
     in an `&&` or `||` list, which is the operator ahead of the side of that
@@ -533,17 +528,26 @@ def joined(node: Node) -> str:
     line, and the commands after it, inside that heredoc's redirection, so
     the operator is read there as well.
     """
-    while (parent := node.parent) is not None and (
-        node.prev_named_sibling is None or parent.type == "pipeline"
+    while (parent := node.parent()) is not None and (
+        not any(sibling.is_named() for sibling in node.prev_all())
+        or parent.kind() == "pipeline"
     ):
         node = parent
 
-    if parent is None or parent.type not in {"heredoc_redirect", "list"}:
+    if parent is None or parent.kind() not in {"heredoc_redirect", "list"}:
         return ""
 
-    operator = parent.children[1] if parent.type == "list" else node.prev_sibling
+    operator = (parent.children()[1] if parent.kind() == "list" else node.prev()).kind()
 
-    return operator.type if operator.type in {"&&", "||"} else ""
+    return operator if operator in {"&&", "||"} else ""
+
+
+def named(node: SgNode) -> list[SgNode]:
+    """
+    Lists the children of `node` the grammar names, leaving out each
+    operator and punctuation mark.
+    """
+    return [child for child in node.children() if child.is_named()]
 
 
 def stripped(args: Sequence[str]) -> tuple[str, ...]:
@@ -579,7 +583,7 @@ def unwrap(args: Sequence[str]) -> Sequence[str]:
         case bare: return bare
 
 
-def word(node: Node) -> str:
+def word(node: SgNode) -> str:
     """
     Reads the text an argument node stands for, removing the quotes around
     a string and each backslash outside quotes from before the character it
@@ -589,11 +593,10 @@ def word(node: Node) -> str:
     Returns:
         The word as bash hands it to the command.
     """
-    raw = node.text.decode()
-    match node.type:
+    raw = node.text()
+    match node.kind():
         case "string" | "raw_string" : return raw[1:-1]
         case "ansi_c_string"         : return raw[2:-1]
         case "word": return sub(r"\\(.)", r"\1", raw)
-        case "command_name" | "concatenation":
-            return "".join(word(part) for part in node.named_children)
+        case "command_name" | "concatenation": return "".join(map(word, named(node)))
     return raw

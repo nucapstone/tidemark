@@ -88,6 +88,7 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/pages/figures/network_map.svg",
         "docs/public/favicon.svg",
         "docs/public/licenses",
+        "docs/public/mise",
         "docs/references.bib",
         "docs/licenses.toml",
         "pyproject.toml",

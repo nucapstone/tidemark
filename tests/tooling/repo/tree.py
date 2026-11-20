@@ -11,6 +11,8 @@ from pytest       import MonkeyPatch, mark, param
 
 from tidemark.tooling.repo.tree    import Tree
 
+pytestmark = mark.reads()
+
 
 def test_a_file_is_read_and_parsed_once(monkeypatch: MonkeyPatch, tmp_path: Path):
     """
@@ -80,23 +82,31 @@ def test_the_standalone_scripts_are_the_tasks_declaring_their_own_dependencies(
     tree: TreeWriter
 ):
     """
-    Asserts `standalone` reads the inline metadata of each task under
-    `.mise/tasks/` carrying a `script` block, stripped of its comment marks,
-    leaving out a task carrying no block and one whose block is of another
-    type.
+    Asserts `standalone` reads the inline metadata of each task mise lists
+    under `.mise/tasks/` carrying a `script` block, stripped of its comment
+    marks, leaving out a task carrying no block, one whose block is of
+    another type, and the files beside them that mise lists as no task,
+    which a compiled `.pyc` under `__pycache__` would fail to read as text.
     """
-    tree(
-        ".mise/tasks/gha/summarize.py",
-        "#!/usr/bin/env -S uv run --exact --locked --script\n"
-        "# /// script\n"
-        '# dependencies    = ["minijinja==2.24.0"]\n'
-        "#\n"
-        '# requires-python = ">=3.14"\n'
-        "# ///\n"
-        '"""\nSummarizes.\n"""\n'
+    for path, text in {
+        ".mise/tasks/gha/other.py"     : "# /// other\n# key = 1\n# ///\n",
+        ".mise/tasks/gha/plain.py"     : '"""\nPlain.\n"""\n',
+        ".mise/tasks/gha/summarize.py" : (
+            "#!/usr/bin/env -S uv run --exact --locked --script\n"
+            "# /// script\n"
+            '# dependencies    = ["minijinja==2.24.0"]\n'
+            "#\n"
+            '# requires-python = ">=3.14"\n'
+            "# ///\n"
+            '"""\nSummarizes.\n"""\n'
+        )
+    }.items():
+        tree(path, text).chmod(0o755)
+    tree(".mise/tasks/gha/helper.py", "# /// script\n# dependencies = []\n# ///\n")
+    tree(".mise/tasks/gha/summarize.py.lock", "lock-version = 1\n")
+    tree(".mise/tasks/gha/__pycache__/helper.cpython-315.pyc", "").write_bytes(
+        b"\x00\xff"
     )
-    tree(".mise/tasks/gha/other.py", "# /// other\n# key = 1\n# ///\n")
-    tree(".mise/tasks/gha/plain.py", '"""\nPlain.\n"""\n')
 
     assert Tree().standalone == {
         Path(".mise/tasks/gha/summarize.py"): {

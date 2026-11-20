@@ -72,6 +72,7 @@ Repository    = "https://github.com/nucapstone/tidemark"
 [dependency-groups]
 dev = [
     "apache-hamilton[experiments]",
+    "ast-grep-py",
     "coverage",
     "fonttools",
     "minijinja",
@@ -87,8 +88,6 @@ dev = [
     "syrupy",
     "time-machine",
     "tomlkit",
-    "tree-sitter",
-    "tree-sitter-bash",
     "uharfbuzz"
 ]
 
@@ -159,12 +158,14 @@ addopts                  = [
     "--import-mode=importlib",
     "-m",
     "not network",
+    "--no-header",
     "--no-loadscope-reorder",
     "--numprocesses=auto",
     "-p",
     "pytester",
     "-ra",
-    "--snapshot-dirname=fixtures"
+    "--snapshot-dirname=fixtures",
+    "--tb=short"
 ]
 cache_dir                = ".cache/pytest"
 empty_parameter_set_mark = "fail_at_collect"

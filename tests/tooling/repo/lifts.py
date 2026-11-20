@@ -1,7 +1,8 @@
 """
 Pins what each manager reads out of its own report and writes
 into a checkout, with every command a manager runs answered by
-`pytest-subprocess`, the lockfile `uv pip compile` writes answered through
+`pytest-subprocess` but the task listing, which mise reads from the
+scratch checkout, the lockfile `uv pip compile` writes answered through
 the `compiled` fixture, and every audit's advisories posed in memory,
 as `tests/tooling/repo/registries.py` reads them through the audits' own
 commands, beside the rule a lift crosses a major version by, the order a
@@ -30,10 +31,13 @@ from tidemark.tooling.repo.lifts      import (
 )
 from tidemark.tooling.repo.registries import Advisory, Vulnerability
 
+pytestmark = mark.reads()
+
 CLONE = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
 DRY   = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
+LISTING  = ["mise", "tasks", "ls", FakeProcess.any()]
 MANIFEST = {
     "devDependencies" : {"katex": "0.18.2", "vite": "8.3.0"},
     "overrides"       : {"katex": "0.18.2"}
@@ -529,7 +533,8 @@ def test_the_package_report_reads_each_scripts_lockfile_through_its_script(
     tree(
         ".mise/tasks/gha/summarize.py",
         '# /// script\n# dependencies = ["minijinja==2.24.0"]\n# ///\n'
-    )
+    ).chmod(0o755)
+    fp.pass_command(LISTING)
     script = ["--script", ".mise/tasks/gha/summarize.py"]
     fp.register(DRY, stderr="Update coverage v7.16.1 -> v7.16.2\n")
     fp.register([*DRY, *script], stderr="Update minijinja v2.24.0 -> v2.25.0\n")
@@ -594,6 +599,7 @@ def test_the_package_write_upgrades_each_moved_package_in_its_own_lockfile(
 
 def test_the_requirements_name_each_exact_pin_the_resolution_moves_past(
     compiled : Compiler,
+    fp       : FakeProcess,
     tree     : TreeWriter
 ):
     """
@@ -608,7 +614,8 @@ def test_the_requirements_name_each_exact_pin_the_resolution_moves_past(
         'build-constraint-dependencies = ["Trove-Classifiers==2026.6.1.19", '
         '"packaging==26.3", "pluggy>=1", "tomlkit==0.15.1"]\n'
     )
-    tree(".mise/tasks/plain.py", "print()\n")
+    tree(".mise/tasks/plain.py", "print()\n").chmod(0o755)
+    fp.pass_command(LISTING)
     compiled(
         ("hatchling", "1.32.4", NOW),
         ("packaging", "26.3", NOW),

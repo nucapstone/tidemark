@@ -1,0 +1,30 @@
+[bootstrap.hooks.pre-repos]
+description = "Check for the Command Line Tools on a Mac, then log in to GitHub through gh"
+run         = '''
+set -eu
+if [ "$(uname -s)" = Darwin ] && ! xcode-select -p > /dev/null 2>&1; then
+  echo 'Install the Command Line Tools with: xcode-select --install' >&2
+  exit 1
+fi
+mise x gh@2.104.0 -- gh auth status > /dev/null 2>&1 ||
+  mise x gh@2.104.0 -- gh auth login --web --git-protocol https < /dev/tty
+mise x gh@2.104.0 -- gh auth setup-git
+'''
+
+[bootstrap.mise_shell_activate]
+bashrc = true
+zshrc  = true
+
+[bootstrap.repos]
+"~/tidemark" = { url = "https://github.com/nucapstone/tidemark.git" }
+
+[tasks.bootstrap]
+quiet = true
+run   = [
+    "mise trust --quiet ~/tidemark",
+    "mise -C ~/tidemark run --output summary setup $TIDEMARK_START"
+]
+
+[dotfiles]
+"~/.bashrc/local-bin" = { line = 'export PATH="$HOME/.local/bin:$PATH"', position = "prepend" }
+"~/.zshenv/local-bin" = { line = 'export PATH="$HOME/.local/bin:$PATH"' }

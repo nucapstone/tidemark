@@ -1,78 +1,54 @@
 import type { Tape } from './tty.ts'
 
 /**
- * The colors the setup script writes on one ground, each a 24-bit
- * foreground or background as `docs/public/start` sets it, and the two ends
- * of the tide its strip runs from Toronto to Seacaller.
- */
-export interface Inks {
-  bed   : string
-  chip  : string
-  deep  : readonly [number, number, number]
-  guide : string
-  head  : string
-  ink   : string
-  quiet : string
-  shoal : readonly [number, number, number]
-}
-
-/**
- * How the session paces itself, in milliseconds: the wait before the script
- * prints, a spinner's turn, a ledger row, the sweep through the finished
- * strip, and how long each step runs.
+ * When each part of a run of the setup script lands, in milliseconds, as a
+ * run of `docs/public/start` on macOS 27.2 on Apple silicon from an empty
+ * home measured them on 2026-11-19:
+ *
+ * - `bar`: each redraw of curl's bar as it downloads mise, after the command
+ *   was typed, beside the share of the download it shows
+ * - `closed`: the closing line, after the setup's summary
+ * - `installed`, `installing`, `spun`, `version`: the installer's lines and
+ *   mise's version, after the command was typed
+ * - `login`: the start of gh's login, after the command was typed
+ * - `setup`: the summary of `mise install` and `site:install`, after the
+ *   clone's last line
+ * - `trail`: the clone's first line, after the login's last
  */
 export interface Tempo {
-  each  : number
-  opens : number
-  row   : number
-  runs  : readonly number[]
-  sweep : number
+  bar        : readonly (readonly [number, number])[]
+  closed     : number
+  installed  : number
+  installing : number
+  login      : number
+  setup      : number
+  spun       : number
+  trail      : number
+  version    : number
 }
 
 /**
- * A step of the session: the label it takes in the strip, the word its
- * chip ends on, its name and detail in the ledger, how long it took, and the
- * commands it shows beneath the strip while it runs.
+ * What git prints as it clones the repository from GitHub, each line at the
+ * milliseconds after its first, as a clone on the same machine that day
+ * measured it.
  */
-export interface Phase {
-  detail : string
-  label  : string
-  name   : string
-  shows  : readonly string[]
-  took   : string
-  word   : string
-}
-
+export const CLONING: Tape = [
+  [0, 'Cloning into \'/Users/you/tidemark\'...\r\n'],
+  [990, 'remote: Enumerating objects: 17192, done.\r\n'],
+  [990, 'remote: Counting objects: 100% (6698/6698), done.\r\n'],
+  [3640, 'remote: Compressing objects: 100% (4129/4129), done.\r\n'],
+  [5230, 'remote: Total 17192 (delta 3807), reused 2696 (delta 2555), pack-reused 10494 (from 4)\r\n'],
+  [5230, 'Receiving objects: 100% (17192/17192), 46.49 MiB | 29.12 MiB/s, done.\r\n'],
+  [5430, 'Resolving deltas: 100% (8891/8891), done.\r\n']
+]
+/**
+ * The line the setup script ends on, as `docs/public/start` echoes it.
+ */
+export const CLOSING = 'Set up ~/tidemark and mise. Next, in a new terminal: cd ~/tidemark && mise test'
 /**
  * The columns the session prints for.
  */
 export const COLS = 80
-/**
- * The setup script's palette on a light and a dark ground, as its `toned`
- * function sets each.
- */
-export const PALETTES: Readonly<Record<'dark' | 'light', Inks>> = {
-  dark: {
-    bed   : '133;133;133',
-    chip  : '1;38;2;26;26;26;48;2;120;162;165',
-    deep  : [79, 184, 156],
-    guide : '1;38;2;26;26;26;48;2;158;151;213',
-    head  : '155;171;211',
-    ink   : '1;38;2;120;162;165',
-    quiet : '165;165;165',
-    shoal : [148, 163, 242]
-  },
-  light: {
-    bed   : '107;107;106',
-    chip  : '1;38;2;248;248;246;48;2;59;105;108',
-    deep  : [45, 120, 119],
-    guide : '1;38;2;248;248;246;48;2;90;83;135',
-    head  : '55;73;123',
-    ink   : '1;38;2;59;105;108',
-    quiet : '83;83;83',
-    shoal : [66, 86, 160]
-  }
-}
 /**
  * What gh prints as it logs in, each chunk at the milliseconds after the
  * login began, its one-time code a stand-in.
@@ -93,68 +69,40 @@ export const LOGIN: Tape = [
   [6000, '\u001B[0;32m✓\u001B[0m Logged in as \u001B[0;1;39myou\u001B[0m\r\n']
 ]
 /**
- * The pace a session plays at.
+ * The summary `mise run --output summary setup` prints once the setup passes.
+ */
+export const SUMMARY = '\u001B[36m[setup:install]\u001B[0m \u001B[32mpassed\u001B[0m\r\n'
+                     + '\u001B[2mFinished in 5.94s\u001B[0m\r\n'
+/**
+ * The pace a run plays at, as `Tempo` sets out.
  */
 export const TEMPO: Tempo = {
-  each  : 100,
-  opens : 900,
-  row   : 80,
-  runs  : [400, 1600, 900, 1400, 2000, 2600, 3200],
-  sweep : 40
+  bar        : [
+    [360, 1.8], [460, 7.8], [560, 17.1], [750, 22.4], [840, 35.8], [950, 49.6], [1050, 65.1], [1180, 84.5],
+    [1280, 91.3], [1330, 100]
+  ],
+  closed     : 50,
+  installed  : 1670,
+  installing : 110,
+  login      : 5520,
+  setup      : 6330,
+  spun       : 250,
+  trail      : 60,
+  version    : 2620
 }
 /**
- * The frames the running step's spinner turns through.
+ * What `mise --version` prints on a terminal: its banner, its version, and a
+ * hint.
  */
-export const SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
-/**
- * The mise the session installs, and the gh every call to it runs.
- */
-export const TOOLS = { gh: 'mise x gh@2.104.0 -- gh', mise: '/Users/you/.local/bin/mise' } as const
-/**
- * The six steps a run takes on a Mac before its replay.
- */
-export const PHASES: readonly Phase[] = [
-  { detail: 'Command Line Tools', label: 'Mac', name: 'Check the Mac', shows: [], took: '0s', word: 'FOUND' },
-  {
-    detail : 'mise 2026.11.8 in ~/.local/bin',
-    label  : 'mise',
-    name   : 'Install mise',
-    shows  : ["curl -fsSL https://mise.run/zsh '|' sh"],
-    took   : '5s',
-    word   : 'INSTALLED'
-  },
-  {
-    detail : 'you on github.com',
-    label  : 'GitHub',
-    name   : 'Log in to GitHub',
-    shows  : [
-      `${TOOLS.gh} --version`, `${TOOLS.gh} auth status`, `${TOOLS.gh} auth login --git-protocol https --web`
-    ],
-    took   : '41s',
-    word   : 'LOGGED IN'
-  },
-  {
-    detail : 'into ~/tidemark',
-    label  : 'Clone',
-    name   : 'Clone nucapstone/tidemark',
-    shows  : ['git clone https://github.com/nucapstone/tidemark.git /Users/you/tidemark'],
-    took   : '4s',
-    word   : 'CLONED'
-  },
-  {
-    detail : 'the versions .mise/config.toml pins',
-    label  : 'Tools',
-    name   : 'Install the tools',
-    shows  : [`${TOOLS.mise} trust /Users/you/tidemark`, `${TOOLS.mise} -C /Users/you/tidemark install`],
-    took   : '16s',
-    word   : 'INSTALLED'
-  },
-  {
-    detail : 'mise test',
-    label  : 'Tests',
-    name   : 'Run the tests',
-    shows  : [`${TOOLS.mise} -C /Users/you/tidemark test`],
-    took   : '1m 17s',
-    word   : 'PASSED'
-  }
-]
+export const VERSION = [
+  '\u001B[31m              _                                        __              ',
+  '   ____ ___  (_)_______        ___  ____        ____  / /___ _________',
+  '  / __ `__ \\/ / ___/ _ \\______/ _ \\/ __ \\______/ __ \\/ / __ `/ ___/ _ \\',
+  ' / / / / / / (__  )  __/_____/  __/ / / /_____/ /_/ / / /_/ / /__/  __/',
+  '/_/ /_/ /_/_/____/\\___/      \\___/_/ /_/     / .___/_/\\__,_/\\___/\\___/',
+  '                                            /_/\u001B[0m                 by @jdx',
+  '2026.11.9 macos-arm64 (2026-11-16)',
+  '\u001B[2mmise\u001B[0m \u001B[33m\u001B[2mhint\u001B[0m keep mise updated automatically with '
+    + '\u001B[1mmise settings self_update.auto=true\u001B[0m',
+  ''
+].join('\r\n')
