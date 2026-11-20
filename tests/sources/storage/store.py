@@ -866,8 +866,20 @@ def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
     threads compute the fingerprint of the code taking the pins once between
     them, the second thread reaching it only after the first has cached it.
     """
+    # Both threads pass `arrived` before either takes the lock, within 10 s
+    # however late the pool starts the second, and a break fails the test.
+    # With the lock held, the second thread never reaches `met`, so its
+    # 0.5 s bounds the test's run (0.54 s measured); without the lock, both
+    # meet there and each computes the fingerprint.
+    arrived  = Barrier(2, timeout=10)
     met      = Barrier(2, timeout=0.5)
     computed = []
+    located  = PinnedFiles.path
+
+    def path(name: str) -> Path:
+        arrived.wait()
+
+        return located(name)
 
     def code() -> str:
         computed.append(None)
@@ -880,6 +892,7 @@ def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
         return "0" * 16
 
     monkeypatch.setattr(PinnedFiles, "code", staticmethod(cache(code)))
+    monkeypatch.setattr(PinnedFiles, "path", staticmethod(path))
     files = Fingerprint(digests=frozendict(), manifest=None)
 
     with ThreadPoolExecutor() as pool:
