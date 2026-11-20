@@ -351,8 +351,8 @@ def test_a_replay_runs_its_checks_at_once(checking: Callable[[str], Replay]):
     started and passing only once it reads every other check's mark, which
     checks run one after another never read.
     """
-    # Each check waits up to 30 s for the others, against the 0.16 s the
-    # whole test takes when every check starts at once.
+    # Each check waits up to 30 s for the others, against the well under a
+    # second the whole test takes when every check starts at once.
     replay = checking(
         "from pathlib import Path\n"
         "from sys import argv, exit\n"
