@@ -646,7 +646,7 @@ def test_the_rules_report_a_mark_before_a_word():
         param(".claude/skills/deliver/bump.md", id="pull-request")
     ]
 )
-def test_each_weekly_bump_body_passes_every_check_once_its_version_is_filled(
+def test_each_version_bump_body_passes_every_check_once_its_version_is_filled(
     path     : str,
     tmp_path : Path
 ):

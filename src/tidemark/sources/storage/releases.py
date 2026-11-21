@@ -17,7 +17,7 @@ fetch` seeds from them.
 from collections.abc     import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from compression.zstd    import CompressionParameter, ZstdError, ZstdFile
 from contextlib          import contextmanager
-from datetime            import UTC, date, datetime, time, timedelta
+from datetime            import UTC, date, datetime, time
 from enum                import StrEnum, auto
 from hashlib             import sha256
 from importlib.metadata  import version
@@ -134,25 +134,8 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
     """
 
     description : str | None
-    due_on      : datetime | None
     number      : int
     title       : str
-
-    @property
-    def due(self) -> date | None:
-        """
-        Reads the calendar date of `due_on`, the one part of it GitHub
-        keeps.
-        """
-        return self.due_on and self.due_on.date()
-
-    @property
-    def following(self) -> date | None:
-        """
-        Dates the day a week after the milestone's due date, where it has
-        one.
-        """
-        return self.due and self.due + timedelta(weeks=1)
 
     @property
     def line(self) -> Version:

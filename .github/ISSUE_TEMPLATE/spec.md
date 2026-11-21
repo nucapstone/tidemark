@@ -12,7 +12,7 @@ assignees: ""
      Where an earlier issue already explained something, write #12, rather than
      explaining it a second time.
 
-     Pick at least one label in the sidebar, because the weekly release notes
+     Pick at least one label in the sidebar, because each release's notes
      sort by label. Set the milestone to the open one, since every issue files
      into it and moves to the next if it is still open on release day. -->
 

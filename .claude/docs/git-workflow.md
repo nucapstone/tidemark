@@ -187,7 +187,7 @@ The push and `gh pr create` below run without a modal per `CLAUDE.md` → Agent 
    gh pr view <PR_NUMBER> --repo nucapstone/tidemark --json milestone,labels,assignees
    ```
 
-7. Write the ⚓ Files to Review section above Related Issues, or at the end of a body carrying none, as the weekly bump's does, linking each file the pull request changes under `src/` and `pyproject.toml` to its diff on the Files tab, whose anchor GitHub forms as `diff-` followed by the SHA-256 of the file's path. The script reads the body and the changed files back from GitHub into a fresh scratch file from `mktemp /tmp/tidemark-<N>-pr-body.XXXXXX`, replaces a section an earlier run wrote rather than adding a second, and leaves the section out where the pull request changes none of those files:
+7. Write the ⚓ Files to Review section above Related Issues, or at the end of a body carrying none, as the bump's does, linking each file the pull request changes under `src/` and `pyproject.toml` to its diff on the Files tab, whose anchor GitHub forms as `diff-` followed by the SHA-256 of the file's path. The script reads the body and the changed files back from GitHub into a fresh scratch file from `mktemp /tmp/tidemark-<N>-pr-body.XXXXXX`, replaces a section an earlier run wrote rather than adding a second, and leaves the section out where the pull request changes none of those files:
 
    ```bash
    python3 - <PR_NUMBER> /tmp/tidemark-<N>-pr-body.<suffix> <<'PY'

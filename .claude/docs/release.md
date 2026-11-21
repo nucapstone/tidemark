@@ -1,6 +1,6 @@
 # The Release
 
-A release follows one path from the version bump to a published GitHub Release, and `.github/CONTRIBUTING.md` → Publishing a Release holds its conventions, meaning the suggested weekly cadence, the bare version, the tag, the milestone, and the release itself, beside the steps a teammate takes with the bump. This file holds the steps the user runs through a session, meaning filing the bump issue, putting the files `packs.json` pins on the draft and publishing it, rolling the milestones over, and placing an issue in the open milestone, since each one writes to GitHub and waits on the user's approval, beside The Release's Data, which sets out what each release carries and how a clone seeds from it.
+A release follows one path from the version bump to a published GitHub Release, and `.github/CONTRIBUTING.md` → Publishing a Release holds its conventions, meaning a release published once its work is ready rather than on a date, the bare version, the tag, the milestone, and the release itself, beside the steps a teammate takes with the bump. This file holds the steps the user runs through a session, meaning filing the bump issue, putting the files `packs.json` pins on the draft and publishing it, rolling the milestones over, and placing an issue in the open milestone, since each one writes to GitHub and waits on the user's approval, beside The Release's Data, which sets out what each release carries and how a clone seeds from it.
 
 ## Opening a Release
 
@@ -22,7 +22,7 @@ Release day is one command, `mise run gha:roll`, which waits on the runs on the 
 
    The plan opens on a line for each condition a later step needs, each reading `ready` or `refused` beside the command that settles it, as The Preflight below sets out, and the task sends nothing. With no `--closing` or `--opening` given, it drafts the released milestone's notes from its merged pull requests, and the next milestone's description from the open issues, under `.cache/roll/<title>/`, and shows each beneath the plan.
 
-2. Rewrite each draft into five or six themes. A draft opens on one line saying what the release is, then the Tidings header over a bullet for each pull request or issue, outside the labels `.github/release.yml` files under `🦞 Fixes` and `⛵ Tooling`, so the drafted bullets are the material the themes are written from. The Tidings header carries five or six bullets, each a theme naming a major change a reader would notice (*a page, a data source entering the pipeline, an analysis step*) and written as a sentence in the voice of `.claude/rules/writing-style.md`, with related changes merged into one and small pages dropped. `--closing` and `--opening` name another file in place of a draft, and `--due` another date in place of a week after the released milestone's.
+2. Rewrite each draft into five or six themes. A draft opens on one line saying what the release is, then the Tidings header over a bullet for each pull request or issue, outside the labels `.github/release.yml` files under `🦞 Fixes` and `⛵ Tooling`, so the drafted bullets are the material the themes are written from. The Tidings header carries five or six bullets, each a theme naming a major change a reader would notice (*a page, a data source entering the pipeline, an analysis step*) and written as a sentence in the voice of `.claude/rules/writing-style.md`, with related changes merged into one and small pages dropped. `--closing` and `--opening` name another file in place of a draft.
 
 3. Run the same command again, and set the plan it prints and both descriptions before the user in the approval modal. The task refuses a description that fails `drafts:lint` or holds no text, because an empty description sent to GitHub blanks the milestone's. On every run after the one that drafted a description, it also refuses one whose Tidings header carries more than six bullets, or fewer than five where the milestone holds five or more changes outside the labels `.github/release.yml` files under `🦞 Fixes` and `⛵ Tooling`, naming the file and the count. A roll into a major or a patch release adds `--next <title>` to this run, the next, and any run finishing one that stopped partway (*`--next 1.0` after `0.5`, `--next 1.0.1` after `1.0`*), so the plan names that milestone. The title takes a major and a minor version or one with a patch as well, and a patch of zero is left out of the milestone it opens (*`--next 1.0.0` opens `1.0`*), so each release ships from one milestone title. The task refuses a title of any other form and one naming no later version than the released milestone's.
 
@@ -39,11 +39,11 @@ Release day is one command, `mise run gha:roll`, which waits on the runs on the 
 7. Reads the draft again and checks that it carries every pinned file, each one's `state` reading `uploaded` under the digest `packs.json` pins, and `site.tar` whole, with no file of a tar the record leaves out, as `Shipment.differing` reads them, naming each file that differs, then fetches `main` again and checks that it still heads the recorded commit
 8. Publishes the draft at the recorded commit in one call, `gh release edit <tag> --draft=false --target <sha>`, which writes the tag there, then removes from `.cache/releases/` each file the `packs.json` on that commit does not pin, as `Packs.prune` sets out
 9. Runs `🌊 Pages` on `main` on every run, with the published release as its `published` input, which deploys the site again so each stamp naming that release links its tag page
-10. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
+10. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), with no due date
 11. Moves every open issue and pull request into it by number, those still in the released milestone among them, each named on the plan's move line
 12. Closes the released milestone, which does not close on its own even at 100% completion
 
-It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the wait and the files and goes straight to the deploy and the milestones. The deploy runs again on each run, so one whose dispatch failed reaches the site on the next.
+A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the wait and the files and goes straight to the deploy and the milestones. The deploy runs again on each run, so one whose dispatch failed reaches the site on the next.
 
 ### The Preflight
 
@@ -71,14 +71,13 @@ It records nothing on the draft beyond those files and the site, meaning no stam
 
 ### The Refusals
 
-Every refusal stops the run before the write it guards and names the command to run again, which for the roll is the exact `gha:roll` command the run was given, with the files, the due date, and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
+Every refusal stops the run before the write it guards and names the command to run again, which for the roll is the exact `gha:roll` command the run was given, with the files and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
 
 | **Refusal Opens On** | **Printed By** | **What to Do, Then Run Again** |
 |---|---|---|
 | `--next X is not a major and a minor version` or `names no later version` | `gha:roll` | *Name a title such as `1.0` or `1.0.1` past the released milestone* |
 | `No milestone is open` | `gha:roll`, `gha:attach` | *Open the milestone the release ships from* |
 | `No release carries X` | `gha:roll`, `gha:attach` | *Let the bump's merge fire `🌊 Draft`, or run it under Actions → 🌊 Draft → Run workflow* |
-| `Milestone X has no due date` or `is open due` another date | `gha:roll` | *Pass `--due` for a released milestone with no date, or the date the open milestone already carries* |
 | `X fails drafts:lint or holds no text`, `X carries N bullets under its Tidings header`, or `Drafted X` | `gha:roll` | *Rewrite the description file the line names* |
 | `Each refused line above names a condition` | `gha:roll` | *Run the command beside each `refused` line* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the files on the next release day* |

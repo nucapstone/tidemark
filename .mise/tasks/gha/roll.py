@@ -27,7 +27,7 @@ also starts `🌊 Pages` on `main` for the published release.
 """
 
 from cyclopts          import App, Parameter
-from datetime          import date, datetime, timedelta
+from datetime          import datetime, timedelta
 from itertools         import repeat, takewhile
 from markdown_it       import MarkdownIt
 from operator          import attrgetter
@@ -685,17 +685,15 @@ class Runs(BaseModel, extra="forbid", frozen=True):
 class Rollover(BaseModel, extra="forbid", frozen=True):
     """
     The released milestone, the draft of its release until it is published,
-    the title of the next milestone, that milestone where an earlier
-    run opened it, the date it takes, every open issue and pull request
-    outside it, the description the milestone that opens and the one that
-    closes each take, beside the commit `main` headed when the run checked
-    `preflight`, the conditions its later steps need, and each description
-    this run drafted.
+    the title of the next milestone, that milestone where an earlier run
+    opened it, every open issue and pull request outside it, the description
+    the milestone that opens and the one that closes each take, beside the
+    commit `main` headed when the run checked `preflight`, the conditions
+    its later steps need, and each description this run drafted.
     """
 
     closing   : Description
     draft     : ListedRelease | None
-    due       : date
     items     : list[int]
     opened    : Milestone | None
     opening   : Description
@@ -719,10 +717,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 *(condition.shown for condition in self.preflight.conditions),
                 self.publishing,
                 *(
-                    [f"{title} is open as milestone {opened.number}, due {self.due}"]
+                    [f"{title} is open as milestone {opened.number}"]
                     if (opened := self.opened)
                     else [
-                        f"open {title}, due {self.due}, with {self.opening.path}:",
+                        f"open {title} with {self.opening.path}:",
                         self.opening.indented
                     ]
                 ),
@@ -756,15 +754,14 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     @property
     def rerun(self) -> str:
         """
-        Writes the command that runs the rollover again with the files, the
-        due date, and the next milestone this run read.
+        Writes the command that runs the rollover again with the files and
+        the next milestone this run read.
         """
         return join(
             [
                 "mise", "run", "gha:roll", "--",
                 f"--closing={self.closing.path}",
                 f"--opening={self.opening.path}",
-                f"--due={self.due}",
                 f"--next={self.successor}"
             ]
         )
@@ -808,31 +805,19 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
     def open(self) -> Milestone:
         """
-        Opens the next milestone due at noon UTC on its date.
-
-        Raises:
-            SystemExit: Where GitHub reads the new milestone's due date as
-                        another day, before anything moves.
+        Opens the next milestone with no due date.
         """
         opened = Milestone.model_validate(
             GhCall.api(
                 "milestones",
                 body = {
                     "description" : self.opening.text,
-                    "due_on"      : f"{self.due}T12:00:00Z",
                     "title"       : self.successor
                 },
                 method = "POST"
             ).read()
         )
-        if opened.due != self.due:
-            raise SystemExit(
-                f"GitHub reads the due date of {opened.title} as {opened.due} rather "
-                f"than {self.due}, so mise run gha:roll left milestone "
-                f"{opened.number} open beside {self.released.title} and moved nothing."
-            )
-
-        print(f"opened {opened.title} as milestone {opened.number}, due {opened.due}")
+        print(f"opened {opened.title} as milestone {opened.number}")
         return opened
 
     def publish(self):
@@ -945,7 +930,6 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         cls,
         *,
         closing   : Path | None,
-        due       : date | None,
         opening   : Path | None,
         successor : Version | None
     ) -> Self:
@@ -971,10 +955,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             SystemExit: Where `successor` takes a form other than a major
                         and a minor version or one with a patch as well, or
                         names no later version than the released milestone,
-                        no milestone is open, no release carries that
-                        milestone's version, or the next milestone has
-                        no date or an open one is due on another, before
-                        anything is sent.
+                        no milestone is open, or no release carries that
+                        milestone's version, before anything is sent.
         """
         if successor and str(successor) not in {
             f"{successor.major}.{successor.minor}",
@@ -1002,16 +984,6 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         opened = {milestone.title: milestone for milestone in shipment.milestones}.get(
             title
         )
-        if not (due := due or released.following):
-            raise SystemExit(
-                f"Milestone {released.title} has no due date and no --due names one, "
-                "so mise run gha:roll sent nothing."
-            )
-        if opened is not None and opened.due != due:
-            raise SystemExit(
-                f"Milestone {opened.title} is open due {opened.due} rather than {due}, "
-                "so mise run gha:roll sent nothing."
-            )
 
         items  = GhCall.listing("issues?state=open").entries(Item.model_validate)
         merged = GhCall.listing(
@@ -1047,7 +1019,6 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             closing   = closed,
             draft     = shipment.draft,
             drafted   = drafted,
-            due       = due,
             head      = head,
             items     = [item.number for item in items if not item.within(opened)],
             opened    = opened,
@@ -1148,13 +1119,6 @@ def main(
         bool,
         Parameter(help="Print the changes the rollover sends, and send none of them.")
     ] = False,
-    due       : Annotated[
-        date | None,
-        Parameter(
-            help = "The date the next milestone is due, for a week with no release, "
-            "in place of a week after the released one's."
-        )
-    ] = None,
     opening   : Annotated[
         Path | None,
         Parameter(
@@ -1190,7 +1154,6 @@ def main(
     """
     rollover = Rollover.read(
         closing   = closing,
-        due       = due,
         opening   = opening,
         successor = successor
     )

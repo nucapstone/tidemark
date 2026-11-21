@@ -1100,7 +1100,6 @@ def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):
             dumps(
                 [[{
                     "description" : None,
-                    "due_on"      : None,
                     "number"      : 6,
                     "title"       : "0.6"
                 }]]

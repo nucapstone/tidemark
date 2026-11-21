@@ -64,7 +64,6 @@ MERGED        = [
 ]
 NEXT = {
     "description" : "The release that opens.\n",
-    "due_on"      : "2026-10-22T00:00:00Z",
     "number"      : 5,
     "title"       : "0.5"
 }
@@ -103,7 +102,6 @@ The header every drafted description sets over its bullets.
 OPENS    = "  The release that opens."
 RELEASED = {
     "description" : "The fourth release.\n",
-    "due_on"      : "2026-10-15T00:00:00Z",
     "number"      : 4,
     "title"       : "0.4"
 }
@@ -155,10 +153,9 @@ def answered(
 
     Returns:
         A function that registers those answers beside the open milestones,
-        the releases carrying `0.4.0`, the items an earlier run already
-        moved into the next milestone, and the due date GitHub reads the
-        opened milestone as, and returns the list each body a write sends
-        lands in, in the order sent.
+        the releases carrying `0.4.0`, and the items an earlier run already
+        moved into the next milestone, and returns the list each body a
+        write sends lands in, in the order sent.
     """
     monkeypatch.setattr(roll.Runs, "pause", timedelta(0))
 
@@ -166,7 +163,6 @@ def answered(
         *,
         attached   : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
         attaching  : int               = 0,
-        due_on     : str               = "2026-10-22T00:00:00Z",
         failing    : Iterable[Checked] = (),
         heads      : tuple[str, ...]   = (HEAD,) * 4,
         items      : tuple[dict, ...]  = (),
@@ -246,7 +242,7 @@ def answered(
         fp.register(
             GhCall.api("milestones", body={}, method="POST").argv,
             stdin_callable = sent.append,
-            stdout         = dumps(NEXT | {"due_on": due_on})
+            stdout         = dumps(NEXT)
         )
         for path in [*(f"issues/{number}" for number in ITEMS), "milestones/4"]:
             fp.register(
@@ -364,12 +360,12 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     before the upload, the run of `gha:attach`, the draft read again and
     `main`'s head read again, the draft published at that commit in one `gh
     release edit`, `🌊 Pages` run on `main` for the release, the milestone
-    opened at noon UTC a week after the released one's due date, each item
-    moved into it by number, and the released milestone closed by number,
-    as well as a dry run's reads alone, a second run that skips each step an
-    earlier run took, whether it stopped after publishing, after opening the
-    next milestone and moving one item, or after moving every item, and the
-    milestone `--next` names opened in place of the next minor release's.
+    opened with no due date, each item moved into it by number, and the
+    released milestone closed by number, as well as a dry run's reads
+    alone, a second run that skips each step an earlier run took, whether
+    it stopped after publishing, after opening the next milestone and moving
+    one item, or after moving every item, and the milestone `--next` names
+    opened in place of the next minor release's.
     """
     rolled(*words)
 
@@ -417,18 +413,6 @@ def test_a_change_fixes_or_tooling_files_takes_no_theme(
             "takes, such as 1.3",
             id = "unversioned"
         ),
-        param(
-            {"milestones": (RELEASED | {"due_on": None},)},
-            [],
-            "Milestone 0.4 has no due date",
-            id = "undated"
-        ),
-        param(
-            {"milestones": (RELEASED, NEXT | {"due_on": "2026-10-29T00:00:00Z"})},
-            [],
-            "Milestone 0.5 is open due 2026-10-29 rather than 2026-10-22",
-            id = "opened-another-day"
-        ),
         *(
             param(
                 {},
@@ -450,7 +434,7 @@ def test_a_change_fixes_or_tooling_files_takes_no_theme(
         )
     ]
 )
-def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
+def test_a_rollover_without_a_release_or_a_later_milestone_sends_nothing(
     answered : Answerer,
     fp       : FakeProcess,
     refusal  : str,
@@ -461,10 +445,8 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
     """
     Asserts that the rollover sends no write where no milestone is open,
     an open one is titled outside the version form, no release carries the
-    released milestone's version, the next milestone has no date, the next
-    milestone an earlier run opened is due on a day other than the one
-    this run would give it, or `--next` names a version no later than the
-    released milestone's or takes a form other than a major and a minor
+    released milestone's version, or `--next` names a version no later than
+    the released milestone's or takes a form other than a major and a minor
     version or one with a patch as well.
     """
     answered(**state)
@@ -662,27 +644,6 @@ def test_a_description_holds_five_or_six_themes_or_fewer_below_five_changes(
     assert not writes(fp.calls)
 
 
-def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
-    answered : Answerer,
-    fp       : FakeProcess,
-    rolled   : Roller,
-    subtests : Subtests
-):
-    """
-    Asserts that the rollover moves no item and closes nothing where GitHub
-    reads the opened milestone's due date as a day other than the one sent.
-    """
-    answered(due_on="2026-10-21T00:00:00Z")
-
-    with raises(SystemExit, match="as 2026-10-21 rather than 2026-10-22"):
-        rolled()
-
-
-    for command in fp.calls:
-        with subtests.test(command=command):
-            assert "PATCH" not in command
-
-
 @mark.parametrize(
     "tidings",
     [
@@ -833,38 +794,18 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
             {},
             [],
             [
-                PUBLISHING, "open 0.5, due 2026-10-22, with {opening}:",
+                PUBLISHING, "open 0.5 with {opening}:",
                 OPENS, "move 2 open issues and pull requests into 0.5: #99, #64",
                 "close 0.4 with {closing}:", SHIPPED
             ],
             id = "fresh"
         ),
         param(
-            {},
-            ["--due", "2026-10-29"],
-            [
-                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}:",
-                OPENS, "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}:", SHIPPED
-            ],
-            id = "a-week-with-no-release"
-        ),
-        param(
-            {"milestones": (RELEASED | {"due_on": None},)},
-            ["--due", "2026-10-29"],
-            [
-                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}:",
-                OPENS, "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}:", SHIPPED
-            ],
-            id = "undated-with-due"
-        ),
-        param(
             RESUMED,
             [],
             [
                 "0.4.0 is published, deploy the site again",
-                "0.5 is open as milestone 5, due 2026-10-22",
+                "0.5 is open as milestone 5",
                 "move 1 open issues and pull requests into 0.5: #64",
                 "close 0.4 with {closing}:",
                 SHIPPED
@@ -876,7 +817,7 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
                 {},
                 ["--next", given],
                 [
-                    PUBLISHING, "open 1.0, due 2026-10-22, with {opening}:",
+                    PUBLISHING, "open 1.0 with {opening}:",
                     OPENS, "move 2 open issues and pull requests into 1.0: #99, #64",
                     "close 0.4 with {closing}:", SHIPPED
                 ],
@@ -888,7 +829,7 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
             {},
             ["--next", "0.10"],
             [
-                PUBLISHING, "open 0.10, due 2026-10-22, with {opening}:",
+                PUBLISHING, "open 0.10 with {opening}:",
                 OPENS, "move 2 open issues and pull requests into 0.10: #99, #64",
                 "close 0.4 with {closing}:", SHIPPED
             ],
@@ -898,7 +839,7 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
             {},
             ["--next", "0.4.1"],
             [
-                PUBLISHING, "open 0.4.1, due 2026-10-22, with {opening}:",
+                PUBLISHING, "open 0.4.1 with {opening}:",
                 OPENS, "move 2 open issues and pull requests into 0.4.1: #99, #64",
                 "close 0.4 with {closing}:", SHIPPED
             ],
@@ -910,7 +851,7 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
                 ["--next", given],
                 [
                     "0.4.0 is published, deploy the site again",
-                    "1.0 is open as milestone 5, due 2026-10-22",
+                    "1.0 is open as milestone 5",
                     "move 1 open issues and pull requests into 1.0: #64",
                     "close 0.4 with {closing}:",
                     SHIPPED
@@ -932,14 +873,12 @@ def test_the_plan_names_each_change_the_rollover_sends(
 ):
     """
     Asserts that a dry run prints the release it publishes, the milestone
-    it opens with its due date and description, the number of each item it
-    moves, and the milestone it closes with its description, naming each
-    step an earlier run already took, the date `--due` gives in place of
-    a week after the released one, a released milestone with no due date
-    included, and the milestone `--next` names in place of the next minor
-    release's, ordered by version rather than as text, with a patch as well
-    or with a patch of zero left out of its title, an earlier run having
-    opened it or not.
+    it opens with its description, the number of each item it moves, and the
+    milestone it closes with its description, naming each step an earlier
+    run already took, and the milestone `--next` names in place of the next
+    minor release's, ordered by version rather than as text, with a patch
+    as well or with a patch of zero left out of its title, an earlier run
+    having opened it or not.
     """
     answered(**state)
     rolled("--dry-run", *words)
@@ -1358,7 +1297,7 @@ def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_fil
 
     assert (
         f"Run mise run gha:roll -- --closing={descriptions['closing']} "
-        f"--opening={descriptions['opening']} --due=2026-10-22 --next=0.5 again"
+        f"--opening={descriptions['opening']} --next=0.5 again"
     ) in str(stopped.value)
     assert not writes(fp.calls)
 

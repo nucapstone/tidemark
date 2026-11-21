@@ -12,7 +12,7 @@
 | Branch | `N/two-or-three-terms`, cut from `main` | The commits |
 | Pull request | `[N] Title`, mirroring the issue's labels, assignee, and milestone | The review, gated by `🌊 CI` |
 | Squash merge | `main` | One commit per pull request |
-| Release | GitHub Releases, drafted when the version bump merges, and published ahead of each Thursday class as the suggested cadence | The notes and the tag |
+| Release | GitHub Releases, drafted when the version bump merges, and published once its work is ready | The notes and the tag |
 
 ---
 
@@ -206,7 +206,7 @@ The dev server reads the pages under `docs/pages/` directly, so a page shows its
 
 ## 🌕 Publishing a Release
 
-A release carries whatever merged since the last one, and one ahead of each Thursday class is the suggested cadence, so the checkin can read off its notes, whereas nothing in the flow depends on the day. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) as each release opens. That change merges before any other, so the draft for the release exists before the first of its changes lands, and its notes list each pull request as it merges.
+A release carries whatever merged since the last one and is published once that work is ready, never on a set date, so no milestone carries a due date. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) as each release opens. That change merges before any other, so the draft for the release exists before the first of its changes lands, and its notes list each pull request as it merges.
 
 1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch from the issue's Development section or through `gh issue develop <N> --base main --name <N>/version-bump`, which links the pull request to the issue so its merge closes it (*`63/version-bump`*).
 2. Run `mise bump`, then `mise verify`. `mise bump` moves `[project].version` in `pyproject.toml` to the next minor release and writes the same version into `uv.lock`, whereas `mise bump -- --major` moves it to the next major release (*`0.5.0` to `1.0.0`*) and `mise bump -- --patch` to the next patch release (*`1.0.0` to `1.0.1`*).
