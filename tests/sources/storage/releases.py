@@ -1219,8 +1219,9 @@ def test_a_named_release_is_read_by_its_tag_or_the_newest_published_by_a_day(
         assert Release.chosen(named).tag == chosen
 
 
-def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_none(
+def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time_zero(
     released : Releasing,
+    station  : Path,
     tmp_path : Path
 ):
     """
@@ -1229,19 +1230,13 @@ def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_none
     a file written just before the restore, while every entry of the tar
     keeps time zero.
     """
-    root = tmp_path / "root"
-    held = root / "gauges" / "noaa"
-    held.mkdir(parents=True)
-    Store.manifest(held).write_text("{}")
-    (held / "month.parquet").write_bytes(b"month")
-    pack  = Pack.COOPS
-    tars  = tarred(pack, root, directory=tmp_path / "tars", root=root)
-    clone = tmp_path / "clone"
-    released(carried={pack: tars})
+    tars   = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    clone  = tmp_path / "clone"
     before = tmp_path / "before"
+    released(carried={Pack.COOPS: tars})
     before.touch()
 
-    Release.tagged("0.4.0").restored(pack, clone)
+    Release.tagged("0.4.0").restored(Pack.COOPS, clone)
 
     with opened(tars[0]) as tar:
         assert {entry.mtime for entry in tar} == {0}
