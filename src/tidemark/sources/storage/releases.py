@@ -36,7 +36,7 @@ from rich.text         import Text
 from shlex             import join, split
 from shutil            import copytree, ignore_patterns
 from subprocess        import PIPE, Popen, run
-from tarfile           import ReadError, TarInfo, open as opened
+from tarfile           import ReadError, TarInfo, data_filter, open as opened
 from tempfile          import TemporaryDirectory
 from typing            import BinaryIO, ClassVar, IO, Self
 from urllib.parse      import urlparse
@@ -524,6 +524,15 @@ class Tar(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         such as `coops.json`.
         """
         return f"{self.asset.removesuffix('.tar.zst')}.json"
+
+    @staticmethod
+    def dated(entry: TarInfo, staged: str) -> TarInfo:
+        """
+        Passes one entry unpacking into `staged` through tar's `data`
+        filter, clearing the time `normalized` packs it at, so its file
+        keeps the time it is written rather than the epoch.
+        """
+        return data_filter(entry, staged).replace(deep=False, mtime=None)
 
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
@@ -1296,15 +1305,15 @@ class Release(BaseModel, extra="ignore", frozen=True):
         order, as `TarPiece` reads it beside the tag of the release carrying
         it, as one stream through one zstd reader and tar's streaming `r|`
         reader, never joined on disk, each file the tar holds unpacked
-        through tar's `data` filter. It reads the tar's zstd frame to the
-        end, so each piece reads to its end and is checked there.
+        through `Tar.dated`. It reads the tar's zstd frame to the end, so
+        each piece reads to its end and is checked there.
         """
         with (
             Joined(TarPiece(*piece) for piece in pieces) as stream,
             ZstdFile(stream) as whole
         ):
             with opened(fileobj=whole, mode="r|") as tar:
-                tar.extractall(staged, filter="data")
+                tar.extractall(staged, filter=Tar.dated)
             # The checksum ends the frame, past the tar's last block.
             whole.read()
 
