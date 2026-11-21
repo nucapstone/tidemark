@@ -13,7 +13,7 @@ gauges'.
 """
 
 from hamilton.function_modifiers import cache
-from polars import Int64, col, len as count
+from polars import Int64, col
 
 from tidemark.analysis.matchup.frames   import Matched, TraceFrame
 from tidemark.analysis.matchup.pairing  import gathered
@@ -58,11 +58,10 @@ def gaps(pairings: Matched) -> GapFrame:
 @checked
 def modeled(traces: TraceFrame) -> ModeledFrame:
     """
-    Sets the tide fitted from each gauge's own record against the FES2022
-    ocean tide at each pass it pairs with, the fitted tide at the pass's
-    instant less the FES tide its kept samples carry, as the mean and the
-    standard deviation of the difference over the gauge's passes, at each
-    gauge whose fitted tide reads at least two.
+    Sets each gauge's fitted tide at the instant of each pass it pairs with
+    against the FES2022 tide the pass's kept samples carry, giving the mean
+    and the standard deviation of the difference at each gauge whose fit
+    reads at least two passes.
 
     Args:
         traces: Each pair beside the heights table's row for its pass.
@@ -70,12 +69,11 @@ def modeled(traces: TraceFrame) -> ModeledFrame:
     difference = col("tide_navd88") - col("tide_fes")
 
     return (
-        traces.filter(col("tide_navd88").is_not_null())
-              .group_by(KEY)
+        traces.group_by(KEY)
               .agg(
                   deviation = difference.std(),
                   offset    = difference.mean(),
-                  passes    = count().cast(Int64)
+                  passes    = difference.count().cast(Int64)
               )
               .filter(col("passes") >= 2)
               .select(ModeledSchema.columns())

@@ -6,24 +6,22 @@ each sample's height through `Correction.rebuilt`, and `docs:render` writes
 the table of corrections on the heights page through `Correction.tabled`.
 """
 
-from enum      import StrEnum, auto
-from functools import reduce
-from operator  import add
-from polars    import Expr, col
+from enum   import StrEnum, auto
+from polars import Expr, col
 
 from tidemark.analysis.pipeline.config import Level
 from tidemark.site.docs.outputs        import Table
 
 CRUST = ("solid_earth_tide", "pole_tide", "load_tide_fes")
 """
-The tides that move the crust a gauge stands on, which the Level 2 pass
-height and `surfaced` subtract in the order they are named.
+The tides that move the crust a gauge stands on, which `surfaced` subtracts
+in the order they are named.
 """
 
 RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
 """
-The terms a Level 3 height adds back to `ssha_unfiltered`, in the order they
-are added.
+The terms a Level 3 height adds back to `ssha_unfiltered`, which the AVISO
+fetch reads and sums in the order they are named.
 """
 
 
@@ -271,8 +269,7 @@ class Correction(StrEnum):
         height or the anomaly that level carries, adding what each term's
         `added` gives it.
         """
-        return reduce(
-            add,
+        return sum(
             (added for term in cls if (added := term.added(level)) is not None),
             height
         )
@@ -285,7 +282,7 @@ class Correction(StrEnum):
         """
         return str(
             Table(
-                headers = ["Term", "In a Gauge Reading", "$h_S$", "Reason"],
+                headers = ["Term", "In a Gauge Reading", "In $h_S$", "Reason"],
                 rows    = [
                     [term.named, term.gauged, term.treatment, term.reason]
                     for term in sorted(cls, key=lambda term: term.named)

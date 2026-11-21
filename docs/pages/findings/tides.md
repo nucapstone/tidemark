@@ -187,7 +187,7 @@ The height a pass gives keeps the ocean tide, so setting it against the gauge ne
 
 <!-- /tidemark-tides-modeled -->
 
-The standard deviation stays near the Bass Strait range at most gauges on open water, and reaches several decimeters where the gauge's tide departs from the tide at the samples a few kilometers away, at the gauges up the Kennebec and Machias rivers and in the Fore River, and at Lindsey Brook, whose fit reads almost no tide.
+The standard deviation stays near the Bass Strait range at most gauges on open water, and reaches several decimeters where the gauge's tide departs from the tide at the samples a few kilometers away, at the gauges up the Kennebec and Machias rivers, and at Lindsey Brook, whose fit reads almost no tide. Fore River reaches 646.7 mm a few kilometers from Portland's 58.0 mm, a difference neither the river nor the fit yet accounts for.
 
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
 

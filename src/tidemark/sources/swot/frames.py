@@ -619,11 +619,8 @@ class SampleSchema(PartSchema):
         """
         match level:
             case Level.L2:
+                height   = col(config.height)
                 measures = [
-                    Correction.rebuilt(col(config.height), level).alias(
-                        "height_ellipsoid"
-                    ),
-                    Correction.modeled(level).alias("tide_fes"),
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
                         "quality"
@@ -635,11 +632,8 @@ class SampleSchema(PartSchema):
                     )
                 ]
             case Level.L3:
+                height   = col("ssha_unfiltered")
                 measures = [
-                    Correction.rebuilt(col("ssha_unfiltered"), level).alias(
-                        "height_ellipsoid"
-                    ),
-                    Correction.modeled(level).alias("tide_fes"),
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
                     lit(None, Boolean).alias("surface")
@@ -647,6 +641,8 @@ class SampleSchema(PartSchema):
 
         return [
             lit(level).alias("product"),
+            Correction.rebuilt(height, level).alias("height_ellipsoid"),
+            Correction.modeled(level).alias("tide_fes"),
             *measures,
             config.seaward(col("coastline_distance")).alias("coast")
         ]

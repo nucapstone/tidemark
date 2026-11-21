@@ -4,30 +4,30 @@ reading, against what each level's rebuilt height does with it.
 """
 
 from polars import DataFrame, lit
-from pytest import approx, mark
+from pytest import approx, mark, param
+from re     import sub
 
 from tidemark.analysis.pipeline.config import Level
-from tidemark.sources.swot.corrections import Correction, Treatment
+from tidemark.site.docs.outputs        import Table
+from tidemark.sources.swot.corrections import CRUST, Correction, RESTORED, Treatment
 
 
 @mark.parametrize(
     ("latitude", "displacement"),
     [(0.0, -0.060325), (45.0, 0.03014375), (90.0, 0.1205)]
 )
-@mark.parametrize("level", list(Level))
 def test_the_permanent_tide_takes_out_the_displacement_the_iers_gives(
     latitude     : float,
-    displacement : float,
-    level        : Level
+    displacement : float
 ):
     """
-    Asserts that either level adds the negative of the radial permanent
+    Asserts that a height adds the negative of the radial permanent
     displacement equation 7.14a of the IERS Conventions (2010) gives at
     the sample's latitude, −0.060325 m at the equator, 0.03014375 m at 45
     degrees, and 0.1205 m at the pole.
     """
     added = DataFrame({"latitude": [latitude]}).select(
-        Correction.PERMANENT_TIDE.added(level)
+        Correction.PERMANENT_TIDE.added(Level.L2)
     )
 
     assert added.item() == approx(displacement)
@@ -60,25 +60,68 @@ def test_a_term_the_gauge_reads_in_full_stays_in_the_height(term: Correction):
     assert (term.treatment is Treatment.KEEPS) is (term.gauged == "Yes")
 
 
-def test_a_level_2_height_holds_no_term_of_the_crust():
+@mark.parametrize(
+    ("named", "treatment"),
+    [(CRUST, Treatment.BACKS_OUT), (RESTORED, Treatment.KEEPS)]
+)
+def test_each_named_column_carries_a_term_of_its_treatment(
+    named     : tuple[str, ...],
+    treatment : Treatment
+):
     """
-    Asserts that a Level 2 height rebuilt from a sample's height takes
-    out each tide of the crust and adds the crossover correction, at the
-    equator, where the permanent tide adds −0.060325 m.
+    Asserts that `CRUST` names the column of each term the height backs out
+    and `RESTORED` the column of each term it keeps, each once.
     """
-    frame = DataFrame(
-        {
-            "height_cor_xover" : [0.05],
-            "latitude"         : [0.0],
-            "load_tide_fes"    : [0.01],
-            "pole_tide"        : [0.002],
-            "solid_earth_tide" : [0.1]
-        }
+    assert sorted(named) == sorted(
+        term.column
+        for term in Correction
+        if term.treatment is treatment and term.column is not None
     )
 
-    assert frame.select(Correction.rebuilt(lit(1.0), Level.L2)).item() == approx(
-        1.0 + 0.05 - 0.01 - 0.002 - 0.1 - 0.060325
+
+@mark.parametrize(
+    ("level", "terms", "expected"),
+    [
+        param(
+            Level.L2,
+            {
+                "height_cor_xover" : 0.05,
+                "load_tide_fes"    : 0.01,
+                "pole_tide"        : 0.002,
+                "solid_earth_tide" : 0.1
+            },
+            1.0 + 0.05 - 0.01 - 0.002 - 0.1 - 0.060325,
+            id = "level 2 takes out the crust"
+        ),
+        param(
+            Level.L3,
+            {
+                "dac"           : 0.03,
+                "internal_tide" : 0.004,
+                "load_tide_fes" : 0.01,
+                "mss"           : 20.0,
+                "ocean_tide"    : 0.5
+            },
+            1.0 + 20.0 + 0.5 + 0.03 + 0.004 - 0.01 - 0.060325,
+            id = "level 3 restores the anomaly"
+        )
+    ]
+)
+def test_a_rebuilt_height_holds_the_terms_its_level_keeps(
+    level    : Level,
+    terms    : dict[str, float],
+    expected : float
+):
+    """
+    Asserts that a rebuilt height adds each term its level restores and
+    takes out each term it backs out, at the equator, where the permanent
+    tide adds −0.060325 m.
+    """
+    frame = DataFrame(
+        {"latitude": [0.0]} | {name: [value] for name, value in terms.items()}
     )
+
+    assert frame.select(Correction.rebuilt(lit(1.0), level)).item() == approx(expected)
 
 
 @mark.parametrize(
@@ -95,12 +138,22 @@ def test_the_modeled_tide_leaves_out_the_load_tide(level: Level, ocean: str):
     assert frame.select(Correction.modeled(level)).item() == approx(0.49)
 
 
+def test_each_header_of_the_table_of_corrections_holds_words_beside_its_math():
+    """
+    Asserts that each header of the table of corrections keeps words once
+    its math is taken out, since a header holding only a formula reads as
+    empty to a screen reader.
+    """
+    headers = Table.read(Correction.tabled()).headers
+
+    assert all(sub(r"\$[^$]*\$", "", header).strip() for header in headers)
+
+
 def test_the_table_of_corrections_sets_out_each_term_once():
     """
     Asserts that the table of corrections holds one row for each term,
     ordered by its name.
     """
-    rows  = Correction.tabled().splitlines()[2:]
-    named = [row.split(" | ")[0].removeprefix("| ") for row in rows]
+    rows = Table.read(Correction.tabled()).rows
 
-    assert named == sorted(term.named for term in Correction)
+    assert [row[0] for row in rows] == sorted(term.named for term in Correction)

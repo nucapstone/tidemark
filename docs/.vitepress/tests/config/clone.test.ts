@@ -34,7 +34,9 @@ describe('the tars a fresh clone unpacks', () => {
   it('reads every tar the package pins, the gauges’ first, then the passes’, then those no place holds', () => {
     expect(cloned.tars.map(tar => [tar.place, tar.name])).toStrictEqual([
       ['series', 'NOAA stations'], ['series', 'ERDDAP gauges'], ['series', 'USGS gauges'],
-      ['passes', 'Level 2 Expert'], ['passes', 'Level 3 Unsmoothed'], ['passes', 'Level 2 Unsmoothed'],
+      ['passes', 'Level 2 Expert manifest'], ['passes', 'Level 2 Expert cycles'],
+      ['passes', 'Level 3 Unsmoothed manifest'], ['passes', 'Level 3 Unsmoothed cycles'],
+      ['passes', 'Level 2 Unsmoothed manifest'], ['passes', 'Level 2 Unsmoothed cycles'],
       [null, 'service answers'], [null, 'coastline'], [null, 'GEOID18'], [null, 'NGL']
     ])
   })
