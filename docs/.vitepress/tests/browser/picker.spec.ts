@@ -75,6 +75,17 @@ const inked = () => {
   }
 }
 
+/**
+ * Whether the release chip sets its detail in its own ink exactly while it
+ * shows its tint, which it takes while hovered or open, since whether a tap
+ * leaves the chip hovered differs from one browser to the next.
+ */
+const matched = () => {
+  const chip = document.querySelector('.tm-menu-chip')!
+  const ink  = getComputedStyle(chip.querySelector('.tm-menu-detail')!).color === getComputedStyle(chip).color
+  return ink === chip.matches(":hover, [data-state='open']")
+}
+
 for (const width of WIDTHS) {
   test(`picking each release moves nothing on the Reproduce overview's title card at ${width} px`, async ({ page }) => {
     await listed(page, width)
@@ -130,10 +141,13 @@ for (const scheme of ['light', 'dark'] as const) {
       await opened(page, '/reproduce/', 390)
       const chip = page.locator('.tm-menu-chip')
       await chip.tap()
+      await expect(chip).toHaveAttribute('aria-expanded', 'true')
+      const open = await page.evaluate(inked)
+      expect(open.detail, 'the chip tapped open').toBe(open.ink)
       await chip.tap()
       await expect(chip).toHaveAttribute('aria-expanded', 'false')
-      const { detail, ink } = await page.evaluate(inked)
-      expect(detail, 'the tapped chip, its tint still shown').toBe(ink)
+      await expect.poll(() => page.evaluate(matched), 'the tapped chip, its detail in ink while its tint shows')
+        .toBe(true)
       await context.close()
     })
 }
