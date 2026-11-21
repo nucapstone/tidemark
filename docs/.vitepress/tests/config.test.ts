@@ -13,7 +13,7 @@ import { docsDir }               from '../lib/shared/site/paths.ts'
 
 vi.mock(import('../lib/config/visuals.ts'), async original => ({
   ...await original(),
-  replayable: () => [{ bytes: 5.3e9, tag: '1.3.0' }]
+  replayable: () => [{ bytes: 5.3e9, published: '2026-11-14T21:38:44Z', tag: '1.3.0' }]
 }))
 
 const { base, description, homepage } = projectFacts(import.meta.url)

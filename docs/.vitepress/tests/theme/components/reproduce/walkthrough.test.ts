@@ -15,7 +15,14 @@ vi.mock('vitepress', async original => ({
     frontmatter : { value: site.frontmatter },
     isDark      : { value: false },
     page        : { value: { title: 'Reproduce' } },
-    theme       : { value: { replayable: [{ bytes: 5.3e9, tag: '1.3.0' }, { bytes: 5.1e9, tag: '1.2.0' }] } }
+    theme       : {
+      value: {
+        replayable: [
+          { bytes: 5.3e9, published: '2026-11-14T21:38:44Z', tag: '1.3.0' },
+          { bytes: 5.1e9, published: '2026-11-07T20:38:35Z', tag: '1.2.0' }
+        ]
+      }
+    }
   }),
   withBase: (path: string) => path
 }))
@@ -91,6 +98,13 @@ describe('the walkthrough', () => {
     const shown = walked()
     await shown.findAll('li > span')[3]!.trigger('click')
     expect(shown.find('[aria-expanded="true"]').attributes('aria-controls')).toMatch(/-panel-3$/u)
+  })
+
+  test('replays the release its menu picks in every step that names one', async () => {
+    const shown = await opened()
+    await shown.findComponent({ name: 'Menu' }).vm.$emit('update:picked', '1.2.0')
+    expect([shown.text().includes('mise replay 1.2.0'), shown.text().includes('mise replay 1.3.0')])
+      .toStrictEqual([true, false])
   })
 
   test('opens the step after an open one at its Next press', async () => {

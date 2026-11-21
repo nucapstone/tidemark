@@ -25,7 +25,7 @@ vi.mock('vitepress', async original => ({
     theme       : {
       value: {
         provenance : site.provenance,
-        replayable : [{ bytes: 5.3e9, tag: '1.3.0' }],
+        replayable : [{ bytes: 5.3e9, published: '2026-11-14T21:38:44Z', tag: '1.3.0' }],
         sidebar    : site.sidebar
       }
     }
