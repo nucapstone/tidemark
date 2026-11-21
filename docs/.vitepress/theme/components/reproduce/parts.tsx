@@ -160,7 +160,7 @@ const offered = (replayable: readonly Replayable[]): Offering[] =>
         detail : said.join(' · '),
         hue    : 'var(--tm-link)',
         key    : release.tag,
-        label  : `Release ${release.tag}`,
+        label  : `Release ${release.tag}, ${said.join(', ')}`,
         mark   : newest ? MARKS.newest : MARKS.older,
         title  : release.tag
       }

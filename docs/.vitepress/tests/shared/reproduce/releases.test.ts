@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import * as releases from '../../../lib/shared/reproduce/releases.ts'
 
@@ -27,5 +27,15 @@ describe('the day a release was published', () => {
     { day: 'Jan 1',  published: '2027-01-01T00:00:00Z' }
   ])('reads $published as $day, the day in UTC', ({ day, published }) => {
     expect(releases.dayOf(release(undefined, published))).toBe(day)
+  })
+
+  it('sets the day in UTC whatever zone the machine runs in', async () => {
+    const format = vi.spyOn(Intl, 'DateTimeFormat')
+    vi.resetModules()
+    const fresh = await import('../../../lib/shared/reproduce/releases.ts')
+    expect([fresh.dayOf(release(undefined, '2027-01-01T00:00:00Z')), format.mock.calls]).toStrictEqual([
+      'Jan 1',
+      [['en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' }]]
+    ])
   })
 })

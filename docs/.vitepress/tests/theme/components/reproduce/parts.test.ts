@@ -68,7 +68,7 @@ describe('the release picker', () => {
   test('labels its chip and its list for a screen reader', () => {
     const { chip, list } = picker()
     expect([chip.attributes('aria-label'), list.attributes('aria-label'), list.attributes('role')])
-      .toStrictEqual(['Release 1.4.0, Release to replay', 'Release to replay', 'listbox'])
+      .toStrictEqual(['Release 1.4.0, Newest, Nov 21, 5.4 GB, Release to replay', 'Release to replay', 'listbox'])
   })
 })
 

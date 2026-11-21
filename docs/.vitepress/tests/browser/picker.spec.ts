@@ -137,3 +137,37 @@ for (const scheme of ['light', 'dark'] as const) {
       await context.close()
     })
 }
+
+/**
+ * Each listed row's height, how far its mark's middle sits from the row's,
+ * how far its detail's top sits below its title's bottom, and how far the two
+ * words' left edges stand apart.
+ */
+const rowed = () => [...document.querySelectorAll('.tm-menu-option')].map(row => {
+  const box    = row.getBoundingClientRect()
+  const mark   = row.querySelector('.tm-menu-mark')!.getBoundingClientRect()
+  const title  = row.querySelector('.tm-menu-title')!.getBoundingClientRect()
+  const detail = row.querySelector('.tm-menu-detail')!.getBoundingClientRect()
+  return {
+    below  : detail.top - title.bottom,
+    height : box.height,
+    indent : detail.left - title.left,
+    middle : mark.top + mark.height / 2 - (box.top + box.height / 2)
+  }
+})
+
+for (const width of WIDTHS) {
+  test(`each listed release sets its mark beside its title over its detail at ${width} px`, async ({ page }) => {
+    await listed(page, width)
+    await page.locator('.tm-menu-chip').click()
+    await expect(page.locator('.tm-menu-option'), 'the releases listed').toHaveCount(REPLAYABLE.length)
+    const rows = await page.evaluate(rowed)
+    rows.forEach(({ below, height, indent, middle }, row) => {
+      const { tag } = REPLAYABLE[row]!
+      expect(Math.abs(middle), `the mark centered on the row of ${tag}`).toBeLessThanOrEqual(1)
+      expect(below, `the detail below the title of ${tag}`).toBeGreaterThanOrEqual(0)
+      expect(indent, `the detail under the title's left edge of ${tag}`).toBeCloseTo(0, 1)
+      expect(height, `the row of ${tag} at least 56 px tall`).toBeGreaterThanOrEqual(56)
+    })
+  })
+}
