@@ -19,6 +19,7 @@ interface Listed {
   assets     : { name: string, size: number }[]
   draft      : boolean
   prerelease : boolean
+  published  : string
   tag        : string
 }
 
@@ -44,7 +45,8 @@ export const FAILING: ReadonlySet<string> = new Set(['1.3.0'])
  * The `jq` filter trimming each release the API lists to the fields `Listed`
  * declares.
  */
-const FIELDS = '.[] | {assets: [.assets[] | {name, size}], draft, prerelease, tag: .tag_name}'
+const FIELDS = '.[] | {assets: [.assets[] | {name, size}], draft, prerelease, published: .published_at, '
+             + 'tag: .tag_name}'
 /**
  * The asset a release carries its built site in.
  */
@@ -97,7 +99,7 @@ export const publishedOf = (version: string): boolean => process.env.PUBLISHED =
  * Reads the releases a replay can rebuild and compare, meaning each published
  * release up to the version `pyproject.toml` records that carries its built
  * site and that `FAILING` leaves in, newest first, beside the bytes its assets
- * take.
+ * take and when GitHub published it.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
@@ -121,7 +123,8 @@ export function replayable(metaUrl: string, list: Listing = listed): Replayable[
       !draft && !prerelease && !FAILING.has(tag) && VERSIONS.compare(tag, version) <= 0
       && assets.some(({ name }) => name === SITE))
     .toSorted((a, b) => VERSIONS.compare(b.tag, a.tag))
-    .map(({ assets, tag }) => ({ bytes: assets.reduce((sum, { size }) => sum + size, 0), tag }))
+    .map(({ assets, published, tag }) =>
+      ({ bytes: assets.reduce((sum, { size }) => sum + size, 0), published, tag }))
   if (releases.length === 0) {
     throw new Error(`no published release of ${repository} up to ${version} carries ${SITE}`)
   }

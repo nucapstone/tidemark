@@ -15,7 +15,14 @@ vi.mock('vitepress', async original => ({
     frontmatter : { value: site.frontmatter },
     isDark      : { value: false },
     page        : { value: { title: 'Reproduce' } },
-    theme       : { value: { replayable: [{ bytes: 5.3e9, tag: '1.3.0' }, { bytes: 5.1e9, tag: '1.2.0' }] } }
+    theme       : {
+      value: {
+        replayable: [
+          { bytes: 5.3e9, published: '2026-11-14T21:38:44Z', tag: '1.3.0' },
+          { bytes: 5.1e9, published: '2026-11-07T20:38:35Z', tag: '1.2.0' }
+        ]
+      }
+    }
   }),
   withBase: (path: string) => path
 }))

@@ -1,4 +1,3 @@
-import { Choice }                     from '@tidemark/kit/controls'
 import { tv }                         from 'tailwind-variants/lite'
 import { type DefaultTheme, useData } from 'vitepress'
 import { type PropType, type VNode, computed, defineComponent, ref, useId } from 'vue'
@@ -59,7 +58,6 @@ export const Walkthrough = defineComponent({
     const replayable      = theme.value.replayable
     const tag             = ref(replayable[0]!.tag)
     const picked          = {
-      choice  : new Choice(tag, replayable.map(release => release.tag)),
       release : computed(() => replayable.find(release => release.tag === tag.value)!),
       tag
     } satisfies Picked

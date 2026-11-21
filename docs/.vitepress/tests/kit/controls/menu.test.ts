@@ -31,15 +31,22 @@ describe('the chip a menu shows', () => {
     expect(chip.attributes('aria-label')).toBe('Port Clyde, St. George, pick another gauge')
   })
 
-  test('sets the classes a widget dresses it in on the chip, its name, and every title and detail', () => {
-    const dressed = { chip: 'tm-dress-chip', detail: 'tm-dress-detail', name: 'tm-dress-name', title: 'tm-dress-title' }
+  test('sets the classes a widget dresses it in on the chip, its name, the panel, and every part dressed', () => {
+    const parts   = ['detail', 'group', 'mark', 'option', 'title'] as const
+    const dressed = {
+      chip  : 'tm-dress-chip',
+      name  : 'tm-dress-name',
+      panel : 'tm-dress-panel',
+      ...Object.fromEntries(parts.map(part => [part, `tm-dress-${part}`]))
+    }
     const shown   = mount(Menu, { props: { dressed, groups: GROUPS, label: 'pick another gauge', picked: 'clyde' } })
     expect([
-      shown.get('.tm-menu-chip').classes(),
-      shown.get('.tm-menu-name').classes(),
-      shown.findAll('.tm-menu-title').filter(title => !title.classes().includes('tm-dress-title')),
-      shown.findAll('.tm-menu-detail').filter(detail => !detail.classes().includes('tm-dress-detail'))
-    ]).toStrictEqual([expect.arrayContaining(['tm-dress-chip']), expect.arrayContaining(['tm-dress-name']), [], []])
+      ...['chip', 'name', 'panel'].map(part => shown.get(`.tm-menu-${part}`).classes()),
+      ...parts.map(part => shown.findAll(`.tm-menu-${part}`).filter(found => !found.classes(`tm-dress-${part}`)))
+    ]).toStrictEqual([
+      expect.arrayContaining(['tm-dress-chip']), expect.arrayContaining(['tm-dress-name']),
+      expect.arrayContaining(['tm-dress-panel']), [], [], [], [], []
+    ])
   })
 
   test('names an option whole where it splits nothing, and the first option where none is picked', () => {
