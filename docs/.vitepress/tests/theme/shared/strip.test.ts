@@ -41,3 +41,9 @@ describe('a run of cycle tars in the strip', () => {
     expect(runOf(stripped(beat)).find('[style*="scaleX"]').exists()).toBe(filling)
   })
 })
+
+describe('each tar’s press', () => {
+  it('takes its name from the words it shows, so a run’s count stays in it', () => {
+    expect(stripped(0).findAll('button[aria-label]').map(one => one.attributes('aria-label'))).toStrictEqual([])
+  })
+})
