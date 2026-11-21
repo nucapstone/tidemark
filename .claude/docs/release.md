@@ -1,6 +1,6 @@
 # The Release
 
-A release follows one path from the version bump to a published GitHub Release, and `.github/CONTRIBUTING.md` → Publishing a Release holds its conventions, meaning a release published once its work is ready rather than on a date, the bare version, the tag, the milestone, and the release itself, beside the steps a teammate takes with the bump. This file holds the steps the user runs through a session, meaning filing the bump issue, putting the files `packs.json` pins on the draft and publishing it, rolling the milestones over, and placing an issue in the open milestone, since each one writes to GitHub and waits on the user's approval, beside The Release's Data, which sets out what each release carries and how a clone seeds from it.
+A release follows one path from the version bump to a published GitHub Release, and `.github/CONTRIBUTING.md` → Publishing a Release holds its conventions, meaning publishing once the work is ready rather than on a date, the bare version, the tag, the milestone, and the release itself, beside the steps a teammate takes with the bump. This file holds the steps the user runs through a session, meaning filing the bump issue, putting the files `packs.json` pins on the draft and publishing it, rolling the milestones over, and placing an issue in the open milestone, since each one writes to GitHub and waits on the user's approval, beside The Release's Data, which sets out what each release carries and how a clone seeds from it.
 
 ## Opening a Release
 

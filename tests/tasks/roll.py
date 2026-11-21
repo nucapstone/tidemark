@@ -336,6 +336,11 @@ def opened(numbers: Iterable[int]) -> tuple[dict, ...]:
     "sent, words",
     [
         param({}, [], id="sent"),
+        param(
+            {"milestones": (RELEASED | {"due_on": "2026-10-22T00:00:00Z"},)},
+            [],
+            id = "dated"
+        ),
         param({}, ["--dry-run"], id="dry-run"),
         param({"releases": (False,)}, [], id="published"),
         param(RESUMED, [], id="opened"),
@@ -360,12 +365,13 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     before the upload, the run of `gha:attach`, the draft read again and
     `main`'s head read again, the draft published at that commit in one `gh
     release edit`, `🌊 Pages` run on `main` for the release, the milestone
-    opened with no due date, each item moved into it by number, and the
-    released milestone closed by number, as well as a dry run's reads
-    alone, a second run that skips each step an earlier run took, whether
-    it stopped after publishing, after opening the next milestone and moving
-    one item, or after moving every item, and the milestone `--next` names
-    opened in place of the next minor release's.
+    opened with no due date, even where the released one carries one, each
+    item moved into it by number, and the released milestone closed by
+    number, as well as a dry run's reads alone, a second run that skips each
+    step an earlier run took, whether it stopped after publishing, after
+    opening the next milestone and moving one item, or after moving every
+    item, and the milestone `--next` names opened in place of the next minor
+    release's.
     """
     rolled(*words)
 
