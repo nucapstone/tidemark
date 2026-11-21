@@ -12,7 +12,7 @@ A release follows one path from the version bump to a published GitHub Release, 
 
 ## Release Day
 
-Release day is one command, `mise run gha:roll`, which waits on the runs on the commit `main` heads, checks that the tars the `packs.json` there pins hold the readings its `parts.json` pins, puts the files it pins and the site on the draft, publishes the draft at that commit, and rolls the milestones over. It fetches and packs nothing, writes none of the tables its checks rebuild, and reads no login beyond `gh`'s, so a release carries the files the newest `tidemark update` pinned and a pull request merged, as Updating the Data below sets out. A release is published only through the roll and never through the Publish button on the Releases page, because the button publishes a draft whatever files it carries, and an [immutable release](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) takes no file once it is published.
+Release day is one command, `mise run gha:roll`, which waits on the runs on the commit `main` heads, checks that the tars the `packs.json` there pins hold the readings its `parts.json` pins, puts the files it pins and the site on the draft, replays the draft in a clone of that commit from the files GitHub serves, holding it on every check `mise run site:replay` runs, publishes the draft at that commit once no file of the draft and not `main` changed after the replay read them, and rolls the milestones over. It fetches and packs nothing, writes none of the tables its checks rebuild, and reads no login beyond `gh`'s, so a release carries the files the newest `tidemark update` pinned and a pull request merged, as Updating the Data below sets out. A release is published only through the roll and never through the Publish button on the Releases page, because the button publishes a draft whatever files it carries, and an [immutable release](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) takes no file once it is published.
 
 1. Draft both milestone descriptions and see the plan. A session holds no terminal, so `--yes` ahead of the task name answers the task's confirm prompt:
 
@@ -91,8 +91,10 @@ Every refusal stops the run before the write it guards and names the command to 
 | `The tars packs.json on X pins hold readings other than its parts.json pins` | `gha:roll` | *Run `mise run data:update`, which rebuilds the tables from the readings the sources now serve and pins them again, then merge the pull request holding what it writes* |
 | `X carries no whole Y` | `gha:roll` | *Run `mise run data:pack` from a checkout of the commit on the machine holding the data it was packed from, so `.cache/releases/` keeps every pinned file* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
-| `X was published while the files went up` | `gha:roll` | *Nothing beyond the roll's rerun, which skips the files and rolls the milestones over* |
+| `X was published while the files went up` or `after the replay` | `gha:roll` | *Nothing beyond the roll's rerun, which skips the files and rolls the milestones over* |
 | `X and packs.json on Y differ in Z` | `gha:roll` | *Nothing beyond the rerun, whose attach replaces each file that differs* |
+| `The replay of X at Y failed each check above` | `gha:roll` | *Read the lines each check printed above, merge a fix to `main`, then run the roll again* |
+| `Z changed on X after the replay read it` | `gha:roll` | *Nothing beyond the rerun, which replays the draft as it then stands* |
 
 ### Updating the Data
 

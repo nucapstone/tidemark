@@ -7,7 +7,7 @@ run.
 """
 
 from asyncio         import create_subprocess_exec, gather, run as awaited
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from enum            import StrEnum, auto
 from errno           import EADDRINUSE
 from filecmp         import cmpfiles
@@ -58,6 +58,37 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
     Whether the command exited 0.
     """
+
+    @classmethod
+    def every(
+        cls,
+        clone    : Clone,
+        commands : Mapping[Checked, Sequence[str]]
+    ) -> dict[Checked, Self]:
+        """
+        Runs every one of `commands` inside `clone` at once, as `ran`
+        runs each, each computing into a cache of its own at the clone's
+        `.cache/hamilton/<check>/`, and waits until each has ended.
+
+        Returns:
+            What each check found under its name, in the order `commands`
+            names them.
+        """
+        async def checking() -> list[Self]:
+            """
+            Starts every check and waits until each has ended.
+
+            Returns:
+                What each check found, in the order `commands` names them.
+            """
+            return await gather(
+                *(
+                    cls.ran(clone.path / ".cache" / "hamilton" / name, clone, argv)
+                    for name, argv in commands.items()
+                )
+            )
+
+        return dict(zip(commands, awaited(checking()), strict=True))
 
     @classmethod
     async def ran(cls, cache: Path, clone: Clone, command: Sequence[str]) -> Self:
@@ -382,33 +413,15 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def check(self) -> dict[Checked, Check]:
         """
-        Runs every one of `checks` inside the clone at once, each computing
-        into a cache of its own at the clone's `.cache/hamilton/<check>/`.
-        Once every check has ended, it writes what each found into
-        `checks.json` beside the clone, in the order `checks` names them.
+        Runs every one of `checks` inside the clone at once, as
+        `Check.every` runs them. Once every check has ended, it writes
+        what each found into `checks.json` beside the clone, in the order
+        `checks` names them.
 
         Returns:
             Each check under its name.
         """
-        async def checking() -> list[Check]:
-            """
-            Starts every check and waits until each has ended.
-
-            Returns:
-                What each check found, in the order `checks` names them.
-            """
-            return await gather(
-                *(
-                    Check.ran(
-                        self.clone.path / ".cache" / "hamilton" / name,
-                        self.clone,
-                        argv
-                    )
-                    for name, argv in self.checks.items()
-                )
-            )
-
-        checked = dict(zip(self.checks, awaited(checking()), strict=True))
+        checked = Check.every(self.clone, self.checks)
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),

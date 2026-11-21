@@ -1282,17 +1282,17 @@ class Release(BaseModel, extra="ignore", frozen=True):
         return [cls.tagged(listed.tag) for listed in cls.listed()]
 
     @staticmethod
-    def extracted(pieces: Sequence[tuple[Asset, str]], staged: Path):
+    def extracted(pieces: Sequence[tuple[Asset, str]], served: bool, staged: Path):
         """
         Unpacks the tar `pieces` spans into `staged`, reading each piece in
         order, as `TarPiece` reads it beside the tag of the release carrying
-        it, as one stream through one zstd reader and tar's streaming `r|`
-        reader, never joined on disk, each file the tar holds unpacked
-        through `Tar.dated`. It reads the tar's zstd frame to the end, so
-        each piece reads to its end and is checked there.
+        it and `served`, as one stream through one zstd reader and tar's
+        streaming `r|` reader, never joined on disk, each file the tar holds
+        unpacked through `Tar.dated`. It reads the tar's zstd frame to the
+        end, so each piece reads to its end and is checked there.
         """
         with (
-            Joined(TarPiece(*piece) for piece in pieces) as stream,
+            Joined(TarPiece(*piece, served=served) for piece in pieces) as stream,
             ZstdFile(stream) as whole
         ):
             with opened(fileobj=whole, mode="r|") as tar:
@@ -1439,13 +1439,16 @@ class Release(BaseModel, extra="ignore", frozen=True):
         cls,
         reason : str,
         root   : Path,
-        tars   : Sequence[Sequence[tuple[Asset, str]]]
+        tars   : Sequence[Sequence[tuple[Asset, str]]],
+        *,
+        served : bool = False
     ) -> Iterator[Path]:
         """
         Unpacks every one of `tars` at once, each a list of its pieces
         beside the tag of the release carrying each, into a staging
-        directory under `root`, each as `extracted` reads it, and removes
-        the directory once the block ends, however it ends.
+        directory under `root`, each as `extracted` reads it, downloading
+        every piece from GitHub whatever `cache` keeps where `served` is
+        set, and removes the directory once the block ends, however it ends.
 
         Yields:
             The staging directory, holding each file of the tars under its
@@ -1465,7 +1468,9 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
             try:
                 with Fetched.pool(len(tars)) as threads:
-                    list(threads.map(cls.extracted, tars, repeat(staged)))
+                    list(
+                        threads.map(cls.extracted, tars, repeat(served), repeat(staged))
+                    )
             except (EOFError, ReadError, ZstdError) as error:
                 raise Unseeded(reason) from error
 
@@ -1598,17 +1603,17 @@ class TarPiece(RawIOBase):
     """
     One piece of a tar a seed reads, the file `asset` names, which the
     release `tag` names carries, read from `Release.cache` where the cache
-    keeps it under its digest, and otherwise through `gh release download`
-    while each byte is written to a temporary folder in the cache. Every
-    byte read passes through SHA-256, and at its end the piece is checked
-    against the digest GitHub lists, a download then taking its digest's
-    name in the cache.
+    keeps it under its digest and `served` is unset, and otherwise through
+    `gh release download` while each byte is written to a temporary folder
+    in the cache. Every byte read passes through SHA-256, and at its end the
+    piece is checked against the digest GitHub lists, a download then taking
+    its digest's name in the cache.
     """
 
-    def __init__(self, asset: Asset, tag: str):
+    def __init__(self, asset: Asset, tag: str, *, served: bool = False):
         """
         Opens the piece, taking it from the cache where the cache keeps it
-        and starting its download otherwise.
+        and `served` is unset, and starting its download otherwise.
 
         Raises:
             Unseeded: When `gh` cannot run, as `Release.streamed` sets out.
@@ -1621,7 +1626,7 @@ class TarPiece(RawIOBase):
         self.process : Popen[bytes] | None            = None
         self.written : BinaryIO | None                = None
 
-        if self.kept.is_file():
+        if self.kept.is_file() and not served:
             self.source: IO[bytes] = self.kept.open("rb")
             return
 

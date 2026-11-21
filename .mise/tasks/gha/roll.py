@@ -17,16 +17,18 @@ pins the release's files in `packs.json`, that `.cache/releases/` keeps
 each one the draft lacks, and that no run `Runs` waits on failed there.
 The rollover then waits up to an hour for those runs, runs `data:compare
 --check` and `data:measure --check` in a clone of that commit seeded from
-the tars it pins, as `Matching` reads them, refusing where either fails,
-runs `gha:attach` to put the pinned files and the site on the draft, and
-publishes the draft at that commit once it carries every one and `main`
-still heads it. It then opens the next minor release's milestone or the one
-`--next` names, moves every open issue and pull request into it, and closes
-the released one, skipping each step an earlier run already took. Every run
-also starts `🌊 Pages` on `main` for the published release.
+the tars it pins, as `Matching` reads them, runs `gha:attach` to put the
+pinned files and the site on the draft, replays the draft in a fresh clone
+from the files GitHub serves, running every check of `site:replay`, and
+publishes the draft at that commit once every check passes and neither a
+file of the draft nor `main` changed after the replay read them. It then
+opens the next minor release's milestone or the one `--next` names, moves
+every open issue and pull request into it, and closes the released one,
+skipping each step an earlier run already took. Every run also starts `🌊
+Pages` on `main` for the published release.
 """
 
-from asyncio           import run as awaited
+from collections.abc   import Callable, Iterable, Mapping, Sequence
 from cyclopts          import App, Parameter
 from datetime          import datetime, timedelta
 from itertools         import repeat, takewhile
@@ -198,15 +200,16 @@ class Label(BaseModel, extra="ignore", frozen=True):
 
 class Matching(BaseModel, extra="forbid", frozen=True):
     """
-    The checks of a replay that hold a release's readings to its pins, as
-    each ran in a clone of the commit the release is published at, over a
-    store seeded from the tars the `packs.json` there pins, so a tar holding
-    readings a source revised after `parts.json` pinned them fails.
+    The checks of a replay a release is held to, as each ran in a clone of
+    the commit the release is published at, over a store seeded from the
+    tars the `packs.json` there pins, so a tar holding readings a source
+    revised after `parts.json` pinned them fails.
     """
 
     checked: ClassVar[tuple[Checked, ...]] = (Checked.COMPARE, Checked.MEASURE)
     """
-    The checks run, under their names in `Replay.checks`.
+    The checks run on the tars `.cache/releases/` keeps before any reaches
+    the draft, under their names in `Replay.checks`.
     """
 
     checks: tuple[Check, ...]
@@ -214,7 +217,7 @@ class Matching(BaseModel, extra="forbid", frozen=True):
     @property
     def failed(self) -> list[Check]:
         """
-        Picks out each check that failed, in the order `checked` runs them.
+        Picks out each check that failed, in the order they ran.
         """
         return [check for check in self.checks if not check.passed]
 
@@ -230,15 +233,23 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         )
 
     @classmethod
-    def read(cls, head: str, packs: Packs, version: str) -> Self:
+    def ran(
+        cls,
+        checked : Iterable[Checked],
+        head    : str,
+        tars    : Mapping[Pack, Sequence[Sequence[tuple[Asset, str]]]],
+        version : str,
+        *,
+        served  : bool = False
+    ) -> Self:
         """
         Clones the checkout at `head` into a scratch directory the sweep
-        clears, installs it as `Clone.install` installs it, moves into
-        its `data/` every tar `packs` pins, every pack's at once through
-        `seeded`, each piece of the release `version` names taken from
-        `.cache/releases/` or the draft and each of an earlier release from
-        that release, as `Packs.tars` names them, and runs each of `checked`
-        inside the clone.
+        clears, sharing the packages `bun` keeps, installs it and the site's
+        packages as `Clone.install` installs them, moves into its `data/`
+        the pieces of every tar `tars` lists, every pack's at once through
+        `seeded`, downloading each from GitHub where `served` is set, and
+        runs each of `checked` inside the clone at once, as `Check.every`
+        runs them.
 
         Raises:
             Unseeded: Where a piece cannot be taken or a tar cannot be read,
@@ -246,38 +257,95 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         """
         with Clone.junked("tidemark-roll.") as scratch:
             clone = Clone.at(head, scratch / "repo")
-            data  = clone.path / "data"
-            clone.install()
+            clone.shared({"bun": Store.cache("bun")})
+            clone.install(["mise", "run", "site:install"])
 
-            with Fetched.pool(len(Pack)) as threads:
+            with Fetched.pool(len(tars)) as threads:
                 list(
                     threads.map(
                         cls.seeded,
-                        repeat(data),
-                        Pack,
-                        repeat(packs),
+                        repeat(clone.path / "data"),
+                        tars,
+                        repeat(served),
+                        tars.values(),
                         repeat(version)
                     )
                 )
 
             return cls(
                 checks = tuple(
-                    awaited(
-                        Check.ran(
-                            clone.path / ".cache" / "hamilton",
-                            clone,
-                            Replay.checks[name]
-                        )
-                    )
-                    for name in cls.checked
+                    Check.every(
+                        clone,
+                        {name: Replay.checks[name] for name in checked}
+                    ).values()
                 )
             )
 
-    @staticmethod
-    def seeded(data: Path, pack: Pack, packs: Packs, version: str):
+    @classmethod
+    def read(cls, head: str, packs: Packs, version: str) -> Self:
         """
-        Moves into `data` every tar of `pack` that `packs` pins, each piece
-        taken as `read` takes it, as one of the seeds `read` runs at once.
+        Runs each of `checked` in a clone of `head`, over every tar
+        `packs` pins, each piece of the release `version` names taken from
+        `.cache/releases/` or the draft and each of an earlier release from
+        that release, as `Packs.tars` names them and `ran` seeds them.
+
+        Raises:
+            Unseeded: Where a piece cannot be taken or a tar cannot be read,
+                      as `Release.staged` sets out.
+        """
+        return cls.ran(
+            cls.checked,
+            head,
+            {pack: packs.tars(pack, version) for pack in Pack},
+            version
+        )
+
+    @classmethod
+    def replayed(cls, head: str, packs: Packs, shipment: Shipment) -> Self:
+        """
+        Replays the draft `shipment` reads, running every check of
+        `Replay.checks` in a clone of `head` over every tar `packs` pins,
+        each piece downloaded from the release carrying it, the draft or an
+        earlier release, as that release lists it, as `ran` seeds them.
+
+        Raises:
+            Unseeded: Where `gh` cannot read an earlier release, as
+                      `Release.tagged` sets out, or a piece cannot
+                      be downloaded or a tar cannot be read, as
+                      `Release.staged` sets out.
+        """
+        version = shipment.released.version
+        listed  = {version: shipment.carried} | {
+            tag: Release.tagged(tag).carried
+            for tag in {pin.release for pin in packs.assets.values()} - {None}
+        }
+
+        return cls.ran(
+            Replay.checks,
+            head,
+            {
+                pack: [
+                    [(listed[tag][asset.name], tag) for asset, tag in tar]
+                    for tar in packs.tars(pack, version)
+                ]
+                for pack in Pack
+            },
+            version,
+            served = True
+        )
+
+    @staticmethod
+    def seeded(
+        data    : Path,
+        pack    : Pack,
+        served  : bool,
+        tars    : Sequence[Sequence[tuple[Asset, str]]],
+        version : str
+    ):
+        """
+        Moves into `data` every tar of `pack` that `tars` lists, as
+        `Release.staged` unpacks them under `served`, as one of the seeds
+        `ran` runs at once.
 
         Raises:
             Unseeded: Where a piece cannot be taken or a tar cannot be read,
@@ -286,7 +354,8 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         with Release.staged(
             f"{version} carries no whole {pack.asset}",
             data,
-            packs.tars(pack, version)
+            tars,
+            served = served
         ) as staged:
             Release.placed(data, staged)
 
@@ -353,6 +422,23 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
                 self.draft.assets if self.draft else []
             )
         }
+
+    def changed(self, earlier: Self) -> list[str]:
+        """
+        Names each file the draft carries as this shipment or `earlier`
+        reads it whose digest or state differs between the two, a file one
+        of them lacks among them, in the order of their names.
+        """
+        held = [
+            {name: (asset.digest, asset.state) for name, asset in each.carried.items()}
+            for each in (earlier, self)
+        ]
+
+        return sorted(
+            name
+            for name in held[0].keys() | held[1].keys()
+            if held[0].get(name) != held[1].get(name)
+        )
 
     def differing(self, packs: Packs) -> list[str]:
         """
@@ -742,10 +828,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     @property
     def publishing(self) -> str:
         """
-        Writes the step publishing the release at `head`, after the runs
-        on it finish, its tars pass `Matching`, and `gha:attach` puts the
-        pinned files and the site on it, or that the release is published
-        already, beside the deploy that follows either.
+        Writes the step publishing the release at `head`, after the runs on
+        it finish, its tars pass `Matching`, `gha:attach` puts the pinned
+        files and the site on it, and its replay passes, or that the release
+        is published already, beside the deploy that follows either.
         """
         version = self.released.version
 
@@ -755,8 +841,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         return (
             f"wait for {', '.join(Runs.watched)} on {self.head}, check the tars "
             "packs.json pins against its parts.json, put the files it pins and the "
-            f"site on {version} through gha:attach, publish it at {self.head}, and "
-            "deploy the site again"
+            f"site on {version} through gha:attach, replay {version} from the files "
+            f"it carries, publish it at {self.head}, and deploy the site again"
         )
 
     @property
@@ -811,6 +897,37 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             method = "PATCH"
         ).call()
 
+    def matched(self, read: Callable[..., Matching], *arguments: object) -> Matching:
+        """
+        Runs the checks `read` runs on `arguments`.
+
+        Raises:
+            SystemExit: Where a piece cannot be taken or a tar cannot be
+                        read, naming why and the command to run again.
+        """
+        try:
+            return read(*arguments)
+        except Unseeded as why:
+            raise SystemExit(
+                f"{why}, so mise run gha:roll published nothing. Where a tar is cut "
+                "short or differs from its pin, run mise run data:pack from a checkout "
+                f"of {self.head} on the machine holding the data it was packed from. "
+                f"Then run {self.rerun} again."
+            ) from why
+
+    def moved(self, when: str) -> list[str]:
+        """
+        Names `main` moving from `head` to the commit it heads now, as
+        `Shipment.head` reads it, beside `when`, where it moved.
+        """
+        main = Shipment.head()
+
+        return (
+            [f"main moved from {self.head} to {main} {when}"]
+            if main != self.head
+            else []
+        )
+
     def open(self) -> Milestone:
         """
         Opens the next milestone with no due date.
@@ -831,49 +948,42 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     def publish(self):
         """
         Waits for the runs on `head`, the commit `main` headed when
-        `preflight` was checked, as `Runs.waited` waits, checks the tars
-        the `packs.json` there pins against the readings its `parts.json`
-        pins, as `Matching` runs the checks, runs `gha:attach` to put the
-        pinned files and the site on the draft, reads the draft again, and
-        publishes it at `head` in one step once it carries every pinned
-        file under its digest and the site whole, with no file of a tar the
-        record leaves out, as `Shipment.differing` reads them, and `main`
-        still heads `head`, then prunes `.cache/releases/` to the files that
-        `packs.json` pins, as `Packs.prune` sets out.
+        `preflight` was checked, as `Runs.waited` waits, then publishes the
+        draft at `head` in one step once each of these holds, and prunes
+        `.cache/releases/` to the files `packs.json` pins, as `Packs.prune`
+        sets out:
+
+        - The tars `.cache/releases/` keeps for the `packs.json` at `head`
+          pass the checks `Matching.read` runs, before any reaches the draft
+        - `gha:attach` leaves the draft carrying every pinned file under its
+          digest and the site whole, with no file of a tar the record leaves
+          out, as `Shipment.differing` reads them
+        - The replay of the draft, from the files GitHub serves, passes every
+          check `Matching.replayed` runs
+        - No file of the draft and not `main` changed after the replay read
+          them, as `Shipment.changed` and `moved` read them
 
         Raises:
             SystemExit: Where a run on `head` failed or had not finished
-                        within `Runs.patience`, a tar cannot be read or a
-                        check of its readings fails, naming each line the
-                        check printed, which names each gauge whose readings
-                        differ, before anything reaches the draft, `main`
-                        moved, `gha:attach` fails, the release is published
-                        meanwhile, or the draft then differs, naming each
-                        file, before the draft is published, naming the
-                        command to run again.
+                        within `Runs.patience`, a tar cannot be read, a
+                        check fails, naming each line it printed, `main`
+                        moves, `gha:attach` fails, the release is published
+                        meanwhile, or the draft differs from its pins or
+                        changes after the replay, naming each file, before
+                        the draft is published, naming the command to run
+                        again.
         """
         version = self.released.version
 
         if blocking := Runs.read(self.head).waited().blocking:
-            raise SystemExit(
-                f"{' and '.join(blocking)}, so mise run gha:roll published nothing. "
-                f"Run {self.rerun} again once main's head passes."
-            )
+            self.refuse(blocking, f"Run {self.rerun} again once main's head passes.")
 
         pinned = Packs.at(self.head)
         print(
             f"check the tars packs.json on {self.head} pins against its parts.json",
             flush = True
         )
-        try:
-            matching = Matching.read(self.head, pinned, version)
-        except Unseeded as why:
-            raise SystemExit(
-                f"{why}, so mise run gha:roll published nothing. Where a tar is cut "
-                "short or differs from its pin, run mise run data:pack from a checkout "
-                f"of {self.head} on the machine holding the data it was packed from. "
-                f"Then run {self.rerun} again."
-            ) from why
+        matching = self.matched(Matching.read, self.head, pinned, version)
 
         if matching.failed:
             raise SystemExit(
@@ -884,41 +994,53 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             )
 
         if run(["mise", "run", "--yes", "gha:attach"]).returncode:
-            raise SystemExit(
-                f"mise run gha:attach failed, so mise run gha:roll published "
-                f"nothing. Run {self.rerun} again once it passes."
+            self.refuse(
+                ["mise run gha:attach failed"],
+                f"Run {self.rerun} again once it passes."
             )
 
-        if (shipment := Shipment.read("gha:roll")).draft is None:
+        shipment = self.reread("while the files went up")
+        self.refuse(
+            [
+                *(
+                    [
+                        f"{version} and packs.json on {self.head} differ in "
+                        f"{', '.join(differing)}"
+                    ]
+                    if (differing := shipment.differing(pinned))
+                    else []
+                ),
+                *self.moved("while the files went up")
+            ],
+            f"Run {self.rerun} again."
+        )
+
+        print(
+            f"replay {version} from the files it carries at {self.head}", flush=True
+        )
+        replayed = self.matched(Matching.replayed, self.head, pinned, shipment)
+
+        if replayed.failed:
             raise SystemExit(
-                f"{version} was published while the files went up, so mise run "
-                f"gha:roll published nothing. Run {self.rerun} again to roll the "
-                "milestones over."
+                f"{replayed.printed}\nThe replay of {version} at {self.head} failed "
+                "each check above, so mise run gha:roll published nothing. Merge a fix "
+                f"to main, then run {self.rerun} again."
             )
 
-        differing = shipment.differing(pinned)
-        main      = Shipment.head()
-        reasons   = [
-            *(
-                [
-                    f"{version} and packs.json on {self.head} differ in "
-                    f"{', '.join(differing)}"
-                ]
-                if differing
-                else []
-            ),
-            *(
-                [f"main moved from {self.head} to {main} while the files went up"]
-                if main != self.head
-                else []
-            )
-        ]
-
-        if reasons:
-            raise SystemExit(
-                f"{' and '.join(reasons)}, so mise run gha:roll published nothing. "
-                f"Run {self.rerun} again."
-            )
+        self.refuse(
+            [
+                *(
+                    [
+                        f"{', '.join(changed)} changed on {version} after the replay "
+                        "read it"
+                    ]
+                    if (changed := self.reread("after the replay").changed(shipment))
+                    else []
+                ),
+                *self.moved("after the replay")
+            ],
+            f"Run {self.rerun} again."
+        )
 
         (
             GhCall.of(
@@ -1035,6 +1157,38 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             released  = released,
             successor = title
         )
+
+    def refuse(self, reasons: list[str], then: str):
+        """
+        Stops the rollover where `reasons` names any, before anything more
+        is sent.
+
+        Raises:
+            SystemExit: Naming each of `reasons` and `then`, the step to
+                        take before running again.
+        """
+        if reasons:
+            raise SystemExit(
+                f"{' and '.join(reasons)}, so mise run gha:roll published nothing. "
+                f"{then}"
+            )
+
+    def reread(self, when: str) -> Shipment:
+        """
+        Reads the shipment again, as `Shipment.read` reads it.
+
+        Raises:
+            SystemExit: Where the release was published meanwhile, naming
+                        `when` and the command to run again.
+        """
+        if (shipment := Shipment.read("gha:roll")).draft is None:
+            raise SystemExit(
+                f"{self.released.version} was published {when}, so mise run gha:roll "
+                f"published nothing. Run {self.rerun} again to roll the milestones "
+                "over."
+            )
+
+        return shipment
 
 
 class Tidings(BaseModel, extra="forbid", frozen=True):
