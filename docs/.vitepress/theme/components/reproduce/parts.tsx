@@ -47,10 +47,10 @@ const CHIP = tv({
 /**
  * The classes the release menu dresses its parts in: the chip and each row
  * setting the tag over its day and its size, each row beside its mark, and
- * the list at least as wide as the chip.
+ * the list at least as wide as the menu, the chip fitting its own words.
  */
 const DRESSED = {
-  chip   : 'min-h-56 gap-10 py-10 pr-14 pl-12',
+  chip   : 'w-max min-h-56 gap-10 py-10 pr-14 pl-12',
   detail : 'whitespace-nowrap text-left',
   group  : 'py-8',
   mark   : 'row-span-2',
@@ -70,12 +70,14 @@ const MARKS = {
 }
 /**
  * The pieces of the release picker: its caption above the menu on a phone and
- * beside it from a tablet up, and the menu, whose chip fits the release picked.
+ * beside it from a tablet up, and the menu, whose chip fits the release picked,
+ * held at least 264 px wide on a desk, just past the widest chip, so no pick
+ * moves the column it stands in.
  */
 const PICKER = tv({
   slots: {
     label  : 'caps leading-1.5 text-quiet',
-    menu   : 'w-max',
+    menu   : 'w-max @min-1000:min-w-264',
     picker : 'flex flex-col items-start gap-14 @min-600:flex-row @min-600:items-center @min-600:gap-16'
   }
 })

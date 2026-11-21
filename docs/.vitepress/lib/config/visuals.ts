@@ -13,7 +13,8 @@ import { weighing }                            from './weighing.ts'
 
 /**
  * One release as the GitHub API lists it, trimmed by `FIELDS` to what the
- * overview reads.
+ * overview reads. A draft's `published` is null, so `replayable` drops drafts
+ * before it reads one.
  */
 interface Listed {
   assets     : { name: string, size: number }[]

@@ -69,6 +69,12 @@ describe('the release picker', () => {
     ])
   })
 
+  test('marks the newest release with a filled disk and every other with a ring', () => {
+    const { list } = picker()
+    expect(list.findAll('.tm-menu-mark circle').map(mark => mark.attributes('fill')))
+      .toStrictEqual(['currentColor', 'none', 'none', 'none'])
+  })
+
   test('labels its chip and its list for a screen reader', () => {
     const { chip, list } = picker()
     expect([chip.attributes('aria-label'), list.attributes('aria-label'), list.attributes('role')])

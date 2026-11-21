@@ -17,8 +17,8 @@ import { LEGS }                        from './steps.tsx'
  */
 const CHART = tv({
   slots: {
-    cartouche : 'relative z-1 ml-48 border-3 border-double border-grid p-16 dark:border-ground '
-              + '@min-600:ml-52 @min-1000:grid @min-1000:grid-cols-tile '
+    cartouche : 'relative z-1 ml-48 border-3 border-double border-grid px-12 py-16 dark:border-ground '
+              + '@min-600:ml-52 @min-600:px-16 @min-1000:grid @min-1000:grid-cols-tile '
               + '@min-1000:items-end @min-1000:gap-x-40 @min-1000:px-32 @min-1000:py-24',
     chart     : 'chart-ticks m-12 grid grid-cols-1 gap-14 border border-grid py-20 pr-12 pl-8 '
               + '@min-600:m-24 @min-600:gap-16 @min-600:py-24 @min-600:pr-20 dark:border-ground '

@@ -100,6 +100,13 @@ describe('the walkthrough', () => {
     expect(shown.find('[aria-expanded="true"]').attributes('aria-controls')).toMatch(/-panel-3$/u)
   })
 
+  test('replays the release its menu picks in every step that names one', async () => {
+    const shown = await opened()
+    await shown.findComponent({ name: 'Menu' }).vm.$emit('update:picked', '1.2.0')
+    expect([shown.text().includes('mise replay 1.2.0'), shown.text().includes('mise replay 1.3.0')])
+      .toStrictEqual([true, false])
+  })
+
   test('opens the step after an open one at its Next press', async () => {
     const shown = walked()
     await shown.find('[role="region"] button.group').trigger('click')

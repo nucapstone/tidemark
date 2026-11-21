@@ -196,7 +196,8 @@ describe('the releases a replay can rebuild', () => {
     const { replayable } = await import('../../lib/config/visuals.ts')
     expect([replayable(import.meta.url), run.mock.calls[0]!.slice(0, 2)]).toStrictEqual([
       [kept('1.4.0')],
-      ['gh', ['api', `repos/${slug()}/releases`, '--paginate', '--jq', expect.stringContaining('.tag_name')]]
+      ['gh', ['api', `repos/${slug()}/releases`, '--paginate', '--jq',
+        expect.stringMatching(/published: \.published_at\b.*tag: \.tag_name\b/u)]]
     ])
     vi.doUnmock('node:child_process')
   })
