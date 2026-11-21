@@ -47,11 +47,13 @@ const CHIP = tv({
 /**
  * The classes the release menu dresses its parts in: the chip and each row
  * setting the tag over its day and its size, each row beside its mark, and
- * the list at least as wide as the menu, the chip fitting its own words.
+ * the list at least as wide as the menu, the chip fitting its own words and
+ * setting its detail in ink while it is hovered or open, over the tint the
+ * chip takes then.
  */
 const DRESSED = {
-  chip   : 'w-max min-h-56 gap-10 py-10 pr-14 pl-12',
-  detail : 'whitespace-nowrap text-left',
+  chip   : 'group/chip w-max min-h-56 gap-10 py-10 pr-14 pl-12',
+  detail : 'whitespace-nowrap text-left group-hover/chip:text-ink group-aria-expanded/chip:text-ink',
   group  : 'py-8',
   mark   : 'row-span-2',
   name   : 'gap-3',
@@ -71,8 +73,10 @@ const MARKS = {
 /**
  * The pieces of the release picker: its caption above the menu on a phone and
  * beside it from a tablet up, and the menu, whose chip fits the release picked,
- * held at least 264 px wide on a desk, just past the widest chip, so no pick
- * moves the column it stands in.
+ * held at least 264 px wide on a desk so no pick moves the column it stands
+ * in. The 264 sits just past the 262 px chip a 24-character detail sets
+ * (`Newest · Dec 19 · 5.6 GB`), and holds while every download stays under
+ * 10 GB, since the mono detail's width tracks its character count.
  */
 const PICKER = tv({
   slots: {
