@@ -217,7 +217,7 @@ class Matching(BaseModel, extra="forbid", frozen=True):
     @property
     def failed(self) -> list[Check]:
         """
-        Picks out each check that failed, in the order they ran.
+        Picks out each check that failed, in the order `checks` holds them.
         """
         return [check for check in self.checks if not check.passed]
 
@@ -240,16 +240,17 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         tars    : Mapping[Pack, Sequence[Sequence[tuple[Asset, str]]]],
         version : str,
         *,
-        served  : bool = False
+        served  : bool = False,
+        steps   : Sequence[Sequence[str]] = ()
     ) -> Self:
         """
         Clones the checkout at `head` into a scratch directory the sweep
-        clears, sharing the packages `bun` keeps, installs it and the site's
-        packages as `Clone.install` installs them, moves into its `data/`
-        the pieces of every tar `tars` lists, every pack's at once through
-        `seeded`, downloading each from GitHub where `served` is set, and
-        runs each of `checked` inside the clone at once, as `Check.every`
-        runs them.
+        clears, sharing the packages `bun` keeps, installs it and runs
+        each of `steps` there as `Clone.install` runs them, moves into
+        its `data/` the pieces of every tar `tars` lists, every pack's at
+        once through `seeded`, downloading each from GitHub where `served`
+        is set, and runs each of `checked` inside the clone at once, as
+        `Check.every` runs them.
 
         Raises:
             Unseeded: Where a piece cannot be taken or a tar cannot be read,
@@ -258,7 +259,7 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         with Clone.junked("tidemark-roll.") as scratch:
             clone = Clone.at(head, scratch / "repo")
             clone.shared({"bun": Store.cache("bun")})
-            clone.install(["mise", "run", "site:install"])
+            clone.install(*steps)
 
             with Fetched.pool(len(tars)) as threads:
                 list(
@@ -331,7 +332,8 @@ class Matching(BaseModel, extra="forbid", frozen=True):
                 for pack in Pack
             },
             version,
-            served = True
+            served = True,
+            steps  = [["mise", "run", "site:install"]]
         )
 
     @staticmethod
@@ -1029,6 +1031,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         self.refuse(
             [
+                *self.moved("after the replay"),
                 *(
                     [
                         f"{', '.join(changed)} changed on {version} after the replay "
@@ -1036,8 +1039,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                     ]
                     if (changed := self.reread("after the replay").changed(shipment))
                     else []
-                ),
-                *self.moved("after the replay")
+                )
             ],
             f"Run {self.rerun} again."
         )

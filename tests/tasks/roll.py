@@ -135,11 +135,11 @@ INSTALLS = (
     ["mise", "x", "--", "uv", "sync", "--quiet"],
     ["mise", "run", "site:install"]
 )
-
-HELD = {64: RELEASED, 99: None}
 """
 The installs `Matching.ran` runs in its clone, in turn.
 """
+
+HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
 
@@ -1556,7 +1556,7 @@ def test_a_tar_cut_short_stops_the_check_before_any_check_runs(
     with raises(Unseeded, match=f"^0.4.0 carries no whole {Pack.ERDDAP.asset}$"):
         roll.Matching.read(HEAD, packs, "0.4.0")
 
-    assert [call for call in fp.calls if call[:2] == ["mise", "run"]] == [INSTALLS[-1]]
+    assert [call for call in fp.calls if call[:2] == ["mise", "run"]] == []
 
 
 def test_a_tar_the_check_cannot_read_reaches_no_draft(
@@ -1692,8 +1692,8 @@ def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
 ):
     """
     Asserts that the check of a release's tars clones the checkout at the
-    commit it publishes, installs the clone's toolchain, its packages, and
-    the site's packages, moves each tar `packs.json` pins into the clone's
+    commit it publishes, installs the clone's toolchain and its packages
+    but not the site's, moves each tar `packs.json` pins into the clone's
     `data/` from the release cache or, where the cache lacks it, the draft,
     and runs there the `data:compare --check` and `data:measure --check`
     a replay runs, reading each line either prints to stderr, in a scratch
@@ -1747,7 +1747,7 @@ def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
                 passed  = False
             )
         ],
-        list(INSTALLS),
+        list(INSTALLS[:-1]),
         b"revised"
     )
 
@@ -1766,11 +1766,11 @@ def test_the_replay_of_a_draft_downloads_each_piece_and_runs_every_check(
 ):
     """
     Asserts that the replay of a draft downloads each piece `packs.json`
-    pins from the release carrying it, the draft or an earlier release, as
-    that release lists it, even where the release cache keeps a file under
-    the piece's digest, moves it into a clone of the commit it publishes,
-    and runs there every check `Replay.checks` names, a failing one among
-    them.
+    pins from the release carrying it, the draft or an earlier release,
+    as that release lists it, even where the release cache keeps a file
+    under the piece's digest, moves it into a clone of the commit it
+    publishes with the site's packages installed, and runs there every check
+    `Replay.checks` names, a failing one among them.
     """
     store   = tmp_path / "store"
     reading = store / "erddap" / "Hohonu_tide_Bath_ME" / "readings.parquet"
@@ -1844,13 +1844,14 @@ def test_the_replay_of_a_draft_downloads_each_piece_and_runs_every_check(
             for check in roll.Matching.replayed(HEAD, packs, shipment).failed
         ],
         download in fp.calls,
+        [call for call in fp.calls if list(call) in INSTALLS],
         (
             next(tmp_path.glob("tidemark-roll.*.junk"))
             / "repo"
             / "data"
             / reading.relative_to(store)
         ).read_bytes()
-    ) == ([join(checks[Checked.SNAPSHOTS])], True, b"served")
+    ) == ([join(checks[Checked.SNAPSHOTS])], True, list(INSTALLS), b"served")
 
 
 def writes(calls: list[list[str]]) -> list[list[str]]:
