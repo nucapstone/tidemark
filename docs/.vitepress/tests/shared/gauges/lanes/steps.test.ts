@@ -30,7 +30,7 @@ describe('a step’s words', () => {
 
 describe('the icons the lanes draw', () => {
   it('draw every icon a step names', () => {
-    expect(Object.values(STEPS).every(step => ICONED[step.icon].length > 0)).toBe(true)
+    expect(Object.values(STEPS).filter(step => ICONED[step.icon].length === 0)).toStrictEqual([])
   })
 
   it('head each lane with the icon of its own steps', () => {

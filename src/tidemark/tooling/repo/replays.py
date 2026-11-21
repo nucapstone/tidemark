@@ -21,7 +21,7 @@ from re              import MULTILINE, findall
 from shlex           import join
 from shutil          import copytree, which
 from socket          import create_server
-from subprocess      import DEVNULL, PIPE, Popen, run
+from subprocess      import PIPE, Popen, STDOUT, run
 from sys             import platform
 from tarfile         import open as opened
 from tempfile        import TemporaryDirectory
@@ -49,8 +49,9 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     lines: list[str]
     """
-    Each line the command printed, which names what a rebuild reads
-    differently where the check fails.
+    Each line the command printed to stdout or stderr, in the order it
+    printed them, which names what a rebuild reads differently where the
+    check fails.
     """
 
     passed: bool
@@ -63,14 +64,18 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Runs `command` inside `clone` under its environment, with
         `HAMILTON_CACHE_DIR` naming `cache` as the directory the analysis
-        graph keeps its results in, and reads what it printed and how it
-        exited.
+        graph keeps its results in and `MISE_QUIET` keeping out the line
+        mise prints naming each task it starts, and reads what it printed to
+        either stream, stderr written into stdout, and how it exited.
         """
         ran = await create_subprocess_exec(
             *command,
-            cwd    = clone.path,
-            env    = clone.environment | {"HAMILTON_CACHE_DIR": str(cache)},
-            stderr = DEVNULL,
+            cwd = clone.path,
+            env = clone.environment | {
+                "HAMILTON_CACHE_DIR" : str(cache),
+                "MISE_QUIET"         : "1"
+            },
+            stderr = STDOUT,
             stdout = PIPE
         )
         printed, _ = await ran.communicate()
@@ -212,22 +217,15 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     none.
     """
 
-    caches: ClassVar[tuple[str, ...]] = ("bun", "releases")
-    """
-    The folders under `.cache/` a clone shares with the checkout, meaning the
-    packages `bun` keeps and the files a seed downloads under their SHA-256,
-    whereas `mise` and `uv` keep the tools and the packages they install in
-    one place for every checkout.
-    """
-
     checks: ClassVar[dict[Checked, tuple[str, ...]]] = {
         Checked.COMPARE   : ("mise", "run", "data:compare", "--", "--check"),
         Checked.MEASURE   : ("mise", "run", "data:measure", "--", "--check"),
         Checked.RENDER    : ("mise", "run", "docs:render", "--", "--check"),
         Checked.SCHEDULE  : ("mise", "run", "data:schedule", "--", "--check"),
         Checked.SNAPSHOTS : (
-            "mise", "run", "--skip-deps", "site:test",
-            "--", "--update=none", "figures.test.ts"
+            "mise", "run", "--skip-deps",
+            "site:test", "--", "--update=none",
+            "config/figures.test.ts", "preview/seals.test.ts", "reel/terrain.test.ts"
         )
     }
     """
@@ -250,6 +248,26 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The release replayed, by its tag, or none for the working tree.
     """
+
+    @property
+    def caches(self) -> dict[str, Path]:
+        """
+        Pairs each folder under the clone's `.cache/` with the checkout's
+        folder it links to, meaning the packages `bun` keeps, the files a
+        seed downloads under their SHA-256, and the preview cards a build
+        draws, which a tag keeps under a folder of its own beneath the
+        checkout's, since its own code drops every card its build did not
+        draw, whereas the working tree shares the checkout's. `mise` and
+        `uv` keep the tools and the packages they install in one place for
+        every checkout.
+        """
+        previews = Store.cache("previews")
+
+        return {
+            "bun"      : Store.cache("bun"),
+            "previews" : previews if self.tag is None else previews / self.tag,
+            "releases" : Store.cache("releases")
+        }
 
     @property
     def clone(self) -> Clone:
@@ -497,16 +515,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def install(self):
         """
-        Installs the clone's own toolchain and locked packages under the
-        clone's environment, each tool taking what its cache holds and
-        downloading what the clone's lockfiles pin beyond it.
+        Installs the clone's own toolchain, locked packages, and the site's
+        packages, as `Clone.install` installs them.
         """
-        for step in (
-            ["mise", "install", "--quiet"],
-            ["mise", "x", "--", "uv", "sync", "--quiet"],
-            ["mise", "run", "site:install"]
-        ):
-            run(step, check=True, cwd=self.clone.path, env=self.clone.environment)
+        self.clone.install(["mise", "run", "site:install"])
 
     def lay(self):
         """
@@ -552,7 +564,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 if not (linked := clone.path / "data" / kept.name).exists():
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
-        clone.shared(*self.caches)
+        clone.shared(self.caches)
 
         return clone
 

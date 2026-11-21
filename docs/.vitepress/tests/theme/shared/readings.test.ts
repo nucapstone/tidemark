@@ -28,7 +28,7 @@ describe('the key', () => {
   })
 
   test('stands every tile on a bubble of its own', () => {
-    expect(rack().findAll('.tm-key-tile').every(tile => tile.classes('tm-bubble'))).toBe(true)
+    expect(rack().findAll('.tm-key-tile').filter(tile => !tile.classes('tm-bubble'))).toStrictEqual([])
   })
 
   // A tile reads its hue off the drawing's own slot, so it takes each scheme's paint as the marks do.
@@ -50,7 +50,7 @@ describe('the key', () => {
   test.each(READINGS)('draws the $name swatch from the marks the recorder declares', reading => {
     const drawn = marks.key(reading.mark)
     expect(drawn.startsWith('<svg ')).toBe(true)
-    expect([...marksIn(drawn)].some(mark => mark.startsWith('tr-'))).toBe(true)
+    expect([...marksIn(drawn)]).toContainEqual(expect.stringMatching(/^tr-/u))
     expect(drawn).not.toContain('url(#')
   })
 
@@ -59,7 +59,7 @@ describe('the key', () => {
     const key = rack()
     expect([key.findAll('button'), key.findAll('.tm-key-tile').map(tile => tile.attributes('tabindex'))])
       .toStrictEqual([[], READINGS.map(() => '0')])
-    for (const reading of READINGS) expect(key.text()).toContain(reading.name)
+    expect(READINGS.filter(reading => !key.text().includes(reading.name))).toStrictEqual([])
   })
 
   test('sets a letter beside the three lengths alone, as a page sets the length it names', () => {

@@ -296,7 +296,7 @@ The same sub-step discipline applies to **Phase A** and to **Steps 10a, 10b, 10c
 
 ### The Round Check
 
-After a round applies its findings, the build checks only what the round touched rather than running every gate again, because a defect one round introduces is carried into every round after it, whereas the full suite runs in CI on every push.
+After a round applies its findings, the build checks only what the round touched rather than running every gate again, because a defect one round introduces is carried into every round after it, whereas the full suite runs in CI on every push to a pull request out of draft.
 
 1. Before the round's first edit, record the suite's collected names with `mkdir -p .cache/build && mise collect > .cache/build/$issue.tests`
 2. After the edits, run `mise format`, which rewrites only what the round touched, since every other file already holds the house style the `🪻 Prose` row gates
@@ -406,7 +406,7 @@ Run the project's fast check once before `/commit`, in the foreground and with n
 mise check
 ```
 
-The check runs the lints, the type check, and the tests reaching what the branch changed, while the full suite, coverage, the built site's checks, and `repo:audit` run in CI on every push, per `.claude/docs/testing.md` → Test Tiers, so no full `mise verify` runs before a commit. Show the user the raw formatter output and the exact commands that produced it rather than only summarizing, capturing the real exit code without masking it behind a pipe. The fresh-clone proof of the six-month rule runs as the `🪼 Clone` row in CI, per `.claude/docs/reproducibility.md` → The Six-Month Rule, so this step clones nothing. Steps 13a and 13b run the round check over what they change, and where either changes a file, `mise check` runs again after them, so the last run before the commit comes after the last edit. If any gate fails, fix the underlying issue rather than the check, re-run the gate, and re-derive Round 3 against any touched file before continuing.
+The check runs the lints, the type check, and the tests reaching what the branch changed, while the full suite, coverage, the built site's checks, and `repo:audit` run in CI on every push to a pull request out of draft, per `.claude/docs/testing.md` → Test Tiers, so no full `mise verify` runs before a commit. Show the user the raw formatter output and the exact commands that produced it rather than only summarizing, capturing the real exit code without masking it behind a pipe. The fresh-clone proof of the six-month rule runs as the `🪼 Clone` row in CI, per `.claude/docs/reproducibility.md` → The Six-Month Rule, so this step clones nothing. Steps 13a and 13b run the round check over what they change, and where either changes a file, `mise check` runs again after them, so the last run before the commit comes after the last edit. If any gate fails, fix the underlying issue rather than the check, re-run the gate, and re-derive Round 3 against any touched file before continuing.
 
 ## Step 13a: Docs and README Scan
 

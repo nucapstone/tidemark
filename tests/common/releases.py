@@ -215,10 +215,10 @@ def viewed(
 ) -> str:
     """
     Writes what `gh release view --json assets,publishedAt,tagName` prints
-    for release `tag`, published `days` days before now, carrying each file
-    of each tar in `carried`, the tar or its pieces, under the file's own
-    name with the SHA-256 digest of its bytes, or `digest` where a case
-    names another.
+    for release `tag`, published `days` days before the clock the case
+    holds, carrying each file of each tar in `carried`, the tar or its
+    pieces, under the file's own name with the SHA-256 digest of its bytes,
+    or `digest` where a case names another.
     """
     return dumps(
         {

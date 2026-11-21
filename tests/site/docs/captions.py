@@ -10,6 +10,8 @@ from pytest  import MonkeyPatch, mark, param
 from tidemark.site.citations.schemas import Bibliography
 from tidemark.site.docs.captions     import Caption
 
+pytestmark = mark.reads(lists=["**/*.md"])
+
 
 def test_a_caption_lists_each_product_by_its_marker_ahead_of_its_short_name(
     references: Bibliography

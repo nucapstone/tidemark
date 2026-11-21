@@ -25,6 +25,8 @@ from tidemark.tooling.repo.workflows import (
     TemplateCheck
 )
 
+pytestmark = mark.reads()
+
 DRIFTS = [
     param(
         Altered(

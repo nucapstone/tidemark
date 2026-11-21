@@ -41,7 +41,7 @@ describe('the move that lands a pennant on whole device pixels', () => {
   it.each(PLACED)(
     'moves the corner %o by at most half a device pixel at a pixel ratio of %i',
     (corner, ratio) => {
-      expect(snapped(corner, ratio).every(move => Math.abs(move) <= 0.5 / ratio)).toBe(true)
+      expect(snapped(corner, ratio).filter(move => !(Math.abs(move) <= 0.5 / ratio))).toStrictEqual([])
     }
   )
 

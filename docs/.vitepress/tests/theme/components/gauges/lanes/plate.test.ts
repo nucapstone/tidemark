@@ -78,7 +78,8 @@ describe('a question’s answers on the plate', () => {
 
   test('names each answer and the question it answers in one sentence', () => {
     const { plate } = drawn()
-    for (const title of plate.findAll('[data-answer] title')) expect(title.text()).toBeHouseSentence()
+    const titles = plate.findAll('[data-answer] title').map(title => title.text())
+    expect(titles).toStrictEqual(titles.map(() => expect.toBeHouseSentence()))
   })
 
   test('names an answer a reader may take for its question', () => {

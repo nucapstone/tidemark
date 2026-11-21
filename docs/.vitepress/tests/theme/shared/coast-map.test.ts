@@ -25,12 +25,14 @@ const keyed = (name: string): HTMLElement => [...document.querySelectorAll<HTMLE
 const glyph = (mark: string): string => keyed(mark).querySelector('.tm-mark-key-mark')!.innerHTML
 
 /**
- * The map on an empty page, beside a way to point at a gauge, to press a key on
- * one, to cross the plate between them, and to leave the map altogether.
+ * The map on an empty page picking `picked` among the gauges `offered`, beside
+ * a way to point at a gauge, to press a key on one, to cross the plate between
+ * them, and to leave the map altogether.
  */
-const map = () => {
-  const drawn = mount(CoastMap, { attachTo: document.body })
+const map = (picked: string | null = null, offered: readonly string[] | null = null) => {
+  const drawn = mount(CoastMap, { attachTo: document.body, props: { offered, picked } })
   return {
+    drawn,
     graze : () => drawn.find('[data-plate]').trigger('pointermove'),
     leave : () => drawn.trigger('pointerleave'),
     point : (station: string, sent = 'pointermove') => drawn.find(`${at(station)} > *`).trigger(sent),
@@ -41,14 +43,10 @@ const map = () => {
 const pin = (station: string): SVGElement => document.querySelector(`[data-plate] ${at(station)}`)!
 
 describe('the key the chart carries', () => {
-  test('names every mark a reader has to tell apart', () => {
+  test.for(gauges.KEY)('names $name in its words alone, leaving the sentence on its kind to the station card, '
+                     + 'on a row of its own a keyboard stops at', ({ name }) => {
     map()
-    for (const mark of gauges.KEY) expect(keyed(mark.name).textContent).toContain(mark.name)
-  })
-
-  test('names each mark in its words alone, leaving the sentence on its kind to the station card', () => {
-    map()
-    for (const mark of gauges.KEY) expect(keyed(mark.name).textContent).toBe(mark.name)
+    expect([keyed(name).textContent, keyed(name).tabIndex]).toStrictEqual([name, 0])
   })
 
   test('draws each glyph from the very mark the map draws on the coast', () => {
@@ -56,11 +54,6 @@ describe('the key the chart carries', () => {
     expect(glyph('Anchor')).toContain('<path d="M5 9 h8 M9 5 v8"')
     expect(glyph('Target')).toContain('<circle cx="9" cy="9" r="4"')
     expect(glyph('Retired')).toContain('data-retired=""')
-  })
-
-  test('gives every row of the key a stop of its own, so a keyboard reaches each', () => {
-    map()
-    for (const mark of gauges.KEY) expect(keyed(mark.name).tabIndex).toBe(0)
   })
 })
 
@@ -264,5 +257,44 @@ describe('a place where more than one gauge stands', () => {
     const facts = card()!.querySelectorAll('[data-facts]')
     expect(facts).toHaveLength(1)
     expect(facts[0]!.textContent!.split('NAVD88')).toHaveLength(2)
+  })
+})
+
+describe('a map a page picks a gauge on', () => {
+  test('rings the pin of the picked gauge’s place alone', () => {
+    map(TARGET)
+    expect(document.querySelectorAll('[data-picked]')).toHaveLength(1)
+    expect(pin(TARGET).dataset).toHaveProperty('picked')
+  })
+
+  test.each([['a press', 'click', {}], ['Enter', 'keydown', { key: 'Enter' }], ['the space bar', 'keydown', { key: ' ' }]] as const)(
+    'picks the gauge of the place %s reaches',
+    async (_, sent, detail) => {
+      const { drawn } = map(TARGET)
+      await drawn.find(at(ANCHOR)).trigger(sent, detail)
+      expect(drawn.emitted('update:picked')).toStrictEqual([[ANCHOR]])
+    }
+  )
+
+  test('picks the gauge it offers at a place holding two', async () => {
+    const site  = gauges.SITE_OF.get(MACHIAS)!
+    const { drawn } = map(TARGET, [site.at(-1)!.station])
+    await drawn.find(at(site[0]!.station)).trigger('click')
+    expect(drawn.emitted('update:picked')).toStrictEqual([[site.at(-1)!.station]])
+  })
+
+  test('sets back a place it offers no gauge at, and picks nothing there', async () => {
+    const { drawn } = map(TARGET, [TARGET])
+    await drawn.find(at(ANCHOR)).trigger('click')
+    expect(pin(ANCHOR).dataset).toHaveProperty('unoffered')
+    expect(pin(TARGET).dataset).not.toHaveProperty('unoffered')
+    expect(drawn.emitted('update:picked')).toBeUndefined()
+  })
+
+  test('picks nothing where the page hands it no gauge', async () => {
+    const { drawn } = map()
+    await drawn.find(at(ANCHOR)).trigger('click')
+    expect(drawn.emitted('update:picked')).toBeUndefined()
+    expect(document.querySelector('[data-picking]')).toBeNull()
   })
 })

@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { JOINED_MARK, SWATCH_MARK, joinMark, swatchMark } from '../../lib/markdown/swatch.ts'
-import { JOINS }                                          from '../../lib/shared/data/holdings.ts'
-import { PALETTE }                                        from '../../lib/shared/identity/palette.ts'
-import { JOINED }                                         from '../../lib/shared/tables/drawings.ts'
-import * as markup                                        from '../common/harness/markup.ts'
-import { renderer }                                       from '../common/site/renderer.ts'
+import { JOINED_MARK, SWATCH_COLOR, SWATCH_MARK, joinMark, swatchMark } from '../../lib/markdown/swatch.ts'
+import { JOINS }                                                        from '../../lib/shared/data/holdings.ts'
+import { PALETTE }                                                      from '../../lib/shared/identity/palette.ts'
+import { JOINED }                                                       from '../../lib/shared/tables/drawings.ts'
+import * as markup                                                      from '../common/harness/markup.ts'
+import { SHEETS }                                                       from '../common/sheet/written.ts'
+import { renderer }                                                     from '../common/site/renderer.ts'
 
 const md     = await renderer(swatchMark)
 const joined = await renderer(joinMark)
 
 const swatched = (source: string): markup.Held[] =>
   markup.elementsIn(md.render(source)).filter(one => markup.classesOf(one.node).includes(SWATCH_MARK))
+
 
 describe('setting a swatch beside a hex', () => {
   it('paints the swatch from the custom property the palette declares for the color', () => {
@@ -60,5 +62,11 @@ describe('marking a shared key on its row of a table of columns', () => {
     ['a key named in a later cell', `<!-- tidemark-tables-x -->\n\n| a | b |\n|---|---|\n| one | \`${JOINS[0]!}\` |\n\n<!-- /tidemark-tables-x -->\n`]
   ])('sets no mark on %s', (_, source) => {
     expect(marks(source)).toBe(0)
+  })
+})
+
+describe('the swatch a hex the palette holds opens on', () => {
+  it('paints the swatch from the color the swatch rule sets on its code span', () => {
+    expect(SHEETS.declaredFor(SWATCH_MARK).background?.reads).toStrictEqual([SWATCH_COLOR])
   })
 })

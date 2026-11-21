@@ -4,7 +4,8 @@ the flags it passes each one, how many it fetches at once, and what it
 prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
-and the closing each of the two prints once it fetches or keeps.
+the closing each of the two prints once it fetches or keeps, and the code
+digests the samples record of each case reads.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -19,9 +20,9 @@ from common.services    import Answered, Answering, usgs_feature
 from datetime           import date
 from hashlib            import sha256
 from pathlib            import Path
-from polars             import DataFrame, read_parquet
+from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
-from pytest             import MonkeyPatch, fixture, mark, param, raises
+from pytest             import MonkeyPatch, Pytester, Subtests, fixture, mark, param, raises
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -46,11 +47,15 @@ from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.releases  import Credit, Pack
 from tidemark.sources.storage.store     import Evidence, Fingerprint, Replacements, Source, Store
 from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.samples      import Sampling
 from tidemark.sources.swot.schemas      import Granule, Listing, Subset
 from tidemark.tooling.cli               import fetch, login
 from tidemark.tooling.cli.fetch         import estimated
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [
+    mark.reads("pyproject.toml"),
+    mark.usefixtures("shelved")
+]
 
 type Asked     = tuple[str, bool]
 type Carrying  = Callable[..., None]
@@ -837,6 +842,7 @@ def test_fetching_counts_passes_in_its_progress_bar(
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     data     : Store,
     granules : list[Granule],
+    subtests : Subtests,
     threaded : MagicMock
 ):
     """
@@ -858,11 +864,16 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     threaded.assert_called_once_with()
     assert result.code == 0
     assert search(fetches(), result.unwrapped)
-    assert all(
-        sorted(path.name for path in (swot / "l2" / variant.lower()).iterdir())
-        == [*held, "manifest.json"]
-        for variant, held in names.items()
-    )
+
+    for variant, held in names.items():
+        with subtests.test(variant=variant):
+            assert sorted(
+                path.name for path in (swot / "l2" / variant.lower()).iterdir()
+            ) == [
+                *held,
+                "manifest.json"
+            ]
+
     assert sorted(path.name for path in (swot / "samples").iterdir()) == sorted(
         [
             *(name.replace(
@@ -872,9 +883,9 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
             "manifest.json"
         ]
     )
-    assert written.filter(file=Variant.UNSMOOTHED)["dac"].is_in(
-        written.filter(file=Variant.EXPERT)["dac"].implode()
-    ).all()
+    assert written.filter(file=Variant.UNSMOOTHED).filter(
+        ~col("dac").is_in(written.filter(file=Variant.EXPERT)["dac"].implode())
+    )["dac"].to_list() == []
 
 
 @mark.parametrize("variant", [Variant.EXPERT, Variant.UNSMOOTHED])
@@ -2200,3 +2211,56 @@ def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing
         int(not carried),
         carried, carried
     )
+
+
+@mark.afresh
+def test_sampling_reads_the_digests_once_for_the_worker(
+    monkeypatch : MonkeyPatch,
+    pytester    : Pytester
+):
+    """
+    Asserts that two cases in two modules under the command tests' conftest
+    take one reading of the code digests between them, as `Sampling.sourced`
+    hands each one.
+    """
+    case = """
+        from read import read
+
+        from tidemark.sources.swot.samples import Sampling
+
+        def test_case():
+            read.append(Sampling.sourced())
+
+            assert read[0] is read[-1]
+    """
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    pytester.makeini("[pytest]\n")
+    pytester.makeconftest(Path(__file__).with_name("conftest.py").read_text())
+    pytester.makepyfile(read="read = []", test_first=case, test_second=case)
+
+    pytester.runpytest_inprocess(
+        "-p",
+        "no:randomly",
+        "-p",
+        "no:syrupy",
+        "-p",
+        "no:pytest-testmon"
+    ).assert_outcomes(passed=2)
+
+
+@mark.parametrize(
+    "afresh",
+    [param(False, id="shared"), param(True, id="afresh", marks=mark.afresh)]
+)
+def test_sampling_reads_the_worker_digests_unless_marked_afresh(
+    afresh  : bool,
+    digests : frozendict[str, str]
+):
+    """
+    Asserts that `Sampling.sourced` hands an unmarked case the digests read
+    once for the worker, and reads them from the source again for a case
+    carrying the `afresh` mark, finding the same digests.
+    """
+    read = Sampling.sourced()
+
+    assert (read is digests, read) == (not afresh, digests)

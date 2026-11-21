@@ -66,7 +66,7 @@ Each returned disagreement then faces one further judgment this skill owns. A di
 
 ## Step 3: Run the Change's Data Tasks
 
-The `🪼 Clone` row of `🌊 CI` proves the six-month rule on every push `🌊 CI` runs on, running the setup script **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-setup-script)** gives on the runner's checkout with no tool or package cache, per `.claude/docs/reproducibility.md` → The Six-Month Rule. This step therefore clones nothing and runs no full local sweep, since Step 7 reads that row's result on the pushed head commit.
+The `🪼 Clone` row of `🌊 CI` proves the six-month rule on every push to a pull request out of draft, running the setup script **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-setup-script)** gives on the runner's checkout with no tool or package cache, per `.claude/docs/reproducibility.md` → The Six-Month Rule. This step therefore clones nothing and runs no full local sweep, since Step 7 reads that row's result on the pushed head commit.
 
 The row reaches no credential, so it fetches no data. Before a single word of the body is drafted, run each data task and subcommand the branch adds once in the worktree, in the foreground with no worker count, per `.claude/docs/testing.md` → Heavy Runs, and where one writes a figure under `docs/pages/figures/`, diff the regenerated figure against the committed one. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`. A branch adding no data task or subcommand passes this step with nothing to run.
 

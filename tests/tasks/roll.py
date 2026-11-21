@@ -10,23 +10,29 @@ reads as a diff.
 
 from collections.abc   import Callable, Iterable, Mapping, Sequence
 from common.hooks      import ROOT
-from common.releases   import PIECED, uploaded
+from common.releases   import PIECED, tarred, uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
 from contextlib        import AbstractContextManager, nullcontext
 from datetime          import timedelta
 from json              import dumps, loads
 from pathlib           import Path
-from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
+from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape
+from shlex             import join
+from shutil            import copyfile
 from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
+from sys               import executable
 from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
-from tidemark.sources.storage.releases import Pack, Release
-from tidemark.sources.storage.store    import Store
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Pack, Packs, Pin, Release
+from tidemark.sources.storage.store      import Fingerprint, Store
+from tidemark.tooling.repo.replays       import Check, Checked, Replay
 
+pytestmark    = mark.reads(".mise")
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
 ITEMS         = [99, 64]
@@ -78,9 +84,9 @@ LISTED = [
 MOVED      = "0b1d2e3f"
 PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false", "--target", HEAD]
 PUBLISHING = (
-    f"wait for 🌊 CI, 🌊 Draft, 🌊 Pages on {HEAD}, put the files packs.json pins "
-    f"and the site on 0.4.0 through gha:attach, publish it at {HEAD}, and deploy "
-    "the site again"
+    f"wait for 🌊 CI, 🌊 Draft, 🌊 Pages on {HEAD}, check the tars packs.json pins "
+    "against its parts.json, put the files it pins and the site on 0.4.0 through "
+    f"gha:attach, publish it at {HEAD}, and deploy the site again"
 )
 REDEPLOY = [
     "gh", "workflow", "run", "pages.yml",
@@ -145,7 +151,8 @@ def answered(
     each in the milestone `HELD` gives it until an earlier run moved it, the
     items closed in the released milestone are `MERGED`, and the milestone
     the rollover opens is number 5. The rollover reads the runs again with
-    no pause between reads.
+    no pause between reads, and the check of the tars `packs.json` pins runs
+    no clone.
 
     Returns:
         A function that registers those answers beside the open milestones,
@@ -159,10 +166,11 @@ def answered(
     def answer(
         *,
         attached   : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
-        attaching  : int              = 0,
-        due_on     : str              = "2026-10-22T00:00:00Z",
-        heads      : tuple[str, ...]  = (HEAD,) * 4,
-        items      : tuple[dict, ...] = (),
+        attaching  : int               = 0,
+        due_on     : str               = "2026-10-22T00:00:00Z",
+        failing    : Iterable[Checked] = (),
+        heads      : tuple[str, ...]   = (HEAD,) * 4,
+        items      : tuple[dict, ...]  = (),
         kept       : Sequence[str] | None     = None,
         milestones : tuple[dict, ...]         = (RELEASED,),
         moved      : tuple[int, ...]          = (),
@@ -182,12 +190,29 @@ def answered(
         `attached` names, uploaded with the digest `uploaded` lists for its
         name or with the digest and the state a case gives it, beside the
         run of `gha:attach`, exiting with `attaching`, and the commits each
-        read of `main`'s head gives in turn from `heads`. The commit each
-        of `pinned_at` names pins `pinned`, each kept in the release cache,
-        or those `kept` names, and each read of the runs on `HEAD` lists the
-        next of `runs`.
+        read of `main`'s head gives in turn from `heads`. The commit each of
+        `pinned_at` names pins `pinned`, each kept in the release cache, or
+        those `kept` names, each read of the runs on `HEAD` lists the next
+        of `runs`, and each check of the tars `Matching` runs passes but
+        those `failing` names, each printing a line naming a gauge.
         """
         pinning(*pinned, heads=pinned_at, kept=kept)
+        monkeypatch.setattr(
+            roll.Matching,
+            "read",
+            classmethod(
+                lambda cls, *_: cls(
+                    checks = tuple(
+                        Check(
+                            command = join(Replay.checks[name]),
+                            lines   = [f"Hohonu_tide_Bath_ME fails {name}"],
+                            passed  = name not in failing
+                        )
+                        for name in cls.checked
+                    )
+                )
+            )
+        )
         listed(
             "issues?milestone=4&state=closed",
             [item | {"milestone": RELEASED} for item in MERGED]
@@ -233,6 +258,41 @@ def answered(
         return sent
 
     return answer
+
+
+@fixture
+def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None]:
+    """
+    Makes the function pointing the compare and measure checks at Python
+    programs this interpreter runs, which `fp` lets through, since
+    pytest-subprocess 1.6.0 fakes an asyncio process with a pipe transport
+    Python 3.15 cannot finalize. The measure check passes, and the compare
+    check prints `Hohonu_tide_Bath_ME holds other readings` to stderr and
+    fails where it is told to.
+
+    Returns:
+        The function taking whether the compare check fails.
+    """
+    def pointing(failing: bool):
+        """
+        Points both checks at their programs and lets each through `fp`.
+        """
+        checks = {
+            **Replay.checks,
+            Checked.COMPARE : (
+                executable, "-c",
+                "from sys import exit, stderr\n"
+                "print('Hohonu_tide_Bath_ME holds other readings', file=stderr)\n"
+                f"exit({int(failing)})\n"
+            ),
+            Checked.MEASURE : (executable, "-c", "pass")
+        }
+        monkeypatch.setattr(Replay, "checks", checks)
+
+        for name in (Checked.COMPARE, Checked.MEASURE):
+            fp.pass_command(list(checks[name]))
+
+    return pointing
 
 
 @fixture
@@ -641,7 +701,8 @@ def test_a_description_holds_five_or_six_themes_or_fewer_below_five_changes(
 def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
     answered : Answerer,
     fp       : FakeProcess,
-    rolled   : Roller
+    rolled   : Roller,
+    subtests : Subtests
 ):
     """
     Asserts that the rollover moves no item and closes nothing where GitHub
@@ -652,7 +713,10 @@ def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
     with raises(SystemExit, match="as 2026-10-21 rather than 2026-10-22"):
         rolled()
 
-    assert not any("PATCH" in command for command in fp.calls)
+
+    for command in fp.calls:
+        with subtests.test(command=command):
+            assert "PATCH" not in command
 
 
 @mark.parametrize(
@@ -710,7 +774,8 @@ def test_only_the_top_level_bullets_under_the_tidings_header_count_as_themes(
 def test_a_milestone_github_refuses_to_open_moves_nothing(
     answered : Answerer,
     fp       : FakeProcess,
-    rolled   : Roller
+    rolled   : Roller,
+    subtests : Subtests
 ):
     """
     Asserts that a milestone GitHub refuses to open, as one already opened
@@ -724,7 +789,10 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
     with raises(CalledProcessError):
         rolled()
 
-    assert not any("PATCH" in command for command in fp.calls)
+
+    for command in fp.calls:
+        with subtests.test(command=command):
+            assert "PATCH" not in command
 
 
 @mark.parametrize(
@@ -1101,7 +1169,8 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
 def test_each_finding_a_description_fails_on_is_printed(
     capsys       : CaptureFixture[str],
     descriptions : dict[str, Path],
-    load_task    : TaskLoader
+    load_task    : TaskLoader,
+    subtests     : Subtests
 ):
     """
     Asserts that a description the lint fails names each finding on standard
@@ -1118,7 +1187,10 @@ def test_each_finding_a_description_fails_on_is_printed(
 
     printed = capsys.readouterr().err
 
-    assert all(f"{descriptions['closing']}:{line}:" in printed for line in (1, 2))
+
+    for line in (1, 2):
+        with subtests.test(line=line):
+            assert f"{descriptions['closing']}:{line}:" in printed
 
 
 @mark.parametrize(
@@ -1327,6 +1399,44 @@ def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_fil
     assert not writes(fp.calls)
 
 
+@mark.parametrize(
+    "failing",
+    [
+        param((Checked.COMPARE,), id="compare"),
+        param((Checked.COMPARE, Checked.MEASURE), id="compare and measure")
+    ]
+)
+def test_tars_holding_readings_other_than_their_pins_reach_no_draft(
+    answered : Answerer,
+    failing  : tuple[Checked, ...],
+    fp       : FakeProcess,
+    rolled   : Roller
+):
+    """
+    Asserts that the rollover stops before `gha:attach` puts anything on
+    the draft and before any write to GitHub where a check of the tars
+    `packs.json` pins fails, naming each failing check and each line it
+    printed, which names each gauge whose readings differ.
+    """
+    answered(failing=failing)
+
+    with raises(SystemExit) as stopped:
+        rolled()
+
+    assert (
+        str(stopped.value).split(f"\nThe tars packs.json on {HEAD} pins hold")[0],
+        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
+        writes(fp.calls)
+    ) == (
+        "\n".join(
+            f"{join(Replay.checks[name])} failed:\n  Hohonu_tide_Bath_ME fails {name}"
+            for name in failing
+        ),
+        False,
+        []
+    )
+
+
 def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
     data : Store,
     roll : ModuleType,
@@ -1347,6 +1457,112 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
     assert [
         loads(body)["description"] for body in sent if "description" in loads(body)
     ] == [DRAFTED["opening"], DRAFTED["closing"]]
+
+
+@mark.usefixtures("pins")
+def test_a_tar_cut_short_stops_the_check_before_any_check_runs(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that the check of a release's tars raises `Unseeded`, naming the
+    release and the tar, where a tar `packs.json` pins ends early, and runs
+    neither `data:compare --check` nor `data:measure --check`.
+    """
+    monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path))
+    store   = tmp_path / "store"
+    reading = store / "erddap" / "Hohonu_tide_Bath_ME" / "readings.parquet"
+    reading.parent.mkdir(parents=True)
+    reading.write_bytes(b"revised")
+    (tar,) = tarred(
+        Pack.ERDDAP,
+        store / "erddap",
+        directory = tmp_path / "packed",
+        root      = store
+    )
+    tar.write_bytes(tar.read_bytes()[:-8])
+    Release.cache().mkdir(parents=True)
+    copyfile(tar, Release.cache() / (digest := Fingerprint.digest(tar)))
+    packs = Packs(
+        assets = frozendict(
+            {tar.name: Pin(digest=f"sha256:{digest}", size=tar.stat().st_size)}
+        ),
+        parts = "0" * 64
+    )
+    fp.register(["git", "clone", "--quiet", "--shared", ".", fp.any()])
+    fp.register(
+        ["git", "-C", fp.any(max=1, min=1), "checkout", "--quiet", "--detach", HEAD]
+    )
+    fp.register(["mise", "install", "--quiet"])
+    fp.register(["mise", "x", "--", "uv", "sync", "--quiet"])
+
+    with raises(Unseeded, match=f"^0.4.0 carries no whole {Pack.ERDDAP.asset}$"):
+        roll.Matching.read(HEAD, packs, "0.4.0")
+
+    assert [call for call in fp.calls if call[:2] == ["mise", "run"]] == []
+
+
+def test_a_tar_the_check_cannot_read_reaches_no_draft(
+    answered    : Answerer,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that the rollover stops before `gha:attach` and before any write
+    to GitHub where the check of the tars `packs.json` pins cannot read one,
+    naming why.
+    """
+    answered()
+
+    def unread(cls: type, *_: object):
+        """
+        Raises as a tar cut short raises.
+        """
+        raise Unseeded("0.4.0 carries no whole erddap.tar.zst")
+
+    monkeypatch.setattr(roll.Matching, "read", classmethod(unread))
+
+    with raises(SystemExit, match="0.4.0 carries no whole erddap.tar.zst, so"):
+        rolled()
+
+    assert (["mise", "run", "--yes", "gha:attach"] in fp.calls, writes(fp.calls)) == (
+        False,
+        []
+    )
+
+
+def test_the_check_of_a_release_s_tars_seeds_every_pack_at_once(
+    checking    : Callable[[bool], None],
+    fp          : FakeProcess,
+    gathered    : Callable[[int, str, type], None],
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that the check of a release's tars moves every pack's tars
+    into the clone at once before it runs `data:compare --check` and
+    `data:measure --check`.
+    """
+    monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path))
+    fp.register(["git", "clone", "--quiet", "--shared", ".", fp.any()])
+    fp.register(
+        ["git", "-C", fp.any(max=1, min=1), "checkout", "--quiet", "--detach", HEAD]
+    )
+    fp.register(["mise", "install", "--quiet"])
+    fp.register(["mise", "x", "--", "uv", "sync", "--quiet"])
+    checking(False)
+    gathered(len(Pack), "seeded", roll.Matching)
+
+    assert roll.Matching.read(
+        HEAD,
+        Packs(assets=frozendict(), parts="0" * 64),
+        "0.4.0"
+    ).failed == []
 
 
 def test_the_files_kept_for_the_draft_leave_out_those_an_earlier_release_carries(
@@ -1417,6 +1633,85 @@ def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     )
 
     assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
+
+
+@mark.parametrize("cached", [param(True, id="cached"), param(False, id="drafted")])
+def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
+    cached      : bool,
+    checking    : Callable[[bool], None],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    pins        : Path,
+    roll        : ModuleType,
+    tmp_path    : Path
+):
+    """
+    Asserts that the check of a release's tars clones the checkout at the
+    commit it publishes, installs the clone's toolchain and packages, moves
+    each tar `packs.json` pins into the clone's `data/` from the release
+    cache or, where the cache lacks it, the draft, and runs there the
+    `data:compare --check` and `data:measure --check` a replay runs, reading
+    each line either prints to stderr, in a scratch directory left for the
+    sweep.
+    """
+    monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path))
+    store   = tmp_path / "store"
+    reading = store / "erddap" / "Hohonu_tide_Bath_ME" / "readings.parquet"
+    reading.parent.mkdir(parents=True)
+    reading.write_bytes(b"revised")
+    (tar,) = tarred(
+        Pack.ERDDAP,
+        store / "erddap",
+        directory = tmp_path / "packed",
+        root      = store
+    )
+    Release.cache().mkdir(parents=True)
+    digest = Fingerprint.digest(tar)
+    if cached:
+        copyfile(tar, Release.cache() / digest)
+    else:
+        fp.register(
+            [
+                "gh", "release", "download", "0.4.0",
+                "--output", "-", "--pattern", tar.name,
+                fp.any()
+            ],
+            stdout = tar.read_bytes()
+        )
+    packs = Packs(
+        assets = frozendict(
+            {tar.name: Pin(digest=f"sha256:{digest}", size=tar.stat().st_size)}
+        ),
+        parts = "0" * 64
+    )
+    fp.register(["git", "clone", "--quiet", "--shared", ".", fp.any()])
+    fp.register(
+        ["git", "-C", fp.any(max=1, min=1), "checkout", "--quiet", "--detach", HEAD]
+    )
+    fp.register(["mise", "install", "--quiet"])
+    fp.register(["mise", "x", "--", "uv", "sync", "--quiet"])
+    checking(True)
+
+    assert (
+        roll.Matching.read(HEAD, packs, "0.4.0").failed,
+        [call for call in fp.calls if call[:2] in (["mise", "install"], ["mise", "x"])],
+        (
+            next(tmp_path.glob("tidemark-roll.*.junk"))
+            / "repo"
+            / "data"
+            / reading.relative_to(store)
+        ).read_bytes()
+    ) == (
+        [
+            Check(
+                command = join(Replay.checks[Checked.COMPARE]),
+                lines   = ["Hohonu_tide_Bath_ME holds other readings"],
+                passed  = False
+            )
+        ],
+        [["mise", "install", "--quiet"], ["mise", "x", "--", "uv", "sync", "--quiet"]],
+        b"revised"
+    )
 
 
 def writes(calls: list[list[str]]) -> list[list[str]]:

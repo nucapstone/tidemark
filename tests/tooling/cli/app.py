@@ -16,6 +16,8 @@ from syrupy.assertion    import SnapshotAssertion
 
 from tidemark.tooling.cli import app, terminal
 
+pytestmark = mark.reads("src/tidemark")
+
 
 @fixture(params=[param(app.console, id="out"), param(app.error_console, id="error")])
 def console(request: FixtureRequest) -> Console:

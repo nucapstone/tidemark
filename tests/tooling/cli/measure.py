@@ -15,7 +15,7 @@ from tidemark.site.identity.terminal    import relative
 from tidemark.sources.storage.store     import Fingerprint
 from tidemark.sources.swot.origins      import Origins
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
 ABSENT = Fingerprint(digests=frozendict({"absent": "0" * 64}), manifest=None)
 """

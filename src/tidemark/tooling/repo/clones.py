@@ -1,15 +1,16 @@
 """
 Holds `Clone`, a scratch clone of the repository the steps of a task run
-inside, sharing the checkout's objects and caches, which `lock:lift` tries a
-lift in and `site:replay` replays a release or the working tree in.
+inside, sharing the checkout's objects and caches, which `lock:lift` tries
+a lift in, `site:replay` replays a release or the working tree in, and
+`gha:roll` checks the tars of a release in.
 """
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib      import contextmanager
 from os              import environ, pathsep
 from pathlib         import Path
 from pydantic        import BaseModel
-from shutil          import copy2
+from shutil          import copy2, rmtree
 from subprocess      import check_output, run
 from sysconfig       import get_path
 from tempfile        import mkdtemp
@@ -75,6 +76,22 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         ).strip()
 
     @classmethod
+    def at(cls, commit: str, path: Path) -> Self:
+        """
+        Clones the checkout into `path`, sharing its objects, at `commit`,
+        which the checkout already holds, or reads the clone `path` already
+        holds, which stays at the commit it holds.
+        """
+        if not path.is_dir():
+            run(["git", "clone", "--quiet", "--shared", ".", str(path)], check=True)
+            run(
+                ["git", "-C", str(path), "checkout", "--quiet", "--detach", commit],
+                check = True
+            )
+
+        return cls(path=path)
+
+    @classmethod
     def checkout(cls, path: Path) -> Self:
         """
         Clones the checkout into `path`, sharing its objects, or brings the
@@ -105,6 +122,20 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             copy2(untracked, path / untracked)
 
         return cls(path=path)
+
+    def install(self, *steps: Sequence[str]):
+        """
+        Installs the clone's own toolchain and locked packages under
+        `environment`, each tool taking what its cache holds and downloading
+        what the clone's lockfiles pin beyond it, then runs each of `steps`
+        there in turn.
+        """
+        for step in (
+            ["mise", "install", "--quiet"],
+            ["mise", "x", "--", "uv", "sync", "--quiet"],
+            *steps
+        ):
+            run(step, check=True, cwd=self.path, env=self.environment)
 
     @staticmethod
     @contextmanager
@@ -145,39 +176,43 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 for step in steps
             )
 
-    def shared(self, *caches: str):
+    def shared(self, caches: Mapping[str, Path]):
         """
-        Links each folder `caches` names under the checkout's `.cache/` into
-        the clone's `.cache/`, so a step inside the clone reads and fills
-        the checkout's own, such as the packages `bun` keeps or the files
-        a seed downloads, creating each folder in the checkout where it
-        is missing.
+        Links each folder `caches` names under the clone's `.cache/` to the
+        checkout's folder it pairs with, so a step inside the clone reads
+        and fills the checkout's own, such as the packages `bun` keeps or
+        the files a seed downloads, creating each checkout folder where
+        it is missing. A folder the clone already holds in place of a link
+        moves to the checkout's place where that is missing, and is removed
+        otherwise.
         """
         (self.path / ".cache").mkdir(exist_ok=True)
 
-        for cache in caches:
-            kept = Path.cwd() / ".cache" / cache
-            kept.mkdir(exist_ok=True, parents=True)
+        for cache, kept in caches.items():
+            if (linked := self.path / ".cache" / cache).is_symlink():
+                continue
 
-            if not (linked := self.path / ".cache" / cache).is_symlink():
-                linked.symlink_to(kept, target_is_directory=True)
+            kept.parent.mkdir(exist_ok=True, parents=True)
+
+            if linked.is_dir() and not kept.exists():
+                linked.replace(kept)
+            elif linked.is_dir():
+                rmtree(linked)
+
+            kept.mkdir(exist_ok=True)
+            linked.symlink_to(kept, target_is_directory=True)
 
     @classmethod
     def tagged(cls, path: Path, tag: str) -> Self:
         """
-        Clones the checkout into `path`, sharing its objects, at the commit
-        `tag` names, fetching the tag from `origin` first, or reads the
-        clone `path` already holds, which stays at that commit.
+        Clones the checkout into `path` at the commit `tag` names, fetching
+        the tag from `origin` first, as `at` clones it, or reads the clone
+        `path` already holds, which stays at that commit.
         """
         if not path.is_dir():
             run(
                 ["git", "fetch", "--quiet", "origin", "tag", tag, "--no-tags"],
                 check = True
             )
-            run(["git", "clone", "--quiet", "--shared", ".", str(path)], check=True)
-            run(
-                ["git", "-C", str(path), "checkout", "--quiet", "--detach", tag],
-                check = True
-            )
 
-        return cls(path=path)
+        return cls.at(tag, path)

@@ -54,8 +54,8 @@ describe('the looks due by fate', () => {
   test('opens on the looks before a first pair, listing each gauge with the month of its first pair', () => {
     const widget = mount(LooksKept)
     const months = widget.findAll('svg[role=list] g[role=listitem]').map(item => item.findAll('text')[1]!.text())
-    expect([noted(widget), listed(widget), months.filter(Boolean).every(month => /^[A-Z]{3} \d{4}$|^NO PAIR$/v.test(month))])
-      .toStrictEqual(['Before the gauge’s first pair', countsOf('before'), true])
+    expect([noted(widget), listed(widget), months.filter(Boolean).filter(month => !/^[A-Z]{3} \d{4}$|^NO PAIR$/v.test(month))])
+      .toStrictEqual(['Before the gauge’s first pair', countsOf('before'), []])
   })
 
   test('pads every press target to at least 24 px across and down', () => {
@@ -68,11 +68,11 @@ describe('reaching a fate’s block', () => {
   test('shrinks every other fate’s squares at once, and moves the list once the pointer rests', async () => {
     const widget = mount(LooksKept)
     await blocksOf(widget, 'missing')[0]!.trigger('pointerenter')
-    const shrunk = widget.findAll('svg[role=group] rect.fill-apricot-shown').every(rect => !rect.classes('scale-70'))
+    const shrunk = widget.findAll('svg[role=group] rect.fill-apricot-shown').filter(rect => rect.classes('scale-70'))
     const before = noted(widget)
     await after(PAUSES.hold)
     expect([shrunk, before, noted(widget), listed(widget)])
-      .toStrictEqual([true, 'Before the gauge’s first pair', 'SWOT data missing', countsOf('missing')])
+      .toStrictEqual([[], 'Before the gauge’s first pair', 'SWOT data missing', countsOf('missing')])
   })
 
   test('holds the fate pressed once the pointer leaves, and presses one from the keyboard', async () => {
@@ -100,6 +100,6 @@ describe('the looks in a narrow column', () => {
     const widget = mount(LooksKept)
     await resize(390)
     const names = widget.findAll('svg[role=list] g[role=listitem]').map(item => item.findAll('text')[0]!.attributes('x'))
-    expect([names.every(x => x === '14'), widget.text().includes('Before the first pair')]).toStrictEqual([true, true])
+    expect([names.filter(x => x !== '14'), widget.text().includes('Before the first pair')]).toStrictEqual([[], true])
   })
 })

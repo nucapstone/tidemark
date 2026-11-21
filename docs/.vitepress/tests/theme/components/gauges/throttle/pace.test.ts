@@ -64,13 +64,14 @@ describe('the rules the throttle draws', () => {
 describe('the toy fetch', () => {
   it('answers every request a willing host lands, and stays open', () => {
     const flow = run(new Flow(() => false, 1), 6)
-    expect([flow.closed, flow.peak, flow.pace.places, flow.pool.some(one => one.live)]).toStrictEqual([false, 0, null, true])
+    expect([flow.closed, flow.peak, flow.pace.places, flow.pool.map(one => one.live)])
+      .toStrictEqual([false, 0, null, expect.arrayContaining([true])])
   })
 
   it('closes on a refusing host, narrows the door, and flies the refused requests back', () => {
     const flow = run(new Flow(() => true, 1), 1.2)
-    expect([flow.closed, flow.peak > 0, flow.left > 0, flow.open.count < TOY.opening, flow.pool.some(one => one.back)])
-      .toStrictEqual([true, true, true, true, true])
+    expect([flow.closed, flow.peak > 0, flow.left > 0, flow.open.count < TOY.opening, flow.pool.map(one => one.back)])
+      .toStrictEqual([true, true, true, true, expect.arrayContaining([true])])
   })
 
   it('opens again once the host answers, sending through the lanes left open', () => {

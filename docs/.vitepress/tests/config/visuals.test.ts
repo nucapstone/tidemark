@@ -145,12 +145,17 @@ describe('the releases a replay can rebuild', () => {
    + 'newest first, beside its bytes', () => {
     const printed = [
       release('1.2.0'), release('1.10.0'), release('1.1.0', ['tables.tar']),
-      release('1.3.0', ['site.tar', 'data.tar', 'tables.tar'], '', 1.5e9),
+      release('1.2.1', ['site.tar', 'data.tar', 'tables.tar'], '', 1.5e9),
       release('1.3.1', undefined, 'draft'), release('1.3.2', undefined, 'prerelease'), release('1.4.0'), ''
     ].join('\n')
     expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([
-      { bytes: 2e9, tag: '1.4.0' }, { bytes: 4.5e9, tag: '1.3.0' }, { bytes: 2e9, tag: '1.2.0' }
+      { bytes: 2e9, tag: '1.4.0' }, { bytes: 4.5e9, tag: '1.2.1' }, { bytes: 2e9, tag: '1.2.0' }
     ])
+  })
+
+  it.each(['1.3.0'])('leaves out %s, whose replay fails', tag => {
+    const printed = [release(tag), release('1.2.0')].join('\n')
+    expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([{ bytes: 2e9, tag: '1.2.0' }])
   })
 
   it('lists the releases of the repository the manifest names', () => {

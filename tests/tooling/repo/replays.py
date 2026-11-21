@@ -8,8 +8,10 @@ GitHub, beside a real clone of a tag from each side of the move of the
 shipped files, which a replay finds by name.
 """
 
+from asyncio           import run as awaited
 from collections.abc   import Callable, Mapping
 from common.clones     import tagging
+from common.hooks      import ROOT
 from common.releases   import Releasing, tarred, viewed
 from contextlib        import nullcontext
 from datetime          import UTC, datetime
@@ -19,7 +21,7 @@ from json              import dumps, loads
 from os                import getpid, strerror
 from pathlib           import Path
 from polars            import DataFrame
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from pytest            import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from shlex             import join
 from shutil            import copytree
@@ -36,6 +38,8 @@ from tidemark.sources.swot.origins     import Origins
 from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Checked, Compared, Replay
+
+pytestmark = mark.reads()
 
 
 @fixture
@@ -258,6 +262,34 @@ def test_a_replay_keeps_its_clone_under_the_cache_one_per_tag(
     )
 
 
+@mark.parametrize(
+    "tag, previews",
+    [
+        param("1.1.0", ("previews", "1.1.0"), id="tag"),
+        param(None, ("previews",), id="working tree")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
+    previews : tuple[str, ...],
+    tag      : str | None
+):
+    """
+    Asserts that a replay of a tag shares a preview cache of that tag's
+    own under the checkout's, so a later clone of the tag reads the cards
+    an earlier one drew while its own code empties no other build's, and
+    that a replay of the working tree shares the checkout's own, beside the
+    packages `bun` keeps and the files a seed downloads.
+    """
+    cache = Store.repository() / ".cache"
+
+    assert Replay(tag=tag).caches == {
+        "bun"      : cache / "bun",
+        "previews" : cache.joinpath(*previews),
+        "releases" : cache / "releases"
+    }
+
+
 @mark.parametrize("tag", ["1.1.0", ""], ids=["tag", "working tree"])
 def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     monkeypatch : MonkeyPatch,
@@ -270,6 +302,24 @@ def test_each_step_reads_the_replay_its_task_set_off_the_environment(
     monkeypatch.setenv("REPLAYED_TAG", tag)
 
     assert Replay.from_environment().tag == (tag or None)
+
+
+def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
+    tmp_path: Path
+):
+    """
+    Asserts that a check runs under `MISE_QUIET`, which keeps the line mise
+    prints naming each task it starts out of the lines the check records.
+    """
+    checked = awaited(
+        replays.Check.ran(
+            tmp_path / "cache",
+            Clone(path=tmp_path),
+            [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
+        )
+    )
+
+    assert checked.lines == ["1"]
 
 
 @fixture
@@ -310,8 +360,8 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
 ):
     """
     Asserts that a replay writes beside the clone whether each check passed
-    and every line it printed to its standard output, in the order the
-    checks are named, each check computing into a cache of its own named
+    and every line it printed, to stdout and to stderr alike, in the order
+    the checks are named, each check computing into a cache of its own named
     for it.
     """
     replay = checking(
@@ -319,11 +369,11 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
         "from sys import argv, exit, stderr\n"
         "print('warned', file=stderr)\n"
         "print(environ['HAMILTON_CACHE_DIR'], end='\\n\\n')\n"
-        "exit(argv[1] == 'schedule')\n"
+        "exit(argv[1] in {'compare', 'schedule'})\n"
     )
 
     assert {name: each.passed for name, each in replay.check().items()} == {
-        "compare"   : True,
+        "compare"   : False,
         "measure"   : True,
         "render"    : True,
         "schedule"  : False,
@@ -336,10 +386,13 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
     assert written["schedule"] == {
         "command" : join(Replay.checks[Checked.SCHEDULE]),
         "passed"  : False,
-        "lines"   : [str(replay.clone.path / ".cache" / "hamilton" / "schedule")]
+        "lines"   : [
+            "warned",
+            str(replay.clone.path / ".cache" / "hamilton" / "schedule")
+        ]
     }
     assert {name: each["lines"] for name, each in written.items()} == {
-        name: [str(replay.clone.path / ".cache" / "hamilton" / name)]
+        name: ["warned", str(replay.clone.path / ".cache" / "hamilton" / name)]
         for name in Checked
     }
 
@@ -445,12 +498,59 @@ def test_a_replay_names_each_check_that_failed_in_the_order_it_ran(
     assert replay.failed == list(failing)
 
 
+def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
+    tmp_path: Path
+):
+    """
+    Asserts that a comparison counts the files both sites hold alike, names
+    each file that differs beside each visual the rebuild's `visuals.json`
+    says it feeds, names each file one site holds alone, and leaves out the
+    hidden files the Pages artifact leaves out.
+    """
+    weighed = {
+        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "front"    : {"data": [], "files": ["index.html"]},
+        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
+    }
+    released = site(
+        files = {
+            ".nojekyll"             : b"",
+            "coverage.json"         : b"{}",
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"old"
+        },
+        root = tmp_path / "released"
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"new",
+            "visuals.json"          : dumps(weighed).encode()
+        }
+    )
+
+    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
+        "same"   : 1,
+        "differ" : [
+            {"file": "coverage.json",          "held": "released", "visuals": []},
+            {
+                "file"    : "methods/schedule.html",
+                "held"    : "both",
+                "visuals" : ["calendar", "ring"]
+            },
+            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
+        ]
+    }
+
+
 @mark.usefixtures("data")
 def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
     capsys   : CaptureFixture[str],
     gathered : Callable[[int, str, type], None],
     pools    : Mock,
     released : Releasing,
+    subtests : Subtests,
     tmp_path : Path
 ):
     """
@@ -492,7 +592,11 @@ def test_a_replay_seeds_its_clone_with_every_tar_its_release_carries(
         '{"recorded": "by the tag"}'
     )
     assert (data / "swot" / "pass.nc").read_bytes() == b"part"
-    assert not any(call[:2] == ["mise", "run"] for call in released.calls)
+
+    for command in released.calls:
+        with subtests.test(command=command):
+            assert command[:2] != ["mise", "run"]
+
     assert [
         line.partition(", published")[0]
         for line in capsys.readouterr().out.splitlines()
@@ -721,7 +825,7 @@ def test_a_replay_of_the_working_tree_seeds_nothing(fp: FakeProcess):
     assert not fp.calls
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_writes_what_it_found_beside_the_rebuild(
     fp       : FakeProcess,
     tmp_path : Path
@@ -763,6 +867,7 @@ def test_a_replay_writes_what_it_found_beside_the_rebuild(
     "carrying, compared",
     [param(True, "0.5.0", id="carried"), param(False, None, id="none carried")]
 )
+@mark.usefixtures("dated")
 def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
     carrying : bool,
     compared : str | None,
@@ -806,6 +911,7 @@ def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
     "carrying, compared",
     [param(True, "1.1.0", id="carried"), param(False, None, id="none carried")]
 )
+@mark.usefixtures("dated")
 def test_a_tag_is_compared_with_its_own_release_where_it_carries_a_site(
     carrying : bool,
     compared : str | None,
@@ -821,7 +927,7 @@ def test_a_tag_is_compared_with_its_own_release_where_it_carries_a_site(
     assert getattr(Replay(tag="1.1.0").compared_with, "tag", None) == compared
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_release_carrying_no_site_leaves_the_replay_nothing_to_compare(
     fp       : FakeProcess,
     tmp_path : Path
@@ -880,7 +986,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     )
     offline = []
     shared  = []
-    monkeypatch.setattr(Clone, "shared", lambda clone, *caches: shared.extend(caches))
+    monkeypatch.setattr(Clone, "shared", lambda clone, caches: shared.extend(caches))
     fp.register(
         ["mise", fp.any()],
         callback = lambda process: offline.append(
@@ -907,10 +1013,10 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         ["mise", "x", "--"],
         ["mise", "run", "site:install"]
     ]
-    assert (shared, offline) == (["bun", "releases"], [{None}] * 3)
+    assert (shared, offline) == (["bun", "previews", "releases"], [{None}] * 3)
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -938,7 +1044,7 @@ def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     ) == (1, b"front")
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "dated")
 def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -1155,6 +1261,33 @@ def test_the_snapshot_check_updates_no_snapshot():
     rewriting the snapshot.
     """
     assert "--update=none" in Replay.checks[Checked.SNAPSHOTS]
+
+
+def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
+    """
+    Asserts that the snapshot check a replay runs names each test file
+    `site:draw` writes a committed file from, the Reproduce walkthrough's
+    stills aside, and names no file that task leaves out.
+    """
+    drawn = [
+        word.removeprefix(".vitepress/tests/")
+        for word in (ROOT / ".mise" / "tasks" / "site" / "draw").read_text(
+            encoding = "utf-8"
+        ).split()
+        if word.endswith(".test.ts")
+    ]
+    snapshots = Replay.checks["snapshots"]
+    named     = snapshots[snapshots.index("--update=none") + 1 :]
+    checked   = [
+        path
+        for path in drawn
+        if path != "theme/components/reproduce/stills.test.ts"
+    ]
+
+    assert [
+        *(path for path in checked if not path.endswith(named)),
+        *(name for name in named if not any(path.endswith(name) for path in checked))
+    ] == []
 
 
 @mark.parametrize(

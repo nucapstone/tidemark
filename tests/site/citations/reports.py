@@ -4,7 +4,7 @@ each is listed beside, and the values each record refuses.
 """
 
 from pydantic import ValidationError
-from pytest   import mark, raises
+from pytest   import Subtests, mark, raises
 
 from tidemark.site.citations.reports import Goal, Reported, Reports
 from tidemark.site.citations.schemas import Bibliography
@@ -49,7 +49,10 @@ def test_a_figure_cited_to_no_study_is_refused():
         reports.listed
 
 
-def test_each_figure_is_listed_beside_its_citation(references: Bibliography):
+def test_each_figure_is_listed_beside_its_citation(
+    references : Bibliography,
+    subtests   : Subtests
+):
     """
     Asserts that the goal and every reported figure are listed beside the
     authors, the first surname, and the year the bibliography cites each by.
@@ -57,12 +60,14 @@ def test_each_figure_is_listed_beside_its_citation(references: Bibliography):
     listed = Reports.shipped().listed
 
     for figure in [listed["goal"], *listed["reported"]]:
-        study = references.studies[figure["key"]]
-        assert (
-            figure["authors"],
-            figure["surname"],
-            figure["year"]
-        ) == (study.authors, study.names[0], study.year)
+        with subtests.test(key=figure["key"]):
+            study = references.studies[figure["key"]]
+
+            assert (
+                figure["authors"],
+                figure["surname"],
+                figure["year"]
+            ) == (study.authors, study.names[0], study.year)
 
 
 def test_the_goal_is_the_survey_protocol_the_stakeholder_follows():
