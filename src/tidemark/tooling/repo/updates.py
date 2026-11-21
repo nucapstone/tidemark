@@ -493,6 +493,14 @@ class Update(BaseModel, extra="forbid", frozen=True):
     refresh : bool = False
     yes     : bool = False
 
+    @cached_property
+    def branch(self) -> str:
+        """
+        Reads the branch the checkout holds, as `git branch --show-current`
+        names it, empty where none is checked out.
+        """
+        return self.shell.git("branch", "--show-current")
+
     @property
     def changed(self) -> tuple[str, ...]:
         """
@@ -561,14 +569,13 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 )
             )
 
-        branch = self.shell.git("branch", "--show-current")
         folder = Path(self.shell.git("rev-parse", "--show-toplevel")).name
 
-        if branch not in linked or folder != branch.replace("/", "-"):
+        if self.branch not in linked or folder != self.branch.replace("/", "-"):
             raise Stopped(
                 Stop(
                     command = f"{self.rerun} from its worktree",
-                    problem = f"starts on {branch or 'no branch'} in {folder}, "
+                    problem = f"starts on {self.branch or 'no branch'} in {folder}, "
                     f"outside the worktree of a branch gh issue develop links to "
                     f"#{issue.number}",
                     step = "issue"
@@ -669,15 +676,14 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         retry = self.rerun
         try:
-            branch = self.shell.git("branch", "--show-current")
-            pull   = self.hub.pending(self.served)
+            pull = self.hub.pending(self.served)
 
-            if pull and pull.branch != branch:
+            if pull and pull.branch != self.branch:
                 raise Stopped(
                     Stop(
                         command = retry,
                         problem = f"{pull.url} closes #{self.served.number} from "
-                        f"{pull.branch}, not {branch}",
+                        f"{pull.branch}, not {self.branch}",
                         step = "pull request"
                     )
                 )
@@ -687,21 +693,21 @@ class Update(BaseModel, extra="forbid", frozen=True):
             self.shell.git("commit", "--quiet", "--message", self.message)
 
             self.progress.unlink(missing_ok=True)
-            retry = join(["git", "push", "--set-upstream", "origin", branch])
-            self.hub.pushed(branch)
+            retry = join(["git", "push", "--set-upstream", "origin", self.branch])
+            self.hub.pushed(self.branch)
 
             if pull:
                 retry = join(["gh", "pr", "comment", str(pull.number)])
                 self.hub.commented(body, pull)
             else:
-                retry = join(["gh", "pr", "create", "--draft", "--head", branch])
-                pull  = self.hub.opened(body, branch, self.served)
+                retry = join(["gh", "pr", "create", "--draft", "--head", self.branch])
+                pull  = self.hub.opened(body, self.branch, self.served)
         except (CalledProcessError, Unseeded) as error:
             raise Stopped(
                 Stop(command=retry, problem=str(error), step="pull request")
             ) from error
 
-        return progress.reported(branch=branch, changed=changed, pull=pull)
+        return progress.reported(branch=self.branch, changed=changed, pull=pull)
 
     def described(self, changed: Iterable[str], progress: Progress) -> str:
         """

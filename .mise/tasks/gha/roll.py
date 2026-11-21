@@ -991,8 +991,9 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             raise SystemExit(
                 f"{matching.printed}\nThe tars packs.json on {self.head} pins hold "
                 "readings other than its parts.json pins, as each line above names, so "
-                "mise run gha:roll published nothing. Run mise run data:update, merge "
-                f"the pull request holding what it writes, then run {self.rerun} again."
+                "mise run gha:roll published nothing. Run mise run data:update -- "
+                "--issue <N> from the worktree of an open issue, merge the pull "
+                f"request holding what it writes, then run {self.rerun} again."
             )
 
         if run(["mise", "run", "--yes", "gha:attach"]).returncode:

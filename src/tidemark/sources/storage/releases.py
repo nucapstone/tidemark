@@ -855,11 +855,12 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         `Release.cache`, under its digest in hexadecimal, wherever the cache
         holds no file of that digest and size yet.
         """
-        Release.cache().mkdir(exist_ok=True, parents=True)
+        cache = Release.cache()
+        cache.mkdir(exist_ok=True, parents=True)
 
         for name, pin in self.assets.items():
             if not pin.held:
-                (kept := Release.cache() / pin.hexdigest).unlink(missing_ok=True)
+                (kept := cache / pin.hexdigest).unlink(missing_ok=True)
                 kept.hardlink_to(directory / name)
 
     @classmethod
@@ -1171,7 +1172,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
         worktree of the clone shares, as `Worktrees.read` finds it, where
         each file a pack pins or a seed downloads is kept under its SHA-256,
         so a file outlives the worktree that packed it. A plain clone keeps
-        it in its own `.cache/`, as `Store.cache` resolves it.
+        it in its own `.cache/`.
         """
         return Worktrees.read(Store.repository()).root / ".cache" / "releases"
 
@@ -1341,20 +1342,22 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @staticmethod
     def kept(name: str) -> Path:
         """
-        Locates the file `name` names in `cache`, or in the
-        `.cache/releases/` of a worktree of the clone where `cache` lacks
-        it, as `Worktrees.read` lists them, so a file a checkout keeps in
-        its own cache is read where it stands.
+        Locates the file `name` names in `Release.cache`, or in the
+        `.cache/releases/` of a worktree of the clone where that folder
+        lacks it, as `Worktrees.read` lists them, so a file a checkout keeps
+        in its own cache is read where it stands.
 
         Returns:
-            The first such file, or its place in `cache` where none holds
-            it.
+            The first such file, or its place in `Release.cache` where none
+            holds it.
         """
+        cache = Release.cache()
+
         return next(
             (
                 path
                 for folder in [
-                    Release.cache(),
+                    cache,
                     *(
                         worktree / ".cache" / "releases"
                         for worktree in Worktrees.read(Store.repository()).paths
@@ -1362,7 +1365,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
                 ]
                 if (path := folder / name).is_file()
             ),
-            Release.cache() / name
+            cache / name
         )
 
     @classmethod

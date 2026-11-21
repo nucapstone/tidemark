@@ -124,9 +124,23 @@ def test_the_worktrees_of_a_clone_share_the_folder_above_its_git_directory(
     )
 
 
-def test_a_folder_outside_any_clone_is_its_own_worktree(tmp_path: Path):
+@mark.parametrize(
+    "dot",
+    [
+        param(None, id="no git"),
+        param("gitdir: /gone/.bare/worktrees/7-gone\n", id="a git directory gone")
+    ]
+)
+def test_a_folder_git_reads_no_clone_in_is_its_own_worktree(
+    dot      : str | None,
+    tmp_path : Path
+):
     """
-    Asserts that a folder git reads no clone in stands as its own only
-    worktree and its own root.
+    Asserts that a folder git reads no clone in, holding no `.git` or a
+    `.git` file naming a git directory that no longer exists, stands as its
+    own only worktree and its own root.
     """
+    if dot:
+        (tmp_path / ".git").write_text(dot, encoding="utf-8")
+
     assert Worktrees.read(tmp_path) == Worktrees(paths=(tmp_path,), root=tmp_path)

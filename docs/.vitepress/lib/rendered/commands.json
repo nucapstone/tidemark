@@ -819,7 +819,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The open issue the update serves, which the run starts in the worktree of, on the branch `gh issue develop` links to it, and whose pull request closes it.",
+                        "The open issue the update serves, whose worktree the run starts in, on the branch `gh issue develop` links to it, and whose pull request closes it.",
                     "left"       : "Required",
                     "name"       : "--issue",
                     "positional" : false,

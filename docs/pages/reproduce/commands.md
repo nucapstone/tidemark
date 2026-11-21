@@ -752,7 +752,7 @@ tidemark update --issue INT [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--issue` | A whole number | Required | *The open issue the update serves, which the run starts in the worktree of, on the branch `gh issue develop` links to it, and whose pull request closes it* |
+| `--issue` | A whole number | Required | *The open issue the update serves, whose worktree the run starts in, on the branch `gh issue develop` links to it, and whose pull request closes it* |
 | `--closing` | A path | Optional | *The file holding the released milestone's closing description, which the roll the command offers reads in place of the one it drafts from the milestone's merged pull requests* |
 | `--opening` | A path | Optional | *The file holding the next milestone's opening description, which the roll the command offers reads in place of the one it drafts from the open issues* |
 | `--refresh` | No value | Off | *Ask every source for every file again without asking, through the `--refresh` each fetch takes* |

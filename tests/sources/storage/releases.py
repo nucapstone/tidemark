@@ -1952,13 +1952,23 @@ def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
     }
 
 
+@mark.parametrize(
+    ("readable", "kept"),
+    [
+        param(True, ["1" * 64, "2" * 64], id="readable"),
+        param(False, ["1" * 64], id="unreadable")
+    ]
+)
 def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
-    worktrees: dict[str, Path]
+    kept      : list[str],
+    readable  : bool,
+    worktrees : dict[str, Path]
 ):
     """
     Asserts that pruning the shared cache keeps each file the record or the
     working tree of any worktree pins, committed or not, removes the rest,
-    and leaves each worktree's own cache as it stands.
+    passing over a worktree whose `packs.json` this record cannot read, and
+    leaves each worktree's own cache as it stands.
     """
     records = {
         digit: Packs(
@@ -1970,7 +1980,7 @@ def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
         for digit in "12"
     }
     (worktrees["7-update"].parents[1] / "packs.json").write_text(
-        records["2"].model_dump_json(),
+        records["2"].model_dump_json() if readable else '{"tars": []}',
         encoding = "utf-8"
     )
     for digit in "123":
@@ -1982,7 +1992,7 @@ def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
     assert (
         sorted(path.name for path in worktrees["shared"].iterdir()),
         [path.name for path in worktrees["main"].iterdir()]
-    ) == (["1" * 64, "2" * 64], ["4" * 64])
+    ) == (kept, ["4" * 64])
 
 
 @mark.parametrize(

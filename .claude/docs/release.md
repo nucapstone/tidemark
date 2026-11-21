@@ -51,7 +51,7 @@ The roll checks, within seconds and before it waits on anything, each condition 
 
 | **Condition** | **Command That Settles It** |
 |---|---|
-| The commit `main` heads holds a `packs.json` | *`mise run data:update`, then merge the pull request holding the `packs.json` its pack wrote* |
+| The commit `main` heads holds a `packs.json` | *`mise run data:update -- --issue <N>` from the worktree of an open issue, then merge the pull request holding the `packs.json` its pack wrote* |
 | `.cache/releases/` keeps each file that `packs.json` pins and the draft lacks | *`mise run data:pack` from a checkout of that commit on the machine holding the data it was packed from* |
 | No run on that commit failed | *`gh run rerun` on each run that failed, or a fix merged to `main`* |
 
@@ -81,14 +81,14 @@ Every refusal stops the run before the write it guards and names the command to 
 | `X fails drafts:lint or holds no text`, `X carries N bullets under its Tidings header`, or `Drafted X` | `gha:roll` | *Rewrite the description file the line names* |
 | `Each refused line above names a condition` | `gha:roll` | *Run the command beside each `refused` line* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the files on the next release day* |
-| `X pins no release files in packs.json` | `gha:attach` | *Run `mise run data:update`, then merge the pull request holding the `packs.json` its pack wrote* |
+| `X pins no release files in packs.json` | `gha:attach` | *Run `mise run data:update -- --issue <N>` from the worktree of an open issue, then merge the pull request holding the `packs.json` its pack wrote* |
 | `.cache/releases/ lacks X, which packs.json on Y pins` | `gha:attach` | *Run `mise run data:pack` from a checkout of `Y` on the machine holding the data it was packed from* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
 | `site.tar holds X, whose terms docs/licenses.toml does not list` | `gha:attach` | *List the terms in `docs/licenses.toml`, or take the source's data out of the site and its entry out of `docs/licenses.toml`* |
 | `X failed on Y` | `gha:roll` | *Rerun each run it names with `gh run rerun`, or merge a fix to `main`* |
 | `X had not finished on Y within 1:00:00` | `gha:roll` | *Nothing beyond the rerun once the runs it names finish* |
 | `main moved from X to Y` | `gha:roll` | *Nothing beyond the rerun, which reads the new head and the files its `packs.json` pins* |
-| `The tars packs.json on X pins hold readings other than its parts.json pins` | `gha:roll` | *Run `mise run data:update`, which rebuilds the tables from the readings the sources now serve and pins them again, then merge the pull request holding what it writes* |
+| `The tars packs.json on X pins hold readings other than its parts.json pins` | `gha:roll` | *Run `mise run data:update -- --issue <N>` from the worktree of an open issue, which rebuilds the tables from the readings the sources now serve and pins them again, then merge the pull request holding what it writes* |
 | `X carries no whole Y` | `gha:roll` | *Run `mise run data:pack` from a checkout of the commit on the machine holding the data it was packed from, so `.cache/releases/` keeps every pinned file* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
 | `X was published while the files went up` or `after the replay` | `gha:roll` | *Nothing beyond the roll's rerun, which skips the files and rolls the milestones over* |
@@ -218,7 +218,7 @@ A published release keeps what it shipped with, so a revision its source makes a
 - Each entry names the range of the series or the pass's file the directory holds now, the file the fetch removed where the source renamed the pass, the instant of the fetch, and the evidence, and the file adds entries across fetches, oldest first
 - A directory a changed request empties loses its record with its files, since the record describes data the directory no longer holds
 - Each fetch prints how many months, ranges, or passes it replaced as revised beside how many it fetched for the first time, the gauges in the columns of their ledger and each SWOT file in the rows of its own
-- `mise run data:update -- --refresh` carries a revision these checks miss into the next release, such as a NOAA correction to a reading's flags that leaves its month's verified mean as it was, or a correction a source announces, by running every fetch under `--refresh`, which seeds from no release and asks the source for every file again, carrying the revision into the data with no entry, since only what the checks show enters the record
+- `mise run data:update -- --issue <N> --refresh` carries a revision these checks miss into the next release, such as a NOAA correction to a reading's flags that leaves its month's verified mean as it was, or a correction a source announces, by running every fetch under `--refresh`, which seeds from no release and asks the source for every file again, carrying the revision into the data with no entry, since only what the checks show enters the record
 
 ### Main's Commit
 

@@ -87,10 +87,10 @@ class Worktrees(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     def read(cls, checkout: Path) -> Self:
         """
         Reads the worktrees of the clone holding `checkout` through `git
-        rev-parse --git-common-dir` and `git worktree list --porcelain
-        -z`, once for each checkout a process reads, where the clone has a
-        worktree linked to it, as a `.git` file in place of the folder, or
-        the `worktrees/` folder git keeps for each linked one, shows.
+        rev-parse --git-common-dir` and `git worktree list --porcelain -z`,
+        once for each checkout a process reads. Git runs only where the
+        clone links a worktree, which a `.git` file in place of the folder
+        or a `.git/worktrees/` folder shows.
 
         Returns:
             Those worktrees, or `checkout` alone as both its worktree and

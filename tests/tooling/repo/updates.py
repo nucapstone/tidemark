@@ -243,9 +243,9 @@ def updating(
         each time, `status` the lines `git status` prints before a rebuild
         and `after` the lines it prints after one, and `at` the commit the
         checkout sits at, `hub` the hub in place of one answering `pull`,
-        and `toplevel` the folder of the checkout on `BRANCH`, then building
-        the update over `fields`, answering
-        each question with `answers` in turn, or with its default once they
+        `branch` the branch the checkout holds, and `toplevel` its folder,
+        then building the update over `fields`, answering each question with `answers`
+        in turn, or with its default once they
         run out.
 
         It hands back the update beside each question asked with its
@@ -263,6 +263,7 @@ def updating(
         after    : str              = "",
         answers  : tuple[bool, ...] = (),
         at       : str              = "0b1d2e3f",
+        branch   : str              = BRANCH,
         failing  : Collection[str]  = (),
         hub      : Recorded | None  = None,
         pull     : Pull | None      = None,
@@ -291,7 +292,7 @@ def updating(
         fp.register(["git", "status", "--porcelain"], stdout=status)
         fp.register(["git", "status", "--porcelain"], occurrences=2, stdout=after)
         fp.register(["git", "fetch", "--quiet", "origin", "main"])
-        fp.register(["git", "branch", "--show-current"], occurrences=2, stdout=BRANCH)
+        fp.register(["git", "branch", "--show-current"], stdout=branch)
         fp.register(["git", "rev-parse", "--show-toplevel"], stdout=f"{toplevel}\n")
         fp.register(["git", "rev-parse", "HEAD"], occurrences=2, stdout=f"{at}\n")
         fp.register(["git", "rev-parse", "origin/main"], stdout=f"{HEAD}\n")
@@ -625,6 +626,16 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             id = "another folder"
         ),
         param(
+            {"branch": ""},
+            Stop(
+                command = f"{RERUN} from its worktree",
+                problem = "starts on no branch in 455-update-issue-worktree, outside "
+                "the worktree of a branch gh issue develop links to #455",
+                step = "issue"
+            ),
+            id = "detached"
+        ),
+        param(
             {"hub": Unread()},
             Stop(command=RERUN, problem="gh answered HTTP 404", step="issue"),
             id = "issue unread"
@@ -710,6 +721,27 @@ def test_the_files_reach_the_one_pull_request_closing_the_issue(
     )
 
 
+def test_a_draft_for_an_issue_with_no_labels_or_milestone_takes_neither(
+    fp: FakeProcess
+):
+    """
+    Pins that the draft `Hub` opens for an issue carrying no label and no
+    milestone sends no `--label` and no `--milestone`.
+    """
+    command = [
+        "gh", "pr", "create", "--draft", "--base", "main", "--head",
+        BRANCH, "--title", ISSUE.headline, "--body", "Body\n\nCloses #455", "--repo",
+        Release.repository()
+    ]
+    fp.register(command, stdout=f"{NEW.url}\n")
+    bare = ISSUE.model_copy(update={"milestone": None, "labels": ()})
+
+    assert (Hub().opened("Body", BRANCH, bare), [list(call) for call in fp.calls]) == (
+        NEW,
+        [command]
+    )
+
+
 def test_a_failed_fetch_keeps_its_tars_pins(
     monkeypatch : MonkeyPatch,
     updating    : Updating
@@ -760,35 +792,6 @@ def test_a_failed_fetch_keeps_its_tars_pins(
             parts = "b"
         )
     ]
-
-
-def test_a_rerun_after_a_failed_fetch_fetches_again(
-    fp       : FakeProcess,
-    updating : Updating
-):
-    """
-    Asserts that a run in which a fetch failed records no step finished,
-    so a rerun from the same commit, once the first stops at a declined
-    rebuild, runs every fetch again rather than carrying on past them.
-    """
-    first, _ = updating(
-        answers = (False, False),
-        failing = {FETCH[0], Rebuild.COMPARE.check}
-    )
-    second, _ = updating()
-
-    assert (first.report(), second.report(), ran(fp)) == (
-        Report(
-            failures = (Stop(command=FETCH[0], step="fetch"),),
-            stop     = Stop(
-                command = Rebuild.COMPARE.rebuild,
-                problem = "differs from the store and was left as it is",
-                step    = "compare"
-            )
-        ),
-        Report(),
-        [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
-    )
 
 
 @mark.parametrize(
@@ -858,6 +861,35 @@ def test_progress_reads_only_what_a_run_from_the_same_commit_wrote(
     assert Progress.read(commit, path) == read
 
 
+def test_a_rerun_after_a_failed_fetch_fetches_again(
+    fp       : FakeProcess,
+    updating : Updating
+):
+    """
+    Asserts that a run in which a fetch failed records no step finished,
+    so a rerun from the same commit, once the first stops at a declined
+    rebuild, runs every fetch again rather than carrying on past them.
+    """
+    first, _ = updating(
+        answers = (False, False),
+        failing = {FETCH[0], Rebuild.COMPARE.check}
+    )
+    second, _ = updating()
+
+    assert (first.report(), second.report(), ran(fp)) == (
+        Report(
+            failures = (Stop(command=FETCH[0], step="fetch"),),
+            stop     = Stop(
+                command = Rebuild.COMPARE.rebuild,
+                problem = "differs from the store and was left as it is",
+                step    = "compare"
+            )
+        ),
+        Report(),
+        [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
+    )
+
+
 def test_an_unlisted_release_stops_the_update_at_the_pack(
     monkeypatch : MonkeyPatch,
     updating    : Updating
@@ -894,34 +926,6 @@ def test_an_unlisted_release_stops_the_update_at_the_pack(
         ),
         []
     )
-
-
-def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
-    updating: Updating
-):
-    """
-    Asserts that the text a pull request carries lists each file changed,
-    the diff of each value recorded again, each failed fetch, and the
-    command rebuilding each record left as shipped.
-    """
-    update, _ = updating()
-
-    assert update.described(
-        ("residuals.parquet",),
-        Progress(
-            commit   = "0b1d2e3f",
-            failures = (Stop(command="mise run a", step="fetch"),),
-            moved    = ("tests/fixtures/a.txt",),
-            skipped  = (Rebuild.MEASURE,)
-        )
-    ).splitlines() == [
-        "Rebuilds the shipped tables from the store.", "", "Changed:", "",
-        "- `residuals.parquet`", "", "Values the tests pin moved:", "",
-        "```diff", "-a", "+b", "```",
-        "", "Fetches that failed, whose tars keep their pins:", "", "- `mise run a`",
-        "", "Tables left as shipped, since each reads a tar a failed fetch fills:", "",
-        f"- `{Rebuild.MEASURE.rebuild}`"
-    ]
 
 
 @mark.parametrize(
@@ -966,43 +970,32 @@ def test_a_refused_step_after_the_commit_names_the_command_that_retries_it(
     assert (update.report().stop, update.progress.exists()) == (stop, False)
 
 
-def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
+def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
+    updating: Updating
+):
     """
-    Asserts that `Pack.fetch_all` runs every fetch but the SWOT ones at
-    once, each printing behind its task's name, the coastline among them,
-    then each SWOT fetch alone, skipping the coastline it depends on, beside
-    the tars each command fills, the catalog's left to its rebuild, and that
-    each record `Rebuild` names checks and rebuilds through its own task,
-    the catalog first.
+    Asserts that the text a pull request carries lists each file changed,
+    the diff of each value recorded again, each failed fetch, and the
+    command rebuilding each record left as shipped.
     """
-    assert (
-        Pack.fetch_all(),
-        [(record.check, record.rebuild) for record in Rebuild]
-    ) == (
-        [
-            {
-                "mise run --output=prefix data:fetch:coast"          : (Pack.COAST,),
-                "mise run --output=prefix data:fetch:gauges"         : (
-                    Pack.COOPS, Pack.ERDDAP, Pack.USGS
-                ),
-                "mise run --output=prefix data:fetch:geoid"          : (Pack.GEOID,),
-                "mise run --output=prefix data:fetch:gnss --refresh" : (Pack.GNSS,)
-            },
-            {
-                "mise run --skip-deps data:fetch:swot --yes": (
-                    Pack.SWOT_EXPERT, Pack.SWOT_UNSMOOTHED
-                )
-            },
-            {
-                "mise run --skip-deps data:fetch:swot l3 --yes":
-                    (Pack.SWOT_L3_UNSMOOTHED,)
-            }
-        ],
-        [
-            (f"mise run data:{name} -- --check", f"mise run data:{name}")
-            for name in ("catalog", "schedule", "compare", "measure")
-        ]
-    )
+    update, _ = updating()
+
+    assert update.described(
+        ("residuals.parquet",),
+        Progress(
+            commit   = "0b1d2e3f",
+            failures = (Stop(command="mise run a", step="fetch"),),
+            moved    = ("tests/fixtures/a.txt",),
+            skipped  = (Rebuild.MEASURE,)
+        )
+    ).splitlines() == [
+        "Rebuilds the shipped tables from the store.", "", "Changed:", "",
+        "- `residuals.parquet`", "", "Values the tests pin moved:", "",
+        "```diff", "-a", "+b", "```",
+        "", "Fetches that failed, whose tars keep their pins:", "", "- `mise run a`",
+        "", "Tables left as shipped, since each reads a tar a failed fetch fills:", "",
+        f"- `{Rebuild.MEASURE.rebuild}`"
+    ]
 
 
 @mark.parametrize(
@@ -1197,6 +1190,45 @@ def test_each_report_exits_with_its_own_status(report: Report, shown: str, statu
         report.shown(Screen(console=console, errors=console)),
         shown in " ".join(console.file.getvalue().split())
     ) == (status, True)
+
+
+def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
+    """
+    Asserts that `Pack.fetch_all` runs every fetch but the SWOT ones at
+    once, each printing behind its task's name, the coastline among them,
+    then each SWOT fetch alone, skipping the coastline it depends on, beside
+    the tars each command fills, the catalog's left to its rebuild, and that
+    each record `Rebuild` names checks and rebuilds through its own task,
+    the catalog first.
+    """
+    assert (
+        Pack.fetch_all(),
+        [(record.check, record.rebuild) for record in Rebuild]
+    ) == (
+        [
+            {
+                "mise run --output=prefix data:fetch:coast"          : (Pack.COAST,),
+                "mise run --output=prefix data:fetch:gauges"         : (
+                    Pack.COOPS, Pack.ERDDAP, Pack.USGS
+                ),
+                "mise run --output=prefix data:fetch:geoid"          : (Pack.GEOID,),
+                "mise run --output=prefix data:fetch:gnss --refresh" : (Pack.GNSS,)
+            },
+            {
+                "mise run --skip-deps data:fetch:swot --yes": (
+                    Pack.SWOT_EXPERT, Pack.SWOT_UNSMOOTHED
+                )
+            },
+            {
+                "mise run --skip-deps data:fetch:swot l3 --yes":
+                    (Pack.SWOT_L3_UNSMOOTHED,)
+            }
+        ],
+        [
+            (f"mise run data:{name} -- --check", f"mise run data:{name}")
+            for name in ("catalog", "schedule", "compare", "measure")
+        ]
+    )
 
 
 def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):

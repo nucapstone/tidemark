@@ -20,9 +20,9 @@ def update(
     issue   : Annotated[
         int,
         Parameter(
-            help = "The open issue the update serves, which the run starts in "
-            "the worktree of, on the branch `gh issue develop` links to it, and "
-            "whose pull request closes it."
+            help = "The open issue the update serves, whose worktree the run "
+            "starts in, on the branch `gh issue develop` links to it, and whose "
+            "pull request closes it."
         )
     ],
     closing : Annotated[
