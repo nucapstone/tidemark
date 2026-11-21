@@ -345,7 +345,7 @@
         "name" : "modeled",
 
         "says":
-            "Sets the tide fitted from each gauge's own record against the FES2022 ocean tide at each pass it pairs with, the fitted tide at the pass's instant less the FES tide its kept samples carry, as the mean and the standard deviation of the difference over the gauge's passes, at each gauge whose fitted tide reads at least two",
+            "Sets each gauge's fitted tide at the instant of each pass it pairs with against the FES2022 tide the pass's kept samples carry, giving the mean and the standard deviation of the difference at each gauge whose fit reads at least two passes",
 
         "promises": {
             "model"     : "ModeledSchema",
