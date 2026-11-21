@@ -113,7 +113,6 @@ function tar(
   return pick
     ? (
         <button
-          aria-label={`Unpack ${one.name}`}
           class={look.tar()}
           data-done={flag(done >= 1)}
           onClick={() => { pick(index) }}

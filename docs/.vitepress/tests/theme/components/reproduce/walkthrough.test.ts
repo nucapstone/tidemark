@@ -140,7 +140,7 @@ describe('the replay’s seed', () => {
   test('draws the seed’s tars with no press and its clone inert, so no control there does nothing', async () => {
     const shown = await opened()
     expect([
-      shown.findAll('button[aria-label^="Unpack "]').length,
+      shown.findAll('button[title$=".tar.zst"]').length,
       shown.findAll('button').filter(one => one.text() === 'Unpack again'),
       shown.find('[inert] [data-shelf]').exists()
     ]).toStrictEqual([0, [], true])
