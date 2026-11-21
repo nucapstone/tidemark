@@ -44,6 +44,9 @@ describe('a run of cycle tars in the strip', () => {
 
 describe('each tar’s press', () => {
   it('takes its name from the words it shows, so a run’s count stays in it', () => {
-    expect(stripped(0).findAll('button[aria-label]').map(one => one.attributes('aria-label'))).toStrictEqual([])
+    const masking = stripped(0)
+      .findAll('button[aria-label], button[aria-labelledby], button [aria-hidden]')
+      .map(one => one.html())
+    expect(masking).toStrictEqual([])
   })
 })
