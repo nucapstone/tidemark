@@ -1240,6 +1240,7 @@ def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time
 
     with opened(tars[0]) as tar:
         assert {entry.mtime for entry in tar} == {0}
+    assert (clone / "gauges" / "NWLON_8418150" / "manifest.json").is_file()
     assert all(
         path.stat().st_mtime_ns >= before.stat().st_mtime_ns
         for path in clone.rglob("*")
