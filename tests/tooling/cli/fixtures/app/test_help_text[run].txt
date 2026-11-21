@@ -94,7 +94,10 @@ anything.
 │                              radiometer reads land, the height Hay and       │
 │                              colleagues read beside the coast, whereas       │
 │                              ssh_karin and ssh_karin_2 read the product's    │
-│                              height as it stands. [choices: h-s, ssh-karin,  │
+│                              height as it stands, with the solid Earth,      │
+│                              pole, and load tides left in and on the mean    │
+│                              tide system, and a Level 3 height is rebuilt    │
+│                              under every setting. [choices: h-s, ssh-karin,  │
 │                              ssh-karin-2] [default: h-s]                     │
 │ --jump-cycles INT            The most repeats of SWOT's 21-day orbit each    │
 │                              window around a known change holds when         │
