@@ -429,15 +429,15 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
         reads it whose digest or state differs between the two, a file one
         of them lacks among them, in the order of their names.
         """
-        held = [
+        before, now = (
             {name: (asset.digest, asset.state) for name, asset in each.carried.items()}
             for each in (earlier, self)
-        ]
+        )
 
         return sorted(
             name
-            for name in held[0].keys() | held[1].keys()
-            if held[0].get(name) != held[1].get(name)
+            for name in before.keys() | now.keys()
+            if before.get(name) != now.get(name)
         )
 
     def differing(self, packs: Packs) -> list[str]:
@@ -960,8 +960,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
           out, as `Shipment.differing` reads them
         - The replay of the draft, from the files GitHub serves, passes every
           check `Matching.replayed` runs
-        - No file of the draft and not `main` changed after the replay read
-          them, as `Shipment.changed` and `moved` read them
+        - Neither a file of the draft nor `main`'s head changed after the
+          replay read them, as `Shipment.changed` and `moved` read them
 
         Raises:
             SystemExit: Where a run on `head` failed or had not finished

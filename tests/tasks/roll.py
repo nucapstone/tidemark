@@ -218,12 +218,9 @@ def answered(
             [item | {"milestone": RELEASED} for item in MERGED]
         )
 
-        sent = []
-        for drafts, carried in (
-            (releases, {}),
-            (reread or releases, attached),
-            after or (reread or releases, attached)
-        ):
+        uploading = (reread or releases, attached)
+        sent      = []
+        for drafts, carried in ((releases, {}), uploading, after or uploading):
             drafted(
                 assets = [uploaded(name, **asset) for name, asset in carried.items()],
                 drafts     = drafts,
