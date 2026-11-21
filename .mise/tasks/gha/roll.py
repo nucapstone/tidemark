@@ -26,6 +26,7 @@ the released one, skipping each step an earlier run already took. Every run
 also starts `🌊 Pages` on `main` for the published release.
 """
 
+from asyncio           import run as awaited
 from cyclopts          import App, Parameter
 from datetime          import datetime, timedelta
 from itertools         import repeat, takewhile
@@ -261,7 +262,14 @@ class Matching(BaseModel, extra="forbid", frozen=True):
 
             return cls(
                 checks = tuple(
-                    Check.ran(clone, Replay.checks[name]) for name in cls.checked
+                    awaited(
+                        Check.ran(
+                            clone.path / ".cache" / "hamilton",
+                            clone,
+                            Replay.checks[name]
+                        )
+                    )
+                    for name in cls.checked
                 )
             )
 

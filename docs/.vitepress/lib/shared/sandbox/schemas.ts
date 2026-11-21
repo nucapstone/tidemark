@@ -36,11 +36,13 @@ export interface Provenance {
 
 /**
  * A published release a replay rebuilds and compares against the site it
- * carries, beside the bytes its assets take to download.
+ * carries, beside the bytes its assets take to download and the instant GitHub
+ * published it, as an ISO 8601 time in UTC.
  */
 export interface Replayable {
-  bytes : number
-  tag   : string
+  bytes     : number
+  published : string
+  tag       : string
 }
 
 /**
