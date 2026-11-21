@@ -606,6 +606,15 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             id = "closed"
         ),
         param(
+            {"hub": Recorded(served=ISSUE.model_copy(update={"state": "MERGED"}))},
+            Stop(
+                command = "tidemark update --issue <open issue>",
+                problem = "#455 is merged",
+                step    = "issue"
+            ),
+            id = "a merged pull request"
+        ),
+        param(
             {"hub": Recorded(branches=[])},
             Stop(
                 command = f"{RERUN} from its worktree",

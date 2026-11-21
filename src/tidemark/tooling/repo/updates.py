@@ -54,7 +54,7 @@ class Issue(BaseModel, extra="ignore", frozen=True):
     labels    : tuple[str, ...]
     milestone : Milestone | None
     number    : int
-    state     : Literal["CLOSED", "OPEN"]
+    state     : Literal["CLOSED", "MERGED", "OPEN"]
     title     : str
 
     @property
@@ -550,7 +550,8 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             Stopped: Where `gh` cannot read the issue or its branches, the
-                     issue is closed, or the checkout is not its worktree.
+                     number names a closed issue or a merged pull request,
+                     or the checkout is not its worktree.
         """
         try:
             issue  = self.hub.issue(self.issue)
@@ -560,11 +561,11 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 Stop(command=self.rerun, problem=str(error), step="issue")
             ) from error
 
-        if issue.state == "CLOSED":
+        if issue.state != "OPEN":
             raise Stopped(
                 Stop(
                     command = "tidemark update --issue <open issue>",
-                    problem = f"#{issue.number} is closed",
+                    problem = f"#{issue.number} is {issue.state.lower()}",
                     step    = "issue"
                 )
             )
