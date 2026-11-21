@@ -5,6 +5,7 @@ permissions : { contents: read }
 
 on:
   pull_request:
+    types : [opened, synchronize, reopened, ready_for_review]
     paths:
       - '**'
       - '!docs/.vitepress/**'
@@ -17,12 +18,13 @@ on:
 
 concurrency:
   cancel-in-progress : ${{ github.event_name == 'pull_request' }}
-  group              : ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group              : ${{ github.workflow }}-${{ github.head_ref || github.ref }}-${{ github.event.pull_request.draft }}
 
 jobs:
   check:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
+    if              : &draft ${{ !github.event.pull_request.draft }}
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
     runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
@@ -78,6 +80,7 @@ jobs:
 
   clone:
     name            : 🪼 Clone
+    if              : *draft
     runs-on         : *runner
     timeout-minutes : *timeout
 
@@ -99,7 +102,7 @@ jobs:
 
   gate:
     name            : ⚓ All Clear
-    if              : always()
+    if              : always() && !github.event.pull_request.draft
     needs           : [check, clone]
     runs-on         : *runner
     timeout-minutes : *timeout

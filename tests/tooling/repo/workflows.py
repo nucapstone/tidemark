@@ -1,8 +1,10 @@
 """
 Pins that the checks on the workflows and the composite action read a file
-ending in `.yaml` as they read one ending in `.yml`, that the kit check
-reads past a job calling a reusable workflow, and that the template check
-holds a summary template to the name of its workflow.
+ending in `.yaml` as they read one ending in `.yml`, that the gate check
+holds each pull-request workflow to running nothing on a draft and running
+once it is marked ready, that the kit check reads past a job calling a
+reusable workflow, and that the template check holds a summary template to
+the name of its workflow.
 """
 
 from common.audit import Altered, Copy
@@ -23,6 +25,189 @@ def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
     source.rename(source.with_suffix(".yaml"))
 
     assert "ends on no gate job" in audited.scanned(GateCheck)
+
+
+@mark.parametrize(
+    "altered",
+    [
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the pull_request trigger leaves out ready_for_review, so "
+                "marking a draft ready runs nothing",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"    types : \[[^\]]*\]\n",
+                replacement = ""
+            ),
+            id = "types-absent"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the pull_request trigger leaves out ready_for_review, so "
+                "marking a draft ready runs nothing",
+                path        = ".github/workflows/site.yml",
+                pattern     = r"  pull_request:\n(?: {4}.*\n)+",
+                replacement = "  pull_request:\n"
+            ),
+            id = "trigger-bare"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n)    if +: [^\n]*\n",
+                replacement = r"\1"
+            ),
+            id = "job-unguarded"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n    if +: )\*draft",
+                replacement = r"\1${{ !github.event.pull_request.draft || true }}"
+            ),
+            id = "job-guard-joined"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n    if +: )\*draft",
+                replacement = r"\1false"
+            ),
+            id = "job-guard-boolean"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: clone",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  clone:\n.*\n    if +: )\*draft",
+                replacement = r"\1true"
+            ),
+            id = "job-guard-true"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                message     = "jobs set an if other than the draft guard: gate",
+                path        = ".github/workflows/site.yml",
+                pattern     = r"always\(\) && (!github\.event\.pull_request\.draft)",
+                replacement = r"${{ \1 }}"
+            ),
+            id = "gate-without-always"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                path        = ".github/workflows/site.yml",
+                pattern     = r"always\(\) && !github\.event\.pull_request\.draft",
+                replacement = "${{ always() && !github.event.pull_request.draft }}"
+            ),
+            id = "gate-wrapped"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the concurrency group leaves out the draft state, so a "
+                "draft run can cancel the run on a ready pull request",
+                path    = ".github/workflows/ci.yml",
+                pattern = r"(  group +: .*)-\$\{\{ "
+                r"github\.event\.pull_request\.draft \}\}",
+                replacement = r"\1"
+            ),
+            id = "group-undrafted"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the concurrency group leaves out the draft state, so a "
+                "draft run can cancel the run on a ready pull request",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  group +: ).*",
+                replacement = r"\1${{ github.workflow }}-"
+                "${{ github.event.pull_request.draft }}-${{ github.ref }}"
+            ),
+            id = "group-draft-inside"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the concurrency group leaves out the draft state, so a "
+                "draft run can cancel the run on a ready pull request",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  group +: ).*",
+                replacement = r"\1${{ github.workflow }}"
+                "${{ github.event.pull_request.draft }}"
+            ),
+            id = "group-draft-undashed"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the concurrency group leaves out the draft state, so a "
+                "draft run can cancel the run on a ready pull request",
+                path        = ".github/workflows/site.yml",
+                pattern     = r"concurrency:\n(?:  .*\n)+",
+                replacement = "concurrency:\n"
+                "  cancel-in-progress : ${{ !github.event.pull_request.draft }}\n"
+                "  group              : ${{ github.workflow }}-${{ github.ref }}\n"
+            ),
+            id = "cancel-drafted"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the concurrency group leaves out the draft state, so a "
+                "draft run can cancel the run on a ready pull request",
+                path        = ".github/workflows/site.yml",
+                pattern     = r"concurrency:\n(?:  .*\n)+",
+                replacement = "concurrency: ${{ github.workflow }}-${{ github.ref }}\n"
+            ),
+            id = "string-undrafted"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                path        = ".github/workflows/site.yml",
+                pattern     = r"concurrency:\n(?:  .*\n)+",
+                replacement = "concurrency: ${{ github.workflow }}-"
+                "${{ github.event.pull_request.draft }}\n"
+            ),
+            id = "string-drafted"
+        ),
+        param(
+            Altered(
+                check       = GateCheck,
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"concurrency:\n(?:  .*\n)+",
+                replacement = ""
+            ),
+            id = "concurrency-absent"
+        )
+    ]
+)
+def test_the_gate_check_holds_a_pull_request_workflow_off_drafts(
+    altered : Altered,
+    audited : Copy
+):
+    """
+    Asserts that the check names a pull-request workflow whose trigger
+    leaves out `ready_for_review`, a bare trigger among them, a job that
+    runs on a draft, a job joining the guard to another condition, a job
+    whose `if` YAML reads as a boolean, and a gate that a failed job would
+    skip, while reading a guard inside the `${{ }}` wrapper as it reads one
+    outside it. It names a concurrency group, in mapping or string form,
+    that a draft run shares with a ready one, even where the draft run
+    cancels nothing in progress, and a group naming the draft state anywhere
+    but as its dashed last part, and passes a workflow setting none.
+    """
+    assert altered.reported(audited) == (altered.message or "")
 
 
 def test_the_kit_check_reads_past_a_job_calling_a_reusable_workflow(audited: Copy):

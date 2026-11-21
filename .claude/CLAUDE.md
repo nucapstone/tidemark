@@ -240,7 +240,7 @@ The rules below supersede the autonomy granted by auto mode, and both are absolu
 | An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file`, a lone `gh issue edit` of the body, title, or blockers on an issue the user wrote or is assigned | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
-Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
+Pushes go out once per completed body of work, since every push to a PR out of draft reruns the check suite.
 
 A `.claude/` edit a denial stops is neither dropped nor made another way (*a formatter, a task, a script*), but written as a unified diff against the live file to `~/.claude/decisions/blocked-edits/tidemark-<short-name>.diff`, opening on a comment naming the path, the reason, and the test command, whose path the session reports before carrying on.
 
@@ -321,7 +321,7 @@ Tests live under `tests/` and run through `pytest` under the `[tool.pytest]` tab
 
 Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. Where a PR touches code hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*), and where none exists, name the constraint in the PR body's Implementation Notes for a reviewer reading a coverage failure.
 
-Each change passes `mise check` before its commit, CI runs the suites on every push, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
+Each change passes `mise check` before its commit, CI runs the suites on every push to a pull request out of draft, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
 
 ---
 

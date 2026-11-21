@@ -73,7 +73,7 @@ def update(
     6. Commits the files that changed and pushes them to a draft pull
        request in the open milestone, on a new branch, `update/` and the
        day's date, or onto the branch of the pull request an earlier update
-       left open
+       left open, where no CI runs until the pull request is marked ready
 
     It asks before fetching whether to ask every source for every file
     again, defaulting to no, below the lines each check that fails prints,

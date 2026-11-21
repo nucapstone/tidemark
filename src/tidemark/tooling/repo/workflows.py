@@ -28,8 +28,67 @@ class GateCheck(Check):
     """
     Every workflow ends on a gate job that waits for every other job in it,
     and each gate job's name is the status check the main-branch ruleset
-    requires.
+    requires. A workflow a pull request triggers runs nothing on a draft and
+    runs once more when the draft is marked ready.
+
+    A job its `if` skips reports `Success` and blocks no merge,
+    even as a required check, so every job of such a workflow takes
+    `!github.event.pull_request.draft` as its `if`, and the gate
+    takes `always()` before it so a failed job still fails the gate. A
+    `workflow_dispatch` run carries no pull request, whose missing property
+    reads as an empty string, so every job runs there. `ready_for_review` is
+    not among the trigger's default types, so the workflow lists it beside
+    them, and `.claude/docs/ci.md` cites GitHub for each.
+
+    A run joining a concurrency group cancels the group's pending run, and
+    its in-progress run too under `cancel-in-progress`, so a run a draft's
+    last push starts could cancel the run marking it ready starts. The group
+    key of such a workflow therefore ends on the draft state, keeping the
+    two runs in separate groups. A string `concurrency` is the group key.
     """
+
+    def drafted(self) -> Iterator[Finding]:
+        """
+        Names each workflow a pull request triggers whose types leave out
+        `ready_for_review`, whose concurrency group a draft run shares with
+        a ready one, and each of its jobs whose `if` is not the draft guard.
+        """
+        draft  = "!github.event.pull_request.draft"
+        guards = {"gate": f"always() && {draft}"}
+
+        for path, jobs in self.tree.jobs.items():
+            if "pull_request" not in (triggers := self.tree.triggers(path)):
+                continue
+
+            state       = "-${{ github.event.pull_request.draft }}"
+            concurrency = self.tree.parsed(path).get("concurrency", state)
+            if not str(
+                concurrency.get("group") if isinstance(concurrency, dict)
+                else concurrency
+            ).endswith(state):
+                yield Finding(
+                    file    = path,
+                    message = "the concurrency group leaves out the draft state, "
+                    "so a draft run can cancel the run on a ready pull request"
+                )
+
+            types = (triggers["pull_request"] or {}).get("types", [])
+            if "ready_for_review" not in types:
+                yield Finding(
+                    file    = path,
+                    message = "the pull_request trigger leaves out ready_for_review, "
+                    "so marking a draft ready runs nothing"
+                )
+
+            yield from self.listed(
+                {
+                    name
+                    for name, job in jobs.items()
+                    if job.expression != guards.get(name, draft)
+                },
+                "jobs set an if other than the draft guard",
+                path
+            )
 
     def scan(self) -> Iterator[Finding]:
         """
@@ -40,6 +99,7 @@ class GateCheck(Check):
           in its workflow
         - A status check the main-branch ruleset requires that no gate job is
           named for, and a gate job the ruleset does not require
+        - Each finding `drafted` makes
         """
         required = {
             check["context"]
@@ -82,6 +142,7 @@ class GateCheck(Check):
             gates - required,
             "gate job names that main.json does not require as checks"
         )
+        yield from self.drafted()
 
 
 class KitCheck(Check):
