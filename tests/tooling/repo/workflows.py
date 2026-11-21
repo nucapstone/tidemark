@@ -128,6 +128,30 @@ def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
                 check   = GateCheck,
                 message = "the concurrency group leaves out the draft state, so a "
                 "draft run can cancel the run on a ready pull request",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  group +: ).*",
+                replacement = r"\1${{ github.workflow }}-"
+                "${{ github.event.pull_request.draft }}-${{ github.ref }}"
+            ),
+            id = "group-draft-inside"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the concurrency group leaves out the draft state, so a "
+                "draft run can cancel the run on a ready pull request",
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"(  group +: ).*",
+                replacement = r"\1${{ github.workflow }}"
+                "${{ github.event.pull_request.draft }}"
+            ),
+            id = "group-draft-undashed"
+        ),
+        param(
+            Altered(
+                check   = GateCheck,
+                message = "the concurrency group leaves out the draft state, so a "
+                "draft run can cancel the run on a ready pull request",
                 path        = ".github/workflows/site.yml",
                 pattern     = r"concurrency:\n(?:  .*\n)+",
                 replacement = "concurrency:\n"
@@ -180,7 +204,8 @@ def test_the_gate_check_holds_a_pull_request_workflow_off_drafts(
     skip, while reading a guard inside the `${{ }}` wrapper as it reads one
     outside it. It names a concurrency group, in mapping or string form,
     that a draft run shares with a ready one, even where the draft run
-    cancels nothing in progress, and passes a workflow setting none.
+    cancels nothing in progress, and a group naming the draft state anywhere
+    but as its dashed last part, and passes a workflow setting none.
     """
     assert altered.reported(audited) == (altered.message or "")
 
