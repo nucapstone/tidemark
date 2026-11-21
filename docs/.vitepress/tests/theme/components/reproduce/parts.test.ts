@@ -69,6 +69,10 @@ describe('the release picker', () => {
     const { chip, list } = picker()
     expect([chip.attributes('aria-label'), list.attributes('aria-label'), list.attributes('role')])
       .toStrictEqual(['Release 1.4.0, Newest, Nov 21, 5.4 GB, Release to replay', 'Release to replay', 'listbox'])
+    expect(list.findAll('.tm-menu-option').map(row => row.attributes('aria-label'))).toStrictEqual([
+      'Release 1.4.0, Newest, Nov 21, 5.4 GB', 'Release 1.2.0, Nov 7, 5.3 GB', 'Release 1.0.0, Oct 24, 3.7 GB',
+      'Release 0.4.0, Oct 15, 2.9 GB'
+    ])
   })
 })
 
