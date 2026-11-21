@@ -375,6 +375,7 @@
   --outline-offset-176: var(--tm-space-176);
   --outline-offset-204: var(--tm-space-204);
   --outline-offset-240: var(--tm-space-240);
+  --outline-offset-264: var(--tm-space-264);
   --outline-offset-304: var(--tm-space-304);
   --outline-offset-340: var(--tm-space-340);
   --outline-offset-368: var(--tm-space-368);
@@ -548,6 +549,7 @@
   --ring-offset-width-176: var(--tm-space-176);
   --ring-offset-width-204: var(--tm-space-204);
   --ring-offset-width-240: var(--tm-space-240);
+  --ring-offset-width-264: var(--tm-space-264);
   --ring-offset-width-304: var(--tm-space-304);
   --ring-offset-width-340: var(--tm-space-340);
   --ring-offset-width-368: var(--tm-space-368);
@@ -760,6 +762,7 @@
   --spacing-176: var(--tm-space-176);
   --spacing-204: var(--tm-space-204);
   --spacing-240: var(--tm-space-240);
+  --spacing-264: var(--tm-space-264);
   --spacing-304: var(--tm-space-304);
   --spacing-340: var(--tm-space-340);
   --spacing-368: var(--tm-space-368);
@@ -1049,6 +1052,7 @@
   --text-underline-offset-176: var(--tm-space-176);
   --text-underline-offset-204: var(--tm-space-204);
   --text-underline-offset-240: var(--tm-space-240);
+  --text-underline-offset-264: var(--tm-space-264);
   --text-underline-offset-304: var(--tm-space-304);
   --text-underline-offset-340: var(--tm-space-340);
   --text-underline-offset-368: var(--tm-space-368);

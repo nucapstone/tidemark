@@ -119,9 +119,14 @@ describe('the deploy a published release starts', () => {
 })
 
 /**
+ * The instant GitHub published each release a case lists.
+ */
+const PUBLISHED_AT = '2026-11-14T21:38:44Z'
+
+/**
  * The line `gh api` prints for release `tag`, which is a draft or a prerelease
  * where `kept` says so and carries the assets `assets` names, each of `size`
- * bytes.
+ * bytes, published at `PUBLISHED_AT`.
  */
 const release = (
   tag    : string,
@@ -132,8 +137,15 @@ const release = (
   assets     : assets.map(name => ({ name, size })),
   draft      : kept === 'draft',
   prerelease : kept === 'prerelease',
+  published  : PUBLISHED_AT,
   tag        : tag
 })
+
+/**
+ * Release `tag` as a replay reads it, at `bytes` bytes and published at
+ * `PUBLISHED_AT`.
+ */
+const kept = (tag: string, bytes = 2e9) => ({ bytes, published: PUBLISHED_AT, tag })
 
 /**
  * The owner and name of the repository the manifest names.
@@ -142,20 +154,19 @@ const slug = (): string => new URL(projectFacts(import.meta.url).repository).pat
 
 describe('the releases a replay can rebuild', () => {
   it('keeps each published release up to the recorded version that carries its site, '
-   + 'newest first, beside its bytes', () => {
+   + 'newest first, beside its bytes and when it was published', () => {
     const printed = [
       release('1.2.0'), release('1.10.0'), release('1.1.0', ['tables.tar']),
       release('1.2.1', ['site.tar', 'data.tar', 'tables.tar'], '', 1.5e9),
       release('1.3.1', undefined, 'draft'), release('1.3.2', undefined, 'prerelease'), release('1.4.0'), ''
     ].join('\n')
-    expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([
-      { bytes: 2e9, tag: '1.4.0' }, { bytes: 4.5e9, tag: '1.2.1' }, { bytes: 2e9, tag: '1.2.0' }
-    ])
+    expect(visuals.replayable(import.meta.url, () => printed))
+      .toStrictEqual([kept('1.4.0'), kept('1.2.1', 4.5e9), kept('1.2.0')])
   })
 
   it.each(['1.3.0'])('leaves out %s, whose replay fails', tag => {
     const printed = [release(tag), release('1.2.0')].join('\n')
-    expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([{ bytes: 2e9, tag: '1.2.0' }])
+    expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([kept('1.2.0')])
   })
 
   it('lists the releases of the repository the manifest names', () => {
@@ -184,8 +195,9 @@ describe('the releases a replay can rebuild', () => {
     vi.resetModules()
     const { replayable } = await import('../../lib/config/visuals.ts')
     expect([replayable(import.meta.url), run.mock.calls[0]!.slice(0, 2)]).toStrictEqual([
-      [{ bytes: 2e9, tag: '1.4.0' }],
-      ['gh', ['api', `repos/${slug()}/releases`, '--paginate', '--jq', expect.stringContaining('.tag_name')]]
+      [kept('1.4.0')],
+      ['gh', ['api', `repos/${slug()}/releases`, '--paginate', '--jq',
+        expect.stringMatching(/published: \.published_at\b.*tag: \.tag_name\b/u)]]
     ])
     vi.doUnmock('node:child_process')
   })
