@@ -1,6 +1,8 @@
-import { expect } from '@playwright/test'
+import { type Page, expect } from '@playwright/test'
+import { APPEARANCE_KEY }    from 'vitepress/dist/client/shared.js'
 
 import { opened, test } from '../common/browser/fixtures.ts'
+import { REPLAYABLE }   from '../common/reproduce/releases.ts'
 
 /**
  * The widths the Reproduce overview's release picker is checked at: a phone,
@@ -9,21 +11,55 @@ import { opened, test } from '../common/browser/fixtures.ts'
 const WIDTHS = [390, 768, 1280, 1920] as const
 
 /**
- * The boxes of the Reproduce overview's title card and each part of it, and
- * how far the card's content edge, inside its border and padding, reaches
- * past the release chip's right edge.
+ * The boxes of the Reproduce overview's title card and each part of it, how
+ * far the card's content edge, inside its border and padding, reaches past the
+ * release chip's right edge, how far the chip's caret sits after its words,
+ * and whether the picker's caption sits beside the chip rather than above it.
  *
  * Args:
  *   header: The title card.
  */
 const framed = (header: Element) => {
-  const style = header.computedStyleMap()
-  const width = (property: string) => (style.get(property) as CSSUnitValue).value
-  const edge  = header.getBoundingClientRect().right - width('border-right-width') - width('padding-right')
+  const style   = header.computedStyleMap()
+  const width   = (property: string) => (style.get(property) as CSSUnitValue).value
+  const edge    = header.getBoundingClientRect().right - width('border-right-width') - width('padding-right')
+  const chip    = header.querySelector('.tm-menu-chip')!.getBoundingClientRect()
+  const caption = header.querySelector('.tm-menu')!.parentElement!.firstElementChild!.getBoundingClientRect()
+  const caret   = header.querySelector('.tm-menu-caret')!.getBoundingClientRect()
   return {
-    boxes : [header, ...header.children].map(part => part.getBoundingClientRect().toJSON() as object),
-    spare : edge - header.querySelector('.tm-menu-chip')!.getBoundingClientRect().right
+    beside : caption.right <= chip.left && caption.bottom > chip.top,
+    boxes  : [header, ...header.children].map(part => part.getBoundingClientRect().toJSON() as object),
+    caret  : caret.left - header.querySelector('.tm-menu-chip .tm-menu-name')!.getBoundingClientRect().right,
+    spare  : edge - chip.right
   }
+}
+
+/**
+ * Lists `REPLAYABLE` on the Reproduce overview in place of the build's own
+ * releases, opening the overview through the router from the Tasks page's
+ * link, which a phone hides in the nav menu, so the page renders from the
+ * listing rather than the build's markup. The listing reaches the page
+ * through `window.__VP_SITE_DATA__`, the internal global VitePress's client
+ * reads its site data from.
+ *
+ * Args:
+ *   page  : The page the browser drives.
+ *   width : The window's width in pixels.
+ */
+const listed = async (page: Page, width: number) => {
+  await page.addInitScript(replayable => {
+    let held: unknown
+    Object.defineProperty(window, '__VP_SITE_DATA__', {
+      configurable : true,
+      get          : () => held,
+      set          : (data: { themeConfig: object }) => {
+        held = { ...data, themeConfig: { ...data.themeConfig, replayable } }
+      }
+    })
+  }, REPLAYABLE)
+  await opened(page, '/reproduce/tasks', width)
+  await page.locator('a[href="/reproduce/"]').first().dispatchEvent('click')
+  await page.waitForURL('**/reproduce/')
 }
 
 /**
@@ -41,21 +77,22 @@ const inked = () => {
 
 for (const width of WIDTHS) {
   test(`picking each release moves nothing on the Reproduce overview's title card at ${width} px`, async ({ page }) => {
-    await opened(page, '/reproduce/', width)
+    await listed(page, width)
     await page.evaluate(async () => { await document.fonts.ready })
     const header = page.locator('[data-visual="walkthrough"] > div > header')
     const chip   = header.locator('.tm-menu-chip')
+    await expect(header.locator('.tm-menu-option'), 'the releases listed').toHaveCount(REPLAYABLE.length)
     const before = await header.evaluate(framed)
-    const rows   = await header.locator('.tm-menu-option').count()
-    expect(rows, 'the releases listed').toBeGreaterThan(0)
-    await Array.from({ length: rows }, (_, row) => row).reduce(async (done, row) => {
+    await REPLAYABLE.reduce(async (done, { tag }, row) => {
       await done
       await chip.click()
       await header.locator('.tm-menu-option').nth(row).click()
       await expect(chip).toHaveAttribute('aria-expanded', 'false')
-      const { boxes, spare } = await header.evaluate(framed)
-      expect(boxes, `the card and its parts after pick ${row + 1}`).toStrictEqual(before.boxes)
-      expect(spare, `the chip inside the card's content edge after pick ${row + 1}`).toBeGreaterThanOrEqual(0)
+      const { beside, boxes, caret, spare } = await header.evaluate(framed)
+      expect(boxes, `the card and its parts after picking ${tag}`).toStrictEqual(before.boxes)
+      expect(spare, `the chip inside the card's content edge after picking ${tag}`).toBeGreaterThanOrEqual(0)
+      expect(caret, `the caret's gap after the chip's words after picking ${tag}`).toBeCloseTo(10, 1)
+      expect(beside, `the caption beside the chip after picking ${tag}`).toBe(width >= 768)
     }, Promise.resolve())
   })
 }
@@ -75,5 +112,28 @@ for (const [scheme, dark] of [['light', false], ['dark', true]] as const) {
       expect(closed.detail, 'the closed chip keeps its detail muted').not.toBe(closed.ink)
       expect([hovered.detail, open.detail], 'the hovered and the open chip').toStrictEqual([hovered.ink, open.ink])
       expect(new Set(open.rows), 'each row keeps the muted detail').toStrictEqual(new Set([closed.detail]))
+    })
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the release chip keeps its detail in ink once tapped open and shut on a touch phone, in the ${scheme} scheme`,
+    async ({ browser }, { project }) => {
+      const context = await browser.newContext({
+        baseURL     : project.use.baseURL,
+        colorScheme : scheme,
+        hasTouch    : true,
+        isMobile    : true,
+        viewport    : { height: 900, width: 390 }
+      })
+      await context.addInitScript(([key, chosen]) => localStorage.setItem(key, chosen), [APPEARANCE_KEY, scheme] as const)
+      const page = await context.newPage()
+      await opened(page, '/reproduce/', 390)
+      const chip = page.locator('.tm-menu-chip')
+      await chip.tap()
+      await chip.tap()
+      await expect(chip).toHaveAttribute('aria-expanded', 'false')
+      const { detail, ink } = await page.evaluate(inked)
+      expect(detail, 'the tapped chip, its tint still shown').toBe(ink)
+      await context.close()
     })
 }

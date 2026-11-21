@@ -52,8 +52,8 @@ const CHIP = tv({
  * chip takes then.
  */
 const DRESSED = {
-  chip   : 'group/chip w-max min-h-56 gap-10 py-10 pr-14 pl-12',
-  detail : 'whitespace-nowrap text-left group-hover/chip:text-ink group-aria-expanded/chip:text-ink',
+  chip   : 'w-max min-h-56 gap-10 py-10 pr-14 pl-12',
+  detail : 'whitespace-nowrap text-left lit:text-ink',
   group  : 'py-8',
   mark   : 'row-span-2',
   name   : 'gap-3',

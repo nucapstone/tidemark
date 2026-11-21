@@ -16,6 +16,10 @@
 /* A part a machine marks checked, such as a switch turned on or a radio picked. */
 @custom-variant on (&[data-state='checked']);
 
+/* A part inside a menu's chip while the chip is hovered or open, matching the selector the legacy sheet
+   tints the chip by, with no media guard. */
+@custom-variant lit (&:where(.tm-menu-chip:is(:hover, [data-state='open']) *));
+
 /* The ring the keyboard's focus draws around a part, in the link's color and set off from it. */
 @utility focus-ring {
   outline        : var(--tm-stroke-2) solid var(--tm-link);
