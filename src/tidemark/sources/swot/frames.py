@@ -26,7 +26,7 @@ from pandera.typing.polars import DataFrame
 from polars                import Boolean, Expr, Float64, Int64, List, String, col, lit, when
 from typing                import Any, Self
 
-from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
+from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig, Quality, Surface, Variant
 from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
 from tidemark.sources.swot.corrections import Correction
 from tidemark.sources.swot.exceptions  import Unattributed
@@ -602,24 +602,29 @@ class SampleSchema(PartSchema):
         distance of zero therefore keeps every sample, and one above zero
         keeps the samples at least that far out to sea.
 
-        Each level rebuilds its height through `Correction.rebuilt`,
-        on Level 2 from the height `config` names and on Level 3 from
-        `ssha_unfiltered`. `Samples.nearby` gives each Level 3 sample the
-        load tide as `load_tide_fes`, which the Level 2 Expert file of the
-        same pass computes from the same FES2022 model, since only AVISO's
-        Technical file separates the load tide from `ocean_tide` (Table
-        6). The Level 3 file names no ellipsoid for its sum, whereas it
-        names its mean sea surface as CNES_CLS_2025, which AVISO publishes
-        above WGS 84. A Level 3 sample counts as good at a `quality_flag`
-        of `good` or `eclipse`, the values 0 and 3 the handbook recommends
-        keeping (§2.5), whatever band `config` names. The product carries
-        no random error or surface type, so those columns stay empty, and
-        the editing that set `quality_flag` already read the surface type
-        (§2.5).
+        Level 2 reads the height `config` names, rebuilding it through
+        `Correction.rebuilt` from `ssh_karin_2` where that is `h_s`, and
+        Level 3 rebuilds its height the same way from `ssha_unfiltered`.
+        `Samples.nearby` gives each Level 3 sample the load tide as
+        `load_tide_fes`, which the Level 2 Expert file of the same pass
+        computes from the same FES2022 model, since only AVISO's Technical
+        file separates the load tide from `ocean_tide` (Table 6). The Level
+        3 file names no ellipsoid for its sum, whereas it names its mean
+        sea surface as CNES_CLS_2025, which AVISO publishes above WGS 84.
+        A Level 3 sample counts as good at a `quality_flag` of `good`
+        or `eclipse`, the values 0 and 3 the handbook recommends keeping
+        (§2.5), whatever band `config` names. The product carries no random
+        error or surface type, so those columns stay empty, and the editing
+        that set `quality_flag` already read the surface type (§2.5).
         """
         match level:
             case Level.L2:
-                height   = col(config.height)
+                given  = col(config.height.variable)
+                height = (
+                    Correction.rebuilt(given, level)
+                    if config.height is Height.H_S
+                    else given
+                )
                 measures = [
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
@@ -632,7 +637,7 @@ class SampleSchema(PartSchema):
                     )
                 ]
             case Level.L3:
-                height   = col("ssha_unfiltered")
+                height   = Correction.rebuilt(col("ssha_unfiltered"), level)
                 measures = [
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
@@ -641,7 +646,7 @@ class SampleSchema(PartSchema):
 
         return [
             lit(level).alias("product"),
-            Correction.rebuilt(height, level).alias("height_ellipsoid"),
+            height.alias("height_ellipsoid"),
             Correction.modeled(level).alias("tide_fes"),
             *measures,
             config.seaward(col("coastline_distance")).alias("coast")

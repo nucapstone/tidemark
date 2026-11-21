@@ -32,7 +32,7 @@ No Level 3 file carries either solid tide to add back, so the Level 2 height tak
 | Pole tide | Its ocean part | Backs out | `pole_tide` sums the solid Earth, ocean, and load pole tides, so taking it out removes the ocean part the gauge reads as well, whereas Ray and colleagues took the ocean pole tide out of each gauge series, a change at periods of 12 and 14 months[^ray2023] that a median over several years of passes averages out |
 | Short-period ocean tide | Yes | Keeps | The tide raises and lowers the water against the gauge's sensor, so the gauge reads it in full, and `ssh_karin_2` keeps it, whereas Level 3 adds `ocean_tide` back to the anomaly, and [Against the FES Tide](../findings/tides.md#against-the-fes-tide) sets it against each gauge's fitted tide |
 | Solid Earth tide | No | Backs out | The body tide moves the ground and the gauge together, so the gauge reads none of it, and the Level 3 anomaly already leaves it out |
-| Wet troposphere | No | Substitutes | Near the coast, land in the radiometer's view spoils its reading of the water vapor that delays the radar, where a weather model's correction kept more valid measurements with the same accuracy against gauges[^gomezenri2026], so the height reads `ssh_karin_2`, and the `height` setting reads `ssh_karin` in its place |
+| Wet troposphere | No | Substitutes | Near the coast, land in the radiometer's view spoils its reading of the water vapor that delays the radar, where a weather model's correction kept more valid measurements with the same accuracy against gauges[^gomezenri2026], so $h_S$ reads `ssh_karin_2`, and the `height` setting reads either product height as it stands in its place |
 
 <!-- /tidemark-corrections -->
 

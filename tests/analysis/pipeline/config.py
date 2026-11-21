@@ -311,15 +311,13 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
     assert flag.select(Quality.banded("flag")).item() == band
 
 
-def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
+def test_the_default_height_is_the_water_surface_elevation_rebuilt_from_ssh_karin_2():
     """
-    Asserts that the deviation is the median distance of the heights from
-    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
-    it was.
+    Asserts that a selection reads $h_S$ by default, rebuilt from
+    `ssh_karin_2` and read in that height's quality band.
     """
-    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
-        1 / ndtri(0.75)
-    )
+    assert PipelineConfig().height is Height.H_S
+    assert Height.H_S.variable == "ssh_karin_2"
 
 
 @mark.parametrize("variant", list(Variant))
@@ -386,7 +384,18 @@ def test_each_height_names_the_band_its_table_keeps_for_it(height: Height):
     samples table keeps of Level 2, read from that height's own quality
     flag.
     """
-    assert SampleSchema.bands(Level.L2)[height.band] == f"{height}_qual"
+    assert SampleSchema.bands(Level.L2)[height.band] == f"{height.variable}_qual"
+
+
+def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
+    """
+    Asserts that the deviation is the median distance of the heights from
+    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
+    it was.
+    """
+    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
+        1 / ndtri(0.75)
+    )
 
 
 @mark.parametrize("uncertainty", list(Uncertainty))

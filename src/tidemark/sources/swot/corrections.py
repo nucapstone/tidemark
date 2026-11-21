@@ -201,8 +201,9 @@ class Correction(StrEnum):
                 "Near the coast, land in the radiometer's view spoils its reading of "
                 "the water vapor that delays the radar, where a weather model's "
                 "correction kept more valid measurements with the same accuracy "
-                "against gauges[^gomezenri2026], so the height reads `ssh_karin_2`, "
-                "and the `height` setting reads `ssh_karin` in its place"
+                "against gauges[^gomezenri2026], so $h_S$ reads `ssh_karin_2`, "
+                "and the `height` setting reads either product height as it "
+                "stands in its place"
             )
 
     @property

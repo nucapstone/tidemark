@@ -183,8 +183,11 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
 
 class Height(StrEnum):
     """
-    Names the sea surface height a selection reads from a Level 2 file, each
-    member spelled as the variable JPL D-56407 names.
+    Names the sea surface height a selection reads from a Level 2 file,
+    `H_S` for the water surface elevation $h_S$ that `Correction.rebuilt`
+    computes from `ssh_karin_2` and the samples table's correction columns,
+    and each other member spelled as the variable JPL D-56407 names, read as
+    the product gives it.
 
     JPL D-56407 corrects `ssh_karin` for the wet troposphere with the
     satellite's radiometer and `ssh_karin_2` with a weather model, which
@@ -193,6 +196,7 @@ class Height(StrEnum):
     that reason.
     """
 
+    H_S         = auto()
     SSH_KARIN   = auto()
     SSH_KARIN_2 = auto()
 
@@ -202,7 +206,16 @@ class Height(StrEnum):
         Names the column of a samples table holding the quality band of
         the height.
         """
-        return f"{self}_quality"
+        return f"{self.variable}_quality"
+
+    @property
+    def variable(self) -> str:
+        """
+        Names the Level 2 variable the height is read from.
+        """
+        match self:
+            case Height.H_S : return Height.SSH_KARIN_2.value
+            case _          : return self.value
 
 
 class Level(StrEnum):
@@ -521,12 +534,13 @@ class PipelineConfig(
     leaves the rate unbiased.
     """
 
-    height: Height = Height.SSH_KARIN_2
+    height: Height = Height.H_S
     """
     The sea surface height a selection reads from a Level 2 file, by
-    default `ssh_karin_2`, whose weather model leaves no void where the
-    radiometer reads land, the height Hay and colleagues read beside the
-    coast.
+    default `h_s`, the water surface elevation rebuilt from `ssh_karin_2`,
+    whose weather model leaves no void where the radiometer reads land, the
+    height Hay and colleagues read beside the coast, whereas `ssh_karin` and
+    `ssh_karin_2` read the product's height as it stands.
     """
 
     jump_cycles: Annotated[int, Field(ge=1, le=12)] = 4

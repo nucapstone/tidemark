@@ -362,7 +362,7 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
     above the mean sea surface, with the solid Earth, load, and pole tides
     out, since each moves the crust a gauge stands on.
 
-    On Level 2 the height is the one `height` names, read in its own
+    On Level 2 the height is the variable `height` reads, in its own
     quality band, less `mean_sea_surface_cnescls` and each tide `CRUST`
     names, `solid_earth_tide`, `pole_tide`, and `load_tide_fes`, as JPL
     D-56407 sets each term out (§4.3.5), adding `height_cor_xover` where
@@ -383,7 +383,7 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
             above = reduce(
                 sub,
                 map(col, CRUST),
-                col(height) - col("mean_sea_surface_cnescls")
+                col(height.variable) - col("mean_sea_surface_cnescls")
             ) + (col("height_cor_xover") if corrected else lit(0))
             band, baseline = col(height.band), col("crid")
             temporality    = Temporality.processed(baseline)

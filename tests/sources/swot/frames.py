@@ -298,10 +298,11 @@ def test_a_table_missing_a_declared_column_fails_its_schema():
 @mark.usefixtures("data")
 def test_a_level_2_height_adds_the_crossover_and_takes_out_the_tides_of_the_crust():
     """
-    Asserts that a Level 2 height adds the crossover correction to the
-    height the settings name and takes out the solid Earth tide, the pole
-    tide, and the permanent tide, 30.14 mm at 45 degrees north, which the
-    product leaves in it.
+    Asserts that $h_S$, the default height, adds the crossover correction to
+    `ssh_karin_2` and takes out the solid Earth tide, the pole tide, and the
+    permanent tide, 30.14 mm at 45 degrees north, which the product leaves
+    in it, whereas `ssh_karin` and `ssh_karin_2` read as the product gives
+    them.
     """
     frame = DataFrame([sample(-27.0, Level.L2)]).with_columns(
         height_cor_xover = lit(0.05),
@@ -315,8 +316,9 @@ def test_a_level_2_height_adds_the_crossover_and_takes_out_the_tides_of_the_crus
     assert selected(frame)["height_ellipsoid"] == approx(
         -27.0 + 0.05 - 0.1 - 0.002 + 0.03014375
     )
-    assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(
-        -30.0 + 0.05 - 0.1 - 0.002 + 0.03014375
+    assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(-30.0)
+    assert selected(frame, height=Height.SSH_KARIN_2)["height_ellipsoid"] == approx(
+        -27.0
     )
 
 

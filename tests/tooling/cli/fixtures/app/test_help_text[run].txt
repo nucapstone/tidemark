@@ -88,11 +88,14 @@ anything.
 │                              repeating each year leaves the rate unbiased.   │
 │                              [default: 3.0]                                  │
 │ --height CHOICE              The sea surface height a selection reads from a │
-│                              Level 2 file, by default ssh_karin_2, whose     │
+│                              Level 2 file, by default h_s, the water surface │
+│                              elevation rebuilt from ssh_karin_2, whose       │
 │                              weather model leaves no void where the          │
 │                              radiometer reads land, the height Hay and       │
-│                              colleagues read beside the coast. [choices:     │
-│                              ssh-karin, ssh-karin-2] [default: ssh-karin-2]  │
+│                              colleagues read beside the coast, whereas       │
+│                              ssh_karin and ssh_karin_2 read the product's    │
+│                              height as it stands. [choices: h-s, ssh-karin,  │
+│                              ssh-karin-2] [default: h-s]                     │
 │ --jump-cycles INT            The most repeats of SWOT's 21-day orbit each    │
 │                              window around a known change holds when         │
 │                              tidemark measure measures the jump the change   │
