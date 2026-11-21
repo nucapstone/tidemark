@@ -341,6 +341,24 @@ def test_a_level_3_height_adds_back_every_correction_its_anomaly_removed():
     )
 
 
+@mark.usefixtures("data")
+@mark.parametrize(
+    ("level", "ocean"),
+    [(Level.L2, "ocean_tide_fes"), (Level.L3, "ocean_tide")]
+)
+def test_a_sample_carries_the_fes_tide_without_its_load_tide(level: Level, ocean: str):
+    """
+    Asserts that a sample of either level carries as `tide_fes` the ocean
+    tide its level holds less the load tide.
+    """
+    frame = DataFrame([sample(-27.0, level)]).with_columns(
+        load_tide_fes = lit(0.01),
+        **{ocean: lit(0.5)}
+    )
+
+    assert selected(frame)["tide_fes"] == approx(0.49)
+
+
 @mark.parametrize(
     ("band", "setting", "kept"),
     [

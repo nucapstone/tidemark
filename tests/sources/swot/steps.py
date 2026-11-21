@@ -1228,3 +1228,20 @@ def test_a_pass_on_navd88_spreads_as_its_heights_on_navd88_spread(
     assert ellipsoid["mad"] == approx(0.0, abs=1e-9)
     assert navd88["mad"] > 1e-3
     assert navd88["uncertainty_analytic"] > ellipsoid["uncertainty_analytic"]
+
+
+@mark.usefixtures("data")
+def test_a_pass_on_the_ellipsoid_carries_the_fes_tide_of_its_samples():
+    """
+    Asserts that a pass reduced on the ellipsoid carries the median FES tide
+    of its kept samples, the ocean tide less the load tide, as a pass on
+    NAVD 88 does.
+    """
+    kept(
+        Level.L3,
+        [sample(-27.0, Level.L3, load=0.01, meters=500.0 * (k + 1)) for k in range(8)]
+    )
+
+    (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+
+    assert row["tide_fes"] == approx(-0.01)

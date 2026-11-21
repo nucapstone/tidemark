@@ -1,5 +1,5 @@
 {
-    "parts"  : "f88e48def20b1596ab399b9fec53f13c01f7f8f96537a5c60cceb2c63d9063a9",
+    "parts"  : "b3ae0bcf8a33812081438277d8dca8a656efd223ef5327340d31381244d187f4",
     "assets" : {
         "NOTICE.md": {
             "digest"  :
@@ -451,9 +451,16 @@
 
         "swot-expert-058.tar.zst": {
             "digest"  :
-                "sha256:a67f8275ecf7e43883fcca816ee0aa14ac9d434e0a21e85425f810d3ad4eb7db",
+                "sha256:ba94586c22613c191af1b4e68e895e1fc67cfa257d90694efd1cbf19bcf0fe60",
             "release" : null,
-            "size"    : 1536510
+            "size"    : 1558166
+        },
+
+        "swot-expert-059.tar.zst": {
+            "digest"  :
+                "sha256:fdcd73e3315cdbfc2937b39ff9c546ada67dcc7cd349c6caec94413933f38743",
+            "release" : null,
+            "size"    : 318288
         },
 
         "swot-expert-405.tar.zst": {
@@ -1711,9 +1718,9 @@
 
         "swot-l3-unsmoothed-058.tar.zst": {
             "digest"  :
-                "sha256:558515b5ed276045f856a7a97fe9d656f4560b9868bc9626cb417ed5cc6e3914",
+                "sha256:0cc601580f4ffab19ed58909f9f827aa9e0d3f51ac0c897019380aa99ffa2375",
             "release" : null,
-            "size"    : 7540816
+            "size"    : 11398973
         },
 
         "swot-l3-unsmoothed.tar.zst": {
@@ -2124,9 +2131,16 @@
 
         "swot-unsmoothed-058.tar.zst": {
             "digest"  :
-                "sha256:ae8595b2da9b633e8207c3b28a038f4be79361e6a9b2b30059785f277f204e8a",
+                "sha256:6edca410c5d179fecd19b8bb0aad6460e53f15aca7075ff57f2f00bc68782bc5",
             "release" : null,
-            "size"    : 42392066
+            "size"    : 42951768
+        },
+
+        "swot-unsmoothed-059.tar.zst": {
+            "digest"  :
+                "sha256:01bb44b8352b2c93fe9bea685ef8bfafb0318b324169a2e815f5292cdd598e64",
+            "release" : null,
+            "size"    : 10269410
         },
 
         "swot-unsmoothed-405.tar.zst": {

@@ -191,8 +191,8 @@ def test_the_row_records_the_median_of_each_term_beside_the_height():
     """
     Asserts that the row on NAVD 88 carries the median over the kept samples
     of the frame change, the geoid height, the height above the ellipsoid,
-    and the FES tide, and that a row on the ellipsoid carries the height
-    alone.
+    and the FES tide, and that a row on the ellipsoid carries the height and
+    none of the conversion's steps.
     """
     navd88    = gathered().reduced(PipelineConfig(), default_rng(0))
     ellipsoid = replace(gathered(), terms={}).reduced(

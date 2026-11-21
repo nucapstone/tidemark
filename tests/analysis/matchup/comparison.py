@@ -234,15 +234,14 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
     """
     Asserts that the targets `far` picks out are those whose bias sits
     further below zero than the RMSD at any anchor, from the lowest bias up,
-    and that a neighbor accounts for each of them but Lindsey Brook in the
-    shipped comparison.
+    and that a neighbor accounts for each of them in the shipped comparison.
     """
     far = comparison.far(catalog, neighbors)
 
     assert far[KEY].to_list() == [
         BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT
     ]
-    assert far["traced"].to_list() == [False, True, True, True]
+    assert far["traced"].all()
     assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
 
 
@@ -673,8 +672,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "biased",
-            ", whereas no neighbor accounts for the bias at Lindsey Brook in Rockland "
-            "and Town Pier in Jonesport.",
+            ", whereas no neighbor accounts for the bias at Town Pier in Jonesport.",
             id = "one side untraced"
         ),
         param(

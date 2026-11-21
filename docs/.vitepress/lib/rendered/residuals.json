@@ -18,7 +18,7 @@
             "mad"       : 3.6,
             "median"    : 9.6,
             "offset"    : null,
-            "passes"    : 43,
+            "passes"    : 44,
             "station"   : "Greenstream_tide_ME_RKL",
             "tier"      : "high",
             "uncertain" : false
@@ -93,9 +93,9 @@
             "anchor"    : false,
             "label"     : "Jordan's Pier, Milbridge",
             "mad"       : 3.7,
-            "median"    : -65.5,
+            "median"    : -65.4,
             "offset"    : null,
-            "passes"    : 83,
+            "passes"    : 84,
             "station"   : "Hohonu_tide_Jordans_Pier_ME",
             "tier"      : "high",
             "uncertain" : false
@@ -103,10 +103,10 @@
         {
             "anchor"    : false,
             "label"     : "Kennebunkport",
-            "mad"       : 3.4,
-            "median"    : 3.4,
+            "mad"       : 3.2,
+            "median"    : 3.5,
             "offset"    : null,
-            "passes"    : 69,
+            "passes"    : 70,
             "station"   : "Hohonu_tide_Kennebunkport_ME_KBT",
             "tier"      : "high",
             "uncertain" : false
@@ -114,10 +114,10 @@
         {
             "anchor"    : false,
             "label"     : "Town Pier, Jonesport",
-            "mad"       : 7.9,
-            "median"    : -43.6,
+            "mad"       : 8.7,
+            "median"    : -44.1,
             "offset"    : null,
-            "passes"    : 74,
+            "passes"    : 75,
             "station"   : "Hohonu_tide_ME_JON",
             "tier"      : "high",
             "uncertain" : false
@@ -158,10 +158,10 @@
         {
             "anchor"    : false,
             "label"     : "Stonington Harbor",
-            "mad"       : 3.6,
-            "median"    : -72.8,
+            "mad"       : 3.7,
+            "median"    : -72.9,
             "offset"    : null,
-            "passes"    : 48,
+            "passes"    : 49,
             "station"   : "Hohonu_tide_Stonington_Harbor_ME",
             "tier"      : "lower",
             "uncertain" : false
@@ -194,7 +194,7 @@
             "mad"       : 2.6,
             "median"    : 5.8,
             "offset"    : 1.8,
-            "passes"    : 164,
+            "passes"    : 165,
             "station"   : "NWLON_8413320",
             "tier"      : "high",
             "uncertain" : false
@@ -214,9 +214,9 @@
             "anchor"    : true,
             "label"     : "Seavey Island",
             "mad"       : 10.4,
-            "median"    : 5.3,
+            "median"    : 5.6,
             "offset"    : null,
-            "passes"    : 112,
+            "passes"    : 113,
             "station"   : "NWLON_8419870",
             "tier"      : "high",
             "uncertain" : false
@@ -235,10 +235,10 @@
         {
             "anchor"    : false,
             "label"     : "Lindsey Brook, Rockland",
-            "mad"       : 57.3,
-            "median"    : -320.1,
+            "mad"       : 71.1,
+            "median"    : -314.7,
             "offset"    : null,
-            "passes"    : 10,
+            "passes"    : 11,
             "station"   : "brown_tide_ME_RLB",
             "tier"      : "pending",
             "uncertain" : false
@@ -246,10 +246,10 @@
         {
             "anchor"    : false,
             "label"     : "Rockland Public Landing, Rockland",
-            "mad"       : 1.9,
-            "median"    : 9.2,
+            "mad"       : 2.8,
+            "median"    : 8.5,
             "offset"    : null,
-            "passes"    : 8,
+            "passes"    : 9,
             "station"   : "brown_tide_ME_RPL",
             "tier"      : "lower",
             "uncertain" : false

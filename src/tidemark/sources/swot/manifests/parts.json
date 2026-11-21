@@ -3172,6 +3172,14 @@
                     "48b59931e515b13e15057b926517fcf9ce916d6f778d03f4c59cdd2e3b91fd1a",
                 "SWOT_L2_LR_SSH_Expert_058_563_20261111T141630_20261111T150758_PID0_01.nc" :
                     "8fb47ebffeded0b0ad2df1b2b31e033a2dd45a37509d6e2d534918d406758d29",
+                "SWOT_L2_LR_SSH_Expert_058_576_20261112T012519_20261112T021647_PID0_01.nc" :
+                    "304d56c16714a5431956a63bcf4cd046a52dd9f451747acf0e9bc7672bb724b4",
+                "SWOT_L2_LR_SSH_Expert_059_007_20261112T141701_20261112T150829_PID0_01.nc" :
+                    "f7fab4f04fd0f56955960fcedd68996a3a371c7cd8cefdd52518680e454ecfbc",
+                "SWOT_L2_LR_SSH_Expert_059_035_20261113T141732_20261113T150900_PID0_01.nc" :
+                    "ce43b8c276c6c2569f52b73e36b41fa4b85631e99633a0f1d06d053fe0be0937",
+                "SWOT_L2_LR_SSH_Expert_059_078_20261115T030946_20261115T040114_PID0_01.nc" :
+                    "5426c5337c0ed504c4caa2ca7b2e660534a4bb33b81ff495fe64f0a27d1529d6",
                 "SWOT_L2_LR_SSH_Expert_405_009_20230119T153728_20230119T162835_PGD0_01.nc" :
                     "2c50294c06ee9f142284cb7e98ee28452e31fb816dd4b6bd04690a4f32257c3c",
                 "SWOT_L2_LR_SSH_Expert_406_009_20230120T152806_20230120T161913_PGD0_01.nc" :
@@ -5003,6 +5011,14 @@
                     "1cf00eb0b11f49ab9f2c1a6bf47e4e2c6849830f55cf7703099262417b69fbbc",
                 "SWOT_L2_LR_SSH_Unsmoothed_058_563_20261111T141631_20261111T150757_PID0_01.nc" :
                     "2765960a27bec7827428f26e022fb22a3cddb3f0d94f3685d78f907486262f20",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_576_20261112T012519_20261112T021646_PID0_01.nc" :
+                    "18ef8f00497f74f4a2a6352765ee4904a2d3d3d2a5254270b34dcd3a72e427ab",
+                "SWOT_L2_LR_SSH_Unsmoothed_059_007_20261112T141702_20261112T150829_PID0_01.nc" :
+                    "7d32ced93031052407acd558f22504bec820dc2dedc7ff9f0ee9fdc8083e497a",
+                "SWOT_L2_LR_SSH_Unsmoothed_059_035_20261113T141733_20261113T150900_PID0_01.nc" :
+                    "e30081347c130fffa9c8fa5e73fb41d390a7859766a75d39ecd729d06c6ffa80",
+                "SWOT_L2_LR_SSH_Unsmoothed_059_078_20261115T030947_20261115T040113_PID0_01.nc" :
+                    "9b06f6f55d5e02973a4ca2b0ce7bd0e6877a9fc023afec4e8f98bcd9874185b6",
                 "SWOT_L2_LR_SSH_Unsmoothed_405_009_20230119T153729_20230119T162835_PGD0_01.nc" :
                     "5e5165783f3195c5f73bc776b183a67a6c613d3646c21542669e5ca10df10a77",
                 "SWOT_L2_LR_SSH_Unsmoothed_406_009_20230120T152807_20230120T161912_PGD0_01.nc" :
@@ -6247,7 +6263,9 @@
                 "SWOT_L3_LR_SSH_Unsmoothed_057_548_20261021T043943_20261021T053109_v3.0.nc" :
                     "333de967857d8ce093baf3f2eeef133b373bd345a66d4ad43e3e72bc662f7e0a",
                 "SWOT_L3_LR_SSH_Unsmoothed_058_007_20261022T173156_20261022T182323_v3.0.nc" :
-                    "9a017f29be958681cfc298ce9b260840d767def9b1f01f1d95b7ad71b79f10e1"
+                    "9a017f29be958681cfc298ce9b260840d767def9b1f01f1d95b7ad71b79f10e1",
+                "SWOT_L3_LR_SSH_Unsmoothed_058_035_20261023T173227_20261023T182354_v3.0.nc" :
+                    "912ff83229d187c0fef66cea8f75227220e3526e538decfa3f0d87aa2a2f0a9b"
             }
         }
     },
@@ -9763,6 +9781,14 @@
                     "48b59931e515b13e15057b926517fcf9ce916d6f778d03f4c59cdd2e3b91fd1a",
                 "SWOT_L2_LR_SSH_Expert_058_563_20261111T141630_20261111T150758_PID0_01.nc" :
                     "8fb47ebffeded0b0ad2df1b2b31e033a2dd45a37509d6e2d534918d406758d29",
+                "SWOT_L2_LR_SSH_Expert_058_576_20261112T012519_20261112T021647_PID0_01.nc" :
+                    "304d56c16714a5431956a63bcf4cd046a52dd9f451747acf0e9bc7672bb724b4",
+                "SWOT_L2_LR_SSH_Expert_059_007_20261112T141701_20261112T150829_PID0_01.nc" :
+                    "f7fab4f04fd0f56955960fcedd68996a3a371c7cd8cefdd52518680e454ecfbc",
+                "SWOT_L2_LR_SSH_Expert_059_035_20261113T141732_20261113T150900_PID0_01.nc" :
+                    "ce43b8c276c6c2569f52b73e36b41fa4b85631e99633a0f1d06d053fe0be0937",
+                "SWOT_L2_LR_SSH_Expert_059_078_20261115T030946_20261115T040114_PID0_01.nc" :
+                    "5426c5337c0ed504c4caa2ca7b2e660534a4bb33b81ff495fe64f0a27d1529d6",
                 "SWOT_L2_LR_SSH_Expert_405_009_20230119T153728_20230119T162835_PGD0_01.nc" :
                     "2c50294c06ee9f142284cb7e98ee28452e31fb816dd4b6bd04690a4f32257c3c",
                 "SWOT_L2_LR_SSH_Expert_406_009_20230120T152806_20230120T161913_PGD0_01.nc" :
@@ -11595,6 +11621,14 @@
                     "1cf00eb0b11f49ab9f2c1a6bf47e4e2c6849830f55cf7703099262417b69fbbc",
                 "SWOT_L2_LR_SSH_Unsmoothed_058_563_20261111T141631_20261111T150757_PID0_01.nc" :
                     "2765960a27bec7827428f26e022fb22a3cddb3f0d94f3685d78f907486262f20",
+                "SWOT_L2_LR_SSH_Unsmoothed_058_576_20261112T012519_20261112T021646_PID0_01.nc" :
+                    "18ef8f00497f74f4a2a6352765ee4904a2d3d3d2a5254270b34dcd3a72e427ab",
+                "SWOT_L2_LR_SSH_Unsmoothed_059_007_20261112T141702_20261112T150829_PID0_01.nc" :
+                    "7d32ced93031052407acd558f22504bec820dc2dedc7ff9f0ee9fdc8083e497a",
+                "SWOT_L2_LR_SSH_Unsmoothed_059_035_20261113T141733_20261113T150900_PID0_01.nc" :
+                    "e30081347c130fffa9c8fa5e73fb41d390a7859766a75d39ecd729d06c6ffa80",
+                "SWOT_L2_LR_SSH_Unsmoothed_059_078_20261115T030947_20261115T040113_PID0_01.nc" :
+                    "9b06f6f55d5e02973a4ca2b0ce7bd0e6877a9fc023afec4e8f98bcd9874185b6",
                 "SWOT_L2_LR_SSH_Unsmoothed_405_009_20230119T153729_20230119T162835_PGD0_01.nc" :
                     "5e5165783f3195c5f73bc776b183a67a6c613d3646c21542669e5ca10df10a77",
                 "SWOT_L2_LR_SSH_Unsmoothed_406_009_20230120T152807_20230120T161912_PGD0_01.nc" :
@@ -12840,7 +12874,9 @@
                 "SWOT_L3_LR_SSH_Unsmoothed_057_548_20261021T043943_20261021T053109_v3.0.nc" :
                     "333de967857d8ce093baf3f2eeef133b373bd345a66d4ad43e3e72bc662f7e0a",
                 "SWOT_L3_LR_SSH_Unsmoothed_058_007_20261022T173156_20261022T182323_v3.0.nc" :
-                    "9a017f29be958681cfc298ce9b260840d767def9b1f01f1d95b7ad71b79f10e1"
+                    "9a017f29be958681cfc298ce9b260840d767def9b1f01f1d95b7ad71b79f10e1",
+                "SWOT_L3_LR_SSH_Unsmoothed_058_035_20261023T173227_20261023T182354_v3.0.nc" :
+                    "912ff83229d187c0fef66cea8f75227220e3526e538decfa3f0d87aa2a2f0a9b"
             }
         }
     },
