@@ -81,8 +81,8 @@ describe('picking a release', () => {
     const { chip, list, shown, tag } = picker()
     await chip.trigger('click')
     await list.findAll('.tm-menu-option')[2]!.trigger('click')
-    expect([tag.value, shown.text()])
-      .toStrictEqual(['1.0.0', expect.stringContaining('About 3.7 GB to download')])
+    expect([tag.value, chip.find('.tm-menu-detail').text(), shown.text()])
+      .toStrictEqual(['1.0.0', 'Oct 24 · 3.7 GB', expect.stringContaining('About 3.7 GB to download')])
   })
 
   test.each(['Enter', ' '])('writes the release the keys reach on %j, closing onto the chip', async key => {
