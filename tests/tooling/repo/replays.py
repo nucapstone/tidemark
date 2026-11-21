@@ -8,6 +8,7 @@ GitHub, beside a real clone of a tag from each side of the move of the
 shipped files, which a replay finds by name.
 """
 
+from asyncio           import run as awaited
 from collections.abc   import Callable, Mapping
 from common.clones     import tagging
 from common.hooks      import ROOT
@@ -36,7 +37,7 @@ from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.origins     import Origins
 from tidemark.tooling.repo             import replays
 from tidemark.tooling.repo.clones      import Clone
-from tidemark.tooling.repo.replays     import Compared, Replay
+from tidemark.tooling.repo.replays     import Checked, Compared, Replay
 
 pytestmark = mark.reads()
 
@@ -310,35 +311,66 @@ def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
     Asserts that a check runs under `MISE_QUIET`, which keeps the line mise
     prints naming each task it starts out of the lines the check records.
     """
-    checked = replays.Check.ran(
-        Clone(path=tmp_path),
-        [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
+    checked = awaited(
+        replays.Check.ran(
+            tmp_path / "cache",
+            Clone(path=tmp_path),
+            [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
+        )
     )
 
     assert checked.lines == ["1"]
 
 
-@mark.usefixtures("data")
-def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
+@fixture
+def checking(monkeypatch: MonkeyPatch) -> Callable[[str], Replay]:
     """
-    Asserts that a replay runs every check inside the clone, one after
-    another whatever each finds, and writes beside the clone whether each
-    passed and every line it printed, to stdout and to stderr alike, as
-    `data:compare --check` prints each gauge whose readings differ to
-    stderr.
-    """
-    replay = Replay(tag="1.1.0")
-    replay.directory.mkdir(parents=True)
+    Makes the factory of a replay of tag `1.1.0` whose every check runs the
+    Python program it is given in this interpreter, under the check's name
+    as its one argument, inside a clone directory of the replay's own. Each
+    check runs a real interpreter, since pytest-subprocess 1.6.0 fakes an
+    asyncio process with a pipe transport Python 3.15 cannot finalize.
 
-    for name, command in Replay.checks.items():
-        fp.register(
-            list(command),
-            returncode = int(name in {"compare", "schedule"}),
-            stderr     = "Hohonu_tide_Bath_ME holds other readings\n"
-            if name == "compare"
-            else "",
-            stdout = "looks holds 3309 rows\n\n" if name == "schedule" else ""
+    Returns:
+        The function taking the program.
+    """
+    def replaying(program: str) -> Replay:
+        """
+        Makes the clone directory and points every check at `program`.
+
+        Returns:
+            The replay.
+        """
+        replay = Replay(tag="1.1.0")
+        replay.clone.path.mkdir(parents=True)
+        monkeypatch.setattr(
+            Replay,
+            "checks",
+            {name: (executable, "-c", program, name) for name in Checked}
         )
+
+        return replay
+
+    return replaying
+
+
+@mark.usefixtures("data")
+def test_a_replay_runs_every_check_and_writes_what_each_found(
+    checking: Callable[[str], Replay]
+):
+    """
+    Asserts that a replay writes beside the clone whether each check passed
+    and every line it printed, to stdout and to stderr alike, in the order
+    the checks are named, each check computing into a cache of its own named
+    for it.
+    """
+    replay = checking(
+        "from os import environ\n"
+        "from sys import argv, exit, stderr\n"
+        "print('warned', file=stderr)\n"
+        "print(environ['HAMILTON_CACHE_DIR'], end='\\n\\n')\n"
+        "exit(argv[1] in {'compare', 'schedule'})\n"
+    )
 
     assert {name: each.passed for name, each in replay.check().items()} == {
         "compare"   : False,
@@ -348,20 +380,91 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
         "snapshots" : True
     }
 
-    written = loads((replay.directory / "checks.json").read_text(encoding="utf-8"))
+    written = loads(replay.results.read_text(encoding="utf-8"))
 
-    assert "--update=none" in written["snapshots"]["command"]
-    assert {name: written[name] for name in ("compare", "schedule")} == {
-        "compare"  : {
-            "command" : join(Replay.checks["compare"]),
-            "passed"  : False,
-            "lines"   : ["Hohonu_tide_Bath_ME holds other readings"]
+    assert list(written) == list(Checked)
+    assert written["schedule"] == {
+        "command" : join(Replay.checks[Checked.SCHEDULE]),
+        "passed"  : False,
+        "lines"   : [
+            "warned",
+            str(replay.clone.path / ".cache" / "hamilton" / "schedule")
+        ]
+    }
+    assert {name: each["lines"] for name, each in written.items()} == {
+        name: ["warned", str(replay.clone.path / ".cache" / "hamilton" / name)]
+        for name in Checked
+    }
+
+
+@mark.usefixtures("data")
+def test_a_replay_runs_its_checks_at_once(checking: Callable[[str], Replay]):
+    """
+    Asserts that every check starts before any ends, each marking that it
+    started and passing only once it reads every other check's mark, which
+    checks run one after another never read.
+    """
+    # Each check waits up to 30 s for the others, against the well under a
+    # second the whole test takes when every check starts at once.
+    replay = checking(
+        "from pathlib import Path\n"
+        "from sys import argv, exit\n"
+        "from time import monotonic, sleep\n"
+        f"names = {[str(name) for name in Checked]}\n"
+        "Path(argv[1]).touch()\n"
+        "deadline = monotonic() + 30\n"
+        "marks = [Path(name) for name in names]\n"
+        "while not all(map(Path.exists, marks)) and monotonic() < deadline:\n"
+        "    sleep(0.01)\n"
+        "exit(not all(map(Path.exists, marks)))\n"
+    )
+
+    assert [name for name, each in replay.check().items() if not each.passed] == []
+
+
+def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
+    tmp_path: Path
+):
+    """
+    Asserts that a comparison counts the files both sites hold alike, names
+    each file that differs beside each visual the rebuild's `visuals.json`
+    says it feeds, names each file one site holds alone, and leaves out the
+    hidden files the Pages artifact leaves out.
+    """
+    weighed = {
+        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "front"    : {"data": [], "files": ["index.html"]},
+        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
+    }
+    released = site(
+        files = {
+            ".nojekyll"             : b"",
+            "coverage.json"         : b"{}",
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"old"
         },
-        "schedule" : {
-            "command" : join(Replay.checks["schedule"]),
-            "passed"  : False,
-            "lines"   : ["looks holds 3309 rows"]
+        root = tmp_path / "released"
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"new",
+            "visuals.json"          : dumps(weighed).encode()
         }
+    )
+
+    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
+        "same"   : 1,
+        "differ" : [
+            {"file": "coverage.json",          "held": "released", "visuals": []},
+            {
+                "file"    : "methods/schedule.html",
+                "held"    : "both",
+                "visuals" : ["calendar", "ring"]
+            },
+            {"file": "visuals.json",           "held": "rebuilt",  "visuals": []}
+        ]
     }
 
 
@@ -1149,6 +1252,15 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     assert [argv[argv.index("--port") + 1] for argv in started] == list(map(str, ports))
     assert {argv[argv.index("--logLevel") + 1] for argv in started} <= {"warn"}
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
+
+
+def test_the_snapshot_check_updates_no_snapshot():
+    """
+    Asserts that the snapshot check runs the figures test under
+    `--update=none`, so a figure that drew differently fails it rather than
+    rewriting the snapshot.
+    """
+    assert "--update=none" in Replay.checks[Checked.SNAPSHOTS]
 
 
 def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():

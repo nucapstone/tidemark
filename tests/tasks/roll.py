@@ -23,6 +23,7 @@ from shlex             import join
 from shutil            import copyfile
 from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
+from sys               import executable
 from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
@@ -257,6 +258,41 @@ def answered(
         return sent
 
     return answer
+
+
+@fixture
+def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None]:
+    """
+    Makes the function pointing the compare and measure checks at Python
+    programs this interpreter runs, which `fp` lets through, since
+    pytest-subprocess 1.6.0 fakes an asyncio process with a pipe transport
+    Python 3.15 cannot finalize. The measure check passes, and the compare
+    check prints `Hohonu_tide_Bath_ME holds other readings` to stderr and
+    fails where it is told to.
+
+    Returns:
+        The function taking whether the compare check fails.
+    """
+    def pointing(failing: bool):
+        """
+        Points both checks at their programs and lets each through `fp`.
+        """
+        checks = {
+            **Replay.checks,
+            Checked.COMPARE : (
+                executable, "-c",
+                "from sys import exit, stderr\n"
+                "print('Hohonu_tide_Bath_ME holds other readings', file=stderr)\n"
+                f"exit({int(failing)})\n"
+            ),
+            Checked.MEASURE : (executable, "-c", "pass")
+        }
+        monkeypatch.setattr(Replay, "checks", checks)
+
+        for name in (Checked.COMPARE, Checked.MEASURE):
+            fp.pass_command(list(checks[name]))
+
+    return pointing
 
 
 @fixture
@@ -1500,6 +1536,7 @@ def test_a_tar_the_check_cannot_read_reaches_no_draft(
 
 
 def test_the_check_of_a_release_s_tars_seeds_every_pack_at_once(
+    checking    : Callable[[bool], None],
     fp          : FakeProcess,
     gathered    : Callable[[int, str, type], None],
     monkeypatch : MonkeyPatch,
@@ -1518,8 +1555,7 @@ def test_the_check_of_a_release_s_tars_seeds_every_pack_at_once(
     )
     fp.register(["mise", "install", "--quiet"])
     fp.register(["mise", "x", "--", "uv", "sync", "--quiet"])
-    fp.register(list(Replay.checks[Checked.COMPARE]))
-    fp.register(list(Replay.checks[Checked.MEASURE]))
+    checking(False)
     gathered(len(Pack), "seeded", roll.Matching)
 
     assert roll.Matching.read(
@@ -1602,6 +1638,7 @@ def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
 @mark.parametrize("cached", [param(True, id="cached"), param(False, id="drafted")])
 def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
     cached      : bool,
+    checking    : Callable[[bool], None],
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
     pins        : Path,
@@ -1653,12 +1690,7 @@ def test_the_tars_a_commit_pins_are_checked_in_a_clone_of_that_commit(
     )
     fp.register(["mise", "install", "--quiet"])
     fp.register(["mise", "x", "--", "uv", "sync", "--quiet"])
-    fp.register(
-        list(Replay.checks[Checked.COMPARE]),
-        returncode = 1,
-        stderr     = "Hohonu_tide_Bath_ME holds other readings\n"
-    )
-    fp.register(list(Replay.checks[Checked.MEASURE]))
+    checking(True)
 
     assert (
         roll.Matching.read(HEAD, packs, "0.4.0").failed,
