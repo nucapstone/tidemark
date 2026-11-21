@@ -6,6 +6,7 @@ the `site:replay` task and each step it runs read, the clone kept under
 run.
 """
 
+from asyncio         import create_subprocess_exec, gather, run as awaited
 from collections.abc import Sequence
 from enum            import StrEnum, auto
 from errno           import EADDRINUSE
@@ -59,26 +60,32 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
     @classmethod
-    def ran(cls, clone: Clone, command: Sequence[str]) -> Self:
+    async def ran(cls, cache: Path, clone: Clone, command: Sequence[str]) -> Self:
         """
         Runs `command` inside `clone` under its environment, with
-        `MISE_QUIET` keeping out the line mise prints naming each task it
-        starts, and reads what it printed to either stream, stderr written
-        into stdout, and how it exited.
+        `HAMILTON_CACHE_DIR` naming `cache` as the directory the analysis
+        graph keeps its results in and `MISE_QUIET` keeping out the line
+        mise prints naming each task it starts, and reads what it printed to
+        either stream, stderr written into stdout, and how it exited.
         """
-        ran = run(
-            command,
-            cwd      = clone.path,
-            encoding = "utf-8",
-            env      = clone.environment | {"MISE_QUIET": "1"},
-            stderr   = STDOUT,
-            stdout   = PIPE
+        ran = await create_subprocess_exec(
+            *command,
+            cwd = clone.path,
+            env = clone.environment | {
+                "HAMILTON_CACHE_DIR" : str(cache),
+                "MISE_QUIET"         : "1"
+            },
+            stderr = STDOUT,
+            stdout = PIPE
         )
+        printed, _ = await ran.communicate()
 
         return cls(
             command = join(command),
-            lines   = [line for line in ran.stdout.splitlines() if line.strip()],
-            passed  = ran.returncode == 0
+            lines   = [
+                line for line in printed.decode("utf-8").splitlines() if line.strip()
+            ],
+            passed = ran.returncode == 0
         )
 
 
@@ -304,7 +311,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def failed(self) -> list[Checked]:
         """
         Reads each check `checks.json` records as failing, in the order
-        `checks` runs them.
+        `checks` names them.
         """
         checked = loads(self.results.read_text(encoding="utf-8"))
 
@@ -375,16 +382,33 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def check(self) -> dict[Checked, Check]:
         """
-        Runs each of `checks` inside the clone, one after another whatever
-        each finds, and writes what each found into `checks.json` beside
-        the clone.
+        Runs every one of `checks` inside the clone at once, each computing
+        into a cache of its own at the clone's `.cache/hamilton/<check>/`.
+        Once every check has ended, it writes what each found into
+        `checks.json` beside the clone, in the order `checks` names them.
 
         Returns:
             Each check under its name.
         """
-        checked = {
-            name: Check.ran(self.clone, argv) for name, argv in self.checks.items()
-        }
+        async def checking() -> list[Check]:
+            """
+            Starts every check and waits until each has ended.
+
+            Returns:
+                What each check found, in the order `checks` names them.
+            """
+            return await gather(
+                *(
+                    Check.ran(
+                        self.clone.path / ".cache" / "hamilton" / name,
+                        self.clone,
+                        argv
+                    )
+                    for name, argv in self.checks.items()
+                )
+            )
+
+        checked = dict(zip(self.checks, awaited(checking()), strict=True))
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),
