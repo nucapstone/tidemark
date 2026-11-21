@@ -898,33 +898,6 @@ def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_record
     assert not [*clone.glob(".seed-*")]
 
 
-@mark.parametrize(
-    "names, matching",
-    [
-        param(
-            [
-                "coops.tar.zst.3", "erddap.tar.zst", "coops.tar.zst",
-                "coops.tar.zst.x", "coops.tar.zst.12", "notes.txt"
-            ],
-            ["coops.tar.zst.3", "coops.tar.zst", "coops.tar.zst.12"],
-            id = "the tar and every numbered piece"
-        ),
-        param(["erddap.tar.zst", "xcoops.tar.zst"], [], id="none")
-    ]
-)
-def test_every_file_of_a_tar_is_picked_out_whatever_its_number(
-    matching : list[str],
-    names    : list[str]
-):
-    """
-    Asserts that every file of a tar is picked out of a release's files in
-    their order, the tar itself and each numbered piece, a piece past the
-    first number missing among them, leaving out every other tar's file and
-    a name that only starts like one of the tar's.
-    """
-    assert Pack.COOPS.matching(names) == matching
-
-
 def test_a_release_pinning_every_tar_to_an_earlier_one_still_seeds(
     coops       : Path,
     monkeypatch : MonkeyPatch,
@@ -964,44 +937,31 @@ def test_a_release_pinning_every_tar_to_an_earlier_one_still_seeds(
     assert Release.carrying(Pack.COOPS).tag == "0.4.0"
 
 
-@mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
-def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    spoiled     : bool,
-    station     : Path,
-    tmp_path    : Path
+@mark.parametrize(
+    "names, matching",
+    [
+        param(
+            [
+                "coops.tar.zst.3", "erddap.tar.zst", "coops.tar.zst",
+                "coops.tar.zst.x", "coops.tar.zst.12", "notes.txt"
+            ],
+            ["coops.tar.zst.3", "coops.tar.zst", "coops.tar.zst.12"],
+            id = "the tar and every numbered piece"
+        ),
+        param(["erddap.tar.zst", "xcoops.tar.zst"], [], id="none")
+    ]
+)
+def test_every_file_of_a_tar_is_picked_out_whatever_its_number(
+    matching : list[str],
+    names    : list[str]
 ):
     """
-    Asserts that a second read of a tar in pieces downloads nothing, taking
-    each piece from the cache under the SHA-256 GitHub lists for it, and
-    that a piece in the cache no longer reading as its digest is downloaded
-    again.
+    Asserts that every file of a tar is picked out of a release's files in
+    their order, the tar itself and each numbered piece, a piece past the
+    first number missing among them, leaving out every other tar's file and
+    a name that only starts like one of the tar's.
     """
-    monkeypatch.setattr(Release, "largest", 64)
-    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    asked   = []
-    gh      = Release.gh
-    released(carried={Pack.COOPS: written})
-    released(carried={Pack.COOPS: written})
-    monkeypatch.setattr(
-        Release,
-        "gh",
-        classmethod(
-            lambda cls, *arguments: asked.append(arguments[1]) or gh(*arguments)
-        )
-    )
-    names     = [path.name for path in written]
-    release   = Release.carrying(Pack.COOPS)
-    first, *_ = release.downloaded(names)
-
-    if spoiled:
-        first.write_bytes(b"spoiled")
-
-    assert [path.name for path in release.downloaded(names)] == [
-        release.carried[name].hexdigest for name in names
-    ]
-    assert asked.count("download") == len(written) + spoiled
+    assert Pack.COOPS.matching(names) == matching
 
 
 def test_a_release_unpacks_each_tar_from_the_release_its_record_names(
@@ -1076,6 +1036,46 @@ def test_a_release_unpacks_each_tar_from_the_release_its_record_names(
     assert pools.call_args_list == [call(2)]
 
 
+@mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
+def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    spoiled     : bool,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a second read of a tar in pieces downloads nothing, taking
+    each piece from the cache under the SHA-256 GitHub lists for it, and
+    that a piece in the cache no longer reading as its digest is downloaded
+    again.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    asked   = []
+    gh      = Release.gh
+    released(carried={Pack.COOPS: written})
+    released(carried={Pack.COOPS: written})
+    monkeypatch.setattr(
+        Release,
+        "gh",
+        classmethod(
+            lambda cls, *arguments: asked.append(arguments[1]) or gh(*arguments)
+        )
+    )
+    names     = [path.name for path in written]
+    release   = Release.carrying(Pack.COOPS)
+    first, *_ = release.downloaded(names)
+
+    if spoiled:
+        first.write_bytes(b"spoiled")
+
+    assert [path.name for path in release.downloaded(names)] == [
+        release.carried[name].hexdigest for name in names
+    ]
+    assert asked.count("download") == len(written) + spoiled
+
+
 def test_a_release_whose_record_pins_none_of_a_pack_spans_the_tars_it_carries(
     coops       : Path,
     monkeypatch : MonkeyPatch,
@@ -1095,6 +1095,19 @@ def test_a_release_whose_record_pins_none_of_a_pack_spans_the_tars_it_carries(
     release = Release.tagged("0.4.0")
 
     assert release.spanned(Pack.COOPS) == [[(release.carried[coops.name], "0.4.0")]]
+
+
+def test_a_release_whose_tag_reads_as_no_version_is_passed_over(
+    coops    : Path,
+    released : Releasing
+):
+    """
+    Asserts that a release whose tag reads as no version, as one published
+    from the browser can, is passed over rather than stopping every seed.
+    """
+    released(carried={Pack.COOPS: [coops]}, skipped=("browser-notes",))
+
+    assert Release.carrying(Pack.COOPS).tag == "0.4.0"
 
 
 @mark.parametrize(
@@ -1206,17 +1219,36 @@ def test_a_named_release_is_read_by_its_tag_or_the_newest_published_by_a_day(
         assert Release.chosen(named).tag == chosen
 
 
-def test_a_release_whose_tag_reads_as_no_version_is_passed_over(
-    coops    : Path,
-    released : Releasing
+def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_none(
+    released : Releasing,
+    tmp_path : Path
 ):
     """
-    Asserts that a release whose tag reads as no version, as one published
-    from the browser can, is passed over rather than stopping every seed.
+    Asserts that each file `restored` moves out of a tar, its
+    `manifest.json` among them, carries a modification time no earlier than
+    a file written just before the restore, while every entry of the tar
+    keeps time zero.
     """
-    released(carried={Pack.COOPS: [coops]}, skipped=("browser-notes",))
+    root = tmp_path / "root"
+    held = root / "gauges" / "noaa"
+    held.mkdir(parents=True)
+    Store.manifest(held).write_text("{}")
+    (held / "month.parquet").write_bytes(b"month")
+    pack  = Pack.COOPS
+    tars  = tarred(pack, root, directory=tmp_path / "tars", root=root)
+    clone = tmp_path / "clone"
+    released(carried={pack: tars})
+    before = tmp_path / "before"
+    before.touch()
 
-    assert Release.carrying(Pack.COOPS).tag == "0.4.0"
+    Release.tagged("0.4.0").restored(pack, clone)
+
+    with opened(tars[0]) as tar:
+        assert {entry.mtime for entry in tar} == {0}
+    assert all(
+        path.stat().st_mtime_ns >= before.stat().st_mtime_ns
+        for path in clone.rglob("*")
+    )
 
 
 @mark.usefixtures("data")
