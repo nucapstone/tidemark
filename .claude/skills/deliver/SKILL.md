@@ -78,7 +78,7 @@ The one note that reliably earns its place here is a data-access constraint the 
 
 ## Step 5: Draft the PR
 
-The weekly bump takes the one fixed body at `bump.md` beside this skill, written into the Step 6 scratch file with each `<version>` replaced by the version `mise bump` wrote (*`sed "s/<version>/0.5.0/g" .claude/skills/deliver/bump.md`*), so it drafts nothing and keeps no note. That body names no issue, because the branch `gh issue develop` created for the bump issue links the pull request to it, and the merge closes it.
+The version bump takes the one fixed body at `bump.md` beside this skill, written into the Step 6 scratch file with each `<version>` replaced by the version `mise bump` wrote (*`sed "s/<version>/0.5.0/g" .claude/skills/deliver/bump.md`*), so it drafts nothing and keeps no note. That body names no issue, because the branch `gh issue develop` created for the bump issue links the pull request to it, and the merge closes it.
 
 Every other PR body is drafted in this conversation following the template at `.claude/docs/pr-template.md` and the content rules at `.claude/docs/spec-writing.md`. The body is exactly what the scratch file behind `gh pr create --body-file` carries, so it opens on its first section while the title and labels are passed as their own flags:
 
@@ -156,7 +156,7 @@ Lead with what the recipe itself does not carry:
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
 5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through a later commit on the branch before the merge
 
-Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the edit writing the ⚓ Files to Review section from the number the create call returns, per `.claude/docs/git-workflow.md` → Opening the PR, which every pull request takes, the weekly bump included:
+Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the edit writing the ⚓ Files to Review section from the number the create call returns, per `.claude/docs/git-workflow.md` → Opening the PR, which every pull request takes, the version bump included:
 
 ```bash
 cd ~/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>

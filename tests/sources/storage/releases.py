@@ -1813,7 +1813,6 @@ def test_a_milestone_names_the_release_it_ships_and_the_next_minor_line(
     """
     milestone = Milestone(
         description = None,
-        due_on      = None,
         number      = 4,
         title       = title
     )
@@ -1830,7 +1829,6 @@ def test_a_milestone_titled_outside_the_version_form_stops_on_one_line(title: st
     """
     milestone = Milestone(
         description = None,
-        due_on      = None,
         number      = 4,
         title       = title
     )
