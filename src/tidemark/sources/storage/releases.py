@@ -16,7 +16,7 @@ fetch` seeds from them.
 
 from collections.abc     import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from compression.zstd    import CompressionParameter, ZstdError, ZstdFile
-from contextlib          import contextmanager
+from contextlib          import contextmanager, suppress
 from datetime            import UTC, date, datetime, time
 from enum                import StrEnum, auto
 from hashlib             import sha256
@@ -45,7 +45,7 @@ from tidemark.site.docs.outputs          import Document
 from tidemark.site.identity.terminal     import Status, Unit, indented
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.shipped    import Shipped
+from tidemark.sources.storage.shipped    import Shipped, Worktrees
 from tidemark.sources.storage.store      import Fingerprint, Store
 
 
@@ -746,7 +746,7 @@ class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
     @property
     def held(self) -> bool:
         """
-        Reads whether `Release.cache` keeps the file, at its size.
+        Reads whether the file `kept` locates exists, at its size.
         """
         return self.kept.is_file() and self.kept.stat().st_size == self.size
 
@@ -760,11 +760,10 @@ class Pin(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
     @property
     def kept(self) -> Path:
         """
-        Locates the file in `Release.cache`, under its digest in
-        hexadecimal, where `Release.downloaded` keeps each file it
-        downloads.
+        Locates the file under its digest in hexadecimal, as `Release.kept`
+        finds it.
         """
-        return Release.cache() / self.hexdigest
+        return Release.kept(self.hexdigest)
 
     def asset(self, name: str) -> Asset:
         """
@@ -860,8 +859,30 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         for name, pin in self.assets.items():
             if not pin.held:
-                pin.kept.unlink(missing_ok=True)
-                pin.kept.hardlink_to(directory / name)
+                (kept := Release.cache() / pin.hexdigest).unlink(missing_ok=True)
+                kept.hardlink_to(directory / name)
+
+    @classmethod
+    def checked_out(cls) -> list[Self]:
+        """
+        Reads the record the working tree of each worktree of the clone
+        holds, as `Worktrees.read` lists them, committed or not, leaving out
+        each worktree holding none or one this record cannot read.
+        """
+        shipped = cls.destination()
+        if not shipped.is_relative_to(repository := Store.repository()):
+            return []
+
+        records = []
+        for worktree in Worktrees.read(repository).paths:
+            with suppress(FileNotFoundError, ValidationError):
+                records.append(
+                    cls.model_validate_json(
+                        (worktree / shipped.relative_to(repository)).read_bytes()
+                    )
+                )
+
+        return records
 
     @classmethod
     def destination(cls) -> Path:
@@ -916,8 +937,8 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def missing(self, names: Iterable[str]) -> list[str]:
         """
-        Names each of `names` whose pinned file `Release.cache` lacks, or
-        holds at another size, in the order given.
+        Names each of `names` whose pinned file no cache holds, or one holds
+        at another size, as `Pin.held` reads it, in the order given.
         """
         return [name for name in names if not self.assets[name].held]
 
@@ -967,12 +988,14 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def prune(self):
         """
-        Removes from `Release.cache` each file neither the record nor the
-        record of a tag a replay seeded pins, as `replayed` reads them, such
-        as a tar an earlier `packs.json` pinned, once a download or a roll
-        finishes, leaving a cache that a clone links to another checkout's
-        as it stands, since that checkout's own `packs.json` decides what it
-        keeps. A file another prune removed first is passed over.
+        Removes from `Release.cache` each file that neither the record,
+        nor the record of a tag a replay seeded, nor the record in the
+        working tree of a worktree of the clone pins, as `replayed` and
+        `checked_out` read them, such as a tar an earlier `packs.json`
+        pinned, once a download or a roll finishes, leaving a cache that
+        a clone links to another checkout's as it stands, since that
+        checkout's own `packs.json` decides what it keeps. A file another
+        prune removed first is passed over.
         """
         cache = Release.cache()
 
@@ -980,13 +1003,13 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             return
 
         pinned = {
-            pin.kept
-            for record in [self, *self.replayed()]
+            pin.hexdigest
+            for record in [self, *self.replayed(), *self.checked_out()]
             for pin in record.assets.values()
         }
 
         for path in cache.iterdir():
-            if path.is_file() and path not in pinned:
+            if path.is_file() and path.name not in pinned:
                 path.unlink(missing_ok=True)
 
     @classmethod
@@ -1144,10 +1167,13 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @staticmethod
     def cache() -> Path:
         """
-        Locates `.cache/releases/`, where each file a seed downloads is kept
-        under its SHA-256, as `Store.cache` resolves it.
+        Locates the `.cache/releases/` beside the git directory every
+        worktree of the clone shares, as `Worktrees.read` finds it, where
+        each file a pack pins or a seed downloads is kept under its SHA-256,
+        so a file outlives the worktree that packed it. A plain clone keeps
+        it in its own `.cache/`, as `Store.cache` resolves it.
         """
-        return Store.cache("releases")
+        return Worktrees.read(Store.repository()).root / ".cache" / "releases"
 
     def carries(self, pack: Pack) -> bool:
         """
@@ -1311,6 +1337,33 @@ class Release(BaseModel, extra="ignore", frozen=True):
                       `answered` sets out.
         """
         return cls.answered(*arguments, "--repo", cls.repository())
+
+    @staticmethod
+    def kept(name: str) -> Path:
+        """
+        Locates the file `name` names in `cache`, or in the
+        `.cache/releases/` of a worktree of the clone where `cache` lacks
+        it, as `Worktrees.read` lists them, so a file a checkout keeps in
+        its own cache is read where it stands.
+
+        Returns:
+            The first such file, or its place in `cache` where none holds
+            it.
+        """
+        return next(
+            (
+                path
+                for folder in [
+                    Release.cache(),
+                    *(
+                        worktree / ".cache" / "releases"
+                        for worktree in Worktrees.read(Store.repository()).paths
+                    )
+                ]
+                if (path := folder / name).is_file()
+            ),
+            Release.cache() / name
+        )
 
     @classmethod
     def listed(cls) -> list[Self]:
@@ -1602,18 +1655,18 @@ class Joined(RawIOBase):
 class TarPiece(RawIOBase):
     """
     One piece of a tar a seed reads, the file `asset` names, which the
-    release `tag` names carries, read from `Release.cache` where the cache
-    keeps it under its digest and `served` is unset, and otherwise through
-    `gh release download` while each byte is written to a temporary folder
-    in the cache. Every byte read passes through SHA-256, and at its end the
-    piece is checked against the digest GitHub lists, a download then taking
-    its digest's name in the cache.
+    release `tag` names carries, read where `Release.kept` finds it
+    under its digest and `served` is unset, and otherwise through `gh
+    release download` while each byte is written to a temporary folder in
+    `Release.cache`. Every byte read passes through SHA-256, and at its end
+    the piece is checked against the digest GitHub lists, a download then
+    taking its digest's name in the cache.
     """
 
     def __init__(self, asset: Asset, tag: str, *, served: bool = False):
         """
-        Opens the piece, taking it from the cache where the cache keeps it
-        and `served` is unset, and starting its download otherwise.
+        Opens the piece, taking it from where `Release.kept` finds it where
+        `served` is unset, and starting its download otherwise.
 
         Raises:
             Unseeded: When `gh` cannot run, as `Release.streamed` sets out.
@@ -1626,8 +1679,8 @@ class TarPiece(RawIOBase):
         self.process : Popen[bytes] | None            = None
         self.written : BinaryIO | None                = None
 
-        if self.kept.is_file() and not served:
-            self.source: IO[bytes] = self.kept.open("rb")
+        if (held := Release.kept(self.kept.name)).is_file() and not served:
+            self.source: IO[bytes] = held.open("rb")
             return
 
         self.kept.parent.mkdir(exist_ok=True, parents=True)
@@ -1663,9 +1716,9 @@ class TarPiece(RawIOBase):
         Raises:
             Unseeded: When `gh` exits with an error, as `Release.refusal`
                       names it beside the piece, or the piece differs from
-                      its listed digest or GitHub lists none for it, a kept
-                      piece then removed from the cache so the next seed
-                      downloads it.
+                      its listed digest or GitHub lists none for it, a piece
+                      `Release.cache` kept then removed from it so the next
+                      seed downloads it.
         """
         if self.process is not None and (status := self.process.wait()):
             refused = Release.refusal(self.process.stderr.read().decode(), status)
@@ -1675,7 +1728,7 @@ class TarPiece(RawIOBase):
             self.asset.check(self.hashed.hexdigest())
         except Unseeded:
             if self.written is None:
-                self.kept.unlink()
+                self.kept.unlink(missing_ok=True)
             raise
 
         if self.written is not None:

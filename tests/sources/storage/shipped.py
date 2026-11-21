@@ -1,14 +1,16 @@
 """
 Pins `Shipped`, finding each file a commit holds under `src/tidemark/` at
 the path that commit keeps it, in real repositories whose tags keep one file
-in different folders.
+in different folders, and `Worktrees`, the worktrees of a plain clone and of
+a bare one beside the folder they share.
 """
 
 from common.clones import tagging
 from pathlib       import Path
 from pytest        import fixture, mark, param
+from subprocess    import run
 
-from tidemark.sources.storage.shipped import Shipped
+from tidemark.sources.storage.shipped import Shipped, Worktrees
 
 pytestmark = mark.reads()
 
@@ -83,3 +85,48 @@ def test_a_file_the_commit_lacks_reads_as_nothing(moved: Path, name: str, ref: s
     cannot read, each read as nothing rather than raising.
     """
     assert Shipped(checkout=moved, ref=ref).read(name) == b""
+
+
+@mark.parametrize("bare", [param(False, id="plain"), param(True, id="bare")])
+def test_the_worktrees_of_a_clone_share_the_folder_above_its_git_directory(
+    bare     : bool,
+    tmp_path : Path
+):
+    """
+    Asserts that each worktree of a plain clone and of a bare one is listed,
+    the bare clone's own folder left out and a removed worktree's folder
+    passed over, beside the folder holding the git directory they share,
+    which is the plain clone's own checkout and the folder above the bare
+    one.
+    """
+    tagging(origin := tmp_path / "origin", {"a.txt": b"a"}, "1.0.0")
+    root = tmp_path / "project"
+
+    if bare:
+        run(["git", "clone", "--quiet", "--bare", origin, root / ".bare"], check=True)
+        git = root / ".bare"
+    else:
+        run(["git", "clone", "--quiet", origin, root], check=True)
+        git = root
+
+    worktrees = [root / "worktrees" / name for name in ("7-first", "8-gone")]
+    for worktree in worktrees:
+        run(
+            ["git", "worktree", "add", "--quiet", "-b", worktree.name, worktree],
+            check = True,
+            cwd   = git
+        )
+    worktrees[1].rename(tmp_path / "moved")
+
+    assert Worktrees.read(worktrees[0]) == Worktrees(
+        paths = (*([] if bare else [root.resolve()]), worktrees[0].resolve()),
+        root  = root.resolve()
+    )
+
+
+def test_a_folder_outside_any_clone_is_its_own_worktree(tmp_path: Path):
+    """
+    Asserts that a folder git reads no clone in stands as its own only
+    worktree and its own root.
+    """
+    assert Worktrees.read(tmp_path) == Worktrees(paths=(tmp_path,), root=tmp_path)

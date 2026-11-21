@@ -297,7 +297,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return {
             "bun"      : Store.cache("bun"),
             "previews" : previews if self.tag is None else previews / self.tag,
-            "releases" : Store.cache("releases")
+            "releases" : Release.cache()
         }
 
     @property

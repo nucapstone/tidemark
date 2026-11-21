@@ -1,26 +1,26 @@
 """
-Holds `Update`, the run `tidemark update` takes from the logins the fetches
-need to the tables, the pages, the tests a fetch moved, and the draft pull
-request carrying them, beside `Shell` and `Hub`, which run each command the
-run takes on the checkout and on GitHub, `Progress`, the steps a run has
-finished, and `Report`, the one report a run ends on, whose `Outcome` is the
-status the command exits with.
+Holds `Update`, the run `tidemark update` takes in the worktree of the
+`Issue` it serves, from the logins the fetches need to the tables, the
+pages, the tests a fetch moved, and the draft pull request closing that
+issue, beside `Shell` and `Hub`, which run each command the run takes on
+the checkout and on GitHub, `Progress`, the steps a run has finished, and
+`Report`, the one report a run ends on, whose `Outcome` is the status the
+command exits with.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from contextlib      import suppress
-from datetime        import date
 from enum            import IntEnum
-from functools       import partial
+from functools       import cached_property, partial
 from itertools       import chain
 from pathlib         import Path
-from pydantic        import BaseModel, Field, InstanceOf, TypeAdapter, ValidationError
+from pydantic        import BaseModel, Field, InstanceOf, TypeAdapter, ValidationError, field_validator
 from rich.prompt     import Confirm
 from rich.text       import Text
 from shlex           import join, split
 from subprocess      import CalledProcessError, PIPE, STDOUT, check_output, run
 from sys             import stdin
-from typing          import ClassVar, Protocol, Self, runtime_checkable
+from typing          import ClassVar, Literal, Protocol, Self, runtime_checkable
 
 from tidemark.site.identity.terminal         import Failure, Notice, Screen, documented
 from tidemark.sources.credentials.exceptions import Refused
@@ -45,6 +45,36 @@ class Answer(Protocol):
         """
 
 
+class Issue(BaseModel, extra="ignore", frozen=True):
+    """
+    The issue an update serves, as `gh issue view` names it, whose title,
+    labels, and milestone the pull request carrying the update takes.
+    """
+
+    labels    : tuple[str, ...]
+    milestone : Milestone | None
+    number    : int
+    state     : Literal["CLOSED", "OPEN"]
+    title     : str
+
+    @property
+    def headline(self) -> str:
+        """
+        Writes the title of the pull request closing the issue, its number
+        in brackets before its own title.
+        """
+        return f"[{self.number}] {self.title}"
+
+    @field_validator("labels", mode="before")
+    @classmethod
+    def named(cls, labels: Iterable[Mapping[str, object]]) -> list[object]:
+        """
+        Reads the name of each label `gh` lists beside its color and
+        description.
+        """
+        return [label["name"] for label in labels]
+
+
 class Outcome(IntEnum):
     """
     The status `tidemark update` exits with, one for each report it ends on,
@@ -60,12 +90,22 @@ class Outcome(IntEnum):
 class Pull(BaseModel, extra="ignore", frozen=True, validate_by_name=True):
     """
     One open pull request an update carries its tables to, as `gh pr list`
-    and `gh pr create` name it.
+    and `gh pr create` name it, beside the number of each issue it closes.
     """
 
     number : int
     url    : str
-    branch : str = Field(alias="headRefName")
+    branch : str             = Field(alias="headRefName")
+    closes : tuple[int, ...] = Field(alias="closingIssuesReferences", default=())
+
+    @field_validator("closes", mode="before")
+    @classmethod
+    def numbered(cls, issues: Iterable[Mapping[str, object]]) -> list[object]:
+        """
+        Reads the number of each issue `gh` lists the pull request as
+        closing.
+        """
+        return [issue["number"] for issue in issues]
 
 
 class Ran(BaseModel, extra="forbid", frozen=True):
@@ -119,10 +159,10 @@ class Stop(BaseModel, extra="forbid", frozen=True):
 
 class Hub(BaseModel, extra="forbid", frozen=True):
     """
-    Carries an update's commit to GitHub, pushing its branch through `git`
-    and reading and opening its pull request through `gh` on the repository
-    `[project.urls]` names, which a test replaces with one recording each
-    call.
+    Carries an update's commit to GitHub, reading the issue it serves,
+    pushing its branch through `git`, and reading and opening its pull
+    request through `gh` on the repository `[project.urls]` names, which a
+    test replaces with one recording each call.
     """
 
     def commented(self, body: str, pull: Pull):
@@ -131,17 +171,50 @@ class Hub(BaseModel, extra="forbid", frozen=True):
         """
         Release.gh("pr", "comment", str(pull.number), "--body", body)
 
-    def opened(self, body: str, branch: str, title: str) -> Pull:
+    def issue(self, number: int) -> Issue:
         """
-        Opens a draft pull request of `branch` into `main` under `title` and
-        `body`, in the open milestone `Milestone.earliest` picks, where one
-        is open.
+        Reads the issue `number` names through `gh issue view`.
+
+        Raises:
+            Unseeded: When `gh` cannot read it, as `Release.gh` sets out.
+        """
+        return Issue.model_validate_json(
+            Release.gh(
+                "issue",
+                "view",
+                str(number),
+                "--json",
+                "labels,milestone,number,state,title"
+            )
+        )
+
+    def linked(self, issue: Issue) -> list[str]:
+        """
+        Lists each branch `gh issue develop` links to `issue`, which prints
+        each beside its URL, a tab between them.
+
+        Raises:
+            Unseeded: When `gh` cannot list them, as `Release.gh` sets out.
+        """
+        return [
+            line.partition("\t")[0]
+            for line in Release.gh(
+                "issue",
+                "develop",
+                "--list",
+                str(issue.number)
+            ).splitlines()
+        ]
+
+    def opened(self, body: str, branch: str, issue: Issue) -> Pull:
+        """
+        Opens a draft pull request of `branch` into `main` closing `issue`,
+        under its headline and `body`, with its labels and its milestone.
 
         Returns:
             The pull request opened.
         """
-        milestone = Milestone.earliest(Milestone.opened())
-        url       = Release.gh(
+        url = Release.gh(
             "pr",
             "create",
             "--draft",
@@ -150,18 +223,19 @@ class Hub(BaseModel, extra="forbid", frozen=True):
             "--head",
             branch,
             "--title",
-            title,
+            issue.headline,
             "--body",
-            body,
-            *["--milestone", milestone.title] if milestone else []
+            f"{body}\n\nCloses #{issue.number}",
+            *chain.from_iterable(("--label", label) for label in issue.labels),
+            *["--milestone", issue.milestone.title] if issue.milestone else []
         ).strip()
 
         return Pull(branch=branch, number=int(url.rpartition("/")[2]), url=url)
 
-    def pending(self) -> Pull | None:
+    def pending(self, issue: Issue) -> Pull | None:
         """
-        Finds the open pull request an earlier update opened, on a branch
-        under `update/`.
+        Finds the open pull request closing `issue`, as `gh` lists the
+        issues each closes.
 
         Returns:
             The first such pull request GitHub lists, or `None` where none is
@@ -176,11 +250,11 @@ class Hub(BaseModel, extra="forbid", frozen=True):
                 "--limit",
                 "1000",
                 "--json",
-                "headRefName,number,url"
+                "closingIssuesReferences,headRefName,number,url"
             )
         )
 
-        return next((pull for pull in pulls if pull.branch.startswith("update/")), None)
+        return next((pull for pull in pulls if issue.number in pull.closes), None)
 
     def pushed(self, branch: str):
         """
@@ -373,9 +447,10 @@ class Shell(BaseModel, extra="forbid", frozen=True):
 
 class Update(BaseModel, extra="forbid", frozen=True):
     """
-    One run of `tidemark update`, which runs each step once the one before
-    it succeeds, asking through `answer` at each point where a choice
-    changes what follows, or taking each question's default under `yes`, and
+    One run of `tidemark update` serving the open issue `issue` names,
+    in that issue's worktree, which runs each step once the one before it
+    succeeds, asking through `answer` at each point where a choice changes
+    what follows, or taking each question's default under `yes`, and
     printing on `screen`. A fetch that fails leaves the rest to finish, and
     a run stopped partway carries on from the steps `progress` records.
 
@@ -403,11 +478,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
     The commands running the tests a changed table reaches.
     """
 
-    title: ClassVar[str] = "Rebuild the shipped tables from the store"
-    """
-    The title of the pull request carrying the files an update changed.
-    """
-
+    issue  : int
     screen : InstanceOf[Screen]
     shell  : Shell
 
@@ -433,6 +504,13 @@ class Update(BaseModel, extra="forbid", frozen=True):
         )
 
     @property
+    def rerun(self) -> str:
+        """
+        Writes the command running the update for `issue` again.
+        """
+        return f"tidemark update --issue {self.issue}"
+
+    @property
     def roll(self) -> list[str]:
         """
         Writes the command rolling the release, over the two descriptions
@@ -450,6 +528,54 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 if path
             )
         ]
+
+    @cached_property
+    def served(self) -> Issue:
+        """
+        Reads the issue `issue` names and confirms that the run starts
+        in its worktree, on a branch `gh issue develop` links to it, in
+        a folder named for that branch with its slash as a hyphen, as
+        `worktrees/<issue>-<slug>` holds `<issue>/<slug>`.
+
+        Returns:
+            The issue.
+
+        Raises:
+            Stopped: Where `gh` cannot read the issue or its branches, the
+                     issue is closed, or the checkout is not its worktree.
+        """
+        try:
+            issue  = self.hub.issue(self.issue)
+            linked = self.hub.linked(issue)
+        except Unseeded as error:
+            raise Stopped(
+                Stop(command=self.rerun, problem=str(error), step="issue")
+            ) from error
+
+        if issue.state == "CLOSED":
+            raise Stopped(
+                Stop(
+                    command = "tidemark update --issue <open issue>",
+                    problem = f"#{issue.number} is closed",
+                    step    = "issue"
+                )
+            )
+
+        branch = self.shell.git("branch", "--show-current")
+        folder = Path(self.shell.git("rev-parse", "--show-toplevel")).name
+
+        if branch not in linked or folder != branch.replace("/", "-"):
+            raise Stopped(
+                Stop(
+                    command = f"{self.rerun} from its worktree",
+                    problem = f"starts on {branch or 'no branch'} in {folder}, "
+                    f"outside the worktree of a branch gh issue develop links to "
+                    f"#{issue.number}",
+                    step = "issue"
+                )
+            )
+
+        return issue
 
     def ask(self, question: str, *, default: bool) -> bool:
         """
@@ -476,7 +602,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         raise Stopped(
             Stop(
-                command = "tidemark update --yes",
+                command = f"{self.rerun} --yes",
                 problem = "has no terminal attached to answer it",
                 step    = "question"
             )
@@ -521,11 +647,9 @@ class Update(BaseModel, extra="forbid", frozen=True):
     def committed(self, changed: tuple[str, ...], progress: Progress) -> Report:
         """
         Asks whether to commit `changed` and carry them to a draft pull
-        request, then commits them onto the branch of the one an earlier
-        update opened, as a merge of that branch whose files are the ones
-        this update wrote, or onto a new branch, `update/` and the day's
-        date, and pushes the branch, opening a pull request where none is
-        open and commenting on the open one otherwise.
+        request closing `served`, then commits them on the worktree's own
+        branch and pushes it, commenting on the open pull request closing
+        `served`, as `Hub.pending` finds it, or opening one where none is.
 
         Returns:
             The report naming the files, the branch, and the pull request,
@@ -533,8 +657,9 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             Stopped: Where `git` or `gh` exits nonzero, naming the command
-                     that runs the step again, `tidemark update` before
-                     the commit.
+                     that runs the step again, `rerun` before the commit,
+                     or the open pull request closing `served` comes from
+                     another branch.
         """
         if not self.ask(
             "Commit the files that changed and carry them to a draft pull request?",
@@ -542,29 +667,24 @@ class Update(BaseModel, extra="forbid", frozen=True):
         ):
             return progress.reported(changed=changed)
 
-        retry = "tidemark update"
+        retry = self.rerun
         try:
-            pull   = self.hub.pending()
-            branch = pull.branch if pull else f"update/{date.today()}"
+            branch = self.shell.git("branch", "--show-current")
+            pull   = self.hub.pending(self.served)
+
+            if pull and pull.branch != branch:
+                raise Stopped(
+                    Stop(
+                        command = retry,
+                        problem = f"{pull.url} closes #{self.served.number} from "
+                        f"{pull.branch}, not {branch}",
+                        step = "pull request"
+                    )
+                )
+
             self.shell.git("add", "--", *changed)
             body = self.described(changed, progress)
-
-            if pull:
-                self.shell.git("fetch", "--quiet", "origin", branch)
-                merge = self.shell.git(
-                    "commit-tree",
-                    self.shell.git("write-tree"),
-                    "-p",
-                    "FETCH_HEAD",
-                    "-p",
-                    "HEAD",
-                    "-m",
-                    self.message
-                )
-                self.shell.git("switch", "--quiet", "--force-create", branch, merge)
-            else:
-                self.shell.git("switch", "--quiet", "--create", branch)
-                self.shell.git("commit", "--quiet", "--message", self.message)
+            self.shell.git("commit", "--quiet", "--message", self.message)
 
             self.progress.unlink(missing_ok=True)
             retry = join(["git", "push", "--set-upstream", "origin", branch])
@@ -575,7 +695,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 self.hub.commented(body, pull)
             else:
                 retry = join(["gh", "pr", "create", "--draft", "--head", branch])
-                pull  = self.hub.opened(body, branch, self.title)
+                pull  = self.hub.opened(body, branch, self.served)
         except (CalledProcessError, Unseeded) as error:
             raise Stopped(
                 Stop(command=retry, problem=str(error), step="pull request")
@@ -716,7 +836,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 releases = Release.every()
             except Unseeded as error:
                 raise Stopped(
-                    Stop(command="tidemark update", problem=str(error), step="pack")
+                    Stop(command=self.rerun, problem=str(error), step="pack")
                 ) from error
 
             shipped.keeping(earlier, progress.held, releases).write()
@@ -735,19 +855,24 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
     def ready(self) -> Progress:
         """
-        Confirms each login of `logins`, printing the line naming the
-        source that supplies it, then reads the progress an earlier run from
-        the same commit left, or confirms that the checkout holds nothing
-        uncommitted where there is none.
+        Confirms the issue `served` reads, printing its headline, then each
+        login of `logins`, printing the line naming the source that supplies
+        it, then reads the progress an earlier run from the same commit
+        left, or confirms that the checkout holds nothing uncommitted where
+        there is none.
 
         Returns:
             The earlier run's progress, or a fresh one from the commit.
 
         Raises:
-            Stopped: Where a login every fetch needs is missing or rejected,
-                     naming the task that saves it, or the checkout holds an
-                     uncommitted change no earlier run left.
+            Stopped: Where the issue cannot take the update, as `served`
+                     sets out, a login every fetch needs is missing or
+                     rejected, naming the task that saves it, or the
+                     checkout holds an uncommitted change no earlier run
+                     left.
         """
+        self.screen.console.print(f"Updating the data for {self.served.headline}.")
+
         try:
             notices = [
                 Notice(
@@ -780,7 +905,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
         if changed := self.changed:
             raise Stopped(
                 Stop(
-                    command = "tidemark update",
+                    command = self.rerun,
                     problem = f"the checkout holds {', '.join(changed)} uncommitted",
                     step    = "checkout"
                 )
