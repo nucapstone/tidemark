@@ -8,40 +8,54 @@ directory the steps read, the samples near each gauge, the level and the
 height each pass gives there, and the report of what the selection keeps.
 """
 
+from collections.abc import Callable
 from common.geodesy  import converting, ground
 from common.granules import BAR_HARBOR, STARTED, listed, whole
 from common.graphs   import built
+from common.matchup  import UNSCREENED
 from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
-from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
+from pathlib         import Path
+from polars          import DataFrame, Datetime, Int64, concat, duration, int_range, lit, select
 from polars.testing  import assert_frame_equal
-from pytest          import MonkeyPatch, approx, fixture, mark, raises
+from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
+from types           import SimpleNamespace
 from unittest.mock   import MagicMock
 
 from tidemark.analysis.geodesy.motion       import MidasTable
 from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
 from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.matchup.measures     import Measure
 from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
 from tidemark.analysis.pipeline.graph       import Graph
 from tidemark.site.identity.logs            import pool
 from tidemark.sources.gauges.catalog        import Catalog
 from tidemark.sources.gauges.frames         import KEY
+from tidemark.sources.gauges.ratings        import Ratings
+from tidemark.sources.gauges.series         import ErddapSeries
 from tidemark.sources.storage.store         import Snapshot, Store
 from tidemark.sources.swot          import steps
 from tidemark.sources.swot.frames   import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
 from tidemark.sources.swot.frames   import PassHeightSchema
-from tidemark.sources.swot.samples  import Samples
+from tidemark.sources.swot.samples  import Samples, Vicinity
 from tidemark.sources.swot.schedule import Schedule
 from tidemark.sources.swot.schemas  import Reach, Subset
 
 pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
+GAUGE      = "NWLON_8413320"
+LATITUDE   = 44.0
+MERIDIAN   = -68.0
+PERIOD     = timedelta(seconds=584 * 3_000)
+OPENING    = STARTED.replace(tzinfo=UTC)
 
-GAUGE    = "NWLON_8413320"
-LATITUDE = 44.0
-MERIDIAN = -68.0
-PERIOD   = timedelta(seconds=584 * 3_000)
-OPENING  = STARTED.replace(tzinfo=UTC)
+
+def around(config: PipelineConfig) -> Vicinity:
+    """
+    Sets out the samples within the search radius of every gauge the catalog
+    holds under `config`, from each file the snapshot `taken` takes lists.
+    """
+    return steps.vicinity(config, taken(config), Catalog.shipped().stations)
 
 
 def began(cycle_number: int, pass_number: int, late: float = 0.0) -> dict[str, object]:
@@ -155,14 +169,33 @@ def gauges(*offsets: float, latitude: float = LATITUDE) -> DataFrame:
     )
 
 
-def near(config: PipelineConfig) -> LazyFrame:
+def measured(config: PipelineConfig, vicinity: Vicinity) -> DataFrame:
+    """
+    Reads the samples the measurements step reads at the gauge at Bar Harbor
+    through `Measure.over`, with no pass screened out.
+    """
+    (measure,) = Measure.over(
+        config   = config,
+        ratings  = Ratings(ratings=[]),
+        screened = UNSCREENED,
+        series   = [SimpleNamespace(
+            paths  = [Path(GAUGE)],
+            record = ErddapSeries(station=GAUGE)
+        )],
+        vicinity = vicinity
+    )
+
+    return measure.near.collect().sort("level", "file", "time", "coast")
+
+
+def near(config: PipelineConfig) -> DataFrame:
     """
     Gathers the samples the test kept within the search radius of a gauge
-    under `config`, from each file the snapshot `taken` takes lists.
+    under `config`, from the samples `around` sets out.
     """
-    snapshot = taken(config)
+    vicinity = around(config)
 
-    return snapshot.record.nearby(config, Catalog.shipped().stations, snapshot.paths)
+    return vicinity.table.nearby(config, vicinity.frame).collect()
 
 
 def opened(*cycles: int) -> DataFrame:
@@ -190,8 +223,8 @@ def reduced(**settings: object) -> DataFrame:
         gathered(crossing(29, 214, GAUGE)),
         steps.geoid(),
         steps.gnss(),
-        taken(config),
-        Catalog.shipped().stations
+        Catalog.shipped().stations,
+        around(config)
     )
 
 
@@ -201,20 +234,6 @@ def taken(config: PipelineConfig) -> Snapshot[Samples]:
     without bringing the folder up to date with any fetch.
     """
     return Snapshot.of(Samples.over(config=config))
-
-
-def test_a_crossing_in_the_gap_counts_toward_no_gauge():
-    """
-    Asserts that a pass whose swath leaves a gauge in the gap beneath the
-    satellite counts neither as a pass nor as a cycle for that gauge.
-    """
-    counts = counted(
-        crossing(1, 7, "gap") | {"cross_track_distance": 4_000.0, "half_swath": None},
-        crossing(1, 242, "swath"),
-        stations = ("gap", "swath")
-    )
-
-    assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (1, 1.0)]
 
 
 @mark.parametrize(
@@ -305,6 +324,20 @@ def test_a_gauge_past_the_swath_is_not_crossed(offset: float):
     assert crossed(offset).is_empty()
 
 
+def test_a_crossing_in_the_gap_counts_toward_no_gauge():
+    """
+    Asserts that a pass whose swath leaves a gauge in the gap beneath the
+    satellite counts neither as a pass nor as a cycle for that gauge.
+    """
+    counts = counted(
+        crossing(1, 7, "gap") | {"cross_track_distance": 4_000.0, "half_swath": None},
+        crossing(1, 242, "swath"),
+        stations = ("gap", "swath")
+    )
+
+    assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (1, 1.0)]
+
+
 def test_a_crossing_over_no_fetched_line_is_an_empty_table():
     """
     Asserts that crossing the gauges with no fetched line yields no row in
@@ -375,6 +408,15 @@ def test_a_gauge_one_pass_number_alone_covers_is_flagged():
     assert counts["single_pass_number"].to_list() == [False, True, False]
 
 
+@mark.parametrize("latitude", [43.0, 45.0])
+def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
+    """
+    Asserts that a gauge beyond the first or the last line a pass kept
+    counts as no crossing, since no line of the part runs across it.
+    """
+    assert crossed(0.4, latitude=latitude).is_empty()
+
+
 def test_a_gauge_sits_at_the_median_distance_its_crossings_of_a_pass_put_it():
     """
     Asserts that each gauge sits across each pass of the 21-day orbit at
@@ -399,15 +441,6 @@ def test_a_gauge_sits_at_the_median_distance_its_crossings_of_a_pass_put_it():
         ("one", 30_400.0, Half.RIGHT, 7),
         ("one", -4_000.0, None, 313)
     ]
-
-
-@mark.parametrize("latitude", [43.0, 45.0])
-def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
-    """
-    Asserts that a gauge beyond the first or the last line a pass kept
-    counts as no crossing, since no line of the part runs across it.
-    """
-    assert crossed(0.4, latitude=latitude).is_empty()
 
 
 def test_a_ground_track_reads_the_fullest_cycle_of_each_pass_near_a_gauge():
@@ -507,22 +540,6 @@ def test_a_look_the_fetched_passes_lack_is_due_the_same_time_into_its_cycle():
     ]
 
 
-def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():
-    """
-    Asserts that a crossing from a cycle numbered 400 or above, which the
-    1-day orbit SWOT flew first carries, counts neither as a pass nor as a
-    cycle, since its pass numbers name other ground tracks.
-    """
-    counts = counted(
-        crossing(480, 9, "early"),
-        crossing(1, 7, "late"),
-        crossing(2, 7, "late"),
-        stations = ("early", "late")
-    )
-
-    assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (2, 1.0)]
-
-
 @mark.usefixtures("converted")
 def test_each_conversion_snapshot_lists_the_file_its_fetch_keeps():
     """
@@ -574,6 +591,22 @@ def test_a_setting_the_fetch_s_request_leaves_out_keeps_the_tracks_read_back():
     assert tracked(reach_m=40_000)
 
 
+def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():
+    """
+    Asserts that a crossing from a cycle numbered 400 or above, which the
+    1-day orbit SWOT flew first carries, counts neither as a pass nor as a
+    cycle, since its pass numbers name other ground tracks.
+    """
+    counts = counted(
+        crossing(480, 9, "early"),
+        crossing(1, 7, "late"),
+        crossing(2, 7, "late"),
+        stations = ("early", "late")
+    )
+
+    assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (2, 1.0)]
+
+
 def test_a_record_of_no_pass_dates_no_cycle_and_lists_no_look():
     """
     Asserts that a clone that fetched no pass dates no cycle and lists no
@@ -621,17 +654,6 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
     assert cycles.rows() == [
         (cycle, OPENING + (cycle - 1) * PERIOD) for cycle in (1, 2, 3, 4)
     ]
-
-
-def test_only_the_snapshots_of_what_the_steps_read_are_computed_on_every_run():
-    """
-    Asserts that every step the module declares is read back on a later run
-    but the four taking a snapshot of a directory under `data/`, so each
-    reading step is keyed on what its files held.
-    """
-    graph = built(steps.__name__)
-
-    assert set(graph.declared) - graph.reused == {"geoid", "gnss", "parts", "samples"}
 
 
 @mark.usefixtures("data")
@@ -735,9 +757,7 @@ def test_the_coasts_compare_each_level_2_samples_two_distances_within_the_radius
         ]
     )
     surrounding(3, Level.L3, coast=9_000.0)
-    config = PipelineConfig()
-
-    (row,) = steps.coasts(config, taken(config), Catalog.shipped().stations).to_dicts()
+    (row,) = steps.coasts(around(PipelineConfig())).to_dicts()
 
     assert row == {
         "difference_median" : approx(-100.0),
@@ -745,6 +765,20 @@ def test_the_coasts_compare_each_level_2_samples_two_distances_within_the_radius
         "samples"           : 5,
         "sides_differ"      : approx(0.6),
         KEY                 : GAUGE
+    }
+
+
+def test_only_the_snapshots_of_what_the_steps_read_are_computed_on_every_run():
+    """
+    Asserts that every step the module declares is read back on a later run
+    but the four taking a snapshot of a directory under `data/` and the one
+    setting out the samples near the gauges from such a snapshot, so each
+    reading step is keyed on what its files held.
+    """
+    graph = built(steps.__name__)
+
+    assert set(graph.declared) - graph.reused == {
+        "geoid", "gnss", "parts", "samples", "vicinity"
     }
 
 
@@ -765,10 +799,10 @@ def test_the_module_declares_the_schedule_and_the_heights_at_each_gauge():
     """
     Asserts that the module declares the snapshot of the parts, the nadir
     tracks read from them, the crossings read from those, a step for each
-    table the pass schedule holds, the samples table brought up to date, the
-    comparison of its two distances to the coast, and the snapshots of the
-    geoid grid and the GNSS table beside the heights and the selection read
-    from them.
+    table the pass schedule holds, the samples table brought up to date,
+    the samples near the gauges set out from it, the comparison of their two
+    distances to the coast, and the snapshots of the geoid grid and the GNSS
+    table beside the heights and the selection read from them.
     """
     assert set(built(steps.__name__).declared) == {
         "coasts",
@@ -780,26 +814,9 @@ def test_the_module_declares_the_schedule_and_the_heights_at_each_gauge():
         "samples",
         "selection",
         "tracks",
+        "vicinity",
         *Schedule.model_fields
     }
-
-
-def track(heading: float) -> DataFrame:
-    """
-    Flies one pass along the meridian from 43.5 to 44.5 degrees north, or
-    back where `heading` points south, one line every 0.018 degrees and 0.31
-    seconds, as the product spaces its lines about 2 km apart.
-    """
-    line = int_range(56)
-
-    return select(
-        cycle_number     = lit(1),
-        latitude_nadir   = 43.5 + 0.018 * (line if heading == 0.0 else 55 - line),
-        longitude_nadir  = lit(MERIDIAN),
-        pass_number      = lit(7),
-        time             = lit(OPENING) + duration(milliseconds=310 * line),
-        velocity_heading = lit(heading)
-    )
 
 
 @mark.usefixtures("converted")
@@ -864,7 +881,7 @@ def test_a_pass_draws_the_same_bootstrap_whatever_order_its_samples_arrive_in(
             for k in range(8)
         ]
     )
-    gathered_near = near(PipelineConfig()).collect()
+    gathered_near = near(PipelineConfig())
 
     def arriving(arrived: DataFrame) -> float:
         """
@@ -893,7 +910,7 @@ def test_nearby_reaches_as_far_east_and_west_as_north():
         ]
     )
 
-    assert near(PipelineConfig()).collect()["distance"].to_list() == approx(
+    assert near(PipelineConfig())["distance"].to_list() == approx(
         [radius - 100.0] * 2
     )
 
@@ -939,12 +956,82 @@ def test_no_samples_file_gives_no_height_and_no_selection():
     heights = reduced()
 
     assert heights.is_empty()
-    assert steps.selection(
-        config,
-        heights,
-        taken(config),
-        Catalog.shipped().stations
-    ).is_empty()
+    assert steps.selection(config, heights, around(config)).is_empty()
+
+
+def track(heading: float) -> DataFrame:
+    """
+    Flies one pass along the meridian from 43.5 to 44.5 degrees north, or
+    back where `heading` points south, one line every 0.018 degrees and 0.31
+    seconds, as the product spaces its lines about 2 km apart.
+    """
+    line = int_range(56)
+
+    return select(
+        cycle_number     = lit(1),
+        latitude_nadir   = 43.5 + 0.018 * (line if heading == 0.0 else 55 - line),
+        longitude_nadir  = lit(MERIDIAN),
+        pass_number      = lit(7),
+        time             = lit(OPENING) + duration(milliseconds=310 * line),
+        velocity_heading = lit(heading)
+    )
+
+
+@mark.parametrize(
+    "read",
+    [
+        param(lambda _, vicinity: steps.coasts(vicinity), id="coasts"),
+        param(
+            lambda config, vicinity: steps.heights(
+                config,
+                gathered(crossing(29, 214, GAUGE)),
+                steps.geoid(),
+                steps.gnss(),
+                Catalog.shipped().stations,
+                vicinity
+            ),
+            id = "heights"
+        ),
+        param(
+            lambda config, vicinity: steps.selection(config, reduced(), vicinity),
+            id = "selection"
+        ),
+        param(measured, id="measurements")
+    ]
+)
+@mark.usefixtures("converted")
+def test_each_step_reads_from_the_vicinity_what_one_scan_of_the_samples_gives(
+    read: Callable[[PipelineConfig, Vicinity], DataFrame]
+):
+    """
+    Asserts that the coasts, the heights, the selection, and the
+    measurements each read from the samples `Vicinity.frame` writes aside
+    exactly what they read from one scan of the samples files through
+    `Samples.near`, to the bit, over samples of both levels within the
+    search radius of a gauge and beyond it.
+    """
+    surrounding(12, Level.L2)
+    surrounding(12, Level.L3)
+    config   = PipelineConfig()
+    vicinity = around(config)
+    written  = read(config, vicinity)
+
+    assert not written.is_empty()
+    assert_frame_equal(
+        written,
+        read(
+            config,
+            SimpleNamespace(
+                frame = Samples.near(
+                    config.radius_m,
+                    Catalog.shipped().stations,
+                    vicinity.paths
+                ),
+                table = vicinity.table
+            )
+        ),
+        check_exact = True
+    )
 
 
 @mark.usefixtures("converted")
@@ -957,25 +1044,19 @@ def test_the_heights_and_the_selection_read_only_the_samples_their_snapshot_list
     """
     surrounding(9, Level.L2)
     config   = PipelineConfig()
-    snapshot = taken(config)
-    stations = Catalog.shipped().stations
+    vicinity = around(config)
     surrounding(6, Level.L3)
     heights = steps.heights(
         config,
         gathered(crossing(29, 214, GAUGE)),
         steps.geoid(),
         steps.gnss(),
-        snapshot,
-        stations
+        Catalog.shipped().stations,
+        vicinity
     )
 
     assert heights["product"].to_list() == [Level.L2]
-    assert steps.selection(
-        config,
-        heights,
-        snapshot,
-        stations
-    )["product"].to_list() == [Level.L2]
+    assert steps.selection(config, heights, vicinity)["product"].to_list() == [Level.L2]
 
 
 @mark.usefixtures("data")
@@ -986,7 +1067,7 @@ def test_nearby_keeps_the_samples_within_the_radius_beside_their_distance():
     """
     surrounding(12, Level.L3)
 
-    nearby = near(PipelineConfig()).collect()
+    nearby = near(PipelineConfig())
 
     assert nearby[KEY].unique().to_list() == [GAUGE]
     assert nearby.sort("distance")["distance"].to_list() == approx(
@@ -1009,9 +1090,7 @@ def test_a_sample_failing_a_condition_is_gathered_but_not_usable():
         ]
     )
 
-    nearby = near(PipelineConfig()).collect()
-
-    assert nearby.sort("distance")["usable"].to_list() == [True, False]
+    assert near(PipelineConfig()).sort("distance")["usable"].to_list() == [True, False]
 
 
 @mark.usefixtures("data")
@@ -1038,13 +1117,12 @@ def test_nearby_reading_usable_samples_holds_what_the_full_gathering_marks_usabl
         [sample(-27.0, level), sample(-27.0, level, meters=2_000.0, **failing)]
     )
     config   = PipelineConfig(min_coast_distance_m=100)
-    snapshot = taken(config)
-    stations = Catalog.shipped().stations
-    whole    = snapshot.record.nearby(config, stations, snapshot.paths).collect()
+    vicinity = around(config)
+    whole    = vicinity.table.nearby(config, vicinity.frame).collect()
 
     assert whole["usable"].sort().to_list() == [False, True]
     assert_frame_equal(
-        snapshot.record.nearby(config, stations, snapshot.paths, usable=True).collect(),
+        vicinity.table.nearby(config, vicinity.frame, usable=True).collect(),
         whole.filter("usable")
     )
 
@@ -1067,12 +1145,7 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     )
     config = PipelineConfig()
 
-    level2, level3 = steps.selection(
-        config,
-        reduced(),
-        taken(config),
-        Catalog.shipped().stations
-    ).to_dicts()
+    level2, level3 = steps.selection(config, reduced(), around(config)).to_dicts()
 
     assert level2 | {"surface_removed": approx(0.25)} == {
         "chosen_passes"   : 1,
@@ -1170,7 +1243,7 @@ def test_a_level_3_sample_whose_pass_holds_no_expert_sample_has_no_height():
     """
     expert, _ = kept(Level.L3, [sample(-27.0, Level.L3)])
     expert.unlink()
-    nearby = near(PipelineConfig()).collect()
+    nearby = near(PipelineConfig())
 
     assert nearby["height_ellipsoid"].to_list() == [None]
     assert nearby["usable"].to_list() == [False]

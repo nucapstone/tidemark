@@ -9,25 +9,22 @@ passes sets its outlying passes aside by.
 """
 
 from collections.abc import Iterable, Iterator
-from contextlib      import contextmanager
 from functools       import cached_property, reduce
 from operator        import sub
-from pathlib         import Path
 from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, concat_list, corr, cov, lit
-from polars          import scan_parquet, struct
+from polars          import struct
 from pydantic        import BaseModel, InstanceOf
 from statistics      import NormalDist
-from tempfile        import TemporaryDirectory
 from typing          import Self
 
 from tidemark.analysis.matchup.pairing import Pairing
 from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig
-from tidemark.sources.gauges.frames    import KEY, StationFrame
+from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
 from tidemark.sources.swot.frames      import CRUST, GOOD, Temporality
-from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.samples     import Samples, Vicinity
 
 CENTERED = col("difference") - (
     col("difference")
@@ -196,63 +193,37 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @classmethod
-    @contextmanager
     def over(
         cls,
         config   : PipelineConfig,
         ratings  : Ratings,
-        samples  : Snapshot[Samples],
         screened : DataFrame,
         series   : Iterable[Snapshot[GaugeSeries]],
-        stations : StationFrame
-    ) -> Iterator[Iterator[Self]]:
+        vicinity : Vicinity
+    ) -> Iterator[Self]:
         """
         Sets each gauge's samples beside its series, one for each gauge the
         lab keeps whose series `tidemark fetch gauges` has kept, leaving
         out the samples of each pass the screen sets aside at that gauge and
         reading no gauge's samples until a caller reads its `differences`.
 
-        One streaming scan of the samples table first writes every sample
-        within `radius_m` of those gauges to one Parquet file, holding each
-        gauge's key and the columns `corrections` reads, which the block's
-        end removes. Each gauge then reads its own rows of that file on the
-        streaming engine, so a caller reading the gauges one at a time holds
-        one gauge's samples at once.
+        Each gauge reads its own rows of `Vicinity.frame` on the streaming
+        engine, so a caller reading the gauges one at a time holds one
+        gauge's samples at once.
 
         Args:
-            config: The settings naming the radius and the window.
+            config: The settings naming the window.
             ratings: The lab's rating of each gauge.
-            samples: The snapshot of the samples table.
             screened: Each pass the screen sets aside, under its gauge, its
                       cycle, and its pass.
             series: The snapshot of each gauge's series.
-            stations: Every gauge the catalog holds.
+            vicinity: The samples within `radius_m` of every gauge.
         """
-        table = samples.record
-        kept  = [
-            snapshot.record
+        return (
+            cls.at(config, snapshot.record, screened, vicinity.table, vicinity.frame)
             for snapshot in series
             if snapshot.paths and snapshot.record.station not in ratings.dropped
-        ]
-        near = table.near(
-            config.radius_m,
-            stations.filter(col(KEY).is_in([gauge.station for gauge in kept])),
-            samples.paths
         )
-
-        terms = {KEY} | {
-            name
-            for level in Level
-            for term in corrections(config.height, level)
-            for name in term.meta.root_names()
-        }
-
-        with TemporaryDirectory() as folder:
-            spilled = Path(folder) / "near.parquet"
-            near.drop(near.collect_schema().keys() - terms).sink_parquet(spilled)
-            written = scan_parquet(spilled)
-
-            yield (cls.at(config, gauge, screened, table, written) for gauge in kept)
 
 
 def corrections(height: Height, level: Level) -> list[Expr]:

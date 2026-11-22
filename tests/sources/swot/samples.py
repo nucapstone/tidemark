@@ -2,8 +2,9 @@
 Pins the samples table, meaning the file the folder holds for each part of
 each fetch and the columns it reads them into, which part an update stages
 again and which file it removes, what the folder's manifest records, what a
-file's footer reads, the one scan the table is read through, and the samples
-it reads near each gauge.
+file's footer reads, the one scan the table is read through, the samples it
+reads near each gauge, and the file each gauge's samples are written to once
+for every step reading them.
 """
 
 from ast                import parse
@@ -29,7 +30,7 @@ from tidemark.sources.storage.store    import Fingerprint, Snapshot, Source, Sto
 from tidemark.sources.swot             import samples
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.frames      import SampleSchema
-from tidemark.sources.swot.samples     import Footer, Samples, Sampling
+from tidemark.sources.swot.samples     import Footer, Samples, Sampling, Vicinity
 from tidemark.sources.swot.schemas     import Granule, Reach, Subset
 
 pytestmark = mark.usefixtures("shelved")
@@ -739,3 +740,60 @@ def test_the_sources_refuse_a_definition_its_module_does_not_hold(
 
     with raises(KeyError, match="held:gone"):
         Sampling.sourced()
+
+
+@mark.usefixtures("data")
+def test_the_vicinity_writes_each_gauges_samples_to_a_file_of_its_own():
+    """
+    Asserts that the samples near the gauges are written once, one file
+    for each gauge holding only that gauge's samples, which read back as
+    `Samples.near` reads them, and that the folder holding them is removed
+    once the record is.
+    """
+    stations = Catalog.shipped().stations
+    gauges   = ["8419317", "USGS_tide_Saco_ME"]
+    tables   = kept(
+        Level.L2,
+        (
+            sample(0.0, Level.L2, azimuth=azimuth, gauge=Position(*placed))
+            for placed in (
+                stations.filter(col(KEY).is_in(gauges))
+                        .select("latitude", "longitude")
+                        .rows()
+            )
+            for azimuth in (0, 120, 240)
+        )
+    )
+    vicinity = Vicinity.around(5_000, Snapshot.of(Samples.over()), stations)
+    folder   = vicinity.folder
+
+    assert_frame_equal(
+        vicinity.frame.collect(),
+        Samples.near(5_000, stations, tables).collect(),
+        check_row_order = False
+    )
+    assert sorted(
+        read_parquet(written)[KEY].unique().item()
+        for written in folder.rglob("*.parquet")
+    ) == gauges
+
+    del vicinity
+
+    assert not folder.exists()
+
+
+@mark.usefixtures("data")
+def test_the_vicinity_of_no_samples_file_holds_no_row_in_the_columns_near_reads():
+    """
+    Asserts that the samples near the gauges read from a snapshot listing no
+    samples file hold no row, in the columns and types `Samples.near` reads.
+    """
+    stations = Catalog.shipped().stations
+    vicinity = Vicinity.around(5_000, Snapshot.of(Samples.over()), stations)
+
+    assert vicinity.frame.collect().is_empty()
+    assert vicinity.frame.collect_schema() == Samples.near(
+        5_000,
+        stations,
+        []
+    ).collect_schema()

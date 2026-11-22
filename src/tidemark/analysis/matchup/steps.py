@@ -35,7 +35,7 @@ from tidemark.sources.gauges.ratings     import Ratings
 from tidemark.sources.gauges.series      import GaugeSeries
 from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.swot.frames        import GroundTrackFrame, PassHeightFrame
-from tidemark.sources.swot.samples       import Samples
+from tidemark.sources.swot.samples       import Vicinity
 
 
 def measurements(
@@ -43,9 +43,9 @@ def measurements(
     pairs     : PairFrame,
     ratings   : Ratings,
     residuals : ResidualFrame,
-    samples   : Snapshot[Samples],
     series    : list[Snapshot[GaugeSeries]],
-    stations  : StationFrame
+    stations  : StationFrame,
+    vicinity  : Vicinity
 ) -> Measured:
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
@@ -61,29 +61,27 @@ def measurements(
     the bins `Condition.binned` names for each condition.
 
     Args:
-        config: The settings naming the radius, the window, how far off the
-                screen keeps a pass, and the fewest samples and passes a row
-                rests on.
+        config: The settings naming the window, how far off the screen keeps
+                a pass, and the fewest samples and passes a row rests on.
         pairs: Each pass paired with the gauge's level at its instant.
         ratings: The lab's rating of each gauge.
         residuals: Each gauge's summary of its residuals.
-        samples: The snapshot of the samples table.
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds.
+        vicinity: The samples within the search radius of every gauge.
     """
-    with Measure.over(
+    measures = Measure.over(
         config   = config,
         ratings  = ratings,
-        samples  = samples,
         screened = pairs.filter(screened(config)).select(
             KEY,
             "cycle_number",
             "pass_number"
         ),
         series   = series,
-        stations = stations
-    ) as measures:
-        gauges = list(filter(None, map(attrgetter("summaries"), measures)))
+        vicinity = vicinity
+    )
+    gauges = list(filter(None, map(attrgetter("summaries"), measures)))
 
     pooled = concat(
         [spread for _, spread in gauges] or [DataFrame()],

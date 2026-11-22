@@ -47,7 +47,7 @@
         "name" : "coasts",
 
         "says":
-            "Compares, at every gauge, each Level 2 Unsmoothed sample's distance to the OpenStreetMap coastline with the `distance_to_coast` the Level 2 file gives the same sample, which the Expert file measures for the 2 km pixel holding it, over the samples within the search radius of the gauge, as `Samples.near` reads them",
+            "Compares, at every gauge, each Level 2 Unsmoothed sample's distance to the OpenStreetMap coastline with the `distance_to_coast` the Level 2 file gives the same sample, which the Expert file measures for the 2 km pixel holding it, over the samples within the search radius of the gauge, as `Vicinity.frame` reads them",
 
         "promises": {
             "model"     : "CoastSchema",
@@ -58,7 +58,7 @@
             ]
         },
 
-        "reads": ["samples", "stations"]
+        "reads": ["vicinity"]
     },
     {
         "kind" : "table",
@@ -268,7 +268,7 @@
             ]
         },
 
-        "reads": ["crossings", "geoid", "gnss", "samples", "stations"]
+        "reads": ["crossings", "geoid", "gnss", "stations", "vicinity"]
     },
     {
         "kind" : "table",
@@ -338,7 +338,7 @@
         "promises" : null,
         "says"     :
             "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, one gauge at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
-        "reads"    : ["pairs", "ratings", "residuals", "samples", "series", "stations"]
+        "reads"    : ["pairs", "ratings", "residuals", "series", "stations", "vicinity"]
     },
     {
         "kind"     : "object",
@@ -516,7 +516,7 @@
             ]
         },
 
-        "reads": ["heights", "samples", "stations"]
+        "reads": ["heights", "vicinity"]
     },
     {
         "kind"     : "object",
@@ -676,5 +676,13 @@
         },
 
         "reads": ["parts"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "vicinity",
+        "promises" : null,
+        "says"     :
+            "Sets out the samples within the search radius of every gauge, from the files the snapshot of the samples table lists, on every run, which the coasts, the heights, the selection, and the measurements read from one scan of those files, as `Vicinity.frame` sets out",
+        "reads"    : ["samples", "stations"]
     }
 ]

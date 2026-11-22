@@ -876,7 +876,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "anchors"       : ("catalog",),
         "catalog"       : (),
         "checks"        : ("harmonics", "heights", "ratings", "series", "stations"),
-        "coasts"        : ("samples", "stations"),
+        "coasts"        : ("vicinity",),
         "constituents"  : ("pairings",),
         "counts"        : ("crossings", "stations"),
         "crossings"     : ("stations", "tracks"),
@@ -888,12 +888,12 @@ def test_the_shipped_graph_draws_its_own_steps():
         "gnss"          : (),
         "ground_tracks" : ("distances", "tracks"),
         "harmonics"     : (),
-        "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
+        "heights"       : ("crossings", "geoid", "gnss", "stations", "vicinity"),
         "hourly"        : ("neighbors", "pairs", "series"),
         "jumps"         : ("measurements",),
         "looks"         : ("crossings", "cycles"),
         "measurements"  : (
-            "pairs", "ratings", "residuals", "samples", "series", "stations"
+            "pairs", "ratings", "residuals", "series", "stations", "vicinity"
         ),
         "neighbors"     : (),
         "outages"       : ("pairings",),
@@ -905,14 +905,15 @@ def test_the_shipped_graph_draws_its_own_steps():
         "residuals"     : ("pairs", "ratings", "stations"),
         "samples"       : ("catalog",),
         "screens"       : ("pairings",),
-        "selection"     : ("heights", "samples", "stations"),
+        "selection"     : ("heights", "vicinity"),
         "series"        : ("catalog",),
         "shortened"     : ("checks",),
         "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
         "targets"       : ("catalog",),
         "traces"        : ("ground_tracks", "heights", "pairs"),
-        "tracks"        : ("parts",)
+        "tracks"        : ("parts",),
+        "vicinity"      : ("samples", "stations")
     }
 
 

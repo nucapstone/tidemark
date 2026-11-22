@@ -184,7 +184,11 @@ class Example(BaseModel, extra="forbid"):
             for expression in SampleSchema.selected(config, Level.L2)
         }
         heights = (
-            table.nearby(config, stations, table.tables, usable=True)
+            table.nearby(
+                config,
+                table.near(config.radius_m, stations, table.tables),
+                usable = True
+            )
                  .filter("usable", col("product") == Level.L2)
                  .group_by(keys)
                  .agg(height=col("height_ellipsoid").median(), usable=count())

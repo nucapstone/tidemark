@@ -179,21 +179,16 @@ def read(samples: str):
     )
     print(peak())
 
-    with Measure.over(
-        config  = PipelineConfig(),
-        ratings = Ratings(ratings=[]),
-        samples = SimpleNamespace(
-            paths  = [samples],
-            record = sampled(scan_parquet(samples))
-        ),
+    for measure in Measure.over(
+        config   = PipelineConfig(),
+        ratings  = Ratings(ratings=[]),
         screened = UNSCREENED,
         series   = [
             SimpleNamespace(paths=[samples], record=ErddapSeries(station=station))
             for station in stations[KEY]
         ],
-        stations = stations
-    ) as measures:
-        for measure in measures:
-            measure.near.collect(engine="streaming")
+        vicinity = sampled(scan_parquet(samples))
+    ):
+        measure.near.collect(engine="streaming")
 
     print(peak())

@@ -9,19 +9,16 @@ from its pass, the passes the screen sets aside at a gauge, and the memory
 reading every gauge's samples one gauge at a time holds.
 """
 
-from collections.abc import Iterator
-from common.matchup  import BATH, Measuring, TERMS, UNSCREENED, sampled
-from common.peaks    import crowded, growth, held, read
-from common.series   import utc
-from contextlib      import AbstractContextManager
-from datetime        import timedelta
-from functools       import partial
-from numpy.random    import default_rng
-from pathlib         import Path
-from polars          import DataFrame, Float32, lit, read_parquet_schema
-from pytest          import MonkeyPatch, TempPathFactory, approx, mark, param
-from tempfile        import TemporaryDirectory
-from types           import SimpleNamespace
+from common.matchup import BATH, Measuring, TERMS, UNSCREENED, sampled
+from common.peaks   import crowded, growth, held, read
+from common.series  import utc
+from datetime       import timedelta
+from functools      import partial
+from numpy.random   import default_rng
+from pathlib        import Path
+from polars         import DataFrame, Float32, lit
+from pytest         import TempPathFactory, approx, mark, param
+from types          import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure, corrections, summarized, surfaced
 from tidemark.analysis.pipeline.config  import Height, Level, PipelineConfig
@@ -44,38 +41,6 @@ column of every gauge's samples at once reached, over five runs at each of
 holding only the columns `Measure.over` reads reached 0.906 to 0.927.
 `WELLS` is a second gauge a pass crosses beside Bath.
 """
-
-
-def aside(
-    monkeypatch : MonkeyPatch,
-    sample      : dict[str, object],
-    tmp_path    : Path
-) -> AbstractContextManager[Iterator[Measure]]:
-    """
-    Sets `sample` near Bath through `Measure.over`, which writes the samples
-    near the gauges aside under `tmp_path`.
-
-    Returns:
-        The block `Measure.over` opens.
-    """
-    monkeypatch.setattr(
-        "tidemark.analysis.matchup.measures.TemporaryDirectory",
-        partial(TemporaryDirectory, dir=tmp_path)
-    )
-
-    return Measure.over(
-        config  = PipelineConfig(),
-        ratings = Ratings(ratings=[]),
-        samples = SimpleNamespace(
-            paths  = [],
-            record = sampled(DataFrame([sample | {KEY: BATH}]).lazy())
-        ),
-        screened = UNSCREENED,
-        series   = [
-            SimpleNamespace(paths=[Path(BATH)], record=ErddapSeries(station=BATH))
-        ],
-        stations = DataFrame({KEY: [BATH]})
-    )
 
 
 @mark.parametrize(
@@ -161,25 +126,19 @@ def nearby(
     `screened` names, or none where it names nothing.
 
     Returns:
-        The samples the gauge's `Measure` reads, collected before the folder
-        `Measure.over` writes them to is removed.
+        The samples the gauge's `Measure` reads.
     """
-    with Measure.over(
+    (measure,) = Measure.over(
         config  = PipelineConfig(),
         ratings = Ratings(
             ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
         ),
-        samples = SimpleNamespace(
-            paths  = [],
-            record = sampled(near.lazy().with_columns(lit(BATH).alias(KEY)))
-        ),
         screened = UNSCREENED if screened is None else screened,
         series   = [Snapshot.of(rising)],
-        stations = DataFrame({KEY: [BATH]})
-    ) as measures:
-        (measure,) = measures
+        vicinity = sampled(near.lazy().with_columns(lit(BATH).alias(KEY)))
+    )
 
-        return measure.near.collect()
+    return measure.near.collect()
 
 
 @mark.parametrize(
@@ -337,37 +296,27 @@ def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
     the samples near it, one row for each sample at each level, and sets no
     gauge the lab drops beside any.
     """
-    dropped = "NWLON_8418150"
-    gauges  = (BATH, WELLS, dropped)
-
-    with Measure.over(
+    dropped  = "NWLON_8418150"
+    measures = Measure.over(
         config  = PipelineConfig(),
         ratings = Ratings(
             ratings = [Rating(reason="A case", station=dropped, tier=Tier.DROPPED)]
         ),
-        samples = SimpleNamespace(
-            paths  = [],
-            record = sampled(
-                DataFrame(
-                    [TERMS | {
-                        KEY: station
-                    } for station in (BATH, WELLS, WELLS, dropped)]
-                ).lazy()
-            )
-        ),
         screened = UNSCREENED,
         series   = [
             SimpleNamespace(paths=[Path(station)], record=ErddapSeries(station=station))
-            for station in gauges
+            for station in (BATH, WELLS, dropped)
         ],
-        stations = DataFrame({KEY: list(gauges)})
-    ) as measures:
-        heights = {
-            measure.series.station: measure.near.collect().height
-            for measure in measures
-        }
+        vicinity = sampled(
+            DataFrame(
+                [TERMS | {KEY: station} for station in (BATH, WELLS, WELLS, dropped)]
+            ).lazy()
+        )
+    )
 
-    assert heights == {BATH: 1, WELLS: 2}
+    assert {
+        measure.series.station: measure.near.collect().height for measure in measures
+    } == {BATH: 1, WELLS: 2}
 
 
 @mark.parametrize("lazy", [param(False, id="eager"), param(True, id="lazy")])
@@ -441,38 +390,6 @@ def test_summaries_hold_the_same_bits_in_any_sample_order(measured: Measuring):
     summary = partial(measured, config=PipelineConfig(min_passes=4))
 
     assert summary(rows).summaries[0].equals(summary(rows[::-1]).summaries[0])
-
-
-def test_the_block_removes_the_samples_it_writes_aside(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that the folder `Measure.over` writes the samples near the
-    gauges to holds them while the block runs and is gone once it ends.
-    """
-    with aside(monkeypatch, TERMS, tmp_path):
-        assert [path.name for path in tmp_path.glob("*/*")] == ["near.parquet"]
-
-    assert not any(tmp_path.iterdir())
-
-
-def test_the_block_writes_aside_only_the_terms_a_gauge_reads(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that the samples `Measure.over` writes aside hold each gauge's
-    key and every term `corrections` reads at either level from the height
-    `PipelineConfig.height` names, leaving out each other column a samples
-    file holds, such as the other height and `mss`.
-    """
-    with aside(monkeypatch, TERMS | {"mss": -28.0}, tmp_path):
-        (spilled,) = tmp_path.glob("*/near.parquet")
-
-        assert set(read_parquet_schema(spilled)) == {KEY, *TERMS} - {
-            "ssh_karin", "ssh_karin_quality"
-        }
 
 
 @mark.slow

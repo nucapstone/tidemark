@@ -10,7 +10,6 @@ ships.
 from common.matchup import BATH, FAIL, GOOD, Measuring, Paired, flagged
 from common.series  import utc
 from common.tides   import TIDED, tidal
-from contextlib     import nullcontext
 from datetime       import timedelta
 from math           import inf, nextafter
 from polars         import DataFrame, col, lit
@@ -356,7 +355,7 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
         corrected = (False, True)
     )
 
-    with patch.object(steps.Measure, "over", return_value=nullcontext([measure])):
+    with patch.object(steps.Measure, "over", return_value=[measure]):
         spreads = steps.measurements(
             config = config,
             pairs  = paired_at([0.0], [0.0]).with_columns(
@@ -365,9 +364,9 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
             ),
             ratings   = rated(Tier.HIGH),
             residuals = DataFrame({"mad": [0.05], KEY: [BATH]}),
-            samples   = None,
             series    = [],
-            stations  = DataFrame({"anchor": [False], KEY: [BATH]})
+            stations  = DataFrame({"anchor": [False], KEY: [BATH]}),
+            vicinity  = None
         )["spreads"]
 
     found = {(row["condition"], row["corrected"]): row for row in spreads.to_dicts()}

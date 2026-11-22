@@ -5,10 +5,10 @@ fetch swot` kept. The steps take a `Snapshot` of each directory under
 `data/` they read, read the nadir track of every pass, find where each
 gauge sits across every pass that runs near it, count the passes whose swath
 covers each gauge, list every look due at each gauge, bring the samples
-table up to date with the parts each fetch kept, compare each sample's
-distance to the coast with the one the Level 2 file gives it, reduce each
-pass at each gauge to one height, and report what the selection behind those
-heights keeps.
+table up to date with the parts each fetch kept, set out the samples near
+every gauge, compare each sample's distance to the coast with the one the
+Level 2 file gives it, reduce each pass at each gauge to one height, and
+report what the selection behind those heights keeps.
 """
 
 from hamilton.function_modifiers import cache
@@ -30,7 +30,7 @@ from tidemark.sources.swot.frames           import DistanceSchema, GroundTrackFr
 from tidemark.sources.swot.frames           import LookSchema, PassHeightFrame, PassHeightSchema, PassSchema
 from tidemark.sources.swot.frames           import SampleSchema, SelectionFrame, SelectionSchema, TrackFrame
 from tidemark.sources.swot.heights          import Gathered
-from tidemark.sources.swot.samples          import Samples
+from tidemark.sources.swot.samples          import Samples, Vicinity
 from tidemark.sources.swot.schemas          import Reach, Subset
 
 
@@ -258,34 +258,28 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
 
 
 @checked
-def coasts(
-    config   : PipelineConfig,
-    samples  : Snapshot[Samples],
-    stations : StationFrame
-) -> CoastFrame:
+def coasts(vicinity: Vicinity) -> CoastFrame:
     """
     Compares, at every gauge, each Level 2 Unsmoothed sample's distance to
     the OpenStreetMap coastline with the `distance_to_coast` the Level 2
     file gives the same sample, which the Expert file measures for the 2
     km pixel holding it, over the samples within the search radius of the
-    gauge, as `Samples.near` reads them.
+    gauge, as `Vicinity.frame` reads them.
 
     Both distances are negative on the land side of their coast, so a sample
     lies on different sides of the two where `SampleSchema.landward` matches
     exactly one of them.
 
     Args:
-        config: The settings naming the search radius.
-        samples: The snapshot of the samples table, up to date with the
-                 parts each fetch kept.
-        stations: Every gauge the catalog holds.
+        vicinity: The samples within the search radius of every gauge.
     """
-    table      = samples.record
     difference = col("coastline_distance") - col("distance_to_coast")
 
     return (
-        table.near(config.radius_m, stations, samples.paths)
-        .filter(table.unsmoothed.rows, col("distance_to_coast").is_not_null())
+        vicinity.frame.filter(
+            vicinity.table.unsmoothed.rows,
+            col("distance_to_coast").is_not_null()
+        )
         .group_by(KEY)
         .agg(
             difference_median = difference.median(),
@@ -376,8 +370,8 @@ def heights(
     crossings : CrossingFrame,
     geoid     : Snapshot[GeoidGrid],
     gnss      : Snapshot[MidasTable],
-    samples   : Snapshot[Samples],
-    stations  : StationFrame
+    stations  : StationFrame,
+    vicinity  : Vicinity
 ) -> PassHeightFrame:
     """
     Reduces each pass at each gauge to one height on the reference the
@@ -394,25 +388,24 @@ def heights(
     height to `GeoidGrid.EPOCH` by the land's motion beneath its gauge. On
     the ellipsoid, every column those steps add stays empty.
 
-    The samples are those `Samples.nearby` gathers from the files the
-    snapshot of the samples table lists. Each pass's samples reduce through
+    The samples are those `Samples.nearby` gathers from the samples within
+    the search radius of every gauge. Each pass's samples reduce through
     `Gathered.reduced` in the order of their instants and, among the samples
     of one line, which share its instant, of their positions, and the
     bootstrap of each draws from the generator that `PipelineConfig.drawn`
     starts for that pass at that gauge.
 
     Args:
-        config: The settings naming the search radius, every condition a
-                usable sample meets, the reference, the fewest samples, the
-                reduction, the bootstrap, and the GNSS station each gauge
-                reads its land motion from.
+        config: The settings naming every condition a usable sample meets,
+                the reference, the fewest samples, the reduction, the
+                bootstrap, and the GNSS station each gauge reads its land
+                motion from.
         crossings: Every pass whose nadir track runs within 60 km of a
                    gauge.
         geoid: The snapshot of the GEOID18 grid.
         gnss: The snapshot of NGL's table of MIDAS velocities.
-        samples: The snapshot of the samples table, up to date with the
-                 parts each fetch kept.
         stations: Every gauge the catalog holds.
+        vicinity: The samples within the search radius of every gauge.
 
     Raises:
         FileNotFoundError: On NAVD 88, where `data/geoid/` or `data/gnss/`
@@ -421,10 +414,9 @@ def heights(
     """
     keys   = [KEY, "cycle_number", "pass_number"]
     navd88 = config.reference is Reference.NAVD88
-    usable = samples.record.nearby(
+    usable = vicinity.table.nearby(
         config,
-        stations,
-        samples.paths,
+        vicinity.frame,
         usable = True
     ).filter("usable")
     chosen = (
@@ -527,8 +519,7 @@ def samples(catalog: Catalog, config: PipelineConfig) -> Snapshot[Samples]:
 def selection(
     config   : PipelineConfig,
     heights  : PassHeightFrame,
-    samples  : Snapshot[Samples],
-    stations : StationFrame
+    vicinity : Vicinity
 ) -> SelectionFrame:
     """
     Reports, for every gauge and each level holding a sample within the
@@ -537,22 +528,19 @@ def selection(
     selection leaves, beside the passes whose height the heights table reads
     from that level.
 
-    The samples are those `Samples.nearby` gathers from the files the
-    snapshot of the samples table lists. A share counts each condition on
-    its own, so a sample two conditions remove counts in both, and it stays
+    The samples are those `Samples.nearby` gathers from the samples within
+    the search radius of every gauge. A share counts each condition on its
+    own, so a sample two conditions remove counts in both, and it stays
     empty for a condition the level carries nothing for.
 
     Args:
-        config: The settings naming the search radius, every condition a
-                usable sample meets, and the fewest usable samples a pass
-                keeps.
+        config: The settings naming every condition a usable sample meets
+                and the fewest usable samples a pass keeps.
         heights: One height for each pass at each gauge.
-        samples: The snapshot of the samples table, up to date with the
-                 parts each fetch kept.
-        stations: Every gauge the catalog holds.
+        vicinity: The samples within the search radius of every gauge.
     """
     levels = [KEY, "product"]
-    nearby = samples.record.nearby(config, stations, samples.paths)
+    nearby = vicinity.table.nearby(config, vicinity.frame)
     passes = (
         nearby.group_by(*levels, "cycle_number", "pass_number")
         .agg(usable=col("usable").sum())
@@ -602,3 +590,24 @@ def tracks(parts: Snapshot[Subset]) -> TrackFrame:
     """
     with pool() as cores:
         return parts.record.tracks(cores, parts.paths)
+
+
+@cache(behavior="recompute")
+def vicinity(
+    config   : PipelineConfig,
+    samples  : Snapshot[Samples],
+    stations : StationFrame
+) -> Vicinity:
+    """
+    Sets out the samples within the search radius of every gauge, from the
+    files the snapshot of the samples table lists, on every run, which the
+    coasts, the heights, the selection, and the measurements read from one
+    scan of those files, as `Vicinity.frame` sets out.
+
+    Args:
+        config: The settings naming the search radius.
+        samples: The snapshot of the samples table, up to date with the
+                 parts each fetch kept.
+        stations: Every gauge the catalog holds.
+    """
+    return Vicinity.around(config.radius_m, samples, stations)
