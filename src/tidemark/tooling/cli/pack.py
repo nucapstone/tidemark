@@ -438,6 +438,22 @@ def pinned(shown: Screen) -> int:
     return 1
 
 
+def records(catalog: Catalog) -> dict[Tar, Packed]:
+    """
+    Reads the record of what each tar a pack would write now is packed
+    from, the fingerprint of the files under `data/` of every record
+    `holders` groups under it, as `tarred` reads them, writing no tar, which
+    `gha:roll` compares with the records a pack wrote beside its tars.
+    """
+    root = Store().root
+
+    return {
+        tar: record
+        for each, held in holders(catalog).items()
+        for tar, (record, _) in tarred(each, held, root).items()
+    }
+
+
 def repacked(catalog: Catalog, named: str, shown: Screen) -> int:
     """
     Writes the Level 3 tar the release `named` names carries

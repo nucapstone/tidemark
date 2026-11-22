@@ -2,8 +2,9 @@
 Pins the samples table, meaning the file the folder holds for each part of
 each fetch and the columns it reads them into, which part an update stages
 again and which file it removes, what the folder's manifest records, what a
-file's footer reads, the one scan the table is read through, and the samples
-it reads near each gauge.
+file's footer reads, the parts staged again to compare with the files kept,
+the one scan the table is read through, and the samples it reads near each
+gauge.
 """
 
 from ast                import parse
@@ -230,6 +231,34 @@ def test_an_update_removes_the_file_of_each_part_gone(
     assert table.tables == [table.table(second)]
 
 
+@mark.usefixtures("archive")
+def test_parts_staged_again_read_as_the_files_the_folder_keeps(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that staging every part again into a folder of its own finds
+    nothing differing where the folder is up to date, and names the part
+    whose kept file holds other samples or is gone, leaving the folder's
+    files as they were.
+    """
+    first, second = (parted(granule, subset) for granule in granules[:2])
+    table.update(cores)
+
+    assert table.restaged(cores, 5) == []
+    assert table.tables == [table.table(first), table.table(second)]
+
+    read_parquet(table.table(first)).head(1).write_parquet(
+        table.table(first),
+        metadata = {"part": Fingerprint.digest(first)}
+    )
+    table.table(second).unlink()
+
+    assert sorted(table.restaged(cores, 5)) == sorted([first.name, second.name])
+
+
 @mark.parametrize(
     ("field", "recorded"),
     [
@@ -454,7 +483,9 @@ def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
     wherever each gauge's box falls on the grid the samples are joined
     on, over samples just inside and just outside the distance in every
     direction from each gauge, and that each row holds the table's columns
-    beside the gauge's key, its position, and the distance.
+    beside the gauge's key, its position, and the distance, every value
+    alike once both are sorted, as a pairing of every sample with every
+    gauge reads them, so the cells the scan keeps lose no sample.
     """
     azimuths = range(-180, 180, 15)
     gauges   = DataFrame(positions).with_row_index(KEY)
@@ -467,15 +498,19 @@ def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
             for azimuth in azimuths
         )
     )
-    named  = [KEY, "latitude", "longitude"]
-    within = read_parquet(tables).select("latitude", "longitude").join(
-        gauges,
+    within = read_parquet(tables).join(
+        gauges.rename(
+            {"latitude": "gauge_latitude", "longitude": "gauge_longitude"}
+        ),
         how = "cross"
-    ).filter(
-        Reach.RADIUS * Position(col("latitude"), col("longitude")).separation(
-            Position(col("latitude_right"), col("longitude_right"))
-        ) <= 5_000
-    ).select(named)
+    ).with_columns(
+        distance = Reach.RADIUS * Position(
+            col("latitude"),
+            col("longitude")
+        ).separation(
+            Position(col("gauge_latitude"), col("gauge_longitude"))
+        )
+    ).filter(col("distance") <= 5_000)
 
     read = Samples.near(5_000, gauges, tables).collect()
 
@@ -484,7 +519,11 @@ def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
         *SampleSchema.columns(),
         KEY, "gauge_latitude", "gauge_longitude", "distance"
     ]
-    assert_frame_equal(read.select(named), within, check_row_order=False)
+    assert_frame_equal(
+        read.sort(read.columns),
+        within.select(read.columns).sort(read.columns),
+        check_exact = True
+    )
 
 
 @mark.usefixtures("data")
@@ -557,6 +596,9 @@ def test_the_join_near_reads_through_hashes_only_the_gauges():
 
     assert "INNER JOIN" in plan
     assert "BUILD SIDE: ForceRight" in plan
+    assert plan.index('(col("band") * 4294967296) + col("strip")') > plan.index(
+        "LEFT PLAN ON"
+    )
     assert 'RIGHT PLAN ON: [col("band"), col("strip")]' in plan
 
 

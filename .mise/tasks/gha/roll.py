@@ -14,46 +14,49 @@ wherever no file is given and shown with the plan for approval. It fetches
 and packs nothing and writes none of the tables its checks rebuild. Where
 the draft is unpublished, `Preflight` checks that the commit `main` heads
 pins the release's files in `packs.json`, that `.cache/releases/` keeps
-each one the draft lacks, and that no run `Runs` waits on failed there.
-The rollover then waits up to an hour for those runs, runs `data:compare
---check` and `data:measure --check` in a clone of that commit seeded from
-the tars it pins, as `Matching` reads them, runs `gha:attach` to put the
-pinned files and the site on the draft, replays the draft in a fresh clone
-from the files GitHub serves, running every check of `site:replay`, and
-publishes the draft at that commit once every check passes and neither a
-file of the draft nor `main` changed after the replay read them. It then
+each one the draft lacks, that the checkout it runs from heads that commit
+with no change, that its `data/` holds the files each pinned tar was packed
+from, that no run `Runs` waits on failed there, and that the latest `🌊
+CI` on `main` passed. The rollover then runs every check of `site:replay`
+over the checkout with no cache, and stages parts of the samples table
+again, as `Matching` reads them, while it watches the runs on that commit,
+runs `gha:attach` to put the pinned files and the site on the draft, and
+publishes the draft at that commit once every check passes, the draft
+carries each file under its pinned digest, and `main` has not moved. It then
 opens the next minor release's milestone or the one `--next` names, moves
 every open issue and pull request into it, and closes the released one,
 skipping each step an earlier run already took. Every run also starts `🌊
 Pages` on `main` for the published release.
 """
 
-from collections.abc   import Callable, Iterable, Mapping, Sequence
-from cyclopts          import App, Parameter
-from datetime          import datetime, timedelta
-from itertools         import repeat, takewhile
-from markdown_it       import MarkdownIt
-from operator          import attrgetter
-from packaging.version import Version
-from pathlib           import Path
-from pydantic          import BaseModel, Field
-from re                import Pattern, compile
-from shlex             import join
-from subprocess        import check_output, run
-from sys               import stderr
-from task_io           import GhCall, ListedRelease
-from tenacity          import Retrying, retry_if_result, stop_after_delay, wait_fixed
-from textwrap          import indent
-from typing            import Annotated, ClassVar, Self
-from yaml              import safe_load
+from concurrent.futures import ThreadPoolExecutor
+from cyclopts           import App, Parameter
+from datetime           import datetime
+from itertools          import takewhile
+from markdown_it        import MarkdownIt
+from operator           import attrgetter
+from packaging.version  import Version
+from pathlib            import Path
+from pydantic           import BaseModel, Field
+from re                 import Pattern, compile
+from shlex              import join
+from subprocess         import check_output, run
+from sys                import stderr
+from task_io            import GhCall, ListedRelease
+from tempfile           import TemporaryDirectory
+from textwrap           import indent
+from typing             import Annotated, ClassVar, Self
+from yaml               import safe_load
 
-from drafts.lint import Body
-from tidemark.sources.services.schemas   import Fetched
-from tidemark.sources.storage.exceptions import Unseeded
-from tidemark.sources.storage.releases   import Asset, Milestone, Pack, Packs, Release
-from tidemark.sources.storage.store      import Store
-from tidemark.tooling.repo.clones        import Clone
-from tidemark.tooling.repo.replays       import Check, Checked, Replay
+from drafts.lint                 import Body
+from tidemark.site.identity.logs import pool
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.storage.releases import Asset, Milestone, Packs, Release
+from tidemark.sources.storage.store    import Store
+from tidemark.sources.swot.samples     import Samples
+from tidemark.tooling.cli.pack         import records
+from tidemark.tooling.repo.clones      import Clone
+from tidemark.tooling.repo.replays     import Check, Replay
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -200,166 +203,83 @@ class Label(BaseModel, extra="ignore", frozen=True):
 
 class Matching(BaseModel, extra="forbid", frozen=True):
     """
-    The checks of a replay a release is held to, as each ran in a clone of
-    the commit the release is published at, over a store seeded from the
-    tars the `packs.json` there pins, so a tar holding readings a source
-    revised after `parts.json` pinned them fails.
+    The checks a release is held to before any file reaches the draft, as
+    each ran in the checkout the roll runs from, over the `data/` whose
+    files the tars `packs.json` pins were packed from, meaning every check
+    of `Replay.checks` and the parts of the samples table staged again, so
+    a table, a figure, or a samples file the files no longer rebuild alike
+    fails.
     """
 
-    checked: ClassVar[tuple[Checked, ...]] = (Checked.COMPARE, Checked.MEASURE)
+    sampled: ClassVar[int] = 8
     """
-    The checks run on the tars `.cache/releases/` keeps before any reaches
-    the draft, under their names in `Replay.checks`.
+    How many parts of each fetch the samples table stages again, about 1%
+    of the 915 parts of each Level 2 file and 2% of the 499 Level 3 parts
+    the table held when `1.4.0` was packed.
     """
 
-    checks: tuple[Check, ...]
+    checks   : tuple[Check, ...]
+    restaged : tuple[str, ...] = ()
 
     @property
-    def failed(self) -> list[Check]:
+    def failed(self) -> bool:
         """
-        Picks out each check that failed, in the order `checks` holds them.
+        Reads whether a check failed or a part staged again differs from the
+        file the samples table keeps for it.
         """
-        return [check for check in self.checks if not check.passed]
+        return bool(self.restaged) or not all(check.passed for check in self.checks)
 
     @property
     def printed(self) -> str:
         """
-        Writes each check of `failed`, its command beside each line it
-        printed, indented below it.
+        Writes each check that failed, its command beside each line it
+        printed, indented below it, then a line naming each part staged
+        again that differs.
         """
         return "\n".join(
-            f"{check.command} failed:\n{indent('\n'.join(check.lines), '  ')}"
-            for check in self.failed
+            [
+                *(
+                    f"{check.command} failed:\n{indent('\n'.join(check.lines), '  ')}"
+                    for check in self.checks
+                    if not check.passed
+                ),
+                *(
+                    [
+                        f"{', '.join(self.restaged)} staged again differ from the "
+                        "samples files data/ keeps"
+                    ]
+                    if self.restaged
+                    else []
+                )
+            ]
         )
 
     @classmethod
-    def ran(
-        cls,
-        checked : Iterable[Checked],
-        head    : str,
-        tars    : Mapping[Pack, Sequence[Sequence[tuple[Asset, str]]]],
-        version : str,
-        *,
-        served  : bool = False,
-        steps   : Sequence[Sequence[str]] = ()
-    ) -> Self:
+    def read(cls) -> Self:
         """
-        Clones the checkout at `head` into a scratch directory the sweep
-        clears, sharing the packages `bun` keeps, installs it and runs
-        each of `steps` there as `Clone.install` runs them, moves into
-        its `data/` the pieces of every tar `tars` lists, every pack's at
-        once through `seeded`, downloading each from GitHub where `served`
-        is set, and runs each of `checked` inside the clone at once, as
-        `Check.every` runs them.
-
-        Raises:
-            Unseeded: Where a piece cannot be taken or a tar cannot be read,
-                      as `Release.staged` sets out.
+        Runs every check of `Replay.checks` at once inside the checkout
+        `Store.repository` resolves, under its own environment as
+        `Clone.environment` sets it, each computing into an empty cache
+        of its own in a temporary folder, so `tidemark compare --check`
+        and `tidemark measure --check` compute every step again from the
+        checkout's `data/` against the tables it ships, then stages again
+        `sampled` parts of each fetch of the samples table on a pool of
+        processes, as `Samples.restaged` compares them.
         """
-        with Clone.junked("tidemark-roll.") as scratch:
-            clone = Clone.at(head, scratch / "repo")
-            clone.shared({"bun": Store.cache("bun")})
-            clone.install(*steps)
+        checkout = Store.repository()
 
-            with Fetched.pool(len(tars)) as threads:
-                list(
-                    threads.map(
-                        cls.seeded,
-                        repeat(clone.path / "data"),
-                        tars,
-                        repeat(served),
-                        tars.values(),
-                        repeat(version)
-                    )
-                )
-
-            return cls(
-                checks = tuple(
-                    Check.every(
-                        clone,
-                        {name: Replay.checks[name] for name in checked}
-                    ).values()
-                )
+        with TemporaryDirectory(prefix="tidemark-roll.") as caches:
+            checks = Check.every(
+                Replay.checks,
+                caches      = Path(caches),
+                checkout    = checkout,
+                environment = Clone(path=checkout).environment
             )
 
-    @classmethod
-    def read(cls, head: str, packs: Packs, version: str) -> Self:
-        """
-        Runs each of `checked` in a clone of `head`, over every tar
-        `packs` pins, each piece of the release `version` names taken from
-        `.cache/releases/` or the draft and each of an earlier release from
-        that release, as `Packs.tars` names them and `ran` seeds them.
+        with pool() as cores:
+            restaged = Samples.over().restaged(cores, cls.sampled)
 
-        Raises:
-            Unseeded: Where a piece cannot be taken or a tar cannot be read,
-                      as `Release.staged` sets out.
-        """
-        return cls.ran(
-            cls.checked,
-            head,
-            {pack: packs.tars(pack, version) for pack in Pack},
-            version
-        )
-
-    @classmethod
-    def replayed(cls, head: str, packs: Packs, shipment: Shipment) -> Self:
-        """
-        Replays the draft `shipment` reads, running every check of
-        `Replay.checks` in a clone of `head` over every tar `packs` pins,
-        each piece downloaded from the release carrying it, the draft or an
-        earlier release, as that release lists it, as `ran` seeds them.
-
-        Raises:
-            Unseeded: Where `gh` cannot read an earlier release, as
-                      `Release.tagged` sets out, or a piece cannot
-                      be downloaded or a tar cannot be read, as
-                      `Release.staged` sets out.
-        """
-        version = shipment.released.version
-        listed  = {version: shipment.carried} | {
-            tag: Release.tagged(tag).carried
-            for tag in {pin.release for pin in packs.assets.values()} - {None}
-        }
-
-        return cls.ran(
-            Replay.checks,
-            head,
-            {
-                pack: [
-                    [(listed[tag][asset.name], tag) for asset, tag in tar]
-                    for tar in packs.tars(pack, version)
-                ]
-                for pack in Pack
-            },
-            version,
-            served = True,
-            steps  = [["mise", "run", "site:install"]]
-        )
-
-    @staticmethod
-    def seeded(
-        data    : Path,
-        pack    : Pack,
-        served  : bool,
-        tars    : Sequence[Sequence[tuple[Asset, str]]],
-        version : str
-    ):
-        """
-        Moves into `data` every tar of `pack` that `tars` lists, as
-        `Release.staged` unpacks them under `served`, as one of the seeds
-        `ran` runs at once.
-
-        Raises:
-            Unseeded: Where a piece cannot be taken or a tar cannot be read,
-                      as `Release.staged` sets out.
-        """
-        with Release.staged(
-            f"{version} carries no whole {pack.asset}",
-            data,
-            tars,
-            served = served
-        ) as staged:
-            Release.placed(data, staged)
+        return cls(checks=tuple(checks.values()), restaged=tuple(restaged))
 
 
 class Merge(BaseModel, extra="ignore", frozen=True):
@@ -379,6 +299,7 @@ class Run(BaseModel, extra="ignore", frozen=True):
 
     conclusion : str
     status     : str
+    number     : int = Field(alias="databaseId")
     workflow   : str = Field(alias="workflowName")
 
     @property
@@ -398,6 +319,26 @@ class Run(BaseModel, extra="ignore", frozen=True):
         `completed`.
         """
         return self.status == "completed"
+
+    @property
+    def passed(self) -> bool:
+        """
+        Reads whether the run finished and passed.
+        """
+        return self.finished and self.conclusion == "success"
+
+    @property
+    def shown(self) -> str:
+        """
+        Writes how the run stands, `failed`, `passed`, `skipped`, or `in
+        progress`.
+        """
+        return (
+            "failed" if self.failed
+            else "in progress" if not self.finished
+            else "passed" if self.passed
+            else self.conclusion
+        )
 
 
 class Shipment(BaseModel, extra="forbid", frozen=True):
@@ -424,23 +365,6 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
                 self.draft.assets if self.draft else []
             )
         }
-
-    def changed(self, earlier: Self) -> list[str]:
-        """
-        Names each file the draft carries as this shipment or `earlier`
-        reads it whose digest or state differs between the two, a file one
-        of them lacks among them, in the order of their names.
-        """
-        before, now = (
-            {name: (asset.digest, asset.state) for name, asset in each.carried.items()}
-            for each in (earlier, self)
-        )
-
-        return sorted(
-            name
-            for name in before.keys() | now.keys()
-            if before.get(name) != now.get(name)
-        )
 
     def differing(self, packs: Packs) -> list[str]:
         """
@@ -544,7 +468,10 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
     The conditions the rollover's later steps need, checked within
     seconds before it waits on anything, meaning a `packs.json` at the
     commit `main` heads, each file it pins that the draft lacks kept in
-    `.cache/releases/`, and no run on that commit `Runs` waits on failed.
+    `.cache/releases/`, a checkout at that commit holding no change, its
+    `data/` holding the files each tar was packed from, no run on that
+    commit `Runs` waits on failed, and the latest run of `🌊 CI` on `main`
+    passed.
     """
 
     conditions: tuple[Condition, ...] = ()
@@ -557,19 +484,38 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         return [condition for condition in self.conditions if not condition.held]
 
     @staticmethod
-    def kept(head: str, shipment: Shipment) -> Condition:
+    def checked_out(head: str) -> Condition:
         """
-        Checks that `head` holds a `packs.json` and that `.cache/releases/`
-        keeps each file it pins to the draft that the draft `shipment` reads
-        lacks, as `Packs.missing` reads them.
+        Checks that the checkout the roll runs from heads `head` and that
+        `git status --porcelain` lists no change in it, since every check
+        runs over that checkout's code and `data/`.
         """
-        if (packs := Packs.at(head)) is None:
-            return Condition(
-                found  = f"{head} pins no release files in packs.json",
-                held   = False,
-                remedy = "Run mise run data:pack, then merge the packs.json it writes."
-            )
+        at      = check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        changed = bool(
+            check_output(["git", "status", "--porcelain"], text=True).strip()
+        )
 
+        return Condition(
+            found = (
+                f"the checkout heads {at}, not {head}" if at != head
+                else f"the checkout of {head} holds changes git status lists"
+                if changed
+                else f"the checkout heads {head} and holds no change"
+            ),
+            held   = at == head and not changed,
+            remedy = (
+                f"Run the roll from a checkout of {head} holding no change, such as "
+                "one git switch --detach origin/main leaves."
+            )
+        )
+
+    @staticmethod
+    def kept(head: str, packs: Packs, shipment: Shipment) -> Condition:
+        """
+        Checks that `.cache/releases/` keeps each file `packs`, the
+        `packs.json` at `head`, pins to the draft that the draft `shipment`
+        reads lacks, as `Packs.missing` reads them.
+        """
         differing = packs.differing(shipment.carried)
         missing   = packs.missing(differing)
 
@@ -589,59 +535,92 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
             )
         )
 
+    @staticmethod
+    def matched(head: str, packs: Packs) -> Condition:
+        """
+        Checks that each tar `packs`, the `packs.json` at `head`, pins was
+        packed from the files the checkout's `data/` holds, comparing the
+        record `tidemark pack` wrote beside each tar in `data/packs/` with
+        the fingerprint of those files, as `Packs.unmatched` compares them.
+        """
+        unmatched = packs.unmatched(Store().packs, records(Catalog.shipped()))
+
+        return Condition(
+            found = (
+                f"data/ holds other files than {', '.join(unmatched)}, which "
+                f"packs.json on {head} pins, were packed from"
+                if unmatched
+                else f"data/ holds the files of each tar packs.json on {head} pins"
+            ),
+            held   = not unmatched,
+            remedy = (
+                "Run the roll from the checkout whose mise run data:pack wrote that "
+                "packs.json, once it heads main."
+            )
+        )
+
     @classmethod
     def read(cls, head: str | None, shipment: Shipment) -> Self:
         """
         Checks every condition where `head` names the commit the release is
         published at, against the draft `shipment` reads, and none where it
-        is `None`, as for a release already published.
+        is `None`, as for a release already published. A commit holding no
+        `packs.json` refuses in place of the two conditions reading it.
         """
-        return cls(
-            conditions = (
-                (cls.kept(head, shipment), Runs.read(head).condition)
-                if head
-                else ()
+        if not head:
+            return cls()
+
+        pinned = (
+            (cls.kept(head, packs, shipment), cls.matched(head, packs))
+            if (packs := Packs.at(head))
+            else (
+                Condition(
+                    found  = f"{head} pins no release files in packs.json",
+                    held   = False,
+                    remedy = "Run mise run data:pack, then merge the packs.json it "
+                    "writes."
+                ),
             )
+        )
+
+        return cls(
+            conditions = (*pinned, cls.checked_out(head), Runs.read(head).condition)
         )
 
 
 class Runs(BaseModel, extra="forbid", frozen=True):
     """
     The newest run of each workflow a release waits on, on `head`, beside
-    the commit `main` heads when they were read.
+    the latest run of `🌊 CI` on `main` and the commit `main` heads when
+    they were read.
     """
 
-    ci: ClassVar[str] = "🌊 CI"
+    tests: ClassVar[str] = "ci.yml"
     """
-    The workflow running the checks, which starts on no push to `main`, so
-    the rollover starts it there where it has not run on `head`.
-    """
-
-    patience: ClassVar[timedelta] = timedelta(hours=1)
-    """
-    How long the rollover waits for every run to finish.
+    The workflow running the checks, which runs on a pull request and a
+    dispatch rather than on a push to `main`, so the rollover reads its
+    latest run on `main` rather than a run on `head`.
     """
 
-    pause: ClassVar[timedelta] = timedelta(seconds=30)
+    watched: ClassVar[tuple[str, ...]] = ("🌊 Draft", "🌊 Pages")
     """
-    How long the rollover waits between two reads of the runs.
-    """
-
-    watched: ClassVar[tuple[str, ...]] = (ci, "🌊 Draft", "🌊 Pages")
-    """
-    The workflows whose runs on `head` the release waits on.
+    The workflows whose runs on `head` the release waits on, which a push to
+    `main` starts, `🌊 Pages` building the site `gha:attach` puts on the
+    draft.
     """
 
-    head : str
-    main : str
-    runs : dict[str, Run]
+    head   : str
+    main   : str
+    runs   : dict[str, Run]
+    tested : Run | None
 
     @property
     def blocking(self) -> list[str]:
         """
         Names what keeps the release from being published at `head`, each
-        workflow whose newest run there failed, each still pending once the
-        rollover stops waiting, and `main` moving to another commit.
+        workflow whose newest run there failed, each that has not run there
+        or not finished, `🌊 CI` where its latest run on `main` did not
+        pass, and `main` moving to another commit.
         """
         return [
             *(
@@ -650,25 +629,35 @@ class Runs(BaseModel, extra="forbid", frozen=True):
                 else []
             ),
             *(
-                [
-                    f"{', '.join(self.pending)} had not finished on {self.head} "
-                    f"within {self.patience}"
-                ]
-                if self.settling
+                [f"{', '.join(self.pending)} had not finished on {self.head}"]
+                if self.pending
                 else []
             ),
+            *([] if self.ci else [f"the latest 🌊 CI on main {self.tried}"]),
             *([f"main moved from {self.head} to {self.main}"] if self.moved else [])
         ]
 
     @property
+    def ci(self) -> bool:
+        """
+        Reads whether the latest run of `tests` on `main` passed.
+        """
+        return self.tested is not None and self.tested.passed
+
+    @property
     def condition(self) -> Condition:
         """
-        Checks that no run on `head` failed, naming how each stands.
+        Checks that no run on `head` failed and that the latest run of
+        `tests` on `main` passed, naming how each stands.
         """
         return Condition(
             found  = f"the runs on {self.head}: {self.shown}",
-            held   = not self.failed,
-            remedy = "Run gh run rerun on each that failed, or merge a fix to main."
+            held   = self.ci and not self.failed,
+            remedy = (
+                "Run gh run rerun on each run on that commit that failed, or merge a "
+                "fix to main, and run gh workflow run ci.yml --ref main where the "
+                "latest 🌊 CI on main has not passed."
+            )
         )
 
     @property
@@ -698,44 +687,48 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         ]
 
     @property
-    def settling(self) -> bool:
-        """
-        Reads whether a run `watched` names is pending while none has failed
-        and `main` still heads `head`, which the rollover waits on.
-        """
-        return bool(self.pending) and not (self.failed or self.moved)
-
-    @property
     def shown(self) -> str:
         """
         Writes how the newest run of each workflow `watched` names stands,
-        such as `🌊 CI passed, 🌊 Draft in progress, 🌊 Pages not run`.
+        then the latest run of `tests` on `main`, such as `🌊 Draft passed,
+        🌊 Pages in progress, the latest 🌊 CI on main passed`.
         """
+        stood = {name: each.shown for name, each in self.runs.items()}
+
         return ", ".join(
-            f"{name} "
-            + (
-                "not run" if (each := self.runs.get(name)) is None
-                else "failed" if each.failed
-                else "passed" if each.finished
-                else "in progress"
-            )
-            for name in self.watched
+            [
+                *(f"{name} {stood.get(name, 'not run')}" for name in self.watched),
+                f"the latest 🌊 CI on main {self.tried}"
+            ]
         )
+
+    @property
+    def tried(self) -> str:
+        """
+        Writes how the latest run of `tests` on `main` stands.
+        """
+        return self.tested.shown if self.tested else "not run"
 
     @classmethod
     def read(cls, head: str) -> Self:
         """
         Reads the newest run of each workflow `watched` names on `head`,
         through `gh run list`, which lists the newest first, beside the
-        commit `main` heads now.
+        latest run of `tests` on `main` and the commit `main` heads now.
         """
-        listed = GhCall.of(
+        fields = "conclusion,databaseId,status,workflowName"
+        listed = GhCall.of("run", "list", "--commit", head, "--json", fields).read()
+        tested = GhCall.of(
             "run",
             "list",
-            "--commit",
-            head,
+            "--workflow",
+            cls.tests,
+            "--branch",
+            "main",
+            "--limit",
+            "1",
             "--json",
-            "conclusion,status,workflowName"
+            fields
         ).read()
 
         return cls(
@@ -745,37 +738,26 @@ class Runs(BaseModel, extra="forbid", frozen=True):
                 each.workflow: each
                 for each in map(Run.model_validate, reversed(listed))
                 if each.workflow in cls.watched
-            }
+            },
+            tested = next(map(Run.model_validate, tested), None)
         )
 
-    def waited(self) -> Self:
+    def watch(self) -> Self:
         """
-        Reads the runs again every `pause` while one `watched` names is
-        pending, none has failed, and `main` heads `head`, for at most
-        `patience`, printing which it waits on before each pause, having
-        started `ci` on `main` first where it has not run on `head`.
+        Waits on each run of `runs` that has not finished through `gh run
+        watch --exit-status`, which returns once the run ends, its output
+        held back so the checks the rollover runs meanwhile print alone.
 
         Returns:
-            The runs as last read, which are these where none was pending
-            or `main` had moved.
+            The runs read again once each has ended, or these where none was
+            pending.
         """
-        if not self.settling:
-            return self
+        waiting = [each for each in self.runs.values() if not each.finished]
 
-        if self.ci not in self.runs:
-            GhCall.of("workflow", "run", "ci.yml", "--ref", "main").call()
-            print(f"started {self.ci} on main", flush=True)
+        for each in waiting:
+            GhCall.of("run", "watch", str(each.number), "--exit-status").attempt()
 
-        return Retrying(
-            before_sleep = lambda state: print(
-                f"waiting on {', '.join(state.outcome.result().pending)}",
-                flush = True
-            ),
-            retry                = retry_if_result(attrgetter("settling")),
-            retry_error_callback = lambda state: state.outcome.result(),
-            stop                 = stop_after_delay(self.patience),
-            wait                 = wait_fixed(self.pause)
-        )(self.read, self.head)
+        return self.read(self.head) if waiting else self
 
 
 class Rollover(BaseModel, extra="forbid", frozen=True):
@@ -830,10 +812,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     @property
     def publishing(self) -> str:
         """
-        Writes the step publishing the release at `head`, after the runs on
-        it finish, its tars pass `Matching`, `gha:attach` puts the pinned
-        files and the site on it, and its replay passes, or that the release
-        is published already, beside the deploy that follows either.
+        Writes the step publishing the release at `head`, once the runs it
+        watches end and the checks `Matching` runs pass, after `gha:attach`
+        puts the pinned files and the site on it, or that the release is
+        published already, beside the deploy that follows either.
         """
         version = self.released.version
 
@@ -841,10 +823,11 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             return f"{version} is published, deploy the site again"
 
         return (
-            f"wait for {', '.join(Runs.watched)} on {self.head}, check the tars "
-            "packs.json pins against its parts.json, put the files it pins and the "
-            f"site on {version} through gha:attach, replay {version} from the files "
-            f"it carries, publish it at {self.head}, and deploy the site again"
+            f"watch {' and '.join(Runs.watched)} on {self.head} while every check of "
+            "site:replay runs over this checkout's data/ with no cache and parts of "
+            "the samples table are staged again, put the files packs.json pins and "
+            f"the site on {version} through gha:attach, publish it at {self.head}, "
+            "and deploy the site again"
         )
 
     @property
@@ -899,24 +882,6 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             method = "PATCH"
         ).call()
 
-    def matched(self, read: Callable[..., Matching], *arguments: object) -> Matching:
-        """
-        Runs the checks `read` runs on `arguments`.
-
-        Raises:
-            SystemExit: Where a piece cannot be taken or a tar cannot be
-                        read, naming why and the command to run again.
-        """
-        try:
-            return read(*arguments)
-        except Unseeded as why:
-            raise SystemExit(
-                f"{why}, so mise run gha:roll published nothing. Where a tar is cut "
-                "short or differs from its pin, run mise run data:pack from a checkout "
-                f"of {self.head} on the machine holding the data it was packed from. "
-                f"Then run {self.rerun} again."
-            ) from why
-
     def moved(self, when: str) -> list[str]:
         """
         Names `main` moving from `head` to the commit it heads now, as
@@ -949,53 +914,54 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
     def publish(self):
         """
-        Waits for the runs on `head`, the commit `main` headed when
-        `preflight` was checked, as `Runs.waited` waits, then publishes the
-        draft at `head` in one step once each of these holds, and prunes
-        `.cache/releases/` to the files the `packs.json` at `head`, that
-        of each worktree, that of each tag a replay in the roll's checkout
-        keeps, and that `origin/main` holds pin, as `Packs.prune` sets out:
+        Publishes the draft at `head`, the commit `main` headed when
+        `preflight` was checked, in one step once each of these holds, and
+        prunes `.cache/releases/` to the files the `packs.json` at `head`,
+        that of each worktree, that of each tag a replay in the roll's
+        checkout keeps, and that `origin/main` holds pin, as `Packs.prune`
+        sets out:
 
-        - The tars `.cache/releases/` keeps for the `packs.json` at `head`
-          pass the checks `Matching.read` runs, before any reaches the draft
+        - The checks `Matching.read` runs over the checkout pass, while
+          the runs `Runs.watched` names on `head` end, as `Runs.watch`
+          waits on them, each passing, beside the latest `🌊 CI` on `main`,
+          and `main` still heads `head`
         - `gha:attach` leaves the draft carrying every pinned file under its
           digest and the site whole, with no file of a tar the record leaves
-          out, as `Shipment.differing` reads them
-        - The replay of the draft, from the files GitHub serves, passes every
-          check `Matching.replayed` runs
-        - Neither a file of the draft nor `main`'s head changed after the
-          replay read them, as `Shipment.changed` and `moved` read them
+          out, as `Shipment.differing` reads them, and `main` still heads
+          `head`, as `moved` reads it
 
         Raises:
-            SystemExit: Where a run on `head` failed or had not finished
-                        within `Runs.patience`, a tar cannot be read, a
-                        check fails, naming each line it printed, `main`
-                        moves, `gha:attach` fails, the release is published
-                        meanwhile, or the draft differs from its pins or
-                        changes after the replay, naming each file, before
-                        the draft is published, naming the command to run
-                        again.
+            SystemExit: Where a check fails, naming each line it printed,
+                        a run on `head` fails, `main` moves, `gha:attach`
+                        fails, the release is published meanwhile, or the
+                        draft differs from its pins, naming each file,
+                        before the draft is published, naming the command to
+                        run again.
         """
         version = self.released.version
 
-        if blocking := Runs.read(self.head).waited().blocking:
-            self.refuse(blocking, f"Run {self.rerun} again once main's head passes.")
-
-        pinned = Packs.at(self.head)
-        print(
-            f"check the tars packs.json on {self.head} pins against its parts.json",
-            flush = True
-        )
-        matching = self.matched(Matching.read, self.head, pinned, version)
+        with ThreadPoolExecutor(1) as watching:
+            runs = watching.submit(Runs.read(self.head).watch)
+            print(
+                f"check {version} over this checkout while "
+                f"{' and '.join(Runs.watched)} on {self.head} finish",
+                flush = True
+            )
+            matching = Matching.read()
 
         if matching.failed:
             raise SystemExit(
-                f"{matching.printed}\nThe tars packs.json on {self.head} pins hold "
-                "readings other than its parts.json pins, as each line above names, so "
-                "mise run gha:roll published nothing. Run mise run data:update -- "
-                "--issue <N> from the worktree of an open issue, merge the pull "
-                f"request holding what it writes, then run {self.rerun} again."
+                f"{matching.printed}\nThe checks of {version} at {self.head} failed as "
+                "each line above names, so mise run gha:roll published nothing. Run "
+                "mise run data:update -- --issue <N> from the worktree of an open "
+                "issue where the tables differ, or merge a fix to main, then run "
+                f"{self.rerun} again."
             )
+
+        self.refuse(
+            runs.result().blocking,
+            f"Run {self.rerun} again once main's head passes."
+        )
 
         if run(["mise", "run", "--yes", "gha:attach"]).returncode:
             self.refuse(
@@ -1003,7 +969,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 f"Run {self.rerun} again once it passes."
             )
 
-        shipment = self.reread("while the files went up")
+        pinned = Packs.at(self.head)
         self.refuse(
             [
                 *(
@@ -1011,37 +977,14 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                         f"{version} and packs.json on {self.head} differ in "
                         f"{', '.join(differing)}"
                     ]
-                    if (differing := shipment.differing(pinned))
+                    if (
+                        differing := self.reread("while the files went up").differing(
+                            pinned
+                        )
+                    )
                     else []
                 ),
                 *self.moved("while the files went up")
-            ],
-            f"Run {self.rerun} again."
-        )
-
-        print(
-            f"replay {version} from the files it carries at {self.head}", flush=True
-        )
-        replayed = self.matched(Matching.replayed, self.head, pinned, shipment)
-
-        if replayed.failed:
-            raise SystemExit(
-                f"{replayed.printed}\nThe replay of {version} at {self.head} failed "
-                "each check above, so mise run gha:roll published nothing. Merge a fix "
-                f"to main, then run {self.rerun} again."
-            )
-
-        self.refuse(
-            [
-                *self.moved("after the replay"),
-                *(
-                    [
-                        f"{', '.join(changed)} changed on {version} after the replay "
-                        "read it"
-                    ]
-                    if (changed := self.reread("after the replay").changed(shipment))
-                    else []
-                )
             ],
             f"Run {self.rerun} again."
         )

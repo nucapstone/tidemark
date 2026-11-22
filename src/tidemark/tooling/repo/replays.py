@@ -62,13 +62,16 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @classmethod
     def every(
         cls,
-        clone    : Clone,
-        commands : Mapping[Checked, Sequence[str]]
+        commands    : Mapping[Checked, Sequence[str]],
+        *,
+        caches      : Path,
+        checkout    : Path,
+        environment : Mapping[str, str]
     ) -> dict[Checked, Self]:
         """
-        Runs every one of `commands` inside `clone` at once, as `ran`
-        runs each, each computing into a cache of its own at the clone's
-        `.cache/hamilton/<check>/`, and waits until each has ended.
+        Runs every one of `commands` inside `checkout` at once, under
+        `environment`, as `ran` runs each, each computing into a cache of
+        its own at `caches/<check>/`, and waits until each has ended.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -83,7 +86,11 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             """
             return await gather(
                 *(
-                    cls.ran(clone.path / ".cache" / "hamilton" / name, clone, argv)
+                    cls.ran(
+                        checkout,
+                        argv,
+                        environment | {"HAMILTON_CACHE_DIR": str(caches / name)}
+                    )
                     for name, argv in commands.items()
                 )
             )
@@ -91,21 +98,22 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return dict(zip(commands, awaited(checking()), strict=True))
 
     @classmethod
-    async def ran(cls, cache: Path, clone: Clone, command: Sequence[str]) -> Self:
+    async def ran(
+        cls,
+        checkout    : Path,
+        command     : Sequence[str],
+        environment : Mapping[str, str]
+    ) -> Self:
         """
-        Runs `command` inside `clone` under its environment, with
-        `HAMILTON_CACHE_DIR` naming `cache` as the directory the analysis
-        graph keeps its results in and `MISE_QUIET` keeping out the line
-        mise prints naming each task it starts, and reads what it printed to
-        either stream, stderr written into stdout, and how it exited.
+        Runs `command` inside `checkout` under `environment`, with
+        `MISE_QUIET` keeping out the line mise prints naming each task it
+        starts, and reads what it printed to either stream, stderr written
+        into stdout, and how it exited.
         """
         ran = await create_subprocess_exec(
             *command,
-            cwd = clone.path,
-            env = clone.environment | {
-                "HAMILTON_CACHE_DIR" : str(cache),
-                "MISE_QUIET"         : "1"
-            },
+            cwd    = checkout,
+            env    = {**environment, "MISE_QUIET": "1"},
             stderr = STDOUT,
             stdout = PIPE
         )
@@ -421,7 +429,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Returns:
             Each check under its name.
         """
-        checked = Check.every(self.clone, self.checks)
+        checked = Check.every(
+            self.checks,
+            caches      = self.clone.path / ".cache" / "hamilton",
+            checkout    = self.clone.path,
+            environment = self.clone.environment
+        )
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),
