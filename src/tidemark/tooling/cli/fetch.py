@@ -954,8 +954,9 @@ def swot(
     carries, and a pass whose part reads `forward` is requested again once
     the catalog lists it under `reproc`. Once the passes land, it adds to
     each part what `tidemark pack` adds ahead of packing, wherever the part
-    lacks it, so a table recording the parts it read records each as the
-    release's tar carries it.
+    lacks it, holds it measured from another coastline, or records another
+    wording of the modifications the notice states, so a table recording the
+    parts it read records each as the release's tar carries it.
 
     Each pass kept in place of a part its source revised, a Level 2 file
     of another CRID or product counter or a Level 3 file the catalog lists
