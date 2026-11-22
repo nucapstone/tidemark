@@ -715,6 +715,17 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             id = "a linked branch named for another issue"
         ),
         param(
+            {"pull": OPEN.model_copy(update={"branch": "4550/slug"})},
+            Stop(
+                command = f"{RERUN} from its worktree, once {OPEN.url} no longer "
+                "closes #455",
+                problem = f"{OPEN.url} closes #455 from 4550/slug, a branch not "
+                "named for #455",
+                step = "issue"
+            ),
+            id = "an open pull request from another issue's branch"
+        ),
+        param(
             {"hub": Unread()},
             Stop(command=RERUN, problem="gh answered HTTP 404", step="issue"),
             id = "issue unread"

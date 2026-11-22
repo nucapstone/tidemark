@@ -541,11 +541,11 @@ class Update(BaseModel, extra="forbid", frozen=True):
     def served(self) -> Issue:
         """
         Reads the issue `issue` names and confirms that the run starts in
-        its worktree, on a branch `gh issue develop` links to it or the open
-        pull request closing it comes from, since GitHub lists no linked
-        branch once a pull request opens from it, in a folder named for that
-        branch with its slash as a hyphen, as `worktrees/<issue>-<slug>`
-        holds `<issue>/<slug>`.
+        its worktree, on its `<issue>/<slug>` branch that `gh issue develop`
+        links to it or the open pull request closing it comes from, since
+        GitHub lists no linked branch once a pull request opens from it,
+        in a folder named for that branch with its slash as a hyphen, as
+        `worktrees/<issue>-<slug>` holds `<issue>/<slug>`.
 
         Returns:
             The issue.
@@ -554,8 +554,8 @@ class Update(BaseModel, extra="forbid", frozen=True):
             Stopped: Where `gh` cannot read the issue, its branches, or its
                      open pull request, the number names a closed issue or a
                      merged pull request, the checkout is not its worktree,
-                     or the open pull request closing it comes from another
-                     branch.
+                     or the open pull request closing it comes from a branch
+                     not named for it or other than the checkout's.
         """
         try:
             issue  = self.hub.issue(self.issue)
