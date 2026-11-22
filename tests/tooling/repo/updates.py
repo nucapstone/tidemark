@@ -38,6 +38,10 @@ COAST         = next(
     command for wave in Pack.fetch_all() for command, packs in wave.items()
     if Pack.COAST in packs
 )
+LEVEL3 = next(
+    command for wave in Pack.fetch_all() for command, packs in wave.items()
+    if Pack.SWOT_L3_UNSMOOTHED in packs
+)
 BRANCH = "455/update-issue-worktree"
 FETCH  = [command for wave in Pack.fetch_all() for command in wave]
 HEAD   = "4f1c2a9e"
@@ -968,6 +972,45 @@ def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
     update, _ = updating()
 
     assert (update.report(), ran(fp)) == (report, commands)
+
+
+def test_a_part_a_failed_fetch_holds_passes_the_check_at_the_pack(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    updating    : Updating
+):
+    """
+    Asserts that a part of a tar a failed fetch fills, which the pack left
+    other than `parts.json` records, stops nothing, since the update keeps
+    that tar's pin and each record reading it as shipped.
+    """
+    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
+    data.packs.mkdir(parents=True)
+    Packed(
+        fingerprints = {
+            "swot/l3/unsmoothed": Fingerprint(
+                digests  = {"058_035.nc": "912f"},
+                manifest = None
+            )
+        }
+    ).write(data.packs, level3)
+    kept = Fingerprint(digests={"058_035.nc": "59ed"}, manifest=None)
+    monkeypatch.setattr(
+        Origins,
+        "shipped",
+        lambda: Origins(compare={"swot/l3/unsmoothed": kept})
+    )
+    monkeypatch.setattr(
+        Packs,
+        "shipped",
+        lambda: Packs(
+            assets = frozendict({level3.asset: Pin(digest="sha256:0a", size=1)}),
+            parts  = "a"
+        )
+    )
+    update, _ = updating(failing={LEVEL3})
+
+    assert update.report().stop is None
 
 
 @mark.parametrize(
