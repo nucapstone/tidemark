@@ -288,14 +288,19 @@ def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
     monkeypatch.setattr(
         Worktrees,
         "read",
-        classmethod(lambda cls, checkout: Worktrees(paths=(checkout,), root=tmp_path))
+        classmethod(
+            lambda cls, checkout: Worktrees(
+                paths = (checkout,),
+                root  = tmp_path / "project"
+            )
+        )
     )
     cache = Store.repository() / ".cache"
 
     assert Replay(tag=tag).caches == {
         "bun"      : cache / "bun",
         "previews" : cache.joinpath(*previews),
-        "releases" : tmp_path / ".cache" / "releases"
+        "releases" : tmp_path / "project" / ".cache" / "releases"
     }
 
 

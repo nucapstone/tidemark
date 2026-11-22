@@ -115,11 +115,13 @@ class Recorded(Hub):
     """
     A hub reaching no GitHub, which records each call an update makes,
     answers `issue` with `served`, `linked` with `branches` while no `pull`
-    is open, and `pending` with `pull`.
+    is open, and `pending` with `pull`, or with `later` from its second read
+    where `later` is set, as for a pull request opened during the run.
     """
 
     branches : list[str]             = [BRANCH]
     calls    : list[tuple[str, ...]] = []
+    later    : Pull | None           = None
     pull     : Pull | None           = None
     served   : Issue                 = ISSUE
 
@@ -171,6 +173,9 @@ class Recorded(Hub):
             `pull`.
         """
         self.calls.append(("pending", str(issue.number)))
+
+        if self.later and [call[0] for call in self.calls].count("pending") > 1:
+            return self.later
 
         return self.pull
 
@@ -438,6 +443,26 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
             id = "the open pull request on another branch"
         ),
         param(
+            {
+                "after"   : " M residuals.parquet\n",
+                "hub"     : Recorded(
+                    later = OPEN.model_copy(update={"branch": "455/elsewhere"})
+                ),
+                "failing" : {Rebuild.COMPARE.check}
+            },
+            [*FETCH, *REBUILT],
+            [False, True, True],
+            Report(
+                stop = Stop(
+                    command = RERUN,
+                    problem = f"{OPEN.url} closes #455 from 455/elsewhere, "
+                    f"not {BRANCH}",
+                    step = "pull request"
+                )
+            ),
+            id = "a pull request opened on another branch during the run"
+        ),
+        param(
             {"failing": {Rebuild.CATALOG.check}},
             [*FETCH, *checked(Rebuild.CATALOG), *PACKED, "git fetch"],
             [False, True],
@@ -620,7 +645,8 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             Stop(
                 command = f"{RERUN} from its worktree",
                 problem = f"starts on {BRANCH} in 455-update-issue-worktree, outside "
-                "the worktree of a branch gh issue develop links to #455",
+                "the worktree of a branch gh issue develop links to #455 or its open "
+                "pull request comes from",
                 step = "issue"
             ),
             id = "a branch the issue does not link"
@@ -630,7 +656,8 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             Stop(
                 command = f"{RERUN} from its worktree",
                 problem = f"starts on {BRANCH} in main, outside the worktree of a "
-                "branch gh issue develop links to #455",
+                "branch gh issue develop links to #455 or its open pull request "
+                "comes from",
                 step = "issue"
             ),
             id = "another folder"
@@ -640,10 +667,35 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             Stop(
                 command = f"{RERUN} from its worktree",
                 problem = "starts on no branch in 455-update-issue-worktree, outside "
-                "the worktree of a branch gh issue develop links to #455",
+                "the worktree of a branch gh issue develop links to #455 or its open "
+                "pull request comes from",
                 step = "issue"
             ),
             id = "detached"
+        ),
+        param(
+            {"branch": "", "pull": OPEN.model_copy(update={"branch": "455/elsewhere"})},
+            Stop(
+                command = f"{RERUN} from 455-elsewhere",
+                problem = f"{OPEN.url} closes #455 from 455/elsewhere, not no branch",
+                step    = "issue"
+            ),
+            id = "detached beside an open pull request"
+        ),
+        param(
+            {
+                "branch"   : "update/2026-11-21",
+                "pull"     : OPEN.model_copy(update={"branch": "update/2026-11-21"}),
+                "toplevel" : "/w/worktrees/update-2026-11-21"
+            },
+            Stop(
+                command = f"{RERUN} from its worktree",
+                problem = "starts on update/2026-11-21 in update-2026-11-21, outside "
+                "the worktree of a branch gh issue develop links to #455 or its open "
+                "pull request comes from",
+                step = "issue"
+            ),
+            id = "an open pull request from a branch not named for the issue"
         ),
         param(
             {"hub": Unread()},

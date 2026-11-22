@@ -589,14 +589,15 @@ class Update(BaseModel, extra="forbid", frozen=True):
 
         if (
             self.branch not in [*linked, *([pull.branch] if pull else [])]
-            or folder       != self.branch.replace("/", "-")
+            or not self.branch.startswith(f"{issue.number}/")
+            or folder != self.branch.replace("/", "-")
         ):
             raise Stopped(
                 Stop(
                     command = f"{self.rerun} from its worktree",
                     problem = f"starts on {self.branch or 'no branch'} in {folder}, "
                     f"outside the worktree of a branch gh issue develop links to "
-                    f"#{issue.number}",
+                    f"#{issue.number} or its open pull request comes from",
                     step = "issue"
                 )
             )

@@ -1944,7 +1944,7 @@ def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
     ("readable", "kept"),
     [
         param(True, ["1" * 64, "2" * 64, "3" * 64], id="readable"),
-        param(False, ["1" * 64, "3" * 64], id="unreadable")
+        param(False, ["1" * 64], id="unreadable")
     ]
 )
 def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
@@ -1956,8 +1956,9 @@ def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
     """
     Asserts that pruning the shared cache keeps each file the record, the
     working tree of any worktree, committed or not, or `origin/main` pins,
-    removes the rest, passing over a worktree whose `packs.json` this record
-    cannot read, and leaves each worktree's own cache as it stands.
+    removes the rest, passing over a worktree or an `origin/main` whose
+    `packs.json` this record cannot read, and leaves each worktree's own
+    cache as it stands.
     """
     records = {
         digit: Packs(
@@ -1971,7 +1972,11 @@ def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
     monkeypatch.setattr(
         Packs,
         "at",
-        classmethod(lambda cls, ref: records["3"] if ref == "origin/main" else None)
+        classmethod(
+            lambda cls, ref: records["3"]
+            if readable
+            else cls.model_validate_json('{"tars": []}')
+        )
     )
     (worktrees["7-update"].parents[1] / "packs.json").write_text(
         records["2"].model_dump_json() if readable else '{"tars": []}',

@@ -993,28 +993,23 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         the record of a tag a replay seeded, nor the record in the working
         tree of a worktree of the clone, nor the record `origin/main` holds
         as the clone last fetched it pins, as `replayed`, `checked_out`,
-        and `at` read them, so the tars of an update merged from a worktree
-        since removed stay, such as a tar an earlier `packs.json` pinned,
-        once a download or a roll finishes, leaving a cache that a clone
-        links to another checkout's as it stands, since that checkout's own
-        `packs.json` decides what it keeps. A file another prune removed
-        first is passed over.
+        and `at` read them, passing over one this record cannot read, so the
+        tars of an update merged from a worktree since removed stay, such
+        as a tar an earlier `packs.json` pinned, once a download or a roll
+        finishes, leaving a cache that a clone links to another checkout's
+        as it stands, since that checkout's own `packs.json` decides what it
+        keeps. A file another prune removed first is passed over.
         """
         cache = Release.cache()
 
         if cache.is_symlink() or not cache.is_dir():
             return
 
-        pinned = {
-            pin.hexdigest
-            for record in [
-                self,
-                *self.replayed(),
-                *self.checked_out(),
-                *filter(None, [self.at("origin/main")])
-            ]
-            for pin in record.assets.values()
-        }
+        records = [self, *self.replayed(), *self.checked_out()]
+        with suppress(ValidationError):
+            records.extend(filter(None, [self.at("origin/main")]))
+
+        pinned = {pin.hexdigest for record in records for pin in record.assets.values()}
 
         for path in cache.iterdir():
             if path.is_file() and path.name not in pinned:
