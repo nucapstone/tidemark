@@ -2,11 +2,11 @@ import { Stack }                       from '@tidemark/kit/controls'
 import { tv }                          from 'tailwind-variants/lite'
 import { type VNode, defineComponent } from 'vue'
 
-import * as commands from '../../../../lib/shared/command/commands.ts'
-import { folder }    from '../folder/folder.tsx'
-import { Panel }     from './panel.ts'
-import * as parts    from './parts.tsx'
-import { task }      from './task.tsx'
+import * as sentences from '../../../../lib/shared/command/sentences.ts'
+import { folder }     from '../folder/folder.tsx'
+import { Panel }      from './panel.ts'
+import * as parts     from './parts.tsx'
+import { task }       from './task.tsx'
 
 /**
  * The panel's parts, each tint mixed from the hue the panel hands its parts:
@@ -74,7 +74,7 @@ export const CommandLine = defineComponent({
           {parts.tabs(panel)}
           <Stack shown={panel.current.value.name}>
             {{
-              default: () => commands.SUBCOMMANDS.map(subcommand =>
+              default: () => sentences.OFFERED.map(subcommand =>
                 parts.sentence(panel, subcommand, subcommand.name === panel.current.value.name))
             }}
           </Stack>

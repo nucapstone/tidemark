@@ -20,7 +20,7 @@ Each subcommand that reaches a service, rebuilds a table the package ships, or c
 | `tidemark catalog --help` | *One subcommand alone, with each option it takes* |
 | `tidemark --version` | *The installed version* |
 
-In the panel below, a reader completes each subcommand as a sentence, and where a blank takes a gauge, each row names it as the station catalog does, from the NERACOOS ERDDAP[^gmri2026][^usgs1994] and NOAA CO-OPS[^coops2026].
+In the panel below, a reader completes each subcommand as a sentence, and where a blank takes a gauge, each row names it as the station catalog does, from the NERACOOS ERDDAP[^gmri2026][^usgs1994] and NOAA CO-OPS[^coops2026]. The panel leaves out [`tidemark update`](#tidemark-update), which runs only from the worktree of the issue its `--issue` names.
 
 ## Every Subcommand
 
