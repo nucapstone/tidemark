@@ -1,11 +1,11 @@
 """
-Pins that the `lock:check` task holds `uv.lock`, the lockfile beside
-each task script declaring its own dependencies, and `docs/bun.lock`
-to the published advisories as well as to their manifests, and holds
-`.mise/mise.lock` to what a fresh `mise lock` writes against a snapshot
-it restores, and `docs/public/mise` to the installer `mise generate
-install-script` writes for the pinned `min_version`, so a finding from any
-of them fails the task and no run leaves the lockfile changed. `bun audit`
+Pins that the `lock:check` task holds `uv.lock`, the lockfile beside each
+task script declaring its own dependencies, and `docs/bun.lock` to the
+published advisories as well as to their manifests, holds `.mise/mise.lock`
+to `mise lock --check` and to the tools a dry run of `mise lock` would prune
+or fail to resolve, and holds `docs/public/mise` to the installer `mise
+generate install-script` writes for the pinned `min_version`, so a finding
+from any of them fails the task and no run changes the lockfile. `bun audit`
 passes over an advisory `AUDIT_IGNORE` lists only while no release patches
 it.
 
@@ -22,11 +22,13 @@ from common.audit    import Copy
 from common.hooks    import Command, MISE, ROOT
 from common.tasks    import Placer
 from fnmatch         import fnmatchcase
+from json            import dumps
 from os              import getuid
 from pathlib         import Path
 from pwd             import getpwuid
 from pytest          import MonkeyPatch, Subtests, fixture, mark, param
 from re              import MULTILINE, search
+from shlex           import quote
 from shutil          import which
 from subprocess      import CompletedProcess, check_output
 
@@ -35,12 +37,14 @@ pytestmark = mark.reads(lists=[".mise/tasks"])
 type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
 ADVISORY = "GHSA-fc5q-39xc-vjpf"
+CHECK    = "mise lock --check"
 # `GH` is the real `gh`, which the stand-in hands a call to where `LIVE` is set.
 GH       = which("gh")
 GENERATE = f"mise generate install-script --version {MISE['min_version']}"
 INSTALL  = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
-LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock"
+LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json"
 MINIMUM  = "mise config get --file .mise/config.toml min_version"
+PRUNE    = "which no config declares, so prune it with: mise lock"
 
 
 def checked(copy: Copy) -> CompletedProcess:
@@ -48,6 +52,16 @@ def checked(copy: Copy) -> CompletedProcess:
     Runs the scratch copy's `lock:check` task from the copy's root.
     """
     return Command.read(copy.root / ".mise/tasks/lock/check").ran(copy.root)
+
+
+def listing(name: str, *new: str) -> str:
+    """
+    Returns the shell command printing what the dry run of `mise lock` lists
+    for `name` locked at 1.0.0 where it would lock `new` instead.
+    """
+    entry = {"name": name, "new_versions": list(new), "old_versions": ["1.0.0"]}
+
+    return f"echo {quote(dumps([entry]))}"
 
 
 @fixture
@@ -59,14 +73,15 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
 
     Each stand-in writes its name and arguments as one line, each run of
     whitespace squeezed to a space, after whichever of `MISE_LOCKED_SCOPES`,
-    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. On `mise lock` it
-    runs the shell command `LOCKING` holds, from the copy's root, on the
-    read of `min_version` it prints the version `.mise/config.toml` pins,
-    on `mise generate install-script` it prints the file `GENERATED` names,
-    `docs/public/mise` where it names none, as `gh` it runs the real `gh`
-    where `LIVE` is set and otherwise prints `PATCHED`, which stands for the
-    packages and releases its `--jq` filter reads from an advisory, and it
-    exits 1 where its call matches the shell pattern `FAILING` holds.
+    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. On the dry run of
+    `mise lock` it runs the shell command `LOCKING` holds, from the copy's
+    root, standing for the JSON the dry run prints and the log it writes,
+    on the read of `min_version` it prints the version `.mise/config.toml`
+    pins, on `mise generate install-script` it prints the file `GENERATED`
+    names, `docs/public/mise` where it names none, as `gh` it runs the real
+    `gh` where `LIVE` is set and otherwise prints `PATCHED`, which stands
+    for the packages and releases its `--jq` filter reads from an advisory,
+    and it exits 1 where its call matches the shell pattern `FAILING` holds.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -103,10 +118,10 @@ def test_a_drifted_installer_fails_the_task_naming_the_command(
     tmp_path    : Path
 ):
     """
-    Pins that the task fails before `mise lock` where `docs/public/mise`
-    differs from the installer `mise generate install-script` writes for the
-    `min_version` `.mise/config.toml` pins, naming the file and the command
-    that rewrites it.
+    Pins that the task fails before `mise lock --check` where
+    `docs/public/mise` differs from the installer `mise generate
+    install-script` writes for the `min_version` `.mise/config.toml` pins,
+    naming the file and the command that rewrites it.
     """
     generated = tmp_path / "generated"
     generated.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
@@ -118,13 +133,14 @@ def test_a_drifted_installer_fails_the_task_naming_the_command(
         f"mise generate install-script --version {MISE['min_version']} "
         "--write docs/public/mise"
     ) in ran.stderr
-    assert LOCK not in calls()
+    assert CHECK not in calls()
 
 
 @mark.parametrize(
     "failing",
     [
         param("bun audit --cwd docs", id="site"),
+        param(CHECK, id="check"),
         param(GENERATE, id="installer"),
         param(INSTALL, id="install"),
         param(LOCK, id="lock"),
@@ -143,8 +159,9 @@ def test_a_failing_check_fails_the_task(
     runs exits 1, which is how `uv audit` reports a published advisory
     against `uv.lock` or a task script's lockfile, `bun audit` one against
     `docs/bun.lock`, `mise generate install-script` a release it could not
-    read, `mise lock` a lockfile it could not write, and the locked install
-    a tool the lockfile holds no address for.
+    read, `mise lock --check` a lockfile a locked install would reject, the
+    dry run of `mise lock` a lockfile it could not resolve, and the locked
+    install a tool the lockfile holds no address for.
     """
     monkeypatch.setenv("FAILING", failing)
 
@@ -153,25 +170,21 @@ def test_a_failing_check_fails_the_task(
 
 
 @mark.parametrize(
-    "locking, status, held",
+    "locking, status, named",
     [
-        param("", 0, "st_ctime_ns", id="unchanged"),
-        param(
-            "echo '[tools.added]' >> .mise/mise.lock",
-            1,
-            "st_mtime_ns",
-            id = "rewritten"
-        ),
+        param("echo '[]'", 0, "", id="unchanged"),
+        param(listing("zizmor"), 1, f"locks zizmor, {PRUNE}", id="pruned"),
+        param(listing("gh", "1.1.0"), 0, "", id="moved"),
         param(
             "echo 'mise WARN  failed to resolve gh' >&2",
             1,
-            "st_mtime_ns",
+            "failed to resolve gh",
             id = "unresolved"
         ),
         param(
             "echo 'mise WARN  Failed to resolve tool version list for gh' >&2",
             1,
-            "st_mtime_ns",
+            "Failed to resolve tool version list for gh",
             id = "unlisted"
         )
     ]
@@ -179,46 +192,25 @@ def test_a_failing_check_fails_the_task(
 @mark.usefixtures("calls")
 def test_the_task_leaves_the_lockfile_as_it_found_it(
     audited     : Copy,
-    held        : str,
     locking     : str,
     monkeypatch : MonkeyPatch,
+    named       : str,
     status      : int
 ):
     """
-    Pins that the task fails where `mise lock` rewrites `.mise/mise.lock`
-    or reports a tool it failed to resolve while exiting 0, and that every
-    run leaves the lockfile's bytes as it found them. A failed run keeps the
-    time the file was last modified, and a run `mise lock` left unchanged
-    writes nothing at all, so the time the file last changed stays as well.
+    Pins that the task fails where the dry run of `mise lock` would prune a
+    tool no config declares, naming the tool and the command that prunes it,
+    or reports a tool it failed to resolve while exiting 0, leaves a version
+    change to `mise lock --check`, and never writes the lockfile, so its
+    bytes and the time it last changed stay as the task found them.
     """
     locked = audited.root / ".mise/mise.lock"
-    before = locked.read_bytes(), getattr(locked.stat(), held)
+    before = locked.read_bytes(), locked.stat().st_ctime_ns
     monkeypatch.setenv("LOCKING", locking)
+    ran = checked(audited)
 
-    assert checked(audited).returncode == status
-    assert (locked.read_bytes(), getattr(locked.stat(), held)) == before
-
-
-def test_a_missing_lockfile_fails_the_task_and_stays_missing(
-    audited : Copy,
-    calls   : Calls
-):
-    """
-    Pins that the task fails where `.mise/mise.lock` is missing, before
-    `mise lock` runs, and leaves no lockfile behind even where an earlier
-    run's snapshot still sits under `.cache/lock/`, since the task empties
-    the snapshot before it copies the lockfile.
-    """
-    locked = audited.root / ".mise/mise.lock"
-    stale  = audited.root / ".cache/lock/mise.lock"
-    stale.parent.mkdir(parents=True)
-    locked.rename(stale)
-
-    assert (
-        checked(audited).returncode,
-        locked.exists(),
-        LOCK in calls()
-    ) == (1, False, False)
+    assert (ran.returncode, named in ran.stderr) == (status, True)
+    assert (locked.read_bytes(), locked.stat().st_ctime_ns) == before
 
 
 def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
@@ -365,11 +357,11 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     Pins that the task opens on `uv audit --locked` over `uv.lock`, runs it
     over the lockfile of each task script declaring its own dependencies,
     checks `docs/bun.lock` against the site's manifest, runs `bun audit`
-    over it, generates the installer for the pinned `min_version`, locks the
-    tools mise pins at the level that prints a failed resolution, and closes
-    on a locked install of the tools the project pins. The case reads the
-    scripts it expects from the tracked task files, leaving out the bytecode
-    a run writes beside them.
+    over it, generates the installer for the pinned `min_version`, checks
+    `.mise/mise.lock`, runs a dry run of `mise lock` at the level that
+    prints a failed resolution, and closes on a locked install of the tools
+    the project pins. The case reads the scripts it expects from the tracked
+    task files, leaving out the bytecode a run writes beside them.
     """
     tracked = check_output(
         ["git", "ls-files", ".mise/tasks"],
@@ -392,6 +384,7 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
         [
             "bun audit --cwd docs",
             "bun install --cwd docs --dry-run --frozen-lockfile",
+            CHECK,
             GENERATE,
             INSTALL,
             LOCK,

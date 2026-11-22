@@ -1,4 +1,4 @@
-min_version = "2026.11.9"
+min_version = "2026.11.10"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
@@ -43,8 +43,8 @@ run         = "command -v jq"
 timeout     = "5s"
 
 [doctor.checks.lockfile]
-description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins, beyond one `AUDIT_IGNORE` lists while no release patches it, and `docs/public/mise` is the installer `mise generate install-script` writes for the `min_version` `.mise/config.toml` sets"
-hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed, deleting the advisory from `AUDIT_IGNORE` where the check names it. Where `gh` holds no login, run `gh auth login`, since the check reads each advisory `AUDIT_IGNORE` lists through `gh api`. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back. Where the check names `docs/public/mise`, run the `mise generate install-script` command it prints."
+description = "`uv.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, `.mise/mise.lock` passes `mise lock --check` and locks no tool `.mise/config.toml` has dropped or mise fails to resolve, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins, beyond one `AUDIT_IGNORE` lists while no release patches it, and `docs/public/mise` is the installer `mise generate install-script` writes for the `min_version` `.mise/config.toml` sets"
+hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest, which adds to `.mise/mise.lock` each tool it lacks and prunes each tool no config declares, or move a package a published advisory names to the version the advisory gives as fixed, deleting the advisory from `AUDIT_IGNORE` where the check names it. Where `gh` holds no login, run `gh auth login`, since the check reads each advisory `AUDIT_IGNORE` lists through `gh api`. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back. Where the check names `docs/public/mise`, run the `mise generate install-script` command it prints."
 run         = "mise run lock:check"
 timeout     = "30s"
 
