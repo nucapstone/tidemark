@@ -80,7 +80,9 @@ def update(
     4. Packs again each tar whose files changed and pins every file a
        release spans in `packs.json` through `mise run data:pack`, keeping
        the pin the checkout held for each tar a failed fetch fills, pointed
-       at the published release carrying it
+       at the published release carrying it, and stops where any other tar
+       it pins packed a part under a SHA-256 other than the one `parts.json`
+       records, naming each such part and the rebuild recording it again
     5. Where a record was rebuilt, renders the page regions through `mise
        run docs:render` and runs the tests the changed tables reach through
        `mise run py:affected` and `mise run site:affected`, recording again

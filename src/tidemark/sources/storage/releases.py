@@ -943,6 +943,28 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         return [name for name in names if not self.assets[name].held]
 
+    def packed(self, directory: Path, held: Collection[Pack]) -> dict[str, str]:
+        """
+        Reads the SHA-256 of each file each tar the record pins holds,
+        as the `Packed` record `tidemark pack` wrote beside the tar in
+        `directory` fingerprints it, under the file's path below `data/`,
+        such as `swot/l3/unsmoothed/<part>.nc`, passing over each tar of
+        `held`, whose pins name a tar an earlier pack wrote.
+
+        Returns:
+            Each file's digest in hexadecimal, and none for a tar `directory`
+            holds no record of.
+        """
+        return {
+            f"{folder}/{name}": digest
+            for pack in Pack
+            if pack not in held
+            for tar in pack.tars(self.assets)
+            if (record := Packed.recorded(directory, tar))
+            for folder, fingerprint in record.fingerprints.items()
+            for name, digest in fingerprint.digests.items()
+        }
+
     @classmethod
     def pinned(cls, directory: Path, earlier: Collection[Release], parts: Path) -> Self:
         """

@@ -109,6 +109,37 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return files("tidemark.sources.swot") / "manifests" / "parts.json"
 
+    def differing(self, packed: Mapping[str, str]) -> dict[Command, list[str]]:
+        """
+        Names each part a command recorded under a SHA-256 other than
+        the one `packed` holds for the file at its path below `data/`, as
+        `Packs.packed` reads them, passing over each file `packed` does
+        not name.
+
+        Returns:
+            Each such part's path below `data/`, under each command that
+            recorded any, in the record's order.
+        """
+        data = Store().root
+
+        return {
+            command: differing
+            for command in get_args(Command.__value__)
+            if (
+                differing := [
+                    path
+                    for folder, kept in getattr(self, command).items()
+                    for name, digest in kept.digests.items()
+                    if packed.get(
+                        path := (self.root(command) / folder / name).relative_to(
+                            data
+                        ).as_posix(),
+                        digest
+                    ) != digest
+                ]
+            )
+        }
+
     def failures(self, *commands: Command) -> list[Failure]:
         """
         Writes a failure line for each part a command of `commands`, or any
