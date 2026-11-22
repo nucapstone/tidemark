@@ -1998,8 +1998,7 @@ def test_pruning_passes_over_a_file_another_prune_removed_first(
 ):
     """
     Asserts that pruning passes over a file another prune removed between
-    finding it and removing it, as where two packs of one seed finish at
-    once, leaving each pinned file.
+    finding it and removing it, leaving each pinned file.
     """
     pinned.cache(tmp_path / "packs")
     earlier = Release.cache() / ("0" * 64)

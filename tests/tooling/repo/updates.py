@@ -75,6 +75,9 @@ OUTSIDE = (
     "outside the worktree of a 455/<slug> branch gh issue develop links to #455 "
     "or its open pull request comes from"
 )
+"""
+The close of the stop an update makes outside the worktree of the issue.
+"""
 
 
 class Held(UsgsLogin):
@@ -113,11 +116,6 @@ class Missing(UsgsLogin):
             registration = "https://example.org",
             task         = "data:login:missing"
         )
-
-
-"""
-The close of the stop an update makes outside the worktree of the issue.
-"""
 
 
 class Recorded(Hub):

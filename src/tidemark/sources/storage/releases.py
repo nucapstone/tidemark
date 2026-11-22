@@ -1581,10 +1581,12 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @contextmanager
     def unpacked(self, pack: Pack, root: Path) -> Iterator[Path]:
         """
-        Unpacks every tar of `pack` the release spans at once into a staging
-        directory under `root`, from whichever release carries it, as
-        `spanned` names them and `staged` unpacks them, removing nothing
-        from `Release.cache`, which only `Packs.prune` removes from.
+        Unpacks every tar of `pack` the release spans at once into a
+        staging directory under `root`, from whichever release carries it,
+        as `spanned` names them and `staged` unpacks them, removing from
+        `Release.cache` only a kept piece that differs from its listed
+        digest, as `TarPiece.end` sets out, and leaving every other file
+        there to `Packs.prune`.
 
         Yields:
             The staging directory, holding each file of the tar under its
