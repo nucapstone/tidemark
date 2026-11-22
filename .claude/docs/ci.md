@@ -87,7 +87,7 @@ Each check is a class under `tidemark.tooling.repo` that extends `Check`, and it
 - A `uv run` a task or a script under `.mise/bin/` invokes does not open its arguments on `--exact --locked`, which a script declaring its own dependencies follows with `--script` and satisfies from the lockfile beside it
 - The `required-version` in the manifest's `[tool.uv]` table differs from the `uv` mise pins, or a build constraint in that table is not an exact pin
 - A `bun install` a task invokes carries neither `--frozen-lockfile` nor `--lockfile-only`, or a task runs `bunx`, which can run a copy of a tool from outside `docs/node_modules`
-- A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform the lockfile records for any other tool, which is the half of the lockfile's check that needs no network, beside the `mise lock --check` `lock:check` runs
+- A tool `.mise/config.toml` pins has no entry in `.mise/mise.lock` at that version, or the entry lacks a `url` or a `checksum` for a platform the lockfile records for any other tool, the same check `mise lock --check` runs in `lock:check`
 - A workflow passes the provisioning action an input its manifest does not declare, which GitHub only warns about before running the action on its defaults, or the `🌊 Warm` push filter omits a file a cache key hashes
 - The tool subsets the workflows install differ from the subsets a `🌊 Warm` job saves
 - A region a page takes from one of the repository's declarations has drifted from it, which `docs:render --check` reports, covering the label table in `.github/CONTRIBUTING.md` and the version of each tool pin in the Tooling table of `.claude/CLAUDE.md` beside the regions the pages carry

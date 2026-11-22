@@ -17,7 +17,7 @@ lockfile and only the `network` case, whose `gh` reads GitHub's advisory
 API, reaches the network.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from common.audit    import Copy
 from common.hooks    import Command, MISE, ROOT
 from common.tasks    import Placer
@@ -54,14 +54,17 @@ def checked(copy: Copy) -> CompletedProcess:
     return Command.read(copy.root / ".mise/tasks/lock/check").ran(copy.root)
 
 
-def listing(name: str, *new: str) -> str:
+def listing(*names: str, new: Sequence[str] = ()) -> str:
     """
     Returns the shell command printing what the dry run of `mise lock` lists
-    for `name` locked at 1.0.0 where it would lock `new` instead.
+    for each of `names` locked at 1.0.0 where it would lock `new` instead.
     """
-    entry = {"name": name, "new_versions": list(new), "old_versions": ["1.0.0"]}
+    entries = [
+        {"name": name, "new_versions": [*new], "old_versions": ["1.0.0"]}
+        for name in names
+    ]
 
-    return f"echo {quote(dumps([entry]))}"
+    return f"echo {quote(dumps(entries))}"
 
 
 @fixture
@@ -174,7 +177,13 @@ def test_a_failing_check_fails_the_task(
     [
         param("echo '[]'", 0, "", id="unchanged"),
         param(listing("zizmor"), 1, f"locks zizmor, {PRUNE}", id="pruned"),
-        param(listing("gh", "1.1.0"), 0, "", id="moved"),
+        param(
+            listing("lychee", "zizmor"),
+            1,
+            f"locks lychee, {PRUNE}\n.mise/mise.lock locks zizmor, {PRUNE}",
+            id = "pruned-both"
+        ),
+        param(listing("gh", new=["1.1.0"]), 0, "", id="moved"),
         param(
             "echo 'mise WARN  failed to resolve gh' >&2",
             1,

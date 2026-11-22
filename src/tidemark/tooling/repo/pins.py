@@ -30,9 +30,9 @@ class LockCheck(Check):
     at that version, holding an address and a checksum for each platform the
     lockfile covers.
 
-    This is the half of the lockfile's check `repo:audit` runs offline. The
-    other half is `lock:check`, which runs `mise lock --check` and fails on
-    each tool a dry run of `mise lock` would prune or fail to resolve.
+    `lock:check` runs the same check through `mise lock --check`, and
+    also fails on each tool a dry run of `mise lock` would prune or fail
+    to resolve.
     """
 
     def scan(self) -> Iterator[Finding]:
