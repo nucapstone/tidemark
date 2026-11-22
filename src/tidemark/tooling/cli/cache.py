@@ -62,4 +62,4 @@ def cache(
 
     shown.noted(checked.unchecked)
 
-    return 1 if checked.blind else shown.drifted(checked.differing)
+    return 1 if checked.compared_none else shown.drifted(checked.differing)

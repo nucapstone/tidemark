@@ -64,6 +64,13 @@ def test_cache_names_each_kept_step_beside_whether_the_last_run_computed_it():
             id = "unchecked"
         ),
         param(
+            {"tides": "c"},
+            1,
+            "Notice ▌ stations the cache keeps no result under its key to compare "
+            "tides computes a result other than the one the cache keeps under its key",
+            id = "unchecked-and-drifted"
+        ),
+        param(
             {},
             1,
             "Notice ▌ stations the cache keeps no result under its key to compare "

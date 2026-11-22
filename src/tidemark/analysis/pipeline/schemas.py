@@ -141,11 +141,11 @@ class Recheck(BaseModel, extra="forbid", frozen=True):
     package that is every step.
     """
 
-    computed : frozendict[str, str]
-    held     : frozendict[str, str]
+    computed : frozendict[str, str] = frozendict()
+    held     : frozendict[str, str] = frozendict()
 
     @property
-    def blind(self) -> bool:
+    def compared_none(self) -> bool:
         """
         Tells whether the check compared none of the steps it computed,
         where it computed any.

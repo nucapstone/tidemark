@@ -385,7 +385,7 @@ class Graph(BaseModel, extra="forbid"):
             an empty record where the cache keeps no step.
         """
         if not (steps := [entry.step for entry in self.kept]):
-            return Recheck(computed=frozendict(), held=frozendict())
+            return Recheck()
 
         with StepCache.scratch(self.destination(), self.modules) as checking:
             logger.debug("Checking {}", ", ".join(steps))

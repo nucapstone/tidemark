@@ -510,22 +510,23 @@ def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
     alone, finding no result that differs and comparing none.
     """
     Graph.over(PipelineConfig(collection_short_name="OTHER"), MODULE).compute("samples")
-    checked = Graph.over(PipelineConfig(), MODULE).check()
+    found = Graph.over(PipelineConfig(), MODULE).check()
 
-    assert [notice.item for notice in checked.unchecked] == ["samples"]
-    assert (checked.differing, checked.blind) == ([], True)
+    assert [notice.item for notice in found.unchecked] == ["samples"]
+    assert (found.differing, found.compared_none) == ([], True)
 
 
 def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
     """
-    Asserts that the check over a cache no run has written finds nothing to
-    compare, computes no step, and reads as comparing what it could.
+    Asserts that the check over a cache no run has written finds nothing
+    to compare and computes no step, so it does not fail as a check that
+    compared none of the kept steps.
     """
-    graph   = Graph.over(config, MODULE)
-    checked = graph.check()
+    graph = Graph.over(config, MODULE)
+    found = graph.check()
 
-    assert checked == Recheck(computed=frozendict(), held=frozendict())
-    assert not checked.blind
+    assert found == Recheck()
+    assert not found.compared_none
     assert graph.driver.cache.run_ids == []
 
 
@@ -581,13 +582,13 @@ def test_checking_names_a_kept_step_whose_key_changed_as_unchecked(
 
     before = graph.check()
 
-    assert (before.unchecked, before.blind) == ([], False)
+    assert (before.unchecked, before.compared_none) == ([], False)
 
     modules({"rekeyed.py": f"{source}\n\ndef other() -> str:\n    return 'added'\n"})
-    checked = graph.check()
+    found = graph.check()
 
-    assert [notice.item for notice in checked.unchecked] == ["text"]
-    assert (checked.differing, checked.blind) == ([], True)
+    assert [notice.item for notice in found.unchecked] == ["text"]
+    assert (found.differing, found.compared_none) == ([], True)
 
 
 def test_compute_hands_a_stand_in_to_every_step_reading_the_step_it_replaces(
