@@ -21,8 +21,8 @@ def update(
         int,
         Parameter(
             help = "The open issue the update serves, whose worktree the run "
-            "starts in, on the branch `gh issue develop` links to it, and whose "
-            "pull request closes it."
+            "starts in, on the branch `gh issue develop` links to it or its "
+            "open pull request comes from, and whose pull request closes it."
         )
     ],
     closing : Annotated[
@@ -64,7 +64,8 @@ def update(
     1. Confirms that the issue is open and that the run starts in its
        worktree, a folder named for its branch with the slash as a hyphen, such as
        `worktrees/455-update-issue-worktree` for the branch
-       `455/update-issue-worktree` that `gh issue develop` links to it, then
+       `455/update-issue-worktree` that `gh issue develop` links to it or
+       the open pull request closing it comes from, then
        the Earthdata, AVISO+, and USGS logins, the last two optional, and
        that the checkout holds nothing uncommitted
     2. Runs every fetch, every one at once but the two SWOT fetches, which

@@ -114,8 +114,8 @@ class Missing(UsgsLogin):
 class Recorded(Hub):
     """
     A hub reaching no GitHub, which records each call an update makes,
-    answers `issue` with `served`, `linked` with `branches`, and `pending`
-    with `pull`.
+    answers `issue` with `served`, `linked` with `branches` while no `pull`
+    is open, and `pending` with `pull`.
     """
 
     branches : list[str]             = [BRANCH]
@@ -145,11 +145,12 @@ class Recorded(Hub):
         Records the read of the branches linked to `issue`.
 
         Returns:
-            `branches`.
+            `branches`, or none where `pull` is open, as GitHub lists no
+            linked branch once a pull request opens from it.
         """
         self.calls.append(("linked", str(issue.number)))
 
-        return self.branches
+        return [] if self.pull else self.branches
 
     def opened(self, body: str, branch: str, issue: Issue) -> Pull:
         """
@@ -424,14 +425,14 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
                 "pull"    : OPEN.model_copy(update={"branch": "455/elsewhere"}),
                 "failing" : {Rebuild.COMPARE.check}
             },
-            [*FETCH, *REBUILT],
-            [False, True, True],
+            [],
+            [],
             Report(
                 stop = Stop(
-                    command = RERUN,
+                    command = f"{RERUN} from 455-elsewhere",
                     problem = f"{OPEN.url} closes #455 from 455/elsewhere, "
                     f"not {BRANCH}",
-                    step = "pull request"
+                    step = "issue"
                 )
             ),
             id = "the open pull request on another branch"
@@ -676,6 +677,7 @@ def test_an_update_starts_only_in_the_worktree_of_an_open_issue(
                 ("issue", "455"),
                 ("linked", "455"),
                 ("pending", "455"),
+                ("pending", "455"),
                 ("pushed", BRANCH),
                 ("opened", BRANCH)
             ],
@@ -686,6 +688,7 @@ def test_an_update_starts_only_in_the_worktree_of_an_open_issue(
             [
                 ("issue", "455"),
                 ("linked", "455"),
+                ("pending", "455"),
                 ("pending", "455"),
                 ("pushed", BRANCH),
                 ("commented", "412")

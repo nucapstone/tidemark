@@ -540,22 +540,27 @@ class Update(BaseModel, extra="forbid", frozen=True):
     @cached_property
     def served(self) -> Issue:
         """
-        Reads the issue `issue` names and confirms that the run starts
-        in its worktree, on a branch `gh issue develop` links to it, in
-        a folder named for that branch with its slash as a hyphen, as
-        `worktrees/<issue>-<slug>` holds `<issue>/<slug>`.
+        Reads the issue `issue` names and confirms that the run starts in
+        its worktree, on a branch `gh issue develop` links to it or the open
+        pull request closing it comes from, since GitHub lists no linked
+        branch once a pull request opens from it, in a folder named for that
+        branch with its slash as a hyphen, as `worktrees/<issue>-<slug>`
+        holds `<issue>/<slug>`.
 
         Returns:
             The issue.
 
         Raises:
-            Stopped: Where `gh` cannot read the issue or its branches, the
-                     number names a closed issue or a merged pull request,
-                     or the checkout is not its worktree.
+            Stopped: Where `gh` cannot read the issue, its branches, or its
+                     open pull request, the number names a closed issue or a
+                     merged pull request, the checkout is not its worktree,
+                     or the open pull request closing it comes from another
+                     branch.
         """
         try:
             issue  = self.hub.issue(self.issue)
             linked = self.hub.linked(issue)
+            pull   = self.hub.pending(issue)
         except Unseeded as error:
             raise Stopped(
                 Stop(command=self.rerun, problem=str(error), step="issue")
@@ -570,9 +575,22 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 )
             )
 
+        if pull and pull.branch != self.branch:
+            raise Stopped(
+                Stop(
+                    command = f"{self.rerun} from {pull.branch.replace('/', '-')}",
+                    problem = f"{pull.url} closes #{issue.number} from "
+                    f"{pull.branch}, not {self.branch or 'no branch'}",
+                    step = "issue"
+                )
+            )
+
         folder = Path(self.shell.git("rev-parse", "--show-toplevel")).name
 
-        if self.branch not in linked or folder != self.branch.replace("/", "-"):
+        if (
+            self.branch not in [*linked, *([pull.branch] if pull else [])]
+            or folder       != self.branch.replace("/", "-")
+        ):
             raise Stopped(
                 Stop(
                     command = f"{self.rerun} from its worktree",

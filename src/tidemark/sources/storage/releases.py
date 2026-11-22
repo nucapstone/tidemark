@@ -989,14 +989,16 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def prune(self):
         """
-        Removes from `Release.cache` each file that neither the record,
-        nor the record of a tag a replay seeded, nor the record in the
-        working tree of a worktree of the clone pins, as `replayed` and
-        `checked_out` read them, such as a tar an earlier `packs.json`
-        pinned, once a download or a roll finishes, leaving a cache that
-        a clone links to another checkout's as it stands, since that
-        checkout's own `packs.json` decides what it keeps. A file another
-        prune removed first is passed over.
+        Removes from `Release.cache` each file that neither the record, nor
+        the record of a tag a replay seeded, nor the record in the working
+        tree of a worktree of the clone, nor the record `origin/main` holds
+        as the clone last fetched it pins, as `replayed`, `checked_out`,
+        and `at` read them, so the tars of an update merged from a worktree
+        since removed stay, such as a tar an earlier `packs.json` pinned,
+        once a download or a roll finishes, leaving a cache that a clone
+        links to another checkout's as it stands, since that checkout's own
+        `packs.json` decides what it keeps. A file another prune removed
+        first is passed over.
         """
         cache = Release.cache()
 
@@ -1005,7 +1007,12 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         pinned = {
             pin.hexdigest
-            for record in [self, *self.replayed(), *self.checked_out()]
+            for record in [
+                self,
+                *self.replayed(),
+                *self.checked_out(),
+                *filter(None, [self.at("origin/main")])
+            ]
             for pin in record.assets.values()
         }
 
@@ -1721,7 +1728,8 @@ class TarPiece(RawIOBase):
                       names it beside the piece, or the piece differs from
                       its listed digest or GitHub lists none for it, a piece
                       `Release.cache` kept then removed from it so the next
-                      seed downloads it.
+                      seed downloads it, and one a worktree's own cache
+                      keeps named by its path and left in place.
         """
         if self.process is not None and (status := self.process.wait()):
             refused = Release.refusal(self.process.stderr.read().decode(), status)
@@ -1729,9 +1737,12 @@ class TarPiece(RawIOBase):
 
         try:
             self.asset.check(self.hashed.hexdigest())
-        except Unseeded:
+        except Unseeded as error:
             if self.written is None:
                 self.kept.unlink(missing_ok=True)
+
+                if (held := Path(self.source.name)) != self.kept:
+                    raise Unseeded(f"{error}, as {held} keeps it") from error
             raise
 
         if self.written is not None:

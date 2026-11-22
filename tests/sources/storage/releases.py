@@ -1914,6 +1914,81 @@ def test_an_asset_reading_as_its_listed_digest_passes():
     )
 
 
+def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
+    tmp_path  : Path,
+    worktrees : dict[str, Path]
+):
+    """
+    Asserts that caching a pinned file a worktree's own cache keeps at
+    another size links the file into the shared cache and leaves the
+    worktree's copy as it was.
+    """
+    (directory := tmp_path / "packs").mkdir()
+    (directory / Pack.COOPS.asset).write_bytes(b"tar")
+    (stale := worktrees["main"] / ("1" * 64)).write_bytes(b"other")
+
+    Packs(
+        assets = frozendict(
+            {Pack.COOPS.asset: Pin(digest=f"sha256:{'1' * 64}", size=3)}
+        ),
+        parts = "0" * 64
+    ).cache(directory)
+
+    assert (
+        (worktrees["shared"] / ("1" * 64)).stat().st_ino,
+        stale.read_bytes()
+    ) == ((directory / Pack.COOPS.asset).stat().st_ino, b"other")
+
+
+@mark.parametrize(
+    ("readable", "kept"),
+    [
+        param(True, ["1" * 64, "2" * 64, "3" * 64], id="readable"),
+        param(False, ["1" * 64, "3" * 64], id="unreadable")
+    ]
+)
+def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
+    kept        : list[str],
+    monkeypatch : MonkeyPatch,
+    readable    : bool,
+    worktrees   : dict[str, Path]
+):
+    """
+    Asserts that pruning the shared cache keeps each file the record, the
+    working tree of any worktree, committed or not, or `origin/main` pins,
+    removes the rest, passing over a worktree whose `packs.json` this record
+    cannot read, and leaves each worktree's own cache as it stands.
+    """
+    records = {
+        digit: Packs(
+            assets = frozendict(
+                {Pack.COOPS.asset: Pin(digest=f"sha256:{digit * 64}", size=3)}
+            ),
+            parts = "0" * 64
+        )
+        for digit in "123"
+    }
+    monkeypatch.setattr(
+        Packs,
+        "at",
+        classmethod(lambda cls, ref: records["3"] if ref == "origin/main" else None)
+    )
+    (worktrees["7-update"].parents[1] / "packs.json").write_text(
+        records["2"].model_dump_json() if readable else '{"tars": []}',
+        encoding = "utf-8"
+    )
+    for digit in "1235":
+        (worktrees["shared"] / (digit * 64)).write_bytes(b"tar")
+    (worktrees["main"] / ("4" * 64)).write_bytes(b"tar")
+
+    records["1"].prune()
+
+    assert (
+        sorted(path.name for path in worktrees["shared"].iterdir()),
+        [path.name for path in worktrees["main"].iterdir()]
+    ) == (kept, ["4" * 64])
+
+
 def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
     """
     Asserts that a restored pin naming no release, as the record a published
@@ -1950,49 +2025,6 @@ def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
         "geoid.tar.zst"   : "0.3.0",
         Release.notice    : None
     }
-
-
-@mark.parametrize(
-    ("readable", "kept"),
-    [
-        param(True, ["1" * 64, "2" * 64], id="readable"),
-        param(False, ["1" * 64], id="unreadable")
-    ]
-)
-def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
-    kept      : list[str],
-    readable  : bool,
-    worktrees : dict[str, Path]
-):
-    """
-    Asserts that pruning the shared cache keeps each file the record or the
-    working tree of any worktree pins, committed or not, removes the rest,
-    passing over a worktree whose `packs.json` this record cannot read, and
-    leaves each worktree's own cache as it stands.
-    """
-    records = {
-        digit: Packs(
-            assets = frozendict(
-                {Pack.COOPS.asset: Pin(digest=f"sha256:{digit * 64}", size=3)}
-            ),
-            parts = "0" * 64
-        )
-        for digit in "12"
-    }
-    (worktrees["7-update"].parents[1] / "packs.json").write_text(
-        records["2"].model_dump_json() if readable else '{"tars": []}',
-        encoding = "utf-8"
-    )
-    for digit in "123":
-        (worktrees["shared"] / (digit * 64)).write_bytes(b"tar")
-    (worktrees["main"] / ("4" * 64)).write_bytes(b"tar")
-
-    records["1"].prune()
-
-    assert (
-        sorted(path.name for path in worktrees["shared"].iterdir()),
-        [path.name for path in worktrees["main"].iterdir()]
-    ) == (kept, ["4" * 64])
 
 
 @mark.parametrize(
@@ -2099,6 +2131,36 @@ def test_unpacking_a_pack_the_release_spans_no_tar_of_is_refused(
     assert not (tmp_path / "data").exists()
 
 
+def test_unpacking_a_piece_a_worktree_keeps_in_other_bytes_names_its_path(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a piece a worktree's own cache keeps no longer reading as
+    its listed digest stops the seed before the block runs, naming the path
+    that keeps it and leaving it in place.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written  = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    worktree = tmp_path / "worktrees" / "main"
+    (held := worktree / ".cache" / "releases").mkdir(parents=True)
+    (spoiled := held / Fingerprint.digest(written[-1])).write_bytes(b"other")
+    monkeypatch.setattr(
+        Worktrees,
+        "read",
+        classmethod(lambda cls, checkout: Worktrees(paths=(worktree,), root=tmp_path))
+    )
+    released(carried={Pack.COOPS: written})
+
+    with raises(Unseeded, match=rf", as {spoiled} keeps it$"):
+        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
+            raise AssertionError("the block ran")
+
+    assert spoiled.read_bytes() == b"other"
+
+
 def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
     released : Releasing,
     tmp_path : Path
@@ -2123,29 +2185,6 @@ def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
     root = tmp_path / "store"
 
     with raises(Unseeded, match="carries no whole coops.tar.zst$"):
-        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, root):
-            raise AssertionError("the block ran")
-
-    assert list(root.iterdir()) == []
-
-
-def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(
-    released : Releasing,
-    tmp_path : Path
-):
-    """
-    Asserts that a tar holding an entry whose path climbs out of the staging
-    directory is refused while it is unpacked, even where it reads as the
-    digest GitHub lists, writing nothing under the root and leaving no
-    staging directory behind.
-    """
-    tar = tmp_path / Pack.COOPS.asset
-    with opened(tar, "w:zst") as packed:
-        packed.addfile(TarInfo("../escaped"))
-    released(carried={Pack.COOPS: [tar]})
-    root = tmp_path / "store"
-
-    with raises(OutsideDestinationError):
         with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, root):
             raise AssertionError("the block ran")
 
@@ -2214,6 +2253,29 @@ def test_a_pinned_file_is_read_from_the_shared_cache_or_a_worktree_s_own(
     )
 
 
+def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar holding an entry whose path climbs out of the staging
+    directory is refused while it is unpacked, even where it reads as the
+    digest GitHub lists, writing nothing under the root and leaving no
+    staging directory behind.
+    """
+    tar = tmp_path / Pack.COOPS.asset
+    with opened(tar, "w:zst") as packed:
+        packed.addfile(TarInfo("../escaped"))
+    released(carried={Pack.COOPS: [tar]})
+    root = tmp_path / "store"
+
+    with raises(OutsideDestinationError):
+        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, root):
+            raise AssertionError("the block ran")
+
+    assert list(root.iterdir()) == []
+
+
 def test_unpacking_a_tar_whose_later_piece_differs_from_its_digest_moves_nothing(
     monkeypatch : MonkeyPatch,
     released    : Releasing,
@@ -2275,3 +2337,43 @@ def test_unpacking_pieces_of_two_tars_moves_nothing(
             raise AssertionError("the block ran")
 
     assert list(root.iterdir()) == []
+
+
+def test_unpacking_reads_in_place_each_piece_a_worktree_keeps(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a tar whose pieces only a worktree's own `.cache/releases/`
+    keeps unpacks from those files in place, downloading none, linking none
+    into the shared cache, and leaving each as it was.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written  = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    worktree = tmp_path / "worktrees" / "main"
+    held     = worktree / ".cache" / "releases"
+    held.mkdir(parents=True)
+    for piece in written:
+        (held / Fingerprint.digest(piece)).write_bytes(piece.read_bytes())
+    monkeypatch.setattr(
+        Worktrees,
+        "read",
+        classmethod(lambda cls, checkout: Worktrees(paths=(worktree,), root=tmp_path))
+    )
+    released(carried={Pack.COOPS: written})
+    kept = {path.name: path.stat().st_ino for path in held.iterdir()}
+
+    with Release.carrying(Pack.COOPS).unpacked(
+        Pack.COOPS,
+        tmp_path / "store"
+    ) as staged:
+        unpacked = sorted(path.name for path in staged.rglob("*") if path.is_file())
+
+    assert (
+        unpacked,
+        [call for call in released.calls if call[:3] == ["gh", "release", "download"]],
+        list(Release.cache().glob("*")),
+        {path.name: path.stat().st_ino for path in held.iterdir()}
+    ) == (sorted(path.name for path in station.iterdir()), [], [], kept)

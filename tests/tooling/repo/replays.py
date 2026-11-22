@@ -33,6 +33,7 @@ from tempfile          import TemporaryDirectory
 from unittest.mock     import Mock, call
 
 from tidemark.sources.storage.releases import Pack, Release
+from tidemark.sources.storage.shipped  import Worktrees
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.origins     import Origins
 from tidemark.tooling.repo             import replays
@@ -271,22 +272,30 @@ def test_a_replay_keeps_its_clone_under_the_cache_one_per_tag(
 )
 @mark.usefixtures("data")
 def test_a_replay_keeps_the_preview_cards_of_its_tag_beside_the_checkout(
-    previews : tuple[str, ...],
-    tag      : str | None
+    monkeypatch : MonkeyPatch,
+    previews    : tuple[str, ...],
+    tag         : str | None,
+    tmp_path    : Path
 ):
     """
     Asserts that a replay of a tag shares a preview cache of that tag's
     own under the checkout's, so a later clone of the tag reads the cards
     an earlier one drew while its own code empties no other build's, and
     that a replay of the working tree shares the checkout's own, beside the
-    packages `bun` keeps and the files a seed downloads.
+    packages `bun` keeps, and the files a seed downloads in the cache every
+    worktree of the clone shares.
     """
+    monkeypatch.setattr(
+        Worktrees,
+        "read",
+        classmethod(lambda cls, checkout: Worktrees(paths=(checkout,), root=tmp_path))
+    )
     cache = Store.repository() / ".cache"
 
     assert Replay(tag=tag).caches == {
         "bun"      : cache / "bun",
         "previews" : cache.joinpath(*previews),
-        "releases" : cache / "releases"
+        "releases" : tmp_path / ".cache" / "releases"
     }
 
 

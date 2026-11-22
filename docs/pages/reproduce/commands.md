@@ -733,7 +733,7 @@ mise run data:schedule -- --check
 
 Updates the data and the tables the package ships for the open issue `--issue` names, running each step below once the one before it succeeds.
 
-1. Confirms that the issue is open and that the run starts in its worktree, a folder named for its branch with the slash as a hyphen, such as `worktrees/455-update-issue-worktree` for the branch `455/update-issue-worktree` that `gh issue develop` links to it, then the Earthdata, AVISO+, and USGS logins, the last two optional, and that the checkout holds nothing uncommitted
+1. Confirms that the issue is open and that the run starts in its worktree, a folder named for its branch with the slash as a hyphen, such as `worktrees/455-update-issue-worktree` for the branch `455/update-issue-worktree` that `gh issue develop` links to it or the open pull request closing it comes from, then the Earthdata, AVISO+, and USGS logins, the last two optional, and that the checkout holds nothing uncommitted
 2. Runs every fetch, every one at once but the two SWOT fetches, which run after them one at a time, leaving the rest to finish where one fails
 3. Checks each record of shipped tables against the store in turn, the station catalog first, as `mise run data:catalog -- --check` and the same check of `data:schedule`, `data:compare`, and `data:measure` check them, and rebuilds each record whose check fails, leaving as shipped each record reading a tar a failed fetch fills
 4. Packs again each tar whose files changed and pins every file a release spans in `packs.json` through `mise run data:pack`, keeping the pin the checkout held for each tar a failed fetch fills, pointed at the published release carrying it
@@ -752,7 +752,7 @@ tidemark update --issue INT [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--issue` | A whole number | Required | *The open issue the update serves, whose worktree the run starts in, on the branch `gh issue develop` links to it, and whose pull request closes it* |
+| `--issue` | A whole number | Required | *The open issue the update serves, whose worktree the run starts in, on the branch `gh issue develop` links to it or its open pull request comes from, and whose pull request closes it* |
 | `--closing` | A path | Optional | *The file holding the released milestone's closing description, which the roll the command offers reads in place of the one it drafts from the milestone's merged pull requests* |
 | `--opening` | A path | Optional | *The file holding the next milestone's opening description, which the roll the command offers reads in place of the one it drafts from the open issues* |
 | `--refresh` | No value | Off | *Ask every source for every file again without asking, through the `--refresh` each fetch takes* |
