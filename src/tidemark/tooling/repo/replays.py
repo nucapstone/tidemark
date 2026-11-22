@@ -38,13 +38,14 @@ from tidemark.tooling.repo.clones        import Clone
 
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One check a replay runs inside the clone, by the command it runs,
-    whether it passed, and each line it printed.
+    One check a replay runs inside its clone, or `gha:roll` inside the
+    checkout, by the command it runs, whether it passed, and each line it
+    printed.
     """
 
     command: str
     """
-    The command the check runs inside the clone.
+    The command the check runs, joined as a shell would read it.
     """
 
     lines: list[str]
@@ -62,16 +63,15 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @classmethod
     def every(
         cls,
-        commands    : Mapping[Checked, Sequence[str]],
+        clone    : Clone,
+        commands : Mapping[Checked, Sequence[str]],
         *,
-        caches      : Path,
-        checkout    : Path,
-        environment : Mapping[str, str]
+        caches   : Path
     ) -> dict[Checked, Self]:
         """
-        Runs every one of `commands` inside `checkout` at once, under
-        `environment`, as `ran` runs each, each computing into a cache of
-        its own at `caches/<check>/`, and waits until each has ended.
+        Runs every one of `commands` inside `clone` at once, as `ran` runs
+        each, each computing into a cache of its own at `caches/<check>/`,
+        and waits until each has ended.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -86,11 +86,7 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             """
             return await gather(
                 *(
-                    cls.ran(
-                        checkout,
-                        argv,
-                        environment | {"HAMILTON_CACHE_DIR": str(caches / name)}
-                    )
+                    cls.ran(caches / name, clone, argv)
                     for name, argv in commands.items()
                 )
             )
@@ -98,22 +94,21 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return dict(zip(commands, awaited(checking()), strict=True))
 
     @classmethod
-    async def ran(
-        cls,
-        checkout    : Path,
-        command     : Sequence[str],
-        environment : Mapping[str, str]
-    ) -> Self:
+    async def ran(cls, cache: Path, clone: Clone, command: Sequence[str]) -> Self:
         """
-        Runs `command` inside `checkout` under `environment`, with
-        `MISE_QUIET` keeping out the line mise prints naming each task it
-        starts, and reads what it printed to either stream, stderr written
-        into stdout, and how it exited.
+        Runs `command` inside `clone` under its environment, with
+        `HAMILTON_CACHE_DIR` naming `cache` as the directory the analysis
+        graph keeps its results in and `MISE_QUIET` keeping out the line
+        mise prints naming each task it starts, and reads what it printed to
+        either stream, stderr written into stdout, and how it exited.
         """
         ran = await create_subprocess_exec(
             *command,
-            cwd    = checkout,
-            env    = {**environment, "MISE_QUIET": "1"},
+            cwd = clone.path,
+            env = clone.environment | {
+                "HAMILTON_CACHE_DIR" : str(cache),
+                "MISE_QUIET"         : "1"
+            },
             stderr = STDOUT,
             stdout = PIPE
         )
@@ -430,10 +425,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             Each check under its name.
         """
         checked = Check.every(
+            self.clone,
             self.checks,
-            caches      = self.clone.path / ".cache" / "hamilton",
-            checkout    = self.clone.path,
-            environment = self.clone.environment
+            caches = self.clone.path / ".cache" / "hamilton"
         )
 
         self.results.write_text(

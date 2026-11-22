@@ -19,6 +19,7 @@ from polars             import DataFrame, col, lit, read_parquet, scan_parquet
 from polars.testing     import assert_frame_equal
 from pydantic_core      import from_json
 from pytest             import MonkeyPatch, Subtests, approx, fixture, mark, param, raises
+from random             import Random
 from unittest.mock      import MagicMock
 
 from tidemark.analysis.geodesy.coast   import Coastline
@@ -231,8 +232,29 @@ def test_an_update_removes_the_file_of_each_part_gone(
     assert table.tables == [table.table(second)]
 
 
+@mark.parametrize(
+    "altered",
+    [
+        param(
+            lambda kept, part: read_parquet(kept).head(1).write_parquet(
+                kept,
+                metadata = {"part": Fingerprint.digest(part)}
+            ),
+            id = "fewer samples"
+        ),
+        param(
+            lambda kept, _: read_parquet(kept).write_parquet(
+                kept,
+                metadata = {"part": "0" * 64}
+            ),
+            id = "another part's digest"
+        ),
+        param(lambda kept, _: kept.unlink(), id="gone")
+    ]
+)
 @mark.usefixtures("archive")
 def test_parts_staged_again_read_as_the_files_the_folder_keeps(
+    altered  : Callable[[Path, Path], object],
     cores    : ThreadPoolExecutor,
     granules : list[Granule],
     subset   : Subset,
@@ -240,23 +262,19 @@ def test_parts_staged_again_read_as_the_files_the_folder_keeps(
 ):
     """
     Asserts that staging every part again into a folder of its own finds
-    nothing differing where the folder is up to date, and names the part
-    whose kept file holds other samples or is gone, leaving the folder's
-    files as they were.
+    nothing differing where the folder is up to date, leaving the folder's
+    files as they were, and names only the part whose kept file holds fewer
+    samples, records another part's digest, or is gone.
     """
     first, second = (parted(granule, subset) for granule in granules[:2])
     table.update(cores)
 
-    assert table.restaged(cores, 5) == []
+    assert table.restaged(cores, 5, Random(0)) == []
     assert table.tables == [table.table(first), table.table(second)]
 
-    read_parquet(table.table(first)).head(1).write_parquet(
-        table.table(first),
-        metadata = {"part": Fingerprint.digest(first)}
-    )
-    table.table(second).unlink()
+    altered(table.table(first), first)
 
-    assert sorted(table.restaged(cores, 5)) == sorted([first.name, second.name])
+    assert table.restaged(cores, 5, Random(0)) == [first.name]
 
 
 @mark.parametrize(

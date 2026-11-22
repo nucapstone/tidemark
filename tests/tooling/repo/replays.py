@@ -327,9 +327,9 @@ def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
     """
     checked = awaited(
         replays.Check.ran(
-            tmp_path,
-            [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"],
-            Clone(path=tmp_path).environment
+            tmp_path / "cache",
+            Clone(path=tmp_path),
+            [executable, "-c", "import os; print(os.environ.get('MISE_QUIET'))"]
         )
     )
 

@@ -1110,8 +1110,11 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             Each such tar by the name it is attached as, in order of the
             names.
         """
-        pinned  = {tar for pack in Pack for tar in pack.tars(self.assets)}
-        pieces  = {tar: tar.pieces(self.assets) for tar in pinned}
+        pieces = {
+            tar: tar.pieces(self.assets) for pack in Pack for tar in pack.tars(
+                self.assets
+            )
+        }
         digests = Fingerprint.read(
             directory,
             [
@@ -1124,8 +1127,8 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         return sorted(
             tar.asset
-            for tar in pinned | records.keys()
-            if tar not in pinned
+            for tar in pieces.keys() | records.keys()
+            if tar not in pieces
             or tar not in records
             or Packed.recorded(directory, tar) != records[tar]
             or any(

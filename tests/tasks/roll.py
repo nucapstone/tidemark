@@ -1329,8 +1329,8 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
             id = "a run failing meanwhile"
         ),
         param(
-            {"heads": (HEAD, HEAD, MOVED)},
-            f"main moved from {HEAD} to {MOVED}, so",
+            {"heads": (HEAD, MOVED)},
+            f"main moved from {HEAD} to {MOVED} while the checks ran, so",
             id = "main moved while checking"
         ),
         param(
@@ -1395,7 +1395,7 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
             id = "a piece past a count that shrank"
         ),
         param(
-            {"heads": (HEAD, HEAD, HEAD, MOVED)},
+            {"heads": (HEAD, HEAD, MOVED)},
             f"main moved from {HEAD} to {MOVED} while the files went up",
             id = "main moved while the files went up"
         )
@@ -1503,19 +1503,17 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     )
 
     matching = roll.Matching.read()
-    caches   = {
-        Path(check.lines[0].split()[0]).name: check.lines[0].split()[1]
-        for check in matching.checks
+    printed  = {
+        Path(path): exists
+        for path, exists in (check.lines[0].split() for check in matching.checks)
     }
 
     assert (
-        caches,
+        {path.name: exists for path, exists in printed.items()},
         [check.passed for check in matching.checks],
         matching.checks[0].lines[1:],
         matching.restaged,
-        any(
-            Path(check.lines[0].split()[0]).parent.exists() for check in matching.checks
-        )
+        any(path.parent.exists() for path in printed)
     ) == (
         dict.fromkeys(map(str, Checked), "False"),
         [name != Checked.COMPARE for name in Replay.checks],

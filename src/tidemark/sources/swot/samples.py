@@ -24,7 +24,7 @@ from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
 from pydantic_core      import from_json
-from random             import sample
+from random             import Random
 from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
 
@@ -591,13 +591,14 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             unsmoothed = Subset.over(catalog, config, Variant.UNSMOOTHED)
         )
 
-    def restaged(self, cores: Executor, count: int) -> list[str]:
+    def restaged(self, cores: Executor, count: int, drawing: Random) -> list[str]:
         """
-        Stages again on `cores` `count` parts of each fetch, drawn at random
-        from the parts its directory holds, into a temporary folder, as
-        `update` stages each, and compares each with the samples file the
-        folder keeps for it, so a change to what the samples are read with
-        that `sampling` does not record reads as a part that differs.
+        Stages again on `cores` `count` parts of each fetch, drawn through
+        `drawing` from the parts its directory holds, into a temporary
+        folder, as `update` stages each, and compares each with the samples
+        file the folder keeps for it, so a change to what the samples are
+        read with that `sampling` does not record reads as a part that
+        differs.
 
         Returns:
             The name of each part whose kept file is missing, records
@@ -610,7 +611,7 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
             for fetch in self.fetches:
                 stamps = fetch.stamps
-                drawn  = sample(sorted(stamps), min(count, len(stamps)))
+                drawn  = drawing.sample(sorted(stamps), min(count, len(stamps)))
                 staged = [Path(folder, self.table(path).name) for path in drawn]
                 list(
                     cores.map(

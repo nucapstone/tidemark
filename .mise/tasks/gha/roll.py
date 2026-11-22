@@ -38,6 +38,7 @@ from operator           import attrgetter
 from packaging.version  import Version
 from pathlib            import Path
 from pydantic           import BaseModel, Field
+from random             import Random
 from re                 import Pattern, compile
 from shlex              import join
 from subprocess         import check_output, run
@@ -266,20 +267,18 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         `sampled` parts of each fetch of the samples table on a pool of
         processes, as `Samples.restaged` compares them.
         """
-        checkout = Store.repository()
-
         with TemporaryDirectory(prefix="tidemark-roll.") as caches:
             checks = Check.every(
+                Clone(path=Store.repository()),
                 Replay.checks,
-                caches      = Path(caches),
-                checkout    = checkout,
-                environment = Clone(path=checkout).environment
+                caches = Path(caches)
             )
 
         with pool() as cores:
-            restaged = Samples.over().restaged(cores, cls.sampled)
-
-        return cls(checks=tuple(checks.values()), restaged=tuple(restaged))
+            return cls(
+                checks   = tuple(checks.values()),
+                restaged = tuple(Samples.over().restaged(cores, cls.sampled, Random()))
+            )
 
 
 class Merge(BaseModel, extra="ignore", frozen=True):
@@ -591,8 +590,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
 class Runs(BaseModel, extra="forbid", frozen=True):
     """
     The newest run of each workflow a release waits on, on `head`, beside
-    the latest run of `🌊 CI` on `main` and the commit `main` heads when
-    they were read.
+    the latest run of `🌊 CI` on `main`.
     """
 
     tests: ClassVar[str] = "ci.yml"
@@ -610,7 +608,6 @@ class Runs(BaseModel, extra="forbid", frozen=True):
     """
 
     head   : str
-    main   : str
     runs   : dict[str, Run]
     tested : Run | None
 
@@ -619,22 +616,20 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         """
         Names what keeps the release from being published at `head`, each
         workflow whose newest run there failed, each that has not run there
-        or not finished, `🌊 CI` where its latest run on `main` did not
-        pass, and `main` moving to another commit.
+        or not finished, and `🌊 CI` where its latest run on `main` did
+        not pass.
         """
         return [
-            *(
-                [f"{', '.join(self.failed)} failed on {self.head}"]
-                if self.failed
-                else []
-            ),
-            *(
-                [f"{', '.join(self.pending)} had not finished on {self.head}"]
-                if self.pending
-                else []
-            ),
-            *([] if self.ci else [f"the latest 🌊 CI on main {self.tried}"]),
-            *([f"main moved from {self.head} to {self.main}"] if self.moved else [])
+            line
+            for holds, line in (
+                (self.failed, f"{', '.join(self.failed)} failed on {self.head}"),
+                (
+                    self.pending,
+                    f"{', '.join(self.pending)} had not finished on {self.head}"
+                ),
+                (not self.ci, f"the latest 🌊 CI on main {self.tried}")
+            )
+            if holds
         ]
 
     @property
@@ -666,13 +661,6 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         Names each workflow whose newest run on `head` failed.
         """
         return [name for name, each in self.runs.items() if each.failed]
-
-    @property
-    def moved(self) -> bool:
-        """
-        Reads whether `main` heads another commit than `head`.
-        """
-        return self.main != self.head
 
     @property
     def pending(self) -> list[str]:
@@ -714,9 +702,11 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         """
         Reads the newest run of each workflow `watched` names on `head`,
         through `gh run list`, which lists the newest first, beside the
-        latest run of `tests` on `main` and the commit `main` heads now.
+        latest run of `tests` on `main`.
         """
-        fields = "conclusion,databaseId,status,workflowName"
+        fields = ",".join(
+            sorted(field.alias or name for name, field in Run.model_fields.items())
+        )
         listed = GhCall.of("run", "list", "--commit", head, "--json", fields).read()
         tested = GhCall.of(
             "run",
@@ -733,7 +723,6 @@ class Runs(BaseModel, extra="forbid", frozen=True):
 
         return cls(
             head = head,
-            main = Shipment.head(),
             runs = {
                 each.workflow: each
                 for each in map(Run.model_validate, reversed(listed))
@@ -924,7 +913,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         - The checks `Matching.read` runs over the checkout pass, while
           the runs `Runs.watched` names on `head` end, as `Runs.watch`
           waits on them, each passing, beside the latest `🌊 CI` on `main`,
-          and `main` still heads `head`
+          and `main` still heads `head` once the checks end, as `moved`
+          reads it
         - `gha:attach` leaves the draft carrying every pinned file under its
           digest and the site whole, with no file of a tar the record leaves
           out, as `Shipment.differing` reads them, and `main` still heads
@@ -959,7 +949,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             )
 
         self.refuse(
-            runs.result().blocking,
+            [*runs.result().blocking, *self.moved("while the checks ran")],
             f"Run {self.rerun} again once main's head passes."
         )
 
