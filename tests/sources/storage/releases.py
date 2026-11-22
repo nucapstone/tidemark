@@ -1664,52 +1664,28 @@ def test_a_commit_reads_as_the_record_it_holds_or_none(pinned: Packs):
     assert (Packs.at("0.0.1"), Packs.at("0.0.2")) == (None, pinned)
 
 
-@mark.parametrize(
-    "recorded",
-    [param(True, id="recorded"), param(False, id="unrecorded")]
-)
-def test_unpacking_a_release_leaves_the_cache_holding_only_what_the_record_pins(
-    pins     : Path,
-    recorded : bool,
-    released : Releasing,
-    station  : Path,
-    tmp_path : Path
+def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
 ):
     """
-    Asserts that once a tar is read whole, the download cache holds each
-    file `packs.json` pins and no other, such as a tar an earlier record
-    pinned, and keeps every file where the package ships no `packs.json`.
+    Asserts that a tar larger than the largest file GitHub attaches to a
+    release is written across numbered pieces, each no larger than that
+    file, which joined in order hold the bytes the whole tar holds.
     """
-    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    released(carried={Pack.COOPS: written})
-    record = Packs(
-        assets = frozendict(
-            {
-                path.name: Pin(
-                    digest = f"sha256:{Fingerprint.digest(path)}",
-                    size   = path.stat().st_size
-                )
-                for path in written
-            }
-        ),
-        parts = "0" * 64
-    )
+    (whole,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    monkeypatch.setattr(Release, "largest", 64)
+    pieces = tmp_path / "pieces"
 
-    if recorded:
-        record.write()
+    written = tarred(Pack.COOPS, station, directory=pieces, root=tmp_path / "data")
 
-    Release.cache().mkdir(parents=True)
-    (Release.cache() / ("0" * 64)).write_bytes(b"earlier")
-
-    with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
-        pass
-
-    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
-        [
-            *(pin.hexdigest for pin in record.assets.values()),
-            *([] if recorded else ["0" * 64])
-        ]
-    )
+    assert [path.name for path in written] == [
+        f"coops.tar.zst.{count}" for count in range(1, len(written) + 1)
+    ]
+    assert sorted(pieces.iterdir()) == sorted(written)
+    assert max(path.stat().st_size for path in written) <= 64 < whole.stat().st_size
+    assert b"".join(path.read_bytes() for path in written) == whole.read_bytes()
 
 
 @fixture
@@ -1878,30 +1854,6 @@ def test_a_seed_reads_no_release_later_than_the_code_running(
         assert Release.carrying(Pack.COOPS).tag == read
 
 
-def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
-    monkeypatch : MonkeyPatch,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across numbered pieces, each no larger than that
-    file, which joined in order hold the bytes the whole tar holds.
-    """
-    (whole,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    monkeypatch.setattr(Release, "largest", 64)
-    pieces = tmp_path / "pieces"
-
-    written = tarred(Pack.COOPS, station, directory=pieces, root=tmp_path / "data")
-
-    assert [path.name for path in written] == [
-        f"coops.tar.zst.{count}" for count in range(1, len(written) + 1)
-    ]
-    assert sorted(pieces.iterdir()) == sorted(written)
-    assert max(path.stat().st_size for path in written) <= 64 < whole.stat().st_size
-    assert b"".join(path.read_bytes() for path in written) == whole.read_bytes()
-
-
 def test_an_asset_reading_as_its_listed_digest_passes():
     """
     Asserts that a downloaded file whose SHA-256 digest is the one GitHub
@@ -1938,6 +1890,44 @@ def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
         (worktrees["shared"] / ("1" * 64)).stat().st_ino,
         stale.read_bytes()
     ) == ((directory / Pack.COOPS.asset).stat().st_ino, b"other")
+
+
+def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
+    """
+    Asserts that a restored pin naming no release, as the record a published
+    release ships holds, is pinned to that release, so the draft uploads no
+    file of the tar again.
+    """
+    published = Release.model_validate(
+        {
+            "assets"      : [
+                uploaded(name, digest=pin.digest)
+                for name, pin in PINS.assets.items()
+            ],
+            "publishedAt" : "2026-10-10T00:00:00Z",
+            "tagName"     : "0.4.0"
+        }
+    )
+
+    later = Packs(
+        assets = frozendict(
+            {
+                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
+                "geoid.tar.zst" : Pin(digest="sha256:gg", release="0.3.0", size=3),
+                Release.notice  : Pin(digest="sha256:mm", size=7)
+            }
+        ),
+        parts = "qq"
+    )
+
+    kept = later.keeping(PINS, [Pack.COOPS], [published])
+
+    assert {name: pin.release for name, pin in kept.assets.items()} == {
+        "coops.tar.zst.1" : "0.4.0",
+        "coops.tar.zst.2" : "0.4.0",
+        "geoid.tar.zst"   : "0.3.0",
+        Release.notice    : None
+    }
 
 
 @mark.parametrize(
@@ -2001,42 +1991,36 @@ def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
     ) == (kept, ["4" * 64])
 
 
-def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
+def test_pruning_passes_over_a_file_another_prune_removed_first(
+    monkeypatch : MonkeyPatch,
+    pinned      : Packs,
+    tmp_path    : Path
+):
     """
-    Asserts that a restored pin naming no release, as the record a published
-    release ships holds, is pinned to that release, so the draft uploads no
-    file of the tar again.
+    Asserts that pruning passes over a file another prune removed between
+    finding it and removing it, as where two packs of one seed finish at
+    once, leaving each pinned file.
     """
-    published = Release.model_validate(
-        {
-            "assets"      : [
-                uploaded(name, digest=pin.digest)
-                for name, pin in PINS.assets.items()
-            ],
-            "publishedAt" : "2026-10-10T00:00:00Z",
-            "tagName"     : "0.4.0"
-        }
+    pinned.cache(tmp_path / "packs")
+    earlier = Release.cache() / ("0" * 64)
+    earlier.write_bytes(b"earlier")
+    found = Path.is_file
+
+    def raced(path: Path) -> bool:
+
+        if path == earlier:
+            earlier.unlink()
+            return True
+
+        return found(path)
+
+    monkeypatch.setattr(Path, "is_file", raced)
+
+    pinned.prune()
+
+    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
+        pin.hexdigest for pin in pinned.assets.values()
     )
-
-    later = Packs(
-        assets = frozendict(
-            {
-                "coops.tar.zst" : Pin(digest="sha256:cc", size=5),
-                "geoid.tar.zst" : Pin(digest="sha256:gg", release="0.3.0", size=3),
-                Release.notice  : Pin(digest="sha256:mm", size=7)
-            }
-        ),
-        parts = "qq"
-    )
-
-    kept = later.keeping(PINS, [Pack.COOPS], [published])
-
-    assert {name: pin.release for name, pin in kept.assets.items()} == {
-        "coops.tar.zst.1" : "0.4.0",
-        "coops.tar.zst.2" : "0.4.0",
-        "geoid.tar.zst"   : "0.3.0",
-        Release.notice    : None
-    }
 
 
 @mark.parametrize(
@@ -2079,38 +2063,6 @@ def test_a_file_an_earlier_release_carries_is_pinned_to_the_first_carrying_it(
     assert {name: pin.release for name, pin in repinned.assets.items()} == {
         name: pinned_to if name == "coops.tar.zst" else None for name in pinned.assets
     }
-
-
-def test_pruning_passes_over_a_file_another_prune_removed_first(
-    monkeypatch : MonkeyPatch,
-    pinned      : Packs,
-    tmp_path    : Path
-):
-    """
-    Asserts that pruning passes over a file another prune removed between
-    finding it and removing it, as where two packs of one seed finish at
-    once, leaving each pinned file.
-    """
-    pinned.cache(tmp_path / "packs")
-    earlier = Release.cache() / ("0" * 64)
-    earlier.write_bytes(b"earlier")
-    found = Path.is_file
-
-    def raced(path: Path) -> bool:
-
-        if path == earlier:
-            earlier.unlink()
-            return True
-
-        return found(path)
-
-    monkeypatch.setattr(Path, "is_file", raced)
-
-    pinned.prune()
-
-    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
-        pin.hexdigest for pin in pinned.assets.values()
-    )
 
 
 def test_the_record_of_a_release_s_files_sits_beside_the_parts_it_was_packed_with():
@@ -2171,6 +2123,44 @@ def test_unpacking_a_piece_a_worktree_keeps_in_other_bytes_names_its_path(
             raise AssertionError("the block ran")
 
     assert spoiled.read_bytes() == b"other"
+
+
+def test_unpacking_a_release_removes_no_file_from_the_cache(
+    pins     : Path,
+    released : Releasing,
+    station  : Path,
+    tmp_path : Path
+):
+    """
+    Asserts that once a tar is read whole, the download cache still holds a
+    file the package's `packs.json` does not pin, such as a tar an earlier
+    record pinned, beside each file the record pins.
+    """
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    released(carried={Pack.COOPS: written})
+    record = Packs(
+        assets = frozendict(
+            {
+                path.name: Pin(
+                    digest = f"sha256:{Fingerprint.digest(path)}",
+                    size   = path.stat().st_size
+                )
+                for path in written
+            }
+        ),
+        parts = "0" * 64
+    )
+    record.write()
+
+    Release.cache().mkdir(parents=True)
+    (Release.cache() / ("0" * 64)).write_bytes(b"earlier")
+
+    with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
+        pass
+
+    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
+        ["0" * 64, *(pin.hexdigest for pin in record.assets.values())]
+    )
 
 
 def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
