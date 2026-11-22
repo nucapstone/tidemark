@@ -43,8 +43,8 @@ const PARTS = tv({
  * A panel where a reader completes each subcommand it offers as a sentence and
  * reads the line to type, and the task that runs it where one does. Each blank
  * opens a folder over the page beneath, whose rows name each value the way a
- * reader knows it, read it in full at their foot, and preview it in the line, so
- * the panel keeps one height whatever a reader picks.
+ * reader knows it, read it in full at their foot, and preview it in the line,
+ * so the panel keeps one height whatever a reader picks.
  */
 export const CommandLine = defineComponent({
   name: 'CommandLine',
