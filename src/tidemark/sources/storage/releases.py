@@ -992,13 +992,15 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         Removes from `Release.cache` each file that neither the record, nor
         the record of a tag a replay seeded, nor the record in the working
         tree of a worktree of the clone, nor the record `origin/main` holds
-        as the clone last fetched it pins, as `replayed`, `checked_out`,
-        and `at` read them, passing over one this record cannot read, so the
-        tars of an update merged from a worktree since removed stay, such
-        as a tar an earlier `packs.json` pinned, once a download or a roll
-        finishes, leaving a cache that a clone links to another checkout's
-        as it stands, since that checkout's own `packs.json` decides what it
-        keeps. A file another prune removed first is passed over.
+        as the clone last fetched it pins, as `replayed`, `checked_out`, and
+        `at` read them, passing over a worktree whose record this one cannot
+        read and removing nothing where it cannot read `origin/main`'s, so
+        the tars of an update merged from a worktree since removed stay,
+        such as a tar an earlier `packs.json` pinned, once a download or
+        a roll finishes, leaving a cache that a clone links to another
+        checkout's as it stands, since that checkout's own `packs.json`
+        decides what it keeps. A file another prune removed first is passed
+        over.
         """
         cache = Release.cache()
 
@@ -1006,8 +1008,10 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             return
 
         records = [self, *self.replayed(), *self.checked_out()]
-        with suppress(ValidationError):
+        try:
             records.extend(filter(None, [self.at("origin/main")]))
+        except ValidationError:
+            return
 
         pinned = {pin.hexdigest for record in records for pin in record.assets.values()}
 

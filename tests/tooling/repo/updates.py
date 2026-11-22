@@ -170,7 +170,8 @@ class Recorded(Hub):
         Records the read of the open pull requests closing `issue`.
 
         Returns:
-            `pull`.
+            `later` from the second read where it is set, and `pull`
+            otherwise.
         """
         self.calls.append(("pending", str(issue.number)))
 
@@ -436,7 +437,7 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
                 stop = Stop(
                     command = f"{RERUN} from 455-elsewhere",
                     problem = f"{OPEN.url} closes #455 from 455/elsewhere, "
-                    f"not {BRANCH}",
+                    f"while the checkout is on {BRANCH}",
                     step = "issue"
                 )
             ),
@@ -456,7 +457,7 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
                 stop = Stop(
                     command = RERUN,
                     problem = f"{OPEN.url} closes #455 from 455/elsewhere, "
-                    f"not {BRANCH}",
+                    f"while the checkout is on {BRANCH}",
                     step = "pull request"
                 )
             ),
@@ -677,8 +678,9 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             {"branch": "", "pull": OPEN.model_copy(update={"branch": "455/elsewhere"})},
             Stop(
                 command = f"{RERUN} from 455-elsewhere",
-                problem = f"{OPEN.url} closes #455 from 455/elsewhere, not no branch",
-                step    = "issue"
+                problem = f"{OPEN.url} closes #455 from 455/elsewhere, while the "
+                "checkout is on no branch",
+                step = "issue"
             ),
             id = "detached beside an open pull request"
         ),
@@ -689,13 +691,28 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
                 "toplevel" : "/w/worktrees/update-2026-11-21"
             },
             Stop(
-                command = f"{RERUN} from its worktree",
-                problem = "starts on update/2026-11-21 in update-2026-11-21, outside "
-                "the worktree of a branch gh issue develop links to #455 or its open "
-                "pull request comes from",
+                command = f"{RERUN} from its worktree, once {OPEN.url} no longer "
+                "closes #455",
+                problem = f"{OPEN.url} closes #455 from update/2026-11-21, a branch "
+                "not named for #455",
                 step = "issue"
             ),
             id = "an open pull request from a branch not named for the issue"
+        ),
+        param(
+            {
+                "branch"   : "4550/slug",
+                "hub"      : Recorded(branches=["4550/slug"]),
+                "toplevel" : "/w/worktrees/4550-slug"
+            },
+            Stop(
+                command = f"{RERUN} from its worktree",
+                problem = "starts on 4550/slug in 4550-slug, outside the worktree "
+                "of a branch gh issue develop links to #455 or its open pull "
+                "request comes from",
+                step = "issue"
+            ),
+            id = "a linked branch named for another issue"
         ),
         param(
             {"hub": Unread()},
@@ -712,8 +729,10 @@ def test_an_update_starts_only_in_the_worktree_of_an_open_issue(
 ):
     """
     Asserts that an update stops before any login or fetch where the issue
-    is closed or unread, or the checkout is not on a branch `gh issue
-    develop` links to it in the folder named for that branch.
+    is closed or unread, its open pull request comes from a branch not
+    named for it or other than the checkout's, or the checkout is not on a
+    branch named for it that `gh issue develop` links to it or its open pull
+    request comes from, in the folder named for that branch.
     """
     update, _ = updating(**built)
 

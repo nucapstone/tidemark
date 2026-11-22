@@ -575,12 +575,24 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 )
             )
 
+        if pull and not pull.branch.startswith(f"{issue.number}/"):
+            raise Stopped(
+                Stop(
+                    command = f"{self.rerun} from its worktree, once {pull.url} "
+                    f"no longer closes #{issue.number}",
+                    problem = f"{pull.url} closes #{issue.number} from {pull.branch}, "
+                    f"a branch not named for #{issue.number}",
+                    step = "issue"
+                )
+            )
+
         if pull and pull.branch != self.branch:
             raise Stopped(
                 Stop(
                     command = f"{self.rerun} from {pull.branch.replace('/', '-')}",
                     problem = f"{pull.url} closes #{issue.number} from "
-                    f"{pull.branch}, not {self.branch or 'no branch'}",
+                    f"{pull.branch}, while the checkout is on "
+                    f"{self.branch or 'no branch'}",
                     step = "issue"
                 )
             )
@@ -703,7 +715,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
                     Stop(
                         command = retry,
                         problem = f"{pull.url} closes #{self.served.number} from "
-                        f"{pull.branch}, not {self.branch}",
+                        f"{pull.branch}, while the checkout is on {self.branch}",
                         step = "pull request"
                     )
                 )
