@@ -16,7 +16,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key, and exits 1 where any does.",
+                        "Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key and one for each step whose key the cache does not hold, and exits 1 where any result differs or it could compare none of the kept steps.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,

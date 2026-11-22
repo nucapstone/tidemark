@@ -24,7 +24,9 @@ def cache(
             help = (
                 "Computes every kept step again with no result read back, prints "
                 "one line for each step whose result differs from the one kept "
-                "under the same key, and exits 1 where any does."
+                "under the same key and one for each step whose key the cache "
+                "does not hold, and exits 1 where any result differs or it could "
+                "compare none of the kept steps."
             )
         )
     ] = False,
@@ -56,6 +58,8 @@ def cache(
         return "\n".join(Graph.over().report)
 
     with shown.computing() as progress:
-        drifted = Graph.over(progress=progress).check()
+        checked = Graph.over(progress=progress).check()
 
-    return shown.drifted(drifted)
+    shown.noted(checked.unchecked)
+
+    return 1 if checked.blind else shown.drifted(checked.differing)

@@ -6,7 +6,8 @@ what it says before one has happened, and the status its check exits with.
 from common.cli import invoke
 from pytest     import MonkeyPatch, mark, param
 
-from tidemark.analysis.pipeline.graph import Graph
+from tidemark.analysis.pipeline.graph   import Graph
+from tidemark.analysis.pipeline.schemas import Recheck
 
 pytestmark = [mark.reads(), mark.usefixtures("shelved")]
 
@@ -47,27 +48,50 @@ def test_cache_names_each_kept_step_beside_whether_the_last_run_computed_it():
 
 
 @mark.parametrize(
-    "drifted, code",
+    "held, code, printed",
     [
-        param([], 0, id="clean"),
-        param(["stations computes a result other than ..."], 1, id="drifted")
+        param({"stations": "a", "tides": "b"}, 0, "", id="clean"),
+        param(
+            {"stations": "a", "tides": "c"},
+            1,
+            "tides computes a result other than the one the cache keeps under its key",
+            id = "drifted"
+        ),
+        param(
+            {"stations": "a"},
+            0,
+            "Notice ▌ tides the cache keeps no result under its key to compare",
+            id = "unchecked"
+        ),
+        param(
+            {},
+            1,
+            "Notice ▌ stations the cache keeps no result under its key to compare "
+            "Notice ▌ tides the cache keeps no result under its key to compare",
+            id = "compared-none"
+        )
     ]
 )
 @mark.usefixtures("data")
-def test_cache_check_exits_on_whether_a_kept_result_differs(
+def test_cache_check_exits_on_whether_a_result_differs_or_none_was_compared(
     code        : int,
-    drifted     : list[str],
-    monkeypatch : MonkeyPatch
+    held        : dict[str, str],
+    monkeypatch : MonkeyPatch,
+    printed     : str
 ):
     """
-    Asserts that `tidemark cache --check` prints each line the graph's check
-    finds and exits 1 where it finds any, and 0 where it finds none.
+    Asserts that `tidemark cache --check` prints each step the graph's check
+    could not compare and each line it finds differing, and exits 1 where a
+    result differs or it compared none of the kept steps, and 0 otherwise.
     """
-    monkeypatch.setattr(Graph, "check", lambda self: drifted)
+    checked = Recheck(
+        computed = frozendict(stations="a", tides="b"),
+        held     = frozendict(held)
+    )
+    monkeypatch.setattr(Graph, "check", lambda self: checked)
     result = invoke("cache", "--check")
 
-    assert result.code == code
-    assert result.unwrapped.endswith("\n".join(drifted))
+    assert (result.code, result.unwrapped) == (code, printed)
 
 
 @mark.usefixtures("clone")
