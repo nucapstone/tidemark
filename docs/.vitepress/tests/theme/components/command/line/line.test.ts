@@ -74,8 +74,8 @@ describe('the tabs', () => {
 })
 
 describe('the sentence', () => {
-  test('lays every subcommand’s sentence in one stack, each but the live one inert and '
-     + 'holding no control, so the panel keeps one height', async () => {
+  test('lays the sentence of every subcommand the panel offers in one stack, each but the live '
+     + 'one inert and holding no control, so the panel keeps one height', async () => {
     const unseen = (await panel()).findAll('.tm-stack-layer:not(.tm-stack-now)')
     expect(unseen.map(layer => layer.attributes('inert'))).toStrictEqual(OFFERED.slice(1).map(() => ''))
     expect(unseen.flatMap(layer => layer.findAll('button'))).toHaveLength(0)
