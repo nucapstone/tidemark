@@ -989,18 +989,19 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def prune(self):
         """
-        Removes from `Release.cache` each file that neither the record, nor
-        the record of a tag a replay seeded, nor the record in the working
-        tree of a worktree of the clone, nor the record `origin/main` holds
-        as the clone last fetched it pins, as `replayed`, `checked_out`, and
-        `at` read them, such as a tar an earlier `packs.json` pinned, once
-        `gha:roll` has fetched `main` and published the release, the one run
-        that prunes. It passes over a worktree whose record this one cannot
-        read and removes nothing where it cannot read `origin/main`'s, so
-        the tars of an update merged from a worktree since removed stay,
-        and leaves a cache that a clone links to another checkout's as
-        it stands, since that checkout's own `packs.json` decides what it
-        keeps. A file another prune removed first is passed over.
+        Removes from `Release.cache` each file that neither the record,
+        nor the record of a tag a replay in this checkout seeded, nor the
+        record in the working tree of a worktree of the clone, nor the
+        record `origin/main` holds as the clone last fetched it pins, as
+        `replayed`, `checked_out`, and `at` read them, such as a tar an
+        earlier `packs.json` pinned, once `gha:roll` has fetched `main` and
+        published the release, the one run that prunes. It passes over a
+        worktree whose record this one cannot read and removes nothing where
+        it cannot read `origin/main`'s, so the tars of an update merged
+        from a worktree since removed stay, and leaves a cache that a clone
+        links to another checkout's as it stands, since that checkout's own
+        `packs.json` decides what it keeps. A file another prune removed
+        first is passed over.
         """
         cache = Release.cache()
 

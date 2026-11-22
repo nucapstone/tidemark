@@ -950,11 +950,11 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     def publish(self):
         """
         Waits for the runs on `head`, the commit `main` headed when
-        `preflight` was checked, as `Runs.waited` waits, then publishes
-        the draft at `head` in one step once each of these holds, and
-        prunes `.cache/releases/` to the files the `packs.json` at `head`,
-        that of each worktree, that of each tag a replay keeps, and that
-        `origin/main` holds pin, as `Packs.prune` sets out:
+        `preflight` was checked, as `Runs.waited` waits, then publishes the
+        draft at `head` in one step once each of these holds, and prunes
+        `.cache/releases/` to the files the `packs.json` at `head`, that
+        of each worktree, that of each tag a replay in the roll's checkout
+        keeps, and that `origin/main` holds pin, as `Packs.prune` sets out:
 
         - The tars `.cache/releases/` keeps for the `packs.json` at `head`
           pass the checks `Matching.read` runs, before any reaches the draft
