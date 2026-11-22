@@ -1,17 +1,16 @@
 """
-Pins `Update`, the run `tidemark update` takes, covering the order its steps
-run in, each question it asks beside the default it takes, the `--yes` path
-that asks nothing and offers no roll, the fetches that fail while the rest
-finish, the run carrying on from the steps an earlier run finished, the
-values the data tests record again, the pull request the run carries its
-files to, the step each failure stops it at with the command that runs that
-step again, and the status each report exits with, every command answered by
-`pytest-subprocess` and GitHub by `Recorded`, so no case reaches a source,
-GitHub, or the roll.
+Pins `Update`, the run `tidemark update` takes, covering the issue and the
+worktree it starts from, the order its steps run in, each question it asks
+beside the default it takes, the `--yes` path that asks nothing and offers
+no roll, the fetches that fail while the rest finish, the run carrying on
+from the steps an earlier run finished, the values the data tests record
+again, the pull request the run carries its files to, the step each failure
+stops it at with the command that runs that step again, and the status each
+report exits with, every command answered by `pytest-subprocess` and GitHub
+by `Recorded`, so no case reaches a source, GitHub, or the roll.
 """
 
 from collections.abc   import Callable, Collection
-from common.clock      import NOON
 from io                import StringIO
 from json              import dumps
 from pathlib           import Path
@@ -28,28 +27,41 @@ from tidemark.site.identity.terminal         import Screen
 from tidemark.sources.credentials.exceptions import Refused
 from tidemark.sources.credentials.logins     import UsgsLogin
 from tidemark.sources.storage.exceptions     import Unseeded
-from tidemark.sources.storage.releases       import Milestone, Pack, Packs, Pin, Rebuild, Release
+from tidemark.sources.storage.releases       import Pack, Packs, Pin, Rebuild, Release
 from tidemark.tooling.repo         import updates
-from tidemark.tooling.repo.updates import Hub, Outcome, Progress, Pull, Report, Shell, Stop, Update
+from tidemark.tooling.repo.updates import Hub, Issue, Outcome, Progress, Pull, Report, Shell, Stop, Update
 
 type Updating = Callable[..., tuple[Update, list[tuple[str, bool]]]]
 COAST         = next(
     command for wave in Pack.fetch_all() for command, packs in wave.items()
     if Pack.COAST in packs
 )
-FETCH = [command for wave in Pack.fetch_all() for command in wave]
-HEAD  = "4f1c2a9e"
-OPEN  = Pull(
-    headRefName = "update/2026-11-01",
-    number      = 412,
-    url         = "https://github.com/o/r/pull/412"
+BRANCH = "455/update-issue-worktree"
+FETCH  = [command for wave in Pack.fetch_all() for command in wave]
+HEAD   = "4f1c2a9e"
+ISSUE  = Issue.model_validate(
+    {
+        "number"    : 455,
+        "state"     : "OPEN",
+        "title"     : "Run each data update in the worktree of the issue it closes",
+        "labels"    : [{"color": "4b8488", "name": "⛴️ pipeline"}],
+        "milestone" : {"description": None, "number": 9, "title": "1.4"}
+    }
+)
+OPEN = Pull.model_validate(
+    {
+        "headRefName" : BRANCH,
+        "number"      : 412,
+        "url"         : "https://github.com/o/r/pull/412",
+        "closingIssuesReferences": [{"number": 455}]
+    }
 )
 ROLL = [
     "mise", "run", "--yes", "gha:roll",
     "--", "--closing=shipped.md", "--opening=next.md"
 ]
-TODAY = f"update/{NOON.date()}"
-NEW   = Pull(headRefName=TODAY, number=413, url="https://github.com/o/r/pull/413")
+NEW   = Pull(headRefName=BRANCH, number=413, url="https://github.com/o/r/pull/413")
+RERUN = "tidemark update --issue 455"
 EVERY = Progress(
     commit   = "0b1d2e3f",
     done     = ("fetch", Rebuild.CATALOG),
@@ -59,6 +71,13 @@ EVERY = Progress(
     rebuilt  = (Rebuild.SCHEDULE,),
     skipped  = (Rebuild.COMPARE, Rebuild.MEASURE)
 )
+OUTSIDE = (
+    "outside the worktree of a 455/<slug> branch gh issue develop links to #455 "
+    "or its open pull request comes from"
+)
+"""
+The close of the stop an update makes outside the worktree of the issue.
+"""
 
 
 class Held(UsgsLogin):
@@ -101,12 +120,17 @@ class Missing(UsgsLogin):
 
 class Recorded(Hub):
     """
-    A hub reaching no GitHub, which records each call an update makes and
-    answers `pending` with `pull`.
+    A hub reaching no GitHub, which records each call an update makes,
+    answers `issue` with `served`, `linked` with `branches` while no `pull`
+    is open, and `pending` with `pull`, or with `later` from its second read
+    where `later` is set, as for a pull request opened during the run.
     """
 
-    calls : list[tuple[str, ...]] = []
-    pull  : Pull | None           = None
+    branches : list[str]             = [BRANCH]
+    calls    : list[tuple[str, ...]] = []
+    later    : Pull | None           = None
+    pull     : Pull | None           = None
+    served   : Issue                 = ISSUE
 
     def commented(self, body: str, pull: Pull):
         """
@@ -114,25 +138,52 @@ class Recorded(Hub):
         """
         self.calls.append(("commented", str(pull.number), body))
 
-    def opened(self, body: str, branch: str, title: str) -> Pull:
+    def issue(self, number: int) -> Issue:
+        """
+        Records the read of the issue `number` names.
+
+        Returns:
+            `served`.
+        """
+        self.calls.append(("issue", str(number)))
+
+        return self.served
+
+    def linked(self, issue: Issue) -> list[str]:
+        """
+        Records the read of the branches linked to `issue`.
+
+        Returns:
+            `branches`, or none where `pull` is open, as GitHub lists no
+            linked branch once a pull request opens from it.
+        """
+        self.calls.append(("linked", str(issue.number)))
+
+        return [] if self.pull else self.branches
+
+    def opened(self, body: str, branch: str, issue: Issue) -> Pull:
         """
         Records the pull request opened, numbering it 413.
 
         Returns:
             The pull request of `branch`.
         """
-        self.calls.append(("opened", branch, title, body))
+        self.calls.append(("opened", branch, issue.headline, body))
 
         return NEW.model_copy(update={"branch": branch})
 
-    def pending(self) -> Pull | None:
+    def pending(self, issue: Issue) -> Pull | None:
         """
-        Records the read of the open pull requests.
+        Records the read of the open pull requests closing `issue`.
 
         Returns:
-            `pull`.
+            `later` from the second read where it is set, and `pull`
+            otherwise.
         """
-        self.calls.append(("pending",))
+        self.calls.append(("pending", str(issue.number)))
+
+        if self.later and [call[0] for call in self.calls].count("pending") > 1:
+            return self.later
 
         return self.pull
 
@@ -148,7 +199,7 @@ class Unopened(Recorded):
     A hub whose `gh pr create` fails once the push succeeds.
     """
 
-    def opened(self, body: str, branch: str, title: str) -> Pull:
+    def opened(self, body: str, branch: str, issue: Issue) -> Pull:
         """
         Raises the refusal `gh` meets.
 
@@ -173,26 +224,42 @@ class Unpushed(Recorded):
         raise CalledProcessError(1, ["git", "push"])
 
 
+class Unread(Recorded):
+    """
+    A hub whose `gh issue view` fails.
+    """
+
+    def issue(self, number: int) -> Issue:
+        """
+        Raises the refusal `gh` meets.
+
+        Raises:
+            Unseeded: Always.
+        """
+        raise Unseeded("gh answered HTTP 404")
+
+
 @fixture
 def updating(
-    dated       : None,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ) -> Updating:
     """
-    Holds the clock at `NOON`, answers every command an update runs through
-    `fp`, runs each wave of fetches one command after the next so `fp`
-    records them in order, and builds the update over a screen printing into
-    memory, a hub recording each call, and a progress file under `tmp_path`.
+    Answers every command an update runs through `fp`, runs each wave of
+    fetches one command after the next so `fp` records them in order, and
+    builds the update over a screen printing into memory, a hub recording
+    each call, and a progress file under `tmp_path`.
 
     Returns:
         A function registering each command, `failing` naming the commands
         that exit 1 the first time they run and `stuck` those that exit 1
         each time, `status` the lines `git status` prints before a rebuild
         and `after` the lines it prints after one, and `at` the commit the
-        checkout sits at, then building the update over `fields`, answering
-        each question with `answers` in turn, or with its default once they
+        checkout sits at, `hub` the hub in place of one answering `pull`,
+        `branch` the branch the checkout holds, and `toplevel` its folder,
+        then building the update over `fields`, answering each question with `answers`
+        in turn, or with its default once they
         run out.
 
         It hands back the update beside each question asked with its
@@ -210,10 +277,13 @@ def updating(
         after    : str              = "",
         answers  : tuple[bool, ...] = (),
         at       : str              = "0b1d2e3f",
+        branch   : str              = BRANCH,
         failing  : Collection[str]  = (),
+        hub      : Recorded | None  = None,
         pull     : Pull | None      = None,
         status   : str              = "",
         stuck    : Collection[str]  = (),
+        toplevel : str              = f"/w/worktrees/{BRANCH.replace('/', '-')}",
         **fields : object
     ) -> tuple[Update, list[tuple[str, bool]]]:
         """
@@ -236,7 +306,8 @@ def updating(
         fp.register(["git", "status", "--porcelain"], stdout=status)
         fp.register(["git", "status", "--porcelain"], occurrences=2, stdout=after)
         fp.register(["git", "fetch", "--quiet", "origin", "main"])
-        fp.register(["git", "fetch", "--quiet", "origin", fp.any(min=1)])
+        fp.register(["git", "branch", "--show-current"], stdout=branch)
+        fp.register(["git", "rev-parse", "--show-toplevel"], stdout=f"{toplevel}\n")
         fp.register(["git", "rev-parse", "HEAD"], occurrences=2, stdout=f"{at}\n")
         fp.register(["git", "rev-parse", "origin/main"], stdout=f"{HEAD}\n")
         fp.register([*ROLL, "--dry-run"], stdout="publish 1.3.0\n")
@@ -245,15 +316,6 @@ def updating(
             occurrences = 2,
             stdout      = "-a\n+b\n"
         )
-        fp.register(["git", "write-tree"], stdout="7e3a\n")
-        fp.register(
-            [
-                "git", "commit-tree", "7e3a", "-p", "FETCH_HEAD",
-                "-p", "HEAD", "-m", Update.message
-            ],
-            stdout = "9c1d\n"
-        )
-        fp.register(["git", "switch", fp.any()])
         fp.register(["git", "add", fp.any()])
         fp.register(["git", "commit", fp.any()])
 
@@ -272,7 +334,8 @@ def updating(
         update  = Update(
             answer   = answer,
             closing  = "shipped.md",
-            hub      = Recorded(pull=pull),
+            hub      = hub or Recorded(pull=pull),
+            issue    = 455,
             logins   = fields.pop("logins", (Held,)),
             opening  = "next.md",
             progress = tmp_path / "update" / "progress.json",
@@ -313,7 +376,13 @@ def ran(fp: FakeProcess) -> list[str]:
     return [
         " ".join(command[:2] if command[0] == "git" else command)
         for command in fp.calls
-        if command[:2] not in (["git", "status"], ["git", "rev-parse"], ["git", "diff"])
+        if command[:2]
+        not in (
+            ["git", "branch"],
+            ["git", "status"],
+            ["git", "rev-parse"],
+            ["git", "diff"]
+        )
     ]
 
 
@@ -347,9 +416,9 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
                 "after"   : " M residuals.parquet\n?? new.json\n",
                 "failing" : {Rebuild.COMPARE.check}
             },
-            [*FETCH, *REBUILT, "git add", "git switch", "git commit"],
+            [*FETCH, *REBUILT, "git add", "git commit"],
             [False, True, True],
-            Report(branch=TODAY, changed=("residuals.parquet", "new.json"), pull=NEW),
+            Report(branch=BRANCH, changed=("residuals.parquet", "new.json"), pull=NEW),
             id = "carried to a new pull request"
         ),
         param(
@@ -358,15 +427,48 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
                 "pull"    : OPEN,
                 "failing" : {Rebuild.COMPARE.check}
             },
-            [
-                *FETCH,
-                *REBUILT,
-                "git add", "git fetch", "git write-tree",
-                "git commit-tree", "git switch"
-            ],
+            [*FETCH, *REBUILT, "git add", "git commit"],
             [False, True, True],
-            Report(branch=OPEN.branch, changed=("residuals.parquet",), pull=OPEN),
+            Report(branch=BRANCH, changed=("residuals.parquet",), pull=OPEN),
             id = "added to the open pull request"
+        ),
+        param(
+            {
+                "after"   : " M residuals.parquet\n",
+                "pull"    : OPEN.model_copy(update={"branch": "455/elsewhere"}),
+                "failing" : {Rebuild.COMPARE.check}
+            },
+            [],
+            [],
+            Report(
+                stop = Stop(
+                    command = f"{RERUN} from 455-elsewhere",
+                    problem = f"{OPEN.url} closes #455 from 455/elsewhere, "
+                    f"while the checkout is on {BRANCH}",
+                    step = "issue"
+                )
+            ),
+            id = "the open pull request on another branch"
+        ),
+        param(
+            {
+                "after"   : " M residuals.parquet\n",
+                "hub"     : Recorded(
+                    later = OPEN.model_copy(update={"branch": "455/elsewhere"})
+                ),
+                "failing" : {Rebuild.COMPARE.check}
+            },
+            [*FETCH, *REBUILT],
+            [False, True, True],
+            Report(
+                stop = Stop(
+                    command = RERUN,
+                    problem = f"{OPEN.url} closes #455 from 455/elsewhere, "
+                    f"while the checkout is on {BRANCH}",
+                    step = "pull request"
+                )
+            ),
+            id = "a pull request opened on another branch during the run"
         ),
         param(
             {"failing": {Rebuild.CATALOG.check}},
@@ -477,7 +579,7 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
             [],
             Report(
                 stop = Stop(
-                    command = "tidemark update",
+                    command = RERUN,
                     problem = "the checkout holds pyproject.toml uncommitted",
                     step    = "checkout"
                 )
@@ -526,26 +628,167 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
 
 
 @mark.parametrize(
+    ("built", "stop"),
+    [
+        param(
+            {"hub": Recorded(served=ISSUE.model_copy(update={"state": "CLOSED"}))},
+            Stop(
+                command = "tidemark update --issue <open issue>",
+                problem = "#455 is closed",
+                step    = "issue"
+            ),
+            id = "closed"
+        ),
+        param(
+            {"hub": Recorded(served=ISSUE.model_copy(update={"state": "MERGED"}))},
+            Stop(
+                command = "tidemark update --issue <open issue>",
+                problem = "#455 is merged",
+                step    = "issue"
+            ),
+            id = "a merged pull request"
+        ),
+        param(
+            {"hub": Recorded(branches=[])},
+            Stop(
+                command = f"{RERUN} from its worktree",
+                problem = f"starts on {BRANCH} in 455-update-issue-worktree, {OUTSIDE}",
+                step    = "issue"
+            ),
+            id = "a branch the issue does not link"
+        ),
+        param(
+            {"toplevel": "/w/worktrees/main"},
+            Stop(
+                command = f"{RERUN} from its worktree",
+                problem = f"starts on {BRANCH} in main, {OUTSIDE}",
+                step    = "issue"
+            ),
+            id = "another folder"
+        ),
+        param(
+            {"branch": ""},
+            Stop(
+                command = f"{RERUN} from its worktree",
+                problem = "starts on no branch in 455-update-issue-worktree, "
+                f"{OUTSIDE}",
+                step = "issue"
+            ),
+            id = "detached"
+        ),
+        param(
+            {"branch": "", "pull": OPEN.model_copy(update={"branch": "455/elsewhere"})},
+            Stop(
+                command = f"{RERUN} from 455-elsewhere",
+                problem = f"{OPEN.url} closes #455 from 455/elsewhere, while the "
+                "checkout is on no branch",
+                step = "issue"
+            ),
+            id = "detached beside an open pull request"
+        ),
+        param(
+            {
+                "branch"   : "update/2026-11-21",
+                "pull"     : OPEN.model_copy(update={"branch": "update/2026-11-21"}),
+                "toplevel" : "/w/worktrees/update-2026-11-21"
+            },
+            Stop(
+                command = f"{RERUN} from its worktree, once {OPEN.url} no longer "
+                "closes #455",
+                problem = f"{OPEN.url} closes #455 from update/2026-11-21, a branch "
+                "not named for #455",
+                step = "issue"
+            ),
+            id = "an open pull request from a branch not named for the issue"
+        ),
+        param(
+            {
+                "branch"   : "4550/slug",
+                "hub"      : Recorded(branches=["4550/slug"]),
+                "toplevel" : "/w/worktrees/4550-slug"
+            },
+            Stop(
+                command = f"{RERUN} from its worktree",
+                problem = f"starts on 4550/slug in 4550-slug, {OUTSIDE}",
+                step    = "issue"
+            ),
+            id = "a linked branch named for another issue"
+        ),
+        param(
+            {"pull": OPEN.model_copy(update={"branch": "4550/slug"})},
+            Stop(
+                command = f"{RERUN} from its worktree, once {OPEN.url} no longer "
+                "closes #455",
+                problem = f"{OPEN.url} closes #455 from 4550/slug, a branch not "
+                "named for #455",
+                step = "issue"
+            ),
+            id = "an open pull request from another issue's branch"
+        ),
+        param(
+            {"hub": Unread()},
+            Stop(command=RERUN, problem="gh answered HTTP 404", step="issue"),
+            id = "issue unread"
+        )
+    ]
+)
+def test_an_update_starts_only_in_the_worktree_of_an_open_issue(
+    built    : dict[str, object],
+    fp       : FakeProcess,
+    stop     : Stop,
+    updating : Updating
+):
+    """
+    Asserts that an update stops before any login or fetch where the issue
+    is closed or unread, its open pull request comes from a branch not
+    named for it or other than the checkout's, or the checkout is not on a
+    branch named for it that `gh issue develop` links to it or its open pull
+    request comes from, in the folder named for that branch.
+    """
+    update, _ = updating(**built)
+
+    assert (update.report(), ran(fp)) == (Report(stop=stop), [])
+
+
+@mark.parametrize(
     ("pull", "calls"),
     [
-        param(None, [("pending",), ("pushed", TODAY), ("opened", TODAY)], id="opened"),
+        param(
+            None,
+            [
+                ("issue", "455"),
+                ("linked", "455"),
+                ("pending", "455"),
+                ("pending", "455"),
+                ("pushed", BRANCH),
+                ("opened", BRANCH)
+            ],
+            id = "opened"
+        ),
         param(
             OPEN,
-            [("pending",), ("pushed", OPEN.branch), ("commented", "412")],
+            [
+                ("issue", "455"),
+                ("linked", "455"),
+                ("pending", "455"),
+                ("pending", "455"),
+                ("pushed", BRANCH),
+                ("commented", "412")
+            ],
             id = "added to"
         )
     ]
 )
-def test_the_files_reach_one_pull_request_in_the_open_milestone(
+def test_the_files_reach_the_one_pull_request_closing_the_issue(
     calls    : list[tuple[str, ...]],
     pull     : Pull | None,
     updating : Updating
 ):
     """
-    Asserts that an update pushes its branch and opens a draft pull request
-    where none from an earlier update is open, and otherwise pushes onto the
-    open one's branch and comments on it, with the files, the values that
-    moved, and the failed fetches in the text it sends.
+    Asserts that an update pushes the issue's branch and opens a draft pull
+    request closing the issue where none is open, and otherwise comments on
+    the open one closing it, with the files, the values that moved, and the
+    failed fetches in the text it sends.
     """
     update, _ = updating(
         after   = " M residuals.parquet\n M tests/fixtures/a.txt\n",
@@ -569,6 +812,27 @@ def test_the_files_reach_one_pull_request_in_the_open_milestone(
                 moved = ("tests/fixtures/a.txt",)
             )
         )
+    )
+
+
+def test_a_draft_for_an_issue_with_no_labels_or_milestone_takes_neither(
+    fp: FakeProcess
+):
+    """
+    Pins that the draft `Hub` opens for an issue carrying no label and no
+    milestone sends no `--label` and no `--milestone`.
+    """
+    command = [
+        "gh", "pr", "create", "--draft", "--base", "main", "--head",
+        BRANCH, "--title", ISSUE.headline, "--body", "Body\n\nCloses #455", "--repo",
+        Release.repository()
+    ]
+    fp.register(command, stdout=f"{NEW.url}\n")
+    bare = ISSUE.model_copy(update={"milestone": None, "labels": ()})
+
+    assert (Hub().opened("Body", BRANCH, bare), [list(call) for call in fp.calls]) == (
+        NEW,
+        [command]
     )
 
 
@@ -624,35 +888,6 @@ def test_a_failed_fetch_keeps_its_tars_pins(
     ]
 
 
-def test_a_rerun_after_a_failed_fetch_fetches_again(
-    fp       : FakeProcess,
-    updating : Updating
-):
-    """
-    Asserts that a run in which a fetch failed records no step finished,
-    so a rerun from the same commit, once the first stops at a declined
-    rebuild, runs every fetch again rather than carrying on past them.
-    """
-    first, _ = updating(
-        answers = (False, False),
-        failing = {FETCH[0], Rebuild.COMPARE.check}
-    )
-    second, _ = updating()
-
-    assert (first.report(), second.report(), ran(fp)) == (
-        Report(
-            failures = (Stop(command=FETCH[0], step="fetch"),),
-            stop     = Stop(
-                command = Rebuild.COMPARE.rebuild,
-                problem = "differs from the store and was left as it is",
-                step    = "compare"
-            )
-        ),
-        Report(),
-        [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
-    )
-
-
 @mark.parametrize(
     ("done", "commands"),
     [
@@ -688,8 +923,8 @@ def test_a_rerun_carries_on_past_the_steps_an_earlier_run_finished(
     )
 
     assert (update.report(), ran(fp)) == (
-        Report(branch=TODAY, changed=("stations.parquet",), pull=NEW),
-        [*commands, "git add", "git switch", "git commit"]
+        Report(branch=BRANCH, changed=("stations.parquet",), pull=NEW),
+        [*commands, "git add", "git commit"]
     )
 
 
@@ -718,6 +953,35 @@ def test_progress_reads_only_what_a_run_from_the_same_commit_wrote(
         path.write_text(written, encoding="utf-8")
 
     assert Progress.read(commit, path) == read
+
+
+def test_a_rerun_after_a_failed_fetch_fetches_again(
+    fp       : FakeProcess,
+    updating : Updating
+):
+    """
+    Asserts that a run in which a fetch failed records no step finished,
+    so a rerun from the same commit, once the first stops at a declined
+    rebuild, runs every fetch again rather than carrying on past them.
+    """
+    first, _ = updating(
+        answers = (False, False),
+        failing = {FETCH[0], Rebuild.COMPARE.check}
+    )
+    second, _ = updating()
+
+    assert (first.report(), second.report(), ran(fp)) == (
+        Report(
+            failures = (Stop(command=FETCH[0], step="fetch"),),
+            stop     = Stop(
+                command = Rebuild.COMPARE.rebuild,
+                problem = "differs from the store and was left as it is",
+                step    = "compare"
+            )
+        ),
+        Report(),
+        [*FETCH, *checked()[:3], *FETCH, *checked(), "mise run data:pack", "git fetch"]
+    )
 
 
 def test_an_unlisted_release_stops_the_update_at_the_pack(
@@ -750,12 +1014,54 @@ def test_an_unlisted_release_stops_the_update_at_the_pack(
 
     assert (update.report().stop, written) == (
         Stop(
-            command = "tidemark update",
+            command = RERUN,
             problem = "gh could not reach api.github.com",
             step    = "pack"
         ),
         []
     )
+
+
+@mark.parametrize(
+    ("hub", "stop"),
+    [
+        param(
+            Unpushed(),
+            Stop(
+                command = f"git push --set-upstream origin {BRANCH}",
+                problem = str(CalledProcessError(1, ["git", "push"])),
+                step    = "pull request"
+            ),
+            id = "push refused"
+        ),
+        param(
+            Unopened(),
+            Stop(
+                command = f"gh pr create --draft --head {BRANCH}",
+                problem = "gh answered HTTP 422",
+                step    = "pull request"
+            ),
+            id = "pull request refused"
+        )
+    ]
+)
+def test_a_refused_step_after_the_commit_names_the_command_that_retries_it(
+    hub      : Hub,
+    stop     : Stop,
+    updating : Updating
+):
+    """
+    Asserts that a push or a `gh` call that fails once the files are
+    committed stops the update naming that call, and leaves no progress
+    behind for a rerun to carry on from.
+    """
+    update, _ = updating(
+        after   = " M residuals.parquet\n",
+        failing = {Rebuild.COMPARE.check}
+    )
+    update = update.model_copy(update={"hub": hub})
+
+    assert (update.report().stop, update.progress.exists()) == (stop, False)
 
 
 def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
@@ -787,87 +1093,6 @@ def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
 
 
 @mark.parametrize(
-    ("hub", "stop"),
-    [
-        param(
-            Unpushed(),
-            Stop(
-                command = f"git push --set-upstream origin {TODAY}",
-                problem = str(CalledProcessError(1, ["git", "push"])),
-                step    = "pull request"
-            ),
-            id = "push refused"
-        ),
-        param(
-            Unopened(),
-            Stop(
-                command = f"gh pr create --draft --head {TODAY}",
-                problem = "gh answered HTTP 422",
-                step    = "pull request"
-            ),
-            id = "pull request refused"
-        )
-    ]
-)
-def test_a_refused_step_after_the_commit_names_the_command_that_retries_it(
-    hub      : Hub,
-    stop     : Stop,
-    updating : Updating
-):
-    """
-    Asserts that a push or a `gh` call that fails once the files are
-    committed stops the update naming that call, and leaves no progress
-    behind for a rerun to carry on from.
-    """
-    update, _ = updating(
-        after   = " M residuals.parquet\n",
-        failing = {Rebuild.COMPARE.check}
-    )
-    update = update.model_copy(update={"hub": hub})
-
-    assert (update.report().stop, update.progress.exists()) == (stop, False)
-
-
-def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
-    """
-    Asserts that `Pack.fetch_all` runs every fetch but the SWOT ones at
-    once, each printing behind its task's name, the coastline among them,
-    then each SWOT fetch alone, skipping the coastline it depends on, beside
-    the tars each command fills, the catalog's left to its rebuild, and that
-    each record `Rebuild` names checks and rebuilds through its own task,
-    the catalog first.
-    """
-    assert (
-        Pack.fetch_all(),
-        [(record.check, record.rebuild) for record in Rebuild]
-    ) == (
-        [
-            {
-                "mise run --output=prefix data:fetch:coast"          : (Pack.COAST,),
-                "mise run --output=prefix data:fetch:gauges"         : (
-                    Pack.COOPS, Pack.ERDDAP, Pack.USGS
-                ),
-                "mise run --output=prefix data:fetch:geoid"          : (Pack.GEOID,),
-                "mise run --output=prefix data:fetch:gnss --refresh" : (Pack.GNSS,)
-            },
-            {
-                "mise run --skip-deps data:fetch:swot --yes": (
-                    Pack.SWOT_EXPERT, Pack.SWOT_UNSMOOTHED
-                )
-            },
-            {
-                "mise run --skip-deps data:fetch:swot l3 --yes":
-                    (Pack.SWOT_L3_UNSMOOTHED,)
-            }
-        ],
-        [
-            (f"mise run data:{name} -- --check", f"mise run data:{name}")
-            for name in ("catalog", "schedule", "compare", "measure")
-        ]
-    )
-
-
-@mark.parametrize(
     ("built", "commands"),
     [
         param(
@@ -876,7 +1101,7 @@ def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
                 *FETCH,
                 *checked(Rebuild.SCHEDULE),
                 *PACKED,
-                "git add", "git switch", "git commit"
+                "git add", "git commit"
             ],
             id = "rebuilt"
         ),
@@ -962,8 +1187,8 @@ def test_a_checkout_of_mains_head_offers_the_roll_below_its_plan(
     ("confirmed", "terminal", "stopped"),
     [
         param(lambda *_, **__: False, True, None, id="answered at the terminal"),
-        param(eof, True, "tidemark update --yes", id="input closed"),
-        param(eof, False, "tidemark update --yes", id="no terminal")
+        param(eof, True, f"{RERUN} --yes", id="input closed"),
+        param(eof, False, f"{RERUN} --yes", id="no terminal")
     ]
 )
 def test_a_question_reaches_the_terminal_or_stops_the_update(
@@ -975,9 +1200,10 @@ def test_a_question_reaches_the_terminal_or_stops_the_update(
     updating    : Updating
 ):
     """
-    Asserts that a question asked with no `answer` goes to the terminal, and
-    that one asked with no terminal attached, or whose input closes, stops
-    the update before it fetches, naming `tidemark update --yes`.
+    Asserts that a question asked with no `answer` goes to the terminal,
+    and that one asked with no terminal attached, or whose input closes,
+    stops the update before it fetches, naming `tidemark update --issue
+    455 --yes`.
     """
     update, _ = updating()
     monkeypatch.setattr(stdin, "isatty", lambda: terminal)
@@ -1002,9 +1228,9 @@ def test_a_question_reaches_the_terminal_or_stops_the_update(
             id = "changed"
         ),
         param(
-            Report(branch="update/2026-11-13", changed=("a.parquet",), pull=OPEN),
+            Report(branch=BRANCH, changed=("a.parquet",), pull=OPEN),
             3,
-            f"Committed to update/2026-11-13. Carried by {OPEN.url}.",
+            f"Committed to {BRANCH}. Carried by {OPEN.url}.",
             id = "committed"
         ),
         param(
@@ -1060,25 +1286,71 @@ def test_each_report_exits_with_its_own_status(report: Report, shown: str, statu
     ) == (status, True)
 
 
+def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
+    """
+    Asserts that `Pack.fetch_all` runs every fetch but the SWOT ones at
+    once, each printing behind its task's name, the coastline among them,
+    then each SWOT fetch alone, skipping the coastline it depends on, beside
+    the tars each command fills, the catalog's left to its rebuild, and that
+    each record `Rebuild` names checks and rebuilds through its own task,
+    the catalog first.
+    """
+    assert (
+        Pack.fetch_all(),
+        [(record.check, record.rebuild) for record in Rebuild]
+    ) == (
+        [
+            {
+                "mise run --output=prefix data:fetch:coast"          : (Pack.COAST,),
+                "mise run --output=prefix data:fetch:gauges"         : (
+                    Pack.COOPS, Pack.ERDDAP, Pack.USGS
+                ),
+                "mise run --output=prefix data:fetch:geoid"          : (Pack.GEOID,),
+                "mise run --output=prefix data:fetch:gnss --refresh" : (Pack.GNSS,)
+            },
+            {
+                "mise run --skip-deps data:fetch:swot --yes": (
+                    Pack.SWOT_EXPERT, Pack.SWOT_UNSMOOTHED
+                )
+            },
+            {
+                "mise run --skip-deps data:fetch:swot l3 --yes":
+                    (Pack.SWOT_L3_UNSMOOTHED,)
+            }
+        ],
+        [
+            (f"mise run data:{name} -- --check", f"mise run data:{name}")
+            for name in ("catalog", "schedule", "compare", "measure")
+        ]
+    )
+
+
 def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):
     """
-    Pins the commands `Hub` sends, finding the open pull request on an
-    `update/` branch, pushing the branch, opening a draft in the open
-    milestone, and commenting on the open one, and the pull requests it
-    reads back.
+    Pins the commands `Hub` sends, reading the issue and the branches `gh
+    issue develop` links to it, finding the open pull request closing it,
+    pushing the branch, opening a draft closing it with its title, labels,
+    and milestone, and commenting on the open one, and what it reads back.
     """
     repo     = ["--repo", Release.repository()]
     commands = [
         [
-            "gh", "pr", "list", "--state", "open",
-            "--limit", "1000", "--json", "headRefName,number,url",
+            "gh", "issue", "view",
+            "455", "--json", "labels,milestone,number,state,title",
             *repo
         ],
-        ["git", "push", "--quiet", "--set-upstream", "origin", TODAY],
-        ["gh", *Milestone.listing()],
+        ["gh", "issue", "develop", "--list", "455", *repo],
         [
-            "gh", "pr", "create", "--draft", "--base", "main", "--head",
-            TODAY, "--title", "Title", "--body", "Body", "--milestone", "0.6",
+            "gh", "pr", "list",
+            "--state", "open", "--limit",
+            "1000", "--json", "closingIssuesReferences,headRefName,number,url",
+            *repo
+        ],
+        ["git", "push", "--quiet", "--set-upstream", "origin", BRANCH],
+        [
+            "gh", "pr", "create", "--draft", "--base", "main",
+            "--head", BRANCH, "--title", ISSUE.headline, "--body",
+            "Body\n\nCloses #455", "--label", "⛴️ pipeline", "--milestone", "1.4",
             *repo
         ],
         ["gh", "pr", "comment", "412", "--body", "Body", *repo]
@@ -1087,24 +1359,28 @@ def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):
         commands,
         [
             dumps(
+                {
+                    "number"    : 455,
+                    "state"     : "OPEN",
+                    "title"     : ISSUE.title,
+                    "labels"    : [{"color": "4b8488", "name": "⛴️ pipeline"}],
+                    "milestone" : {"description": None, "number": 9, "title": "1.4"}
+                }
+            ),
+            f"{BRANCH}\thttps://github.com/o/r/tree/{BRANCH}\n",
+            dumps(
                 [
                     {
-                        "headRefName" : "main",
+                        "headRefName" : "7/other",
                         "number"      : 1,
-                        "url"         : "https://github.com/o/r/pull/1"
+                        "url"         : "https://github.com/o/r/pull/1",
+                        "closingIssuesReferences": [{"number": 7}]
                     },
                     OPEN.model_dump(by_alias=True)
+                    | {"closingIssuesReferences": [{"number": 455}]}
                 ]
             ),
             "",
-            dumps(
-                [[{
-                    "description" : None,
-                    "due_on"      : None,
-                    "number"      : 6,
-                    "title"       : "0.6"
-                }]]
-            ),
             f"{NEW.url}\n",
             ""
         ],
@@ -1114,12 +1390,14 @@ def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):
     hub = Hub()
 
     assert (
-        hub.pending(),
-        hub.pushed(TODAY),
-        hub.opened("Body", TODAY, "Title"),
+        hub.issue(455),
+        hub.linked(ISSUE),
+        hub.pending(ISSUE),
+        hub.pushed(BRANCH),
+        hub.opened("Body", BRANCH, ISSUE),
         hub.commented("Body", OPEN),
         [list(call) for call in fp.calls]
-    ) == (OPEN, None, NEW, None, commands)
+    ) == (ISSUE, [BRANCH], OPEN, None, NEW, None, commands)
 
 
 @mark.parametrize("refresh", [False, True])
@@ -1171,6 +1449,7 @@ def test_the_roll_names_only_the_descriptions_given(
     """
     console = Console(file=StringIO())
     update  = Update(
+        issue  = 455,
         screen = Screen(console=console, errors=console),
         shell  = Shell(),
         **fields

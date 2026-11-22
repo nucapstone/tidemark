@@ -66,6 +66,7 @@ from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
 from tidemark.sources.storage.releases    import Packs, Release
+from tidemark.sources.storage.shipped     import Worktrees
 from tidemark.sources.storage.store       import Pinned, PinnedFiles, Stamps, Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot                import schemas
@@ -528,21 +529,21 @@ def released(
     dated       : None,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    unshared    : None
 ) -> Iterator[Releasing]:
     """
     Answers the `gh release list`, `gh release view`, and `gh release
     download` a seed runs through `fp`, letting every other command run, so
     no case reaches GitHub, keeps each download under a cache of the case's
-    own inside `tmp_path`, and reads no `packs.json` at any tag, as for a
-    release published before a release could span another's files.
+    own inside `tmp_path`, as `unshared` keeps it, and reads no `packs.json`
+    at any tag, as for a release published before a release could span
+    another's files.
 
     Yields:
         The stand-in registering the releases a case names, as `Releasing`
         sets out, and reading back the calls it answered.
     """
     fp.allow_unregistered(True)
-    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
     monkeypatch.setattr(Packs, "at", classmethod(lambda cls, ref: None))
 
     with ExitStack() as stack:
@@ -791,17 +792,16 @@ def recorded(monkeypatch: MonkeyPatch, release: Releasing, tmp_path: Path) -> Pa
 
 
 @fixture
-def pins(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def pins(monkeypatch: MonkeyPatch, tmp_path: Path, unshared: None) -> Path:
     """
     Points every read and write of `packs.json` at a file inside `tmp_path`,
     which holds no record until a test writes one, and returns its path,
-    and keeps each file a pack links into the cache under `tmp_path`
-    as `released` keeps each download, so a pack pins its files without
-    touching the record the package ships or the repository's cache.
+    and keeps each file a pack links into the cache under `tmp_path` as
+    `unshared` keeps it, so a pack pins its files without touching the
+    record the package ships or the repository's cache.
     """
     path = tmp_path / "packs.json"
     monkeypatch.setattr(Packs, "destination", classmethod(lambda cls: path))
-    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
 
     return path
 
@@ -929,3 +929,18 @@ def withhold(patch: MonkeyPatch, root: Path):
     patch.setenv("HOOKS_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
     patch.setenv("HOOKS_STATE_DIR", mkdtemp(dir=root, prefix="ledger"))
     patch.setenv("HOME", mkdtemp(dir=root, prefix="home"))
+
+
+@fixture
+def unshared(monkeypatch: MonkeyPatch, tmp_path: Path):
+    """
+    Keeps the files a release spans under a cache of the case's own inside
+    `tmp_path`, reading no worktree's cache, so no case reads or writes the
+    cache every worktree of the repository shares.
+    """
+    monkeypatch.setattr(Release, "cache", staticmethod(lambda: tmp_path / "downloads"))
+    monkeypatch.setattr(
+        Worktrees,
+        "read",
+        classmethod(lambda cls, checkout: Worktrees(paths=(), root=tmp_path))
+    )

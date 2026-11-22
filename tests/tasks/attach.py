@@ -39,7 +39,6 @@ release carries in the case pinning it there.
 """
 RELEASED = {
     "description" : "",
-    "due_on"      : None,
     "number"      : 4,
     "title"       : "0.4"
 }

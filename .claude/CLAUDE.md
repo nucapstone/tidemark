@@ -240,7 +240,7 @@ The rules below supersede the autonomy granted by auto mode, and both are absolu
 | An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file`, a lone `gh issue edit` of the body, title, or blockers on an issue the user wrote or is assigned | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
-Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
+Pushes go out once per completed body of work, since every push to a PR out of draft reruns the check suite.
 
 A `.claude/` edit a denial stops is neither dropped nor made another way (*a formatter, a task, a script*), but written as a unified diff against the live file to `~/.claude/decisions/blocked-edits/tidemark-<short-name>.diff`, opening on a comment naming the path, the reason, and the test command, whose path the session reports before carrying on.
 
@@ -321,13 +321,13 @@ Tests live under `tests/` and run through `pytest` under the `[tool.pytest]` tab
 
 Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. Where a PR touches code hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*), and where none exists, name the constraint in the PR body's Implementation Notes for a reviewer reading a coverage failure.
 
-Each change passes `mise check` before its commit, CI runs the suites on every push, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
+Each change passes `mise check` before its commit, CI runs the suites on every push to a pull request out of draft, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
 
 ---
 
 ## The Class
 
-DS5500 meets on Thursdays, and a release ahead of each is the suggested cadence, so the checkin reads off the release notes. The project stands apart from the course beyond its attribution and where it came from, so nothing the course asks for is described in the repository, and material of that kind is drafted under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what each release and its label-sorted notes exist to produce.
+A release is published once its work is ready, never on a date or a cadence, and a checkin reads off the notes of the releases since the last one. The project stands apart from the course beyond its attribution and where it came from, so nothing the course asks for is described in the repository, and material of that kind is drafted under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what each release and its label-sorted notes exist to produce.
 
 ---
 

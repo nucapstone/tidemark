@@ -13,7 +13,7 @@ Every recipe carries `--repo nucapstone/tidemark`, because the parent `tidemark/
 | The PR that closed an issue, found by the `[N]` in its title | *`gh pr list --repo nucapstone/tidemark --state all --search "12 in:title" --json number,title,body`* |
 | The two most recent merged PR bodies, read for section order and bullet shape | *`gh pr list --repo nucapstone/tidemark --state merged --limit 2 --json number,title,body -q '.[] \| .body'`* |
 | A release body, by its bare-semver tag | *`gh release view 0.2.0 --repo nucapstone/tidemark --json body -q '.body'`* |
-| A milestone description, which needs `state=all` because a shipped week's milestone is closed | *`gh api '/repos/nucapstone/tidemark/milestones?state=all' --jq '.[] \| select(.title == "0.2") \| .description'`* |
+| A milestone description, which needs `state=all` because a shipped release's milestone is closed | *`gh api '/repos/nucapstone/tidemark/milestones?state=all' --jq '.[] \| select(.title == "0.2") \| .description'`* |
 | Everything a shipped week landed, which is also what a checkin summarizes | *`gh issue list --repo nucapstone/tidemark --milestone 0.2 --state closed`* |
 | The live labels, to confirm a sync landed | *`gh label list --repo nucapstone/tidemark --json name,color,description`* |
 | The live rulesets, to confirm an apply landed | *`gh api repos/nucapstone/tidemark/rulesets --jq '.[] \| {id, name, target, enforcement}'`* |

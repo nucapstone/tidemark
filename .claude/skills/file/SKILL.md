@@ -1,10 +1,10 @@
 ---
 name: file
-description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal for a new issue, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, file the weekly bump issue, or edit an issue's body.
-argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, a folder of specs such as docs/unfiled/, bump for the weekly bump issue, or an issue number such as 12>
+description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal for a new issue, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, file the version bump issue, or edit an issue's body.
+argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, a folder of specs such as docs/unfiled/, bump for the version bump issue, or an issue number such as 12>
 ---
 
-You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/`, `bump` names the weekly bump issue, and a number names an issue on `nucapstone/tidemark`.
+You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/`, `bump` names the version bump issue, and a number names an issue on `nucapstone/tidemark`.
 
 This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. A folder of staged specs, or several spec paths, files in one run, which checks each draft in turn, renders every draft together before its one approval modal, and then files one draft at a time, each spec's blockers before the spec that names them.
 
@@ -25,7 +25,7 @@ Every step reads one draft, meaning a Markdown file opening on the frontmatter `
 |---|---|
 | An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/`* |
 | A folder under the parent-level `docs/unfiled/`, or several spec paths | *Each spec in it, checked in turn by Step 1 and rendered together by Step 2 ahead of its one modal* |
-| `bump` | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version the one open milestone ships, its title padded to three parts, such as `0.5.0` for `0.5` and `1.0.1` for `1.0.1`* |
+| `bump` | *A scratch file holding `bump.md` beside this skill, the version bump issue's one fixed body, with each `<version>` it holds replaced by the version the one open milestone ships, its title padded to three parts, such as `0.5.0` for `0.5` and `1.0.1` for `1.0.1`* |
 | An issue's number | *A scratch file holding the issue's title, labels, and blockers as frontmatter above its current body* |
 
 For `bump`, write the draft from the one open milestone, which stops unless exactly one milestone is open and no release carries its version yet, so a bump filed between publishing and the rollover never names the version just released:

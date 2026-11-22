@@ -1,5 +1,5 @@
 {
-    "parts"  : "b3ae0bcf8a33812081438277d8dca8a656efd223ef5327340d31381244d187f4",
+    "parts"  : "61b8421e200e084b09bcc70d776648115edb1c89b672b972c6dfc9343211265f",
     "assets" : {
         "NOTICE.md": {
             "digest"  :
@@ -10,9 +10,9 @@
 
         "catalog.tar.zst": {
             "digest"  :
-                "sha256:19e98c9beb02cf64514542d1ebef591b195be7c285d25143f6790c08b1d0c6bc",
-            "release" : "1.3.0",
-            "size"    : 60058
+                "sha256:87c58d35ccaf75aba3e7aa7921da8793cca1ef049ec40f86ca667aa162a564c6",
+            "release" : null,
+            "size"    : 65919
         },
 
         "coast.tar.zst": {
@@ -24,16 +24,16 @@
 
         "coops.tar.zst": {
             "digest"  :
-                "sha256:ed4ba347231af7a6501eeb67e804a619ea70f20ebe0d79d016434b98e2bccd2f",
+                "sha256:8275394898de5752f0fa3df83bdacd482f3a5b0034207f6779f6ad2e0ef200c6",
             "release" : null,
-            "size"    : 32817428
+            "size"    : 32820112
         },
 
         "erddap.tar.zst": {
             "digest"  :
-                "sha256:198cb7c061c20762d0212a5712014141841df0a3de7c43439423161d0f65cf92",
+                "sha256:235d8087d98f6b7ececafb0b74534c1c6cef85dae44932b9813b09d349bf1718",
             "release" : null,
-            "size"    : 87691042
+            "size"    : 87788846
         },
 
         "geoid.tar.zst": {
@@ -45,9 +45,9 @@
 
         "gnss.tar.zst": {
             "digest"  :
-                "sha256:b14864a77c1105f4cfed9408ec3d81d3d83f16147d01b8814856eb59744e3df0",
-            "release" : "1.3.0",
-            "size"    : 1982175
+                "sha256:4e154a7a0389aba2b7fc6167c0ef050257a4485e14187859a8c8d20331205f13",
+            "release" : null,
+            "size"    : 1984882
         },
 
         "swot-expert-001.tar.zst": {
@@ -451,14 +451,14 @@
 
         "swot-expert-058.tar.zst": {
             "digest"  :
-                "sha256:ba94586c22613c191af1b4e68e895e1fc67cfa257d90694efd1cbf19bcf0fe60",
+                "sha256:7a3303d714ba2eccbb8dd37da850072119eda26e5c483997450b6a2a2af5dacc",
             "release" : null,
             "size"    : 1558166
         },
 
         "swot-expert-059.tar.zst": {
             "digest"  :
-                "sha256:fdcd73e3315cdbfc2937b39ff9c546ada67dcc7cd349c6caec94413933f38743",
+                "sha256:7673ae9eb80b0ee0031e9459c90845af707fe25ae895a577114d52a1cf9baea8",
             "release" : null,
             "size"    : 318288
         },
@@ -1718,9 +1718,9 @@
 
         "swot-l3-unsmoothed-058.tar.zst": {
             "digest"  :
-                "sha256:0cc601580f4ffab19ed58909f9f827aa9e0d3f51ac0c897019380aa99ffa2375",
+                "sha256:0819039bebe43178d99999afe9a2c0aaa1fea341307c8d4563b4b7109f40c10f",
             "release" : null,
-            "size"    : 11398973
+            "size"    : 13517134
         },
 
         "swot-l3-unsmoothed.tar.zst": {
@@ -2131,14 +2131,14 @@
 
         "swot-unsmoothed-058.tar.zst": {
             "digest"  :
-                "sha256:6edca410c5d179fecd19b8bb0aad6460e53f15aca7075ff57f2f00bc68782bc5",
+                "sha256:2158842a86cbb560fdf5ce08af420d07c39e81ecbc8b68d6713d72a77e628169",
             "release" : null,
-            "size"    : 42951768
+            "size"    : 42951770
         },
 
         "swot-unsmoothed-059.tar.zst": {
             "digest"  :
-                "sha256:01bb44b8352b2c93fe9bea685ef8bfafb0318b324169a2e815f5292cdd598e64",
+                "sha256:13a6f0099e4a3a7820c9f79a107f772734dbe75099b1f5430b493e9d64014e0d",
             "release" : null,
             "size"    : 10269410
         },
@@ -2999,9 +2999,9 @@
 
         "usgs.tar.zst": {
             "digest"  :
-                "sha256:5999e6960bdf2b3e02f482dc00584e508beeb0c172bed717e6c16952382650e4",
+                "sha256:49f31daf8c666e1b515010af789ad6b485f3ff326babd89a28fc90b4d9897d08",
             "release" : null,
-            "size"    : 12750938
+            "size"    : 12756203
         }
     }
 }

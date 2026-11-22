@@ -62,10 +62,11 @@ type Api = select.Api<PropTypes, Offered>
 
 /**
  * The classes a widget dresses the parts of a menu in beside the menu's own,
- * meaning the chip, the name it reads under, and the title and the detail of
- * the chip and of every row.
+ * meaning the chip, the name it reads under, the mark, the title, and the
+ * detail of the chip and of every row, and the panel, each heading, and each
+ * row of the list.
  */
-type Dressing = Partial<Record<'chip' | 'detail' | 'name' | 'title', string>>
+type Dressing = Partial<Record<'chip' | 'detail' | 'group' | 'mark' | 'name' | 'option' | 'panel' | 'title', string>>
 
 /**
  * An option's title beside the detail under it, where it carries one, which
@@ -85,7 +86,7 @@ function chipOf(api: Api, picked: Offered, label: string, dressed: Dressing): VN
   return (
     <button {...chip} aria-label={`${picked.label}, ${label}`} class={['tm-menu-chip', dressed.chip]}
       style={{ '--tm-hue': picked.hue }}>
-      <span aria-hidden='true' class='tm-menu-mark' innerHTML={picked.mark} />
+      <span aria-hidden='true' class={['tm-menu-mark', dressed.mark]} innerHTML={picked.mark} />
       <span class={['tm-menu-name', dressed.name]} key={picked.key}>
         {picked.prompt
           ? <span class={['tm-menu-title', 'tm-menu-prompt', dressed.title]}>{picked.prompt}</span>
@@ -102,8 +103,9 @@ function chipOf(api: Api, picked: Offered, label: string, dressed: Dressing): VN
  */
 const optionOf = (api: Api, offered: Offered, dressed: Dressing): VNode => (
   <div {...api.getItemProps({ item: offered, persistFocus: true })}
-    aria-label={offered.label} class='tm-menu-option' key={offered.key} style={{ '--tm-hue': offered.hue }}>
-    <span aria-hidden='true' class='tm-menu-mark' innerHTML={offered.mark} />
+    aria-label={offered.label} class={['tm-menu-option', dressed.option]} key={offered.key}
+    style={{ '--tm-hue': offered.hue }}>
+    <span aria-hidden='true' class={['tm-menu-mark', dressed.mark]} innerHTML={offered.mark} />
     {worded(offered, dressed)}
   </div>
 )
@@ -117,11 +119,11 @@ function panelOf(api: Api, groups: readonly Offering[], label: string, dressed: 
   const list                    = unlabelled(api.getListProps())
   const { hidden: _, ...panel } = api.getContentProps()
   return (
-    <div {...panel} aria-hidden={api.open ? undefined : 'true'} class='tm-menu-panel' inert={!api.open}>
+    <div {...panel} aria-hidden={api.open ? undefined : 'true'} class={['tm-menu-panel', dressed.panel]} inert={!api.open}>
       <div {...list} aria-label={label} class='tm-menu-list'>
         {groups.map((group, heading) => (
           <div {...api.getItemGroupProps({ id: String(heading) })} class='tm-menu-set'>
-            <div {...api.getItemGroupLabelProps({ htmlFor: String(heading) })} class='caps tm-menu-group'>
+            <div {...api.getItemGroupLabelProps({ htmlFor: String(heading) })} class={['caps', 'tm-menu-group', dressed.group]}>
               {group.label}
             </div>
             {group.options.map(offered => optionOf(api, offered, dressed))}

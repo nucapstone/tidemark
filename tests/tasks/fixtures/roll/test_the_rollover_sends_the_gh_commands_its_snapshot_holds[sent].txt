@@ -15,10 +15,14 @@ gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
+git fetch --quiet origin main
+git rev-parse origin/main
+gh api repos/nucapstone/tidemark/milestones --paginate --slurp
+gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh release edit 0.4.0 --draft=false --target 4f2a9c0d
 gh workflow run pages.yml --ref main --raw-field published=0.4.0
 gh api 'repos/{owner}/{repo}/milestones' --method POST --input -
-  {"description": "The release that opens.\n", "due_on": "2026-10-22T12:00:00Z", "title": "0.5"}
+  {"description": "The release that opens.\n", "title": "0.5"}
 gh api 'repos/{owner}/{repo}/issues/99' --method PATCH --silent --input -
   {"milestone": 5}
 gh api 'repos/{owner}/{repo}/issues/64' --method PATCH --silent --input -

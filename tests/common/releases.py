@@ -113,7 +113,6 @@ class Releasing:
                     [
                         {
                             "description" : None,
-                            "due_on"      : None,
                             "number"      : number,
                             "title"       : title
                         }

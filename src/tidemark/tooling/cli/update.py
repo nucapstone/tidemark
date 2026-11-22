@@ -17,6 +17,15 @@ from tidemark.tooling.repo.updates import Shell, Update
 
 def update(
     *,
+    issue   : Annotated[
+        int,
+        Parameter(
+            help = "The open issue the update serves, whose worktree the run "
+            "starts in, on its `<issue>/<slug>` branch that `gh issue develop` "
+            "links to it or its open pull request comes from, and whose pull "
+            "request closes it."
+        )
+    ],
     closing : Annotated[
         Path | None,
         Parameter(
@@ -49,11 +58,17 @@ def update(
     ] = False
 ) -> int:
     """
-    Updates the data and the tables the package ships, running each step
-    below once the one before it succeeds.
+    Updates the data and the tables the package ships for the open issue
+    `--issue` names, running each step below once the one before it
+    succeeds.
 
-    1. Confirms the Earthdata, AVISO+, and USGS logins, the last two
-       optional, and that the checkout holds nothing uncommitted
+    1. Confirms that the issue is open and that the run starts in its
+       worktree, a folder named for its branch with the slash as a hyphen, such as
+       `worktrees/455-update-issue-worktree` for the branch
+       `455/update-issue-worktree` that `gh issue develop` links to it or
+       the open pull request closing it comes from, then
+       the Earthdata, AVISO+, and USGS logins, the last two optional, and
+       that the checkout holds nothing uncommitted
     2. Runs every fetch, every one at once but the two SWOT fetches, which
        run after them one at a time, leaving the rest to finish where one
        fails
@@ -70,10 +85,10 @@ def update(
        run docs:render` and runs the tests the changed tables reach through
        `mise run py:affected` and `mise run site:affected`, recording again
        the values the tests marked `data` pin where any test fails
-    6. Commits the files that changed and pushes them to a draft pull
-       request in the open milestone, on a new branch, `update/` and the
-       day's date, or onto the branch of the pull request an earlier update
-       left open
+    6. Commits the files that changed on the issue's branch and pushes it,
+       commenting on the open pull request closing the issue, or opening a
+       draft one titled `[<issue>] <title>` that closes it, with its labels
+       and its milestone, where no CI runs until it is marked ready
 
     It asks before fetching whether to ask every source for every file
     again, defaulting to no, below the lines each check that fails prints,
@@ -95,27 +110,29 @@ def update(
     the files that changed, and 1 where it names a fetch that failed, beside
     each record it left as shipped, or the step that stopped it, each beside
     the command that runs it again, such as `mise run data:login:earthdata`
-    for a missing Earthdata login. A question with no terminal to answer it
-    stops the run as well, and a test that still fails once the values are
-    recorded again stops it before the commit.
+    for a missing Earthdata login. A closed issue, or a run starting outside
+    the issue's worktree, stops it before any fetch. A question with no
+    terminal to answer it stops the run as well, and a test that still fails
+    once the values are recorded again stops it before the commit.
 
     Examples:
-        Update the data and the tables, answering each question:
+        Update the data and the tables for issue 455, answering each question:
 
         ```bash
-        mise run data:update
+        mise run data:update -- --issue 455
         ```
 
         Update them unattended, taking every default:
 
         ```bash
-        mise run data:update -- --yes
+        mise run data:update -- --issue 455 --yes
         ```
     """
     shown = screen()
 
     return Update(
         closing = closing,
+        issue   = issue,
         opening = opening,
         refresh = refresh,
         screen  = shown,

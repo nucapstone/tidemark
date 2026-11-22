@@ -99,7 +99,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
 | The startup entry point a wheel build writes | `.cache/hatch/` | `[tool.hatch.build.targets.wheel.hooks.version]` in `pyproject.toml` |
 | Node's compiled modules | `.cache/node/` | `NODE_COMPILE_CACHE` in the mise `[env]` block |
-| Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.analysis.pipeline` |
+| Hamilton | `.cache/hamilton/` | The `path` of the `StepCache` adapter `Graph.driver` takes, which `Graph.destination` in `tidemark.analysis.pipeline.graph` moves to the directory `HAMILTON_CACHE_DIR` names |
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
@@ -111,7 +111,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
 | Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
-| Each release file a seed or a replay downloads, under its SHA-256, kept only while `packs.json` or that of a tag a replay keeps pins it | `.cache/releases/` | `Release.cache` in `tidemark.sources.storage.releases` |
+| Each release file a pack pins or a seed or a replay downloads, under its SHA-256, removed by a seed only where it no longer reads as its digest, and otherwise kept until a roll publishes a release where neither `packs.json`, that of a tag a replay in the roll's checkout keeps, that in the working tree of any worktree of the clone, nor that `origin/main` holds once the roll fetches it pins it | `.cache/releases/` beside the git directory every worktree shares | `Release.cache` in `tidemark.sources.storage.releases` |
 | The pin a check took of each gauge's readings without the digest of each column, beside the fingerprint of the files it read and of the code that took it, one file per series and instant | `.cache/pins/` | `PinnedFiles.path` in `tidemark.sources.storage.store` |
 | The digest of each file a check of a folder hashed, beside the size, inode, and modification time it held, one file per folder | `.cache/stamps/` | `Stamps.path` in `tidemark.sources.storage.store` |
 | Each preview card a build of the site draws, under the hash of its SVG, its form, and the renderers' pins, kept while a build sharing the folder writes it, beside a folder for each tag a replay builds | `.cache/previews/` | `Cards.under` in `docs/.vitepress/lib/shared/preview/cards.ts` and `Replay.caches` in `tidemark.tooling.repo.replays` |

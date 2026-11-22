@@ -5,6 +5,7 @@ permissions : { contents: read }
 
 on:
   pull_request:
+    types : [opened, synchronize, reopened, ready_for_review]
     paths:
       - .github/CONTRIBUTING.md
       - .github/README.md
@@ -22,12 +23,13 @@ on:
 
 concurrency:
   cancel-in-progress : ${{ github.event_name == 'pull_request' }}
-  group              : ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group              : ${{ github.workflow }}-${{ github.head_ref || github.ref }}-${{ github.event.pull_request.draft }}
 
 jobs:
   build:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", TOOLS: &tools "aqua:lycheeverse/lychee bun gh node" }
+    if              : &draft ${{ !github.event.pull_request.draft }}
     runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
@@ -60,6 +62,7 @@ jobs:
   check:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, TOOLS: *tools }
+    if              : *draft
     outputs         : { site-coverage: "${{ steps.attach.outputs.artifact-url }}" }
     runs-on         : *runner
     timeout-minutes : *timeout
@@ -97,6 +100,7 @@ jobs:
   built:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", SITE_BUILT: "true", TOOLS: *tools }
+    if              : *draft
     needs           : build
     runs-on         : *runner
     timeout-minutes : *timeout
@@ -134,7 +138,7 @@ jobs:
 
   gate:
     name            : ⚓ All Clear
-    if              : always()
+    if              : always() && !github.event.pull_request.draft
     needs           : [build, built, check]
     runs-on         : *runner
     timeout-minutes : *timeout

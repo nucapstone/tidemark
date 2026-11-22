@@ -36,7 +36,7 @@ curl -fsSL https://tidemark.fyi/start | sh
 - **[Findings](https://tidemark.fyi/findings/)** sets out which passes cover each gauge on **[Passes Over the Network](https://tidemark.fyi/findings/coverage)** and how far SWOT sits from each gauge once both read on NAVD 88, **[Offsets and Spreads](https://tidemark.fyi/findings/offsets)** follows one gauge and one pass to the residual and shows how widely SWOT's errors spread near the coast, **[Statistics and Biases](https://tidemark.fyi/findings/statistics)** traces each large target bias to the gauge's own published level, or at Lindsey Brook to a gauge that reads the brook rather than the harbor, **[Jumps at Known Changes](https://tidemark.fyi/findings/jumps)** measures how far SWOT less the gauge moves across each switch in SWOT's processing and each sensor change, and **[The Tide at Each Gauge](https://tidemark.fyi/findings/tides)** checks the tide fit at the NOAA stations against the constants NOAA publishes and reads each gauge across a gap from its tide.
 - **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** takes a reader from an empty directory through installing the toolchain, checking the machine, and saving the logins the data needs, and **[The Command Line](https://tidemark.fyi/reproduce/commands)** and **[The Tasks](https://tidemark.fyi/reproduce/tasks)** hold every subcommand and task.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release.
+[CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and publishing a release.
 
 ---
 

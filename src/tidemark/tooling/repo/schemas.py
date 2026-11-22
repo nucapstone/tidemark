@@ -123,24 +123,41 @@ class Finding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
 class Job(BaseModel, extra="ignore", frozen=True):
     """
-    One job of a workflow, holding the name GitHub displays, the ids of
-    the jobs it waits for, the variables it sets, the runner it names, the
-    strategy its matrix sits under, and its workflow steps, any of which a
-    job may leave unset.
+    One job of a workflow, holding the name GitHub displays, the condition
+    it runs under, the ids of the jobs it waits for, the variables it
+    sets, the runner it names, the strategy its matrix sits under, and its
+    workflow steps, any of which a job may leave unset.
 
     GitHub writes `needs` as one id or as a list of them and this model
     normalizes both to a list, which the gate check compares against the
     other jobs of the workflow, as it compares `name` against the checks the
-    main-branch ruleset requires. Every other key a job carries is dropped
-    in the parse.
+    main-branch ruleset requires. A YAML boolean `if` is read as the string
+    `True` or `False`, which the gate check reports as a job without the
+    draft guard. Every other key a job carries is dropped in the parse.
     """
 
+    condition: Annotated[str, BeforeValidator(str)] = Field(
+        default          = "",
+        validation_alias = "if"
+    )
     env      : frozendict[str, str] = frozendict()
     name     : str | None           = None
     needs    : Annotated[list[str], BeforeValidator(always_iterable)] = []
     runs_on  : str | None = Field(default=None, validation_alias="runs-on")
     steps    : list[dict] = []
     strategy : frozendict = frozendict()
+
+    @property
+    def expression(self) -> str:
+        """
+        Reads the job's `if` without the `${{ }}` wrapper, which GitHub lets
+        a job's condition omit unless it opens on `!`.
+        """
+        return (
+            self.condition.removeprefix("${{")
+                .removesuffix("}}")
+                .strip()
+        )
 
     @property
     def matrix(self) -> list[dict]:
