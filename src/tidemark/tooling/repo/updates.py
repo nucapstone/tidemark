@@ -608,8 +608,9 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 Stop(
                     command = f"{self.rerun} from its worktree",
                     problem = f"starts on {self.branch or 'no branch'} in {folder}, "
-                    f"outside the worktree of a branch gh issue develop links to "
-                    f"#{issue.number} or its open pull request comes from",
+                    f"outside the worktree of a {issue.number}/<slug> branch gh "
+                    f"issue develop links to #{issue.number} or its open pull "
+                    "request comes from",
                     step = "issue"
                 )
             )

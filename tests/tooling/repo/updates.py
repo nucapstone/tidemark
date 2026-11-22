@@ -71,6 +71,10 @@ EVERY = Progress(
     rebuilt  = (Rebuild.SCHEDULE,),
     skipped  = (Rebuild.COMPARE, Rebuild.MEASURE)
 )
+OUTSIDE = (
+    "outside the worktree of a 455/<slug> branch gh issue develop links to #455 "
+    "or its open pull request comes from"
+)
 
 
 class Held(UsgsLogin):
@@ -109,6 +113,11 @@ class Missing(UsgsLogin):
             registration = "https://example.org",
             task         = "data:login:missing"
         )
+
+
+"""
+The close of the stop an update makes outside the worktree of the issue.
+"""
 
 
 class Recorded(Hub):
@@ -645,10 +654,8 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             {"hub": Recorded(branches=[])},
             Stop(
                 command = f"{RERUN} from its worktree",
-                problem = f"starts on {BRANCH} in 455-update-issue-worktree, outside "
-                "the worktree of a branch gh issue develop links to #455 or its open "
-                "pull request comes from",
-                step = "issue"
+                problem = f"starts on {BRANCH} in 455-update-issue-worktree, {OUTSIDE}",
+                step    = "issue"
             ),
             id = "a branch the issue does not link"
         ),
@@ -656,10 +663,8 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             {"toplevel": "/w/worktrees/main"},
             Stop(
                 command = f"{RERUN} from its worktree",
-                problem = f"starts on {BRANCH} in main, outside the worktree of a "
-                "branch gh issue develop links to #455 or its open pull request "
-                "comes from",
-                step = "issue"
+                problem = f"starts on {BRANCH} in main, {OUTSIDE}",
+                step    = "issue"
             ),
             id = "another folder"
         ),
@@ -667,9 +672,8 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             {"branch": ""},
             Stop(
                 command = f"{RERUN} from its worktree",
-                problem = "starts on no branch in 455-update-issue-worktree, outside "
-                "the worktree of a branch gh issue develop links to #455 or its open "
-                "pull request comes from",
+                problem = "starts on no branch in 455-update-issue-worktree, "
+                f"{OUTSIDE}",
                 step = "issue"
             ),
             id = "detached"
@@ -707,10 +711,8 @@ def test_each_step_runs_once_the_one_before_it_succeeds(
             },
             Stop(
                 command = f"{RERUN} from its worktree",
-                problem = "starts on 4550/slug in 4550-slug, outside the worktree "
-                "of a branch gh issue develop links to #455 or its open pull "
-                "request comes from",
-                step = "issue"
+                problem = f"starts on 4550/slug in 4550-slug, {OUTSIDE}",
+                step    = "issue"
             ),
             id = "a linked branch named for another issue"
         ),
