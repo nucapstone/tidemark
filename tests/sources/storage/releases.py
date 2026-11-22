@@ -1370,6 +1370,57 @@ def test_keeping_restores_the_earlier_pins_of_the_tars_held(
     assert (list(kept.assets.items()), kept.parts) == (list(assets.items()), "qq")
 
 
+@mark.parametrize(
+    ("held", "packed"),
+    [
+        param(
+            (),
+            {
+                "gauges/NWLON_8418150/a.parquet" : "ab",
+                "swot/l3/unsmoothed/058_035.nc"  : "91"
+            },
+            id = "none held"
+        ),
+        param(
+            (Pack.COOPS,),
+            {"swot/l3/unsmoothed/058_035.nc": "91"},
+            id = "the stations held"
+        )
+    ]
+)
+def test_a_record_reads_each_file_its_tars_packed_but_a_held_tars(
+    held     : tuple[Pack, ...],
+    packed   : dict[str, str],
+    tmp_path : Path
+):
+    """
+    Asserts that a record reads the digest of each file each tar it pins
+    holds, as the `Packed` record beside the tar fingerprints it, under the
+    file's path below `data/`, passing over each tar of a pack held and each
+    tar no record sits beside.
+    """
+    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
+    for tar, folder, name, digest in [
+        (Pack.COOPS.tar, "gauges/NWLON_8418150", "a.parquet", "ab"),
+        (level3, "swot/l3/unsmoothed", "058_035.nc", "91")
+    ]:
+        Packed(
+            fingerprints = {folder: Fingerprint(digests={name: digest}, manifest=None)}
+        ).write(tmp_path, tar)
+
+    record = Packs(
+        assets = frozendict(
+            {
+                tar.asset: Pin(digest="sha256:0a", size=1)
+                for tar in [Pack.COOPS.tar, Pack.GEOID.tar, level3]
+            }
+        ),
+        parts = "a"
+    )
+
+    assert record.packed(tmp_path, held) == packed
+
+
 def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time_zero(
     released : Releasing,
     station  : Path,

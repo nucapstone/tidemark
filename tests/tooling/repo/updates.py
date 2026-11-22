@@ -27,7 +27,9 @@ from tidemark.site.identity.terminal         import Screen
 from tidemark.sources.credentials.exceptions import Refused
 from tidemark.sources.credentials.logins     import UsgsLogin
 from tidemark.sources.storage.exceptions     import Unseeded
-from tidemark.sources.storage.releases       import Pack, Packs, Pin, Rebuild, Release
+from tidemark.sources.storage.releases       import Pack, Packed, Packs, Pin, Rebuild, Release, Tar
+from tidemark.sources.storage.store          import Fingerprint, Store
+from tidemark.sources.swot.origins           import Origins
 from tidemark.tooling.repo         import updates
 from tidemark.tooling.repo.updates import Hub, Issue, Outcome, Progress, Pull, Report, Shell, Stop, Update
 
@@ -271,6 +273,7 @@ def updating(
         lambda items, work: [*map(work, items)]
     )
     monkeypatch.setattr(Packs, "at", lambda _: None)
+    monkeypatch.setattr(Origins, "shipped", Origins)
 
     def build(
         *,
@@ -886,6 +889,75 @@ def test_a_failed_fetch_keeps_its_tars_pins(
             parts = "b"
         )
     ]
+
+
+@mark.parametrize(
+    ("recorded", "commands", "report"),
+    [
+        param(
+            "912f",
+            [*FETCH, *checked(), "mise run data:pack", "git fetch"],
+            Report(),
+            id = "agreeing"
+        ),
+        param(
+            "59ed",
+            [*FETCH, *checked(), "mise run data:pack"],
+            Report(
+                stop = Stop(
+                    command = "mise run data:compare, then mise run data:measure, "
+                    f"then {RERUN}",
+                    problem = "packed swot/l3/unsmoothed/058_035.nc other than the "
+                    "parts parts.json records",
+                    step = "pack"
+                )
+            ),
+            id = "differing"
+        )
+    ]
+)
+def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
+    commands    : list[str],
+    data        : Store,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    recorded    : str,
+    report      : Report,
+    updating    : Updating
+):
+    """
+    Asserts that where a tar the pack pins holds a part under a SHA-256
+    other than the one `parts.json` records for it, the update stops at
+    the pack before it renders or commits anything, naming the part once
+    and each rebuild recording it again ahead of the update, and carries on
+    where the two agree.
+    """
+    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
+    part   = {"058_035.nc": "912f"}
+    data.packs.mkdir(parents=True)
+    Packed(
+        fingerprints = {"swot/l3/unsmoothed": Fingerprint(digests=part, manifest=None)}
+    ).write(data.packs, level3)
+    kept = Fingerprint(digests={"058_035.nc": recorded}, manifest=None)
+    monkeypatch.setattr(
+        Origins,
+        "shipped",
+        lambda: Origins(
+            compare = {"swot/l3/unsmoothed": kept},
+            measure = {"swot/l3/unsmoothed": kept}
+        )
+    )
+    monkeypatch.setattr(
+        Packs,
+        "shipped",
+        lambda: Packs(
+            assets = frozendict({level3.asset: Pin(digest="sha256:0a", size=1)}),
+            parts  = "a"
+        )
+    )
+    update, _ = updating()
+
+    assert (update.report(), ran(fp)) == (report, commands)
 
 
 @mark.parametrize(

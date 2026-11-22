@@ -952,7 +952,10 @@ def swot(
     server's DAP2 service, with the login `tidemark login aviso` saved,
     which only this level needs. Each part keeps the `temporality` its file
     carries, and a pass whose part reads `forward` is requested again once
-    the catalog lists it under `reproc`.
+    the catalog lists it under `reproc`. Once the passes land, it adds to
+    each part lacking them what `tidemark pack` adds ahead of packing, so
+    a table recording the parts it read records each as the release's tar
+    carries it.
 
     Each pass kept in place of a part its source revised, a Level 2 file
     of another CRID or product counter or a Level 3 file the catalog lists
@@ -1102,6 +1105,13 @@ def swot(
 
     with pool() as cores:
         failed = Planned.fetched(cores, planned, shown, table)
+
+        for plan in planned:
+            if isinstance(plan.subset, AvisoSubset) and (
+                parts := plan.subset.underived(table.coastline)
+            ):
+                with shown.waiting("Deriving"):
+                    plan.subset.derive(table.coastline, cores, parts)
 
     if any(plan.subset.passes for plan in planned):
         shown.console.print(

@@ -28,6 +28,7 @@ from tidemark.sources.credentials.logins     import LOGINS, Login
 from tidemark.sources.storage.exceptions     import Unseeded
 from tidemark.sources.storage.releases       import Milestone, Pack, Packs, Rebuild, Release
 from tidemark.sources.storage.store          import Store
+from tidemark.sources.swot.origins           import Origins
 from tidemark.tooling.repo.exceptions        import Stopped
 from tidemark.tooling.repo.lifts             import concurrently
 
@@ -857,14 +858,19 @@ class Update(BaseModel, extra="forbid", frozen=True):
         """
         Packs the store's tars again and pins them in `packs.json`, which
         writes again only a tar whose files changed, then restores the pins
-        the starting commit holds for each tar a failed fetch fills.
+        the starting commit holds for each tar a failed fetch fills, and
+        compares each part `parts.json` records with the file of that path
+        each other tar packed, as `Origins.differing` reads them.
 
         Returns:
             `progress` as it was.
 
         Raises:
-            Stopped: Where the pack exits nonzero or `gh` cannot list the
-                     published releases, naming the pack step.
+            Stopped: Where the pack exits nonzero, `gh` cannot list the
+                     published releases, or a tar packed a part other than
+                     the one `parts.json` records, naming the pack step and,
+                     for a part, each such file and the rebuild recording it
+                     again before the update runs again.
         """
         self.ran("mise run data:pack", step="pack")
 
@@ -879,6 +885,26 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 ) from error
 
             shipped.keeping(earlier, progress.held, releases).write()
+
+        if (pinned := Packs.shipped()) and (
+            differing := Origins.shipped().differing(
+                pinned.packed(Store().packs, progress.held)
+            )
+        ):
+            parts = dict.fromkeys(chain.from_iterable(differing.values()))
+            raise Stopped(
+                Stop(
+                    command = ", then ".join(
+                        [
+                            *(Rebuild(command).rebuild for command in differing),
+                            self.rerun
+                        ]
+                    ),
+                    problem = f"packed {', '.join(parts)} other than the parts "
+                    "parts.json records",
+                    step = "pack"
+                )
+            )
 
         return progress
 
