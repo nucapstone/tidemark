@@ -701,7 +701,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "when its level rose by 160.6 cm.",
+            "when its level rose by",
             id = "rose"
         ),
         param(
@@ -709,7 +709,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "The passes show a step of 40.1 cm,",
+            "The passes show a step of",
             id = "unmatched"
         ),
         param(

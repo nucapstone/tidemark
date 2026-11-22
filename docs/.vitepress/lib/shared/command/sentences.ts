@@ -1,4 +1,5 @@
-import type { PaletteName } from '../identity/palette.ts'
+import type { PaletteName }            from '../identity/palette.ts'
+import { type Subcommand, SUBCOMMANDS } from './commands.ts'
 
 /**
  * A subcommand a reader reaches for at any time rather than at one of the
@@ -86,8 +87,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Rebuild the departures', subcommand: 'tidemark measure' },
   { name: 'Pack the data', subcommand: 'tidemark pack' },
   { name: 'Play a talk', subcommand: 'tidemark present' },
-  { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' },
-  { name: 'Update the tables', subcommand: 'tidemark update' }
+  { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
 /**
@@ -137,8 +137,9 @@ export const TABS: readonly Tab[] = [
   { hue: 'ube', subcommand: 'tidemark run' }
 ]
 /**
- * Each subcommand as one sentence a reader completes, each blank standing for
- * an option the sentence sets.
+ * Each subcommand the panel offers, at a tab or among the errands, as one
+ * sentence a reader completes, each blank standing for an option the sentence
+ * sets.
  */
 export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark cite': [{ lead: 'Print the footnote' }, ' citing ', { blank: 'KEYS' }, '.'],
@@ -220,11 +221,6 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     { flag: '--check', off: ' from', on: ' against', turns: false }, ' the passes the fetch kept',
     { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
   ],
-  'tidemark update': [
-    { lead: 'Fetch every source' }, { flag: '--refresh', off: '', on: ' for every file again', turns: true },
-    ' and rebuild each shipped table that differs from the store',
-    { flag: '--yes', off: ', asking at each choice', on: ', taking each default', turns: true }, '.'
-  ],
   'tidemark run': [
     { lead: 'Compute' }, ' ', { blank: 'STEPS' }, ', comparing each gauge with the ',
     { blank: '--quality-flag' }, ' SWOT samples within ', { blank: '--radius-m' },
@@ -232,6 +228,11 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     { blank: '--reference', labels: { ellipsoid: 'the ellipsoid', navd88: 'NAVD 88' } }, '.'
   ]
 }
+/**
+ * Every subcommand the panel offers, meaning each one a sentence covers, in the
+ * order the render task lists them.
+ */
+export const OFFERED: readonly Subcommand[] = SUBCOMMANDS.filter(subcommand => subcommand.name in SENTENCES)
 
 /**
  * Writes a distance in meters as the kilometers a reader says it in.

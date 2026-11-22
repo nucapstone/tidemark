@@ -815,6 +815,19 @@
             ],
             [
                 {
+                    "accepts"    : "A whole number",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The open issue the update serves, whose worktree the run starts in, on its `<issue>/<slug>` branch that `gh issue develop` links to it or its open pull request comes from, and whose pull request closes it.",
+                    "left"       : "Required",
+                    "name"       : "--issue",
+                    "positional" : false,
+                    "required"   : true,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A path",
                     "default"    : null,
                     "flag"       : false,
@@ -888,7 +901,7 @@
             "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
             "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
             "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
-            "Updates the data and the tables the package ships, running each step below once the one before it succeeds."
+            "Updates the data and the tables the package ships for the open issue `--issue` names, running each step below once the one before it succeeds."
         ],
         "task"    : [
             null,
@@ -929,7 +942,7 @@
             "tidemark present [OPTIONS] NAME",
             "tidemark run [OPTIONS] [ARGS...]",
             "tidemark schedule [OPTIONS]",
-            "tidemark update [OPTIONS]"
+            "tidemark update --issue INT [OPTIONS]"
         ]
     }
 }

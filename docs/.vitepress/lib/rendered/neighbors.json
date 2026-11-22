@@ -606,7 +606,7 @@
     "sides" : [
         {
             "correlation"    : 1.0,
-            "deviation"      : 6.2,
+            "deviation"      : 6.1,
             "end"            : "2026-11-12",
             "gap"            : 73.3,
             "hours"          : 12577,
@@ -636,12 +636,12 @@
         },
         {
             "correlation"    : 1.0,
-            "deviation"      : 7.1,
+            "deviation"      : 7.0,
             "end"            : "2026-11-12",
             "gap"            : 49.5,
             "hours"          : 9317,
             "label"          : "Town Pier, Jonesport",
-            "median"         : -44.1,
+            "median"         : -43.7,
             "neighbor"       : "NWLON_8411060",
             "neighbor_label" : "Cutler Farris Wharf",
             "passes"         : 55,
@@ -651,12 +651,12 @@
         },
         {
             "correlation"    : 1.0,
-            "deviation"      : 5.3,
+            "deviation"      : 5.2,
             "end"            : "2026-11-12",
             "gap"            : 79.7,
             "hours"          : 12526,
             "label"          : "Stonington Harbor",
-            "median"         : -75.9,
+            "median"         : -75.6,
             "neighbor"       : "NWLON_8413320",
             "neighbor_label" : "Bar Harbor",
             "passes"         : 49,
@@ -666,7 +666,7 @@
         },
         {
             "correlation"    : -0.0,
-            "deviation"      : 89.2,
+            "deviation"      : 87.9,
             "end"            : "2026-11-12",
             "gap"            : 302.9,
             "hours"          : 1184,

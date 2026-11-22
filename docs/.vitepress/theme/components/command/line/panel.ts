@@ -19,7 +19,7 @@ interface Peek {
  * since every option name opens on a hyphen or a capital.
  */
 export const ERRANDS = 'subcommand'
-export const NAMED   = new Map(commands.SUBCOMMANDS.map(subcommand => [subcommand.name, subcommand]))
+export const NAMED   = new Map(sentences.OFFERED.map(subcommand => [subcommand.name, subcommand]))
 
 /**
  * The shape of the ribbon running from the open blank down to the words it sets

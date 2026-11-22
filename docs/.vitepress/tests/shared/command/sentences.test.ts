@@ -17,8 +17,8 @@ const optionsOf = (parts: readonly sentences.Piece[]): string[] => parts.flatMap
 /**
  * Every piece of every sentence, beside the subcommand whose sentence holds it.
  */
-const PIECES = commands.SUBCOMMANDS.flatMap(subcommand =>
-  sentences.SENTENCES[subcommand.name]!.map(part => ({ part, subcommand: subcommand.name })))
+const PIECES = Object.entries(sentences.SENTENCES).flatMap(([subcommand, parts]) =>
+  parts.map(part => ({ part, subcommand })))
 const LABELED = PIECES.flatMap(({ part, subcommand }) =>
   typeof part === 'object' && 'blank' in part && part.labels
     ? [{ blank: part.blank, labels: part.labels, subcommand }]
@@ -77,12 +77,17 @@ const RESTING = PIECES.flatMap(({ part, subcommand }) =>
     : [])
 
 describe('the sentences', () => {
-  it('give every subcommand one sentence and no more', () => {
+  it('give one sentence and no more to each subcommand a tab or an errand reaches', () => {
     expect(Object.keys(sentences.SENTENCES).toSorted())
-      .toStrictEqual(commands.SUBCOMMANDS.map(subcommand => subcommand.name).toSorted())
+      .toStrictEqual([...sentences.TABS, ...sentences.ANYTIME].map(tab => tab.subcommand).toSorted())
   })
 
-  it.each(commands.SUBCOMMANDS)('name only the options $name takes, and read as one sentence', subcommand => {
+  it('cover exactly the subcommands the panel offers', () => {
+    expect(sentences.OFFERED.map(subcommand => subcommand.name).toSorted())
+      .toStrictEqual(Object.keys(sentences.SENTENCES).toSorted())
+  })
+
+  it.each(sentences.OFFERED)('name only the options $name takes, and read as one sentence', subcommand => {
     const parts = sentences.SENTENCES[subcommand.name]!
     expect(optionsOf(parts).filter(name => !subcommand.options.some(option => option.name === name))).toStrictEqual([])
     expect(read(parts)).toBeHouseSentence()
@@ -108,10 +113,11 @@ describe('the blanks', () => {
 })
 
 describe('the tabs and the errands', () => {
-  it('reach every subcommand exactly once between them', () => {
+  it('reach every subcommand but `tidemark update`, which only a maintainer runs, '
+   + 'exactly once between them', () => {
     const reached = [...sentences.TABS, ...sentences.ANYTIME].map(tab => tab.subcommand)
-    expect(reached.toSorted())
-      .toStrictEqual(commands.SUBCOMMANDS.map(subcommand => subcommand.name).toSorted())
+    expect(reached.toSorted()).toStrictEqual(commands.SUBCOMMANDS.map(subcommand => subcommand.name)
+      .filter(name => name !== 'tidemark update').toSorted())
   })
 
   it('paint each tab and the errands in a hue the palette declares', () => {
@@ -124,7 +130,7 @@ describe('the tabs and the errands', () => {
       'Count the downloads',
       'Fetch the coastline', 'Fetch the geoid', 'Fetch the GNSS rates',
       'Log in to AVISO+', 'Log in to USGS', 'Rebuild the departures', 'Pack the data', 'Play a talk',
-      'Rebuild the schedule', 'Update the tables'
+      'Rebuild the schedule'
     ])
   })
 })

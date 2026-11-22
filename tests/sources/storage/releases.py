@@ -35,8 +35,9 @@ from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import (
     Asset, Joined, Milestone, Pack, Packed, Packs, Pieces, Pin, Release, Seeded, Tar
 )
-from tidemark.sources.storage.store import Fingerprint, Store
-from tidemark.sources.swot.origins  import Origins
+from tidemark.sources.storage.shipped import Worktrees
+from tidemark.sources.storage.store   import Fingerprint, Store
+from tidemark.sources.swot.origins    import Origins
 
 pytestmark = mark.reads("pyproject.toml")
 
@@ -535,36 +536,29 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
     ] == [path.name for path in written]
 
 
-def test_a_pack_pins_each_piece_and_the_notice_by_digest_and_size(
-    pinned   : Packs,
-    tmp_path : Path
+def test_a_pack_links_into_the_shared_cache_only_what_no_cache_holds(
+    tmp_path  : Path,
+    worktrees : dict[str, Path]
 ):
     """
-    Asserts that the record pins each tar or piece in the order of the
-    packs, then the notice, each by the SHA-256 GitHub lists and its size,
-    leaving out a tar's record and a file of no tar, beside the digest of
-    `parts.json`, which agrees with that file alone.
+    Asserts that a pack links each file no cache holds into the shared one,
+    and leaves a file a worktree's own cache holds where it stands, linked
+    to nothing the pack wrote.
     """
-    parts = tmp_path / "parts.json"
+    packed = tmp_path / "packs"
+    packed.mkdir()
+    pins = {}
+    for name, held in (("coops.tar.zst", b"one"), ("erddap.tar.zst", b"two")):
+        (packed / name).write_bytes(held)
+        pins[name] = Pin(digest=f"sha256:{sha256(held).hexdigest()}", size=3)
+    (kept := worktrees["main"] / pins["coops.tar.zst"].hexdigest).write_bytes(b"one")
 
-    assert {name: (pin.digest, pin.size) for name, pin in pinned.assets.items()} == {
-        name: (f"sha256:{sha256(held).hexdigest()}", len(held))
-        for name, held in (
-            ("coops.tar.zst", b"coops"),
-            ("swot-unsmoothed.tar.zst.1", b"first"),
-            ("swot-unsmoothed.tar.zst.2", b"2nd"),
-            (Release.notice, b"notice")
-        )
-    }
-    assert list(pinned.assets) == [
-        "coops.tar.zst", "swot-unsmoothed.tar.zst.1",
-        "swot-unsmoothed.tar.zst.2", Release.notice
-    ]
-    assert pinned.agrees(parts)
+    Packs(assets=frozendict(pins), parts="0" * 64).cache(packed)
 
-    parts.write_bytes(b"other parts")
-
-    assert not pinned.agrees(parts)
+    assert (
+        sorted(path.name for path in worktrees["shared"].iterdir()),
+        kept.stat().st_nlink
+    ) == ([pins["erddap.tar.zst"].hexdigest], 1)
 
 
 @mark.parametrize("shared", [param(False, id="own"), param(True, id="shared")])
@@ -638,47 +632,36 @@ def test_pruning_keeps_the_files_the_record_of_each_tag_a_replay_seeded_pins(
     )
 
 
-def test_a_piece_gh_fails_to_stream_stops_the_seed_naming_why(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    station     : Path,
-    tmp_path    : Path
+def test_a_pack_pins_each_piece_and_the_notice_by_digest_and_size(
+    pinned   : Packs,
+    tmp_path : Path
 ):
     """
-    Asserts that a piece whose download `gh` ends with an error stops the
-    seed on the first line `gh` wrote to its standard error before the block
-    runs, keeping nothing in the cache.
+    Asserts that the record pins each tar or piece in the order of the
+    packs, then the notice, each by the SHA-256 GitHub lists and its size,
+    leaving out a tar's record and a file of no tar, beside the digest of
+    `parts.json`, which agrees with that file alone.
     """
-    released(
-        carried = {
-            Pack.COOPS: tarred(
-                Pack.COOPS,
-                station,
-                directory = tmp_path,
-                root      = tmp_path / "data"
-            )
-        }
-    )
-    monkeypatch.setattr(
-        Release,
-        "streamed",
-        classmethod(
-            lambda cls, asset, tag: Popen(
-                [executable, "-c", "raise SystemExit('HTTP 404: Not Found')"],
-                stderr = PIPE,
-                stdout = PIPE
-            )
+    parts = tmp_path / "parts.json"
+
+    assert {name: (pin.digest, pin.size) for name, pin in pinned.assets.items()} == {
+        name: (f"sha256:{sha256(held).hexdigest()}", len(held))
+        for name, held in (
+            ("coops.tar.zst", b"coops"),
+            ("swot-unsmoothed.tar.zst.1", b"first"),
+            ("swot-unsmoothed.tar.zst.2", b"2nd"),
+            (Release.notice, b"notice")
         )
-    )
+    }
+    assert list(pinned.assets) == [
+        "coops.tar.zst", "swot-unsmoothed.tar.zst.1",
+        "swot-unsmoothed.tar.zst.2", Release.notice
+    ]
+    assert pinned.agrees(parts)
 
-    with raises(
-        Unseeded,
-        match = r"^gh answered HTTP 404: Not Found downloading coops\.tar\.zst$"
-    ):
-        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
-            raise AssertionError("the block ran")
+    parts.write_bytes(b"other parts")
 
-    assert list(Release.cache().iterdir()) == []
+    assert not pinned.agrees(parts)
 
 
 @mark.parametrize(
@@ -753,6 +736,49 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
     assert list(root.iterdir()) == []
 
 
+def test_a_piece_gh_fails_to_stream_stops_the_seed_naming_why(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a piece whose download `gh` ends with an error stops the
+    seed on the first line `gh` wrote to its standard error before the block
+    runs, keeping nothing in the cache.
+    """
+    released(
+        carried = {
+            Pack.COOPS: tarred(
+                Pack.COOPS,
+                station,
+                directory = tmp_path,
+                root      = tmp_path / "data"
+            )
+        }
+    )
+    monkeypatch.setattr(
+        Release,
+        "streamed",
+        classmethod(
+            lambda cls, asset, tag: Popen(
+                [executable, "-c", "raise SystemExit('HTTP 404: Not Found')"],
+                stderr = PIPE,
+                stdout = PIPE
+            )
+        )
+    )
+
+    with raises(
+        Unseeded,
+        match = r"^gh answered HTTP 404: Not Found downloading coops\.tar\.zst$"
+    ):
+        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
+            raise AssertionError("the block ran")
+
+    assert list(Release.cache().iterdir()) == []
+
+
 def test_a_record_reads_back_as_written_and_as_none_before(pinned: Packs):
     """
     Asserts that a package shipping no `packs.json` reads as pinning
@@ -785,40 +811,6 @@ def test_a_release_carrying_a_cycle_s_tar_beside_no_record_seeds_nothing(
     )
 
     assert "git fetch --tags" in seeded.why
-
-
-def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that the files of a tar in pieces are downloaded through `gh
-    release download` one for each file the reader takes, none before the
-    first is taken, each once it reads as its listed digest.
-    """
-    monkeypatch.setattr(Release, "largest", 64)
-    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    released(carried={Pack.COOPS: written})
-    release = Release.carrying(Pack.COOPS)
-    files   = release.downloaded([path.name for path in written])
-
-    def downloads() -> int:
-        """
-        Counts the downloads `gh` has been asked for.
-        """
-        return sum(call[:3] == ["gh", "release", "download"] for call in released.calls)
-
-    taken = [downloads(), next(files).name, downloads(), next(files).name, downloads()]
-
-    assert taken == [
-        0,
-        release.carried[written[0].name].hexdigest,
-        1,
-        release.carried[written[1].name].hexdigest,
-        2
-    ]
 
 
 @mark.parametrize(
@@ -865,6 +857,40 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
             assert command[-2:] == ["--repo", "nucapstone/tidemark"]
 
 
+def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that the files of a tar in pieces are downloaded through `gh
+    release download` one for each file the reader takes, none before the
+    first is taken, each once it reads as its listed digest.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    released(carried={Pack.COOPS: written})
+    release = Release.carrying(Pack.COOPS)
+    files   = release.downloaded([path.name for path in written])
+
+    def downloads() -> int:
+        """
+        Counts the downloads `gh` has been asked for.
+        """
+        return sum(call[:3] == ["gh", "release", "download"] for call in released.calls)
+
+    taken = [downloads(), next(files).name, downloads(), next(files).name, downloads()]
+
+    assert taken == [
+        0,
+        release.carried[written[0].name].hexdigest,
+        1,
+        release.carried[written[1].name].hexdigest,
+        2
+    ]
+
+
 def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_records(
     released : Releasing,
     tmp_path : Path
@@ -896,6 +922,33 @@ def test_a_release_moves_every_file_of_its_tar_beneath_a_root_whatever_it_record
     ) == ["gauges/noaa/manifest.json", "gauges/noaa/month.parquet"]
     assert (clone / "gauges" / "noaa" / "month.parquet").read_bytes() == b"month"
     assert not [*clone.glob(".seed-*")]
+
+
+@mark.parametrize(
+    "names, matching",
+    [
+        param(
+            [
+                "coops.tar.zst.3", "erddap.tar.zst", "coops.tar.zst",
+                "coops.tar.zst.x", "coops.tar.zst.12", "notes.txt"
+            ],
+            ["coops.tar.zst.3", "coops.tar.zst", "coops.tar.zst.12"],
+            id = "the tar and every numbered piece"
+        ),
+        param(["erddap.tar.zst", "xcoops.tar.zst"], [], id="none")
+    ]
+)
+def test_every_file_of_a_tar_is_picked_out_whatever_its_number(
+    matching : list[str],
+    names    : list[str]
+):
+    """
+    Asserts that every file of a tar is picked out of a release's files in
+    their order, the tar itself and each numbered piece, a piece past the
+    first number missing among them, leaving out every other tar's file and
+    a name that only starts like one of the tar's.
+    """
+    assert Pack.COOPS.matching(names) == matching
 
 
 def test_a_release_pinning_every_tar_to_an_earlier_one_still_seeds(
@@ -937,31 +990,44 @@ def test_a_release_pinning_every_tar_to_an_earlier_one_still_seeds(
     assert Release.carrying(Pack.COOPS).tag == "0.4.0"
 
 
-@mark.parametrize(
-    "names, matching",
-    [
-        param(
-            [
-                "coops.tar.zst.3", "erddap.tar.zst", "coops.tar.zst",
-                "coops.tar.zst.x", "coops.tar.zst.12", "notes.txt"
-            ],
-            ["coops.tar.zst.3", "coops.tar.zst", "coops.tar.zst.12"],
-            id = "the tar and every numbered piece"
-        ),
-        param(["erddap.tar.zst", "xcoops.tar.zst"], [], id="none")
-    ]
-)
-def test_every_file_of_a_tar_is_picked_out_whatever_its_number(
-    matching : list[str],
-    names    : list[str]
+@mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
+def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    spoiled     : bool,
+    station     : Path,
+    tmp_path    : Path
 ):
     """
-    Asserts that every file of a tar is picked out of a release's files in
-    their order, the tar itself and each numbered piece, a piece past the
-    first number missing among them, leaving out every other tar's file and
-    a name that only starts like one of the tar's.
+    Asserts that a second read of a tar in pieces downloads nothing, taking
+    each piece from the cache under the SHA-256 GitHub lists for it, and
+    that a piece in the cache no longer reading as its digest is downloaded
+    again.
     """
-    assert Pack.COOPS.matching(names) == matching
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    asked   = []
+    gh      = Release.gh
+    released(carried={Pack.COOPS: written})
+    released(carried={Pack.COOPS: written})
+    monkeypatch.setattr(
+        Release,
+        "gh",
+        classmethod(
+            lambda cls, *arguments: asked.append(arguments[1]) or gh(*arguments)
+        )
+    )
+    names     = [path.name for path in written]
+    release   = Release.carrying(Pack.COOPS)
+    first, *_ = release.downloaded(names)
+
+    if spoiled:
+        first.write_bytes(b"spoiled")
+
+    assert [path.name for path in release.downloaded(names)] == [
+        release.carried[name].hexdigest for name in names
+    ]
+    assert asked.count("download") == len(written) + spoiled
 
 
 def test_a_release_unpacks_each_tar_from_the_release_its_record_names(
@@ -1036,46 +1102,6 @@ def test_a_release_unpacks_each_tar_from_the_release_its_record_names(
     assert pools.call_args_list == [call(2)]
 
 
-@mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
-def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
-    monkeypatch : MonkeyPatch,
-    released    : Releasing,
-    spoiled     : bool,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that a second read of a tar in pieces downloads nothing, taking
-    each piece from the cache under the SHA-256 GitHub lists for it, and
-    that a piece in the cache no longer reading as its digest is downloaded
-    again.
-    """
-    monkeypatch.setattr(Release, "largest", 64)
-    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    asked   = []
-    gh      = Release.gh
-    released(carried={Pack.COOPS: written})
-    released(carried={Pack.COOPS: written})
-    monkeypatch.setattr(
-        Release,
-        "gh",
-        classmethod(
-            lambda cls, *arguments: asked.append(arguments[1]) or gh(*arguments)
-        )
-    )
-    names     = [path.name for path in written]
-    release   = Release.carrying(Pack.COOPS)
-    first, *_ = release.downloaded(names)
-
-    if spoiled:
-        first.write_bytes(b"spoiled")
-
-    assert [path.name for path in release.downloaded(names)] == [
-        release.carried[name].hexdigest for name in names
-    ]
-    assert asked.count("download") == len(written) + spoiled
-
-
 def test_a_release_whose_record_pins_none_of_a_pack_spans_the_tars_it_carries(
     coops       : Path,
     monkeypatch : MonkeyPatch,
@@ -1095,19 +1121,6 @@ def test_a_release_whose_record_pins_none_of_a_pack_spans_the_tars_it_carries(
     release = Release.tagged("0.4.0")
 
     assert release.spanned(Pack.COOPS) == [[(release.carried[coops.name], "0.4.0")]]
-
-
-def test_a_release_whose_tag_reads_as_no_version_is_passed_over(
-    coops    : Path,
-    released : Releasing
-):
-    """
-    Asserts that a release whose tag reads as no version, as one published
-    from the browser can, is passed over rather than stopping every seed.
-    """
-    released(carried={Pack.COOPS: [coops]}, skipped=("browser-notes",))
-
-    assert Release.carrying(Pack.COOPS).tag == "0.4.0"
 
 
 @mark.parametrize(
@@ -1219,32 +1232,17 @@ def test_a_named_release_is_read_by_its_tag_or_the_newest_published_by_a_day(
         assert Release.chosen(named).tag == chosen
 
 
-def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time_zero(
-    released : Releasing,
-    station  : Path,
-    tmp_path : Path
+def test_a_release_whose_tag_reads_as_no_version_is_passed_over(
+    coops    : Path,
+    released : Releasing
 ):
     """
-    Asserts that each file `restored` moves out of a tar, its
-    `manifest.json` among them, carries a modification time no earlier than
-    a file written just before the restore, while every entry of the tar
-    keeps time zero.
+    Asserts that a release whose tag reads as no version, as one published
+    from the browser can, is passed over rather than stopping every seed.
     """
-    tars   = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    clone  = tmp_path / "clone"
-    before = tmp_path / "before"
-    released(carried={Pack.COOPS: tars})
-    before.touch()
+    released(carried={Pack.COOPS: [coops]}, skipped=("browser-notes",))
 
-    Release.tagged("0.4.0").restored(Pack.COOPS, clone)
-
-    with opened(tars[0]) as tar:
-        assert {entry.mtime for entry in tar} == {0}
-    assert (clone / "gauges" / "NWLON_8418150" / "manifest.json").is_file()
-    assert all(
-        path.stat().st_mtime_ns >= before.stat().st_mtime_ns
-        for path in clone.rglob("*")
-    )
+    assert Release.carrying(Pack.COOPS).tag == "0.4.0"
 
 
 @mark.usefixtures("data")
@@ -1372,45 +1370,32 @@ def test_keeping_restores_the_earlier_pins_of_the_tars_held(
     assert (list(kept.assets.items()), kept.parts) == (list(assets.items()), "qq")
 
 
-def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_time(
+def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time_zero(
+    released : Releasing,
     station  : Path,
     tmp_path : Path
 ):
     """
-    Asserts that a tar holds each file under its path below the store's
-    root, in the order of those paths, every entry with no time, owner, or
-    group of its own and with mode `0o644` whatever mode the file holds, so
-    packing the same files again writes the same bytes.
+    Asserts that each file `restored` moves out of a tar, its
+    `manifest.json` among them, carries a modification time no earlier than
+    a file written just before the restore, while every entry of the tar
+    keeps time zero.
     """
-    (station / "means.parquet").chmod(0o755)
-    (first,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "first",
-        root      = tmp_path / "data"
+    tars   = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    clone  = tmp_path / "clone"
+    before = tmp_path / "before"
+    released(carried={Pack.COOPS: tars})
+    before.touch()
+
+    Release.tagged("0.4.0").restored(Pack.COOPS, clone)
+
+    with opened(tars[0]) as tar:
+        assert {entry.mtime for entry in tar} == {0}
+    assert (clone / "gauges" / "NWLON_8418150" / "manifest.json").is_file()
+    assert all(
+        path.stat().st_mtime_ns >= before.stat().st_mtime_ns
+        for path in clone.rglob("*")
     )
-
-    for file in station.iterdir():
-        utime(file, (0, NOON.timestamp()))
-
-    (again,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "again",
-        root      = tmp_path / "data"
-    )
-
-    with opened(first, "r:zst") as tar:
-        entries = [
-            (entry.name, entry.mtime, entry.uid, entry.uname, entry.mode)
-            for entry in tar
-        ]
-
-    assert entries == [
-        ("gauges/NWLON_8418150/manifest.json", 0, 0, "", 0o644),
-        ("gauges/NWLON_8418150/means.parquet", 0, 0, "", 0o644)
-    ]
-    assert first.read_bytes() == again.read_bytes()
 
 
 @mark.parametrize(
@@ -1492,6 +1477,47 @@ def test_a_seed_where_gh_cannot_run_names_why(
         seeding()
 
 
+def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_time(
+    station  : Path,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar holds each file under its path below the store's
+    root, in the order of those paths, every entry with no time, owner, or
+    group of its own and with mode `0o644` whatever mode the file holds, so
+    packing the same files again writes the same bytes.
+    """
+    (station / "means.parquet").chmod(0o755)
+    (first,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "first",
+        root      = tmp_path / "data"
+    )
+
+    for file in station.iterdir():
+        utime(file, (0, NOON.timestamp()))
+
+    (again,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "again",
+        root      = tmp_path / "data"
+    )
+
+    with opened(first, "r:zst") as tar:
+        entries = [
+            (entry.name, entry.mtime, entry.uid, entry.uname, entry.mode)
+            for entry in tar
+        ]
+
+    assert entries == [
+        ("gauges/NWLON_8418150/manifest.json", 0, 0, "", 0o644),
+        ("gauges/NWLON_8418150/means.parquet", 0, 0, "", 0o644)
+    ]
+    assert first.read_bytes() == again.read_bytes()
+
+
 def test_a_tar_is_read_by_version_rather_than_by_when_it_was_published(
     coops    : Path,
     released : Releasing
@@ -1529,31 +1555,6 @@ def test_a_tar_is_written_with_long_distance_matching_over_a_2_27_byte_window(
     ) == (True, 27)
 
 
-def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
-    tmp_path: Path
-):
-    """
-    Asserts that a tar holding the same 6 MB twice, farther apart than the
-    4 MB window zstd's level 10 keeps by default, packs to little more than
-    one copy, as the 2^27-byte window `Tar.write` opens finds the repeat.
-    """
-    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
-    station.mkdir(parents=True)
-    block = default_rng(1).bytes(6_000_000)
-
-    for name in ("first.parquet", "second.parquet"):
-        (station / name).write_bytes(block)
-
-    (tar,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "packs",
-        root      = tmp_path / "data"
-    )
-
-    assert tar.stat().st_size < 7_000_000
-
-
 @fixture
 def pinned(pins: Path, tmp_path: Path) -> Packs:
     """
@@ -1581,6 +1582,31 @@ def pinned(pins: Path, tmp_path: Path) -> Packs:
     (tmp_path / "parts.json").write_bytes(b"parts")
 
     return Packs.pinned(packs, [], tmp_path / "parts.json")
+
+
+def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
+    tmp_path: Path
+):
+    """
+    Asserts that a tar holding the same 6 MB twice, farther apart than the
+    4 MB window zstd's level 10 keeps by default, packs to little more than
+    one copy, as the 2^27-byte window `Tar.write` opens finds the repeat.
+    """
+    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
+    station.mkdir(parents=True)
+    block = default_rng(1).bytes(6_000_000)
+
+    for name in ("first.parquet", "second.parquet"):
+        (station / name).write_bytes(block)
+
+    (tar,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "packs",
+        root      = tmp_path / "data"
+    )
+
+    assert tar.stat().st_size < 7_000_000
 
 
 def test_a_tar_no_published_release_carries_is_named(released: Releasing):
@@ -1621,6 +1647,23 @@ def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
     ) == [tmp_path / "again" / "coops.tar.zst"]
 
 
+@mark.usefixtures("data")
+def test_a_commit_reads_as_the_record_it_holds_or_none(pinned: Packs):
+    """
+    Asserts that the record a commit holds is read from that commit, and
+    that a commit holding none reads as none.
+    """
+    manifests = "src/tidemark/sources/swot/manifests"
+    tagging(Store.repository(), {f"{manifests}/parts.json": b"{}"}, "0.0.1")
+    tagging(
+        Store.repository(),
+        {f"{manifests}/packs.json": pinned.model_dump_json().encode()},
+        "0.0.2"
+    )
+
+    assert (Packs.at("0.0.1"), Packs.at("0.0.2")) == (None, pinned)
+
+
 def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
     monkeypatch : MonkeyPatch,
     station     : Path,
@@ -1643,71 +1686,6 @@ def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
     assert sorted(pieces.iterdir()) == sorted(written)
     assert max(path.stat().st_size for path in written) <= 64 < whole.stat().st_size
     assert b"".join(path.read_bytes() for path in written) == whole.read_bytes()
-
-
-@mark.usefixtures("data")
-def test_a_commit_reads_as_the_record_it_holds_or_none(pinned: Packs):
-    """
-    Asserts that the record a commit holds is read from that commit, and
-    that a commit holding none reads as none.
-    """
-    manifests = "src/tidemark/sources/swot/manifests"
-    tagging(Store.repository(), {f"{manifests}/parts.json": b"{}"}, "0.0.1")
-    tagging(
-        Store.repository(),
-        {f"{manifests}/packs.json": pinned.model_dump_json().encode()},
-        "0.0.2"
-    )
-
-    assert (Packs.at("0.0.1"), Packs.at("0.0.2")) == (None, pinned)
-
-
-@mark.parametrize(
-    "recorded",
-    [param(True, id="recorded"), param(False, id="unrecorded")]
-)
-def test_unpacking_a_release_leaves_the_cache_holding_only_what_the_record_pins(
-    pins     : Path,
-    recorded : bool,
-    released : Releasing,
-    station  : Path,
-    tmp_path : Path
-):
-    """
-    Asserts that once a tar is read whole, the download cache holds each
-    file `packs.json` pins and no other, such as a tar an earlier record
-    pinned, and keeps every file where the package ships no `packs.json`.
-    """
-    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    released(carried={Pack.COOPS: written})
-    record = Packs(
-        assets = frozendict(
-            {
-                path.name: Pin(
-                    digest = f"sha256:{Fingerprint.digest(path)}",
-                    size   = path.stat().st_size
-                )
-                for path in written
-            }
-        ),
-        parts = "0" * 64
-    )
-
-    if recorded:
-        record.write()
-
-    Release.cache().mkdir(parents=True)
-    (Release.cache() / ("0" * 64)).write_bytes(b"earlier")
-
-    with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
-        pass
-
-    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
-        [
-            *(pin.hexdigest for pin in record.assets.values()),
-            *([] if recorded else ["0" * 64])
-        ]
-    )
 
 
 @fixture
@@ -1888,6 +1866,32 @@ def test_an_asset_reading_as_its_listed_digest_passes():
     )
 
 
+def test_caching_a_pinned_file_leaves_a_worktree_copy_of_another_size(
+    tmp_path  : Path,
+    worktrees : dict[str, Path]
+):
+    """
+    Asserts that caching a pinned file a worktree's own cache keeps at
+    another size links the file into the shared cache and leaves the
+    worktree's copy as it was.
+    """
+    (directory := tmp_path / "packs").mkdir()
+    (directory / Pack.COOPS.asset).write_bytes(b"tar")
+    (stale := worktrees["main"] / ("1" * 64)).write_bytes(b"other")
+
+    Packs(
+        assets = frozendict(
+            {Pack.COOPS.asset: Pin(digest=f"sha256:{'1' * 64}", size=3)}
+        ),
+        parts = "0" * 64
+    ).cache(directory)
+
+    assert (
+        (worktrees["shared"] / ("1" * 64)).stat().st_ino,
+        stale.read_bytes()
+    ) == ((directory / Pack.COOPS.asset).stat().st_ino, b"other")
+
+
 def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
     """
     Asserts that a restored pin naming no release, as the record a published
@@ -1926,6 +1930,67 @@ def test_keeping_pins_a_restored_tar_to_the_release_carrying_it():
     }
 
 
+@mark.parametrize(
+    ("unreadable", "kept"),
+    [
+        param((), ["1" * 64, "2" * 64, "3" * 64], id="readable"),
+        param(("worktree",), ["1" * 64, "3" * 64], id="a worktree unreadable"),
+        param(
+            ("origin/main",),
+            ["1" * 64, "2" * 64, "3" * 64, "5" * 64],
+            id = "origin/main unreadable"
+        )
+    ]
+)
+def test_pruning_keeps_what_any_worktree_pins_and_leaves_their_own_caches(
+    kept        : list[str],
+    monkeypatch : MonkeyPatch,
+    unreadable  : tuple[str, ...],
+    worktrees   : dict[str, Path]
+):
+    """
+    Asserts that pruning the shared cache keeps each file the record, the
+    working tree of any worktree, committed or not, or `origin/main` pins,
+    removes the rest, passing over a worktree whose `packs.json` this record
+    cannot read, removing nothing where it cannot read `origin/main`'s, and
+    leaves each worktree's own cache as it stands.
+    """
+    records = {
+        digit: Packs(
+            assets = frozendict(
+                {Pack.COOPS.asset: Pin(digest=f"sha256:{digit * 64}", size=3)}
+            ),
+            parts = "0" * 64
+        )
+        for digit in "123"
+    }
+    monkeypatch.setattr(
+        Packs,
+        "at",
+        classmethod(
+            lambda cls, ref: None
+            if ref != "origin/main"
+            else cls.model_validate_json('{"tars": []}')
+            if ref in unreadable
+            else records["3"]
+        )
+    )
+    (worktrees["7-update"].parents[1] / "packs.json").write_text(
+        '{"tars": []}' if "worktree" in unreadable else records["2"].model_dump_json(),
+        encoding = "utf-8"
+    )
+    for digit in "1235":
+        (worktrees["shared"] / (digit * 64)).write_bytes(b"tar")
+    (worktrees["main"] / ("4" * 64)).write_bytes(b"tar")
+
+    records["1"].prune()
+
+    assert (
+        sorted(path.name for path in worktrees["shared"].iterdir()),
+        [path.name for path in worktrees["main"].iterdir()]
+    ) == (kept, ["4" * 64])
+
+
 def test_pruning_passes_over_a_file_another_prune_removed_first(
     monkeypatch : MonkeyPatch,
     pinned      : Packs,
@@ -1933,8 +1998,7 @@ def test_pruning_passes_over_a_file_another_prune_removed_first(
 ):
     """
     Asserts that pruning passes over a file another prune removed between
-    finding it and removing it, as where two packs of one seed finish at
-    once, leaving each pinned file.
+    finding it and removing it, leaving each pinned file.
     """
     pinned.cache(tmp_path / "packs")
     earlier = Release.cache() / ("0" * 64)
@@ -1956,15 +2020,6 @@ def test_pruning_passes_over_a_file_another_prune_removed_first(
     assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
         pin.hexdigest for pin in pinned.assets.values()
     )
-
-
-def test_the_record_of_a_release_s_files_sits_beside_the_parts_it_was_packed_with():
-    """
-    Asserts that the package's `packs.json` sits beside its `parts.json`,
-    so a commit pins its release files beside the parts its tars were packed
-    from.
-    """
-    assert Packs.destination() == Origins.destination().with_name("packs.json")
 
 
 @mark.parametrize(
@@ -2009,6 +2064,15 @@ def test_a_file_an_earlier_release_carries_is_pinned_to_the_first_carrying_it(
     }
 
 
+def test_the_record_of_a_release_s_files_sits_beside_the_parts_it_was_packed_with():
+    """
+    Asserts that the package's `packs.json` sits beside its `parts.json`,
+    so a commit pins its release files beside the parts its tars were packed
+    from.
+    """
+    assert Packs.destination() == Origins.destination().with_name("packs.json")
+
+
 def test_unpacking_a_pack_the_release_spans_no_tar_of_is_refused(
     released : Releasing,
     tmp_path : Path
@@ -2028,6 +2092,74 @@ def test_unpacking_a_pack_the_release_spans_no_tar_of_is_refused(
         pass
 
     assert not (tmp_path / "data").exists()
+
+
+def test_unpacking_a_piece_a_worktree_keeps_in_other_bytes_names_its_path(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a piece a worktree's own cache keeps no longer reading as
+    its listed digest stops the seed before the block runs, naming the path
+    that keeps it and leaving it in place.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written  = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    worktree = tmp_path / "worktrees" / "main"
+    (held := worktree / ".cache" / "releases").mkdir(parents=True)
+    (spoiled := held / Fingerprint.digest(written[-1])).write_bytes(b"other")
+    monkeypatch.setattr(
+        Worktrees,
+        "read",
+        classmethod(lambda cls, checkout: Worktrees(paths=(worktree,), root=tmp_path))
+    )
+    released(carried={Pack.COOPS: written})
+
+    with raises(Unseeded, match=rf", as {spoiled} keeps it$"):
+        with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
+            raise AssertionError("the block ran")
+
+    assert spoiled.read_bytes() == b"other"
+
+
+def test_unpacking_a_release_removes_no_file_from_the_cache(
+    pins     : Path,
+    released : Releasing,
+    station  : Path,
+    tmp_path : Path
+):
+    """
+    Asserts that once a tar is read whole, the download cache still holds a
+    file the package's `packs.json` does not pin, such as a tar an earlier
+    record pinned, beside each file the record pins.
+    """
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    released(carried={Pack.COOPS: written})
+    record = Packs(
+        assets = frozendict(
+            {
+                path.name: Pin(
+                    digest = f"sha256:{Fingerprint.digest(path)}",
+                    size   = path.stat().st_size
+                )
+                for path in written
+            }
+        ),
+        parts = "0" * 64
+    )
+    record.write()
+
+    Release.cache().mkdir(parents=True)
+    (Release.cache() / ("0" * 64)).write_bytes(b"earlier")
+
+    with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
+        pass
+
+    assert sorted(path.name for path in Release.cache().iterdir()) == sorted(
+        ["0" * 64, *(pin.hexdigest for pin in record.assets.values())]
+    )
 
 
 def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
@@ -2058,6 +2190,68 @@ def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
             raise AssertionError("the block ran")
 
     assert list(root.iterdir()) == []
+
+
+@fixture
+def worktrees(monkeypatch: MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
+    """
+    Poses a bare clone in `tmp_path` holding the worktrees `main` and
+    `7-update`, the package installed from `main`, whose `packs.json` sits
+    at its root, and no tag a replay seeded.
+
+    Returns:
+        The `.cache/releases/` the clone shares under `shared`, and that of
+        each worktree under its name.
+    """
+    paths = (tmp_path / "worktrees" / "main", tmp_path / "worktrees" / "7-update")
+    monkeypatch.setattr(
+        Worktrees,
+        "read",
+        classmethod(lambda cls, checkout: Worktrees(paths=paths, root=tmp_path))
+    )
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: paths[0]))
+    monkeypatch.setattr(
+        Packs,
+        "destination",
+        classmethod(lambda cls: paths[0] / "packs.json")
+    )
+    monkeypatch.setattr(Packs, "replayed", classmethod(lambda cls: []))
+
+    folders = {"shared": tmp_path / ".cache" / "releases"} | {
+        path.name: path / ".cache" / "releases" for path in paths
+    }
+    for folder in folders.values():
+        folder.mkdir(parents=True)
+
+    return folders
+
+
+@mark.parametrize(
+    ("held", "found"),
+    [
+        param(("shared", "main"), "shared", id="shared first"),
+        param(("main",), "main", id="a worktree's own"),
+        param((), "shared", id="held nowhere")
+    ]
+)
+def test_a_pinned_file_is_read_from_the_shared_cache_or_a_worktree_s_own(
+    found     : str,
+    held      : tuple[str, ...],
+    worktrees : dict[str, Path]
+):
+    """
+    Asserts that the cache every worktree shares sits beside the clone's git
+    directory, and that a pinned file is read from it, or from the cache of
+    a worktree holding it where the shared one lacks it, and is placed in
+    the shared one where none holds it.
+    """
+    for name in held:
+        (worktrees[name] / "ab").write_bytes(b"tar")
+
+    assert (Release.cache(), Release.kept("ab")) == (
+        worktrees["shared"],
+        worktrees[found] / "ab"
+    )
 
 
 def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(
@@ -2144,3 +2338,43 @@ def test_unpacking_pieces_of_two_tars_moves_nothing(
             raise AssertionError("the block ran")
 
     assert list(root.iterdir()) == []
+
+
+def test_unpacking_reads_in_place_each_piece_a_worktree_keeps(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a tar whose pieces only a worktree's own `.cache/releases/`
+    keeps unpacks from those files in place, downloading none, linking none
+    into the shared cache, and leaving each as it was.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written  = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    worktree = tmp_path / "worktrees" / "main"
+    held     = worktree / ".cache" / "releases"
+    held.mkdir(parents=True)
+    for piece in written:
+        (held / Fingerprint.digest(piece)).write_bytes(piece.read_bytes())
+    monkeypatch.setattr(
+        Worktrees,
+        "read",
+        classmethod(lambda cls, checkout: Worktrees(paths=(worktree,), root=tmp_path))
+    )
+    released(carried={Pack.COOPS: written})
+    kept = {path.name: path.stat().st_ino for path in held.iterdir()}
+
+    with Release.carrying(Pack.COOPS).unpacked(
+        Pack.COOPS,
+        tmp_path / "store"
+    ) as staged:
+        unpacked = sorted(path.name for path in staged.rglob("*") if path.is_file())
+
+    assert (
+        unpacked,
+        [call for call in released.calls if call[:3] == ["gh", "release", "download"]],
+        list(Release.cache().glob("*")),
+        {path.name: path.stat().st_ino for path in held.iterdir()}
+    ) == (sorted(path.name for path in station.iterdir()), [], [], kept)
