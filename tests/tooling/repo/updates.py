@@ -892,16 +892,25 @@ def test_a_failed_fetch_keeps_its_tars_pins(
 
 
 @mark.parametrize(
-    ("recorded", "commands", "report"),
+    ("recorded", "pinned", "commands", "report"),
     [
         param(
             "912f",
+            True,
             [*FETCH, *checked(), "mise run data:pack", "git fetch"],
             Report(),
             id = "agreeing"
         ),
         param(
             "59ed",
+            False,
+            [*FETCH, *checked(), "mise run data:pack", "git fetch"],
+            Report(),
+            id = "no packs.json"
+        ),
+        param(
+            "59ed",
+            True,
             [*FETCH, *checked(), "mise run data:pack"],
             Report(
                 stop = Stop(
@@ -921,6 +930,7 @@ def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
     data        : Store,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
+    pinned      : bool,
     recorded    : str,
     report      : Report,
     updating    : Updating
@@ -930,7 +940,7 @@ def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
     other than the one `parts.json` records for it, the update stops at
     the pack before it renders or commits anything, naming the part once
     and each rebuild recording it again ahead of the update, and carries on
-    where the two agree.
+    where the two agree or the checkout holds no `packs.json`.
     """
     level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
     part   = {"058_035.nc": "912f"}
@@ -953,7 +963,7 @@ def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
         lambda: Packs(
             assets = frozendict({level3.asset: Pin(digest="sha256:0a", size=1)}),
             parts  = "a"
-        )
+        ) if pinned else None
     )
     update, _ = updating()
 

@@ -891,7 +891,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
                 pinned.packed(Store().packs, progress.held)
             )
         ):
-            parts = dict.fromkeys(chain.from_iterable(differing.values()))
+            parts = dict.fromkeys(*paths for paths in differing.values())
             raise Stopped(
                 Stop(
                     command = ", then ".join(
