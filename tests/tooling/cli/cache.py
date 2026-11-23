@@ -144,9 +144,9 @@ def test_cache_check_closes_on_the_failure_line(
 ):
     """
     Asserts that `tidemark cache --check`, both streams read from one
-    console, prints each notice and each line differing above the failure
-    line naming the cache directory and counting the steps it could not
-    compare.
+    console, prints each notice and each line for a result that differs
+    above the failure line naming the cache directory and counting the steps
+    it could not compare.
     """
     monkeypatch.setattr(Graph, "check", lambda self: checked)
     monkeypatch.chdir(Graph.destination().parent.parent)
