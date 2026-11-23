@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount }      from '@vue/test-utils'
-import { describe, expect, vi }        from 'vitest'
-import { defineComponent, h, markRaw } from 'vue'
+import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi }                    from 'vitest'
+import { defineComponent, h, markRaw }             from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -67,9 +67,8 @@ const feet = (shown: VueWrapper): string[] =>
  * Each side's header in the split preview, the release's and then the
  * rebuild's.
  */
-async function headers(): Promise<HTMLElement[]> {
-  const shown = await opened()
-  return shown.findAll('span[title^="127.0.0.1:"]').map(port => port.element.parentElement!)
+async function headers(): Promise<DOMWrapper<Element>[]> {
+  return (await opened()).findAll('span:has(> [title^="127.0.0.1:"])')
 }
 
 /**
@@ -121,11 +120,20 @@ describe('the walkthrough', () => {
     await shown.find('[role="region"] button.group').trigger('click')
     expect(shown.find('[aria-expanded="true"]').attributes('aria-controls')).toMatch(/-panel-2$/u)
   })
+
+  test('names each site a step opens by its full address', async () => {
+    const links = (await opened()).findAll('a[href^="http://127.0.0.1:"]')
+    expect(links.map(link => [link.attributes('href'), link.get('span').text()])).toStrictEqual([
+      ['http://127.0.0.1:4173', '127.0.0.1:4173'],
+      ['http://127.0.0.1:4174', '127.0.0.1:4174'],
+      ['http://127.0.0.1:4174/reproduce/sandbox/', '127.0.0.1:4174']
+    ])
+  })
 })
 
 describe('the split preview', () => {
   test('heads each side with its name and its port alone, the full address as the port’s title', async () => {
-    expect((await headers()).map(head => Array.from(head.children, part => [
+    expect((await headers()).map(head => Array.from(head.element.children, part => [
       part.textContent, part.getAttribute('title')
     ]))).toStrictEqual([
       [['Release 1.3.0', null], [':4173', '127.0.0.1:4173']],
@@ -133,8 +141,8 @@ describe('the split preview', () => {
     ])
   })
 
-  test('keeps each header on one line, so both graphics stand at one height', async () => {
-    expect((await headers()).map(head => head.classList.contains('flex-wrap'))).toStrictEqual([false, false])
+  test('wraps neither header, so both graphics stand at one height', async () => {
+    expect((await headers()).map(head => head.classes('flex-wrap'))).toStrictEqual([false, false])
   })
 })
 
