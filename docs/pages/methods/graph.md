@@ -38,7 +38,7 @@ A step reading a directory under `data/` reads it through a snapshot, which hold
 
 Those steps, `catalog`, `harmonics`, and `ratings`, which read the tables the package ships, and each saver writing a table into a run's directory are computed on every run, since no key covers the files they read or write. Since `tracks` reads the snapshot of the parts in place of the settings, its result is read back whatever setting moves that the fetch's request leaves out.
 
-[`tidemark cache`](../reproduce/commands.md#tidemark-cache) names the file holding each kept result beside whether the most recent run computed it, and under `--check` computes every kept step again with nothing read back, naming each whose result differs from the one kept under the same key. [`mise run data:clean`](../reproduce/tasks.md#data) reaches `data/` alone, so the cache stays until `.cache/hamilton/` is deleted by hand.
+[`tidemark cache`](../reproduce/commands.md#tidemark-cache) names the file holding each kept result beside whether the most recent run computed it, and under `--check` computes every kept step again with nothing read back, naming each whose result differs from the one kept under the same key and each whose key the cache does not hold, which it could not compare. A change to any module of the package gives every step a new key, so the check fails where it could not compare every kept step, closing on a line that counts those steps and names [`tidemark run`](../reproduce/commands.md#tidemark-run), which files each result under its new key. [`mise run data:clean`](../reproduce/tasks.md#data) reaches `data/` alone, so the cache stays until `.cache/hamilton/` is deleted by hand.
 
 ## Every Setting Declared Once
 

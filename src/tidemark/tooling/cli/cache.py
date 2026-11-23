@@ -12,6 +12,7 @@ from cyclopts import Parameter
 from typing   import Annotated
 
 from tidemark.analysis.pipeline.graph import Graph
+from tidemark.site.identity.terminal  import Failure, Unit, documented, relative
 from tidemark.tooling.cli.logs        import Verbose
 from tidemark.tooling.cli.screen      import screen
 
@@ -23,8 +24,11 @@ def cache(
         Parameter(
             help = (
                 "Computes every kept step again with no result read back, prints "
-                "one line for each step whose result differs from the one kept "
-                "under the same key, and exits 1 where any does."
+                "one line for each step whose key the cache does not hold and one "
+                "for each step whose result differs from the one kept under the "
+                "same key, and exits 1 where any result differs or it could not "
+                "compare every kept step, closing on a failure line counting the "
+                "steps it could not compare."
             )
         )
     ] = False,
@@ -56,6 +60,23 @@ def cache(
         return "\n".join(Graph.over().report)
 
     with shown.computing() as progress:
-        drifted = Graph.over(progress=progress).check()
+        checked = Graph.over(progress=progress).check()
 
-    return shown.drifted(drifted)
+    shown.noted(checked.unchecked)
+    shown.drifted(checked.differing)
+
+    if unchecked := len(checked.unchecked):
+        shown.errors.print(
+            Failure(
+                item    = relative(Graph.destination()),
+                link    = documented("reproduce/commands#tidemark-run"),
+                problem = (
+                    f"holds no result to compare for {unchecked} "
+                    f"of {len(checked.computed)} kept "
+                    f"{Unit.STEP.counted(len(checked.computed))}"
+                ),
+                remedy = "tidemark run"
+            )
+        )
+
+    return 1 if unchecked or checked.differing else 0

@@ -4,9 +4,12 @@ what it says before one has happened, and the status its check exits with.
 """
 
 from common.cli import invoke
-from pytest     import MonkeyPatch, mark, param
+from loguru     import logger
+from pytest     import MonkeyPatch, mark, param, raises
 
-from tidemark.analysis.pipeline.graph import Graph
+from tidemark.analysis.pipeline.graph   import Graph
+from tidemark.analysis.pipeline.schemas import Recheck
+from tidemark.tooling.cli               import app, terminal
 
 pytestmark = [mark.reads(), mark.usefixtures("shelved")]
 
@@ -47,27 +50,115 @@ def test_cache_names_each_kept_step_beside_whether_the_last_run_computed_it():
 
 
 @mark.parametrize(
-    "drifted, code",
+    "held, code, printed, failed",
     [
-        param([], 0, id="clean"),
-        param(["stations computes a result other than ..."], 1, id="drifted")
+        param({"stations": "a", "tides": "b"}, 0, "", "", id="clean"),
+        param(
+            {"stations": "a", "tides": "c"},
+            1,
+            "tides computes a result other than the one the cache keeps under its key",
+            "",
+            id = "drifted"
+        ),
+        param(
+            {"stations": "a"},
+            1,
+            "Notice ▌ tides the cache keeps no result under its key to compare",
+            "holds no result to compare for 1 of 2 kept steps · tidemark run",
+            id = "partial"
+        ),
+        param(
+            {"tides": "c"},
+            1,
+            "Notice ▌ stations the cache keeps no result under its key to compare "
+            "tides computes a result other than the one the cache keeps under its key",
+            "holds no result to compare for 1 of 2 kept steps · tidemark run",
+            id = "unchecked-and-drifted"
+        ),
+        param(
+            {},
+            1,
+            "Notice ▌ stations the cache keeps no result under its key to compare "
+            "Notice ▌ tides the cache keeps no result under its key to compare",
+            "holds no result to compare for 2 of 2 kept steps · tidemark run",
+            id = "compared-none"
+        )
     ]
 )
 @mark.usefixtures("data")
-def test_cache_check_exits_on_whether_a_kept_result_differs(
+def test_cache_check_exits_on_whether_a_result_differs_or_a_step_went_uncompared(
     code        : int,
-    drifted     : list[str],
-    monkeypatch : MonkeyPatch
+    failed      : str,
+    held        : dict[str, str],
+    monkeypatch : MonkeyPatch,
+    printed     : str
 ):
     """
-    Asserts that `tidemark cache --check` prints each line the graph's check
-    finds and exits 1 where it finds any, and 0 where it finds none.
+    Asserts that `tidemark cache --check` prints each step the graph's
+    check could not compare and each line it finds differing, closes on a
+    failure line counting the steps it could not compare where there are
+    any, and exits 1 where a result differs or a step went uncompared, and
+    0 otherwise.
     """
-    monkeypatch.setattr(Graph, "check", lambda self: drifted)
+    checked = Recheck(
+        computed = frozendict(stations="a", tides="b"),
+        held     = frozendict(held)
+    )
+    monkeypatch.setattr(Graph, "check", lambda self: checked)
     result = invoke("cache", "--check")
 
-    assert result.code == code
-    assert result.unwrapped.endswith("\n".join(drifted))
+    assert (result.code, result.unwrapped) == (code, printed)
+    assert result.reported.endswith(failed)
+    assert bool(result.reported) == bool(failed)
+
+
+@mark.parametrize(
+    "checked, printed",
+    [
+        param(
+            Recheck(computed=frozendict(tides="b")),
+            "Notice ▌ tides the cache keeps no result under its key to compare "
+            "Failed ▌ .cache/hamilton holds no result to compare for 1 of 1 kept step "
+            "· tidemark run",
+            id = "unchecked"
+        ),
+        param(
+            Recheck(
+                computed = frozendict(stations="a", tides="b"),
+                held     = frozendict(stations="c")
+            ),
+            "Notice ▌ tides the cache keeps no result under its key to compare "
+            "stations computes a result other than the one the cache keeps "
+            "under its key "
+            "Failed ▌ .cache/hamilton holds no result to compare for 1 of 2 kept steps "
+            "· tidemark run",
+            id = "unchecked-and-drifted"
+        )
+    ]
+)
+@mark.usefixtures("data")
+def test_cache_check_closes_on_the_failure_line(
+    checked     : Recheck,
+    monkeypatch : MonkeyPatch,
+    printed     : str
+):
+    """
+    Asserts that `tidemark cache --check`, both streams read from one
+    console, prints each notice and each line for a result that differs
+    above the failure line naming the cache directory and counting the steps
+    it could not compare.
+    """
+    monkeypatch.setattr(Graph, "check", lambda self: checked)
+    monkeypatch.chdir(Graph.destination().parent.parent)
+    shared = terminal.console(stderr=False, width=80)
+
+    with raises(SystemExit) as exit, shared.capture() as captured:
+        try:
+            app(["cache", "--check"], console=shared, error_console=shared)
+        finally:
+            logger.complete()
+
+    assert (exit.value.code, " ".join(captured.get().split())) == (1, printed)
 
 
 @mark.usefixtures("clone")

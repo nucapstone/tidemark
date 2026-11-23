@@ -45,7 +45,7 @@ tidemark cache [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key, and exits 1 where any does* |
+| `--check` | No value | Off | *Computes every kept step again with no result read back, prints one line for each step whose key the cache does not hold and one for each step whose result differs from the one kept under the same key, and exits 1 where any result differs or it could not compare every kept step, closing on a failure line counting the steps it could not compare* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Name the file holding each step's kept result, beside whether the most recent run computed it:
