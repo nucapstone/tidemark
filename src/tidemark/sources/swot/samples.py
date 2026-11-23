@@ -1,11 +1,12 @@
 """
-Holds `Samples`, the samples table, kept as one Parquet file per part of the
-Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed fetches
-in the `samples/` folder of the SWOT directory in `data/`, beside `Footer`,
-what one file of it records, and `Sampling`, what every file is read with.
-`tidemark fetch swot` brings the folder up to date after each fetch, as
-`tidemark run` does in its `samples` step, and the `heights` and `selection`
-steps read it, as `docs:render` does to draw the methods page's passes.
+Holds `Samples`, the samples table, kept as one Parquet file per part of
+the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed
+fetches in the `samples/` folder of the SWOT directory in `data/`, beside
+`Drawn`, one part staged again, `Footer`, what one file of it records, and
+`Sampling`, what every file is read with. `tidemark fetch swot` brings the
+folder up to date after each fetch, as `tidemark run` does in its `samples`
+step, and the `heights` and `selection` steps read it, as `docs:render` does
+to draw the methods page's passes.
 """
 
 from ast                import AsyncFunctionDef, ClassDef, Constant, Expr as Standalone, FunctionDef, Module, dump
@@ -37,6 +38,30 @@ from tidemark.sources.storage.store    import Fingerprint, Request, Snapshot, So
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.schemas     import Parts, Reach, Subset
+
+
+class Drawn(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One part `Samples.restaged` staged again, beside every digest it was
+    checked under, so a part whose fetch or sampling has changed since
+    compares unequal to the one checked.
+    """
+
+    name: str
+    """
+    The part's name.
+    """
+
+    sampling: str
+    """
+    The SHA-256 digest of the manifest `Samples.sampling` writes, in
+    hexadecimal.
+    """
+
+    stamp: frozendict[str, str]
+    """
+    The digests `Parts.stamps` of the part's fetch gives it.
+    """
 
 
 class Footer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -591,27 +616,41 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             unsmoothed = Subset.over(catalog, config, Variant.UNSMOOTHED)
         )
 
-    def restaged(self, cores: Executor, count: int, drawing: Random) -> list[str]:
+    def restaged(
+        self,
+        checked : Collection[Drawn],
+        cores   : Executor,
+        count   : int,
+        drawing : Random
+    ) -> dict[Drawn, bool]:
         """
         Stages again on `cores` `count` parts of each fetch, drawn through
-        `drawing` from the parts its directory holds, into a temporary
-        folder, as `update` stages each, and compares each with the samples
-        file the folder keeps for it, so a change to what the samples are
-        read with that `sampling` does not record reads as a part that
-        differs.
+        `drawing` from the parts its directory holds, those `checked` leaves
+        out ahead of the rest, into a temporary folder, as `update` stages
+        each, and compares each with the samples file the folder keeps for
+        it, so a change to what the samples are read with that `sampling`
+        does not record reads as a part that differs.
 
         Returns:
-            The name of each part whose kept file is missing, records
-            digests other than its fetch's, or holds other samples than the
-            part staged again, in the order the fetches and the draws name
-            them.
+            Whether the kept file of each part drawn is there, records its
+            fetch's digests, and holds the samples of the part staged again,
+            in the order the fetches and the draws name them.
         """
-        with TemporaryDirectory(prefix="tidemark-samples.") as folder:
-            differing = []
+        sampling = sha256(self.sampling.manifest.encode()).hexdigest()
+        alike    = {}
 
+        with TemporaryDirectory(prefix="tidemark-samples.") as folder:
             for fetch in self.fetches:
                 stamps = fetch.stamps
-                drawn  = drawing.sample(sorted(stamps), min(count, len(stamps)))
+                parts  = {
+                    path: Drawn(name=path.name, sampling=sampling, stamp=stamp)
+                    for path, stamp in sorted(stamps.items())
+                }
+                # The sort is stable, so each group keeps the order it was drawn in.
+                drawn = sorted(
+                    drawing.sample(list(parts), len(parts)),
+                    key = lambda path: parts[path] in checked
+                )[:count]
                 staged = [Path(folder, self.table(path).name) for path in drawn]
                 list(
                     cores.map(
@@ -622,18 +661,17 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         staged
                     )
                 )
-                differing += [
-                    path.name
-                    for path, again in zip(drawn, staged, strict=True)
-                    if not (
+                alike |= {
+                    parts[path]: bool(
                         (kept := self.table(path)).is_file()
                         and (footer := Footer.read(kept))
                         and footer.records(stamps[path])
                         and read_parquet(kept).equals(read_parquet(again))
                     )
-                ]
+                    for path, again in zip(drawn, staged, strict=True)
+                }
 
-            return differing
+        return alike
 
     def table(self, path: Path) -> Path:
         """
