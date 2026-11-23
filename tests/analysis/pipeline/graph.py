@@ -513,20 +513,18 @@ def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
     found = Graph.over(PipelineConfig(), MODULE).check()
 
     assert [notice.item for notice in found.unchecked] == ["samples"]
-    assert (found.differing, found.compared_none) == ([], True)
+    assert (found.differing, dict(found.held)) == ([], {})
 
 
 def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
     """
-    Asserts that the check over a cache no run has written finds nothing
-    to compare and computes no step, so it does not fail as a check that
-    compared none of the kept steps.
+    Asserts that the check over a cache no run has written finds nothing to
+    compare and computes no step, so it names no step as unchecked.
     """
     graph = Graph.over(config, MODULE)
     found = graph.check()
 
-    assert found == Recheck()
-    assert not found.compared_none
+    assert (found, found.unchecked) == (Recheck(), [])
     assert graph.driver.cache.run_ids == []
 
 
@@ -573,7 +571,7 @@ def test_checking_names_a_kept_step_whose_key_changed_as_unchecked(
     """
     Asserts that once a change to its module gives a kept step a key the
     cache does not hold, the check names that step as unchecked rather than
-    passing it, and reads as having compared none of the kept steps.
+    passing it, so it compares none of the kept steps.
     """
     source = "def text() -> str:\n    return 'kept'\n"
     modules({"rekeyed.py": source})
@@ -582,13 +580,13 @@ def test_checking_names_a_kept_step_whose_key_changed_as_unchecked(
 
     before = graph.check()
 
-    assert (before.unchecked, before.compared_none) == ([], False)
+    assert (before.unchecked, before.held) == ([], before.computed)
 
     modules({"rekeyed.py": f"{source}\n\ndef other() -> str:\n    return 'added'\n"})
     found = graph.check()
 
     assert [notice.item for notice in found.unchecked] == ["text"]
-    assert (found.differing, found.compared_none) == ([], True)
+    assert (found.differing, dict(found.held)) == ([], {})
 
 
 def test_compute_hands_a_stand_in_to_every_step_reading_the_step_it_replaces(

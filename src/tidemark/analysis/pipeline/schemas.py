@@ -145,14 +145,6 @@ class Recheck(BaseModel, extra="forbid", frozen=True):
     held     : frozendict[str, str] = frozendict()
 
     @property
-    def compared_none(self) -> bool:
-        """
-        Tells whether the check compared none of the steps it computed,
-        where it computed any.
-        """
-        return bool(self.computed) and not self.held
-
-    @property
     def differing(self) -> list[str]:
         """
         Writes one line for each step whose result reads differently from

@@ -48,26 +48,29 @@ def test_cache_names_each_kept_step_beside_whether_the_last_run_computed_it():
 
 
 @mark.parametrize(
-    "held, code, printed",
+    "held, code, printed, failed",
     [
-        param({"stations": "a", "tides": "b"}, 0, "", id="clean"),
+        param({"stations": "a", "tides": "b"}, 0, "", "", id="clean"),
         param(
             {"stations": "a", "tides": "c"},
             1,
             "tides computes a result other than the one the cache keeps under its key",
+            "",
             id = "drifted"
         ),
         param(
             {"stations": "a"},
-            0,
+            1,
             "Notice ▌ tides the cache keeps no result under its key to compare",
-            id = "unchecked"
+            "holds no result to compare for 1 of 2 kept steps · tidemark run",
+            id = "partial"
         ),
         param(
             {"tides": "c"},
             1,
             "Notice ▌ stations the cache keeps no result under its key to compare "
             "tides computes a result other than the one the cache keeps under its key",
+            "holds no result to compare for 1 of 2 kept steps · tidemark run",
             id = "unchecked-and-drifted"
         ),
         param(
@@ -75,21 +78,25 @@ def test_cache_names_each_kept_step_beside_whether_the_last_run_computed_it():
             1,
             "Notice ▌ stations the cache keeps no result under its key to compare "
             "Notice ▌ tides the cache keeps no result under its key to compare",
+            "holds no result to compare for 2 of 2 kept steps · tidemark run",
             id = "compared-none"
         )
     ]
 )
 @mark.usefixtures("data")
-def test_cache_check_exits_on_whether_a_result_differs_or_none_was_compared(
+def test_cache_check_exits_on_whether_a_result_differs_or_a_step_went_uncompared(
     code        : int,
+    failed      : str,
     held        : dict[str, str],
     monkeypatch : MonkeyPatch,
     printed     : str
 ):
     """
-    Asserts that `tidemark cache --check` prints each step the graph's check
-    could not compare and each line it finds differing, and exits 1 where a
-    result differs or it compared none of the kept steps, and 0 otherwise.
+    Asserts that `tidemark cache --check` prints each step the graph's
+    check could not compare and each line it finds differing, closes on a
+    failure line counting the steps it could not compare where there are
+    any, and exits 1 where a result differs or a step went uncompared, and
+    0 otherwise.
     """
     checked = Recheck(
         computed = frozendict(stations="a", tides="b"),
@@ -99,6 +106,8 @@ def test_cache_check_exits_on_whether_a_result_differs_or_none_was_compared(
     result = invoke("cache", "--check")
 
     assert (result.code, result.unwrapped) == (code, printed)
+    assert result.reported.endswith(failed)
+    assert bool(result.reported) == bool(failed)
 
 
 @mark.usefixtures("clone")
