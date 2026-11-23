@@ -630,7 +630,8 @@ def test_the_join_near_reads_through_hashes_only_the_gauges():
     """
     Asserts that the join `Samples.near` reads through is an equality join
     whose hash table holds the gauges, so the samples pass through it on the
-    streaming engine without being gathered in memory.
+    streaming engine without being gathered in memory, and that the samples
+    are filtered on the key combining band and strip before they reach it.
     """
     plan = Samples.near(5_000, Catalog.shipped().stations, []).explain()
 

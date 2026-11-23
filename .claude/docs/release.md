@@ -93,6 +93,7 @@ Every refusal stops the run before the write it guards and names the command to 
 | `main moved from X to Y` | `gha:roll` | *Nothing beyond the rerun, which reads the new head and the files its `packs.json` pins* |
 | `The checks of X at Y failed` | `gha:roll` | *Read the lines each check printed above. Where the tables differ, run `mise run data:update -- --issue <N>` from the worktree of an open issue, which rebuilds the tables from the readings the sources now serve and pins them again, then merge the pull request holding what it writes. Otherwise merge a fix to `main`* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
+| `mise run site:install failed in this checkout` | `gha:roll` | *Run `mise run site:install` in that checkout until it passes* |
 | `X was published while the files went up` | `gha:roll` | *Nothing beyond the roll's rerun, which skips the files and rolls the milestones over* |
 | `X and packs.json on Y differ in Z` | `gha:roll` | *Nothing beyond the rerun, whose attach replaces each file that differs* |
 

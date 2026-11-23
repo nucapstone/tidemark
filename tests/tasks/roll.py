@@ -28,7 +28,7 @@ from threading         import Event
 from types             import ModuleType
 from unittest.mock     import MagicMock
 
-from tidemark.sources.storage.releases import Pack, Packs, Release
+from tidemark.sources.storage.releases import Pack, Packed, Packs, Release
 from tidemark.sources.storage.store    import Store
 from tidemark.tooling.repo.replays     import Check, Checked, Replay
 
@@ -477,19 +477,21 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     """
     Asserts that the rollover sends exactly the commands its snapshot holds,
     one per line, each write beside the body it carries. The snapshots pin
-    the reads of the open milestones, the releases, and the open issues and
-    pull requests, the released milestone's closed items, then the commit
-    `main` heads, the runs on that commit read before the plan and again
-    before the upload, the run of `gha:attach`, the draft read again and
-    `main`'s head read again, both read once more after the replay, the
-    draft published at that commit in one `gh release edit`, `🌊 Pages` run
-    on `main` for the release, the milestone opened with no due date, even
-    where the released one carries one, each item moved into it by number,
-    and the released milestone closed by number, as well as a dry run's
-    reads alone, a second run that skips each step an earlier run took,
-    whether it stopped after publishing, after opening the next milestone
-    and moving one item, or after moving every item, and the milestone
-    `--next` names opened in place of the next minor release's.
+    the reads of the open milestones, the releases, and the open issues
+    and pull requests, the released milestone's closed items, then the
+    commit `main` heads, the commit the checkout heads and the changes `git
+    status` lists there, the runs on that commit beside the latest `🌊 CI`
+    on `main`, read before the plan and again as the checks start, `main`'s
+    head read again once the checks end, the run of `gha:attach`, the
+    draft read again and `main`'s head read again, the draft published at
+    that commit in one `gh release edit`, `🌊 Pages` run on `main` for the
+    release, the milestone opened with no due date, even where the released
+    one carries one, each item moved into it by number, and the released
+    milestone closed by number, as well as a dry run's reads alone, a second
+    run that skips each step an earlier run took, whether it stopped after
+    publishing, after opening the next milestone and moving one item, or
+    after moving every item, and the milestone `--next` names opened in
+    place of the next minor release's.
     """
     rolled(*words)
 
@@ -1715,6 +1717,28 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
     )
 
 
+def test_the_data_condition_compares_the_records_beside_the_tars_with_the_data(
+    answered    : Answerer,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that the preflight compares the record of each tar `tidemark
+    pack` wrote in `data/packs/` with the record the checkout's `data/`
+    gives now, as `records` reads it.
+    """
+    answered()
+    given    = {Pack.COOPS.tar: Packed(fingerprints={})}
+    compared = MagicMock(return_value=[])
+    monkeypatch.setattr(roll, "records", lambda _: given)
+    monkeypatch.setattr(Packs, "unmatched", compared)
+
+    rolled("--dry-run")
+
+    assert compared.call_args.args == (Store().packs, given)
+
+
 def test_the_files_kept_for_the_draft_leave_out_those_an_earlier_release_carries(
     pinning : Pinner,
     roll    : ModuleType
@@ -1739,23 +1763,6 @@ def test_the_files_kept_for_the_draft_leave_out_those_an_earlier_release_carries
         f"{len(PINNED) - 1} of the {len(PINNED) - 1} files packs.json on {HEAD} "
         "pins to the draft differ there, each kept in .cache/releases/"
     )
-
-
-def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
-    """
-    Asserts that `mise run gha:roll` asks for confirmation before the task
-    runs, so a run with no terminal to answer it exits 1 naming the prompt.
-    The prompt stops the run before the task reads GitHub or the checkout.
-    """
-    ran = run(
-        ["mise", "run", "--skip-deps", "--skip-tools", "gha:roll"],
-        capture_output = True,
-        cwd            = ROOT,
-        stdin          = DEVNULL,
-        text           = True
-    )
-
-    assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
 
 
 @mark.parametrize(
@@ -1785,6 +1792,23 @@ def test_each_stage_prints_its_time_and_its_reason_past_a_minute(
         pass
 
     assert capsys.readouterr().err == printed
+
+
+def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
+    """
+    Asserts that `mise run gha:roll` asks for confirmation before the task
+    runs, so a run with no terminal to answer it exits 1 naming the prompt.
+    The prompt stops the run before the task reads GitHub or the checkout.
+    """
+    ran = run(
+        ["mise", "run", "--skip-deps", "--skip-tools", "gha:roll"],
+        capture_output = True,
+        cwd            = ROOT,
+        stdin          = DEVNULL,
+        text           = True
+    )
+
+    assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
 
 
 def test_the_rollover_watches_each_run_in_progress_while_it_checks(
