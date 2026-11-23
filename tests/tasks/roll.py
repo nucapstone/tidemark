@@ -304,10 +304,11 @@ def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None
     Makes the function pointing every check of `Replay.checks` at a
     Python program this interpreter runs, which `fp` lets through, since
     pytest-subprocess 1.6.0 fakes an asyncio process with a pipe transport
-    Python 3.15 cannot finalize. Each check prints the folder Hamilton keeps
-    its results in, beside whether that folder exists, and the compare check
-    prints `Hohonu_tide_Bath_ME holds other readings` to stderr and fails
-    where it is told to.
+    Python 3.15 cannot finalize, and answers the install of the site's
+    packages ahead of them. Each check prints the folder Hamilton keeps its
+    results in, beside whether that folder exists and the folder it runs in,
+    and the compare check prints `Hohonu_tide_Bath_ME holds other readings`
+    to stderr and fails where it is told to.
 
     Returns:
         The function taking whether the compare check fails.
@@ -320,7 +321,7 @@ def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None
             "from os import environ\n"
             "from pathlib import Path\n"
             "cache = Path(environ['HAMILTON_CACHE_DIR'])\n"
-            "print(cache, cache.exists(), flush=True)\n"
+            "print(cache, cache.exists(), Path.cwd(), flush=True)\n"
         )
         checks = {name: (executable, "-c", printing) for name in Checked} | {
             Checked.COMPARE: (
@@ -334,6 +335,7 @@ def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None
 
         for command in checks.values():
             fp.pass_command(list(command))
+        fp.register(["mise", "run", "site:install"])
 
     return pointing
 
@@ -1612,16 +1614,18 @@ def test_a_dry_run_proves_the_draft_and_prints_each_stage_time_sending_nothing(
 
 def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     checking    : Callable[[bool], None],
+    fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
     roll        : ModuleType,
     tmp_path    : Path
 ):
     """
-    Asserts that `Matching.read` runs every check of `Replay.checks` in the
-    checkout, each with a cache folder of its own that holds nothing yet,
-    removed once the checks end, rather than the Hamilton cache the checkout
-    keeps, and stages the samples table's parts again on a pool, naming each
-    failing check and each line it printed.
+    Asserts that `Matching.read` installs the site's packages in the
+    checkout, then runs every check of `Replay.checks` there, each with a
+    cache folder of its own that holds nothing yet, removed once the checks
+    end, rather than the Hamilton cache the checkout keeps, and stages the
+    samples table's parts again on a pool, naming each failing check and
+    each line it printed.
     """
     checking(True)
     monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
@@ -1633,24 +1637,25 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
 
     matching = roll.Matching.read()
     printed  = {
-        Path(path): exists
-        for path, exists in (check.lines[0].split() for check in matching.checks)
+        Path(path): (exists, Path(cwd))
+        for path, exists, cwd in (check.lines[0].split() for check in matching.checks)
     }
 
     assert (
-        {path.name: exists for path, exists in printed.items()},
+        {path.name: found for path, found in printed.items()},
         [check.passed for check in matching.checks],
         matching.checks[0].lines[1:],
         matching.restaged,
         staged.restaged.call_args.args[:2],
-        any(path.parent.exists() for path in printed)
+        any(path.parent.exists() for path in printed),
+        fp.call_count(["mise", "run", "site:install"])
     ) == (
-        dict.fromkeys(map(str, Checked), "False"),
+        dict.fromkeys(map(str, Checked), ("False", tmp_path)),
         [name != Checked.COMPARE for name in Replay.checks],
         ["Hohonu_tide_Bath_ME holds other readings"],
         ("a.nc",),
         ("cores", roll.Matching.sampled),
-        False
+        False, 1
     )
 
 

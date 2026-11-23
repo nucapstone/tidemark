@@ -294,7 +294,9 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
     table.table(first).unlink()
     table.table(second).unlink()
 
-    assert len(table.restaged(cores, 1, Random(0))) == 1
+    assert table.restaged(cores, 1, Random(0)) == [
+        Random(0).sample(sorted([first, second]), 1)[0].name
+    ]
 
 
 @mark.parametrize(

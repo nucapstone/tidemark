@@ -285,14 +285,16 @@ class Matching(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def read(cls) -> Self:
         """
-        Runs every check of `Replay.checks` at once inside the checkout
-        `Store.repository` resolves, under its own environment as
-        `Clone.environment` sets it, each computing into an empty Hamilton
-        cache of its own in a temporary folder, so `tidemark compare
-        --check` and `tidemark measure --check` compute every step again
-        from the checkout's `data/` against the tables it ships, then stages
-        again `sampled` parts of each fetch of the samples table on a pool
-        of processes, as `Samples.restaged` compares them.
+        Installs the site's locked packages in the checkout
+        `Store.repository` resolves, which the snapshot check reads past
+        the dependency it skips, then runs every check of `Replay.checks`
+        at once inside it, under its own environment as `Clone.environment`
+        sets it, each computing into an empty Hamilton cache of its own
+        in a temporary folder, so `tidemark compare --check` and `tidemark
+        measure --check` compute every step again from the checkout's
+        `data/` against the tables it ships, then stages again `sampled`
+        parts of each fetch of the samples table on a pool of processes, as
+        `Samples.restaged` compares them.
         """
         with (
             timed(
@@ -302,11 +304,14 @@ class Matching(BaseModel, extra="forbid", frozen=True):
             ),
             TemporaryDirectory(prefix="tidemark-roll.") as caches
         ):
-            checks = Check.every(
-                Clone(path=Store.repository()),
-                Replay.checks,
-                caches = Path(caches)
+            checkout = Clone(path=Store.repository())
+            run(
+                ["mise", "run", "site:install"],
+                check = True,
+                cwd   = checkout.path,
+                env   = checkout.environment
             )
+            checks = Check.every(checkout, Replay.checks, caches=Path(caches))
 
         with (
             timed(
@@ -981,9 +986,9 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         - The checks `Matching.read` runs over the checkout pass, while
           the runs `Runs.watched` names on `head` end, as `Runs.watch`
-          waits on them, each passing, beside the latest `🌊 CI` on `main`,
-          and `main` still heads `head` once the checks end, as `moved`
-          reads it
+          waits on them, each having run there and none failing, the latest
+          `🌊 CI` on `main` passed, and `main` still heads `head` once the
+          checks end, as `moved` reads it
         - `gha:attach` leaves the draft carrying every pinned file under its
           digest and the site whole, with no file of a tar the record leaves
           out, as `Shipment.differing` reads them, and `main` still heads
@@ -991,11 +996,12 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             SystemExit: Where a check fails, naming each line it printed,
-                        a run on `head` fails, `main` moves, `gha:attach`
-                        fails, the release is published meanwhile, or the
-                        draft differs from its pins, naming each file,
-                        before the draft is published, naming the command to
-                        run again.
+                        a part staged again differs, a run on `head` fails
+                        or never ran, the latest `🌊 CI` on `main` has
+                        not passed, `main` moves, `gha:attach` fails, the
+                        release is published meanwhile, or the draft differs
+                        from its pins, naming each file, before the draft is
+                        published, naming the command to run again.
         """
         version = self.released.version
 

@@ -1859,7 +1859,10 @@ def test_a_tar_is_written_again_without_its_record_or_short_of_a_piece(
             id = "data packing otherwise"
         ),
         param(
-            lambda _, records: records.update({Pack.GNSS.tar: Packed(fingerprints={})}),
+            lambda packs, records: (
+                records.update({Pack.GNSS.tar: Packed(fingerprints={})}),
+                Packed(fingerprints={}).write(packs, Pack.GNSS.tar)
+            ),
             ["gnss.tar.zst"],
             id = "a tar the record does not pin"
         )
