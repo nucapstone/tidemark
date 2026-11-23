@@ -99,9 +99,9 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('findings', 'tides')]: [
-    { after: "Against NOAA's Constants", draw: 'tide-check' },
-    { after: 'Short Records',            draw: 'tide-short' },
-    { after: 'Reading Across a Gap',     draw: 'tide-gaps'  }
+    { draw: 'tide-check', region: 'tides-checked' },
+    { draw: 'tide-short', region: 'tides-short' },
+    { after: 'Reading Across a Gap', draw: 'tide-gaps' }
   ],
 
   [sectionPage('methods', 'graph')]: [

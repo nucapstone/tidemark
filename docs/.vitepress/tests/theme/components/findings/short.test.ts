@@ -1,66 +1,128 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect }       from 'vitest'
+import { h }                      from 'vue'
 
-import * as tides                            from '../../../../lib/shared/findings/tides.ts'
-import { ShortRecords }                      from '../../../../theme/components/findings/short.tsx'
-import { NAMED, tilesIn, wordsOf }           from '../../../common/findings/tides.ts'
-import { optionsIn, pick, pickedIn, stepOn } from '../../../common/harness/controls.ts'
-import { pointingAt, resizing, test }        from '../../../common/harness/mounting.ts'
+import * as records     from '../../../../lib/shared/findings/records.ts'
+import * as tides       from '../../../../lib/shared/findings/tides.ts'
+import { ShortRecords } from '../../../../theme/components/findings/short.tsx'
+import { wordsOf }      from '../../../common/findings/tides.ts'
+import * as harness     from '../../../common/harness/mounting.ts'
+
+const { after, test } = harness
+
+/**
+ * Where each hit of the large target stands.
+ */
+const landedIn = (widget: VueWrapper): string[] => largeIn(widget).findAll('[data-part=hit]')
+  .map(hit => `${hit.attributes('cx')} ${hit.attributes('cy')}`)
+
+const largeIn = (widget: VueWrapper) => widget.get('svg[role=group]')
+
+const tileOf = (widget: VueWrapper, named: string) => widget.findAll('li button').find(tile => tile.text().startsWith(named))!
 
 describe('the short records figure', () => {
-  test('names each constituent in its key with what raises it and its period', () => {
-    expect(tilesIn(mount(ShortRecords))).toStrictEqual(NAMED)
+  test('sets a tile for each gauge, shortest record first, its days on a chip', () => {
+    expect(mount(ShortRecords).findAll('li button').map(tile => tile.text()))
+      .toStrictEqual(records.GAUGES.map(gauge => `${records.namedOf(gauge)}${gauge.days.toLocaleString('en-US')}d`))
   })
 
-  test('opens on wave height in millimeters, a line for each constituent named at its end', () => {
+  test('opens on the first gauge past 200 days, its worst departures set large', () => {
     const widget = mount(ShortRecords)
-    expect(pickedIn(widget).text()).toBe('Wave height')
-    expect(widget.text()).toContain('Typical error (RMS), mm')
-    expect(widget.findAll('[data-part=constituent]')).toHaveLength(tides.CONSTITUENTS.length)
-    expect(wordsOf(widget, 'end').toSorted()).toStrictEqual([...tides.CONSTITUENTS])
-    expect(widget.findAll('[data-part=gauge]')).toHaveLength(tides.LENGTHS.length)
+    const fort   = records.GAUGES.find(gauge => gauge.place === 'Fort Popham')!
+    expect(widget.get('button[aria-pressed=true]').text()).toBe('Fort Popham246d')
+    expect(widget.text()).toContain('Phippsburg246 days of record')
+    expect(largeIn(widget).attributes('aria-label')).toBe(records.gaugeSaid(fort))
+    expect(widget.text()).toContain(`Worst height${fort.worst.height}`)
+    expect(widget.text()).toContain(`Worst timing${fort.worst.minutes}`)
   })
 
-  test('draws the timing in degrees on a pick, moving each line and its axis', async () => {
+  test('draws the gauge a reader presses, naming its hits from the highest', async () => {
     const widget = mount(ShortRecords)
-    const before = widget.find('[data-part=constituent] circle').attributes('cy')
-    await pick(optionsIn(widget)[1]!)
-    expect(pickedIn(widget).text()).toBe('Timing')
-    expect(widget.text()).toContain('Typical error (RMS), degrees')
-    expect(widget.find('[data-part=constituent] circle').attributes('cy')).not.toBe(before)
-    expect(widget.findAll('details tbody tr')[0]!.findAll('td').at(-1)!.text()).toBe(String(tides.LENGTHS[0]!.values[tides.CONSTITUENTS.at(-1)!]!.phase))
+    await tileOf(widget, 'Lindsey Brook').trigger('click')
+    expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook58d')
+    expect(largeIn(widget).attributes('aria-label')).toMatch(/^Lindsey Brook, Rockland, 58 days of record, fit 31 times/u)
+    expect(wordsOf(widget, 'name')).toHaveLength(tides.WAVES.length)
   })
 
-  test('folds a row for each record length shut as a table', () => {
-    expect(mount(ShortRecords).findAll('details tbody tr')).toHaveLength(tides.LENGTHS.length)
+  test('lays the hits of the gauge a reader points at dashed beneath the picked one’s', async () => {
+    const widget = mount(ShortRecords)
+    expect(largeIn(widget).findAll('[data-part=ghost]')).toStrictEqual([])
+    expect(wordsOf(widget, 'note')[0]).toMatch(/^Point at a tile/u)
+    await tileOf(widget, 'Port Clyde').trigger('pointerenter')
+    expect(wordsOf(widget, 'note')).toStrictEqual(['Dashed: Port Clyde, 1,084 days of record, beside the picked gauge.'])
+    await after(1)
+    expect(largeIn(widget).findAll('[data-part=ghost]')).toHaveLength(tides.WAVES.length)
+  })
+
+  test('lights a wave on every tile from its name on the large target', async () => {
+    const widget = mount(ShortRecords, { attachTo: document.body })
+    await harness.focusing('[data-part=name][data-entry=K1]')
+    const faded = widget.findAll('[data-part=hit]').filter(hit => hit.classes('opacity-20'))
+    expect(faded).toHaveLength((tides.WAVES.length - 1) * (records.GAUGES.length + 1))
+  })
+
+  test('folds what the page hands it shut as a table', () => {
+    const widget = mount(ShortRecords, { slots: { default: () => h('table', 'Every value') } })
+    expect(widget.get('details table').text()).toBe('Every value')
+  })
+
+  test('writes no coordinate past the places a drawing rounds to', () => {
+    expect(harness.overfineOn(mount(ShortRecords))).toStrictEqual([])
   })
 })
 
-describe('the short records readout', () => {
-  test('reads out the gauges and each departure at the length a reader steps to', async () => {
+describe('the motion of the short records figure', () => {
+  test.override({ frame: 'clocked' })
+
+  test('grows every record from the shortest to its own as it is mounted', async () => {
     const widget = mount(ShortRecords)
-    await stepOn(widget.find('svg[role=slider]'), 'ArrowRight')
-    const length = tides.LENGTHS[1]!
-    expect(widget.find('[data-part=readout]').text()).toContain(`${length.days} days, ${length.gauges.join(' and ')}`)
-    expect(widget.findAll('[data-part=guide]')).toHaveLength(1)
+    const landed = landedIn(widget)
+    await after(harness.FRAME * 2)
+    expect(landedIn(widget)).not.toStrictEqual(landed)
+    await after(1500)
+    expect(landedIn(widget)).toStrictEqual(landed)
   })
 
-  test('reads out the length nearest the pointer', async () => {
+  test('grows the record a reader presses from where the hits stand', async () => {
     const widget = mount(ShortRecords)
-    const plot   = widget.find('svg[role=slider]')
-    const last   = plot.findAll('[data-part=constituent] circle').at(tides.LENGTHS.length - 1)!
-    await pointingAt(plot.element, [Number(last.attributes('cx')), Number(last.attributes('cy'))])
-    expect(widget.find('[data-part=readout]').text()).toContain(`${tides.LENGTHS.at(-1)!.days.toLocaleString('en-US')} days`)
+    await after(1500)
+    const landed = landedIn(widget)
+    await tileOf(widget, 'Port Clyde').trigger('click')
+    expect(landedIn(widget)).toStrictEqual(landed)
+    await after(1500)
+    expect(landedIn(widget)).not.toStrictEqual(landed)
+  })
+
+  test('lands at once for a reader who prefers reduced motion', async () => {
+    await harness.asking('reduce')
+    const widget = mount(ShortRecords)
+    const landed = landedIn(widget)
+    await after(harness.FRAME * 2)
+    expect(landedIn(widget)).toStrictEqual(landed)
+    await tileOf(widget, 'Port Clyde').trigger('click')
+    expect(landedIn(widget)).not.toStrictEqual(landed)
   })
 })
 
-describe('the short records figure in a narrow column', () => {
-  test('sets its title and the words under its axis on two lines in a narrow column', async () => {
-    const resize = resizing()
+describe('the layouts of the short records figure', () => {
+  test('lists the hits under the target in a phone’s column, three tiles or four to a row', async () => {
+    const resize = harness.resizing()
     const widget = mount(ShortRecords)
     await resize(390)
-    expect(wordsOf(widget, 'title')).toStrictEqual(['How far a short record’s fit', 'sits from NOAA’s'])
-    expect(wordsOf(widget, 'across')).toStrictEqual(['record length, days', 'each tick a gauge'])
+    expect(largeIn(widget).findAll('[data-part=name]')).toStrictEqual([])
+    expect(wordsOf(widget, 'name')[0]).toMatch(/^S2/u)
+    expect(widget.get('ul').attributes('style')).toContain('repeat(3')
+    await resize(500)
+    expect(widget.get('ul').attributes('style')).toContain('repeat(4')
+  })
+
+  test('sets its tiles beside the target in a desktop’s column, as many as fit', async () => {
+    const resize = harness.resizing()
+    const widget = mount(ShortRecords)
+    await resize(1200)
+    expect(widget.get('ul').attributes('style')).toContain('repeat(6')
+    await resize(1700)
+    expect(widget.get('ul').attributes('style')).toContain('repeat(10')
   })
 })

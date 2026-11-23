@@ -1,85 +1,56 @@
-import { WORDS, everyValue }           from '@tidemark/kit/chrome'
-import * as svg                        from '@tidemark/kit/drawing'
-import { type VNode, defineComponent } from 'vue'
+import { WORDS, everyValue } from '@tidemark/kit/chrome'
+import { tv }                from 'tailwind-variants/lite'
+import { defineComponent }   from 'vue'
 
-import { figure }          from '../../../lib/shared/common/lengths.ts'
-import * as tides          from '../../../lib/shared/findings/tides.ts'
-import { LOOK, useColumn } from '../../shared/drawn.tsx'
-import { tableOf }         from './figure.tsx'
-import { PARTS, titled }   from './parts.tsx'
-import * as tidal          from './tidal.tsx'
+import { LOOK }         from '../../shared/drawn.tsx'
+import { useReading }   from './reading.ts'
+import { Narrow, Wide } from './station.tsx'
+import { CHIP }         from './tidal.tsx'
 
 /**
- * The fit less NOAA at each station, one row for each station with a dot for
- * each constituent on either side of a zero line, its name in a band over the
- * row that the gridlines, drawn as short ticks across each row, leave clear, one panel for the
- * amplitude in millimeters and one for the phase in degrees, side by side on
- * a wide column and stacked on a narrow one, over every value folded shut as
- * a table.
+ * The figure's parts.
+ */
+const PARTS = tv({
+  slots: {
+    chips : 'flex flex-wrap items-center gap-6',
+    disc  : 'size-12 fill-none stroke-current stroke-1.25',
+    head  : 'flex min-h-28 min-w-0 flex-wrap items-center justify-between gap-x-12 gap-y-6',
+    plate : 'grid min-w-0 grid-cols-1 content-start gap-12 px-14 py-12',
+    title : 'm-0 min-w-0 caps text-quiet'
+  }
+})()
+
+/**
+ * The tide at the station picked as the fit's five constituents and NOAA's
+ * raise it, a dial for each constituent over a recorder drawing the tide they
+ * sum to, beside the six stations along the coast, each holding the most the
+ * fit's tide ever stands from NOAA's there, over every value folded shut as a
+ * table.
  */
 export const NoaaCheck = defineComponent({
   name  : 'NoaaCheck',
   slots : WORDS,
 
   setup(_, { slots }) {
-    const column = useColumn()
-    return () => {
-      const narrow = column.narrow.value
-      const width  = narrow ? column.across.value - 20 : (column.across.value - 34) / 2
-      return (
-        <div>
-          {slots.default?.()}
-          <div class={PARTS.base()}>
-            {tidal.constituentKey()}
-            <div class={[LOOK.chart(), 'px-10 py-10', narrow ? 'grid gap-12' : 'grid grid-cols-2 gap-14']} data-visual='tide-check' ref={column.box}>
-              {panel('amplitude', width)}
-              {panel('phase', width)}
-            </div>
-            {everyValue(() => tableOf(['Station', 'Constituent', 'Amplitude, mm', 'Phase, °'],
-              tides.CHECKED.map(row => [row.label, row.constituent, figure(row.amplitude, { signed: true }), figure(row.phase, { places: 2, signed: true })])))}
+    const reading       = useReading()
+    const { box, tier } = reading
+    return () => (
+      <div class={LOOK.base()} data-visual='tide-check' ref={box}>
+        <div class={[LOOK.plate(), PARTS.plate()]}>
+          <div class={PARTS.head()}>
+            <p class={PARTS.title()}>The tide, each wave in its own color from dial to pen</p>
+            <span class={PARTS.chips()}>
+              <span class={CHIP({ tone: 'ink' })}>cm · mm</span>
+              <span class={CHIP({ tone: 'quiet' })}>
+                <svg aria-hidden='true' class={PARTS.disc()} viewBox='0 0 12 12'><circle cx={6} cy={6} r={5} /></svg>
+                Largest miss, mm
+              </span>
+            </span>
           </div>
+          {tier.value === 'phone' ? <Narrow reading={reading} /> : <Wide reading={reading} />}
         </div>
-      )
-    }
+        {everyValue(slots.default)}
+      </div>
+    )
   }
 })
-
-/**
- * Draws the panel of the fit less NOAA in the departure `part` on a plate
- * `width` pixels wide, a row for each station with a dot for each constituent
- * about a zero line on an axis reaching past the widest departure.
- */
-function panel(part: tidal.Part, width: number): VNode {
-  const reach = Math.ceil(Math.max(...tides.CHECKED.map(row => Math.abs(row[part]))) * 1.15)
-  const left  = 6
-  const step  = 40
-  const top   = 34
-  const tall  = top + tides.STATIONS.length * step + 30
-  const x     = (value: number): number => svg.lerp(left + 8, width - 14, (value + reach) / (2 * reach))
-  const ticks = svg.range(-reach, reach, reach > 4 ? 2 : 1)
-  const named = tidal.PARTED[part]
-  return (
-    <svg aria-label={`The fit less NOAA, ${named.title.toLowerCase()}`} class={LOOK.drawing()} role='img' viewBox={`0 0 ${width} ${tall}`}>
-      {titled(`${named.title}, fit less NOAA, ${named.word}`, left, width - 14)}
-      {ticks.map(tick => [
-        <path class={tick === 0 ? PARTS.zero() : PARTS.grid()} d={svg.plumb(x(tick), tall - 30, tall - 24)} />,
-        <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(tick))} y={tall - 10}>{figure(tick, { signed: tick !== 0, trimmed: true })}</text>
-      ])}
-      {tides.STATIONS.map((station, at) => {
-        const y = top + at * step + step / 2
-        return (
-          <g data-part='station'>
-            <text class={LOOK.named()} x={left + 8} y={svg.fmt(y - 9)}>{station}</text>
-            <path class={PARTS.grid()} d={svg.level(y, left + 8, width - 14)} />
-            {ticks.map(tick => <path class={tick === 0 ? PARTS.zero() : PARTS.grid()} d={svg.plumb(x(tick), y - 6, y + 6)} data-part='tick' />)}
-            {tides.CHECKED.filter(row => row.label === station).map(row => (
-              <circle class={tidal.HUES[row.constituent]!.fill} cx={svg.fmt(x(row[part]))} cy={svg.fmt(y)} r={4}>
-                <title>{`${station} ${row.constituent}: ${figure(row[part], { places: part === 'phase' ? 2 : 1, signed: true })} ${named.unit}`}</title>
-              </circle>
-            ))}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}

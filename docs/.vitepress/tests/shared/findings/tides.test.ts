@@ -18,6 +18,12 @@ describe('the constituents the tide figures name', () => {
   })
 })
 
+describe('the timing a phase lag sets a constituent back by', () => {
+  it.each([[360, 'M2', 12.4206 * 60], [30, 'S2', 60], [-30, 'S2', -60]] as const)('reads %s degrees of %s', (degrees, name, minutes) => {
+    expect(tides.minutesOf(degrees, name)).toBeCloseTo(minutes, 2)
+  })
+})
+
 describe('the record lengths the short records figure draws', () => {
   it('groups every gauge sharing a length into one, shortest first', () => {
     const days = tides.LENGTHS.map(length => length.days)
