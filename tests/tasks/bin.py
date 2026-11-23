@@ -11,7 +11,7 @@ from common.hooks import ROOT
 from common.tasks import Placer
 from os           import environ, pathsep
 from pathlib      import Path
-from pytest       import MonkeyPatch, mark
+from pytest       import MonkeyPatch, mark, param
 from re           import search
 from subprocess   import PIPE, STDOUT, run
 
@@ -20,17 +20,43 @@ from tidemark.tooling.repo.tree import Tree
 pytestmark = mark.reads(".mise", "src/tidemark/tooling/startup")
 
 
+@mark.parametrize(
+    "command",
+    [
+        param(["x", "--", "sh", "-c", 'command -v "$0"'], id="x"),
+        param(["run", "found"], id="task")
+    ]
+)
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])
-def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(name: str):
+@mark.parametrize("behind", ["shims", "unrelated"])
+def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(
+    behind      : str,
+    command     : list[str],
+    monkeypatch : MonkeyPatch,
+    name        : str,
+    tmp_path    : Path
+):
     """
-    Asserts that a command `mise x` runs from a directory below the root of
-    the checkout finds `name` at `.mise/bin/<name>`, in the directory the
-    `_.path` of `.mise/config.toml` names relative to the checkout rather
-    than to the working directory, ahead of any program of that name the
-    machine already holds.
+    Asserts that a command `mise x` or a task runs from a directory below
+    the root of the checkout finds `name` at `.mise/bin/<name>`, in the
+    directory the `_.path` of `.mise/config.toml` names relative to the
+    checkout rather than to the working directory, where the caller's path
+    opens on `.venv/bin` and then the folder `behind`, whether or not mise
+    reads that folder as its shims folder.
     """
+    config = tmp_path / "config.toml"
+    config.write_text('[tasks.found]\nrun = "command -v"\n', encoding="utf-8")
+    monkeypatch.delenv("MISE_ACTIVATE_AGGRESSIVE", raising=False)
+    monkeypatch.setenv("MISE_GLOBAL_CONFIG_FILE", str(config))
+    monkeypatch.setenv("MISE_SHIMS_DIR", str(tmp_path / "shims"))
+    monkeypatch.setenv(
+        "PATH",
+        pathsep.join([str(ROOT / ".venv/bin"), str(tmp_path / behind)]),
+        prepend = pathsep
+    )
+
     found = run(
-        ["mise", "x", "--", "sh", "-c", f"command -v {name}"],
+        ["mise", *command, name],
         capture_output = True,
         check          = True,
         cwd            = ROOT / "src",
