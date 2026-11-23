@@ -18,11 +18,14 @@ from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain, repeat
 from pathlib            import Path
-from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, scan_parquet
+from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, read_parquet
+from polars             import scan_parquet
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
 from pydantic_core      import from_json
+from random             import Random
+from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
 
 from tidemark.analysis.geodesy.coast   import Coastline
@@ -437,10 +440,13 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         the cell of a grid holding it, to every gauge in that cell or one
         beside it. A cell spans what `Reach.spans` measures, which places
         every sample within `meters` of a gauge no more than one cell from
-        it. The hash table of the join holds only the gauges' cells, so
-        a step that collects the frame on the streaming engine keeps each
-        sample in memory only as it passes through, and the distance is
-        measured only for the few samples beside each gauge.
+        it. The scan first keeps only the samples of a cell beside a gauge,
+        through one key combining each cell's band and strip, so the join
+        and the distance read only those. The hash table of the join holds
+        only the gauges' cells, so a step that collects the frame on the
+        streaming engine keeps each sample in memory only as it passes
+        through, and the distance is measured only for the few samples
+        beside each gauge.
 
         Args:
             meters: The distance from a gauge a sample is read within.
@@ -458,9 +464,10 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             "band"  : (north // north_south).cast(Int64),
             "strip" : (east // east_west).cast(Int64)
         }
+        # A band takes 2^32 keys, more than the strips a span of one meter cuts.
+        keyed  = col("band") * 2**32 + col("strip")
         gauges = (
-            stations.lazy()
-            .select(
+            stations.select(
                 KEY,
                 gauge_latitude  = north,
                 gauge_longitude = east,
@@ -473,7 +480,16 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return (
             scan_parquet(list(tables), schema=SampleSchema.empty().schema)
             .with_columns(**cells)
-            .join(gauges, build_side="force_right", on=list(cells))
+            .filter(
+                keyed.is_in(
+                    (
+                        gauges.select(keyed.unique())
+                              .to_series()
+                              .implode()
+                    )
+                )
+            )
+            .join(gauges.lazy(), build_side="force_right", on=list(cells))
             .drop(*cells)
             .with_columns(
                 distance = Reach.RADIUS * Position(north, east).separation(
@@ -574,6 +590,50 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             level3     = AvisoSubset.over(catalog, config),
             unsmoothed = Subset.over(catalog, config, Variant.UNSMOOTHED)
         )
+
+    def restaged(self, cores: Executor, count: int, drawing: Random) -> list[str]:
+        """
+        Stages again on `cores` `count` parts of each fetch, drawn through
+        `drawing` from the parts its directory holds, into a temporary
+        folder, as `update` stages each, and compares each with the samples
+        file the folder keeps for it, so a change to what the samples are
+        read with that `sampling` does not record reads as a part that
+        differs.
+
+        Returns:
+            The name of each part whose kept file is missing, records
+            digests other than its fetch's, or holds other samples than the
+            part staged again, in the order the fetches and the draws name
+            them.
+        """
+        with TemporaryDirectory(prefix="tidemark-samples.") as folder:
+            differing = []
+
+            for fetch in self.fetches:
+                stamps = fetch.stamps
+                drawn  = drawing.sample(sorted(stamps), min(count, len(stamps)))
+                staged = [Path(folder, self.table(path).name) for path in drawn]
+                list(
+                    cores.map(
+                        fetch.staged,
+                        repeat(self.coastline),
+                        drawn,
+                        map(stamps.get, drawn),
+                        staged
+                    )
+                )
+                differing += [
+                    path.name
+                    for path, again in zip(drawn, staged, strict=True)
+                    if not (
+                        (kept := self.table(path)).is_file()
+                        and (footer := Footer.read(kept))
+                        and footer.records(stamps[path])
+                        and read_parquet(kept).equals(read_parquet(again))
+                    )
+                ]
+
+            return differing
 
     def table(self, path: Path) -> Path:
         """

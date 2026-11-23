@@ -99,9 +99,10 @@ def update(
     to yes, once the tests fail whether to record the values again,
     defaulting to yes, and once a file has changed whether to carry them
     to the pull request, defaulting to yes. Once nothing has changed, every
-    fetch passed, and the checkout is `main`'s head, it asks whether to
-    roll the release, below the checks and the plan `mise run gha:roll --
-    --dry-run` prints, defaulting to no.
+    fetch passed, and the checkout is `main`'s head, it asks whether to roll
+    the release, below the plan `mise run gha:roll -- --dry-run` prints once
+    it has run the checks the roll holds the release to, defaulting to no,
+    and offers nothing where one fails.
 
     A run that stops partway records each step it finished under
     `.cache/update/`, and a rerun from the same commit carries on past them,

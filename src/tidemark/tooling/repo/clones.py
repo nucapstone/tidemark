@@ -1,8 +1,8 @@
 """
 Holds `Clone`, a scratch clone of the repository the steps of a task run
 inside, sharing the checkout's objects and caches, which `lock:lift` tries
-a lift in, `site:replay` replays a release or the working tree in, and
-`gha:roll` checks the tars of a release in.
+a lift in and `site:replay` replays a release or the working tree in, beside
+the environment `gha:roll` runs its checks in the checkout under.
 """
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
