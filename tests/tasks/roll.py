@@ -32,7 +32,7 @@ from unittest.mock     import MagicMock
 
 from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar
 from tidemark.sources.storage.store    import Fingerprint, Store
-from tidemark.sources.swot.samples     import Drawn
+from tidemark.sources.swot.samples     import Restaged
 from tidemark.tooling.repo.replays     import Check, Checked, Replay
 
 pytestmark    = mark.reads(".mise")
@@ -179,7 +179,7 @@ the one the rollover watches.
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
-PART = Drawn(name="a.nc", sampling="0" * 64, stamp={"part": "1" * 64})
+PART = Restaged(name="a.nc", sampling="0" * 64, stamp={"part": "1" * 64})
 """
 The part every proof the stand-in for `Matching.read` runs stages again.
 """
@@ -403,11 +403,11 @@ def proved(
     """
     fp.keep_last_process(True)
     answered()
-    monkeypatch.setattr(roll, "records", lambda _: packed("2" * 64))
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("2" * 64))
     monkeypatch.setattr(roll, "stderr", StringIO())
     rolled("--dry-run")
 
-    return recording()
+    return recordings()
 
 
 @fixture
@@ -476,23 +476,7 @@ def checks(failing: Collection[Checked], restaged: Sequence[str]) -> classmethod
     )
 
 
-def opened(numbers: Iterable[int]) -> tuple[dict, ...]:
-    """
-    Lists an open issue in the released milestone for each of `numbers`,
-    titled for its number.
-    """
-    return tuple(
-        {
-            "milestone" : RELEASED,
-            "number"    : number,
-            "title"     : f"Open {number}",
-            "labels"    : []
-        }
-        for number in numbers
-    )
-
-
-def packed(digest: str) -> dict[Tar, Packed]:
+def fingerprinted(digest: str) -> dict[Tar, Packed]:
     """
     Records the tar of the NOAA stations as packed from one file holding
     `digest`.
@@ -509,7 +493,35 @@ def packed(digest: str) -> dict[Tar, Packed]:
     }
 
 
-def recording() -> Records:
+def opened(numbers: Iterable[int]) -> tuple[dict, ...]:
+    """
+    Lists an open issue in the released milestone for each of `numbers`,
+    titled for its number.
+    """
+    return tuple(
+        {
+            "milestone" : RELEASED,
+            "number"    : number,
+            "title"     : f"Open {number}",
+            "labels"    : []
+        }
+        for number in numbers
+    )
+
+
+def proven(commit: str, roll: ModuleType):
+    """
+    Records a proof of `commit` over no tar and the lockfiles `answered`
+    writes.
+    """
+    roll.Proof(
+        covered  = roll.Covered.read(commit, {}),
+        ended    = "2026-10-14T12:00:00Z",
+        matching = roll.Matching(checks=())
+    ).write(recordings()[0])
+
+
+def recordings() -> Records:
     """
     Locates the record of the `0.4` milestone's proof and the record of
     parts.
@@ -948,7 +960,7 @@ def test_a_later_proof_adds_its_parts_to_those_recorded(
     given     = []
     roll.Staged(parts={earlier}).write(staged)
     passing = checks((), ()).__func__
-    monkeypatch.setattr(roll, "records", lambda _: packed("3" * 64))
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
     monkeypatch.setattr(
         roll.Matching,
         "read",
@@ -1751,18 +1763,16 @@ def test_a_proof_that_passes_is_recorded_before_any_file_is_sent(
     a file of its own, and that a roll refused past its checks leaves both.
     """
     answered(**state)
-    monkeypatch.setattr(roll, "records", lambda _: packed("2" * 64))
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("2" * 64))
 
     with raises(SystemExit) if state else nullcontext():
         rolled(*words)
 
-    proof, staged = (loads(path.read_bytes()) for path in recording())
+    proof, staged = (loads(path.read_bytes()) for path in recordings())
 
     assert (
         proof["covered"],
-        [check["command"] for check in proof["matching"]["checks"]],
-        {check["passed"] for check in proof["matching"]["checks"]},
-        proof["matching"]["restaged"],
+        proof["matching"],
         datetime.fromisoformat(proof["ended"]).utcoffset(),
         staged
     ) == (
@@ -1770,13 +1780,21 @@ def test_a_proof_that_passes_is_recorded_before_any_file_is_sent(
             "commit" : HEAD,
             "data"   : {
                 tar.asset: loads(record.model_dump_json())
-                for tar, record in packed("2" * 64).items()
+                for tar, record in fingerprinted("2" * 64).items()
             },
             "locks"  : {lock: sha256(lock.encode()).hexdigest() for lock in LOCKS}
         },
-        [join(command) for command in Replay.checks.values()],
-        {True},
-        [],
+        {
+            "checks"   : [
+                {
+                    "command" : join(command),
+                    "passed"  : True,
+                    "lines"   : [f"Hohonu_tide_Bath_ME fails {name}"]
+                }
+                for name, command in Replay.checks.items()
+            ],
+            "restaged" : []
+        },
         timedelta(0),
         {"parts": [PART.model_dump(mode="json")]}
     )
@@ -1850,11 +1868,7 @@ def test_a_roll_that_skips_its_proof_still_meets_each_later_refusal(
     condition it reads past the checks, writing nothing to GitHub.
     """
     answered(**state)
-    roll.Proof(
-        covered  = roll.Covered.read(HEAD, {}),
-        ended    = "2026-10-14T12:00:00Z",
-        matching = roll.Matching(checks=())
-    ).write(recording()[0])
+    proven(HEAD, roll)
 
     with raises(SystemExit, match=refusal):
         rolled()
@@ -1865,14 +1879,19 @@ def test_a_roll_that_skips_its_proof_still_meets_each_later_refusal(
 @mark.parametrize(
     "changed, differing",
     [
-        param("commit", "the commit", id="the commit"),
-        param("data", f"the data/ files of {Pack.COOPS.asset}", id="data/"),
-        *(param(lock, lock, id=lock) for lock in LOCKS)
+        param(("commit",), "the commit", id="the commit"),
+        param(("data",), f"the data/ files of {Pack.COOPS.asset}", id="data/"),
+        *(param((lock,), lock, id=lock) for lock in LOCKS),
+        param(
+            ("commit", "data", *LOCKS),
+            f"the commit, the data/ files of {Pack.COOPS.asset}, {', '.join(LOCKS)}",
+            id = "every input"
+        )
     ]
 )
 def test_a_changed_input_proves_again_and_is_named(
     capsys      : CaptureFixture[str],
-    changed     : str,
+    changed     : tuple[str, ...],
     differing   : str,
     monkeypatch : MonkeyPatch,
     proved      : Records,
@@ -1881,17 +1900,17 @@ def test_a_changed_input_proves_again_and_is_named(
 ):
     """
     Asserts that a dry run over another commit, another file under `data/`,
-    or another lockfile than the recorded proof read names the one that
+    or another lockfile than the recorded proof read names each one that
     differs, runs the checks, and records the proof again in place of the
     earlier one.
     """
     path, _ = proved
-    if changed == "commit":
+    if "commit" in changed:
         path.write_text(path.read_text().replace(HEAD, MOVED), encoding="utf-8")
-    elif changed == "data":
-        monkeypatch.setattr(roll, "records", lambda _: packed("3" * 64))
-    else:
-        (Store.repository() / changed).write_text("another", encoding="utf-8")
+    if "data" in changed:
+        monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
+    for lock in {*changed} & {*LOCKS}:
+        (Store.repository() / lock).write_text("another", encoding="utf-8")
     capsys.readouterr()
 
     rolled("--dry-run")
@@ -1926,22 +1945,24 @@ def test_no_proof_that_reads_runs_the_checks(
     text   : str | None
 ):
     """
-    Asserts that a dry run with no record of a proof, or one that does not
-    read, runs the checks and records the proof.
+    Asserts that a dry run whose two records are missing, or do not read,
+    runs the checks and writes both.
     """
-    path, _ = proved
-    if text is None:
-        path.unlink()
-    else:
-        path.write_text(text, encoding="utf-8")
+    for path in proved:
+        if text is None:
+            path.unlink()
+        else:
+            path.write_text(text, encoding="utf-8")
     capsys.readouterr()
 
     rolled("--dry-run")
 
+    proof, staged = (loads(path.read_bytes()) for path in proved)
     assert (
         capsys.readouterr().out.splitlines()[-1],
-        loads(path.read_bytes())["covered"]["commit"]
-    ) == (CHECKING, HEAD)
+        proof["covered"]["commit"],
+        staged
+    ) == (CHECKING, HEAD, {"parts": [PART.model_dump(mode="json")]})
 
 
 @mark.parametrize(
@@ -1965,7 +1986,7 @@ def test_a_proof_that_fails_removes_the_earlier_one_and_records_no_part(
     """
     proof, staged = proved
     roll.Staged().write(staged)
-    monkeypatch.setattr(roll, "records", lambda _: packed("3" * 64))
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
     monkeypatch.setattr(roll.Matching, "read", checks(failing, restaged))
 
     with raises(SystemExit):
@@ -2043,11 +2064,7 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
     exit status, and that it leaves no record of an earlier proof.
     """
     answered(checked=True)
-    roll.Proof(
-        covered  = roll.Covered.read(MOVED, {}),
-        ended    = "2026-10-14T12:00:00Z",
-        matching = roll.Matching(checks=())
-    ).write(recording()[0])
+    proven(MOVED, roll)
     fp.register(["mise", "run", "site:install"], returncode=1)
     checking(False)
     monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
@@ -2061,7 +2078,7 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
         str(stopped.value),
         ["mise", "run", "--yes", "gha:attach"] in fp.calls,
         writes(fp.calls),
-        recording()[0].exists()
+        recordings()[0].exists()
     ) == (
         "mise run site:install failed in this checkout, so mise run gha:roll "
         "published nothing. Run it there until it passes, then run mise run "

@@ -2,11 +2,11 @@
 Holds `Samples`, the samples table, kept as one Parquet file per part of
 the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed
 fetches in the `samples/` folder of the SWOT directory in `data/`, beside
-`Drawn`, one part staged again, `Footer`, what one file of it records, and
-`Sampling`, what every file is read with. `tidemark fetch swot` brings the
-folder up to date after each fetch, as `tidemark run` does in its `samples`
-step, and the `heights` and `selection` steps read it, as `docs:render` does
-to draw the methods page's passes.
+`Restaged`, one part staged again, `Footer`, what one file of it records,
+and `Sampling`, what every file is read with. `tidemark fetch swot`
+brings the folder up to date after each fetch, as `tidemark run` does in
+its `samples` step, and the `heights` and `selection` steps read it, as
+`docs:render` does to draw the methods page's passes.
 """
 
 from ast                import AsyncFunctionDef, ClassDef, Constant, Expr as Standalone, FunctionDef, Module, dump
@@ -38,30 +38,6 @@ from tidemark.sources.storage.store    import Fingerprint, Request, Snapshot, So
 from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.schemas     import Parts, Reach, Subset
-
-
-class Drawn(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    One part `Samples.restaged` staged again, beside every digest it was
-    checked under, so a part whose fetch or sampling has changed since
-    compares unequal to the one checked.
-    """
-
-    name: str
-    """
-    The part's name.
-    """
-
-    sampling: str
-    """
-    The SHA-256 digest of the manifest `Samples.sampling` writes, in
-    hexadecimal.
-    """
-
-    stamp: frozendict[str, str]
-    """
-    The digests `Parts.stamps` of the part's fetch gives it.
-    """
 
 
 class Footer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -107,6 +83,30 @@ class Footer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         under the same key.
         """
         return stamp.items() <= self.recorded.items()
+
+
+class Restaged(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One part `Samples.restaged` staged again, beside every digest it was
+    checked under, so a part whose fetch or sampling has changed since
+    compares unequal to the one checked.
+    """
+
+    name: str
+    """
+    The part's name.
+    """
+
+    sampling: str
+    """
+    The SHA-256 digest of the manifest `Samples.sampling` writes, in
+    hexadecimal.
+    """
+
+    stamp: frozendict[str, str]
+    """
+    The digests `Parts.stamps` of the part's fetch gives it.
+    """
 
 
 class Sampling(Request):
@@ -618,11 +618,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def restaged(
         self,
-        checked : Collection[Drawn],
+        checked : Collection[Restaged],
         cores   : Executor,
         count   : int,
         drawing : Random
-    ) -> dict[Drawn, bool]:
+    ) -> dict[Restaged, bool]:
         """
         Stages again on `cores` `count` parts of each fetch, drawn through
         `drawing` from the parts its directory holds, those `checked` leaves
@@ -643,7 +643,7 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for fetch in self.fetches:
                 stamps = fetch.stamps
                 parts  = {
-                    path: Drawn(name=path.name, sampling=sampling, stamp=stamp)
+                    path: Restaged(name=path.name, sampling=sampling, stamp=stamp)
                     for path, stamp in sorted(stamps.items())
                 }
                 # The sort is stable, so each group keeps the order it was drawn in.

@@ -302,19 +302,17 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
 
 
 @mark.parametrize(
-    "count, checked, unchecked",
-    [param(1, 0, 1, id="unchecked alone"), param(2, 1, 1, id="filled to the count")]
+    "count",
+    [param(1, id="unchecked alone"), param(2, id="filled to the count")]
 )
 @mark.usefixtures("archive")
 def test_a_draw_takes_the_parts_not_yet_checked_ahead_of_the_rest(
-    checked   : int,
-    cores     : ThreadPoolExecutor,
-    count     : int,
-    granules  : list[Granule],
-    subset    : Subset,
-    subtests  : Subtests,
-    table     : Samples,
-    unchecked : int
+    cores    : ThreadPoolExecutor,
+    count    : int,
+    granules : list[Granule],
+    subset   : Subset,
+    subtests : Subtests,
+    table    : Samples
 ):
     """
     Asserts that staging again draws each part `checked` leaves out before
@@ -333,7 +331,7 @@ def test_a_draw_takes_the_parts_not_yet_checked_ahead_of_the_rest(
                 drawn[0] == held,
                 drawn.count(held),
                 len(drawn)
-            ) == (False, checked, checked + unchecked)
+            ) == (False, count - 1, count)
 
     assert len(table.restaged({first, second}, cores, count, Random(0))) == count
 

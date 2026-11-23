@@ -63,7 +63,7 @@ from tidemark.site.identity.logs import pool
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.storage.releases import Asset, Milestone, Packed, Packs, Release, Tar
 from tidemark.sources.storage.store    import Fingerprint, Store
-from tidemark.sources.swot.samples     import Drawn, Samples
+from tidemark.sources.swot.samples     import Restaged, Samples
 from tidemark.tooling.cli.pack         import records
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Check, Replay
@@ -73,6 +73,40 @@ app = App(
     name              = "gha:roll",
     version_flags     = ()
 )
+
+
+class Cached(BaseModel, extra="forbid", frozen=True):
+    """
+    One JSON file a passing proof writes under `.cache/roll/`, which a later
+    run of the rollover reads.
+    """
+
+    @classmethod
+    def recorded(cls, path: Path) -> Self | None:
+        """
+        Reads the record at `path`.
+
+        Returns:
+            That record, or `None` where no such file exists or one this
+            record cannot read.
+        """
+        try:
+            return cls.model_validate_json(path.read_bytes())
+        except (FileNotFoundError, ValidationError):
+            return None
+
+    def write(self, path: Path):
+        """
+        Writes the record to `path` as JSON, as `Store.replacing` writes a
+        file, with any folder it needs.
+        """
+        path.parent.mkdir(exist_ok=True, parents=True)
+
+        with Store.replacing(path) as partial:
+            partial.write_text(
+                self.model_dump_json(indent=2) + "\n",
+                encoding = "utf-8"
+            )
 
 
 class Condition(BaseModel, extra="forbid", frozen=True):
@@ -255,14 +289,6 @@ class Description(BaseModel, extra="forbid", frozen=True):
         return description
 
 
-class Label(BaseModel, extra="ignore", frozen=True):
-    """
-    One label an issue or a pull request carries, by name.
-    """
-
-    name: str
-
-
 @contextmanager
 def timed(*, reason: str, stage: str) -> Iterator[None]:
     """
@@ -284,6 +310,14 @@ def timed(*, reason: str, stage: str) -> Iterator[None]:
         )
 
 
+class Label(BaseModel, extra="ignore", frozen=True):
+    """
+    One label an issue or a pull request carries, by name.
+    """
+
+    name: str
+
+
 class Matching(BaseModel, extra="forbid", frozen=True):
     """
     The checks a release is held to before any file reaches the draft, as
@@ -302,8 +336,8 @@ class Matching(BaseModel, extra="forbid", frozen=True):
     """
 
     checks   : tuple[Check, ...]
-    drawn    : tuple[Drawn, ...] = Field(default=(), exclude=True)
-    restaged : tuple[str, ...]   = ()
+    drawn    : tuple[Restaged, ...] = Field(default=(), exclude=True)
+    restaged : tuple[str, ...]      = ()
 
     @property
     def failed(self) -> bool:
@@ -339,7 +373,7 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         )
 
     @classmethod
-    def read(cls, checked: Collection[Drawn]) -> Self:
+    def read(cls, checked: Collection[Restaged]) -> Self:
         """
         Installs the site's locked packages in the checkout
         `Store.repository` resolves, which the snapshot check reads past
@@ -397,40 +431,6 @@ class Merge(BaseModel, extra="ignore", frozen=True):
     """
 
     merged_at: datetime | None = None
-
-
-class Record(BaseModel, extra="forbid", frozen=True):
-    """
-    One JSON file a passing proof writes under `.cache/roll/`, which a later
-    run of the rollover reads.
-    """
-
-    @classmethod
-    def recorded(cls, path: Path) -> Self | None:
-        """
-        Reads the record at `path`.
-
-        Returns:
-            That record, or `None` where no such file exists or one this
-            record cannot read.
-        """
-        try:
-            return cls.model_validate_json(path.read_bytes())
-        except (FileNotFoundError, ValidationError):
-            return None
-
-    def write(self, path: Path):
-        """
-        Writes the record to `path` as JSON, as `Store.replacing` writes a
-        file, with any folder it needs.
-        """
-        path.parent.mkdir(exist_ok=True, parents=True)
-
-        with Store.replacing(path) as partial:
-            partial.write_text(
-                self.model_dump_json(indent=2) + "\n",
-                encoding = "utf-8"
-            )
 
 
 class Run(BaseModel, extra="ignore", frozen=True):
@@ -736,7 +736,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         )
 
 
-class Proof(Record):
+class Proof(Cached):
     """
     One proof of the release that passed, by what it covered, what each
     check found beside the parts staged again that differed, of which it
@@ -923,21 +923,13 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         return self.read(self.head) if waiting else self
 
 
-class Staged(Record):
+class Staged(Cached):
     """
     Every part a passing proof staged again, beside the digests each was
     checked under, which each later proof adds to.
     """
 
-    parts: frozenset[Drawn] = frozenset()
-
-    @staticmethod
-    def path() -> Path:
-        """
-        Locates the record, under `.cache/roll/` beside the folder of each
-        released milestone.
-        """
-        return Store.cache("roll") / "staged.json"
+    parts: frozenset[Restaged] = frozenset()
 
 
 class Rollover(BaseModel, extra="forbid", frozen=True):
@@ -1100,13 +1092,14 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
     def prove(self, meanwhile: str = ""):
         """
-        Runs the checks `Matching.read` runs over the checkout, naming the
-        release they prove beside `meanwhile`, what runs alongside them,
-        then records every part staged again in `Staged` and the proof in
-        `proof.json` in `folder`. Where that file records a proof of all
-        `Covered` reads, it prints that the commit was proved and runs
-        nothing. Otherwise it names each input the recorded proof read
-        otherwise and removes that record before the checks start.
+        Runs the checks `Matching.read` runs over the checkout, naming
+        the release they prove beside `meanwhile`, what runs alongside
+        them, then records every part staged again in `staged.json` beside
+        `folder` and the proof in `proof.json` in it. Where that file
+        records a proof of all `Covered` reads, it prints that the commit
+        was proved and runs nothing. Otherwise it names each input the
+        recorded proof read otherwise and removes that record before the
+        checks start.
 
         Raises:
             SystemExit: Where the install of the site's packages fails,
@@ -1116,6 +1109,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         """
         version = self.released.version
         path    = self.folder / "proof.json"
+        parts   = self.folder.parent / "staged.json"
         covered = Covered.read(self.head, self.preflight.data)
 
         if proof := Proof.recorded(path):
@@ -1130,7 +1124,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         path.unlink(missing_ok=True)
         print(f"check {version} over this checkout{meanwhile}", flush=True)
-        staged = Staged.recorded(Staged.path()) or Staged()
+        staged = Staged.recorded(parts) or Staged()
 
         try:
             matching = Matching.read(staged.parts)
@@ -1150,7 +1144,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 f"{self.rerun} again."
             )
 
-        Staged(parts=staged.parts.union(matching.drawn)).write(Staged.path())
+        Staged(parts=staged.parts.union(matching.drawn)).write(parts)
         Proof(covered=covered, ended=datetime.now(UTC), matching=matching).write(path)
 
     def publish(self):
@@ -1496,9 +1490,9 @@ def main(
     Prints each condition the rollover checks before it waits on anything
     and each change it sends, then sends them unless `--dry-run` is given,
     a condition does not hold, or the run drafted a description, which then
-    waits for approval of the plan. A dry run of an unpublished draft runs
-    the checks `Rollover.prove` runs, printing how long each took, and sends
-    nothing.
+    waits for approval of the plan. A dry run of an unpublished draft proves
+    it as `Rollover.prove` does, skipping a proof already recorded, printing
+    how long each stage took, and sends nothing.
 
     Raises:
         SystemExit: Where a condition does not hold, naming the command
