@@ -13,24 +13,29 @@ requests and the open issues as `Tidings` writes them under `.cache/roll/`
 wherever no file is given and shown with the plan for approval. It fetches
 and packs nothing and writes none of the tables its checks rebuild. Where
 the draft is unpublished, `Preflight` checks that the commit `main` heads
-pins the release's files in `packs.json`, that `.cache/releases/` keeps each
-one the draft lacks, that the checkout it runs from heads that commit with
-no change, that its `data/` holds the files each pinned tar was packed from,
-that no run `Runs` waits on failed there, and that the latest `🌊 CI` on
-`main` passed. The rollover then installs the site's locked packages in the
-checkout, runs every check of `site:replay` over it with an empty Hamilton
-cache, and stages parts of the samples table again, as `Matching` reads
-them, while it watches the runs on that commit, runs `gha:attach` to put
-the pinned files and the site on the draft, and publishes the draft at that
-commit once every check passes, the draft carries each file under its pinned
-digest, and `main` has not moved. It then opens the next minor release's
-milestone or the one `--next` names, moves every open issue and pull request
-into it, and closes the released one, skipping each step an earlier run
-already took. Every run also starts `🌊 Pages` on `main` for the published
-release. A dry run runs the same checks and stages parts again once the
-preflight passes, watching no run and sending nothing. Each stage prints
-on standard error how long it took, as `timed` writes it, with its reason
-beside any taking over a minute.
+pins the release's files in `packs.json`, that `.cache/releases/` keeps
+each one the draft lacks, that its `data/` holds the files each pinned tar
+was packed from, that the checkout it runs from heads that commit with no
+change, that `docs/licenses.toml` lists the terms of each source the site
+holds, that each run `Runs` waits on started there and none failed, that
+the latest `🌊 CI` on `main` passed, and that a run of `🌊 Pages` there
+keeps its `Site` or is building it. The rollover then installs the site's
+locked packages in the checkout, runs every check of `site:replay` over
+it with an empty Hamilton cache, and stages parts of the samples table
+again, as `Matching` reads them, while it watches the runs on that commit,
+runs `gha:attach` to put the pinned files and the site on the draft, and
+publishes the draft at that commit once every check passes, the draft
+carries each file under its pinned digest, and `main` has not moved. It
+then opens the next minor release's milestone or the one `--next` names,
+moves every open issue and pull request into it, and closes the released
+one, skipping each step an earlier run already took. Every run also starts
+`🌊 Pages` on `main` for the published release. A dry run sends nothing and
+watches no run, running the same checks and staging parts again where the
+checkout and its `data/` are the ones they prove, whatever else is refused,
+and closes the plan of an unpublished draft on one line reading whether it
+can publish, naming everything refused, as `Rollover.rehearse` sets out.
+Each stage prints on standard error how long it took, as `timed` writes it,
+with its reason beside any taking over a minute.
 """
 
 from collections.abc    import Iterator
@@ -38,6 +43,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from cyclopts           import App, Parameter
 from datetime           import datetime, timedelta
+from enum               import StrEnum, auto
 from itertools          import takewhile
 from markdown_it        import MarkdownIt
 from operator           import attrgetter
@@ -56,8 +62,9 @@ from time               import monotonic
 from typing             import Annotated, ClassVar, Self
 from yaml               import safe_load
 
-from drafts.lint                 import Body
-from tidemark.site.identity.logs import pool
+from drafts.lint import Body
+from tidemark.site.citations.licenses  import Licensing
+from tidemark.site.identity.logs       import pool
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.storage.releases import Asset, Milestone, Packs, Release
 from tidemark.sources.storage.store    import Store
@@ -73,261 +80,12 @@ app = App(
 )
 
 
-class Condition(BaseModel, extra="forbid", frozen=True):
-    """
-    One condition a later step of the rollover needs, as `Preflight` checks
-    it before the rollover waits on anything, with what the check found and,
-    where the condition does not hold, the command that settles it.
-    """
-
-    found  : str
-    held   : bool
-    remedy : str
-
-    @property
-    def shown(self) -> str:
-        """
-        Writes the line the plan opens with for the condition.
-        """
-        return (
-            f"ready: {self.found}"
-            if self.held
-            else f"refused: {self.found}. {self.remedy}"
-        )
-
-
-class Description(BaseModel, extra="forbid", frozen=True):
-    """
-    The description a milestone takes, beside the file it was read from.
-    """
-
-    bounds: ClassVar[range] = range(5, 7)
-    """
-    The number of bullets a description's Tidings header carries, each a
-    theme merging related changes.
-    """
-
-    path : Path
-    text : str
-
-    @property
-    def indented(self) -> str:
-        """
-        Sets each line of `text` two spaces in, as the plan shows it beneath
-        the line naming its file.
-        """
-        return indent(self.text.rstrip("\n"), "  ")
-
-    @property
-    def themes(self) -> int:
-        """
-        Counts the top-level list items under the header `Tidings.header`
-        names, up to the next header, as CommonMark parses `text`, and none
-        where `text` carries no such header.
-        """
-        title  = Tidings.header.partition(" ")[2]
-        tokens = iter(MarkdownIt("commonmark").parse(self.text))
-        # The `any` reads `tokens` up to the header, so the count starts below it.
-        if not any(
-            token.type == "inline" and token.content == title for token in tokens
-        ):
-            return 0
-
-        return sum(
-            token.type == "list_item_open" and token.level == 1
-            for token in takewhile(lambda token: token.type != "heading_open", tokens)
-        )
-
-    @staticmethod
-    def drafted(path: Path, text: str) -> bool:
-        """
-        Writes `text` into `path` where no file exists there yet, with any
-        folder it needs.
-
-        Returns:
-            Whether it wrote the file.
-        """
-        if path.exists():
-            return False
-
-        path.parent.mkdir(exist_ok=True, parents=True)
-        path.write_text(text, encoding="utf-8")
-        return True
-
-    @classmethod
-    def read(cls, path: Path, told: int | None) -> Self:
-        """
-        Reads the file at `path`, printing each finding `drafts:lint` fails
-        it on, for a milestone of `told` changes that take a tiding, or
-        a draft this run wrote where `told` is `None`, whose bullets the
-        bounds leave unchecked until it is rewritten.
-
-        Raises:
-            SystemExit: Where the lint fails the file, the file holds no
-                        text, or its Tidings header carries more bullets
-                        than `bounds` holds, or fewer where `told` reaches
-                        its lower bound, before anything is sent.
-        """
-        failing = [
-            violation
-            for violation in Body.checked(str(path))
-            if not violation.candidate
-        ]
-        for violation in failing:
-            print(violation.reported(str(path)), file=stderr)
-
-        if failing or not (text := path.read_text(encoding="utf-8")).strip():
-            raise SystemExit(
-                f"{path} fails drafts:lint or holds no text, so mise run gha:roll "
-                "sent nothing."
-            )
-
-        description = cls(path=path, text=text)
-        if told is not None and (
-            (themes := description.themes) > max(cls.bounds)
-            or themes < min(cls.bounds) <= told
-        ):
-            raise SystemExit(
-                f"{path} carries {themes} bullets under its Tidings header, "
-                + (
-                    f"more than the {max(cls.bounds)} themes a description takes"
-                    if themes > max(cls.bounds)
-                    else f"fewer than the {min(cls.bounds)} themes a milestone of "
-                    f"{told} changes that take a tiding takes"
-                )
-                + ", so mise run gha:roll sent nothing."
-            )
-
-        return description
-
-
 class Label(BaseModel, extra="ignore", frozen=True):
     """
     One label an issue or a pull request carries, by name.
     """
 
     name: str
-
-
-@contextmanager
-def timed(*, reason: str, stage: str) -> Iterator[None]:
-    """
-    Prints on standard error how long the block took as `stage`, written
-    as Rich's elapsed column writes a step's, such as `0:01:37`, beside
-    `reason` where it took over a minute, once the block ends or raises.
-    """
-    started = monotonic()
-
-    try:
-        yield
-    finally:
-        took = monotonic() - started
-        print(
-            f"{stage} took {timedelta(seconds=int(took))}"
-            + (f", since {reason}" if took > 60 else ""),
-            file  = stderr,
-            flush = True
-        )
-
-
-class Matching(BaseModel, extra="forbid", frozen=True):
-    """
-    The checks a release is held to before any file reaches the draft, as
-    each ran in the checkout the roll runs from, over the `data/` whose
-    files the tars `packs.json` pins were packed from, meaning every check
-    of `Replay.checks` and the parts of the samples table staged again, so
-    a table, a figure, or a samples file the files no longer rebuild alike
-    fails.
-    """
-
-    sampled: ClassVar[int] = 8
-    """
-    How many parts of each fetch the samples table stages again, about 1%
-    of the 915 parts of each Level 2 file and 2% of the 499 Level 3 parts
-    the table held when `1.4.0` was packed.
-    """
-
-    checks   : tuple[Check, ...]
-    restaged : tuple[str, ...] = ()
-
-    @property
-    def failed(self) -> bool:
-        """
-        Reads whether a check failed or a part staged again differs from the
-        file the samples table keeps for it.
-        """
-        return bool(self.restaged) or not all(check.passed for check in self.checks)
-
-    @property
-    def printed(self) -> str:
-        """
-        Writes each check that failed, its command beside each line it
-        printed, indented below it, then a line naming each part staged
-        again that differs.
-        """
-        return "\n".join(
-            [
-                *(
-                    f"{check.command} failed:\n{indent('\n'.join(check.lines), '  ')}"
-                    for check in self.checks
-                    if not check.passed
-                ),
-                *(
-                    [
-                        f"{', '.join(self.restaged)} staged again differ from the "
-                        "samples files data/ keeps"
-                    ]
-                    if self.restaged
-                    else []
-                )
-            ]
-        )
-
-    @classmethod
-    def read(cls) -> Self:
-        """
-        Installs the site's locked packages in the checkout
-        `Store.repository` resolves, which the snapshot check reads past
-        the dependency it skips, then runs every check of `Replay.checks`
-        at once inside it, under its own environment as `Clone.environment`
-        sets it, each computing into an empty Hamilton cache of its own
-        in a temporary folder, so `tidemark compare --check` and `tidemark
-        measure --check` compute every step again from the checkout's
-        `data/` against the tables it ships, then stages again `sampled`
-        parts of each fetch of the samples table on a pool of processes, as
-        `Samples.restaged` compares them.
-
-        Raises:
-            CalledProcessError: Where the install of the site's packages
-                                fails.
-        """
-        with (
-            timed(
-                reason = "compare and measure compute every step again with an "
-                "empty Hamilton cache",
-                stage = "the checks of site:replay"
-            ),
-            TemporaryDirectory(prefix="tidemark-roll.") as caches
-        ):
-            checkout = Clone(path=Store.repository())
-            run(
-                ["mise", "run", "site:install"],
-                check = True,
-                cwd   = checkout.path,
-                env   = checkout.environment
-            )
-            checks = Check.every(checkout, Replay.checks, caches=Path(caches))
-
-        with (
-            timed(
-                reason = "each part drawn is read and staged again from its fetch",
-                stage  = "staging parts of the samples table again"
-            ),
-            pool() as cores
-        ):
-            restaged = Samples.over().restaged(cores, cls.sampled, Random())
-
-        return cls(checks=tuple(checks.values()), restaged=tuple(restaged))
 
 
 class Merge(BaseModel, extra="ignore", frozen=True):
@@ -473,6 +231,91 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
         )
 
 
+@contextmanager
+def timed(*, reason: str, stage: str) -> Iterator[None]:
+    """
+    Prints on standard error how long the block took as `stage`, written
+    as Rich's elapsed column writes a step's, such as `0:01:37`, beside
+    `reason` where it took over a minute, once the block ends or raises.
+    """
+    started = monotonic()
+
+    try:
+        yield
+    finally:
+        took = monotonic() - started
+        print(
+            f"{stage} took {timedelta(seconds=int(took))}"
+            + (f", since {reason}" if took > 60 else ""),
+            file  = stderr,
+            flush = True
+        )
+
+
+class Standing(StrEnum):
+    """
+    How a condition stands, as the word its line in the plan opens on, where
+    the publish waits on a `WAITING` one, a `REVIEW` one is read before the
+    publish sends it, and only a `REFUSED` one keeps it from publishing.
+    """
+
+    READY   = auto()
+    REFUSED = auto()
+    REVIEW  = auto()
+    WAITING = auto()
+
+    @classmethod
+    def of(cls, refused: bool) -> Self:
+        """
+        Reads a condition that is either refused or ready.
+        """
+        return cls.REFUSED if refused else cls.READY
+
+
+class Condition(BaseModel, extra="forbid", frozen=True):
+    """
+    One condition the rollover needs, with what its check found, how it
+    stands, and, where it does not hold, the command that settles it.
+    """
+
+    found    : str
+    standing : Standing
+    remedy   : str = ""
+
+    @property
+    def refused(self) -> bool:
+        """
+        Reads whether the condition keeps the release from being published.
+        """
+        return self.standing is Standing.REFUSED
+
+    @property
+    def shown(self) -> str:
+        """
+        Writes the line the plan gives the condition, closing on `remedy`
+        where it is refused or to review.
+        """
+        return f"{self.standing}: {self.found}" + (
+            f". {self.remedy}"
+            if self.standing in {Standing.REFUSED, Standing.REVIEW}
+            else ""
+        )
+
+    def require(self, *, rerun: str, stopped: str):
+        """
+        Stops the task where the condition is refused.
+
+        Raises:
+            SystemExit: Naming what the check found, `stopped`, what the
+                        task left undone, the command that settles it, and
+                        `rerun`, the command to run again.
+        """
+        if self.refused:
+            raise SystemExit(
+                f"{self.found}, so {stopped}. {self.remedy} Then run {rerun} again."
+            )
+
+
 class Item(BaseModel, extra="ignore", frozen=True):
     """
     One issue or pull request as GitHub's REST API lists it, beside its
@@ -511,25 +354,262 @@ class Item(BaseModel, extra="ignore", frozen=True):
         )
 
 
+class Description(BaseModel, extra="forbid", frozen=True):
+    """
+    The description a milestone takes, beside the file it was read from,
+    whether `drafts:lint` passes it, and the number of changes in that
+    milestone that take a tiding, or `None` for a draft this run wrote.
+    """
+
+    bounds: ClassVar[range] = range(5, 7)
+    """
+    The number of bullets a description's Tidings header carries, each a
+    theme merging related changes.
+    """
+
+    linted : bool
+    path   : Path
+    text   : str
+    told   : int | None
+
+    @property
+    def condition(self) -> Condition:
+        """
+        Checks that the description can be sent as it stands, with a draft
+        this run wrote as one to review before the publish sends it.
+        """
+        if self.told is None and not self.wrong:
+            return Condition(
+                found    = f"{self.path}, which this run drafted",
+                remedy   = "Rewrite it where it needs it before the publish sends it.",
+                standing = Standing.REVIEW
+            )
+
+        return Condition(
+            found    = self.wrong or f"{self.path} passes drafts:lint",
+            remedy   = "Rewrite it.",
+            standing = Standing.of(bool(self.wrong))
+        )
+
+    @property
+    def indented(self) -> str:
+        """
+        Sets each line of `text` two spaces in, as the plan shows it beneath
+        the line naming its file.
+        """
+        return indent(self.text.rstrip("\n"), "  ")
+
+    @property
+    def themes(self) -> int:
+        """
+        Counts the top-level list items under the header `Tidings.header`
+        names, up to the next header, as CommonMark parses `text`, and none
+        where `text` carries no such header.
+        """
+        title  = Tidings.header.partition(" ")[2]
+        tokens = iter(MarkdownIt("commonmark").parse(self.text))
+        # The `any` reads `tokens` up to the header, so the count starts below it.
+        if not any(
+            token.type == "inline" and token.content == title for token in tokens
+        ):
+            return 0
+
+        return sum(
+            token.type == "list_item_open" and token.level == 1
+            for token in takewhile(lambda token: token.type != "heading_open", tokens)
+        )
+
+    @property
+    def wrong(self) -> str:
+        """
+        Writes why the description cannot be sent as it stands, where the
+        lint fails the file, it holds no text, or its Tidings header carries
+        more bullets than `bounds` holds, or fewer where `told` reaches its
+        lower bound, and nothing otherwise. The bounds leave the bullets of
+        a draft this run wrote unchecked until it is rewritten.
+        """
+        if not self.linted or not self.text.strip():
+            return f"{self.path} fails drafts:lint or holds no text"
+
+        if self.told is None:
+            return ""
+
+        carries = f"{self.path} carries {self.themes} bullets under its Tidings header"
+        if self.themes > max(self.bounds):
+            return (
+                f"{carries}, more than the {max(self.bounds)} themes a description "
+                "takes"
+            )
+
+        if self.themes < min(self.bounds) <= self.told:
+            return (
+                f"{carries}, fewer than the {min(self.bounds)} themes a milestone of "
+                f"{self.told} changes that take a tiding takes"
+            )
+
+        return ""
+
+    @staticmethod
+    def drafted(path: Path, text: str) -> bool:
+        """
+        Writes `text` into `path` where no file exists there yet, with any
+        folder it needs.
+
+        Returns:
+            Whether it wrote the file.
+        """
+        if path.exists():
+            return False
+
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text(text, encoding="utf-8")
+        return True
+
+    @classmethod
+    def read(cls, path: Path, told: int | None) -> Self:
+        """
+        Reads the file at `path`, printing each finding `drafts:lint` fails
+        it on, for a milestone of `told` changes that take a tiding, or a
+        draft this run wrote where `told` is `None`.
+        """
+        failing = [
+            violation
+            for violation in Body.checked(str(path))
+            if not violation.candidate
+        ]
+        for violation in failing:
+            print(violation.reported(str(path)), file=stderr)
+
+        return cls(
+            linted = not failing,
+            path   = path,
+            text   = path.read_text(encoding="utf-8"),
+            told   = told
+        )
+
+
+class Matching(BaseModel, extra="forbid", frozen=True):
+    """
+    The checks a release is held to before any file reaches the draft, as
+    each ran in the checkout the roll runs from, over the `data/` whose
+    files the tars `packs.json` pins were packed from, meaning every check
+    of `Replay.checks` and the parts of the samples table staged again, so
+    a table, a figure, or a samples file the files no longer rebuild alike
+    fails.
+    """
+
+    sampled: ClassVar[int] = 8
+    """
+    How many parts of each fetch the samples table stages again, about 1%
+    of the 915 parts of each Level 2 file and 2% of the 499 Level 3 parts
+    the table held when `1.4.0` was packed.
+    """
+
+    checks   : tuple[Check, ...]
+    restaged : tuple[str, ...] = ()
+
+    @property
+    def condition(self) -> Condition:
+        """
+        Checks that every check passed and that each part staged again
+        matches the file the samples table keeps for it, naming each that
+        did not.
+        """
+        failing = [
+            *(f"{check.command} failed" for check in self.checks if not check.passed),
+            *(
+                [
+                    f"{', '.join(self.restaged)} staged again differ from the samples "
+                    "files data/ keeps"
+                ]
+                if self.restaged
+                else []
+            )
+        ]
+
+        return Condition(
+            found = " and ".join(failing)
+            or "every check of site:replay passed over this checkout's data/, and "
+            "each part staged again matches the one it keeps",
+            remedy = "Run mise run data:update -- --issue <N> from the worktree of an "
+            "open issue where the tables differ, or merge a fix to main.",
+            standing = Standing.of(bool(failing))
+        )
+
+    @property
+    def printed(self) -> str:
+        """
+        Writes the command of each check that failed beside each line it
+        printed, indented below it.
+        """
+        return "\n".join(
+            f"{check.command} failed:\n{indent('\n'.join(check.lines), '  ')}"
+            for check in self.checks
+            if not check.passed
+        )
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Installs the site's locked packages in the checkout
+        `Store.repository` resolves, which the snapshot check reads past
+        the dependency it skips, then runs every check of `Replay.checks`
+        at once inside it, under its own environment as `Clone.environment`
+        sets it, each computing into an empty Hamilton cache of its own
+        in a temporary folder, so `tidemark compare --check` and `tidemark
+        measure --check` compute every step again from the checkout's
+        `data/` against the tables it ships, then stages again `sampled`
+        parts of each fetch of the samples table on a pool of processes, as
+        `Samples.restaged` compares them.
+
+        Raises:
+            CalledProcessError: Where the install of the site's packages
+                                fails.
+        """
+        with (
+            timed(
+                reason = "compare and measure compute every step again with an "
+                "empty Hamilton cache",
+                stage = "the checks of site:replay"
+            ),
+            TemporaryDirectory(prefix="tidemark-roll.") as caches
+        ):
+            checkout = Clone(path=Store.repository())
+            run(
+                ["mise", "run", "site:install"],
+                check = True,
+                cwd   = checkout.path,
+                env   = checkout.environment
+            )
+            checks = Check.every(checkout, Replay.checks, caches=Path(caches))
+
+        with (
+            timed(
+                reason = "each part drawn is read and staged again from its fetch",
+                stage  = "staging parts of the samples table again"
+            ),
+            pool() as cores
+        ):
+            restaged = Samples.over().restaged(cores, cls.sampled, Random())
+
+        return cls(checks=tuple(checks.values()), restaged=tuple(restaged))
+
+
 class Preflight(BaseModel, extra="forbid", frozen=True):
     """
     The conditions the rollover's later steps need, checked within
     seconds before it waits on anything, meaning a `packs.json` at the
     commit `main` heads, each file it pins that the draft lacks kept in
     `.cache/releases/`, a checkout at that commit holding no change, its
-    `data/` holding the files each tar was packed from, no run on that
-    commit `Runs` waits on failed, and the latest run of `🌊 CI` on `main`
-    passed.
+    `data/` holding the files each tar was packed from, terms listed for
+    each source the site holds, each run on that commit `Runs` waits on
+    started and not failed, the latest run of `🌊 CI` on `main` passed, and
+    a run of `🌊 Pages` on that commit keeping its site, beside whether the
+    checkout and its `data/` are the ones the checks of `Matching` prove.
     """
 
-    conditions: tuple[Condition, ...] = ()
-
-    @property
-    def refused(self) -> list[Condition]:
-        """
-        Picks out each condition that does not hold.
-        """
-        return [condition for condition in self.conditions if not condition.held]
+    conditions : tuple[Condition, ...] = ()
+    provable   : bool = False
 
     @staticmethod
     def checked_out(head: str) -> Condition:
@@ -550,11 +630,11 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 if changed
                 else f"the checkout heads {head} and holds no change"
             ),
-            held   = at == head and not changed,
             remedy = (
                 f"Run the roll from a checkout of {head} holding no change, such as "
                 "one git switch --detach origin/main leaves."
-            )
+            ),
+            standing = Standing.of(at != head or changed)
         )
 
     @staticmethod
@@ -576,11 +656,34 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 f"on {head} pins to the draft differ there, each kept in "
                 ".cache/releases/"
             ),
-            held   = not missing,
             remedy = (
                 "Run mise run data:pack from a checkout of that commit on the machine "
                 "holding the data it was packed from."
-            )
+            ),
+            standing = Standing.of(bool(missing))
+        )
+
+    @staticmethod
+    def licensed() -> Condition:
+        """
+        Checks that `docs/licenses.toml` lists the terms of each source the
+        site holds, as `Licensing.refused` reads them.
+        """
+        unlisted = Licensing.shipped().refused(Release.site)
+
+        return Condition(
+            found = (
+                f"{Release.site} holds {', '.join(unlisted)}, whose terms "
+                f"{Licensing.file} does not list"
+                if unlisted
+                else f"{Licensing.file} lists the terms of each source {Release.site} "
+                "holds"
+            ),
+            remedy = (
+                f"List the terms in {Licensing.file}, or take the source's data out of "
+                "the site and its entry out of that file."
+            ),
+            standing = Standing.of(bool(unlisted))
         )
 
     @staticmethod
@@ -600,11 +703,11 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 if unmatched
                 else f"data/ holds the files of each tar packs.json on {head} pins"
             ),
-            held   = not unmatched,
             remedy = (
                 "Run the roll from the checkout whose mise run data:pack wrote that "
                 "packs.json, once it heads main."
-            )
+            ),
+            standing = Standing.of(bool(unmatched))
         )
 
     @classmethod
@@ -618,21 +721,37 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         if not head:
             return cls()
 
-        pinned = (
-            (cls.kept(head, packs, shipment), cls.matched(head, packs))
-            if (packs := Packs.at(head))
-            else (
-                Condition(
-                    found  = f"{head} pins no release files in packs.json",
-                    held   = False,
-                    remedy = "Run mise run data:pack, then merge the packs.json it "
-                    "writes."
-                ),
-            )
+        packs   = Packs.at(head)
+        proving = (
+            cls.matched(head, packs) if packs else cls.recorded(head, packs),
+            cls.checked_out(head)
         )
+        runs = Runs.read(head)
 
         return cls(
-            conditions = (*pinned, cls.checked_out(head), Runs.read(head).condition)
+            conditions = (
+                *((cls.kept(head, packs, shipment),) if packs else ()),
+                *proving,
+                cls.licensed(),
+                *runs.conditions,
+                Site.read(head).condition(building=runs.building)
+            ),
+            provable = not any(condition.refused for condition in proving)
+        )
+
+    @staticmethod
+    def recorded(head: str, packs: Packs | None) -> Condition:
+        """
+        Checks that `head` holds `packs`, its `packs.json`.
+        """
+        return Condition(
+            found = (
+                f"{head} pins its release files in packs.json"
+                if packs
+                else f"{head} pins no release files in packs.json"
+            ),
+            remedy   = "Run mise run data:pack, then merge the packs.json it writes.",
+            standing = Standing.of(packs is None)
         )
 
 
@@ -649,11 +768,13 @@ class Runs(BaseModel, extra="forbid", frozen=True):
     latest run on `main` rather than a run on `head`.
     """
 
-    watched: ClassVar[tuple[str, ...]] = ("🌊 Draft", "🌊 Pages")
+    watched: ClassVar[frozendict[str, str]] = frozendict(
+        {"🌊 Draft": "draft.yml", "🌊 Pages": "pages.yml"}
+    )
     """
-    The workflows whose runs on `head` the release waits on, which a push to
-    `main` starts, `🌊 Pages` building the site `gha:attach` puts on the
-    draft.
+    The file of each workflow whose runs on `head` the release waits on,
+    which a push to `main` starts, under its name, `🌊 Pages` building the
+    site `gha:attach` puts on the draft.
     """
 
     head   : str
@@ -682,6 +803,16 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         ]
 
     @property
+    def building(self) -> bool:
+        """
+        Reads whether the newest run of `🌊 Pages` on `head` has not
+        finished.
+        """
+        pages = self.runs.get("🌊 Pages")
+
+        return pages is not None and not pages.finished
+
+    @property
     def ci(self) -> bool:
         """
         Reads whether the latest run of `tests` on `main` passed.
@@ -689,20 +820,23 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         return self.tested is not None and self.tested.passed
 
     @property
-    def condition(self) -> Condition:
+    def conditions(self) -> list[Condition]:
         """
-        Checks that no run on `head` failed and that the latest run of
-        `tests` on `main` passed, naming how each stands.
+        Checks that each workflow `watched` names ran on `head` without
+        failing, one still in progress there as one the publish waits on,
+        then that the latest run of `tests` on `main` passed.
         """
-        return Condition(
-            found  = f"the runs on {self.head}: {self.shown}",
-            held   = self.ci and not self.failed,
-            remedy = (
-                "Run gh run rerun on each run on that commit that failed, or merge a "
-                "fix to main, and run gh workflow run ci.yml --ref main where the "
-                "latest 🌊 CI on main has not passed."
+        return [
+            *map(self.stood, self.watched),
+            Condition(
+                found  = f"the latest 🌊 CI on main {self.tried}",
+                remedy = (
+                    "Let it pass where it is in progress, or run gh workflow run "
+                    f"{self.tests} --ref main and let that pass."
+                ),
+                standing = Standing.of(not self.ci)
             )
-        )
+        ]
 
     @property
     def failed(self) -> list[str]:
@@ -722,22 +856,6 @@ class Runs(BaseModel, extra="forbid", frozen=True):
             for name in self.watched
             if name not in self.runs or not self.runs[name].finished
         ]
-
-    @property
-    def shown(self) -> str:
-        """
-        Writes how the newest run of each workflow `watched` names stands,
-        then the latest run of `tests` on `main`, such as `🌊 Draft passed,
-        🌊 Pages in progress, the latest 🌊 CI on main passed`.
-        """
-        stood = {name: each.shown for name, each in self.runs.items()}
-
-        return ", ".join(
-            [
-                *(f"{name} {stood.get(name, 'not run')}" for name in self.watched),
-                f"the latest 🌊 CI on main {self.tried}"
-            ]
-        )
 
     @property
     def tried(self) -> str:
@@ -778,6 +896,28 @@ class Runs(BaseModel, extra="forbid", frozen=True):
                 if each.workflow in cls.watched
             },
             tested = next(map(Run.model_validate, tested), None)
+        )
+
+    def stood(self, workflow: str) -> Condition:
+        """
+        Checks how the newest run of `workflow` on `head` stands, refused
+        where it failed or none ran there.
+        """
+        if (newest := self.runs.get(workflow)) is None:
+            return Condition(
+                found    = f"{workflow} has not run on {self.head}",
+                remedy   = f"Run gh workflow run {self.watched[workflow]} --ref main.",
+                standing = Standing.REFUSED
+            )
+
+        return Condition(
+            found    = f"{workflow} {newest.shown} on {self.head}",
+            remedy   = f"Run gh run rerun {newest.number}, or merge a fix to main.",
+            standing = (
+                Standing.REFUSED if newest.failed
+                else Standing.READY if newest.finished
+                else Standing.WAITING
+            )
         )
 
     def watch(self) -> Self:
@@ -825,17 +965,27 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     preflight : Preflight        = Preflight()
 
     @property
+    def conditions(self) -> tuple[Condition, ...]:
+        """
+        Reads each condition `preflight` checked, then the one each
+        description carries.
+        """
+        return (
+            *self.preflight.conditions,
+            self.closing.condition, self.opening.condition
+        )
+
+    @property
     def plan(self) -> str:
         """
-        Writes each condition `preflight` checked, then each change the
-        rollover sends, one per line, naming each step an earlier run
-        already took, with each description it sends beneath the line
-        sending it.
+        Writes each condition, then each change the rollover sends, one
+        per line, naming each step an earlier run already took, with each
+        description it sends beneath the line sending it.
         """
         title = self.successor
         return "\n".join(
             [
-                *(condition.shown for condition in self.preflight.conditions),
+                *(condition.shown for condition in self.conditions),
                 self.publishing,
                 *(
                     [f"{title} is open as milestone {opened.number}"]
@@ -872,6 +1022,14 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             f"packs.json pins and the site on {version} through gha:attach, publish "
             f"it at {self.head}, and deploy the site again"
         )
+
+    @property
+    def refused(self) -> list[Condition]:
+        """
+        Picks out each condition that keeps the release from being
+        published.
+        """
+        return [condition for condition in self.conditions if condition.refused]
 
     @property
     def rerun(self) -> str:
@@ -959,37 +1117,34 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         print(f"opened {opened.title} as milestone {opened.number}")
         return opened
 
-    def prove(self, meanwhile: str = ""):
+    def prove(self, meanwhile: str = "") -> Condition:
         """
         Runs the checks `Matching.read` runs over the checkout, naming the
-        release they prove beside `meanwhile`, what runs alongside them.
+        release they prove beside `meanwhile`, what runs alongside them, and
+        each line a failing check printed.
 
-        Raises:
-            SystemExit: Where the install of the site's packages fails,
-                        naming its command, or a check fails or a part
-                        staged again differs, naming each line it printed
-                        and each part, and the command to run again.
+        Returns:
+            The condition `Matching` gives, or one refused naming the
+            install of the site's packages where that fails.
         """
-        version = self.released.version
-        print(f"check {version} over this checkout{meanwhile}", flush=True)
+        print(
+            f"check {self.released.version} over this checkout{meanwhile}",
+            flush = True
+        )
 
         try:
             matching = Matching.read()
         except CalledProcessError as error:
-            raise SystemExit(
-                f"{join(error.cmd)} failed in this checkout, so mise run gha:roll "
-                f"published nothing. Run it there until it passes, then run "
-                f"{self.rerun} again."
-            ) from error
-
-        if matching.failed:
-            raise SystemExit(
-                f"{matching.printed}\nThe checks of {version} at {self.head} failed as "
-                "each line above names, so mise run gha:roll published nothing. Run "
-                "mise run data:update -- --issue <N> from the worktree of an open "
-                "issue where the tables differ, or merge a fix to main, then run "
-                f"{self.rerun} again."
+            return Condition(
+                found    = f"{join(error.cmd)} failed in this checkout",
+                remedy   = "Run it there until it passes.",
+                standing = Standing.REFUSED
             )
+
+        if matching.printed:
+            print(matching.printed, flush=True)
+
+        return matching.condition
 
     def publish(self):
         """
@@ -1000,11 +1155,11 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         checkout keeps, and that `origin/main` holds pin, as `Packs.prune`
         sets out:
 
-        - The checks `Matching.read` runs over the checkout pass, while
-          the runs `Runs.watched` names on `head` end, as `Runs.watch`
-          waits on them, each having run there and none failing, the latest
-          `🌊 CI` on `main` passed, and `main` still heads `head` once the
-          checks end, as `moved` reads it
+        - The checks `prove` runs over the checkout pass, while the runs
+          `Runs.watched` names on `head` end, as `Runs.watch` waits on them,
+          each having run there and none failing, the latest `🌊 CI` on
+          `main` passed, and `main` still heads `head` once the checks end,
+          as `moved` reads it
         - `gha:attach` leaves the draft carrying every pinned file under its
           digest and the site whole, with no file of a tar the record leaves
           out, as `Shipment.differing` reads them, and `main` still heads
@@ -1012,21 +1167,23 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             SystemExit: Where the install of the site's packages fails,
-                        naming its command, a check fails, naming each line
-                        it printed, a part staged again differs, a run on
-                        `head` fails or never ran, the latest `🌊 CI` on
-                        `main` has not passed, `main` moves, `gha:attach`
-                        fails, the release is published meanwhile, or the
-                        draft differs from its pins, naming each file,
-                        before the draft is published, naming the command to
-                        run again.
+                        naming its command, a check fails or a part staged
+                        again differs, naming each, a run on `head` fails
+                        or never ran, the latest `🌊 CI` on `main` has
+                        not passed, `main` moves, `gha:attach` fails, the
+                        release is published meanwhile, or the draft differs
+                        from its pins, naming each file, before the draft is
+                        published, naming the command to run again.
         """
         version = self.released.version
 
         with ThreadPoolExecutor(1) as watching:
-            runs = watching.submit(Runs.read(self.head).watch)
-            self.prove(f" while {' and '.join(Runs.watched)} on {self.head} finish")
+            runs  = watching.submit(Runs.read(self.head).watch)
+            proof = self.prove(
+                f" while {' and '.join(Runs.watched)} on {self.head} finish"
+            )
 
+        proof.require(rerun=self.rerun, stopped="mise run gha:roll published nothing")
         self.refuse(
             [*runs.result().blocking, *self.moved("while the checks ran")],
             f"Run {self.rerun} again once main's head passes."
@@ -1098,11 +1255,12 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         Each description is read from the file `closing` or `opening` names,
         or from `closing.md` or `opening.md` in the folder `.cache/roll/`
-        keeps for the released milestone. A file that does not exist yet is
-        drafted first, as `Tidings.written` drafts it, the closing one from
-        the pull requests merged into the released milestone and the opening
-        one from every open issue. A file this run did not draft is read
-        against the number of those changes `Tidings.told` keeps.
+        keeps for the released milestone. A file that does not exist yet
+        is drafted first, as `Tidings.written` drafts it, the closing one
+        from the pull requests merged into the released milestone and the
+        opening one from every open issue. A file this run did not draft is
+        read against the number of those changes `Tidings.told` keeps, as
+        `Description.wrong` checks it.
 
         Raises:
             SystemExit: Where `successor` takes a form other than a major
@@ -1196,6 +1354,38 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 f"{then}"
             )
 
+    def rehearse(self):
+        """
+        Runs the checks `prove` runs, where the checkout and its `data/` are
+        the ones they prove, and closes the plan on one line reading whether
+        the draft can publish, naming each condition and each check that
+        keeps it from publishing.
+
+        Raises:
+            SystemExit: Where a condition or a check is refused.
+        """
+        version = self.released.version
+        refused = self.refused
+
+        if self.preflight.provable:
+            proof = self.prove()
+            print(proof.shown)
+            refused += [proof] if proof.refused else []
+        else:
+            print(
+                f"skip the checks of {version}, which prove it only over the checkout "
+                "and the data/ the refused lines above name"
+            )
+
+        if refused:
+            print(
+                f"{version} blocked by: "
+                f"{'; '.join(condition.found for condition in refused)}"
+            )
+            raise SystemExit(1)
+
+        print(f"{version} can publish")
+
     def reread(self, when: str) -> Shipment:
         """
         Reads the shipment again, as `Shipment.read` reads it.
@@ -1212,6 +1402,83 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             )
 
         return shipment
+
+
+class Site(BaseModel, extra="forbid", frozen=True):
+    """
+    The site `🌊 Pages` built from `head`, as the newest of its successful
+    runs there keeps it, by the run's number, or `None` where that run keeps
+    none.
+    """
+
+    artifact: ClassVar[str] = "github-pages"
+    """
+    The name `actions/upload-pages-artifact` gives the artifact holding the
+    site.
+    """
+
+    head : str
+    run  : int | None
+
+    def condition(self, *, building: bool = False) -> Condition:
+        """
+        Checks that a run keeps the site, whereas a site no run keeps while
+        `building` holds, as a run of `🌊 Pages` on `head` is in progress,
+        is one the publish waits on.
+        """
+        return Condition(
+            found = (
+                f"run {self.run} of 🌊 Pages on {self.head} keeps its site"
+                if self.run
+                else f"the site 🌊 Pages is building on {self.head}"
+                if building
+                else f"no run of 🌊 Pages on {self.head} kept its site"
+            ),
+            remedy   = "Run gh workflow run pages.yml --ref main and let it pass.",
+            standing = (
+                Standing.READY if self.run
+                else Standing.WAITING if building
+                else Standing.REFUSED
+            )
+        )
+
+    @classmethod
+    def read(cls, head: str) -> Self:
+        """
+        Reads the newest successful run of `🌊 Pages` on `head` and whether
+        it still keeps `artifact`, which GitHub lists as expired once its
+        retention ends.
+        """
+        runs = GhCall.of(
+            "run",
+            "list",
+            "--commit",
+            head,
+            "--json",
+            "databaseId",
+            "--limit",
+            "1",
+            "--status",
+            "success",
+            "--workflow",
+            Runs.watched["🌊 Pages"]
+        ).read()
+
+        return cls(
+            head = head,
+            run  = next(
+                (
+                    each["databaseId"]
+                    for each in runs
+                    for kept in GhCall.api(
+                        f"actions/runs/{each['databaseId']}/artifacts"
+                        f"?name={cls.artifact}"
+                    ).read()["artifacts"]
+                    if not kept["expired"]
+                ),
+                None
+            )
+        )
 
 
 class Tidings(BaseModel, extra="forbid", frozen=True):
@@ -1330,18 +1597,19 @@ def main(
 ):
     """
     Prints each condition the rollover checks before it waits on anything
-    and each change it sends, then sends them unless `--dry-run` is given,
-    a condition does not hold, or the run drafted a description, which then
-    waits for approval of the plan. A dry run of an unpublished draft runs
-    the checks `Rollover.prove` runs, printing how long each took, and sends
-    nothing.
+    and each change it sends, then sends them unless `--dry-run` is given, a
+    condition is refused, or the run drafted a description, which then waits
+    for approval of the plan. A dry run of an unpublished draft runs the
+    checks `Rollover.prove` runs where the checkout and its `data/` are the
+    ones they prove, printing how long each took, closes the plan on whether
+    the draft can publish, and sends nothing.
 
     Raises:
-        SystemExit: Where a condition does not hold, naming the command
-                    that settles each and each description drafted, or a
-                    description was drafted, under `--dry-run` as well for
-                    a condition, the install of the site's packages, or a
-                    check that fails, before anything is sent.
+        SystemExit: Where a condition is refused, naming the command that
+                    settles each and each description drafted, a description
+                    was drafted and `--dry-run` is not given, or a dry run
+                    of an unpublished draft finds a condition or a check
+                    refused, before anything is sent.
     """
     with timed(
         reason = "it fingerprints each directory data/ packs and lists every open item",
@@ -1358,7 +1626,11 @@ def main(
 
     drafted = " and ".join(map(str, rollover.drafted))
 
-    if rollover.preflight.refused:
+    if dry_run and rollover.draft is not None:
+        rollover.rehearse()
+        return
+
+    if rollover.refused:
         raise SystemExit(
             "Each refused line above names a condition the rollover needs, so mise "
             "run gha:roll sent nothing."
@@ -1379,8 +1651,6 @@ def main(
 
     if not dry_run:
         rollover.apply()
-    elif rollover.draft is not None:
-        rollover.prove()
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@ gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
-gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml
+gh run list --commit 4f2a9c0d --json databaseId --limit 1 --status success --workflow pages.yml
+gh api 'repos/{owner}/{repo}/actions/runs/41/artifacts?name=github-pages'
 gh run download 41 --dir landing --name github-pages
 gh release delete-asset 0.4.0 swot-unsmoothed.tar.zst --yes
 gh release delete-asset 0.4.0 swot-unsmoothed.tar.zst.3 --yes

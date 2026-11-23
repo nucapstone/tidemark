@@ -2,7 +2,8 @@ gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
-gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml
+gh run list --commit 4f2a9c0d --json databaseId --limit 1 --status success --workflow pages.yml
+gh api 'repos/{owner}/{repo}/actions/runs/41/artifacts?name=github-pages'
 gh run download 41 --dir landing --name github-pages
 gh release upload 0.4.0 --clobber landing/catalog.tar.zst landing/coast.tar.zst landing/coops.tar.zst landing/erddap.tar.zst landing/geoid.tar.zst landing/gnss.tar.zst landing/swot-expert.tar.zst landing/swot-l3-unsmoothed.tar.zst landing/swot-unsmoothed.tar.zst landing/usgs.tar.zst landing/NOTICE.md landing/site.tar
 attached catalog.tar.zst, coast.tar.zst, coops.tar.zst, erddap.tar.zst, geoid.tar.zst, gnss.tar.zst, swot-expert.tar.zst, swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst, usgs.tar.zst, NOTICE.md, site.tar to 0.4.0

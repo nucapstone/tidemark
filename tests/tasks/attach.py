@@ -14,6 +14,7 @@ from collections.abc   import Callable, Mapping
 from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
 from common.tasks      import Drafter, HEAD, Header, Pinner, TaskLoader, transcribed
+from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
@@ -21,6 +22,7 @@ from pytest_subprocess.fake_popen import FakePopen
 from re               import sub
 from subprocess       import DEVNULL, run
 from syrupy.assertion import SnapshotAssertion
+from task_io          import GhCall
 from types            import ModuleType
 
 from tidemark.site.citations.licenses  import Licensing
@@ -53,14 +55,14 @@ def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
         A function that registers those answers beside whether each release
         carrying `0.4.0` is a draft, the files the draft carries, each
         uploaded with the digest `uploaded` lists for its name or with the
-        digest and the state a case gives it, the runs of `🌊 Pages` on
-        `HEAD`, and whether downloading the newest one's site succeeds.
+        digest and the state a case gives it, the successful runs of
+        `🌊 Pages` on `HEAD`, and whether the newest one's site has expired.
     """
 
     def answer(
         *,
         attached : Mapping[str, Mapping] = frozendict(),
-        built    : str              = "41\n40\n",
+        built    : tuple[int, ...]       = (41,),
         expired  : bool             = False,
         releases : tuple[bool, ...] = (True,)
     ):
@@ -74,12 +76,15 @@ def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
             milestones = [RELEASED]
         )
         headed(HEAD)
-        fp.register(["gh", "run", "list", "--commit", HEAD, fp.any()], stdout=built)
         fp.register(
-            ["gh", "run", "download", "41", fp.any()],
-            callback   = deployed,
-            returncode = int(expired)
+            ["gh", "run", "list", "--commit", HEAD, fp.any()],
+            stdout = dumps([{"databaseId": run} for run in built])
         )
+        fp.register(
+            GhCall.api("actions/runs/41/artifacts?name=github-pages").argv,
+            stdout = dumps({"artifacts": [{"expired": expired}]})
+        )
+        fp.register(["gh", "run", "download", "41", fp.any()], callback=deployed)
         fp.register(
             ["gh", "release", "delete-asset", "0.4.0", fp.any(max=1, min=1), "--yes"],
             occurrences = len(attached)
@@ -184,14 +189,14 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
         ),
         param(
             {},
-            {"built": ""},
-            f"^No run of 🌊 Pages on {HEAD} kept its site",
+            {"built": ()},
+            f"^no run of 🌊 Pages on {HEAD} kept its site",
             id = "site never built"
         ),
         param(
             {},
             {"expired": True},
-            f"^No run of 🌊 Pages on {HEAD} kept its site",
+            f"^no run of 🌊 Pages on {HEAD} kept its site",
             id = "site expired"
         ),
         param(
