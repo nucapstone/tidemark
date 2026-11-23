@@ -12,7 +12,7 @@ from cyclopts import Parameter
 from typing   import Annotated
 
 from tidemark.analysis.pipeline.graph import Graph
-from tidemark.site.identity.terminal  import Failure, documented, relative
+from tidemark.site.identity.terminal  import Failure, Unit, documented, relative
 from tidemark.tooling.cli.logs        import Verbose
 from tidemark.tooling.cli.screen      import screen
 
@@ -72,7 +72,8 @@ def cache(
                 link    = documented("reproduce/commands#tidemark-run"),
                 problem = (
                     f"holds no result to compare for {unchecked} "
-                    f"of {len(checked.computed)} kept steps"
+                    f"of {len(checked.computed)} kept "
+                    f"{Unit.STEP.counted(len(checked.computed))}"
                 ),
                 remedy = "tidemark run"
             )

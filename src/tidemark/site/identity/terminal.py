@@ -441,6 +441,7 @@ class Unit(Enum):
     RANGE     = ("range", "ranges")
     RESPONSE  = ("response", "responses")
     STATION   = ("station", "stations")
+    STEP      = ("step", "steps")
     TABLE     = ("table", "tables")
 
     def __init__(self, *forms: str):

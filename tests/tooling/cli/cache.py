@@ -4,10 +4,12 @@ what it says before one has happened, and the status its check exits with.
 """
 
 from common.cli import invoke
-from pytest     import MonkeyPatch, mark, param
+from loguru     import logger
+from pytest     import MonkeyPatch, mark, param, raises
 
 from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.analysis.pipeline.schemas import Recheck
+from tidemark.tooling.cli               import app, terminal
 
 pytestmark = [mark.reads(), mark.usefixtures("shelved")]
 
@@ -108,6 +110,34 @@ def test_cache_check_exits_on_whether_a_result_differs_or_a_step_went_uncompared
     assert (result.code, result.unwrapped) == (code, printed)
     assert result.reported.endswith(failed)
     assert bool(result.reported) == bool(failed)
+
+
+@mark.usefixtures("data")
+def test_cache_check_closes_on_the_failure_line_below_each_notice(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark cache --check`, both streams read from one
+    console, prints the notice for a step it could not compare above the
+    failure line naming the cache directory and counting that one step.
+    """
+    checked = Recheck(computed=frozendict(tides="b"))
+    monkeypatch.setattr(Graph, "check", lambda self: checked)
+    monkeypatch.chdir(Graph.destination().parent.parent)
+    shared = terminal.console(stderr=False, width=80)
+
+    with raises(SystemExit) as exit, shared.capture() as printed:
+        try:
+            app(["cache", "--check"], console=shared, error_console=shared)
+        finally:
+            logger.complete()
+
+    assert (exit.value.code, " ".join(printed.get().split())) == (
+        1,
+        "Notice ▌ tides the cache keeps no result under its key to compare "
+        "Failed ▌ .cache/hamilton holds no result to compare for 1 of 1 kept step "
+        "· tidemark run"
+    )
 
 
 @mark.usefixtures("clone")
