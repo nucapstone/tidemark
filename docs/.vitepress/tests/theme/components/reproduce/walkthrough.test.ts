@@ -64,6 +64,15 @@ const feet = (shown: VueWrapper): string[] =>
   shown.findAll('[role="region"] > div').map(panel => panel.element.lastElementChild?.textContent ?? '')
 
 /**
+ * Each side's header in the split preview, the release's and then the
+ * rebuild's.
+ */
+async function headers(): Promise<HTMLElement[]> {
+  const shown = await opened()
+  return shown.findAll('span[title^="127.0.0.1:"]').map(port => port.element.parentElement!)
+}
+
+/**
  * The walkthrough with every step open, once the page has drawn them.
  */
 async function opened(): Promise<VueWrapper> {
@@ -111,6 +120,21 @@ describe('the walkthrough', () => {
     const shown = walked()
     await shown.find('[role="region"] button.group').trigger('click')
     expect(shown.find('[aria-expanded="true"]').attributes('aria-controls')).toMatch(/-panel-2$/u)
+  })
+})
+
+describe('the split preview', () => {
+  test('heads each side with its name and its port alone, the full address as the port’s title', async () => {
+    expect((await headers()).map(head => Array.from(head.children, part => [
+      part.textContent, part.getAttribute('title')
+    ]))).toStrictEqual([
+      [['Release 1.3.0', null], [':4173', '127.0.0.1:4173']],
+      [['The rebuild', null], [':4174', '127.0.0.1:4174']]
+    ])
+  })
+
+  test('keeps each header on one line, so both graphics stand at one height', async () => {
+    expect((await headers()).map(head => head.classList.contains('flex-wrap'))).toStrictEqual([false, false])
   })
 })
 
