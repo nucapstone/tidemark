@@ -427,8 +427,8 @@ class Water(BaseModel, extra="forbid", frozen=True):
 
 class Unit(Enum):
     """
-    Each thing a bar or a seed counts, as its singular beside its plural,
-    the singular naming a count of one.
+    Each thing a bar, a seed, or a failure line counts, as its singular
+    beside its plural, the singular naming a count of one.
     """
 
     COASTLINE = ("coastline", "coastlines")

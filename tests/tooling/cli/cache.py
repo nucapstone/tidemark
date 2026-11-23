@@ -112,32 +112,53 @@ def test_cache_check_exits_on_whether_a_result_differs_or_a_step_went_uncompared
     assert bool(result.reported) == bool(failed)
 
 
+@mark.parametrize(
+    "checked, printed",
+    [
+        param(
+            Recheck(computed=frozendict(tides="b")),
+            "Notice ▌ tides the cache keeps no result under its key to compare "
+            "Failed ▌ .cache/hamilton holds no result to compare for 1 of 1 kept step "
+            "· tidemark run",
+            id = "unchecked"
+        ),
+        param(
+            Recheck(
+                computed = frozendict(stations="a", tides="b"),
+                held     = frozendict(stations="c")
+            ),
+            "Notice ▌ tides the cache keeps no result under its key to compare "
+            "stations computes a result other than the one the cache keeps "
+            "under its key "
+            "Failed ▌ .cache/hamilton holds no result to compare for 1 of 2 kept steps "
+            "· tidemark run",
+            id = "unchecked-and-drifted"
+        )
+    ]
+)
 @mark.usefixtures("data")
-def test_cache_check_closes_on_the_failure_line_below_each_notice(
-    monkeypatch: MonkeyPatch
+def test_cache_check_closes_on_the_failure_line(
+    checked     : Recheck,
+    monkeypatch : MonkeyPatch,
+    printed     : str
 ):
     """
     Asserts that `tidemark cache --check`, both streams read from one
-    console, prints the notice for a step it could not compare above the
-    failure line naming the cache directory and counting that one step.
+    console, prints each notice and each line differing above the failure
+    line naming the cache directory and counting the steps it could not
+    compare.
     """
-    checked = Recheck(computed=frozendict(tides="b"))
     monkeypatch.setattr(Graph, "check", lambda self: checked)
     monkeypatch.chdir(Graph.destination().parent.parent)
     shared = terminal.console(stderr=False, width=80)
 
-    with raises(SystemExit) as exit, shared.capture() as printed:
+    with raises(SystemExit) as exit, shared.capture() as captured:
         try:
             app(["cache", "--check"], console=shared, error_console=shared)
         finally:
             logger.complete()
 
-    assert (exit.value.code, " ".join(printed.get().split())) == (
-        1,
-        "Notice ▌ tides the cache keeps no result under its key to compare "
-        "Failed ▌ .cache/hamilton holds no result to compare for 1 of 1 kept step "
-        "· tidemark run"
-    )
+    assert (exit.value.code, " ".join(captured.get().split())) == (1, printed)
 
 
 @mark.usefixtures("clone")
