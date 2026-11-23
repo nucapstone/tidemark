@@ -16,19 +16,20 @@ the draft is unpublished, `Preflight` checks that the commit `main` heads
 pins the release's files in `packs.json`, that `.cache/releases/` keeps
 each one the draft lacks, that the checkout it runs from heads that commit
 with no change, that its `data/` holds the files each pinned tar was packed
-from, that no run `Runs` waits on failed there, and that the latest `🌊 CI`
-on `main` passed. The rollover then runs every check of `site:replay` over
-the checkout with an empty Hamilton cache, and stages parts of the samples
-table again, as `Matching` reads them, while it watches the runs on that
-commit, runs `gha:attach` to put the pinned files and the site on the draft,
-and publishes the draft at that commit once every check passes, the draft
-carries each file under its pinned digest, and `main` has not moved. It then
-opens the next minor release's milestone or the one `--next` names, moves
-every open issue and pull request into it, and closes the released one,
-skipping each step an earlier run already took. Every run also starts `🌊
-Pages` on `main` for the published release. Each stage prints on standard
-error how long it took, as `timed` writes it, with its reason beside any
-taking over a minute.
+from, that no run `Runs` waits on failed there, and that the latest `🌊
+CI` on `main` passed. The rollover then runs every check of `site:replay`
+over the checkout with an empty Hamilton cache, and stages parts of the
+samples table again, as `Matching` reads them, while it watches the runs on
+that commit, runs `gha:attach` to put the pinned files and the site on the
+draft, and publishes the draft at that commit once every check passes, the
+draft carries each file under its pinned digest, and `main` has not moved.
+It then opens the next minor release's milestone or the one `--next` names,
+moves every open issue and pull request into it, and closes the released
+one, skipping each step an earlier run already took. Every run also starts
+`🌊 Pages` on `main` for the published release. A dry run runs the same
+checks and stages parts again once the preflight passes, watching no run and
+sending nothing. Each stage prints on standard error how long it took, as
+`timed` writes it, with its reason beside any taking over a minute.
 """
 
 from collections.abc    import Iterator
@@ -948,6 +949,27 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         print(f"opened {opened.title} as milestone {opened.number}")
         return opened
 
+    def prove(self, meanwhile: str = ""):
+        """
+        Runs the checks `Matching.read` runs over the checkout, naming the
+        release they prove beside `meanwhile`, what runs alongside them.
+
+        Raises:
+            SystemExit: Where a check fails or a part staged again differs,
+                        naming each line it printed and each part, and the
+                        command to run again.
+        """
+        version = self.released.version
+        print(f"check {version} over this checkout{meanwhile}", flush=True)
+        if (matching := Matching.read()).failed:
+            raise SystemExit(
+                f"{matching.printed}\nThe checks of {version} at {self.head} failed as "
+                "each line above names, so mise run gha:roll published nothing. Run "
+                "mise run data:update -- --issue <N> from the worktree of an open "
+                "issue where the tables differ, or merge a fix to main, then run "
+                f"{self.rerun} again."
+            )
+
     def publish(self):
         """
         Publishes the draft at `head`, the commit `main` headed when
@@ -979,21 +1001,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         with ThreadPoolExecutor(1) as watching:
             runs = watching.submit(Runs.read(self.head).watch)
-            print(
-                f"check {version} over this checkout while "
-                f"{' and '.join(Runs.watched)} on {self.head} finish",
-                flush = True
-            )
-            matching = Matching.read()
-
-        if matching.failed:
-            raise SystemExit(
-                f"{matching.printed}\nThe checks of {version} at {self.head} failed as "
-                "each line above names, so mise run gha:roll published nothing. Run "
-                "mise run data:update -- --issue <N> from the worktree of an open "
-                "issue where the tables differ, or merge a fix to main, then run "
-                f"{self.rerun} again."
-            )
+            self.prove(f" while {' and '.join(Runs.watched)} on {self.head} finish")
 
         self.refuse(
             [*runs.result().blocking, *self.moved("while the checks ran")],
@@ -1270,7 +1278,10 @@ def main(
     ] = None,
     dry_run   : Annotated[
         bool,
-        Parameter(help="Print the changes the rollover sends, and send none of them.")
+        Parameter(
+            help = "Print the changes the rollover sends and run the checks it holds "
+            "the release to, and send none of them."
+        )
     ] = False,
     opening   : Annotated[
         Path | None,
@@ -1297,13 +1308,16 @@ def main(
     Prints each condition the rollover checks before it waits on anything
     and each change it sends, then sends them unless `--dry-run` is given,
     a condition does not hold, or the run drafted a description, which then
-    waits for approval of the plan.
+    waits for approval of the plan. A dry run of an unpublished draft runs
+    the checks `Rollover.prove` runs, printing how long each took, and sends
+    nothing.
 
     Raises:
         SystemExit: Where a condition does not hold, naming the command
                     that settles each and each description drafted, or a
-                    description was drafted, under `--dry-run` as well for a
-                    condition, before anything is sent.
+                    description was drafted, under `--dry-run` as well for
+                    a condition or a check that fails, before anything is
+                    sent.
     """
     with timed(
         reason = "it fingerprints each directory data/ packs and lists every open item",
@@ -1341,6 +1355,8 @@ def main(
 
     if not dry_run:
         rollover.apply()
+    elif rollover.draft is not None:
+        rollover.prove()
 
 
 if __name__ == "__main__":

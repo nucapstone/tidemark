@@ -77,6 +77,7 @@ ATTACHED = (*PINNED, Release.site)
 The files a draft carries once `gha:attach` has put the pinned files and
 the site on it.
 """
+CHECKING   = "check 0.4.0 over this checkout"
 FIELDS     = "conclusion,databaseId,status,workflowName"
 MOVED      = "0b1d2e3f"
 PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false", "--target", HEAD]
@@ -204,6 +205,7 @@ def answered(
         *,
         attached   : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
         attaching  : int               = 0,
+        checked    : bool              = False,
         checkout   : tuple[str, str]   = (HEAD, ""),
         failing    : Iterable[Checked] = (),
         heads      : tuple[str, ...]   = (HEAD,) * 5,
@@ -236,14 +238,16 @@ def answered(
         each kept in the release cache, or those `kept` names, the tars
         `unmatched` names were packed from other files than `data/` holds,
         each read of the runs on `HEAD` lists the next of `runs` beside
-        `tested` as the latest `🌊 CI` on `main`, each check `Matching.read`
-        runs passes but those `failing` names, each printing a line naming a
-        gauge, and the parts `restaged` names differ once staged again.
+        `tested` as the latest `🌊 CI` on `main`, and, unless `checked`
+        leaves `Matching.read` to run as written, each check it runs passes
+        but those `failing` names, each printing a line naming a gauge, and
+        the parts `restaged` names differ once staged again.
         """
         pinning(*pinned, heads=pinned_at, kept=kept)
         monkeypatch.setattr(roll, "records", lambda _: {})
         monkeypatch.setattr(Packs, "unmatched", lambda *_: list(unmatched))
-        monkeypatch.setattr(roll.Matching, "read", checks(failing, restaged))
+        if not checked:
+            monkeypatch.setattr(roll.Matching, "read", checks(failing, restaged))
         listed(
             "issues?milestone=4&state=closed",
             [item | {"milestone": RELEASED} for item in MERGED]
@@ -922,16 +926,19 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
     """
     Asserts that a dry run naming no description file drafts both into the
     folder `.cache/roll/` keeps for the released milestone and prints each
-    beneath the line sending it, writing nothing to GitHub.
+    beneath the line sending it, then still runs the checks of the draft,
+    writing nothing to GitHub.
     """
     roll.app(["--dry-run"], result_action="return_value")
-    folder = Store.cache("roll") / "0.4"
+    folder  = Store.cache("roll") / "0.4"
+    printed = capsys.readouterr().out.splitlines()
 
     assert (
         {name: (folder / f"{name}.md").read_text(encoding="utf-8") for name in DRAFTED},
-        "  - Load the gauges" in capsys.readouterr().out,
+        "  - Load the gauges" in printed,
+        printed[-1],
         writes(fp.calls)
-    ) == (DRAFTED, True, [])
+    ) == (DRAFTED, True, CHECKING, [])
 
 
 @mark.parametrize(
@@ -1025,14 +1032,16 @@ def test_the_plan_names_each_change_the_rollover_sends(
     run already took, and the milestone `--next` names in place of the next
     minor release's, ordered by version rather than as text, with a patch
     as well or with a patch of zero left out of its title, an earlier run
-    having opened it or not.
+    having opened it or not, then the line opening the checks of a draft.
     """
     answered(**state)
     rolled("--dry-run", *words)
+    published = plan[0].endswith("published, deploy the site again")
 
     assert capsys.readouterr().out.splitlines() == [
-        *(() if plan[0].endswith("published, deploy the site again") else READY),
-        *(line.format(**descriptions) for line in plan)
+        *(() if published else READY),
+        *(line.format(**descriptions) for line in plan),
+        *(() if published else [CHECKING])
     ]
 
 
@@ -1456,23 +1465,25 @@ def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_fil
         )
     ]
 )
+@mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
 def test_a_release_whose_checks_fail_reaches_no_draft(
     answered : Answerer,
     fp       : FakeProcess,
     printed  : list[str],
     rolled   : Roller,
-    state    : dict
+    state    : dict,
+    words    : list[str]
 ):
     """
-    Asserts that the rollover stops before `gha:attach` puts anything on
-    the draft and before any write to GitHub where a check fails or a part
-    staged again differs, naming each failing check beside each line it
-    printed, and each part.
+    Asserts that the rollover and its dry run stop before `gha:attach` puts
+    anything on the draft and before any write to GitHub where a check fails
+    or a part staged again differs, naming each failing check beside each
+    line it printed, and each part.
     """
     answered(**state)
 
     with raises(SystemExit) as stopped:
-        rolled()
+        rolled(*words)
 
     lines = str(stopped.value).split(f"\nThe checks of 0.4.0 at {HEAD} failed")[0]
 
@@ -1527,6 +1538,67 @@ def test_each_stage_of_a_roll_prints_its_time(
         f"publishing 0.4.0 at {HEAD}",
         "deploying the site and rolling the milestones over"
     ]
+
+
+@mark.parametrize(
+    "drafts, stages",
+    [
+        param(
+            (True,),
+            [
+                "reading the milestones, the draft, and the checkout",
+                "the checks of site:replay",
+                "staging parts of the samples table again"
+            ],
+            id = "draft"
+        ),
+        param(
+            (False,),
+            ["reading the milestones, the draft, and the checkout"],
+            id = "published"
+        )
+    ]
+)
+def test_a_dry_run_proves_the_draft_and_prints_each_stage_time_sending_nothing(
+    answered    : Answerer,
+    capsys      : CaptureFixture[str],
+    checking    : Callable[[bool], None],
+    drafts      : tuple[bool, ...],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller,
+    stages      : list[str],
+    tmp_path    : Path
+):
+    """
+    Asserts that a dry run of an unpublished draft runs every check of
+    `Replay.checks` in the checkout and stages the samples table's parts
+    again, printing how long each of its stages took on standard error,
+    while it watches no run, runs no `gha:attach`, and writes nothing to
+    GitHub, and that a dry run of a published release checks nothing.
+    """
+    answered(checked=True, releases=drafts)
+    checking(False)
+    monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
+    monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
+    monkeypatch.setattr(
+        roll.Samples,
+        "over",
+        lambda: MagicMock(**{"restaged.return_value": []})
+    )
+    printed = StringIO()
+    monkeypatch.setattr(roll, "stderr", printed)
+
+    rolled("--dry-run")
+
+    assert (
+        findall("(?m)^(.+) took ", printed.getvalue()),
+        CHECKING in capsys.readouterr().out,
+        fp.call_count(WATCH),
+        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
+        writes(fp.calls)
+    ) == (stages, drafts == (True,), 0, False, [])
 
 
 def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(

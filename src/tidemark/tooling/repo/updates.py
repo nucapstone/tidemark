@@ -524,7 +524,7 @@ class Update(BaseModel, extra="forbid", frozen=True):
         """
         Writes the command rolling the release, over the two descriptions
         where they are given, which `--dry-run` turns into the checks the
-        roll runs before it waits on anything and its plan alone.
+        roll runs, its plan, and nothing sent.
         """
         return [
             "mise", "run", "--yes", "gha:roll", "--",
