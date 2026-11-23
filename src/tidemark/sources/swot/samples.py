@@ -441,12 +441,12 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         beside it. A cell spans what `Reach.spans` measures, which places
         every sample within `meters` of a gauge no more than one cell from
         it. The scan first keeps only the samples of a cell beside a gauge,
-        through one key joining each cell's band and strip, so the join and
-        every column past the position read only those. The hash table of
-        the join holds only the gauges' cells, so a step that collects the
-        frame on the streaming engine keeps each sample in memory only as
-        it passes through, and the distance is measured only for the few
-        samples beside each gauge.
+        through one key combining each cell's band and strip, so the join
+        and the distance read only those. The hash table of the join holds
+        only the gauges' cells, so a step that collects the frame on the
+        streaming engine keeps each sample in memory only as it passes
+        through, and the distance is measured only for the few samples
+        beside each gauge.
 
         Args:
             meters: The distance from a gauge a sample is read within.

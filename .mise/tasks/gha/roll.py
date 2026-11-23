@@ -16,12 +16,12 @@ the draft is unpublished, `Preflight` checks that the commit `main` heads
 pins the release's files in `packs.json`, that `.cache/releases/` keeps
 each one the draft lacks, that the checkout it runs from heads that commit
 with no change, that its `data/` holds the files each pinned tar was packed
-from, that no run `Runs` waits on failed there, and that the latest `🌊
-CI` on `main` passed. The rollover then runs every check of `site:replay`
-over the checkout with no cache, and stages parts of the samples table
-again, as `Matching` reads them, while it watches the runs on that commit,
-runs `gha:attach` to put the pinned files and the site on the draft, and
-publishes the draft at that commit once every check passes, the draft
+from, that no run `Runs` waits on failed there, and that the latest `🌊 CI`
+on `main` passed. The rollover then runs every check of `site:replay` over
+the checkout with an empty Hamilton cache, and stages parts of the samples
+table again, as `Matching` reads them, while it watches the runs on that
+commit, runs `gha:attach` to put the pinned files and the site on the draft,
+and publishes the draft at that commit once every check passes, the draft
 carries each file under its pinned digest, and `main` has not moved. It then
 opens the next minor release's milestone or the one `--next` names, moves
 every open issue and pull request into it, and closes the released one,
@@ -286,17 +286,18 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         """
         Runs every check of `Replay.checks` at once inside the checkout
         `Store.repository` resolves, under its own environment as
-        `Clone.environment` sets it, each computing into an empty cache
-        of its own in a temporary folder, so `tidemark compare --check`
-        and `tidemark measure --check` compute every step again from the
-        checkout's `data/` against the tables it ships, then stages again
-        `sampled` parts of each fetch of the samples table on a pool of
-        processes, as `Samples.restaged` compares them.
+        `Clone.environment` sets it, each computing into an empty Hamilton
+        cache of its own in a temporary folder, so `tidemark compare
+        --check` and `tidemark measure --check` compute every step again
+        from the checkout's `data/` against the tables it ships, then stages
+        again `sampled` parts of each fetch of the samples table on a pool
+        of processes, as `Samples.restaged` compares them.
         """
         with (
             timed(
-                reason = "compare and measure compute every step again with no cache",
-                stage  = "the checks of site:replay"
+                reason = "compare and measure compute every step again with an "
+                "empty Hamilton cache",
+                stage = "the checks of site:replay"
             ),
             TemporaryDirectory(prefix="tidemark-roll.") as caches
         ):
@@ -366,8 +367,8 @@ class Run(BaseModel, extra="ignore", frozen=True):
     @property
     def shown(self) -> str:
         """
-        Writes how the run stands, `failed`, `passed`, `skipped`, or `in
-        progress`.
+        Writes how the run stands, `failed`, `passed`, `in progress`, or its
+        conclusion otherwise, such as `skipped` or `neutral`.
         """
         return (
             "failed" if self.failed
@@ -771,8 +772,9 @@ class Runs(BaseModel, extra="forbid", frozen=True):
     def watch(self) -> Self:
         """
         Waits on each run of `runs` that has not finished through `gh run
-        watch --exit-status`, which returns once the run ends, its output
-        held back so the checks the rollover runs meanwhile print alone.
+        watch --exit-status`, which returns once the run ends or a read of
+        it fails, its exit status left unread and its output held back so
+        the checks the rollover runs meanwhile print alone.
 
         Returns:
             The runs read again once each has ended, or these where none was
@@ -854,10 +856,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         return (
             f"watch {' and '.join(Runs.watched)} on {self.head} while every check of "
-            "site:replay runs over this checkout's data/ with no cache and parts of "
-            "the samples table are staged again, put the files packs.json pins and "
-            f"the site on {version} through gha:attach, publish it at {self.head}, "
-            "and deploy the site again"
+            "site:replay runs over this checkout's data/ with an empty Hamilton "
+            "cache and parts of the samples table are staged again, put the files "
+            f"packs.json pins and the site on {version} through gha:attach, publish "
+            f"it at {self.head}, and deploy the site again"
         )
 
     @property

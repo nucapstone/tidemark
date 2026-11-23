@@ -82,9 +82,9 @@ MOVED      = "0b1d2e3f"
 PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false", "--target", HEAD]
 PUBLISHING = (
     f"watch 🌊 Draft and 🌊 Pages on {HEAD} while every check of site:replay runs "
-    "over this checkout's data/ with no cache and parts of the samples table are "
-    "staged again, put the files packs.json pins and the site on 0.4.0 through "
-    f"gha:attach, publish it at {HEAD}, and deploy the site again"
+    "over this checkout's data/ with an empty Hamilton cache and parts of the "
+    "samples table are staged again, put the files packs.json pins and the site "
+    f"on 0.4.0 through gha:attach, publish it at {HEAD}, and deploy the site again"
 )
 REDEPLOY = [
     "gh", "workflow", "run", "pages.yml",
