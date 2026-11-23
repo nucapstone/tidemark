@@ -1516,6 +1516,7 @@ def test_a_stage_that_raises_still_prints_its_time(
 
 def test_each_stage_of_a_roll_prints_its_time(
     answered    : Answerer,
+    capsys      : CaptureFixture[str],
     monkeypatch : MonkeyPatch,
     roll        : ModuleType,
     rolled      : Roller
@@ -1523,7 +1524,8 @@ def test_each_stage_of_a_roll_prints_its_time(
     """
     Asserts that a roll publishing its draft prints on standard error
     how long each stage it runs took, in the order each ends, the checks
-    `Matching.read` runs standing in for their own two stages.
+    `Matching.read` runs standing in for their own two stages, and the line
+    opening its checks, naming the runs it watches meanwhile.
     """
     answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
     printed = StringIO()
@@ -1531,13 +1533,20 @@ def test_each_stage_of_a_roll_prints_its_time(
 
     rolled()
 
-    assert findall("(?m)^(.+) took ", printed.getvalue()) == [
-        "reading the milestones, the draft, and the checkout",
-        f"watching 🌊 Draft and 🌊 Pages on {HEAD}",
-        "gha:attach",
-        f"publishing 0.4.0 at {HEAD}",
-        "deploying the site and rolling the milestones over"
-    ]
+    assert (
+        f"{CHECKING} while 🌊 Draft and 🌊 Pages on {HEAD} finish"
+        in capsys.readouterr().out.splitlines(),
+        findall("(?m)^(.+) took ", printed.getvalue())
+    ) == (
+        True,
+        [
+            "reading the milestones, the draft, and the checkout",
+            f"watching 🌊 Draft and 🌊 Pages on {HEAD}",
+            "gha:attach",
+            f"publishing 0.4.0 at {HEAD}",
+            "deploying the site and rolling the milestones over"
+        ]
+    )
 
 
 @mark.parametrize(
