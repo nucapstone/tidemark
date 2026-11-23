@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from roll     import Condition, Preflight, Shipment, Site
 from task_io  import GhCall
 from tempfile import TemporaryDirectory
-from typing   import Self
+from typing   import ClassVar, Self
 
 from tidemark.sources.storage.releases import Packs, Release
 
@@ -40,6 +40,11 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
     The draft release of the open milestone of the lowest version, which the
     release's files go on, beside the commit `main` heads, whose site goes
     on it too, and the files the `packs.json` there pins.
+    """
+
+    task: ClassVar[str] = "mise run gha:attach"
+    """
+    The command a refusal names to run again.
     """
 
     head     : str
@@ -112,15 +117,15 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
                         head holds no `packs.json`, as `Preflight.recorded`
                         checks it, before anything is sent.
         """
-        rerun, stopped = "mise run gha:attach", "mise run gha:attach sent nothing"
-        Preflight.licensed().require(rerun=rerun, stopped=stopped)
+        stopped = f"{cls.task} sent nothing"
+        Preflight.licensed().require(rerun=cls.task, stopped=stopped)
 
         shipment = Shipment.read("gha:attach")
         if shipment.draft is None:
             raise SystemExit(f"{shipment.released.version} is published, so {stopped}.")
 
         packs = Packs.at(head := Shipment.head())
-        Preflight.recorded(head, packs).require(rerun=rerun, stopped=stopped)
+        Preflight.recorded(head, packs).require(rerun=cls.task, stopped=stopped)
 
         return cls(head=head, packs=packs, shipment=shipment)
 
@@ -132,8 +137,8 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             SystemExit: As `Condition.require` sets out.
         """
         condition.require(
-            rerun   = "mise run gha:attach",
-            stopped = f"mise run gha:attach changed no file on {self.version}"
+            rerun   = self.task,
+            stopped = f"{self.task} changed no file on {self.version}"
         )
 
     def site(self, landing: Path) -> Path:

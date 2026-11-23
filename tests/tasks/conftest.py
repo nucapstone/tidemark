@@ -8,12 +8,13 @@ which answers the read of the open milestones `Milestone.opened` makes,
 `load_task`, which imports a task script as a module, `pinning`, which
 answers each read of the `packs.json` a commit holds, `placed`, which puts
 a stand-in for a command a bash task runs ahead of the real one on the path,
-and `repository`, a scratch git repository on one commit.
+`repository`, a scratch git repository on one commit, and `sited`, which
+answers the reads of the site `🌊 Pages` built that `Site.read` makes.
 """
 
 from collections.abc   import Collection, Iterable, Mapping, Sequence
 from common.releases   import uploaded
-from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, Repository, TaskLoader
+from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, Repository, Siter, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
 from json              import dumps
 from os                import pathsep
@@ -252,3 +253,55 @@ def repository(tmp_path: Path) -> Repository:
     made.committed({".gitignore": "/.cache/\n"})
 
     return made
+
+
+@fixture
+def sited(fp: FakeProcess) -> Siter:
+    """
+    Answers the read of the runs on `HEAD` and of the artifacts each
+    attached through `fp`, as `Site.read` in the rollover task makes them.
+
+    Returns:
+        A function registering a successful run of `🌊 Pages` for each
+        number it is given, each keeping its site unless it is expired, below
+        a later run of `🌊 Pages` that failed and one of `🌊 Draft`.
+    """
+
+    def answer(built: Iterable[int], *, expired: bool = False):
+        """
+        Registers those runs and the site each attached.
+        """
+        fp.register(
+            GhCall.api(f"actions/runs?head_sha={HEAD}&per_page=100").argv,
+            stdout = dumps(
+                {
+                    "workflow_runs": [
+                        {
+                            "conclusion"  : conclusion,
+                            "html_url"    : f"runs/{number}",
+                            "id"          : number,
+                            "path"        : f".github/workflows/{workflow}",
+                            "head_commit" : {"tree_id": "tree"}
+                        }
+                        for conclusion, number, workflow in (
+                            ("failure", 99, "pages.yml"),
+                            ("success", 98, "draft.yml"),
+                            *(("success", number, "pages.yml") for number in built)
+                        )
+                    ]
+                }
+            )
+        )
+        for number in built:
+            fp.register(
+                GhCall.api(f"actions/runs/{number}/artifacts").argv,
+                stdout = dumps(
+                    {
+                        "artifacts": [
+                            {"expired": expired, "id": 7, "name": "github-pages"}
+                        ]
+                    }
+                )
+            )
+
+    return answer

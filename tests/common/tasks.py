@@ -8,19 +8,20 @@ of the function the `headed` fixture returns, which registers the commit
 `drafted` fixture returns, which registers one read of the open milestones
 and the releases carrying `0.4.0`, `Lister`, the type of the functions the
 `listed` and the `milestoned` fixtures return, which register the pages
-`gh` answers a GitHub listing's read with, `ManifestWriter`, the type
-of the writer the `manifest` fixture returns, which puts the TOML text
-it is given into a scratch `pyproject.toml`, `Pinner`, the type of the
-function the `pinning` fixture returns, which pins the files a commit's
-`packs.json` names and keeps them in the release cache, and `Placer`, the
-type of the function the `placed` fixture returns, which writes a stand-in
-for each command it names ahead of the real one on the path and returns
-the folder holding them, and `TreeWriter`, the type of the writer the
-`tree` fixture returns, which puts the text it is given at a path under a
-scratch checkout, beside `transcribed`, which writes the commands a task
-ran the way a snapshot of them reads, `IDENTITY`, the options a commit in a
-scratch repository gives `git`, and `Repository`, the scratch repository the
-`repository` fixture lays out.
+`gh` answers a GitHub listing's read with, `ManifestWriter`, the type of
+the writer the `manifest` fixture returns, which puts the TOML text it is
+given into a scratch `pyproject.toml`, `Pinner`, the type of the function
+the `pinning` fixture returns, which pins the files a commit's `packs.json`
+names and keeps them in the release cache, `Placer`, the type of the
+function the `placed` fixture returns, which writes a stand-in for each
+command it names ahead of the real one on the path and returns the folder
+holding them, `Siter`, the type of the function the `sited` fixture returns,
+which registers the runs of `🌊 Pages` keeping the site, and `TreeWriter`,
+the type of the writer the `tree` fixture returns, which puts the text it is
+given at a path under a scratch checkout, beside `transcribed`, which writes
+the commands a task ran the way a snapshot of them reads, `IDENTITY`, the
+options a commit in a scratch repository gives `git`, and `Repository`, the
+scratch repository the `repository` fixture lays out.
 """
 
 from collections.abc import Callable, Iterable, Mapping
@@ -41,6 +42,7 @@ type Lister         = Callable[..., None]
 type ManifestWriter = Callable[[str], int]
 type Pinner         = Callable[..., Packs]
 type Placer         = Callable[..., Path]
+type Siter          = Callable[..., None]
 type TaskLoader     = Callable[[str], ModuleType]
 type TreeWriter     = Callable[[str, str], Path]
 # `HEAD` is the commit a case gives `main`'s head where it names none of its own.

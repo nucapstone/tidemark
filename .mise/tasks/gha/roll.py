@@ -52,6 +52,7 @@ from pathlib            import Path
 from pydantic           import BaseModel, Field
 from random             import Random
 from re                 import Pattern, compile
+from reuse              import WorkflowRuns
 from shlex              import join
 from subprocess         import CalledProcessError, check_output, run
 from sys                import stderr
@@ -265,22 +266,23 @@ class Standing(StrEnum):
     WAITING = auto()
 
     @classmethod
-    def of(cls, refused: bool) -> Self:
+    def of(cls, refused: object) -> Self:
         """
-        Reads a condition that is either refused or ready.
+        Reads a condition that is either refused, where `refused` is true,
+        or ready.
         """
         return cls.REFUSED if refused else cls.READY
 
 
 class Condition(BaseModel, extra="forbid", frozen=True):
     """
-    One condition the rollover needs, with what its check found, how it
-    stands, and, where it does not hold, the command that settles it.
+    One condition the rollover needs, with what its check found, the step
+    that settles it where it is refused or to review, and how it stands.
     """
 
     found    : str
+    remedy   : str
     standing : Standing
-    remedy   : str = ""
 
     @property
     def refused(self) -> bool:
@@ -388,7 +390,7 @@ class Description(BaseModel, extra="forbid", frozen=True):
         return Condition(
             found    = self.wrong or f"{self.path} passes drafts:lint",
             remedy   = "Rewrite it.",
-            standing = Standing.of(bool(self.wrong))
+            standing = Standing.of(self.wrong)
         )
 
     @property
@@ -533,7 +535,7 @@ class Matching(BaseModel, extra="forbid", frozen=True):
             "each part staged again matches the one it keeps",
             remedy = "Run mise run data:update -- --issue <N> from the worktree of an "
             "open issue where the tables differ, or merge a fix to main.",
-            standing = Standing.of(bool(failing))
+            standing = Standing.of(failing)
         )
 
     @property
@@ -619,9 +621,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         runs over that checkout's code and `data/`.
         """
         at      = check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-        changed = bool(
-            check_output(["git", "status", "--porcelain"], text=True).strip()
-        )
+        changed = check_output(["git", "status", "--porcelain"], text=True).strip()
 
         return Condition(
             found = (
@@ -660,7 +660,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 "Run mise run data:pack from a checkout of that commit on the machine "
                 "holding the data it was packed from."
             ),
-            standing = Standing.of(bool(missing))
+            standing = Standing.of(missing)
         )
 
     @staticmethod
@@ -683,7 +683,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 f"List the terms in {Licensing.file}, or take the source's data out of "
                 "the site and its entry out of that file."
             ),
-            standing = Standing.of(bool(unlisted))
+            standing = Standing.of(unlisted)
         )
 
     @staticmethod
@@ -707,7 +707,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 "Run the roll from the checkout whose mise run data:pack wrote that "
                 "packs.json, once it heads main."
             ),
-            standing = Standing.of(bool(unmatched))
+            standing = Standing.of(unmatched)
         )
 
     @classmethod
@@ -785,21 +785,13 @@ class Runs(BaseModel, extra="forbid", frozen=True):
     def blocking(self) -> list[str]:
         """
         Names what keeps the release from being published at `head`, each
-        workflow whose newest run there failed, each that has not run there
-        or not finished, and `🌊 CI` where its latest run on `main` did
-        not pass.
+        condition of `conditions` that is not ready, one to wait on among
+        them.
         """
         return [
-            line
-            for holds, line in (
-                (self.failed, f"{', '.join(self.failed)} failed on {self.head}"),
-                (
-                    self.pending,
-                    f"{', '.join(self.pending)} had not finished on {self.head}"
-                ),
-                (not self.ci, f"the latest 🌊 CI on main {self.tried}")
-            )
-            if holds
+            condition.found
+            for condition in self.conditions
+            if condition.standing is not Standing.READY
         ]
 
     @property
@@ -813,13 +805,6 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         return pages is not None and not pages.finished
 
     @property
-    def ci(self) -> bool:
-        """
-        Reads whether the latest run of `tests` on `main` passed.
-        """
-        return self.tested is not None and self.tested.passed
-
-    @property
     def conditions(self) -> list[Condition]:
         """
         Checks that each workflow `watched` names ran on `head` without
@@ -829,40 +814,15 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         return [
             *map(self.stood, self.watched),
             Condition(
-                found  = f"the latest 🌊 CI on main {self.tried}",
+                found = "the latest 🌊 CI on main "
+                + (self.tested.shown if self.tested else "not run"),
                 remedy = (
                     "Let it pass where it is in progress, or run gh workflow run "
                     f"{self.tests} --ref main and let that pass."
                 ),
-                standing = Standing.of(not self.ci)
+                standing = Standing.of(not (self.tested and self.tested.passed))
             )
         ]
-
-    @property
-    def failed(self) -> list[str]:
-        """
-        Names each workflow whose newest run on `head` failed.
-        """
-        return [name for name, each in self.runs.items() if each.failed]
-
-    @property
-    def pending(self) -> list[str]:
-        """
-        Names each workflow `watched` names that has not run on `head` or
-        whose newest run there has not finished.
-        """
-        return [
-            name
-            for name in self.watched
-            if name not in self.runs or not self.runs[name].finished
-        ]
-
-    @property
-    def tried(self) -> str:
-        """
-        Writes how the latest run of `tests` on `main` stands.
-        """
-        return self.tested.shown if self.tested else "not run"
 
     @classmethod
     def read(cls, head: str) -> Self:
@@ -1168,12 +1128,13 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         Raises:
             SystemExit: Where the install of the site's packages fails,
                         naming its command, a check fails or a part staged
-                        again differs, naming each, a run on `head` fails
-                        or never ran, the latest `🌊 CI` on `main` has
-                        not passed, `main` moves, `gha:attach` fails, the
-                        release is published meanwhile, or the draft differs
-                        from its pins, naming each file, before the draft is
-                        published, naming the command to run again.
+                        again differs, naming each, a run on `head` fails,
+                        never ran, or has not finished, the latest `🌊 CI`
+                        on `main` has not passed, `main` moves, `gha:attach`
+                        fails, the release is published meanwhile, or the
+                        draft differs from its pins, naming each file,
+                        before the draft is published, naming the command to
+                        run again.
         """
         version = self.released.version
 
@@ -1446,38 +1407,24 @@ class Site(BaseModel, extra="forbid", frozen=True):
     def read(cls, head: str) -> Self:
         """
         Reads the newest successful run of `🌊 Pages` on `head` and whether
-        it still keeps `artifact`, which GitHub lists as expired once its
-        retention ends.
+        it still keeps `artifact`, as `WorkflowRun.attached` lists those
+        that have not expired.
         """
-        runs = GhCall.of(
-            "run",
-            "list",
-            "--commit",
-            head,
-            "--json",
-            "databaseId",
-            "--limit",
-            "1",
-            "--status",
-            "success",
-            "--workflow",
-            Runs.watched["🌊 Pages"]
-        ).read()
+        newest = max(
+            (
+                run
+                for run in WorkflowRuns.listed(head).workflow_runs
+                if run.succeeded and Path(run.path).name == Runs.watched["🌊 Pages"]
+            ),
+            default = None,
+            key     = attrgetter("id")
+        )
 
         return cls(
             head = head,
-            run  = next(
-                (
-                    each["databaseId"]
-                    for each in runs
-                    for kept in GhCall.api(
-                        f"actions/runs/{each['databaseId']}/artifacts"
-                        f"?name={cls.artifact}"
-                    ).read()["artifacts"]
-                    if not kept["expired"]
-                ),
-                None
-            )
+            run  = newest.id
+            if newest and cls.artifact in map(attrgetter("name"), newest.attached)
+            else None
         )
 
 
@@ -1642,15 +1589,17 @@ def main(
             + f" Settle each, then run {rollover.rerun} again."
         )
 
-    if drafted and not dry_run:
+    if dry_run:
+        return
+
+    if drafted:
         raise SystemExit(
             f"Drafted {drafted}, shown above, so mise run gha:roll sent nothing. "
             f"Rewrite either where it needs it, then run {rollover.rerun} again to "
             "send them."
         )
 
-    if not dry_run:
-        rollover.apply()
+    rollover.apply()
 
 
 if __name__ == "__main__":

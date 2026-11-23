@@ -11,7 +11,7 @@ reads as a diff.
 from collections.abc   import Callable, Collection, Iterable, Mapping, Sequence
 from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
-from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
+from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Siter, TaskLoader, transcribed
 from contextlib        import nullcontext
 from io                import StringIO
 from json              import dumps, loads
@@ -111,12 +111,6 @@ DESCRIBED = [
 ]
 PUBLISHABLE = "0.4.0 can publish"
 TIDINGS     = f"{'#' * 3} 🌊 Tidings"
-
-PROVED = [
-    CHECKING,
-    "ready: every check of site:replay passed over this checkout's data/, and each "
-    "part staged again matches the one it keeps"
-]
 """
 The header every drafted description sets over its bullets.
 """
@@ -167,11 +161,7 @@ TESTED = (
 """
 The latest run of `🌊 CI` on `main`, which passed.
 """
-SHIPPED = "  The release that shipped."
-SITED   = [
-    "gh", "run", "list", "--commit", HEAD, "--json", "databaseId",
-    "--limit", "1", "--status", "success", "--workflow", "pages.yml"
-]
+SHIPPED    = "  The release that shipped."
 UNSMOOTHED = Pack.SWOT_UNSMOOTHED.asset
 WATCH      = ["gh", "run", "watch", "5", "--exit-status"]
 
@@ -201,7 +191,8 @@ def answered(
     listed      : Lister,
     monkeypatch : MonkeyPatch,
     pinning     : Pinner,
-    roll        : ModuleType
+    roll        : ModuleType,
+    sited       : Siter
 ) -> Answerer:
     """
     Answers every command the rollover sends through `fp`, where the open
@@ -295,12 +286,7 @@ def answered(
         for listing in runs:
             fp.register(LISTED, stdout=dumps(list(listing)))
             fp.register(TESTS, stdout=dumps(list(tested)))
-        fp.register(SITED, stdout=dumps([{"databaseId": run} for run in built]))
-        for run in built:
-            fp.register(
-                GhCall.api(f"actions/runs/{run}/artifacts?name=github-pages").argv,
-                stdout = dumps({"artifacts": [{"expired": expired}]})
-            )
+        sited(built, expired=expired)
         fp.register(WATCH, occurrences=len(runs))
         fp.register(["mise", "run", "--yes", "gha:attach"], returncode=attaching)
         listed(
@@ -853,32 +839,36 @@ def test_a_dry_run_names_every_refusal_on_its_closing_line(
     )
 
 
+@mark.parametrize(
+    "built, site",
+    [
+        param((), f"waiting: the site 🌊 Pages is building on {HEAD}", id="building"),
+        param((3,), f"ready: run 3 of 🌊 Pages on {HEAD} keeps its site", id="kept")
+    ]
+)
 def test_a_dry_run_shows_each_run_the_publish_waits_on_as_waiting(
     answered : Answerer,
+    built    : tuple[int, ...],
     capsys   : CaptureFixture[str],
-    rolled   : Roller
+    rolled   : Roller,
+    site     : str
 ):
     """
-    Asserts that a dry run shows a run in progress on `main`'s head, and the
-    site it is building where no run there kept one, as waiting, refusing
-    neither.
+    Asserts that a dry run shows a run in progress on `main`'s head, and
+    the site it is building where no earlier run there kept one, as waiting,
+    refusing neither.
     """
-    answered(built=(), runs=(RUNS,))
+    answered(built=built, runs=(RUNS,))
 
     rolled("--dry-run")
 
     printed = capsys.readouterr().out.splitlines()
 
     assert (
-        [line for line in printed if line.startswith("waiting: ")],
+        [line for line in printed if "🌊 Pages in progress" in line],
+        site in printed,
         printed[-1]
-    ) == (
-        [
-            f"waiting: 🌊 Pages in progress on {HEAD}",
-            f"waiting: the site 🌊 Pages is building on {HEAD}"
-        ],
-        PUBLISHABLE
-    )
+    ) == ([f"waiting: 🌊 Pages in progress on {HEAD}"], True, PUBLISHABLE)
 
 
 @mark.usefixtures("sent")
@@ -1248,7 +1238,16 @@ def test_the_plan_names_each_change_the_rollover_sends(
     assert capsys.readouterr().out.splitlines() == [
         *(() if published else READY),
         *(line.format(**descriptions) for line in [*DESCRIBED, *plan]),
-        *(() if published else [*PROVED, PUBLISHABLE])
+        *(
+            ()
+            if published
+            else [
+                CHECKING,
+                "ready: every check of site:replay passed over this checkout's data/, "
+                "and each part staged again matches the one it keeps",
+                PUBLISHABLE
+            ]
+        )
     ]
 
 
@@ -1555,7 +1554,7 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
         ),
         param(
             {"runs": (RUNS[1:], RUNS[2:])},
-            f"🌊 Draft had not finished on {HEAD}, so",
+            f"🌊 Draft has not run on {HEAD}, so",
             id = "a run not started"
         ),
         param(
@@ -1574,7 +1573,7 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
                     )
                 )
             },
-            f"🌊 Draft failed on {HEAD} and 🌊 Pages had not finished on {HEAD}, so",
+            f"🌊 Draft failed on {HEAD} and 🌊 Pages in progress on {HEAD}, so",
             id = "a run failing while another runs"
         ),
         param({"attaching": 1}, "mise run gha:attach failed", id="attach failing"),

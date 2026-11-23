@@ -13,8 +13,7 @@ what the task sends GitHub reads as a diff.
 from collections.abc   import Callable, Mapping
 from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
-from common.tasks      import Drafter, HEAD, Header, Pinner, TaskLoader, transcribed
-from json              import dumps
+from common.tasks      import Drafter, HEAD, Header, Pinner, Siter, TaskLoader, transcribed
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
@@ -22,7 +21,6 @@ from pytest_subprocess.fake_popen import FakePopen
 from re               import sub
 from subprocess       import DEVNULL, run
 from syrupy.assertion import SnapshotAssertion
-from task_io          import GhCall
 from types            import ModuleType
 
 from tidemark.site.citations.licenses  import Licensing
@@ -47,7 +45,12 @@ RELEASED = {
 
 
 @fixture
-def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
+def answered(
+    drafted : Drafter,
+    fp      : FakeProcess,
+    headed  : Header,
+    sited   : Siter
+) -> Answerer:
     """
     Answers every command the attach task runs through `fp`.
 
@@ -62,7 +65,7 @@ def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
     def answer(
         *,
         attached : Mapping[str, Mapping] = frozendict(),
-        built    : tuple[int, ...]       = (41,),
+        built    : tuple[int, ...]       = (41, 40),
         expired  : bool             = False,
         releases : tuple[bool, ...] = (True,)
     ):
@@ -76,14 +79,7 @@ def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
             milestones = [RELEASED]
         )
         headed(HEAD)
-        fp.register(
-            ["gh", "run", "list", "--commit", HEAD, fp.any()],
-            stdout = dumps([{"databaseId": run} for run in built])
-        )
-        fp.register(
-            GhCall.api("actions/runs/41/artifacts?name=github-pages").argv,
-            stdout = dumps({"artifacts": [{"expired": expired}]})
-        )
+        sited(built, expired=expired)
         fp.register(["gh", "run", "download", "41", fp.any()], callback=deployed)
         fp.register(
             ["gh", "release", "delete-asset", "0.4.0", fp.any(max=1, min=1), "--yes"],
@@ -184,7 +180,9 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
         param(
             {"heads": ()},
             {},
-            f"^{HEAD} pins no release files in packs.json",
+            f"^{HEAD} pins no release files in packs.json, so mise run gha:attach sent "
+            "nothing. Run mise run data:pack, then merge the packs.json it writes. "
+            "Then run mise run gha:attach again.$",
             id = "no-record"
         ),
         param(
@@ -196,7 +194,9 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
         param(
             {},
             {"expired": True},
-            f"^no run of 🌊 Pages on {HEAD} kept its site",
+            f"^no run of 🌊 Pages on {HEAD} kept its site, so mise run gha:attach "
+            "changed no file on 0.4.0. Run gh workflow run pages.yml --ref main and "
+            "let it pass. Then run mise run gha:attach again.$",
             id = "site expired"
         ),
         param(
