@@ -13,11 +13,12 @@ from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
 from contextlib        import AbstractContextManager, nullcontext
+from io                import StringIO
 from json              import dumps, loads
 from pathlib           import Path
 from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
-from re                import escape
+from re                import escape, findall
 from shlex             import join
 from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
@@ -1482,6 +1483,52 @@ def test_a_release_whose_checks_fail_reaches_no_draft(
     ) == (printed, False, [])
 
 
+def test_a_stage_that_raises_still_prints_its_time(
+    capsys      : CaptureFixture[str],
+    load_task   : TaskLoader,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a stage the rollover stops inside still prints on standard
+    error how long it took, beside its reason past a minute. The task loads
+    inside the test, so the `stderr` it imports is the stream `capsys`
+    reads.
+    """
+    roll = load_task(".mise/tasks/gha/roll.py")
+    monkeypatch.setattr(roll, "monotonic", iter((0.0, 61.0)).__next__)
+
+    with raises(SystemExit), roll.timed(reason="each part is read", stage="staging"):
+        raise SystemExit
+
+    assert capsys.readouterr().err == "staging took 0:01:01, since each part is read\n"
+
+
+def test_each_stage_of_a_roll_prints_its_time(
+    answered    : Answerer,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that a roll publishing its draft prints on standard error
+    how long each stage it runs took, in the order each ends, the checks
+    `Matching.read` runs standing in for their own two stages.
+    """
+    answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
+    printed = StringIO()
+    monkeypatch.setattr(roll, "stderr", printed)
+
+    rolled()
+
+    assert findall("(?m)^(.+) took ", printed.getvalue()) == [
+        "reading the milestones, the draft, and the checkout",
+        f"watching 🌊 Draft and 🌊 Pages on {HEAD}",
+        "gha:attach",
+        f"publishing 0.4.0 at {HEAD}",
+        "deploying the site and rolling the milestones over"
+    ]
+
+
 def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     checking    : Callable[[bool], None],
     monkeypatch : MonkeyPatch,
@@ -1500,11 +1547,8 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     for name in Checked:
         (roll.Store.cache("hamilton") / name).mkdir(parents=True)
     monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
-    monkeypatch.setattr(
-        roll.Samples,
-        "over",
-        lambda: MagicMock(**{"restaged.return_value": ["a.nc"]})
-    )
+    staged = MagicMock(**{"restaged.return_value": ["a.nc"]})
+    monkeypatch.setattr(roll.Samples, "over", lambda: staged)
 
     matching = roll.Matching.read()
     printed  = {
@@ -1517,12 +1561,14 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
         [check.passed for check in matching.checks],
         matching.checks[0].lines[1:],
         matching.restaged,
+        staged.restaged.call_args.args[:2],
         any(path.parent.exists() for path in printed)
     ) == (
         dict.fromkeys(map(str, Checked), "False"),
         [name != Checked.COMPARE for name in Replay.checks],
         ["Hohonu_tide_Bath_ME holds other readings"],
         ("a.nc",),
+        ("cores", roll.Matching.sampled),
         False
     )
 
@@ -1570,44 +1616,6 @@ def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
 
 
-def test_the_rollover_watches_each_run_in_progress_while_it_checks(
-    answered    : Answerer,
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
-    roll        : ModuleType,
-    rolled      : Roller
-):
-    """
-    Asserts that the rollover watches a run in progress on `main`'s head
-    through `gh run watch --exit-status` while the checks run, the watch
-    waiting until the checks start, reads the runs again once it ends, and
-    starts no run of `🌊 CI`, then runs `gha:attach` and publishes. The
-    wait is bounded at 10 seconds, so a watch run ahead of the checks fails
-    rather than hangs.
-    """
-    answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
-    checked = Event()
-    waited  = []
-    read    = roll.Matching.read
-    watch   = roll.Runs.watch
-    monkeypatch.setattr(roll.Matching, "read", lambda: (checked.set(), read())[1])
-    monkeypatch.setattr(
-        roll.Runs,
-        "watch",
-        lambda runs: (waited.append(checked.wait(10)), watch(runs))[1]
-    )
-
-    rolled()
-
-    assert (
-        waited,
-        fp.call_count(WATCH),
-        fp.call_count(LISTED),
-        [call for call in fp.calls if call[:3] == ["gh", "workflow", "run"]],
-        PUBLISH in fp.calls
-    ) == ([True], 1, 3, [REDEPLOY], True)
-
-
 @mark.parametrize(
     "took, printed",
     [
@@ -1635,6 +1643,48 @@ def test_each_stage_prints_its_time_and_its_reason_past_a_minute(
         pass
 
     assert capsys.readouterr().err == printed
+
+
+def test_the_rollover_watches_each_run_in_progress_while_it_checks(
+    answered    : Answerer,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that the rollover watches a run in progress on `main`'s head
+    through `gh run watch --exit-status` while the checks run, the watch
+    and the checks each waiting until the other starts, reads the runs again
+    once it ends, and starts no run of `🌊 CI`, then runs `gha:attach` and
+    publishes. The wait is bounded at 10 seconds, so a watch run ahead of
+    the checks fails rather than hangs.
+    """
+    answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
+    checked, watching = Event(), Event()
+    started, waited   = [], []
+    read              = roll.Matching.read
+    watch             = roll.Runs.watch
+    monkeypatch.setattr(
+        roll.Matching,
+        "read",
+        lambda: (checked.set(), started.append(watching.wait(10)), read())[2]
+    )
+    monkeypatch.setattr(
+        roll.Runs,
+        "watch",
+        lambda runs: (watching.set(), waited.append(checked.wait(10)), watch(runs))[2]
+    )
+
+    rolled()
+
+    assert (
+        started, waited,
+        fp.call_count(WATCH),
+        fp.call_count(LISTED),
+        [call for call in fp.calls if call[:3] == ["gh", "workflow", "run"]],
+        PUBLISH in fp.calls
+    ) == ([True], [True], 1, 3, [REDEPLOY], True)
 
 
 def writes(calls: list[list[str]]) -> list[list[str]]:

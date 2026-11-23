@@ -294,11 +294,11 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         processes, as `Samples.restaged` compares them.
         """
         with (
-            TemporaryDirectory(prefix="tidemark-roll.") as caches,
             timed(
                 reason = "compare and measure compute every step again with no cache",
                 stage  = "the checks of site:replay"
-            )
+            ),
+            TemporaryDirectory(prefix="tidemark-roll.") as caches
         ):
             checks = Check.every(
                 Clone(path=Store.repository()),
@@ -307,11 +307,11 @@ class Matching(BaseModel, extra="forbid", frozen=True):
             )
 
         with (
-            pool() as cores,
             timed(
                 reason = "each part drawn is read and staged again from its fetch",
                 stage  = "staging parts of the samples table again"
-            )
+            ),
+            pool() as cores
         ):
             restaged = Samples.over().restaged(cores, cls.sampled, Random())
 
