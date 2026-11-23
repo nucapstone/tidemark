@@ -229,6 +229,11 @@ def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repo
         ),
         param({"listed/one.txt": None}, {"tests/test_spawner.py"}, id="removed"),
         param(
+            {".gitignore": "/.cache/\n/listed/two.txt\n", "listed/two.txt": "two\n"},
+            set(),
+            id = "ignored"
+        ),
+        param(
             {"tests/test_bystander.py": "def test_nothing(): assert True\n"},
             {"tests/test_bystander.py"},
             id = "python"
