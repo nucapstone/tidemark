@@ -74,7 +74,7 @@ class Repository:
 
     root: Path
 
-    def committed(self, files: Mapping[str, str | None]) -> str:
+    def committed(self, files: Mapping[str, str]) -> str:
         """
         Writes `files` through `written` and commits every change.
 
@@ -120,15 +120,11 @@ class Repository:
         for path in [*paths, self.root / ".git/index"]:
             utime(path, cached)
 
-    def written(self, files: Mapping[str, str | None]):
+    def written(self, files: Mapping[str, str]):
         """
-        Writes the text each path in `files` maps to under `root`, removing
-        the file at each path mapped to `None`.
+        Writes the text each path in `files` maps to under `root`.
         """
         for name, text in files.items():
             path = self.root / name
-            if text is None:
-                path.unlink()
-            else:
-                path.parent.mkdir(exist_ok=True, parents=True)
-                path.write_text(text, encoding="utf-8")
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text(text, encoding="utf-8")
