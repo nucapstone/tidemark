@@ -11,7 +11,7 @@ growth of that interpreter alone.
 
 from collections.abc     import Callable
 from common.interpreters import started
-from common.matchup      import GOOD, TERMS, UNSCREENED, sampled
+from common.matchup      import GOOD, TERMS, UNSCREENED, spilled
 from common.series       import saved, utc
 from common.services     import FLAGGED, erddap_readings
 from datetime            import date, timedelta
@@ -166,9 +166,9 @@ def peak() -> int:
 def read(samples: str):
     """
     Reads the samples of every gauge the file at `samples` holds through
-    `Measure.over`, collecting each gauge's in turn with no pass screened
-    out, as `Measure.differences` collects them, and prints the largest
-    resident set before and after.
+    `Measure.over`, from the files `spilled` writes them to, collecting
+    each gauge's in turn with no pass screened out, as `Measure.differences`
+    collects them, and prints the largest resident set before and after.
     """
     stations = (
         scan_parquet(samples)
@@ -187,7 +187,7 @@ def read(samples: str):
             SimpleNamespace(paths=[samples], record=ErddapSeries(station=station))
             for station in stations[KEY]
         ],
-        vicinity = sampled(scan_parquet(samples))
+        vicinity = spilled(scan_parquet(samples))
     ):
         measure.near.collect(engine="streaming")
 

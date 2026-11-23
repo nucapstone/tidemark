@@ -6,8 +6,9 @@ beside the gauge the fixture saves readings of, the aggregate QARTOD flags
 those readings take, the gauges the `stepped` fixture lays samples out at
 and the instant their processing switches, `TERMS`, one SWOT sample holding
 every term `surfaced` reads at either level, `UNSCREENED`, the screen
-setting aside no pass, and `sampled`, which stands in for the samples near
-the gauges `Measure.over` reads.
+setting aside no pass, `sampled`, which stands in for the samples near the
+gauges `Measure.over` reads, and `spilled`, which writes them out to one
+file as `Vicinity.frame` does.
 """
 
 from collections.abc import Callable, Sequence
@@ -22,6 +23,7 @@ from tidemark.analysis.matchup.pairing  import Pairing
 from tidemark.sources.gauges.frames     import KEY, QartodFlag
 from tidemark.sources.gauges.series     import ErddapSeries
 from tidemark.sources.swot.samples      import Samples
+from tidemark.sources.swot.vicinity     import Vicinity
 
 type Measuring = Callable[..., Measure]
 type Paired    = Callable[..., Pairing]
@@ -90,9 +92,10 @@ def flagged(
 def sampled(near: LazyFrame) -> SimpleNamespace:
     """
     Builds a stand-in for the samples near the gauges whose `frame` reads
-    `near`, beside a samples table that tells each level and file apart
-    and sets each Level 3 sample beside the Expert medians of its pass as
-    `Samples` does.
+    `near`, beside a samples table whose `near` reads `near` whatever the
+    gauges and the files, and which tells each level and file apart and sets
+    each Level 3 sample beside the Expert medians of its pass as `Samples`
+    does.
     """
     table = SimpleNamespace(
         expert     = SimpleNamespace(rows=col("file") == "Expert"),
@@ -102,5 +105,20 @@ def sampled(near: LazyFrame) -> SimpleNamespace:
         )
     )
     table.carrying = partial(Samples.carrying, table)
+    table.near     = lambda *_: near
 
     return SimpleNamespace(frame=near, table=table)
+
+
+def spilled(near: LazyFrame) -> Vicinity:
+    """
+    Sets out the samples near the gauges as `Vicinity.frame` writes them,
+    to one file, from `near` whatever the gauges and the files, beside the
+    stand-in table `sampled` builds.
+    """
+    return Vicinity.model_construct(
+        meters   = 0,
+        paths    = [],
+        stations = DataFrame(),
+        table    = sampled(near).table
+    )

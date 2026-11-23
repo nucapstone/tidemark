@@ -21,7 +21,7 @@ from polars          import DataFrame, Datetime, Int64, concat, duration, int_ra
 from polars.testing  import assert_frame_equal
 from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 from types           import SimpleNamespace
-from unittest.mock   import MagicMock
+from unittest.mock   import MagicMock, patch
 
 from tidemark.analysis.geodesy.motion       import MidasTable
 from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
@@ -38,9 +38,10 @@ from tidemark.sources.storage.store         import Snapshot, Store
 from tidemark.sources.swot          import steps
 from tidemark.sources.swot.frames   import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
 from tidemark.sources.swot.frames   import PassHeightSchema
-from tidemark.sources.swot.samples  import Samples, Vicinity
+from tidemark.sources.swot.samples  import Samples
 from tidemark.sources.swot.schedule import Schedule
 from tidemark.sources.swot.schemas  import Reach, Subset
+from tidemark.sources.swot.vicinity import Vicinity
 
 pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 GAUGE      = "NWLON_8413320"
@@ -48,14 +49,6 @@ LATITUDE   = 44.0
 MERIDIAN   = -68.0
 PERIOD     = timedelta(seconds=584 * 3_000)
 OPENING    = STARTED.replace(tzinfo=UTC)
-
-
-def around(config: PipelineConfig) -> Vicinity:
-    """
-    Sets out the samples within the search radius of every gauge the catalog
-    holds under `config`, from each file the snapshot `taken` takes lists.
-    """
-    return steps.vicinity(config, taken(config), Catalog.shipped().stations)
 
 
 def began(cycle_number: int, pass_number: int, late: float = 0.0) -> dict[str, object]:
@@ -112,15 +105,6 @@ def crossing(
     }
 
 
-@fixture
-def converted(data: Store, monkeypatch: MonkeyPatch):
-    """
-    Writes the geoid grid and the GNSS table `converting` describes under
-    the test's own data root, so each pass converts to NAVD 88 offline.
-    """
-    converting(monkeypatch)
-
-
 def destination(heading: float, meters: float) -> Position:
     """
     Finds the latitude and longitude `meters` from the point at `LATITUDE`
@@ -129,6 +113,15 @@ def destination(heading: float, meters: float) -> Position:
     circle.
     """
     return Position(LATITUDE, MERIDIAN).toward(meters / Reach.RADIUS, radians(heading))
+
+
+@fixture
+def converted(data: Store, monkeypatch: MonkeyPatch):
+    """
+    Writes the geoid grid and the GNSS table `converting` describes under
+    the test's own data root, so each pass converts to NAVD 88 offline.
+    """
+    converting(monkeypatch)
 
 
 def distance(offset: float, latitude: float = LATITUDE) -> float:
@@ -155,21 +148,7 @@ def gathered(*posed: dict[str, object]) -> DataFrame:
     return DataFrame(list(posed), schema=CrossingSchema.empty().schema)
 
 
-def gauges(*offsets: float, latitude: float = LATITUDE) -> DataFrame:
-    """
-    Places one gauge at `latitude` for each of `offsets`, in degrees east of
-    the meridian every posed pass flies along, named for its offset.
-    """
-    return DataFrame(
-        {
-            "latitude"  : [latitude] * len(offsets),
-            "longitude" : [MERIDIAN + offset for offset in offsets],
-            KEY         : [f"{offset:+}" for offset in offsets]
-        }
-    )
-
-
-def measured(config: PipelineConfig, vicinity: Vicinity) -> DataFrame:
+def gauge_samples(config: PipelineConfig, vicinity: Vicinity) -> DataFrame:
     """
     Reads the samples the measurements step reads at the gauge at Bar Harbor
     through `Measure.over`, with no pass screened out.
@@ -188,12 +167,26 @@ def measured(config: PipelineConfig, vicinity: Vicinity) -> DataFrame:
     return measure.near.collect().sort("level", "file", "time", "coast")
 
 
+def gauges(*offsets: float, latitude: float = LATITUDE) -> DataFrame:
+    """
+    Places one gauge at `latitude` for each of `offsets`, in degrees east of
+    the meridian every posed pass flies along, named for its offset.
+    """
+    return DataFrame(
+        {
+            "latitude"  : [latitude] * len(offsets),
+            "longitude" : [MERIDIAN + offset for offset in offsets],
+            KEY         : [f"{offset:+}" for offset in offsets]
+        }
+    )
+
+
 def near(config: PipelineConfig) -> DataFrame:
     """
     Gathers the samples the test kept within the search radius of a gauge
-    under `config`, from the samples `around` sets out.
+    under `config`, from the samples `surveyed` sets out.
     """
-    vicinity = around(config)
+    vicinity = surveyed(config)
 
     return vicinity.table.nearby(config, vicinity.frame).collect()
 
@@ -210,11 +203,13 @@ def opened(*cycles: int) -> DataFrame:
     )
 
 
-def reduced(**settings: object) -> DataFrame:
+def reduced(vicinity: Vicinity | None = None, **settings: object) -> DataFrame:
     """
-    Reduces the samples the test kept around Bar Harbor to the heights the
-    default settings with `settings` set give, beside crossings that place
-    the gauge 30 km right of every pass's track.
+    Reduces the samples the test kept around Bar Harbor to the heights
+    the default settings with `settings` set give, beside crossings that
+    place the gauge 30 km right of every pass's track, reading them from
+    `vicinity` where one is given and setting them out under those settings
+    otherwise.
     """
     config = PipelineConfig(**settings)
 
@@ -224,8 +219,16 @@ def reduced(**settings: object) -> DataFrame:
         steps.geoid(),
         steps.gnss(),
         Catalog.shipped().stations,
-        around(config)
+        vicinity or surveyed(config)
     )
+
+
+def surveyed(config: PipelineConfig) -> Vicinity:
+    """
+    Sets out the samples within the search radius of every gauge the catalog
+    holds under `config`, from each file the snapshot `taken` takes lists.
+    """
+    return steps.vicinity(config, taken(config), Catalog.shipped().stations)
 
 
 def taken(config: PipelineConfig) -> Snapshot[Samples]:
@@ -757,7 +760,7 @@ def test_the_coasts_compare_each_level_2_samples_two_distances_within_the_radius
         ]
     )
     surrounding(3, Level.L3, coast=9_000.0)
-    (row,) = steps.coasts(around(PipelineConfig())).to_dicts()
+    (row,) = steps.coasts(surveyed(PipelineConfig())).to_dicts()
 
     assert row == {
         "difference_median" : approx(-100.0),
@@ -956,7 +959,7 @@ def test_no_samples_file_gives_no_height_and_no_selection():
     heights = reduced()
 
     assert heights.is_empty()
-    assert steps.selection(config, heights, around(config)).is_empty()
+    assert steps.selection(config, heights, surveyed(config)).is_empty()
 
 
 def track(heading: float) -> DataFrame:
@@ -982,21 +985,14 @@ def track(heading: float) -> DataFrame:
     [
         param(lambda _, vicinity: steps.coasts(vicinity), id="coasts"),
         param(
-            lambda config, vicinity: steps.heights(
-                config,
-                gathered(crossing(29, 214, GAUGE)),
-                steps.geoid(),
-                steps.gnss(),
-                Catalog.shipped().stations,
-                vicinity
-            ),
+            lambda _, vicinity: reduced(vicinity),
             id = "heights"
         ),
         param(
             lambda config, vicinity: steps.selection(config, reduced(), vicinity),
             id = "selection"
         ),
-        param(measured, id="measurements")
+        param(gauge_samples, id="measurements")
     ]
 )
 @mark.usefixtures("converted")
@@ -1013,7 +1009,7 @@ def test_each_step_reads_from_the_vicinity_what_one_scan_of_the_samples_gives(
     surrounding(12, Level.L2)
     surrounding(12, Level.L3)
     config   = PipelineConfig()
-    vicinity = around(config)
+    vicinity = surveyed(config)
     written  = read(config, vicinity)
 
     assert not written.is_empty()
@@ -1035,6 +1031,30 @@ def test_each_step_reads_from_the_vicinity_what_one_scan_of_the_samples_gives(
 
 
 @mark.usefixtures("converted")
+def test_the_steps_reading_the_samples_near_the_gauges_scan_them_once():
+    """
+    Asserts that the coasts, the heights, the selection, and the
+    measurements, reading the samples near the gauges from one vicinity,
+    scan the samples files through `Samples.near` once between them.
+    """
+    surrounding(12, Level.L2)
+    config   = PipelineConfig()
+    vicinity = surveyed(config)
+
+    with patch.object(
+        Samples,
+        "near",
+        autospec    = True,
+        side_effect = Samples.near
+    ) as scans:
+        steps.coasts(vicinity)
+        steps.selection(config, reduced(vicinity), vicinity)
+        gauge_samples(config, vicinity)
+
+    assert scans.call_count == 1
+
+
+@mark.usefixtures("converted")
 def test_the_heights_and_the_selection_read_only_the_samples_their_snapshot_lists():
     """
     Asserts that the heights and the selection read each samples file the
@@ -1044,16 +1064,9 @@ def test_the_heights_and_the_selection_read_only_the_samples_their_snapshot_list
     """
     surrounding(9, Level.L2)
     config   = PipelineConfig()
-    vicinity = around(config)
+    vicinity = surveyed(config)
     surrounding(6, Level.L3)
-    heights = steps.heights(
-        config,
-        gathered(crossing(29, 214, GAUGE)),
-        steps.geoid(),
-        steps.gnss(),
-        Catalog.shipped().stations,
-        vicinity
-    )
+    heights = reduced(vicinity)
 
     assert heights["product"].to_list() == [Level.L2]
     assert steps.selection(config, heights, vicinity)["product"].to_list() == [Level.L2]
@@ -1117,7 +1130,7 @@ def test_nearby_reading_usable_samples_holds_what_the_full_gathering_marks_usabl
         [sample(-27.0, level), sample(-27.0, level, meters=2_000.0, **failing)]
     )
     config   = PipelineConfig(min_coast_distance_m=100)
-    vicinity = around(config)
+    vicinity = surveyed(config)
     whole    = vicinity.table.nearby(config, vicinity.frame).collect()
 
     assert whole["usable"].sort().to_list() == [False, True]
@@ -1145,7 +1158,7 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     )
     config = PipelineConfig()
 
-    level2, level3 = steps.selection(config, reduced(), around(config)).to_dicts()
+    level2, level3 = steps.selection(config, reduced(), surveyed(config)).to_dicts()
 
     assert level2 | {"surface_removed": approx(0.25)} == {
         "chosen_passes"   : 1,

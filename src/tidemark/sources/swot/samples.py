@@ -2,11 +2,11 @@
 Holds `Samples`, the samples table, kept as one Parquet file per part of the
 Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed fetches
 in the `samples/` folder of the SWOT directory in `data/`, beside `Footer`,
-what one file of it records, `Sampling`, what every file is read with, and
-`Vicinity`, the samples near every gauge. `tidemark fetch swot` brings the
-folder up to date after each fetch, as `tidemark run` does in its `samples`
-step, and the `vicinity` step reads it for the steps reading the samples
-near the gauges, as `docs:render` does to draw the methods page's passes.
+what one file of it records, and `Sampling`, what every file is read with.
+`tidemark fetch swot` brings the folder up to date after each fetch, as
+`tidemark run` does in its `samples` step, and the `vicinity` step reads it
+for the steps reading the samples near the gauges, as `docs:render` does to
+draw the methods page's passes.
 """
 
 from ast                import AsyncFunctionDef, ClassDef, Constant, Expr as Standalone, FunctionDef, Module, dump
@@ -14,22 +14,17 @@ from ast                import parse, stmt, walk
 from collections.abc    import Collection, Iterable, Iterator, Mapping
 from concurrent.futures import Executor
 from copy               import deepcopy
-from functools          import cached_property
 from hashlib            import sha256
 from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain, repeat
 from pathlib            import Path
-from polars             import Expr, Int64, LazyFrame, PartitionBy, all_horizontal, col, concat, int_ranges
-from polars             import scan_parquet
+from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, scan_parquet
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
 from pydantic_core      import from_json
-from shutil             import rmtree
-from tempfile           import mkdtemp
 from typing             import ClassVar, Self
-from weakref            import finalize
 
 from tidemark.analysis.geodesy.coast   import Coastline
 from tidemark.analysis.geodesy.sphere  import Position
@@ -644,93 +639,3 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
             return counts | dict(chain.from_iterable(staged))
 
-
-class Vicinity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The samples within `meters` of each gauge, read from the files of one
-    snapshot of the samples table through one scan, which every step reading
-    the samples near the gauges reads in turn.
-    """
-
-    fingerprint: Fingerprint
-    """
-    The fingerprint of the samples table the snapshot took, which Hamilton
-    versions the record by.
-    """
-
-    meters: int
-    """
-    The distance from a gauge a sample is read within.
-    """
-
-    paths: list[Path]
-    """
-    The samples files the snapshot lists.
-    """
-
-    stations: StationFrame
-    """
-    The gauges.
-    """
-
-    table: Samples
-    """
-    The samples table, which tells each level and file apart.
-    """
-
-    @cached_property
-    def folder(self) -> Path:
-        """
-        Creates the folder `frame` writes the samples to, which is removed
-        once the record is, so a frame read from it reads nothing once the
-        record is gone.
-        """
-        folder = Path(mkdtemp())
-        finalize(self, rmtree, folder)
-
-        return folder
-
-    @cached_property
-    def frame(self) -> LazyFrame:
-        """
-        Writes every sample `Samples.near` reads within `meters` of a gauge
-        to `folder` through one streaming scan of `paths`, on its first
-        read, one Parquet file for each gauge holding its key, so a read
-        filtering on one gauge's key skips the files of every other gauge.
-
-        Returns:
-            The samples written, as a lazy frame of the columns and types
-            `Samples.near` reads, holding no row where `paths` names no file
-            or no sample sits near a gauge.
-        """
-        near = self.table.near(self.meters, self.stations, self.paths)
-        near.sink_parquet(
-            PartitionBy(self.folder, include_key=True, key=KEY),
-            mkdir = True
-        )
-
-        return scan_parquet(
-            self.folder,
-            hive_partitioning = False,
-            schema            = near.collect_schema()
-        )
-
-    @classmethod
-    def around(
-        cls,
-        meters   : int,
-        samples  : Snapshot[Samples],
-        stations : StationFrame
-    ) -> Self:
-        """
-        Sets out the samples of the files `samples` lists within `meters`
-        of each of `stations`, reading none of them until a caller reads
-        `frame`.
-        """
-        return cls(
-            fingerprint = samples.fingerprint,
-            meters      = meters,
-            paths       = samples.paths,
-            stations    = stations,
-            table       = samples.record
-        )

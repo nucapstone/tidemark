@@ -35,7 +35,7 @@ from tidemark.sources.gauges.ratings     import Ratings
 from tidemark.sources.gauges.series      import GaugeSeries
 from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.swot.frames        import GroundTrackFrame, PassHeightFrame
-from tidemark.sources.swot.samples       import Vicinity
+from tidemark.sources.swot.vicinity      import Vicinity
 
 
 def measurements(

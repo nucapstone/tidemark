@@ -39,6 +39,10 @@ gauge at a time on the same Polars pool. It sits near the midpoint between
 column of every gauge's samples at once reached, over five runs at each of
 1, 4, 10, and 16 threads on a 10-core Mac on Polars 2.1.0, while a read
 holding only the columns `Measure.over` reads reached 0.906 to 0.927.
+Reading them from the one file `Vicinity.frame` writes, holding every
+column, reached 0.274 to 0.321 over five runs at the default thread count
+on the same Mac. Sorting that file by gauge reached 1.5 and writing one
+file per gauge 1.0, before any gauge was read.
 `WELLS` is a second gauge a pass crosses beside Bath.
 """
 

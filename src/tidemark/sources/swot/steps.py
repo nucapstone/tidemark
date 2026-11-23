@@ -30,8 +30,9 @@ from tidemark.sources.swot.frames           import DistanceSchema, GroundTrackFr
 from tidemark.sources.swot.frames           import LookSchema, PassHeightFrame, PassHeightSchema, PassSchema
 from tidemark.sources.swot.frames           import SampleSchema, SelectionFrame, SelectionSchema, TrackFrame
 from tidemark.sources.swot.heights          import Gathered
-from tidemark.sources.swot.samples          import Samples, Vicinity
+from tidemark.sources.swot.samples          import Samples
 from tidemark.sources.swot.schemas          import Reach, Subset
+from tidemark.sources.swot.vicinity         import Vicinity
 
 
 @checked

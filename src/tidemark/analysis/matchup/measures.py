@@ -24,7 +24,8 @@ from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
 from tidemark.sources.swot.frames      import CRUST, GOOD, Temporality
-from tidemark.sources.swot.samples     import Samples, Vicinity
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.vicinity    import Vicinity
 
 CENTERED = col("difference") - (
     col("difference")
