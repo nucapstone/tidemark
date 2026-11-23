@@ -13,23 +13,24 @@ requests and the open issues as `Tidings` writes them under `.cache/roll/`
 wherever no file is given and shown with the plan for approval. It fetches
 and packs nothing and writes none of the tables its checks rebuild. Where
 the draft is unpublished, `Preflight` checks that the commit `main` heads
-pins the release's files in `packs.json`, that `.cache/releases/` keeps
-each one the draft lacks, that the checkout it runs from heads that commit
-with no change, that its `data/` holds the files each pinned tar was packed
-from, that no run `Runs` waits on failed there, and that the latest `🌊
-CI` on `main` passed. The rollover then runs every check of `site:replay`
-over the checkout with an empty Hamilton cache, and stages parts of the
-samples table again, as `Matching` reads them, while it watches the runs on
-that commit, runs `gha:attach` to put the pinned files and the site on the
-draft, and publishes the draft at that commit once every check passes, the
-draft carries each file under its pinned digest, and `main` has not moved.
-It then opens the next minor release's milestone or the one `--next` names,
-moves every open issue and pull request into it, and closes the released
-one, skipping each step an earlier run already took. Every run also starts
-`🌊 Pages` on `main` for the published release. A dry run runs the same
-checks and stages parts again once the preflight passes, watching no run and
-sending nothing. Each stage prints on standard error how long it took, as
-`timed` writes it, with its reason beside any taking over a minute.
+pins the release's files in `packs.json`, that `.cache/releases/` keeps each
+one the draft lacks, that the checkout it runs from heads that commit with
+no change, that its `data/` holds the files each pinned tar was packed from,
+that no run `Runs` waits on failed there, and that the latest `🌊 CI` on
+`main` passed. The rollover then installs the site's locked packages in the
+checkout, runs every check of `site:replay` over it with an empty Hamilton
+cache, and stages parts of the samples table again, as `Matching` reads
+them, while it watches the runs on that commit, runs `gha:attach` to put
+the pinned files and the site on the draft, and publishes the draft at that
+commit once every check passes, the draft carries each file under its pinned
+digest, and `main` has not moved. It then opens the next minor release's
+milestone or the one `--next` names, moves every open issue and pull request
+into it, and closes the released one, skipping each step an earlier run
+already took. Every run also starts `🌊 Pages` on `main` for the published
+release. A dry run runs the same checks and stages parts again once the
+preflight passes, watching no run and sending nothing. Each stage prints
+on standard error how long it took, as `timed` writes it, with its reason
+beside any taking over a minute.
 """
 
 from collections.abc    import Iterator
@@ -46,7 +47,7 @@ from pydantic           import BaseModel, Field
 from random             import Random
 from re                 import Pattern, compile
 from shlex              import join
-from subprocess         import check_output, run
+from subprocess         import CalledProcessError, check_output, run
 from sys                import stderr
 from task_io            import GhCall, ListedRelease
 from tempfile           import TemporaryDirectory
@@ -960,13 +961,24 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         release they prove beside `meanwhile`, what runs alongside them.
 
         Raises:
-            SystemExit: Where a check fails or a part staged again differs,
-                        naming each line it printed and each part, and the
-                        command to run again.
+            SystemExit: Where the install of the site's packages fails,
+                        naming its command, or a check fails or a part
+                        staged again differs, naming each line it printed
+                        and each part, and the command to run again.
         """
         version = self.released.version
         print(f"check {version} over this checkout{meanwhile}", flush=True)
-        if (matching := Matching.read()).failed:
+
+        try:
+            matching = Matching.read()
+        except CalledProcessError as error:
+            raise SystemExit(
+                f"{join(error.cmd)} failed in this checkout, so mise run gha:roll "
+                f"published nothing. Run it there until it passes, then run "
+                f"{self.rerun} again."
+            ) from error
+
+        if matching.failed:
             raise SystemExit(
                 f"{matching.printed}\nThe checks of {version} at {self.head} failed as "
                 "each line above names, so mise run gha:roll published nothing. Run "

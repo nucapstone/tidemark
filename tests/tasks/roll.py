@@ -299,16 +299,22 @@ def answered(
 
 
 @fixture
-def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None]:
+def checking(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+) -> Callable[[bool], None]:
     """
     Makes the function pointing every check of `Replay.checks` at a
-    Python program this interpreter runs, which `fp` lets through, since
-    pytest-subprocess 1.6.0 fakes an asyncio process with a pipe transport
-    Python 3.15 cannot finalize, and answers the install of the site's
-    packages ahead of them. Each check prints the folder Hamilton keeps its
-    results in, beside whether that folder exists and the folder it runs in,
-    and the compare check prints `Hohonu_tide_Bath_ME holds other readings`
-    to stderr and fails where it is told to.
+    Python program this interpreter runs, which `fp` lets through,
+    since pytest-subprocess 1.6.0 fakes an asyncio process with a pipe
+    transport Python 3.15 cannot finalize, and answers the install of
+    the site's packages ahead of them by writing `installed` into the
+    test's folder. Each check prints the folder Hamilton keeps its results
+    in, beside whether that folder exists, the folder it runs in, and
+    whether `installed` sits in that folder, and the compare check prints
+    `Hohonu_tide_Bath_ME holds other readings` to stderr and fails where it
+    is told to.
 
     Returns:
         The function taking whether the compare check fails.
@@ -321,7 +327,10 @@ def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None
             "from os import environ\n"
             "from pathlib import Path\n"
             "cache = Path(environ['HAMILTON_CACHE_DIR'])\n"
-            "print(cache, cache.exists(), Path.cwd(), flush=True)\n"
+            "print(\n"
+            "    cache, cache.exists(), Path.cwd(), Path('installed').exists(),\n"
+            "    flush = True\n"
+            ")\n"
         )
         checks = {name: (executable, "-c", printing) for name in Checked} | {
             Checked.COMPARE: (
@@ -335,7 +344,10 @@ def checking(fp: FakeProcess, monkeypatch: MonkeyPatch) -> Callable[[bool], None
 
         for command in checks.values():
             fp.pass_command(list(command))
-        fp.register(["mise", "run", "site:install"])
+        fp.register(
+            ["mise", "run", "site:install"],
+            callback = lambda _: (tmp_path / "installed").touch()
+        )
 
     return pointing
 
@@ -1637,8 +1649,10 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
 
     matching = roll.Matching.read()
     printed  = {
-        Path(path): (exists, Path(cwd))
-        for path, exists, cwd in (check.lines[0].split() for check in matching.checks)
+        Path(path): (exists, Path(cwd), installed)
+        for path, exists, cwd, installed in (
+            check.lines[0].split() for check in matching.checks
+        )
     }
 
     assert (
@@ -1650,12 +1664,44 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
         any(path.parent.exists() for path in printed),
         fp.call_count(["mise", "run", "site:install"])
     ) == (
-        dict.fromkeys(map(str, Checked), ("False", tmp_path)),
+        dict.fromkeys(map(str, Checked), ("False", tmp_path, "True")),
         [name != Checked.COMPARE for name in Replay.checks],
         ["Hohonu_tide_Bath_ME holds other readings"],
         ("a.nc",),
         ("cores", roll.Matching.sampled),
         False, 1
+    )
+
+
+@mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
+def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
+    answered    : Answerer,
+    checking    : Callable[[bool], None],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller,
+    tmp_path    : Path,
+    words       : list[str]
+):
+    """
+    Asserts that the rollover and its dry run stop before `gha:attach` puts
+    anything on the draft where the install of the site's packages fails,
+    naming its command rather than raising its exit status.
+    """
+    answered(checked=True)
+    fp.register(["mise", "run", "site:install"], returncode=1)
+    checking(False)
+    monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
+    monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
+    monkeypatch.setattr(roll.Samples, "over", MagicMock)
+
+    with raises(SystemExit, match="^mise run site:install failed in this checkout"):
+        rolled(*words)
+
+    assert (["mise", "run", "--yes", "gha:attach"] in fp.calls, writes(fp.calls)) == (
+        False,
+        []
     )
 
 
