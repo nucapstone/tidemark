@@ -296,6 +296,10 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         `data/` against the tables it ships, then stages again `sampled`
         parts of each fetch of the samples table on a pool of processes, as
         `Samples.restaged` compares them.
+
+        Raises:
+            CalledProcessError: Where the install of the site's packages
+                                fails.
         """
         with (
             timed(
@@ -1007,13 +1011,15 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
           `head`, as `moved` reads it
 
         Raises:
-            SystemExit: Where a check fails, naming each line it printed,
-                        a part staged again differs, a run on `head` fails
-                        or never ran, the latest `🌊 CI` on `main` has
-                        not passed, `main` moves, `gha:attach` fails, the
-                        release is published meanwhile, or the draft differs
-                        from its pins, naming each file, before the draft is
-                        published, naming the command to run again.
+            SystemExit: Where the install of the site's packages fails,
+                        naming its command, a check fails, naming each line
+                        it printed, a part staged again differs, a run on
+                        `head` fails or never ran, the latest `🌊 CI` on
+                        `main` has not passed, `main` moves, `gha:attach`
+                        fails, the release is published meanwhile, or the
+                        draft differs from its pins, naming each file,
+                        before the draft is published, naming the command to
+                        run again.
         """
         version = self.released.version
 
@@ -1334,8 +1340,8 @@ def main(
         SystemExit: Where a condition does not hold, naming the command
                     that settles each and each description drafted, or a
                     description was drafted, under `--dry-run` as well for
-                    a condition or a check that fails, before anything is
-                    sent.
+                    a condition, the install of the site's packages, or a
+                    check that fails, before anything is sent.
     """
     with timed(
         reason = "it fingerprints each directory data/ packs and lists every open item",

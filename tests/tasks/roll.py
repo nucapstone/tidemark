@@ -1675,19 +1675,21 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
 
 @mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
 def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
-    answered    : Answerer,
-    checking    : Callable[[bool], None],
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
-    roll        : ModuleType,
-    rolled      : Roller,
-    tmp_path    : Path,
-    words       : list[str]
+    answered     : Answerer,
+    checking     : Callable[[bool], None],
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    monkeypatch  : MonkeyPatch,
+    roll         : ModuleType,
+    rolled       : Roller,
+    tmp_path     : Path,
+    words        : list[str]
 ):
     """
     Asserts that the rollover and its dry run stop before `gha:attach` puts
     anything on the draft where the install of the site's packages fails,
-    naming its command rather than raising its exit status.
+    naming its command and the command to run again rather than raising its
+    exit status.
     """
     answered(checked=True)
     fp.register(["mise", "run", "site:install"], returncode=1)
@@ -1696,10 +1698,18 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
     monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
     monkeypatch.setattr(roll.Samples, "over", MagicMock)
 
-    with raises(SystemExit, match="^mise run site:install failed in this checkout"):
+    with raises(SystemExit) as stopped:
         rolled(*words)
 
-    assert (["mise", "run", "--yes", "gha:attach"] in fp.calls, writes(fp.calls)) == (
+    assert (
+        str(stopped.value),
+        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
+        writes(fp.calls)
+    ) == (
+        "mise run site:install failed in this checkout, so mise run gha:roll "
+        "published nothing. Run it there until it passes, then run mise run "
+        f"gha:roll -- --closing={descriptions['closing']} "
+        f"--opening={descriptions['opening']} --next=0.5 again.",
         False,
         []
     )
