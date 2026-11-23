@@ -5,6 +5,13 @@ import { opened, test } from '../common/browser/fixtures.ts'
 import { REPLAYABLE }   from '../common/reproduce/releases.ts'
 
 /**
+ * The narrowest width the release picker is checked at that sets the
+ * walkthrough out as a desk, where the chip takes its list's 264 px, past the
+ * 262 px the widest of `REPLAYABLE` sets, so the caret stands more than 10 px
+ * after every pick's words.
+ */
+const DESK = 1280
+/**
  * The widths the Reproduce overview's release picker is checked at: a phone,
  * a tablet, one beneath the layout's widest measure, and one past it.
  */
@@ -13,8 +20,9 @@ const WIDTHS = [390, 768, 1280, 1920] as const
 /**
  * The boxes of the Reproduce overview's title card and each part of it, how
  * far the card's content edge, inside its border and padding, reaches past the
- * release chip's right edge, how far the chip's caret sits after its words,
- * and whether the picker's caption sits beside the chip rather than above it.
+ * release chip's right edge, how far the chip's caret sits after its words and
+ * before the chip's right edge, and whether the picker's caption sits beside
+ * the chip rather than above it.
  *
  * Args:
  *   header: The title card.
@@ -30,6 +38,7 @@ const framed = (header: Element) => {
     beside : caption.right <= chip.left && caption.bottom > chip.top,
     boxes  : [header, ...header.children].map(part => part.getBoundingClientRect().toJSON() as object),
     caret  : caret.left - header.querySelector('.tm-menu-chip .tm-menu-name')!.getBoundingClientRect().right,
+    end    : chip.right - caret.right,
     spare  : edge - chip.right
   }
 }
@@ -60,6 +69,36 @@ const listed = async (page: Page, width: number) => {
   await opened(page, '/reproduce/tasks', width)
   await page.locator('a[href="/reproduce/"]').first().dispatchEvent('click')
   await page.waitForURL('**/reproduce/')
+}
+
+/**
+ * How far the open release list's left and right edges stand from the chip's.
+ */
+const edged = () => {
+  const chip  = document.querySelector('.tm-menu-chip')!.getBoundingClientRect()
+  const panel = document.querySelector('.tm-menu-panel')!.getBoundingClientRect()
+  return [panel.left - chip.left, panel.right - chip.right]
+}
+
+for (const [scheme, dark] of [['light', false], ['dark', true]] as const) {
+  test(`the release chip shares both edges with its open list at 1920 px, in the ${scheme} scheme`,
+    async ({ page }) => {
+      await listed(page, 1920)
+      await page.locator('.VPNavBarAppearance').getByRole('switch').setChecked(dark)
+      const chip = page.locator('.tm-menu-chip')
+      await REPLAYABLE.reduce(async (done, { tag }, row) => {
+        await done
+        await chip.click()
+        await page.locator('.tm-menu-option').nth(row).click()
+        await chip.click()
+        await expect(chip).toHaveAttribute('aria-expanded', 'true')
+        const [left, right] = await page.evaluate(edged)
+        expect(left, `the list's left edge on the chip's after picking ${tag}`).toBeCloseTo(0, 1)
+        expect(right, `the list's right edge on the chip's after picking ${tag}`).toBeCloseTo(0, 1)
+        await page.keyboard.press('Escape')
+        await expect(chip).toHaveAttribute('aria-expanded', 'false')
+      }, Promise.resolve())
+    })
 }
 
 /**
@@ -99,10 +138,12 @@ for (const width of WIDTHS) {
       await chip.click()
       await header.locator('.tm-menu-option').nth(row).click()
       await expect(chip).toHaveAttribute('aria-expanded', 'false')
-      const { beside, boxes, caret, spare } = await header.evaluate(framed)
+      const { beside, boxes, caret, end, spare } = await header.evaluate(framed)
       expect(boxes, `the card and its parts after picking ${tag}`).toStrictEqual(before.boxes)
       expect(spare, `the chip inside the card's content edge after picking ${tag}`).toBeGreaterThanOrEqual(0)
-      expect(caret, `the caret's gap after the chip's words after picking ${tag}`).toBeCloseTo(10, 1)
+      expect(end, `the caret at the chip's right edge after picking ${tag}`).toBeCloseTo(14, 1)
+      expect(caret, `the caret's gap after the chip's words after picking ${tag}`).toBeGreaterThanOrEqual(10)
+      expect(Math.abs(caret - 10) < 0.05, `the chip fit to its words after picking ${tag}`).toBe(width < DESK)
       expect(beside, `the caption beside the chip after picking ${tag}`).toBe(width >= 768)
     }, Promise.resolve())
   })
