@@ -1522,10 +1522,10 @@ def test_each_stage_of_a_roll_prints_its_time(
     rolled      : Roller
 ):
     """
-    Asserts that a roll publishing its draft prints on standard error
-    how long each stage it runs took, in the order each ends, the checks
-    `Matching.read` runs standing in for their own two stages, and the line
-    opening its checks, naming the runs it watches meanwhile.
+    Asserts that a roll publishing its draft prints on standard output the
+    line opening its checks, naming the runs it watches meanwhile, and on
+    standard error how long each stage it runs took, in the order each ends,
+    the checks `Matching.read` runs standing in for their own two stages.
     """
     answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
     printed = StringIO()
