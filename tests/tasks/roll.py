@@ -23,6 +23,7 @@ from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
 from sys               import executable
 from task_io           import GhCall, ListedRelease
+from threading         import Event
 from types             import ModuleType
 from unittest.mock     import MagicMock
 
@@ -1490,11 +1491,14 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     """
     Asserts that `Matching.read` runs every check of `Replay.checks` in the
     checkout, each with a cache folder of its own that holds nothing yet,
-    removed once the checks end, and stages the samples table's parts again
-    on a pool, naming each failing check and each line it printed.
+    removed once the checks end, rather than the Hamilton cache the checkout
+    keeps, and stages the samples table's parts again on a pool, naming each
+    failing check and each line it printed.
     """
     checking(True)
     monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
+    for name in Checked:
+        (roll.Store.cache("hamilton") / name).mkdir(parents=True)
     monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
     monkeypatch.setattr(
         roll.Samples,
@@ -1567,25 +1571,70 @@ def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
 
 
 def test_the_rollover_watches_each_run_in_progress_while_it_checks(
-    answered : Answerer,
-    fp       : FakeProcess,
-    rolled   : Roller
+    answered    : Answerer,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
 ):
     """
     Asserts that the rollover watches a run in progress on `main`'s head
-    through `gh run watch --exit-status`, reads the runs again once it ends,
-    and starts no run of `🌊 CI`, then runs `gha:attach` and publishes.
+    through `gh run watch --exit-status` while the checks run, the watch
+    waiting until the checks start, reads the runs again once it ends, and
+    starts no run of `🌊 CI`, then runs `gha:attach` and publishes. The
+    wait is bounded at 10 seconds, so a watch run ahead of the checks fails
+    rather than hangs.
     """
     answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
+    checked = Event()
+    waited  = []
+    read    = roll.Matching.read
+    watch   = roll.Runs.watch
+    monkeypatch.setattr(roll.Matching, "read", lambda: (checked.set(), read())[1])
+    monkeypatch.setattr(
+        roll.Runs,
+        "watch",
+        lambda runs: (waited.append(checked.wait(10)), watch(runs))[1]
+    )
 
     rolled()
 
     assert (
+        waited,
         fp.call_count(WATCH),
         fp.call_count(LISTED),
         [call for call in fp.calls if call[:3] == ["gh", "workflow", "run"]],
         PUBLISH in fp.calls
-    ) == (1, 3, [REDEPLOY], True)
+    ) == ([True], 1, 3, [REDEPLOY], True)
+
+
+@mark.parametrize(
+    "took, printed",
+    [
+        param(60.0, "staging took 0:01:00\n", id="a minute"),
+        param(61.0, "staging took 0:01:01, since each part is read\n", id="over")
+    ]
+)
+def test_each_stage_prints_its_time_and_its_reason_past_a_minute(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    load_task   : TaskLoader,
+    printed     : str,
+    took        : float
+):
+    """
+    Asserts that a stage prints on standard error how long it took, to the
+    second, and its reason only once it took over a minute. The task loads
+    inside the test, so the `stderr` it imports is the stream `capsys`
+    reads.
+    """
+    roll = load_task(".mise/tasks/gha/roll.py")
+    monkeypatch.setattr(roll, "monotonic", iter((0.0, took)).__next__)
+
+    with roll.timed(reason="each part is read", stage="staging"):
+        pass
+
+    assert capsys.readouterr().err == printed
 
 
 def writes(calls: list[list[str]]) -> list[list[str]]:

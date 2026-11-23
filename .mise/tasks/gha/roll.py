@@ -26,12 +26,16 @@ carries each file under its pinned digest, and `main` has not moved. It then
 opens the next minor release's milestone or the one `--next` names, moves
 every open issue and pull request into it, and closes the released one,
 skipping each step an earlier run already took. Every run also starts `🌊
-Pages` on `main` for the published release.
+Pages` on `main` for the published release. Each stage prints on standard
+error how long it took, as `timed` writes it, with its reason beside any
+taking over a minute.
 """
 
+from collections.abc    import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib         import contextmanager
 from cyclopts           import App, Parameter
-from datetime           import datetime
+from datetime           import datetime, timedelta
 from itertools          import takewhile
 from markdown_it        import MarkdownIt
 from operator           import attrgetter
@@ -46,6 +50,7 @@ from sys                import stderr
 from task_io            import GhCall, ListedRelease
 from tempfile           import TemporaryDirectory
 from textwrap           import indent
+from time               import monotonic
 from typing             import Annotated, ClassVar, Self
 from yaml               import safe_load
 
@@ -202,6 +207,27 @@ class Label(BaseModel, extra="ignore", frozen=True):
     name: str
 
 
+@contextmanager
+def timed(*, reason: str, stage: str) -> Iterator[None]:
+    """
+    Prints on standard error how long the block took as `stage`, written
+    as Rich's elapsed column writes a step's, such as `0:01:37`, beside
+    `reason` where it took over a minute, once the block ends or raises.
+    """
+    started = monotonic()
+
+    try:
+        yield
+    finally:
+        took = monotonic() - started
+        print(
+            f"{stage} took {timedelta(seconds=int(took))}"
+            + (f", since {reason}" if took > 60 else ""),
+            file  = stderr,
+            flush = True
+        )
+
+
 class Matching(BaseModel, extra="forbid", frozen=True):
     """
     The checks a release is held to before any file reaches the draft, as
@@ -267,18 +293,29 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         `sampled` parts of each fetch of the samples table on a pool of
         processes, as `Samples.restaged` compares them.
         """
-        with TemporaryDirectory(prefix="tidemark-roll.") as caches:
+        with (
+            TemporaryDirectory(prefix="tidemark-roll.") as caches,
+            timed(
+                reason = "compare and measure compute every step again with no cache",
+                stage  = "the checks of site:replay"
+            )
+        ):
             checks = Check.every(
                 Clone(path=Store.repository()),
                 Replay.checks,
                 caches = Path(caches)
             )
 
-        with pool() as cores:
-            return cls(
-                checks   = tuple(checks.values()),
-                restaged = tuple(Samples.over().restaged(cores, cls.sampled, Random()))
+        with (
+            pool() as cores,
+            timed(
+                reason = "each part drawn is read and staged again from its fetch",
+                stage  = "staging parts of the samples table again"
             )
+        ):
+            restaged = Samples.over().restaged(cores, cls.sampled, Random())
+
+        return cls(checks=tuple(checks.values()), restaged=tuple(restaged))
 
 
 class Merge(BaseModel, extra="ignore", frozen=True):
@@ -743,8 +780,12 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         """
         waiting = [each for each in self.runs.values() if not each.finished]
 
-        for each in waiting:
-            GhCall.of("run", "watch", str(each.number), "--exit-status").attempt()
+        with timed(
+            stage  = f"watching {' and '.join(Runs.watched)} on {self.head}",
+            reason = "a run was still in progress there"
+        ):
+            for each in waiting:
+                GhCall.of("run", "watch", str(each.number), "--exit-status").attempt()
 
         return self.read(self.head) if waiting else self
 
@@ -845,31 +886,35 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         if self.draft is not None:
             self.publish()
 
-        GhCall.of(
-            "workflow",
-            "run",
-            "pages.yml",
-            "--ref",
-            "main",
-            "--raw-field",
-            f"published={self.released.version}"
-        ).call()
-
-        opened = self.opened or self.open()
-        for number in self.items:
-            GhCall.api(
-                f"issues/{number}",
-                "--silent",
-                body   = {"milestone": opened.number},
-                method = "PATCH"
+        with timed(
+            reason = "each open issue and pull request moves in a call of its own",
+            stage  = "deploying the site and rolling the milestones over"
+        ):
+            GhCall.of(
+                "workflow",
+                "run",
+                "pages.yml",
+                "--ref",
+                "main",
+                "--raw-field",
+                f"published={self.released.version}"
             ).call()
 
-        GhCall.api(
-            f"milestones/{self.released.number}",
-            "--silent",
-            body   = {"description": self.closing.text, "state": "closed"},
-            method = "PATCH"
-        ).call()
+            opened = self.opened or self.open()
+            for number in self.items:
+                GhCall.api(
+                    f"issues/{number}",
+                    "--silent",
+                    body   = {"milestone": opened.number},
+                    method = "PATCH"
+                ).call()
+
+            GhCall.api(
+                f"milestones/{self.released.number}",
+                "--silent",
+                body   = {"description": self.closing.text, "state": "closed"},
+                method = "PATCH"
+            ).call()
 
     def moved(self, when: str) -> list[str]:
         """
@@ -953,44 +998,51 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             f"Run {self.rerun} again once main's head passes."
         )
 
-        if run(["mise", "run", "--yes", "gha:attach"]).returncode:
+        with timed(
+            reason = "it uploads each pinned file the draft lacks",
+            stage  = "gha:attach"
+        ):
+            attached = run(["mise", "run", "--yes", "gha:attach"]).returncode
+
+        if attached:
             self.refuse(
                 ["mise run gha:attach failed"],
                 f"Run {self.rerun} again once it passes."
             )
 
-        pinned = Packs.at(self.head)
-        self.refuse(
-            [
-                *(
-                    [
-                        f"{version} and packs.json on {self.head} differ in "
-                        f"{', '.join(differing)}"
-                    ]
-                    if (
-                        differing := self.reread("while the files went up").differing(
-                            pinned
-                        )
-                    )
-                    else []
-                ),
-                *self.moved("while the files went up")
-            ],
-            f"Run {self.rerun} again."
-        )
-
-        (
-            GhCall.of(
-                "release",
-                "edit",
-                version,
-                "--draft=false",
-                "--target",
-                self.head
+        with timed(
+            reason = "it reads the draft's files again and prunes .cache/releases/",
+            stage  = f"publishing {version} at {self.head}"
+        ):
+            pinned    = Packs.at(self.head)
+            differing = self.reread("while the files went up").differing(pinned)
+            self.refuse(
+                [
+                    *(
+                        [
+                            f"{version} and packs.json on {self.head} differ in "
+                            f"{', '.join(differing)}"
+                        ]
+                        if differing
+                        else []
+                    ),
+                    *self.moved("while the files went up")
+                ],
+                f"Run {self.rerun} again."
             )
-                  .call()
-        )
-        pinned.prune()
+
+            (
+                GhCall.of(
+                    "release",
+                    "edit",
+                    version,
+                    "--draft=false",
+                    "--target",
+                    self.head
+                )
+                      .call()
+            )
+            pinned.prune()
 
     @classmethod
     def read(
@@ -1251,11 +1303,16 @@ def main(
                     description was drafted, under `--dry-run` as well for a
                     condition, before anything is sent.
     """
-    rollover = Rollover.read(
-        closing   = closing,
-        opening   = opening,
-        successor = successor
-    )
+    with timed(
+        reason = "it fingerprints each directory data/ packs and lists every open item",
+        stage  = "reading the milestones, the draft, and the checkout"
+    ):
+        rollover = Rollover.read(
+            closing   = closing,
+            opening   = opening,
+            successor = successor
+        )
+
     # A pipe holds the plan back past the commands the run starts unless it is flushed.
     print(rollover.plan, flush=True)
 

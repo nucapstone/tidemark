@@ -277,6 +277,26 @@ def test_parts_staged_again_read_as_the_files_the_folder_keeps(
     assert table.restaged(cores, 5, Random(0)) == [first.name]
 
 
+@mark.usefixtures("archive")
+def test_staging_again_draws_only_the_count_of_parts_it_is_given(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that staging again draws the count of parts it is given from a
+    fetch rather than every part, so with each kept file gone one part reads
+    as differing where one is drawn.
+    """
+    first, second = (parted(granule, subset) for granule in granules[:2])
+    table.update(cores)
+    table.table(first).unlink()
+    table.table(second).unlink()
+
+    assert len(table.restaged(cores, 1, Random(0))) == 1
+
+
 @mark.parametrize(
     ("field", "recorded"),
     [
