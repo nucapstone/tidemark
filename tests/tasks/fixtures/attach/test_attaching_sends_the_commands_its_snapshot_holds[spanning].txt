@@ -5,6 +5,9 @@ git rev-parse origin/main
 gh run list --commit 4f2a9c0d --json databaseId --jq '.[].databaseId' --status success --workflow pages.yml
 gh run download 41 --dir landing --name github-pages
 gh release delete-asset 0.4.0 swot-unsmoothed-012.tar.zst --yes
-gh release upload 0.4.0 --clobber landing/catalog.tar.zst landing/coast.tar.zst landing/erddap.tar.zst landing/geoid.tar.zst landing/gnss.tar.zst landing/swot-expert.tar.zst landing/swot-l3-unsmoothed.tar.zst landing/swot-unsmoothed.tar.zst landing/usgs.tar.zst landing/NOTICE.md landing/swot-unsmoothed-013.tar.zst landing/site.tar
+gh release upload 0.4.0 --clobber landing/site.tar landing/coast.tar.zst landing/NOTICE.md
+gh release upload 0.4.0 --clobber landing/swot-l3-unsmoothed.tar.zst landing/catalog.tar.zst landing/gnss.tar.zst
+gh release upload 0.4.0 --clobber landing/swot-unsmoothed-013.tar.zst landing/erddap.tar.zst landing/geoid.tar.zst
+gh release upload 0.4.0 --clobber landing/swot-unsmoothed.tar.zst landing/swot-expert.tar.zst landing/usgs.tar.zst
 deleted swot-unsmoothed-012.tar.zst from 0.4.0
 attached catalog.tar.zst, coast.tar.zst, erddap.tar.zst, geoid.tar.zst, gnss.tar.zst, swot-expert.tar.zst, swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst, usgs.tar.zst, NOTICE.md, swot-unsmoothed-013.tar.zst, site.tar to 0.4.0

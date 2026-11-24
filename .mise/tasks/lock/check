@@ -2,12 +2,6 @@
 #MISE alias       = "lockfile"
 #MISE description = "Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
-restore() {
-  [[ -s "$snapshot" ]] || return 0
-  cmp -s "$snapshot" .mise/mise.lock || cp -p "$snapshot" .mise/mise.lock
-}
-
-snapshot=.cache/lock/mise.lock
 uv audit --locked
 while IFS= read -r script; do
   uv audit --locked --script "$script"
@@ -74,12 +68,16 @@ diff docs/public/mise <(printf '%s\n' "$installer") >&2 || {
   echo "docs/public/mise is not the installer for mise $minimum, so rewrite it with: mise generate install-script --version $minimum --write docs/public/mise" >&2
   exit 1
 }
-mkdir -p "${snapshot%/*}"
-: > "$snapshot"
-trap restore EXIT
-cp -p .mise/mise.lock "$snapshot"
-log=$(MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock 2>&1) \
-  && ! grep -iq 'failed to resolve' <<< "$log" \
+mise lock --check > /dev/null
+log=$(
+  {
+    MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json \
+      | jq '
+          map("\(.lockfile) locks \(.name) \((.old_versions - .new_versions)[]), which no config declares, so prune it with mise lock, or delete its section where mise lock keeps it\n")
+          | add // empty
+          | halt_error
+        '
+  } 2>&1
+) && ! grep -iq 'failed to resolve' <<< "$log" \
   || { echo "$log" >&2; exit 1; }
-diff "$snapshot" .mise/mise.lock >&2
 MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked
