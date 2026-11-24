@@ -860,35 +860,48 @@ def test_the_task_reads_each_advisory_from_github(
     assert (f"bun audit --cwd docs --ignore={advisory}" in calls()) == (status == 0)
 
 
+@mark.parametrize(
+    "tool, version, series, newest",
+    [
+        param("python", "3.15.2", "python@3.15", "3.15.3", id="python-minor"),
+        param("node", "22.12.0", "node@22", "22.13.1", id="node-major"),
+        param("bun", "1.3.4", "bun@1", "1.4.4", id="bun-major"),
+        param("uv", "0.9.8", "uv@0", "0.13.8", id="uv-major")
+    ]
+)
 def test_the_newest_release_is_read_in_the_series_of_the_tool_reported(
     audited     : Copy,
     calls       : Calls,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    newest      : str,
+    series      : str,
+    tool        : str,
+    version     : str
 ):
     """
     Pins that the task reads the newest release in the series of the tool
-    `mise audit` reports an accepted advisory against, auditing that tool at
+    `mise audit` reports an accepted advisory against, the minor series for
+    Python and the major line for Node, Bun, and uv, auditing that tool at
     that release and naming both once it no longer carries the advisory.
     """
-    node = MISE["tools"]["node"]
     monkeypatch.setenv("AUDIT_IGNORE", f"CVE-2026-0001 {ADVISORY}")
     monkeypatch.setenv(
         "AUDITED",
-        report(("CVE-2026-0001", [], []), tool="node", version=node)
+        report(("CVE-2026-0001", [], []), tool=tool, version=version)
     )
-    monkeypatch.setenv("RELEASED", "99.0.0")
+    monkeypatch.setenv("RELEASED", newest)
     ran  = checked(audited)
     made = calls()
 
     assert (ran.returncode, ran.stderr) == (
         1,
         "A release now patches CVE-2026-0001, so delete it from AUDIT_IGNORE in "
-        ".mise/config.toml and lift node to 99.0.0\n"
+        f".mise/config.toml and lift {tool} to {newest}\n"
     )
     assert [call for call in made if "mise latest" in call or "mise audit" in call] == [
         AUDIT,
-        "mise latest node@" + node.rpartition(".")[0],
-        "MISE_LOG_LEVEL=error mise audit --json -C / node@99.0.0"
+        f"mise latest {series}",
+        f"MISE_LOG_LEVEL=error mise audit --json -C / {tool}@{newest}"
     ]
 
 

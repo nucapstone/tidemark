@@ -93,7 +93,11 @@ set --
 while read -r advisory tool version; do
   [[ -n "$advisory" ]] || continue
   if [[ -n "$tool" ]]; then
-    latest=$(mise latest "$tool@${version%.*}")
+    case $tool in
+      node | bun | uv) series=${version%%.*} ;;
+      *) series=${version%.*} ;;
+    esac
+    latest=$(mise latest "$tool@$series")
     [[ "$latest" == "$version" ]] || {
       newest=$(audit -C / "$tool@$latest")
       jq \
