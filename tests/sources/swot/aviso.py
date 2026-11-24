@@ -864,6 +864,29 @@ def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
     assert result.unwrapped.startswith("Fetched ")
 
 
+@mark.usefixtures("release", "saved", "threaded", "unstrided")
+def test_the_fetch_adds_to_each_part_it_keeps_what_the_pack_adds(
+    catalogued : MagicMock,
+    served     : dict[str, DatasetType],
+    shore      : Coastline
+):
+    """
+    Asserts that `tidemark fetch swot l3` adds to each part it keeps what
+    `tidemark pack` adds ahead of packing, so a table recording the parts it
+    read records each as the pack leaves it.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([43.6, 43.65, 43.7])
+    catalogued.return_value = [found]
+    invoke("fetch", "swot", "l3")
+    subset = AvisoSubset.over()
+
+    assert (subset.passes, subset.underived(shore)) == (
+        [subset.directory / found.name],
+        []
+    )
+
+
 @mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
 def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     catalogued : MagicMock,
@@ -1324,9 +1347,9 @@ def test_a_part_stating_another_wording_of_the_modifications_is_added_to_again(
 ):
     """
     Asserts that a part whose `history` reads otherwise than the statement
-    `docs/licenses.toml` declares is listed to add to, and takes that
-    statement once added to again, so a tar's parts and the release's
-    `NOTICE.md` read the same.
+    `licenses.toml` declares is listed to add to, and takes that statement
+    once added to again, so a tar's parts and the release's `NOTICE.md` read
+    the same.
     """
     subset = AvisoSubset(reach=reach)
     subset.prepare()

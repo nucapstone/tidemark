@@ -4,10 +4,12 @@ gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
 gh api 'repos/{owner}/{repo}/issues?milestone=4&state=closed' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
-gh run list --commit 4f2a9c0d --json conclusion,status,workflowName
-git fetch --quiet origin main
-git rev-parse origin/main
-gh run list --commit 4f2a9c0d --json conclusion,status,workflowName
+git rev-parse HEAD
+git status --porcelain
+gh run list --commit 4f2a9c0d --json conclusion,databaseId,status,workflowName
+gh run list --workflow ci.yml --branch main --limit 1 --json conclusion,databaseId,status,workflowName
+gh run list --commit 4f2a9c0d --json conclusion,databaseId,status,workflowName
+gh run list --workflow ci.yml --branch main --limit 1 --json conclusion,databaseId,status,workflowName
 git fetch --quiet origin main
 git rev-parse origin/main
 mise run --yes gha:attach
@@ -15,10 +17,6 @@ gh api repos/nucapstone/tidemark/milestones --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 git fetch --quiet origin main
 git rev-parse origin/main
-git fetch --quiet origin main
-git rev-parse origin/main
-gh api repos/nucapstone/tidemark/milestones --paginate --slurp
-gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh release edit 0.4.0 --draft=false --target 4f2a9c0d
 gh workflow run pages.yml --ref main --raw-field published=0.4.0
 gh api 'repos/{owner}/{repo}/milestones' --method POST --input -

@@ -80,7 +80,9 @@ def update(
     4. Packs again each tar whose files changed and pins every file a
        release spans in `packs.json` through `mise run data:pack`, keeping
        the pin the checkout held for each tar a failed fetch fills, pointed
-       at the published release carrying it
+       at the published release carrying it, and stops where any other tar
+       it pins packed a part under a SHA-256 other than the one `parts.json`
+       records, naming each such part and the rebuild recording it again
     5. Where a record was rebuilt, renders the page regions through `mise
        run docs:render` and runs the tests the changed tables reach through
        `mise run py:affected` and `mise run site:affected`, recording again
@@ -97,9 +99,10 @@ def update(
     to yes, once the tests fail whether to record the values again,
     defaulting to yes, and once a file has changed whether to carry them
     to the pull request, defaulting to yes. Once nothing has changed, every
-    fetch passed, and the checkout is `main`'s head, it asks whether to
-    roll the release, below the checks and the plan `mise run gha:roll --
-    --dry-run` prints, defaulting to no.
+    fetch passed, and the checkout is `main`'s head, it asks whether to roll
+    the release, below the plan `mise run gha:roll -- --dry-run` prints once
+    it has run the checks the roll holds the release to, defaulting to no,
+    and offers nothing where one fails.
 
     A run that stops partway records each step it finished under
     `.cache/update/`, and a rerun from the same commit carries on past them,

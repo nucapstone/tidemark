@@ -27,7 +27,9 @@ from tidemark.site.identity.terminal         import Screen
 from tidemark.sources.credentials.exceptions import Refused
 from tidemark.sources.credentials.logins     import UsgsLogin
 from tidemark.sources.storage.exceptions     import Unseeded
-from tidemark.sources.storage.releases       import Pack, Packs, Pin, Rebuild, Release
+from tidemark.sources.storage.releases       import Pack, Packed, Packs, Pin, Rebuild, Release, Tar
+from tidemark.sources.storage.store          import Fingerprint, Store
+from tidemark.sources.swot.origins           import Origins
 from tidemark.tooling.repo         import updates
 from tidemark.tooling.repo.updates import Hub, Issue, Outcome, Progress, Pull, Report, Shell, Stop, Update
 
@@ -35,6 +37,10 @@ type Updating = Callable[..., tuple[Update, list[tuple[str, bool]]]]
 COAST         = next(
     command for wave in Pack.fetch_all() for command, packs in wave.items()
     if Pack.COAST in packs
+)
+LEVEL3 = next(
+    command for wave in Pack.fetch_all() for command, packs in wave.items()
+    if Pack.SWOT_L3_UNSMOOTHED in packs
 )
 BRANCH = "455/update-issue-worktree"
 FETCH  = [command for wave in Pack.fetch_all() for command in wave]
@@ -271,6 +277,7 @@ def updating(
         lambda items, work: [*map(work, items)]
     )
     monkeypatch.setattr(Packs, "at", lambda _: None)
+    monkeypatch.setattr(Origins, "shipped", Origins)
 
     def build(
         *,
@@ -886,6 +893,124 @@ def test_a_failed_fetch_keeps_its_tars_pins(
             parts = "b"
         )
     ]
+
+
+@mark.parametrize(
+    ("recorded", "pinned", "commands", "report"),
+    [
+        param(
+            "912f",
+            True,
+            [*FETCH, *checked(), "mise run data:pack", "git fetch"],
+            Report(),
+            id = "agreeing"
+        ),
+        param(
+            "59ed",
+            False,
+            [*FETCH, *checked(), "mise run data:pack", "git fetch"],
+            Report(),
+            id = "no packs.json"
+        ),
+        param(
+            "59ed",
+            True,
+            [*FETCH, *checked(), "mise run data:pack"],
+            Report(
+                stop = Stop(
+                    command = "mise run data:compare, then mise run data:measure, "
+                    f"then {RERUN}",
+                    problem = "packed swot/l3/unsmoothed/058_035.nc other than the "
+                    "parts parts.json records",
+                    step = "pack"
+                )
+            ),
+            id = "differing"
+        )
+    ]
+)
+def test_a_part_packed_other_than_recorded_stops_the_update_at_the_pack(
+    commands    : list[str],
+    data        : Store,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    pinned      : bool,
+    recorded    : str,
+    report      : Report,
+    updating    : Updating
+):
+    """
+    Asserts that where a tar the pack pins holds a part under a SHA-256
+    other than the one `parts.json` records for it, the update stops at
+    the pack before it renders or commits anything, naming the part once
+    and each rebuild recording it again ahead of the update, and carries on
+    where the two agree or the checkout holds no `packs.json`.
+    """
+    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
+    part   = {"058_035.nc": "912f"}
+    data.packs.mkdir(parents=True)
+    Packed(
+        fingerprints = {"swot/l3/unsmoothed": Fingerprint(digests=part, manifest=None)}
+    ).write(data.packs, level3)
+    kept = Fingerprint(digests={"058_035.nc": recorded}, manifest=None)
+    monkeypatch.setattr(
+        Origins,
+        "shipped",
+        lambda: Origins(
+            compare = {"swot/l3/unsmoothed": kept},
+            measure = {"swot/l3/unsmoothed": kept}
+        )
+    )
+    monkeypatch.setattr(
+        Packs,
+        "shipped",
+        lambda: Packs(
+            assets = frozendict({level3.asset: Pin(digest="sha256:0a", size=1)}),
+            parts  = "a"
+        ) if pinned else None
+    )
+    update, _ = updating()
+
+    assert (update.report(), ran(fp)) == (report, commands)
+
+
+def test_a_part_a_failed_fetch_holds_passes_the_check_at_the_pack(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    updating    : Updating
+):
+    """
+    Asserts that a part of a tar a failed fetch fills, which the pack left
+    other than `parts.json` records, stops nothing, since the update keeps
+    that tar's pin and each record reading it as shipped.
+    """
+    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
+    data.packs.mkdir(parents=True)
+    Packed(
+        fingerprints = {
+            "swot/l3/unsmoothed": Fingerprint(
+                digests  = {"058_035.nc": "912f"},
+                manifest = None
+            )
+        }
+    ).write(data.packs, level3)
+    kept = Fingerprint(digests={"058_035.nc": "59ed"}, manifest=None)
+    monkeypatch.setattr(
+        Origins,
+        "shipped",
+        lambda: Origins(compare={"swot/l3/unsmoothed": kept})
+    )
+    monkeypatch.setattr(
+        Packs,
+        "shipped",
+        lambda: Packs(
+            assets = frozendict({level3.asset: Pin(digest="sha256:0a", size=1)}),
+            parts  = "a"
+        )
+    )
+    update, _ = updating(failing={LEVEL3})
+
+    assert update.report().stop is None
 
 
 @mark.parametrize(

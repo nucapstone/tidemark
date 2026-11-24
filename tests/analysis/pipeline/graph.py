@@ -32,7 +32,7 @@ from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import Graph, Unflagged, checked
 from tidemark.analysis.pipeline.runs     import Recorder
-from tidemark.analysis.pipeline.schemas  import CachedStep
+from tidemark.analysis.pipeline.schemas  import CachedStep, Recheck
 from tidemark.site.identity.schemas      import Terminal
 from tidemark.site.identity.terminal     import Item, Screen, Sheet
 from tidemark.sources.storage.store      import Store
@@ -505,22 +505,26 @@ def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
 @mark.usefixtures("data")
 def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
     """
-    Asserts that the check computes under the settings it is given and finds
-    nothing to compare for a result the cache keeps under others.
+    Asserts that the check computes under the settings it is given and names
+    as unchecked the one step whose result the cache keeps under others
+    alone, finding no result that differs and comparing none.
     """
     Graph.over(PipelineConfig(collection_short_name="OTHER"), MODULE).compute("samples")
+    found = Graph.over(PipelineConfig(), MODULE).check()
 
-    assert Graph.over(PipelineConfig(), MODULE).check() == []
+    assert [notice.item for notice in found.unchecked] == ["samples"]
+    assert (found.differing, dict(found.held)) == ([], {})
 
 
 def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
     """
     Asserts that the check over a cache no run has written finds nothing to
-    compare and computes no step.
+    compare and computes no step, so it names no step as unchecked.
     """
     graph = Graph.over(config, MODULE)
+    found = graph.check()
 
-    assert graph.check() == []
+    assert (found, found.unchecked) == (Recheck(), [])
     assert graph.driver.cache.run_ids == []
 
 
@@ -549,15 +553,40 @@ def test_checking_finds_a_kept_result_its_step_no_longer_computes(
     runs  = graph.driver.cache.metadata_store.get_run_ids()
     files = sorted(Graph.destination().rglob("*"))
 
-    assert graph.check() == []
+    assert graph.check().differing == []
 
     modules({"read.txt": "second"})
 
-    assert graph.check() == [
+    assert graph.check().differing == [
         "text computes a result other than the one the cache keeps under its key"
     ]
     assert graph.driver.cache.metadata_store.get_run_ids() == runs
     assert sorted(Graph.destination().rglob("*")) == files
+
+
+def test_checking_names_a_kept_step_whose_key_changed_as_unchecked(
+    config  : PipelineConfig,
+    modules : Callable[[Mapping[str, str]], Path]
+):
+    """
+    Asserts that once a change to its module gives a kept step a key the
+    cache does not hold, the check names that step as unchecked rather than
+    passing it, so it compares none of the kept steps.
+    """
+    source = "def text() -> str:\n    return 'kept'\n"
+    modules({"rekeyed.py": source})
+    Graph.over(config, "rekeyed").compute("text")
+    graph = Graph.over(config, "rekeyed")
+
+    before = graph.check()
+
+    assert (before.unchecked, before.held) == ([], before.computed)
+
+    modules({"rekeyed.py": f"{source}\n\ndef other() -> str:\n    return 'added'\n"})
+    found = graph.check()
+
+    assert [notice.item for notice in found.unchecked] == ["text"]
+    assert (found.differing, dict(found.held)) == ([], {})
 
 
 def test_compute_hands_a_stand_in_to_every_step_reading_the_step_it_replaces(

@@ -249,8 +249,8 @@ class Pack(StrEnum):
     def asset(self) -> str:
         """
         Names the file the pack's own tar is attached to a release as, such
-        as `coops.tar.zst`, under which `docs/licenses.toml` and the notice
-        name every tar of the pack.
+        as `coops.tar.zst`, under which `licenses.toml` and the notice name
+        every tar of the pack.
         """
         return f"{self}.tar.zst"
 
@@ -943,6 +943,28 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         return [name for name in names if not self.assets[name].held]
 
+    def packed(self, directory: Path, held: Collection[Pack]) -> dict[str, str]:
+        """
+        Reads the SHA-256 of each file each tar the record pins holds,
+        as the `Packed` record `tidemark pack` wrote beside the tar in
+        `directory` fingerprints it, under the file's path below `data/`,
+        such as `swot/l3/unsmoothed/<part>.nc`, passing over each tar of
+        `held`, whose pins name a tar an earlier pack wrote.
+
+        Returns:
+            Each file's digest in hexadecimal, and none for a tar `directory`
+            holds no record of.
+        """
+        return {
+            f"{folder}/{name}": digest
+            for pack in Pack
+            if pack not in held
+            for tar in pack.tars(self.assets)
+            if (record := Packed.recorded(directory, tar))
+            for folder, fingerprint in record.fingerprints.items()
+            for name, digest in fingerprint.digests.items()
+        }
+
     @classmethod
     def pinned(cls, directory: Path, earlier: Collection[Release], parts: Path) -> Self:
         """
@@ -1074,6 +1096,45 @@ class Packs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             ]
             for tar in pack.tars(self.assets)
         ]
+
+    def unmatched(self, directory: Path, records: Mapping[Tar, Packed]) -> list[str]:
+        """
+        Names each tar the record pins or `records` gives whose `Packed`
+        record in `directory`, as `tidemark pack` wrote it beside the tar,
+        reads otherwise than `records` gives it, whose pieces there hash
+        to other digests than the record pins, as `Fingerprint.read` hashes
+        them, or that one of the two lacks, so a tar packed from files other
+        than those `records` fingerprints is named.
+
+        Returns:
+            Each such tar by the name it is attached as, in order of the
+            names.
+        """
+        pieces = {
+            tar: tar.pieces(self.assets) for pack in Pack for tar in pack.tars(
+                self.assets
+            )
+        }
+        digests = Fingerprint.read(
+            directory,
+            [
+                path
+                for names in pieces.values()
+                for name in names
+                if (path := directory / name).is_file()
+            ]
+        ).digests
+
+        return sorted(
+            tar.asset
+            for tar in pieces.keys() | records.keys()
+            if tar not in pieces
+            or tar not in records
+            or Packed.recorded(directory, tar) != records[tar]
+            or any(
+                digests.get(name) != self.assets[name].hexdigest for name in pieces[tar]
+            )
+        )
 
     def write(self):
         """
@@ -1316,17 +1377,17 @@ class Release(BaseModel, extra="ignore", frozen=True):
         return [cls.tagged(listed.tag) for listed in cls.listed()]
 
     @staticmethod
-    def extracted(pieces: Sequence[tuple[Asset, str]], served: bool, staged: Path):
+    def extracted(pieces: Sequence[tuple[Asset, str]], staged: Path):
         """
         Unpacks the tar `pieces` spans into `staged`, reading each piece in
         order, as `TarPiece` reads it beside the tag of the release carrying
-        it and `served`, as one stream through one zstd reader and tar's
-        streaming `r|` reader, never joined on disk, each file the tar holds
-        unpacked through `Tar.dated`. It reads the tar's zstd frame to the
-        end, so each piece reads to its end and is checked there.
+        it, as one stream through one zstd reader and tar's streaming `r|`
+        reader, never joined on disk, each file the tar holds unpacked
+        through `Tar.dated`. It reads the tar's zstd frame to the end, so
+        each piece reads to its end and is checked there.
         """
         with (
-            Joined(TarPiece(*piece, served=served) for piece in pieces) as stream,
+            Joined(TarPiece(*piece) for piece in pieces) as stream,
             ZstdFile(stream) as whole
         ):
             with opened(fileobj=whole, mode="r|") as tar:
@@ -1502,16 +1563,13 @@ class Release(BaseModel, extra="ignore", frozen=True):
         cls,
         reason : str,
         root   : Path,
-        tars   : Sequence[Sequence[tuple[Asset, str]]],
-        *,
-        served : bool = False
+        tars   : Sequence[Sequence[tuple[Asset, str]]]
     ) -> Iterator[Path]:
         """
         Unpacks every one of `tars` at once, each a list of its pieces
         beside the tag of the release carrying each, into a staging
-        directory under `root`, each as `extracted` reads it, downloading
-        every piece from GitHub whatever `cache` keeps where `served` is
-        set, and removes the directory once the block ends, however it ends.
+        directory under `root`, each as `extracted` reads it, and removes
+        the directory once the block ends, however it ends.
 
         Yields:
             The staging directory, holding each file of the tars under its
@@ -1532,7 +1590,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
             try:
                 with Fetched.pool(len(tars)) as threads:
                     list(
-                        threads.map(cls.extracted, tars, repeat(served), repeat(staged))
+                        threads.map(cls.extracted, tars, repeat(staged))
                     )
             except (EOFError, ReadError, ZstdError) as error:
                 raise Unseeded(reason) from error
@@ -1663,18 +1721,18 @@ class Joined(RawIOBase):
 class TarPiece(RawIOBase):
     """
     One piece of a tar a seed reads, the file `asset` names, which the
-    release `tag` names carries, read where `Release.kept` finds it
-    under its digest and `served` is unset, and otherwise through `gh
-    release download` while each byte is written to a temporary folder in
-    `Release.cache`. Every byte read passes through SHA-256, and at its end
-    the piece is checked against the digest GitHub lists, a download then
-    taking its digest's name in the cache.
+    release `tag` names carries, read where `Release.kept` finds it under
+    its digest, and otherwise through `gh release download` while each byte
+    is written to a temporary folder in `Release.cache`. Every byte read
+    passes through SHA-256, and at its end the piece is checked against
+    the digest GitHub lists, a download then taking its digest's name in
+    the cache.
     """
 
-    def __init__(self, asset: Asset, tag: str, *, served: bool = False):
+    def __init__(self, asset: Asset, tag: str):
         """
-        Opens the piece, taking it from where `Release.kept` finds it where
-        `served` is unset, and starting its download otherwise.
+        Opens the piece, taking it from where `Release.kept` finds it, and
+        starting its download otherwise.
 
         Raises:
             Unseeded: When `gh` cannot run, as `Release.streamed` sets out.
@@ -1687,7 +1745,7 @@ class TarPiece(RawIOBase):
         self.process : Popen[bytes] | None            = None
         self.written : BinaryIO | None                = None
 
-        if (held := Release.kept(self.kept.name)).is_file() and not served:
+        if (held := Release.kept(self.kept.name)).is_file():
             self.source: IO[bytes] = held.open("rb")
             return
 

@@ -213,7 +213,7 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     cited: tuple[str, ...]
     """
-    The key of each entry in `docs/references.bib` citing what the service
+    The key of each entry in `references.bib` citing what the service
     publishes, its own first and then that of each producer whose data it
     serves beside its own.
     """
@@ -364,7 +364,7 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     cited: tuple[str, ...] = ()
     """
-    The key of each entry in `docs/references.bib` citing the data the
+    The key of each entry in `references.bib` citing the data the
     tables are computed from, where they are computed from another kind of
     data the project keeps.
     """

@@ -1370,6 +1370,57 @@ def test_keeping_restores_the_earlier_pins_of_the_tars_held(
     assert (list(kept.assets.items()), kept.parts) == (list(assets.items()), "qq")
 
 
+@mark.parametrize(
+    ("held", "packed"),
+    [
+        param(
+            (),
+            {
+                "gauges/NWLON_8418150/a.parquet" : "ab",
+                "swot/l3/unsmoothed/058_035.nc"  : "91"
+            },
+            id = "none held"
+        ),
+        param(
+            (Pack.COOPS,),
+            {"swot/l3/unsmoothed/058_035.nc": "91"},
+            id = "the stations held"
+        )
+    ]
+)
+def test_a_record_reads_each_file_its_tars_packed_but_a_held_tars(
+    held     : tuple[Pack, ...],
+    packed   : dict[str, str],
+    tmp_path : Path
+):
+    """
+    Asserts that a record reads the digest of each file each tar it pins
+    holds, as the `Packed` record beside the tar fingerprints it, under the
+    file's path below `data/`, passing over each tar of a pack held and each
+    tar no record sits beside.
+    """
+    level3 = Tar(cycle="058", pack=Pack.SWOT_L3_UNSMOOTHED)
+    for tar, folder, name, digest in [
+        (Pack.COOPS.tar, "gauges/NWLON_8418150", "a.parquet", "ab"),
+        (level3, "swot/l3/unsmoothed", "058_035.nc", "91")
+    ]:
+        Packed(
+            fingerprints = {folder: Fingerprint(digests={name: digest}, manifest=None)}
+        ).write(tmp_path, tar)
+
+    record = Packs(
+        assets = frozendict(
+            {
+                tar.asset: Pin(digest="sha256:0a", size=1)
+                for tar in [Pack.COOPS.tar, Pack.GEOID.tar, level3]
+            }
+        ),
+        parts = "a"
+    )
+
+    assert record.packed(tmp_path, held) == packed
+
+
 def test_a_restored_file_keeps_the_time_it_was_unpacked_while_its_tar_keeps_time_zero(
     released : Releasing,
     station  : Path,
@@ -1768,6 +1819,79 @@ def test_a_tar_is_written_again_without_its_record_or_short_of_a_piece(
     altered(tmp_path)
 
     assert recorded.kept(tmp_path, Pack.COOPS.tar) == []
+
+
+@mark.parametrize(
+    "altered, unmatched",
+    [
+        param(lambda packs, _: None, [], id="matching"),
+        param(
+            lambda packs, _: (packs / "coops.tar.zst").write_bytes(b"other"),
+            ["coops.tar.zst"],
+            id = "a tar rewritten"
+        ),
+        param(
+            lambda packs, _: (packs / "swot-unsmoothed.tar.zst.2").unlink(),
+            ["swot-unsmoothed.tar.zst"],
+            id = "a piece missing"
+        ),
+        param(
+            lambda packs, _: (packs / "coops.json").unlink(),
+            ["coops.tar.zst"],
+            id = "no record beside the tar"
+        ),
+        param(
+            lambda _, records: records.pop(Pack.COOPS.tar),
+            ["coops.tar.zst"],
+            id = "a tar the data no longer packs"
+        ),
+        param(
+            lambda _, records: records.update(
+                {
+                    Pack.COOPS.tar: Packed(
+                        fingerprints = {
+                            "gauges/other": Fingerprint(digests={}, manifest="{}")
+                        }
+                    )
+                }
+            ),
+            ["coops.tar.zst"],
+            id = "data packing otherwise"
+        ),
+        param(
+            lambda packs, records: (
+                records.update({Pack.GNSS.tar: Packed(fingerprints={})}),
+                Packed(fingerprints={}).write(packs, Pack.GNSS.tar)
+            ),
+            ["gnss.tar.zst"],
+            id = "a tar the record does not pin"
+        )
+    ]
+)
+def test_a_tar_is_unmatched_where_data_or_its_record_or_its_pieces_read_otherwise(
+    altered   : Callable[[Path, dict[Tar, Packed]], object],
+    pinned    : Packs,
+    tmp_path  : Path,
+    unmatched : list[str]
+):
+    """
+    Asserts that the tars the record pins match `data/` where the record
+    a pack wrote beside each reads as the one the data gives now and each
+    piece hashes to the digest pinned, and that a tar is named where its
+    bytes or a piece differ or are missing, where no record sits beside it,
+    where the data packs no such tar or packs it otherwise, or where the
+    data packs a tar the record does not pin.
+    """
+    packs   = tmp_path / "packs"
+    records = {tar: Packed(fingerprints={}) for tar in (
+        Pack.COOPS.tar, Pack.SWOT_UNSMOOTHED.tar
+    )}
+    for tar, record in records.items():
+        record.write(packs, tar)
+
+    altered(packs, records)
+
+    assert pinned.unmatched(packs, records) == unmatched
 
 
 @mark.parametrize(
