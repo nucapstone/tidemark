@@ -450,26 +450,33 @@ class Comparison(ComparedTables):
         largest RMSD at an anchor with its sign turned, from the lowest
         bias up, beside whether a neighbor accounts for it, under `traced`,
         meaning the gauge is set beside a neighbor and on each side of its
-        record the gauge's level less the neighbor's lies within that RMSD
-        of the median residual with its sign turned.
+        record the gauge's level less the neighbor's, less the neighbor's
+        own median residual, lies within the largest standard deviation of
+        an anchor's residuals of the median residual with its sign turned.
 
         Args:
             catalog: The station catalog naming each gauge.
             neighbors: Each gauge set beside a neighbor.
         """
-        named  = self.named(catalog)
-        bound  = named.filter("anchor")["rmsd"].max()
-        traced = (
+        named   = self.named(catalog)
+        anchors = named.filter("anchor")
+        traced  = (
             (
                 self.sides(catalog, neighbors)
                     .group_by(KEY)
-                    .agg(traced=(col("matched") <= bound).all())
+                    .agg(
+                        traced = (
+                            (col("matched") <= anchors["deviation"].max())
+                            .fill_null(False)
+                            .all()
+                        )
+                    )
                     .filter("traced")
             )[KEY]
         )
 
         return (
-            named.filter(~col("anchor"), col("bias") < -bound)
+            named.filter(~col("anchor"), col("bias") < -anchors["rmsd"].max())
                  .with_columns(traced=col(KEY).is_in(traced))
                  .sort("bias")
         )
@@ -649,8 +656,9 @@ class Comparison(ComparedTables):
             f"apart from the targets, and traces each target whose bias sits {FAR} "
             "to the gauge's own published level where a neighboring gauge "
             "accounts for it, meaning on each side of the gauge's record its level "
-            "less the neighbor's lies within the largest anchor RMSD of its median "
-            "residual with the sign turned. Rebuild the table with "
+            "less the neighbor's lies, less the neighbor's own median residual, "
+            "within the largest anchor standard deviation of its median residual "
+            "with the sign turned. Rebuild the table with "
             "[`mise run data:compare`]"
             "(../reproduce/tasks.md#data), and that page's tables follow it "
             "through `mise run docs:render`."
@@ -685,11 +693,12 @@ class Comparison(ComparedTables):
         one, then sets out each gauge from the highest: the mean of the
         gauge's level less the neighbor's and the first day the two share,
         the whole centimeters the quarters of each span stay within and
-        each mean stays within of the median residual with its sign turned,
-        and whether the residuals spread no wider than at any anchor.
-        The residual reads as the gauge's own share alone where they do,
-        and where each span's quarters and its mean both stay within the
-        standard deviation of its residuals.
+        each mean, less the neighbor's own median residual, stays within
+        of the median residual with its sign turned, and whether the
+        residuals spread no wider than at any anchor. The residual reads
+        as the gauge's own share alone where they do, and where each span's
+        quarters and its mean both stay within the standard deviation of
+        its residuals.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -730,9 +739,10 @@ class Comparison(ComparedTables):
 
         return (
             f"{' '.join((*marked, *each))} Each difference varies by less than "
-                f"{bound:.0f} cm across the quarters of its span, and each lies within "
-                f"{within:.0f} cm of the median residual the table gives the "
-                f"gauge, with the sign turned. The residuals at each gauge spread "
+                f"{bound:.0f} cm across the quarters of its span, and each lies, less "
+                f"the neighbor's own median residual, within {within:.0f} cm of the "
+                f"median residual the table gives the gauge, with the sign turned. "
+                f"The residuals at each gauge spread "
                 f"{spread}"
             + (
                 ", so each residual there is almost all the gauge's own share of "
@@ -798,13 +808,14 @@ class Comparison(ComparedTables):
             naming the gauge and the neighbor by key, by label, and by place,
             beside who operates each and the mark the catalog reads its NAVD
             88 offset from, under `operator` and `mark`, the kilometers
-            between them, under `apart`, and how far
-            `gap` lies from the median residual with its sign turned, under
-            `matched`.
+            between them, under `apart`, and how far `gap`, less the median
+            the residuals table gives the neighbor, lies from the median
+            residual with its sign turned, under `matched`, empty where the
+            table summarizes no pass at the neighbor.
         """
+        named  = self.named(catalog)
         labels = (
-            self.named(catalog)
-                .select(KEY, "label", "located", "place")
+            named.select(KEY, "label", "located", "place")
                 .join(
                     catalog.stations.select(
                         KEY,
@@ -861,6 +872,11 @@ class Comparison(ComparedTables):
                      ),
                      on = "neighbor"
                  )
+                 .join(
+                     named.select(neighbor=KEY, neighbor_median="median"),
+                     how = "left",
+                     on  = "neighbor"
+                 )
                  .with_columns(
                      apart = Reach.RADIUS / 1000 * Position(
                          col("latitude"),
@@ -868,11 +884,14 @@ class Comparison(ComparedTables):
                      ).separation(
                          Position(col("neighbor_latitude"), col("neighbor_longitude"))
                      ),
-                     matched = (col("gap") + col("median")).abs()
+                     matched = (
+                         col("gap") + col("median") - col("neighbor_median")
+                     ).abs()
                  )
                  .drop(
                      "latitude",
                      "longitude",
+                     "neighbor_median",
                      "neighbor_latitude",
                      "neighbor_longitude"
                  )

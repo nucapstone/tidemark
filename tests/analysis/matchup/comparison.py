@@ -11,14 +11,14 @@ from common.series    import utc
 from contextlib       import nullcontext
 from operator         import itemgetter
 from polars           import DataFrame, Expr, col, concat, lit, when
-from pytest           import MonkeyPatch, Subtests, fixture, mark, param
+from pytest           import MonkeyPatch, Subtests, approx, fixture, mark, param
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 
 from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
 from tidemark.analysis.matchup.comparison import ComparedTables, Comparison
-from tidemark.analysis.matchup.neighbors  import Neighbors
-from tidemark.analysis.pipeline.config    import PipelineConfig
+from tidemark.analysis.matchup.neighbors  import Neighbor, Neighbors
+from tidemark.analysis.pipeline.config    import Level, PipelineConfig
 from tidemark.site.docs.outputs           import Bullets, Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
@@ -26,6 +26,7 @@ from tidemark.sources.gauges.ratings      import Ratings
 from tidemark.sources.gauges.series       import ErddapSeries
 from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
+from tidemark.sources.swot.frames         import Temporality
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
 from tidemark.sources.swot.schemas        import Subset
@@ -34,6 +35,7 @@ BROOK       = "brown_tide_ME_RLB"
 FORE        = "Hohonu_tide_Fore_River_Portland_ME"
 FORT_POPHAM = "Greenstream_tide_ME_FPP"
 JONESPORT   = "Hohonu_tide_ME_JON"
+NOAA        = "NWLON_8418150"
 STONINGTON  = "Hohonu_tide_Stonington_Harbor_ME"
 STEPPED     = (col(KEY) == JONESPORT) & (col("time") > utc(2025, 10, 20, 16))
 
@@ -525,7 +527,11 @@ def schedule() -> Schedule:
             "whose bias sits further below zero than the RMSD at any anchor to ",
             id = "far"
         ),
-        param("lies within the largest anchor RMSD of its median residual", id="traced")
+        param(
+            "lies, less the neighbor's own median residual, within the largest anchor "
+            "standard deviation of its median residual",
+            id = "traced"
+        )
     ]
 )
 def test_the_outlined_paragraph_states_each_threshold(stated: str):
@@ -560,6 +566,68 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 
     assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
     assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 2))[KEY].to_list() == []
+
+
+@mark.parametrize("shift", [-0.027, -0.05])
+def test_the_verdict_does_not_change_when_every_residual_moves_by_a_constant(
+    catalog : Catalog,
+    shift   : float
+):
+    """
+    Asserts that how far a gauge's level less its neighbor's lies from the
+    gauge's median residual with the sign turned stays the same when every
+    residual at the gauge and at its neighbor moves by `shift` meters, as an
+    error SWOT makes alike at both gauges moves them, since the neighbor's
+    own median residual is taken out of it.
+    """
+    neighbors = Neighbors(
+        neighbors = [Neighbor(neighbor=NOAA, reason="A case", station=FORE)]
+    )
+
+    def sides(moved: float) -> list[float]:
+        instants = [utc(2025, 6, 1, hour) for hour in range(4)]
+        medians  = {FORE: -0.2 + moved, NOAA: 0.03 + moved}
+        read     = {"product": Level.L3, "stream": Temporality.REPROC}
+        compared = Comparison.model_construct(
+            hourly = DataFrame(
+                {
+                    "level_navd88"    : 0.3,
+                    "neighbor"        : NOAA,
+                    "neighbor_navd88" : 0.1,
+                    "time"            : instants,
+                    KEY               : FORE
+                }
+            ),
+            residuals = DataFrame(
+                [
+                    {
+                        "anchor" : False,
+                        "median" : median,
+                        "passes" : 4,
+                        KEY      : station
+                    }
+                    | read
+                    for station, median in medians.items()
+                ]
+            ),
+            traces = DataFrame(
+                [
+                    {
+                        "residual" : median,
+                        "screened" : False,
+                        "time"     : instant,
+                        KEY        : station
+                    }
+                    | read
+                    for station, median in medians.items()
+                    for instant in instants
+                ]
+            )
+        )
+
+        return compared.sides(catalog, neighbors)["matched"].to_list()
+
+    assert sides(shift) == approx(sides(0.0))
 
 
 @mark.parametrize(
