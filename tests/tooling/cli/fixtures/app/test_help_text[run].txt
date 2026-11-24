@@ -88,18 +88,18 @@ anything.
 │                              repeating each year leaves the rate unbiased.   │
 │                              [default: 3.0]                                  │
 │ --height CHOICE              The sea surface height a selection reads from a │
-│                              Level 2 file, by default h_s, the water surface │
-│                              elevation rebuilt from ssh_karin_2, whose       │
-│                              weather model leaves no void where the          │
-│                              radiometer reads land, the height Hay and       │
-│                              colleagues read beside the coast, whereas       │
+│                              Level 2 file, by default tide_free_height, the  │
+│                              water surface elevation rebuilt from            │
+│                              ssh_karin_2, whose weather model leaves no void │
+│                              where the radiometer reads land, the height Hay │
+│                              and colleagues read beside the coast, whereas   │
 │                              ssh_karin and ssh_karin_2 read the product's    │
 │                              height with the crossover correction applied,   │
 │                              and with the solid Earth, pole, and load tides  │
 │                              left in, on the mean tide system, and a Level 3 │
 │                              height is rebuilt under every setting.          │
-│                              [choices: h-s, ssh-karin, ssh-karin-2]          │
-│                              [default: h-s]                                  │
+│                              [choices: ssh-karin, ssh-karin-2,               │
+│                              tide-free-height] [default: tide-free-height]   │
 │ --jump-cycles INT            The most repeats of SWOT's 21-day orbit each    │
 │                              window around a known change holds when         │
 │                              tidemark measure measures the jump the change   │

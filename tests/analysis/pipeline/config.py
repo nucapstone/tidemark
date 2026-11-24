@@ -316,8 +316,8 @@ def test_the_default_height_is_the_water_surface_elevation_rebuilt_from_ssh_kari
     Asserts that a selection reads $h_S$ by default, rebuilt from
     `ssh_karin_2` and read in that height's quality band.
     """
-    assert PipelineConfig().height is Height.H_S
-    assert Height.H_S.variable == "ssh_karin_2"
+    assert PipelineConfig().height == "tide_free_height"
+    assert Height("tide_free_height").variable == "ssh_karin_2"
 
 
 @mark.parametrize("variant", list(Variant))

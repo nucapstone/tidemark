@@ -521,16 +521,16 @@
                     "readings"   : {}
                 },
                 {
-                    "accepts"    : "One of `h-s`, `ssh-karin`, `ssh-karin-2`",
-                    "default"    : "h-s",
-                    "flag"       : false,
-                    "help"       :
-                        "The sea surface height a selection reads from a Level 2 file, by default `h_s`, the water surface elevation rebuilt from `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast, whereas `ssh_karin` and `ssh_karin_2` read the product's height with the crossover correction applied, and with the solid Earth, pole, and load tides left in, on the mean tide system, and a Level 3 height is rebuilt under every setting.",
-                    "left"       : "Default `h-s`",
-                    "name"       : "--height",
+                    "accepts" : "One of `ssh-karin`, `ssh-karin-2`, `tide-free-height`",
+                    "default" : "tide-free-height",
+                    "flag"    : false,
+                    "help"    :
+                        "The sea surface height a selection reads from a Level 2 file, by default `tide_free_height`, the water surface elevation rebuilt from `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast, whereas `ssh_karin` and `ssh_karin_2` read the product's height with the crossover correction applied, and with the solid Earth, pole, and load tides left in, on the mean tide system, and a Level 3 height is rebuilt under every setting.",
+                    "left"    : "Default `tide-free-height`",
+                    "name"    : "--height",
                     "positional" : false,
                     "required"   : false,
-                    "choices"    : ["h-s", "ssh-karin", "ssh-karin-2"],
+                    "choices"    : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
                     "readings"   : {}
                 },
                 {

@@ -634,29 +634,30 @@ class SampleSchema(PartSchema):
         distance of zero therefore keeps every sample, and one above zero
         keeps the samples at least that far out to sea.
 
-        Level 2 reads the height `config` names, rebuilding it through
-        `Correction.rebuilt` from `ssh_karin_2` where that is `h_s` and
-        adding the crossover correction alone elsewhere, as JPL D-56407
-        directs (§4.1.8), and Level 3 rebuilds its height the same way from
-        `ssha_unfiltered`. `Samples.nearby` gives each Level 3 sample the
-        load tide as `load_tide_fes`, which the Level 2 Expert file of the
-        same pass computes from the same FES2022 model, since only AVISO's
-        Technical file separates the load tide from `ocean_tide` (Table
-        6). The Level 3 file names no ellipsoid for its sum, whereas it
-        names its mean sea surface as CNES_CLS_2025, which AVISO publishes
-        above WGS 84 and whose sum carries the level AVISO's calibration
-        gives. A Level 3 sample counts as good at a `quality_flag` of `good`
-        or `eclipse`, the values 0 and 3 the handbook recommends keeping
-        (§2.5), whatever band `config` names. The product carries no random
-        error or surface type, so those columns stay empty, and the editing
-        that set `quality_flag` already read the surface type (§2.5).
+        Level 2 reads the height `config` names, rebuilding it
+        through `Correction.rebuilt` from `ssh_karin_2` where that is
+        `tide_free_height` and adding the crossover correction alone
+        elsewhere, as JPL D-56407 directs (§4.1.8), and Level 3 rebuilds
+        its height the same way from `ssha_unfiltered`. `Samples.nearby`
+        gives each Level 3 sample the load tide as `load_tide_fes`, which
+        the Level 2 Expert file of the same pass computes from the same
+        FES2022 model, since only AVISO's Technical file separates the
+        load tide from `ocean_tide` (Table 6). The Level 3 file names no
+        ellipsoid for its sum, whereas it names its mean sea surface as
+        CNES_CLS_2025, which AVISO publishes above WGS 84 and whose sum
+        carries the level AVISO's calibration gives. A Level 3 sample counts
+        as good at a `quality_flag` of `good` or `eclipse`, the values 0
+        and 3 the handbook recommends keeping (§2.5), whatever band `config`
+        names. The product carries no random error or surface type, so those
+        columns stay empty, and the editing that set `quality_flag` already
+        read the surface type (§2.5).
         """
         match level:
             case Level.L2:
                 given  = col(config.height.variable)
                 height = (
                     Correction.rebuilt(given, level)
-                    if config.height is Height.H_S
+                    if config.height is Height.TIDE_FREE_HEIGHT
                     else given + Correction.CROSSOVER.added(level)
                 )
                 measures = [

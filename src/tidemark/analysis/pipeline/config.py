@@ -183,13 +183,13 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
 
 class Height(StrEnum):
     """
-    Names the sea surface height a selection reads from a Level 2 file,
-    `H_S` for the water surface elevation $h_S$ that `Correction.rebuilt`
-    computes from `ssh_karin_2` and the samples table's correction columns,
-    and each other member spelled as the variable JPL D-56407 names, read
-    with the crossover correction applied, and with the solid Earth, pole,
-    and load tides left in, on the mean tide system. A Level 3 height is
-    rebuilt whatever the member.
+    Names the sea surface height a selection reads from a Level 2
+    file, `TIDE_FREE_HEIGHT` for the water surface elevation $h_S$ that
+    `Correction.rebuilt` computes from `ssh_karin_2` and the samples table's
+    correction columns, and each other member spelled as the variable JPL
+    D-56407 names, read with the crossover correction applied, and with the
+    solid Earth, pole, and load tides left in, on the mean tide system. A
+    Level 3 height is rebuilt whatever the member.
 
     JPL D-56407 corrects `ssh_karin` for the wet troposphere with the
     satellite's radiometer and `ssh_karin_2` with a weather model, which
@@ -198,9 +198,9 @@ class Height(StrEnum):
     that reason.
     """
 
-    H_S         = auto()
-    SSH_KARIN   = auto()
-    SSH_KARIN_2 = auto()
+    SSH_KARIN        = auto()
+    SSH_KARIN_2      = auto()
+    TIDE_FREE_HEIGHT = auto()
 
     @property
     def band(self) -> str:
@@ -216,8 +216,8 @@ class Height(StrEnum):
         Names the Level 2 variable the height is read from.
         """
         match self:
-            case Height.H_S : return Height.SSH_KARIN_2.value
-            case _          : return self.value
+            case Height.TIDE_FREE_HEIGHT: return Height.SSH_KARIN_2.value
+            case _: return self.value
 
 
 class Level(StrEnum):
@@ -536,10 +536,10 @@ class PipelineConfig(
     leaves the rate unbiased.
     """
 
-    height: Height = Height.H_S
+    height: Height = Height.TIDE_FREE_HEIGHT
     """
     The sea surface height a selection reads from a Level 2 file, by
-    default `h_s`, the water surface elevation rebuilt from `ssh_karin_2`,
+    default `tide_free_height`, the water surface elevation rebuilt from `ssh_karin_2`,
     whose weather model leaves no void where the radiometer reads land, the
     height Hay and colleagues read beside the coast, whereas `ssh_karin` and
     `ssh_karin_2` read the product's height with the crossover correction
