@@ -31,11 +31,13 @@ def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(
     the checkout finds `name` at `.mise/bin/<name>`, in the directory the
     `_.path` of `.mise/config.toml` names relative to the checkout rather
     than to the working directory, ahead of any program of that name the
-    machine already holds. `MISE_SHIMS_DIR` names an empty directory, since
-    mise keeps every folder ahead of its shims folder on the caller's path
-    in front of `.mise/bin`.
+    machine already holds. `MISE_SHIMS_DIR` and `MISE_SYSTEM_SHIMS_DIR` name
+    a directory outside the caller's path, since mise keeps every folder
+    ahead of either shims folder on that path in front of `.mise/bin`.
     """
     monkeypatch.setenv("MISE_SHIMS_DIR", str(tmp_path))
+    monkeypatch.setenv("MISE_SYSTEM_SHIMS_DIR", str(tmp_path))
+
     found = run(
         ["mise", "x", "--", "sh", "-c", f"command -v {name}"],
         capture_output = True,
