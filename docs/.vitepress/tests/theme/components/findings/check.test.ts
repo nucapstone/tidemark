@@ -3,6 +3,7 @@ import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }               from 'vitest'
 import { h }                                  from 'vue'
 
+import { hourWide }   from '../../../../lib/shared/findings/paper.ts'
 import * as predicted from '../../../../lib/shared/findings/predicted.ts'
 import * as tides     from '../../../../lib/shared/findings/tides.ts'
 import { NoaaCheck }  from '../../../../theme/components/findings/check.tsx'
@@ -11,6 +12,16 @@ import * as controls  from '../../../common/harness/controls.ts'
 import * as harness   from '../../../common/harness/mounting.ts'
 
 const { test } = harness
+
+/**
+ * Drags the paper of `widget` so its clock turns by `hours`.
+ */
+async function drag(widget: VueWrapper, hours: number): Promise<void> {
+  const paper = widget.get('[role=slider]')
+  const wide  = hourWide(Number(paper.attributes('width')))
+  await paper.trigger('pointerdown', { button: 0, clientX: 0, pointerId: 1 })
+  await paper.trigger('pointermove', { clientX: -hours * wide, pointerId: 1 })
+}
 
 /**
  * The constituents whose marks of `part` stand out while a reader reaches one.
@@ -103,6 +114,8 @@ describe('the clock of the check against NOAA', () => {
     await harness.holding()
     expect(controls.pickedIn(motionIn(widget)).text()).toBe('Hold')
     expect(widget.get('[data-part=readout]').attributes('aria-live')).toBe('polite')
+    await harness.holding(false)
+    expect(controls.pickedIn(motionIn(widget)).text()).toBe('Play')
   })
 
   test('holds for a reader who prefers reduced motion', async () => {
@@ -120,7 +133,9 @@ describe('the clock of the check against NOAA', () => {
     await widget.vm.$nextTick()
     expect(readoutIn(widget)).toContain('Day 3, 00:00')
   })
+})
 
+describe('the paper of the check against NOAA', () => {
   test('holds and turns on by an hour as a reader steps the paper', async () => {
     const widget = mount(NoaaCheck)
     await widget.vm.$nextTick()
@@ -128,6 +143,32 @@ describe('the clock of the check against NOAA', () => {
     expect(readoutIn(widget)).toContain('Day 3, 01:00')
     expect(controls.pickedIn(motionIn(widget)).text()).toBe('Hold')
     expect(widget.get('[role=slider]').attributes('aria-valuetext')).toBe('Day 3, 01:00')
+  })
+
+  test.for([
+    ['on as a drag pulls it left', 10.01, 'Day 3, 10:00'],
+    ['back as a drag pulls it right', -2.99, 'Day 2, 21:00'],
+    ['back no further than its first trace', -40, 'Day 2, 18:00']
+  ] as const)('holds and turns %s', async ([, hours, read]) => {
+    const widget = mount(NoaaCheck)
+    await drag(widget, hours)
+    expect(readoutIn(widget)).toContain(read)
+    expect(controls.pickedIn(motionIn(widget)).text()).toBe('Hold')
+  })
+
+  test('reads out a tide standing above NOAA’s', async () => {
+    const widget = mount(NoaaCheck)
+    await drag(widget, 6.01)
+    expect(readoutIn(widget)).toMatch(/^Day 3, 06:00 .* 1\.3 mm above NOAA’s\./u)
+  })
+
+  test('leaves out the words of a mark under the pen’s own', async () => {
+    const widget = mount(NoaaCheck)
+    const marked = () => widget.findAll('[role=slider] text').map(text => text.text())
+    expect(marked()).toContain('NOW')
+    expect(marked()).not.toContain('DAY 3')
+    await drag(widget, 12.01)
+    expect(marked()).toContain('DAY 3')
   })
 })
 
@@ -139,6 +180,19 @@ describe('the layouts of the check against NOAA', () => {
     expect(stationsIn(widget).attributes('style')).toContain('width: 176px')
     await resize(390)
     expect(stationsIn(widget).attributes('style')).toBe('height: 92px; width: 360px;')
+  })
+
+  test.for([
+    [200, 270],
+    [605, 575],
+    [606, 176],
+    [1129, 176],
+    [1130, 204]
+  ] as const)('sets the stations of a column %s pixels wide %s across', async ([width, across]) => {
+    const resize = harness.resizing()
+    const widget = mount(NoaaCheck)
+    await resize(width)
+    expect(stationsIn(widget).attributes('style')).toContain(`width: ${across}px`)
   })
 
   test('names every block and spells out the last band on a desktop’s column alone', async () => {

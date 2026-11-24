@@ -39,6 +39,17 @@ describe('the gauges the short records figure draws', () => {
   })
 })
 
+describe('a departure’s timing as a reader reads it', () => {
+  it.each([
+    [0, '0.0 min'],
+    [9.96, '10.0 min'],
+    [10, '10 min']
+  ] as const)('writes %s minutes as %s', (minutes, said) => {
+    const gauge = { ...BROOK!, minutes: { ...BROOK!.minutes, M2: minutes } }
+    expect(records.saidOf(gauge, 'M2')[1]).toBe(said)
+  })
+})
+
 describe('where a departure lands', () => {
   it('lands on a square-root scale, the edge at the reach', () => {
     expect(records.outOf(0, 100)).toBe(0)
@@ -56,6 +67,10 @@ describe('where a departure lands', () => {
     expect(records.spaced([0, 1, 2], 10, 0, 40)).toStrictEqual([0, 10, 20])
     expect(records.spaced([39, 38], 10, 0, 40)).toStrictEqual([40, 30])
   })
+
+  it('moves heights past the top where the room between the edges is too little', () => {
+    expect(records.spaced([0, 0, 0], 30, 0, 40)).toStrictEqual([-20, 10, 40])
+  })
 })
 
 describe('how hits travel', () => {
@@ -71,5 +86,9 @@ describe('how hits travel', () => {
     expect(records.settledAt(LONGEST, 1)).toBe(LONGEST)
     const { height } = records.settledAt(LONGEST, 0.05)
     expect(height.M2).not.toBe(BROOK!.height.M2)
+  })
+
+  it('holds the shortest record where it stands', () => {
+    expect(records.settledAt(BROOK!, 0.5).height).toStrictEqual(BROOK!.height)
   })
 })

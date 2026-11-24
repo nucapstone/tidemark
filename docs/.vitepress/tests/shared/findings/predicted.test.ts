@@ -47,9 +47,12 @@ describe('the tide the two sets of constants sum to', () => {
     expect(Math.max(...misses)).toBeLessThanOrEqual(most + 0.05)
     expect(range).toBeLessThan(2 * sum(predicted.checksAt(station), check => predicted.amplitudeOf(check)))
   })
+})
 
+describe('the clock an hour reads as', () => {
   it.each([
     [0, 'Day 1, 00:00'],
+    [23.999, 'Day 1, 23:59'],
     [48, 'Day 3, 00:00'],
     [61.5, 'Day 3, 13:30']
   ] as const)('writes hour %s as %s', (hour, said) => {

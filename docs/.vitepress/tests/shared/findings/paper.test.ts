@@ -37,7 +37,9 @@ describe('the paper a recorder draws on', () => {
 
   it.each([
     [386, [-200, 0, 200]],
+    [200, [-100, 0, 100]],
     [150, [-100, 0, 100]],
+    [100, [0]],
     [90, [0]]
   ] as const)('marks a scale reaching %s', (tall, scale) => {
     expect(papers.scaleOf(tall)).toStrictEqual(scale)

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { PAUSES }                 from '@tidemark/kit/drawing'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 import { h }                      from 'vue'
@@ -83,6 +84,27 @@ describe('the short records figure', () => {
   })
 })
 
+describe('the gauge a reader points at', () => {
+  test('lets its hits go once the pointer leaves', async () => {
+    await harness.asking('reduce')
+    const widget = mount(ShortRecords)
+    await tileOf(widget, 'Port Clyde').trigger('pointerenter')
+    expect(largeIn(widget).findAll('[data-part=ghost]')).toHaveLength(tides.WAVES.length)
+    await tileOf(widget, 'Port Clyde').trigger('pointerleave')
+    await after(PAUSES.reach)
+    expect(largeIn(widget).findAll('[data-part=ghost]')).toStrictEqual([])
+    expect(noteIn(widget)).toMatch(/^Point at a tile/u)
+  })
+
+  test('lays nothing beneath the hits of the gauge picked', async () => {
+    const widget = mount(ShortRecords)
+    await tileOf(widget, 'Fort Popham').trigger('pointerenter')
+    await after(1)
+    expect(largeIn(widget).findAll('[data-part=ghost]')).toStrictEqual([])
+    expect(noteIn(widget)).toMatch(/^Point at a tile/u)
+  })
+})
+
 describe('the motion of the short records figure', () => {
   test.override({ frame: 'clocked' })
 
@@ -126,6 +148,17 @@ describe('the layouts of the short records figure', () => {
     expect(widget.get('ul').attributes('style')).toContain('repeat(3')
     await resize(500)
     expect(widget.get('ul').attributes('style')).toContain('repeat(4')
+  })
+
+  test.for([
+    [320, 282],
+    [390, 352],
+    [500, 352]
+  ] as const)('sets its target in a phone’s column of %s pixels %s across', async ([width, across]) => {
+    const resize = harness.resizing()
+    const widget = mount(ShortRecords)
+    await resize(width)
+    expect(largeIn(widget).attributes('width')).toBe(String(across))
   })
 
   test.for([[624, 162, 5], [688, 226, 6]] as const)(

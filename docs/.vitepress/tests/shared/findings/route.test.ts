@@ -5,6 +5,15 @@ import { describe, expect, it } from 'vitest'
 import * as routes from '../../../lib/shared/findings/route.ts'
 import * as tides  from '../../../lib/shared/findings/tides.ts'
 
+/**
+ * Where a name stands, its baseline and either end of it.
+ */
+interface Word {
+  readonly foot  : number
+  readonly left  : number
+  readonly right : number
+}
+
 const WIDTHS = [270, 342, 360, 559] as const
 
 /**
@@ -12,6 +21,12 @@ const WIDTHS = [270, 342, 360, 559] as const
  */
 const eighthsOf = (line: routes.Route['line']): number[] => pairs(line, ([fromX, fromY], [x, y]) =>
   Math.atan2(y - fromY, x - fromX) / (Math.PI / 4))
+
+const overlaps = (one: Word, other: Word): boolean =>
+  Math.abs(one.foot - other.foot) < 11 && one.left < other.right && other.left < one.right
+
+const wordOf = ([name, [left, foot]]: readonly [string, svg.Point]): Word =>
+  ({ foot, left, right: left + routes.townOf(name).length * 6.6 })
 
 describe('the route across a narrow column', () => {
   it.each(WIDTHS)('stops at every station inside a column %s pixels wide, none over another', width => {
@@ -33,6 +48,12 @@ describe('the route across a narrow column', () => {
   it.each(WIDTHS)('names the station picked whichever it is, at %s pixels', width => {
     const { stops } = routes.acrossRoute(width)
     expect(tides.STATIONS.filter(station => !routes.labeled(station, stops, width).has(station)))
+      .toStrictEqual([])
+  })
+
+  it.each(WIDTHS)('sets no name over another, at %s pixels', width => {
+    const named = [...routes.labeled('Wells', routes.acrossRoute(width).stops, width)].map(wordOf)
+    expect(named.flatMap((one, at) => named.slice(at + 1).filter(other => overlaps(one, other))))
       .toStrictEqual([])
   })
 

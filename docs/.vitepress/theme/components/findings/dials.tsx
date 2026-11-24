@@ -10,10 +10,6 @@ import type { Reading } from './reading.ts'
 import * as tidal       from './tidal.tsx'
 
 /**
- * The gap between two dials, in pixels.
- */
-const GAP = 4
-/**
  * The dials' parts, each dial beside its name and its two misses on a desktop
  * and over them on a tablet or a phone.
  */
@@ -55,7 +51,7 @@ const PARTS = tv({
   }
 })
 /**
- * How wide a dial each layout sets at most, in pixels.
+ * How wide a dial each layout sets, in pixels.
  */
 const SIZES: Readonly<Record<tidal.Tier, number>> = { desk: 60, phone: 48, tablet: 52 }
 
@@ -112,14 +108,13 @@ function dial(check: tides.Checked, hour: number, most: number, size: number): V
  * and how far the fit's amplitude and timing stand from NOAA's, the one a
  * reader reaches lit and the others faded.
  */
-export const Dials: FunctionalComponent<{ reading: Reading, width: number }> = ({ reading, width }) => {
+export const Dials: FunctionalComponent<{ reading: Reading }> = ({ reading }) => {
   const { clock, lighting, station, tier } = reading
 
   const checks = predicted.checksAt(station.value)
   const most   = max(checks, check => check.noaa_amplitude)!
   const parts  = PARTS({ tier: tier.value })
-  const across = (width - GAP * (tides.WAVES.length - 1)) / tides.WAVES.length
-  const size   = Math.min(SIZES[tier.value], Math.floor(across))
+  const size   = SIZES[tier.value]
   return (
     <div {...lighting.keyed} class={parts.row()}>
       {checks.map(check => {

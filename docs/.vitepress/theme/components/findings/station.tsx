@@ -24,7 +24,7 @@ export const Narrow: vue.FunctionalComponent<{ reading: Reading }> = ({ reading 
       <RouteAcross choice={stations} station={station.value} width={width.value} />
       <picked.Heading station={station.value} />
       <picked.Motion modes={modes} />
-      <Dials reading={reading} width={width.value} />
+      <Dials reading={reading} />
       <Recorder compact reading={reading} width={width.value} />
       <picked.Readout reading={reading} />
     </>
@@ -67,7 +67,7 @@ export const Wide = vue.defineComponent({
               <picked.Heading station={station.value} />
               <picked.Motion modes={modes} />
             </div>
-            <Dials reading={reading} width={across} />
+            <Dials reading={reading} />
             <div ref={paper}><Recorder compact={compact} reading={reading} width={across} /></div>
             <picked.Readout reading={reading} />
           </div>
