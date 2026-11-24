@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
 uv audit --locked
 while IFS= read -r script; do
@@ -41,8 +41,43 @@ loose=$(
 )
 [[ -z "$loose" ]] || { echo "$loose" >&2; exit 1; }
 frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
+pinned=$(
+  python -c '
+import tomllib
+tools = tomllib.load(open(".mise/config.toml", "rb"))["tools"]
+print(*(f"{name}@{version}" for name, version in tools.items()))
+'
+)
+read -ra pinned <<< "$pinned"
+audited=$(mise audit --json "${pinned[@]}") \
+  || jq --exit-status '.vulnerabilities != []' <<< "$audited" > /dev/null \
+  || exit 1
+found=$(
+  jq \
+    --arg ignored "${AUDIT_IGNORE:-}" \
+    --raw-output \
+    '
+      [$ignored | scan("\\S+")] as $entries
+      | .vulnerabilities[]
+      | (first(.id, .aliases[] | select(IN($entries[]))) // null) as $entry
+      | (.fixed | join(" or ")) as $fixed
+      | if $entry and $fixed != "" then
+          "A release now patches \($entry), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \(.tool) to \($fixed)"
+        elif $entry then
+          empty
+        elif $fixed != "" then
+          "\(.tool) \(.version) carries \(.id), so lift \(.tool) to \($fixed)"
+        else
+          "\(.tool) \(.version) carries \(.id), which no release fixes, so list it in AUDIT_IGNORE in .mise/config.toml with its reason"
+        end
+    ' \
+    <<< "$audited"
+)
+[[ -z "$found" ]] || { echo "$found" >&2; exit 1; }
+reported=" $(jq --raw-output '[.vulnerabilities[] | .id, .aliases[]] | join(" ")' <<< "$audited") "
 set --
 for advisory in ${AUDIT_IGNORE:-}; do
+  [[ "$reported" != *" $advisory "* ]] || continue
   patched=$(
     gh api \
       --jq '
@@ -52,7 +87,7 @@ for advisory in ${AUDIT_IGNORE:-}; do
       ' \
       "/advisories/$advisory"
   ) || {
-    echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml, from GitHub's API" >&2
+    echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml and mise audit reports against no pinned tool, from GitHub's API" >&2
     exit 1
   }
   [[ -z "$patched" ]] || {

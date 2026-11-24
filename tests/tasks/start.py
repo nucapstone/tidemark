@@ -300,11 +300,11 @@ def test_the_setup_installs_before_it_replays_on_the_terminal():
 @mark.parametrize(
     "found, replaced",
     [
-        param("2026.11.9", True, id="older"),
+        param("2026.11.11", True, id="older"),
         param("2026.9.0", True, id="older-minor"),
         param(None, True, id="broken"),
-        param("2026.11.10", False, id="same"),
-        param("2026.11.11", False, id="newer")
+        param("2026.11.12", False, id="same"),
+        param("2026.11.13", False, id="newer")
     ]
 )
 def test_a_run_replaces_only_an_older_mise(
@@ -329,7 +329,7 @@ def test_a_run_replaces_only_an_older_mise(
         (tmp_path / "home dir/.local/bin/mise").read_text(encoding="utf-8") != text
     ) == replaced
     assert ran.stdout.splitlines()[0] == (
-        "2026.11.10 macos-arm64 (2026-11-18)" if replaced
+        "2026.11.12 macos-arm64 (2026-11-21)" if replaced
         else f"{found} macos-arm64 (2026-11-01)"
     )
     assert ran.stderr == ""
@@ -412,7 +412,7 @@ def test_a_run_installs_mise_and_hands_the_rest_to_bootstrap(
         "TIDEMARK_START="
     ]
     assert ran.stdout.splitlines() == [
-        "2026.11.10 macos-arm64 (2026-11-18)",
+        "2026.11.12 macos-arm64 (2026-11-21)",
         (
             "Set up ~/tidemark and mise. Next, in a new terminal: cd ~/tidemark && "
             "mise test"

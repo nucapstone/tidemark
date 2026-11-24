@@ -7,9 +7,10 @@ locked version and fails to resolve no tool, and holds `docs/public/mise`
 to the installer `mise generate install-script` writes for the pinned
 `min_version`, so a finding from any of them fails the task and no run
 changes the lockfile. A dependency of the site's manifest or the kit's that
-pins no exact version fails the task too, named beside its line. `bun audit`
-passes over an advisory `AUDIT_IGNORE` lists only while no release patches
-it.
+pins no exact version fails the task too, named beside its line, as does
+an advisory `mise audit` reports against a tool `.mise/config.toml` pins.
+`bun audit` and the tool audit pass over an advisory `AUDIT_IGNORE` lists
+only while no release patches it.
 
 Each case runs the task over the scratch copy the `audited` fixture makes,
 behind stand-ins for `bun`, `gh`, `mise`, and `uv`, which write each call
@@ -39,6 +40,10 @@ pytestmark = mark.reads(lists=[".mise/tasks"])
 type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
 ADVISORY = "GHSA-fc5q-39xc-vjpf"
+# `AUDIT` is the tool audit's call, each tool `.mise/config.toml` pins at its version.
+AUDIT    = "mise audit --json " + " ".join(
+    f"{name}@{version}" for name, version in MISE["tools"].items()
+)
 CHECK    = "mise lock --check"
 # `GH` is the real `gh`, which the stand-in hands a call to where `LIVE` is set.
 GH       = which("gh")
@@ -83,6 +88,32 @@ def listing(
     return f"echo {quote(dumps(entries))}"
 
 
+def report(*advisories: tuple[str, list[str], list[str]]) -> str:
+    """
+    Returns what `mise audit --json` prints where it finds each of
+    `advisories`, an ID, its aliases, and the versions that fix it, against
+    Python 3.15.2.
+    """
+    return dumps(
+        {
+            "unchecked"       : [],
+            "vulnerabilities" : [
+                {
+                    "aliases"  : aliases,
+                    "fixed"    : fixed,
+                    "id"       : advisory,
+                    "severity" : None,
+                    "summary"  : "An advisory",
+                    "tool"     : "python",
+                    "url"      : f"https://osv.dev/vulnerability/{advisory}",
+                    "version"  : "3.15.2"
+                }
+                for advisory, aliases, fixed in advisories
+            ]
+        }
+    )
+
+
 @fixture
 def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     """
@@ -96,7 +127,8 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     `mise lock` it runs the shell command `LOCKING` holds, from the copy's
     root, standing for the JSON the dry run prints and the log it writes,
     on the read of `min_version` it prints the version `.mise/config.toml`
-    pins, on `mise generate install-script` it prints the file `GENERATED`
+    pins, on the audit of the pinned tools it prints `AUDITED`, exiting 1
+    where it names an advisory, on `mise generate install-script` it prints the file `GENERATED`
     names, `docs/public/mise` where it names none, as `gh` it runs the real
     `gh` where `LIVE` is set and otherwise prints `PATCHED`, which stands
     for the packages and releases its `--jq` filter reads from an advisory,
@@ -112,6 +144,8 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         'echo "$call" >> "$CALLS"\n'
         f'[ "$call" = "{LOCK}" ] && eval "$LOCKING"\n'
         f'[ "$call" = "{MINIMUM}" ] && echo "{MISE['min_version']}"\n'
+        f'[ "$call" = "{AUDIT}" ] && printf "%s" "$AUDITED" && case $AUDITED in '
+        '*\\"id\\"*) exit 1 ;; esac\n'
         f'[ "$call" = "{GENERATE}" ] && cat "${{GENERATED:-docs/public/mise}}"\n'
         f'[ "${{0##*/}}" = gh ] && [ -n "$LIVE" ] && exec "{GH}" "$@"\n'
         '[ "${0##*/}" = gh ] && printf "%s" "$PATCHED"\n'
@@ -127,6 +161,7 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
 
     for variable in ("AUDIT_IGNORE", *carried):
         monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setenv("AUDITED", report())
     monkeypatch.setenv("CALLS", str(received))
 
     return lambda: received.read_text(encoding="utf-8").splitlines()
@@ -283,6 +318,7 @@ def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
     "failing",
     [
         param("bun audit --cwd docs", id="site"),
+        param(AUDIT, id="tools"),
         param(CHECK, id="check"),
         param(GENERATE, id="installer"),
         param(INSTALL, id="install"),
@@ -482,6 +518,117 @@ def test_an_unread_advisory_fails_the_task(
             assert not call.startswith("bun audit")
 
 
+@mark.parametrize(
+    "fixed, named",
+    [
+        param(
+            ["3.15.3"],
+            "python 3.15.2 carries CVE-2026-0001, so lift python to 3.15.3",
+            id = "fixed"
+        ),
+        param(
+            ["3.15.3", "3.16.1"],
+            "python 3.15.2 carries CVE-2026-0001, so lift python to 3.15.3 or 3.16.1",
+            id = "fixed-twice"
+        ),
+        param(
+            [],
+            "python 3.15.2 carries CVE-2026-0001, which no release fixes, so list it "
+            "in AUDIT_IGNORE in .mise/config.toml with its reason",
+            id = "unfixed"
+        )
+    ]
+)
+def test_an_advisory_against_a_pinned_tool_fails_the_task_naming_it(
+    audited     : Copy,
+    calls       : Calls,
+    fixed       : list[str],
+    monkeypatch : MonkeyPatch,
+    named       : str
+):
+    """
+    Pins that the task fails before `bun audit` on an advisory `mise audit`
+    reports against a tool `.mise/config.toml` pins and `AUDIT_IGNORE` does
+    not list, naming the tool, its version, the advisory, and each version
+    that fixes it.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", ADVISORY)
+    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], fixed)))
+    ran = checked(audited)
+
+    assert (ran.returncode, ran.stderr) == (1, f"{named}\n")
+    assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
+
+
+@mark.parametrize(
+    "entry, aliases",
+    [
+        param("CVE-2026-0001", [], id="id"),
+        param("PYSEC-2026-1", ["PYSEC-2026-1"], id="alias")
+    ]
+)
+def test_an_accepted_tool_advisory_holds_while_no_release_fixes_it(
+    aliases     : list[str],
+    audited     : Copy,
+    calls       : Calls,
+    entry       : str,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task passes an advisory `mise audit` reports against a
+    pinned tool where `AUDIT_IGNORE` lists its ID or an alias and it lists no
+    fixed version, reading only the other entries from GitHub's API and
+    passing only those to `bun audit`.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", f"{entry} {ADVISORY}")
+    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", aliases, [])))
+
+    assert checked(audited).returncode == 0
+    assert [
+        call.split()[-1] for call in calls() if call.startswith(("bun audit", "gh "))
+    ] == [f"/advisories/{ADVISORY}", f"--ignore={ADVISORY}"]
+
+
+def test_an_accepted_tool_advisory_a_release_fixes_fails_the_task(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task fails before reading any advisory from GitHub's API
+    once an advisory `AUDIT_IGNORE` lists against a pinned tool lists a fixed
+    version, naming the entry to delete and the version to lift the tool to.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", f"{ADVISORY} CVE-2026-0001")
+    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], ["3.15.3"])))
+    ran = checked(audited)
+
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        "A release now patches CVE-2026-0001, so delete it from AUDIT_IGNORE in "
+        ".mise/config.toml and lift python to 3.15.3\n"
+    )
+    assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
+
+
+def test_a_tool_a_developer_pins_stays_out_of_the_audit(
+    audited : Copy,
+    calls   : Calls
+):
+    """
+    Pins that the task audits each tool `.mise/config.toml` pins at its
+    pinned version alone where `mise.local.toml` pins another tool and moves
+    a pinned one.
+    """
+    (audited.root / "mise.local.toml").write_text(
+        '[tools]\ngo = "1.22.0"\npython = "3.12.0"\n',
+        encoding = "utf-8"
+    )
+
+    assert checked(audited).returncode == 0
+    assert [call for call in calls() if call.startswith("mise audit")] == [AUDIT]
+
+
 @mark.network
 @mark.parametrize(
     ("advisory", "status", "lifted"),
@@ -549,8 +696,8 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     """
     Pins that the task opens on `uv audit --locked` over `uv.lock`, runs it
     over the lockfile of each task script declaring its own dependencies,
-    checks `docs/bun.lock` against the site's manifest, runs `bun audit`
-    over it, generates the installer for the pinned `min_version`, checks
+    checks `docs/bun.lock` against the site's manifest, audits each tool
+    `.mise/config.toml` pins, runs `bun audit` over the site's lockfile, generates the installer for the pinned `min_version`, checks
     `.mise/mise.lock`, runs a dry run of `mise lock` at the level that
     prints a failed resolution, and closes on a locked install of the tools
     the project pins. The case reads the scripts it expects from the tracked
@@ -577,6 +724,7 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
         [
             "bun audit --cwd docs",
             "bun install --cwd docs --dry-run --frozen-lockfile",
+            AUDIT,
             CHECK,
             GENERATE,
             INSTALL,
