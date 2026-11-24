@@ -86,6 +86,28 @@ def test_a_document_kept_as_it_stands_neither_drifts_nor_is_rewritten(
     assert (document.page.read_text(encoding="utf-8"), document.drift) == (written, [])
 
 
+@mark.parametrize(
+    ("kept", "written"),
+    [
+        param(True, "held", id="kept"),
+        param(False, "afresh", id="rendered")
+    ]
+)
+def test_a_region_kept_as_it_stands_is_not_rewritten(kept: bool, written: str):
+    """
+    Asserts a region leaves what its page holds between its markers wherever
+    `kept` reads so, and renders it afresh otherwise.
+    """
+    page = "<!-- tidemark-pass -->\n\n{}\n\n<!-- /tidemark-pass -->\n"
+
+    assert Region(
+        kept     = lambda: kept,
+        name     = "pass",
+        page     = Path("pass.md"),
+        rendered = lambda: "afresh"
+    ).spliced(page.format("held")) == page.format(written)
+
+
 def test_a_file_missing_its_closing_newline_reads_as_drifted(tmp_path: Path):
     """
     Asserts that a written file lacking only its closing newline counts

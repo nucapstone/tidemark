@@ -251,6 +251,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
   'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
   pass            : () => <previewed.PassHeights />,
+  'passes-kept'   : ({ words }) => <loaded.PassesKept>{{ default: words }}</loaded.PassesKept>,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
   recompute       : () => <KeyRecompute />,
