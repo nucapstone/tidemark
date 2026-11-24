@@ -2212,14 +2212,15 @@ def test_the_rollover_watches_each_run_in_progress_while_it_checks(
     rolled      : Roller
 ):
     """
-    Asserts that the rollover watches a run in progress on `main`'s head
-    through `gh run watch --exit-status` while the checks run, the watch
-    and the checks each waiting until the other starts, reads the runs again
-    once it ends, and starts no run of `🌊 CI`, then runs `gha:attach` and
-    publishes. The wait is bounded at 10 seconds, so a watch run ahead of
-    the checks fails rather than hangs.
+    Asserts that the rollover stops on neither a run in progress on `main`'s
+    head nor the site it is building, and watches the run through `gh run
+    watch --exit-status` while the checks run, the watch and the checks
+    each waiting until the other starts, reads the runs again once it ends,
+    and starts no run of `🌊 CI`, then runs `gha:attach` and publishes. The
+    wait is bounded at 10 seconds, so a watch run ahead of the checks fails
+    rather than hangs.
     """
-    answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
+    answered(built=(), runs=(RUNS, RUNS, RUNS[1:]))
     checked, watching = Event(), Event()
     started, waited   = [], []
     read              = roll.Matching.read
