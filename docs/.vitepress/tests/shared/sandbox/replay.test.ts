@@ -6,14 +6,16 @@ import { built, listed }                                   from '../../common/sa
 const visual = (key: string) => listed.find(each => each.key === key)!
 
 /**
- * A replay whose schedule rebuilt differently and whose example matched, and
- * whose rebuild differs from the release's site in the schedule page alone.
+ * A replay whose update of the samples table passed, whose schedule rebuilt
+ * differently and whose example matched, and whose rebuild differs from the
+ * release's site in the schedule page alone.
  */
 const REPLAYED: Replayed = {
   checks: {
     compare   : { command: 'mise run data:compare -- --check', lines: [], passed: true },
     measure   : { command: 'mise run data:measure -- --check', lines: [], passed: true },
     render    : { command: 'mise run docs:render -- --check', lines: [], passed: true },
+    samples   : { command: 'mise x -- tidemark run samples', lines: [], passed: true },
     schedule  : { command: 'mise run data:schedule -- --check', lines: ['looks holds 3309 rows', 'cycles holds 57 rows'], passed: false },
     snapshots : { command: 'mise run site:test', lines: [], passed: true }
   },
