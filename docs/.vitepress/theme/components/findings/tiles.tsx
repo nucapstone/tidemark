@@ -40,8 +40,8 @@ const TILE = tv({
 })
 
 /**
- * A run of gauges as tiles, shortest record first, each holding its target,
- * its name, and its days on a chip at its corner.
+ * A run of gauges as tiles, shortest record first, each holding its target, its
+ * name, and its days on a chip at its corner.
  */
 export const Tiles: FunctionalComponent<Props> = ({ aim: { lighting, reach, small }, columns, width }) => {
   const size = Math.floor((width - (columns - 1) * SPACE.gap) / columns) - 2 * SPACE.pad

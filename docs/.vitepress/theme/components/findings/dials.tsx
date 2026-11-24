@@ -75,7 +75,12 @@ function dial(check: tides.Checked, hour: number, most: number, size: number): V
   const [fit, noaa] = [tipOf('fit'), tipOf('noaa')]
   return (
     <svg aria-hidden='true' class={PARTS().face()} height={size} viewBox={`0 0 ${size} ${size}`} width={size}>
-      <circle class='raised-fill-hue/8 stroke-hue stroke-1' cx={middle[0]} cy={middle[1]} r={size / 2 - 1.5} />
+      <circle
+        class='raised-fill-hue/8 stroke-hue stroke-1'
+        cx={middle[0]}
+        cy={middle[1]}
+        r={size / 2 - 1.5}
+      />
       {svg.range(0, 330, 30).map(angle => {
         const [from, to] = [size / 2 - (angle % 90 === 0 ? 6.5 : 4), size / 2 - 1.5]
         const turned     = svg.trail([svg.polar(middle, from, angle), svg.polar(middle, to, angle)])
@@ -90,7 +95,12 @@ function dial(check: tides.Checked, hour: number, most: number, size: number): V
         stroke-width={6}
       />
       <path class='stroked-ink/40 stroke-5' d={svg.trail([middle, noaa])} stroke-linecap='round' />
-      <path class='pen-hue stroke-2.25' d={svg.trail([middle, fit])} data-part='hand' stroke-linecap='round' />
+      <path
+        class='pen-hue stroke-2.25'
+        d={svg.trail([middle, fit])}
+        data-part='hand'
+        stroke-linecap='round'
+      />
       <circle class='pen-ink stroke-1.25' cx={svg.fmt(noaa[0])} cy={svg.fmt(noaa[1])} r={4.5} />
       <circle class='fill-ink' cx={middle[0]} cy={middle[1]} r={2.25} />
     </svg>
@@ -108,11 +118,12 @@ export const Dials: FunctionalComponent<{ reading: Reading, width: number }> = (
   const checks = predicted.checksAt(station.value)
   const most   = max(checks, check => check.noaa_amplitude)!
   const parts  = PARTS({ tier: tier.value })
-  const size   = Math.min(SIZES[tier.value], Math.floor((width - GAP * (tides.WAVES.length - 1)) / tides.WAVES.length))
+  const across = (width - GAP * (tides.WAVES.length - 1)) / tides.WAVES.length
+  const size   = Math.min(SIZES[tier.value], Math.floor(across))
   return (
     <div {...lighting.keyed} class={parts.row()}>
-      {checks.map((check, at) => {
-        const wave   = tides.WAVES[at]!
+      {checks.map(check => {
+        const wave   = check.constituent
         const misses = [
           `${figure(check.amplitude, { signed: true })} mm`,
           `${figure(tides.minutesOf(check.phase, wave), { signed: true })} min`

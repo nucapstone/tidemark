@@ -4,9 +4,9 @@ import { bisector, extent, greatest, least, mean, pairs, sort } from 'd3-array'
 import * as shore from './shore.ts'
 
 /**
- * How a route running across the coast is laid out, its height and the room
- * it keeps at each edge, with the least a corner of its shore stands off the
- * line between its neighbors, in pixels.
+ * How a route running across the coast is laid out, its height and the room it
+ * keeps at each edge, with the least a corner of its shore stands off the line
+ * between its neighbors, in pixels.
  */
 interface Across {
   readonly pad  : number
@@ -16,10 +16,10 @@ interface Across {
 
 /**
  * How a route running down the coast is laid out, the width its line turns
- * inside and where the middle of that width stands, the room it keeps above
- * its first stop and below its last, and the least a corner of its shore
- * stands off the line between its neighbors, in pixels, beside how many steps
- * the shore is averaged over on the way down.
+ * inside and where the middle of that width stands, the room it keeps above its
+ * first stop and below its last, and the least a corner of its shore stands off
+ * the line between its neighbors, in pixels, beside how many steps the shore is
+ * averaged over on the way down.
  */
 interface Down {
   readonly band   : number
@@ -62,12 +62,15 @@ const NAMED = { gap: 2, letter: 6.6, radius: 12, tall: 14 } as const
 const TOWNS: Readonly<Record<string, string>> = { 'Cutler Farris Wharf': 'Cutler', 'Seavey Island': 'Seavey' }
 
 /**
- * How far along `line` the point of it nearest `at` stands, in corners and
- * the share of the way to the next.
+ * How far along `line` the point of it nearest `at` stands, in corners and the
+ * share of the way to the next.
  */
 function along(line: readonly svg.Point[], at: svg.Point): number {
-  const feet = pairs(line).map((leg, index) => [index + shareOf(at, leg), footOf(at, leg)] as const)
-  return least(feet, ([, foot]) => svg.distance(foot, at))![0]
+  const feet = pairs(line).map((leg, index) => {
+    const share = shareOf(at, leg)
+    return [index + share, svg.distance(svg.between(...leg, share), at)] as const
+  })
+  return least(feet, ([, off]) => off)![0]
 }
 
 /**
@@ -76,12 +79,6 @@ function along(line: readonly svg.Point[], at: svg.Point): number {
 function edgesOf([x, y]: svg.Point): Edges {
   return [x - NAMED.radius, y - NAMED.radius, x + NAMED.radius, y + NAMED.radius]
 }
-
-/**
- * The point of a leg nearest `at`.
- */
-const footOf = (at: svg.Point, leg: readonly [svg.Point, svg.Point]): svg.Point =>
-  svg.between(...leg, shareOf(at, leg))
 
 const meets = (one: Edges, other: Edges): boolean =>
   one[0] < other[2] && other[0] < one[2] && one[1] < other[3] && other[1] < one[3]
@@ -120,22 +117,23 @@ function shareOf([x, y]: svg.Point, [[fromX, fromY], [toX, toY]]: readonly [svg.
 
 /**
  * The shore from the first station down to the last, averaged over `steps`
- * steps so it keeps the coast's turns and never doubles back, each step the
- * shore runs near none of left out.
+ * steps so it keeps the coast's turns and never doubles back, leaving out each
+ * step with no shore near it.
  */
 function spine(steps: number): svg.Point[] {
   const [top, bottom] = extent(shore.FALLING.stops, stop => stop.at[1]) as [number, number]
   const step          = (bottom - top) / steps
   return svg.range(0, steps, 1).flatMap(index => {
-    const y = top + index * step
-    const x = mean(shore.FALLING.shore.filter(point => Math.abs(point[1] - y) <= step * 0.75), point => point[0])
+    const y    = top + index * step
+    const near = shore.FALLING.shore.filter(point => Math.abs(point[1] - y) <= step * 0.75)
+    const x    = mean(near, point => point[0])
     return x === undefined ? [] : [[x, y] as const]
   })
 }
 
 /**
- * `points` with every corner nearer than `turn` to the line between the
- * corners kept either side of it left out, as Douglas and Peucker do.
+ * `points` with every corner nearer than `turn` to the line between the corners
+ * kept either side of it left out, as Douglas and Peucker do.
  */
 function simplified(points: readonly svg.Point[], turn: number): svg.Point[] {
   const [first, last] = [points[0]!, points.at(-1)!]
@@ -152,10 +150,11 @@ function simplified(points: readonly svg.Point[], turn: number): svg.Point[] {
  * then at each of its corners.
  */
 function spotsOf({ at: [x, y], name }: shore.Stop): Edges[] {
-  const { gap, letter, tall } = NAMED
-  const wide = townOf(name).length * letter + gap
-  const box  = (left: number, top: number): Edges => [left, top, left + wide, top + tall]
+  const { gap, letter, tall }      = NAMED
   const [left, top, right, bottom] = edgesOf([x, y])
+
+  const wide = townOf(name).length * letter + gap
+  const box  = (fromX: number, fromY: number): Edges => [fromX, fromY, fromX + wide, fromY + tall]
   return [
     box(x - wide / 2, top - gap - tall), box(x - wide / 2, bottom + gap),
     box(right + 4, y - tall / 2), box(left - 4 - wide, y - tall / 2),
@@ -210,7 +209,8 @@ export function downRoute(tall: number, { band, middle, pad, steps, turn }: Down
     stops : shore.FALLING.stops.map(({ at: [, y], name }) => {
       const next         = svg.clamp(below.left(line, down(y)), 1, line.length - 1)
       const [from, onto] = [line[next - 1]!, line[next]!]
-      return { at: [svg.lerp(from[0], onto[0], svg.clamp((down(y) - from[1]) / (onto[1] - from[1]))), down(y)], name }
+      const share        = svg.clamp((down(y) - from[1]) / (onto[1] - from[1]))
+      return { at: [svg.lerp(from[0], onto[0], share), down(y)], name }
     })
   }
 }
@@ -221,7 +221,7 @@ export function downRoute(tall: number, { band, middle, pad, steps, turn }: Down
  * the first spot that meets no stop and no name placed before it, and a name
  * with no such spot left out.
  */
-export function labelled(
+export function labeled(
   picked : string,
   stops  : readonly shore.Stop[],
   width  : number,
@@ -231,7 +231,8 @@ export function labelled(
   const order = sort(stops, stop => stop.name === picked ? 0 : 1, stop => stop.name)
   return new Map(order.flatMap(stop => {
     const spot = spotsOf(stop).find(each =>
-      each[0] >= 0 && each[1] >= 0 && each[2] <= width && each[3] <= tall && !taken.some(box => meets(box, each)))
+      each[0] >= 0 && each[1] >= 0 && each[2] <= width && each[3] <= tall
+      && !taken.some(box => meets(box, each)))
     if (!spot) return []
     taken.push(spot)
     return [[stop.name, [spot[0] + 1, spot[3] - 3]] as const]

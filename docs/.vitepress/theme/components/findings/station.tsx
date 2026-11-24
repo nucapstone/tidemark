@@ -1,16 +1,16 @@
 import { useElementSize } from '@vueuse/core'
 import * as vue           from 'vue'
 
-import { mostAt }                   from '../../../lib/shared/findings/paper.ts'
-import { Dials }                    from './dials.tsx'
-import { Heading, Motion, Readout } from './picked.tsx'
-import type { Reading }             from './reading.ts'
-import { Recorder }                 from './recorder.tsx'
-import { RouteAcross, RouteDown }   from './route.tsx'
+import { mostAt }                 from '../../../lib/shared/findings/paper.ts'
+import { Dials }                  from './dials.tsx'
+import * as picked                from './picked.tsx'
+import type { Reading }           from './reading.ts'
+import { Recorder }               from './recorder.tsx'
+import { RouteAcross, RouteDown } from './route.tsx'
 
 /**
- * The route column each wide layout sets beside the rest, the gap between
- * them, and the height it takes until the rest has been measured, in pixels.
+ * The route column each wide layout sets beside the rest, the gap between them,
+ * and the height it takes until the rest has been measured, in pixels.
  */
 const COLUMN = { desk: 204, gap: 18, tablet: 176, tall: 640 } as const
 
@@ -22,18 +22,18 @@ export const Narrow: vue.FunctionalComponent<{ reading: Reading }> = ({ reading 
   return (
     <>
       <RouteAcross choice={stations} station={station.value} width={width.value} />
-      <Heading station={station.value} />
-      <Motion modes={modes} />
+      <picked.Heading station={station.value} />
+      <picked.Motion modes={modes} />
       <Dials reading={reading} width={width.value} />
       <Recorder compact reading={reading} width={width.value} />
-      <Readout reading={reading} />
+      <picked.Readout reading={reading} />
     </>
   )
 }
 
 /**
- * A reading set out across a wide column, the stations down its left as tall
- * as the rest, the one picked tied to the recorder's line at its largest miss.
+ * A reading set out across a wide column, the stations down its left as tall as
+ * the rest, the one picked tied to the recorder's line at its largest miss.
  */
 export const Wide = vue.defineComponent({
   name  : 'Wide',
@@ -52,7 +52,7 @@ export const Wide = vue.defineComponent({
       const compact = tier.value !== 'desk'
       const column  = COLUMN[compact ? 'tablet' : 'desk']
       const across  = width.value - column - COLUMN.gap
-      const tie     = [column + COLUMN.gap - 4, top.value + mostAt(station.value, compact)] as const
+      const tie     = [column + COLUMN.gap - 4, top.value + mostAt(compact, station.value)] as const
       return (
         <div class='flex gap-x-18'>
           <RouteDown
@@ -64,12 +64,12 @@ export const Wide = vue.defineComponent({
           />
           <div class='relative grid min-w-0 flex-1 content-start gap-12 self-start' ref={rest}>
             <div class='flex flex-wrap items-end justify-between gap-x-18 gap-y-8'>
-              <Heading station={station.value} />
-              <Motion modes={modes} />
+              <picked.Heading station={station.value} />
+              <picked.Motion modes={modes} />
             </div>
             <Dials reading={reading} width={across} />
             <div ref={paper}><Recorder compact={compact} reading={reading} width={across} /></div>
-            <Readout reading={reading} />
+            <picked.Readout reading={reading} />
           </div>
         </div>
       )

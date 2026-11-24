@@ -1,13 +1,13 @@
-import type { Choice }            from '@tidemark/kit/controls'
-import { tv }                     from 'tailwind-variants/lite'
+import type { Choice }              from '@tidemark/kit/controls'
+import { tv }                       from 'tailwind-variants/lite'
 import type { FunctionalComponent } from 'vue'
 
-import { figure }           from '../../../lib/shared/common/lengths.ts'
-import * as predicted       from '../../../lib/shared/findings/predicted.ts'
-import { townOf }           from '../../../lib/shared/findings/route.ts'
-import { MODES, type Mode } from './clock.ts'
-import type { Reading }     from './reading.ts'
-import { CHIP }             from './tidal.tsx'
+import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'
+import * as predicted          from '../../../lib/shared/findings/predicted.ts'
+import { townOf }              from '../../../lib/shared/findings/route.ts'
+import { MODES, type Mode }    from './clock.ts'
+import type { Reading }        from './reading.ts'
+import { CHIP }                from './tidal.tsx'
 
 /**
  * The mark each of a clock's two states sets before its word.
@@ -22,10 +22,10 @@ const PARTS = tv({
     glyph   : 'size-10 fill-current',
     heading : 'grid min-w-0 justify-items-start gap-6',
     modes   : 'flex flex-wrap gap-6',
-    press   : 'group relative inline-flex min-h-28 cursor-pointer items-center gap-6 rounded-pill border border-rule '
-            + 'bg-page py-2 pr-12 pl-9 caps leading-1.5 text-quiet hover:border-link data-focus-visible:focus-ring '
-            + 'motion-safe:transition-colors motion-safe:duration-hover motion-safe:ease-glide on:border-link '
-            + 'on:ground-link/12 on:text-link',
+    press   : 'group relative inline-flex min-h-28 cursor-pointer items-center gap-6 rounded-pill border '
+            + 'border-rule bg-page py-2 pr-12 pl-9 caps leading-1.5 text-quiet hover:border-link '
+            + 'data-focus-visible:focus-ring motion-safe:transition-colors motion-safe:duration-hover '
+            + 'motion-safe:ease-glide on:border-link on:ground-link/12 on:text-link',
     readout : 'm-0 min-h-48 border-t border-rule pt-8 text-13/1.5 text-pretty text-quiet tabular-nums',
     town    : 'font-title text-21 leading-1.25 text-ink'
   }
@@ -72,9 +72,9 @@ export const Readout: FunctionalComponent<{ reading: Reading }> = ({ reading: { 
   return (
     <p aria-live={clock.mode.value === 'Hold' ? 'polite' : 'off'} class={PARTS.readout()} data-part='readout'>
       {`${predicted.clockOf(hour)} at ${townOf(name)}: the fit’s tide stands at `
-        + `${figure(predicted.tideAt(hour, name))} cm, ${figure(Math.abs(miss))} mm ${miss >= 0 ? 'above' : 'below'} `
-        + 'NOAA’s. The blocks at the pen are the five waves, each in its dial’s hue, stacked to the tide. Drag the '
-        + 'paper to turn the clock back or on.'}
+        + `${centimeters(predicted.tideAt(hour, name))}, ${figure(Math.abs(miss))} mm `
+        + `${miss >= 0 ? 'above' : 'below'} NOAA’s. The blocks at the pen are the five waves, each in its `
+        + 'dial’s hue, stacked to the tide. Drag the paper to turn the clock back or on.'}
     </p>
   )
 }

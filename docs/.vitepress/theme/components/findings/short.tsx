@@ -2,26 +2,26 @@ import { WORDS, everyValue }           from '@tidemark/kit/chrome'
 import { tv }                          from 'tailwind-variants/lite'
 import { type VNode, defineComponent } from 'vue'
 
-import * as records         from '../../../lib/shared/findings/records.ts'
-import { WAVES, type Wave } from '../../../lib/shared/findings/tides.ts'
-import { LOOK }             from '../../shared/drawn.tsx'
-import { type Aim, useAim } from './aim.ts'
-import { LargeTarget }      from './target.tsx'
-import { type Tier, hued }  from './tidal.tsx'
-import { Tiles }            from './tiles.tsx'
+import * as records              from '../../../lib/shared/findings/records.ts'
+import { WAVES, type Wave }      from '../../../lib/shared/findings/tides.ts'
+import { LOOK }                  from '../../shared/drawn.tsx'
+import { type Aim, useAim }      from './aim.ts'
+import { LargeTarget, besideOf } from './target.tsx'
+import { type Tier, hued }       from './tidal.tsx'
+import { Tiles }                 from './tiles.tsx'
 
 /**
  * How the figure lays out on each column, in pixels: how many tiles a row
  * takes, the large target's radius, and on a desktop and a tablet how wide a
  * tile stands at least, on a desktop the room either side of the rule and the
- * width right of it, on a tablet the width its words take and the room its
- * target's gutters and the gap between the two take, and on a phone the room
- * beside its target and the column its longer rows start at.
+ * width right of it, on a tablet the width its words take and the gap between
+ * them and its target, and on a phone the room left beside its target and the
+ * column its longer rows start at.
  */
 const LAID = {
   desk   : { cell: 100, columns: [6, 10], inset: 28, radius: 270, side: 520 },
-  phone  : { columns: [3, 4], edges: 60, radius: 300, wide: 420 },
-  tablet : { cell: 100, columns: 6, edges: 248, radius: 230, words: 184 }
+  phone  : { columns: [3, 4], radius: 300, spare: 8, wide: 420 },
+  tablet : { cell: 100, columns: 6, gap: 28, radius: 230, words: 184 }
 } as const
 /**
  * The columns the waves' list sets its chips and its departures in.
@@ -33,7 +33,8 @@ const LISTED = { gridTemplateColumns: 'auto auto auto 1fr' } as const
 const PARTS = tv({
   slots: {
     aside   : 'grid content-start gap-14',
-    chip    : 'inline-flex items-center rounded-12 raised-hue/14 px-8 py-1 font-numerals text-12 text-ink haloed-hue/45',
+    chip    : 'inline-flex items-center rounded-12 raised-hue/14 px-8 py-1 font-numerals text-12 text-ink '
+            + 'haloed-hue/45',
     figure  : 'font-title text-ink tabular-nums',
     head    : 'flex min-h-20 min-w-0 flex-wrap items-baseline justify-between gap-x-12 gap-y-4',
     heading : 'm-0 font-title text-balance text-ink',
@@ -70,14 +71,18 @@ const chip = (wave: Wave): VNode => (
  */
 const desk = (aim: Aim): VNode => {
   const { cell, columns: [least, most], inset, radius, side } = LAID.desk
+
   const across  = aim.width.value - side - 2 * inset
   const columns = Math.max(least, Math.min(most, Math.floor(across / cell)))
   return (
     <div class='flex items-start gap-x-28'>
-      <div class={[PARTS.aside(), 'min-w-0 flex-1']}><Tiles aim={aim} columns={columns} width={across} />{howTo()}</div>
+      <div class={[PARTS.aside(), 'min-w-0 flex-1']}>
+        <Tiles aim={aim} columns={columns} width={across} />
+        {howTo()}
+      </div>
       <div class={[PARTS.aside(), 'shrink-0 border-l border-rule pl-28']} style={{ width: `${side}px` }}>
         {words(aim)}
-        {target(aim, radius, true)}
+        {target(aim, true, radius)}
         {note(aim)}
       </div>
     </div>
@@ -102,16 +107,16 @@ const heading = (gauge: records.Gauge, tier: Tier): VNode => (
  */
 const howTo = (): VNode => (
   <p class={PARTS.note()}>
-    {'NOAA’s constants sit at the corner. Each of the five waves lands as a dot in its own hue, right by the minutes '
-      + 'its timing departs from NOAA’s and up by the millimeters its height departs, on a square-root scale with '
-      + `rings at 10, 25, and 50, the edge at ${records.REACH}. The departures carry no sign, so every hit falls in `
-      + 'this one quarter.'}
+    {'NOAA’s constants sit at the corner. Each of the five waves lands as a dot in its own hue, right by '
+      + 'the minutes its timing departs from NOAA’s and up by the millimeters its height departs, on a '
+      + `square-root scale with rings at ${records.RINGED}, the edge at ${records.REACH}. The departures `
+      + 'carry no sign, so every hit falls in this one quarter.'}
   </p>
 )
 
 /**
- * The five waves' departures as a list, under a target with no room to name
- * its hits beside it, the highest first.
+ * The five waves' departures as a list, under a target with no room to name its
+ * hits beside it, the highest first.
  */
 const listed = ({ height }: records.Gauge, shown: records.Departures): VNode => (
   <div class={PARTS.waves()} style={LISTED}>
@@ -144,12 +149,12 @@ const note = ({ pointed: { value: gauge } }: Aim): VNode => (
  * its tiles.
  */
 const phone = (aim: Aim): VNode => {
-  const { large, reach, width: { value: width } } = aim
-  const { columns: [few, many], edges, radius, wide } = LAID.phone
+  const { large, reach, width: { value: width } }     = aim
+  const { columns: [few, many], radius, spare, wide } = LAID.phone
   return (
     <div class='grid gap-14'>
       {words(aim)}
-      {target(aim, Math.min(radius, width - edges), false)}
+      {target(aim, false, Math.min(radius, width - besideOf(false) - spare))}
       {listed(reach.picked.value, large.shown.value)}
       {howTo()}
       <Tiles aim={aim} columns={width < wide ? few : many} width={width} />
@@ -161,12 +166,12 @@ const phone = (aim: Aim): VNode => {
  * The figure across a tablet's column, the target picked over its tiles.
  */
 const tablet = (aim: Aim): VNode => {
-  const { cell, columns, edges, radius, words: side } = LAID.tablet
-  const { width: { value: width } }                   = aim
+  const { cell, columns, gap, radius, words: side } = LAID.tablet
+  const { width: { value: width } }                 = aim
   return (
     <div class='grid gap-18'>
       <div class='flex items-start gap-x-28'>
-        <div class='shrink-0'>{target(aim, Math.min(radius, width - edges - side), true)}</div>
+        <div class='shrink-0'>{target(aim, true, Math.min(radius, width - besideOf(true) - gap - side))}</div>
         <div class={[PARTS.aside(), 'min-w-0 flex-1']}>{words(aim)}{note(aim)}</div>
       </div>
       {howTo()}
@@ -183,7 +188,7 @@ const LAYOUTS: Readonly<Record<Tier, (aim: Aim) => VNode>> = { desk, phone, tabl
 /**
  * The target of the gauge picked, `radius` across.
  */
-const target = ({ ghost, large, lighting, reach }: Aim, radius: number, named: boolean): VNode => (
+const target = ({ ghost, large, lighting, reach }: Aim, named: boolean, radius: number): VNode => (
   <LargeTarget
     gauge={reach.picked.value}
     ghost={ghost.value}
@@ -215,7 +220,10 @@ const worst = (gauge: records.Gauge, tier: Tier): VNode => (
             <span class={PARTS.figure({ tier })}>{value}</span>
             <span class='font-numerals text-13 text-quiet'>{unit}</span>
           </span>
-          <span class='flex flex-wrap items-center gap-8'><span class='caps text-quiet'>{said}</span>{chip(wave)}</span>
+          <span class='flex flex-wrap items-center gap-8'>
+            <span class='caps text-quiet'>{said}</span>
+            {chip(wave)}
+          </span>
         </div>
       )
     })}

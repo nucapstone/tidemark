@@ -42,13 +42,17 @@ export function useClock(plate: vue.Ref<HTMLElement | undefined>): Clock {
   const loop       = ticking(seconds => { hour.value += seconds * TURNS.rate })
   vue.onMounted(() => {
     vue.watch(paused, held => { mode.value = held ? 'Hold' : 'Play' }, { immediate: true })
-    vue.watch(() => mode.value === 'Play' && shown.value, plays => plays ? loop.start() : loop.stop(), { immediate: true })
+    vue.watch(
+      () => mode.value === 'Play' && shown.value,
+      plays => plays ? loop.start() : loop.stop(),
+      { immediate: true }
+    )
   })
   return { hour, mode }
 }
 
 /**
- * The slider the paper of `station`, `width` pixels wide, is dragged as, a
+ * The slider a reader drags the paper of `station`, `width` pixels wide, by, a
  * drag or a step of it holding its clock and turning the hour back or on.
  */
 export function useTurn({ hour, mode }: Clock, station: vue.Ref<string>, width: () => number): Grip {

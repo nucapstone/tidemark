@@ -18,8 +18,8 @@ export type Tier = 'desk' | 'phone' | 'tablet'
  * ink, its words nearer its edge where it stands in a narrow row.
  */
 export const CHIP = tv({
-  base: 'inline-flex min-h-24 items-center gap-6 rounded-pill border border-rule bg-raised py-2 caps leading-1.5 '
-      + 'whitespace-nowrap',
+  base: 'inline-flex min-h-24 items-center gap-6 rounded-pill border border-rule bg-raised py-2 caps '
+      + 'leading-1.5 whitespace-nowrap',
 
   variants: {
     snug: {
@@ -36,10 +36,11 @@ export const CHIP = tv({
   defaultVariants: { snug: false }
 })
 /**
- * The widths between which a figure sets out its tablet layout, the narrower
- * the least that holds the short records' target with its five names beside
- * its words and the check's five dials over their chips, and the narrowest it
- * sets anything out at, inside its plate's own padding and edge.
+ * The widths a figure takes its layouts from, inside its plate's own padding
+ * and edge, `edges`. The desktop's starts at `desk`, and the tablet's at
+ * `tablet`, the least that holds the short records' target with its five names
+ * beside its words and the check's five dials over their chips, while `least`
+ * is the narrowest a figure sets anything out at.
  */
 const FITS = { desk: 1100, edges: 30, least: 270, tablet: 576 } as const
 /**
@@ -48,9 +49,14 @@ const FITS = { desk: 1100, edges: 30, least: 270, tablet: 576 } as const
  */
 export const FRAME = { bottom: 46, left: 48, right: 14, tall: 280, top: 30 }
 /**
- * The hue each constituent takes, the three that rise twice a day in the
- * cool hues and the two that rise once in the warm, each clearing the non-text
- * ratio on the plate in both schemes.
+ * What a figure's words take to be ringed by their own stroke, drawn beneath
+ * their fill.
+ */
+export const HALO = { 'paint-order': 'stroke', 'stroke-linejoin': 'round' } as const
+/**
+ * The hue each constituent takes, the three that rise twice a day in the cool
+ * hues and the two that rise once in the warm, each clearing the non-text ratio
+ * on the plate in both schemes.
  */
 const HUES: Readonly<Record<Wave, string>> = {
   K1 : 'var(--tm-october)',
@@ -61,9 +67,11 @@ const HUES: Readonly<Record<Wave, string>> = {
 }
 
 /**
- * The class a mark of `wave` takes while a reader reaches another, `lit`.
+ * The class a mark of `wave` takes while a reader reaches another, `lit`, the
+ * figures' own fade unless given another.
  */
-export const fadedBut = (lit: Wave | undefined, wave: Wave): string => lit && lit !== wave ? 'opacity-20' : ''
+export const fadedBut = (lit: Wave | undefined, wave: Wave, faded = 'opacity-20'): string =>
+  lit && lit !== wave ? faded : ''
 
 /**
  * The style that hands the marks inside an element the hue of `wave`.
@@ -96,10 +104,14 @@ export const logged = (lo: number, hi: number, from: number, to: number) => (val
   svg.lerp(from, to, (Math.log(value) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)))
 
 /**
- * The element a tide figure measures its column by, the width its plate
- * leaves inside its own padding, and the layout that width takes.
+ * The element a tide figure measures its column by, the width its plate leaves
+ * inside its own padding, and the layout that width takes.
  */
-export function useTier(): { box: Ref<HTMLElement | undefined>, tier: ComputedRef<Tier>, width: ComputedRef<number> } {
+export function useTier(): {
+  box   : Ref<HTMLElement | undefined>
+  tier  : ComputedRef<Tier>
+  width : ComputedRef<number>
+} {
   const { across, box } = useColumn()
   const width           = computed(() => Math.max(FITS.least, across.value - FITS.edges))
   const tier            = computed((): Tier =>

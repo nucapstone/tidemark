@@ -11,8 +11,8 @@ import type { Reading } from './reading.ts'
 import * as tidal       from './tidal.tsx'
 
 /**
- * The parts of the paper: the traces behind and ahead of the pen, the scale
- * and its rules, and the pen with the marks at it.
+ * The parts of the paper: the traces behind and ahead of the pen, the scale and
+ * its rules, and the pen with the marks at it.
  */
 const PARTS = tv({
   slots: {
@@ -47,14 +47,12 @@ const PARTS = tv({
 
 /**
  * The blocks at the pen, the height each constituent adds stacked to the tide
- * and named in a paper tall enough, between two rules at nought and at the
- * tide.
+ * and named in a paper tall enough, between two rules at zero and at the tide.
  */
-function blocks(paper: papers.Paper, checks: readonly tides.Checked[], compact: boolean, lit?: tides.Wave): VNode[] {
+function blocks(paper: papers.Paper, compact: boolean, station: string, lit?: tides.Wave): VNode[] {
   const left    = paper.pen + 10
-  let   sum     = 0
-  const stacked = checks.map((check, at) => {
-    const [from, to]   = [paper.tide(sum), paper.tide(sum += predicted.heightOf(check, paper.hour))]
+  const stacked = predicted.stackAt(paper.hour, station).map((heights, at) => {
+    const [from, to]   = heights.map(paper.tide) as [number, number]
     const [tall, wave] = [Math.abs(to - from), tides.WAVES[at]!]
     const parted       = tall > 4
     return (
@@ -69,10 +67,9 @@ function blocks(paper: papers.Paper, checks: readonly tides.Checked[], compact: 
         {!compact && tall >= 13
           ? (
             <text
+              {...tidal.HALO}
               class={PARTS.named()}
               dominant-baseline='middle'
-              paint-order='stroke'
-              stroke-linejoin='round'
               stroke-width={6}
               x={svg.fmt(left + 15)}
               y={svg.fmt((from + to) / 2)}
@@ -86,7 +83,9 @@ function blocks(paper: papers.Paper, checks: readonly tides.Checked[], compact: 
   })
   return [
     ...stacked,
-    ...[0, sum].map(height => <path class='pen-ink stroke-1' d={svg.level(paper.tide(height), paper.pen, left + 10)} />)
+    ...[0, predicted.tideAt(paper.hour, station)].map(height => (
+      <path class='pen-ink stroke-1' d={svg.level(paper.tide(height), paper.pen, left + 10)} />
+    ))
   ]
 }
 
@@ -152,27 +151,22 @@ function drawn(paper: papers.Paper, traces: papers.Traces, lit?: tides.Wave): VN
 /**
  * The pen over its blocks, with a bead where it stands on each trace.
  */
-function penned(paper: papers.Paper, station: string, compact: boolean, lit?: tides.Wave): VNode[] {
+function penned(paper: papers.Paper, compact: boolean, station: string, lit?: tides.Wave): VNode[] {
   const { bands, hour, pen } = paper
 
-  const checks = predicted.checksAt(station)
-  const at     = svg.fmt(pen)
+  const at = svg.fmt(pen)
   return [
     <path class={PARTS.pen()} d={svg.plumb(pen, bands.tide.top - 4, bands.foot)} />,
-    ...blocks(paper, checks, compact, lit),
-    ...checks.map((check, index) => {
-      const wave = tides.WAVES[index]!
-      const y    = paper.wave(predicted.heightOf(check, hour))
-      return (
-        <circle
-          class={[PARTS.bead(), tidal.fadedBut(lit, wave)]}
-          cx={at}
-          cy={svg.fmt(y)}
-          r={3}
-          style={tidal.hued(wave)}
-        />
-      )
-    }),
+    ...blocks(paper, compact, station, lit),
+    ...predicted.checksAt(station).map(check => (
+      <circle
+        class={[PARTS.bead(), tidal.fadedBut(lit, check.constituent)]}
+        cx={at}
+        cy={svg.fmt(paper.wave(predicted.heightOf(check, hour)))}
+        r={3}
+        style={tidal.hued(check.constituent)}
+      />
+    )),
     <circle class={PARTS.dot()} cx={at} cy={svg.fmt(paper.tide(predicted.tideAt(hour, station)))} r={4.5} />,
     <circle class={PARTS.dot()} cx={at} cy={svg.fmt(paper.less(predicted.missAt(hour, station)))} r={3.5} />,
     <text class={PARTS.tick({ tone: 'ink' })} text-anchor='middle' x={at} y={bands.tall - 2}>NOW</text>
@@ -181,7 +175,7 @@ function penned(paper: papers.Paper, station: string, compact: boolean, lit?: ti
 
 /**
  * The ground a paper is drawn on, the hours ahead of the pen washed and each
- * band ruled at nought, the tide's at each figure of its scale and the last at
+ * band ruled at zero, the tide's at each figure of its scale and the last at
  * the most the fit's tide ever stands from NOAA's.
  */
 function ruled(paper: papers.Paper, most: number): VNode[] {
@@ -194,7 +188,9 @@ function ruled(paper: papers.Paper, most: number): VNode[] {
       x={svg.fmt(pen)}
       y={bands.tide.top - 4}
     />,
-    ...papers.scaleOf(paper.tall).map(each => <path class={PARTS.rule()} d={svg.level(paper.tide(each), left, right)} />),
+    ...papers.scaleOf(paper.tall).map(each => (
+      <path class={PARTS.rule()} d={svg.level(paper.tide(each), left, right)} />
+    )),
     <path class={PARTS.rule()} d={svg.level(paper.wave(0), left, right)} />,
     <path class={PARTS.zero()} d={svg.level(paper.less(0), left, right)} />,
     ...[-most, most].map(each => (
@@ -234,7 +230,10 @@ const titled = ({ bands, left }: papers.Paper, compact: boolean): VNode[] => ([
   [bands.wave, 'Each wave, cm'],
   [bands.less, compact ? 'Fit − NOAA, mm' : 'Fit less NOAA, mm']
 ] as const).map(([{ top }, words]) => (
-  <span class={[PARTS.label(), tidal.CHIP({ tone: 'quiet' })]} style={{ left: `${left}px`, top: `${top - 31}px` }}>
+  <span
+    class={[PARTS.label(), tidal.CHIP({ tone: 'quiet' })]}
+    style={{ left: `${left}px`, top: `${top - 31}px` }}
+  >
     {words}
   </span>
 ))
@@ -259,12 +258,12 @@ export const Recorder = defineComponent({
 
     const grip   = useTurn(clock, station, () => props.width)
     const from   = computed(() => papers.fromOf(clock.hour.value))
-    const traces = computed(() => papers.tracesOf(station.value, from.value))
+    const traces = computed(() => papers.tracesOf(from.value, station.value))
     return () => {
       const { compact, width } = props
       const lit                = lighting.lit.value
       const { most }           = predicted.MONTHS[station.value]!
-      const paper              = papers.paperOf(station.value, clock.hour.value, width, compact)
+      const paper              = papers.paperOf(compact, clock.hour.value, station.value, width)
       const { tall }           = paper.bands
       return (
         <div class={PARTS.base()}>
@@ -279,7 +278,7 @@ export const Recorder = defineComponent({
             {ruled(paper, most)}
             {drawn(paper, traces.value, lit)}
             {scaled(paper, most)}
-            {penned(paper, station.value, compact, lit)}
+            {penned(paper, compact, station.value, lit)}
           </svg>
           {titled(paper, compact)}
         </div>

@@ -1,10 +1,11 @@
-import * as svg               from '@tidemark/kit/drawing'
-import { bisector, greatest } from 'd3-array'
+import * as svg                     from '@tidemark/kit/drawing'
+import { bisector, greatest, sort } from 'd3-array'
 
-import { figure }                                         from '../common/lengths.ts'
-import { type Short, SHORT, WAVES, type Wave, minutesOf } from './tides.ts'
+import { figure } from '../common/lengths.ts'
+import { listed } from '../common/listed.ts'
+import * as tides from './tides.ts'
 
-type Waves = Readonly<Record<Wave, number>>
+type Waves = Readonly<Record<tides.Wave, number>>
 
 /**
  * How far a fit over a short record departs from NOAA's constants, each
@@ -26,23 +27,23 @@ export interface Gauge extends Departures {
   readonly place     : string
   readonly stretches : number
   readonly town      : string
-  readonly worst     : Readonly<Record<keyof Departures, Wave>>
+  readonly worst     : Readonly<Record<keyof Departures, tides.Wave>>
 }
 
 /**
- * Where a constituent lands on a target, from the corner NOAA's constants
- * stand at.
+ * Where a constituent lands on a target, from the corner NOAA's constants stand
+ * at.
  */
-export interface Hit {
+interface Hit {
   readonly at   : svg.Point
-  readonly wave : Wave
+  readonly wave : tides.Wave
 }
 
 /**
  * Every low-cost gauge with a short record, shortest record first.
  */
 export const GAUGES: readonly Gauge[] =
-  [...Map.groupBy(SHORT, row => row.label).values()].map(rows => gaugeOf(rows))
+  Array.from(Map.groupBy(tides.SHORT, row => row.label).values(), gaugeOf)
 /**
  * The millimeters up and the minutes across every target reaches, past the
  * largest departure either way.
@@ -53,20 +54,24 @@ export const REACH = 70
  */
 export const RINGS = [10, 25, 50] as const
 /**
- * The first gauge of each record length, shortest first, since every gauge of
- * a length departs alike.
+ * The departures ruled as a sentence lists them.
  */
-const LENGTHS = [...Map.groupBy(GAUGES, gauge => gauge.days).values()].map(([gauge]) => gauge!)
+export const RINGED = listed(RINGS.map(String))
+/**
+ * The first gauge of each record length, shortest first, since every gauge of a
+ * length departs alike.
+ */
+const LENGTHS = GAUGES.filter((gauge, at) => gauge.days !== GAUGES[at - 1]?.days)
 
 /**
  * The departures a fit over `days` of record carries, read between the two
  * record lengths either side of it on a log scale of days.
  */
 function atLength(days: number): Departures {
-  const next = bisector((gauge: Gauge) => gauge.days).left(LENGTHS, days)
-  if (next === 0) return LENGTHS[0]!
+  const after         = bisector((gauge: Gauge) => gauge.days).left(LENGTHS, days)
+  const next          = svg.clamp(after, 1, LENGTHS.length - 1)
   const [short, long] = [LENGTHS[next - 1]!, LENGTHS[next]!]
-  const share         = Math.log(days / short.days) / Math.log(long.days / short.days)
+  const share         = svg.clamp(Math.log(days / short.days) / Math.log(long.days / short.days))
   return blended(short, long, (from, to) => svg.lerp(from, to, share))
 }
 
@@ -80,21 +85,31 @@ function blended(from: Departures, to: Departures, mix: (from: number, to: numbe
   }
 }
 
-function gaugeOf(rows: readonly Short[]): Gauge {
+function gaugeOf(rows: readonly tides.Short[]): Gauge {
   const { days, label, stretches } = rows[0]!
-  const rowOf              = (wave: Wave): Short => rows.find(row => row.constituent === wave)!
+
+  const rowOf              = (wave: tides.Wave): tides.Short => rows.find(row => row.constituent === wave)!
   const height             = perWave(wave => rowOf(wave).amplitude)
-  const minutes            = perWave(wave => minutesOf(rowOf(wave).phase, wave))
+  const minutes            = perWave(wave => tides.minutesOf(rowOf(wave).phase, wave))
   const [place, town = ''] = label.split(', ') as [string, string?]
-  return { days, height, label, minutes, place, stretches, town, worst: { height: worst(height), minutes: worst(minutes) } }
+  return {
+    days      : days,
+    height    : height,
+    label     : label,
+    minutes   : minutes,
+    place     : place,
+    stretches : stretches,
+    town      : town,
+    worst     : { height: worst(height), minutes: worst(minutes) }
+  }
 }
 
-function perWave(of: (wave: Wave) => number): Waves {
-  return Object.fromEntries(WAVES.map(wave => [wave, of(wave)])) as Record<Wave, number>
+function perWave(of: (wave: tides.Wave) => number): Waves {
+  return Object.fromEntries(tides.WAVES.map(wave => [wave, of(wave)])) as Record<tides.Wave, number>
 }
 
-function worst(departures: Waves): Wave {
-  return greatest(WAVES, wave => departures[wave])!
+function worst(departures: Waves): tides.Wave {
+  return greatest(tides.WAVES, wave => departures[wave])!
 }
 
 /**
@@ -106,14 +121,14 @@ export const daysOf = ({ days }: Gauge): string => `${days.toLocaleString('en-US
  * Writes every departure of `gauge`, for its target's name.
  */
 export const gaugeSaid = (gauge: Gauge): string =>
-  `${gauge.label}, ${daysOf(gauge)}, fit ${gauge.stretches === 1 ? 'once' : `${gauge.stretches} times`} at each NOAA `
-  + `station: ${WAVES.map(wave => `${wave} ${saidOf(gauge, wave).join(' and ')}`).join(', ')}`
+  `${gauge.label}, ${daysOf(gauge)}, fit ${gauge.stretches === 1 ? 'once' : `${gauge.stretches} times`} at `
+  + `each NOAA station: ${tides.WAVES.map(wave => `${wave} ${saidOf(gauge, wave).join(' and ')}`).join(', ')}`
 
 /**
  * The constituent each departure of a gauge puts on a target `radius` across,
  * right by its minutes and up by its millimeters.
  */
-export const hitsOf = (departures: Departures, radius: number): Hit[] => WAVES.map(wave => ({
+export const hitsOf = (departures: Departures, radius: number): Hit[] => tides.WAVES.map(wave => ({
   at   : [outOf(departures.minutes[wave], radius), -outOf(departures.height[wave], radius)],
   wave : wave
 }))
@@ -136,14 +151,16 @@ export const namedOf = (gauge: Gauge): string =>
  * How far out a departure of `value` lands on a target `radius` across, on a
  * square-root scale.
  */
-export const outOf = (value: number, radius: number): number => Math.sqrt(Math.min(value, REACH) / REACH) * radius
+export const outOf = (value: number, radius: number): number =>
+  Math.sqrt(Math.min(value, REACH) / REACH) * radius
 
 /**
  * Writes a departure's height in millimeters and its timing in minutes, to a
  * tenth under ten minutes and to the minute from there.
  */
-export function saidOf({ height, minutes }: Departures, wave: Wave): [height: string, minutes: string] {
-  return [`${figure(height[wave])} mm`, `${figure(minutes[wave], { places: minutes[wave] < 10 ? 1 : 0 })} min`]
+export function saidOf({ height, minutes }: Departures, wave: tides.Wave): [height: string, minutes: string] {
+  const places = minutes[wave] < 10 ? 1 : 0
+  return [`${figure(height[wave])} mm`, `${figure(minutes[wave], { places })} min`]
 }
 
 /**
@@ -160,9 +177,11 @@ export function settledAt(gauge: Gauge, share: number): Departures {
  * their order and each as near its own place as that allows.
  */
 export function spaced(heights: readonly number[], gap: number, top: number, bottom: number): number[] {
-  const order = heights.map((_, index) => index).toSorted((one, other) => heights[one]! - heights[other]!)
+  const order = sort(heights.keys(), index => heights[index]!)
   const at    = [...heights]
-  order.forEach((index, rank) => { at[index] = Math.max(at[index]!, rank > 0 ? at[order[rank - 1]!]! + gap : top) })
+  order.forEach((index, rank) => {
+    at[index] = Math.max(at[index]!, rank > 0 ? at[order[rank - 1]!]! + gap : top)
+  })
   order.toReversed().forEach((index, rank, reversed) => {
     at[index] = Math.min(at[index]!, rank > 0 ? at[reversed[rank - 1]!]! - gap : bottom)
   })

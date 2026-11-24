@@ -16,7 +16,8 @@ const { test } = harness
  * The constituents whose marks of `part` stand out while a reader reaches one.
  */
 const keptIn = (widget: VueWrapper, part: string): string[] =>
-  widget.findAll(`[data-part=${part}]`).flatMap((mark, at) => mark.classes('opacity-20') ? [] : [tides.WAVES[at]!])
+  widget.findAll(`[data-part=${part}]`)
+    .flatMap((mark, at) => mark.classes('opacity-20') ? [] : [tides.WAVES[at]!])
 
 const motionIn = (widget: VueWrapper): DOMWrapper<Element> => widget.find('[aria-label=Motion]')
 
@@ -30,7 +31,8 @@ describe('the check against NOAA', () => {
     expect(widget.text()).toContain('Bar Harbor')
     expect(widget.text()).toContain('Largest miss ±11.6 mm')
     expect(widget.text()).toContain('4.7 m range')
-    expect(readoutIn(widget)).toMatch(/^Day 3, 00:00 at Bar Harbor: the fit’s tide stands at −183\.5 cm, 6\.2 mm below NOAA’s\./u)
+    expect(readoutIn(widget)).toMatch(/^Day 3, 00:00 at Bar Harbor: the fit’s tide stands at −183\.5 cm, /u)
+    expect(readoutIn(widget)).toContain(' 6.2 mm below NOAA’s.')
   })
 
   test('offers a stop for each station, down the coast, holding its largest miss', () => {
@@ -143,7 +145,8 @@ describe('the layouts of the check against NOAA', () => {
     const resize = harness.resizing()
     const widget = mount(NoaaCheck)
     await resize(688)
-    expect([widget.text().includes('Fit − NOAA, mm'), widget.findAll('[data-part=block] text').length]).toStrictEqual([true, 0])
+    expect(widget.text()).toContain('Fit − NOAA, mm')
+    expect(widget.findAll('[data-part=block] text')).toStrictEqual([])
     await resize(1200)
     expect(widget.text()).toContain('Fit less NOAA, mm')
     expect(widget.findAll('[data-part=block] text').length).toBeGreaterThan(0)

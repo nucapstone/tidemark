@@ -9,10 +9,10 @@ interface Band {
 }
 
 /**
- * Where each band of the paper stands, with the foot of the last and the
- * height of the whole drawing.
+ * Where each band of the paper stands, with the foot of the last and the height
+ * of the whole drawing.
  */
-export interface Bands {
+interface Bands {
   readonly foot : number
   readonly less : Band
   readonly tall : number
@@ -23,7 +23,7 @@ export interface Bands {
 /**
  * The paper at one hour of a station's tide, its gutters and its pen, where an
  * hour and a value in each band stand on it, and the most the tide's scale
- * reaches either side of nought.
+ * reaches either side of zero.
  */
 export interface Paper {
   readonly bands : Bands
@@ -58,15 +58,6 @@ const EDGES = { left: 34, right: 6 } as const
 export const PAPER = { behind: 0.7, span: 60, step: 0.25 } as const
 
 /**
- * Where the fit's tide `millimeters` above NOAA's stands in its band, scaled to
- * the most it ever stands at `station`.
- */
-function lessAt(millimeters: number, station: string, { less }: Bands): number {
-  const reach = Math.max(2, Math.ceil(predicted.MONTHS[station]!.most / 4) * 4)
-  return less.top + less.tall / 2 - millimeters / reach * (less.tall / 2 - 2)
-}
-
-/**
  * Lays the bands out for a paper `compact` or not.
  */
 function bandsOf(compact: boolean): Bands {
@@ -78,10 +69,25 @@ function bandsOf(compact: boolean): Bands {
 }
 
 /**
+ * Where the fit's tide stands in its band by the millimeters it stands above
+ * NOAA's, scaled to the most it ever stands at `station`.
+ */
+const lessAt = (station: string, { less }: Bands): (millimeters: number) => number =>
+  scaled(less, 2, Math.max(2, Math.ceil(predicted.MONTHS[station]!.most / 4) * 4))
+
+/**
+ * Places a value in a band about its middle, `reach` standing `inset` pixels
+ * inside the band's edge.
+ */
+const scaled = ({ tall, top }: Band, inset: number, reach: number) => (value: number): number =>
+  top + tall / 2 - value / reach * (tall / 2 - inset)
+
+/**
  * The hour the traces in view at `hour` are read from, held still between two
  * of the hours they are read at.
  */
-export const fromOf = (hour: number): number => Math.floor(hour / PAPER.step) * PAPER.step - PAPER.span * PAPER.behind
+export const fromOf = (hour: number): number =>
+  Math.floor(hour / PAPER.step) * PAPER.step - PAPER.span * PAPER.behind
 
 /**
  * How many pixels of a paper `width` pixels wide an hour takes.
@@ -92,14 +98,14 @@ export const hourWide = (width: number): number => (width - EDGES.left - EDGES.r
  * Where the line at the most the fit's tide ever stands above NOAA's at
  * `station` stands on a paper, from its top.
  */
-export const mostAt = (station: string, compact: boolean): number =>
-  lessAt(predicted.MONTHS[station]!.most, station, bandsOf(compact))
+export const mostAt = (compact: boolean, station: string): number =>
+  lessAt(station, bandsOf(compact))(predicted.MONTHS[station]!.most)
 
 /**
  * Lays the paper out `width` pixels wide at `hour`, each band scaled to the
  * most `station` ever reaches in it, so no band rescales as the clock turns.
  */
-export function paperOf(station: string, hour: number, width: number, compact: boolean): Paper {
+export function paperOf(compact: boolean, hour: number, station: string, width: number): Paper {
   const bands         = bandsOf(compact)
   const [left, right] = [EDGES.left, width - EDGES.right]
   const pen           = svg.lerp(left, right, PAPER.behind)
@@ -109,12 +115,12 @@ export function paperOf(station: string, hour: number, width: number, compact: b
     bands : bands,
     hour  : hour,
     left  : left,
-    less  : millimeters => lessAt(millimeters, station, bands),
+    less  : lessAt(station, bands),
     pen   : pen,
     right : right,
     tall  : tall,
-    tide  : centimeters => bands.tide.top + bands.tide.tall / 2 - centimeters / tall * (bands.tide.tall / 2 - 4),
-    wave  : centimeters => bands.wave.top + bands.wave.tall / 2 - centimeters / most * (bands.wave.tall / 2 - 3),
+    tide  : scaled(bands.tide, 4, tall),
+    wave  : scaled(bands.wave, 3, most),
     x     : each => pen + (each - hour) * hourWide(width)
   }
 }
@@ -129,6 +135,7 @@ export function runOf(
   y     : (value: number) => number
 ): { ahead: string, behind: string } {
   const { hour, left, right, x } = paper
+
   const drawn = (keeps: (each: number) => boolean): string => svg.trail(trace
     .filter(([each]) => keeps(each))
     .map(([each, value]) => [svg.clamp(x(each), left, right), y(value)]))
@@ -140,7 +147,7 @@ export function runOf(
 
 /**
  * The figures the tide's scale marks on a paper reaching `tall` centimeters
- * either side of nought.
+ * either side of zero.
  */
 export function scaleOf(tall: number): number[] {
   const reach = tall > 200 ? 200 : 100
@@ -150,10 +157,10 @@ export function scaleOf(tall: number): number[] {
 /**
  * The traces of `station` over the paper in view from the hour `from`.
  */
-export function tracesOf(station: string, from: number): Traces {
+export function tracesOf(from: number, station: string): Traces {
   const { span, step } = PAPER
-  const hours          = svg.range(from - step, from + span + step, step)
-  const trace          = (at: (each: number) => number): svg.Point[] => hours.map(each => [each, at(each)])
+  const trace          = (at: (each: number) => number): svg.Point[] =>
+    svg.sampled(from - step, from + span + step, step, at)
   return {
     less  : trace(each => predicted.missAt(each, station)),
     tide  : trace(each => predicted.tideAt(each, station)),

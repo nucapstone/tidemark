@@ -10,18 +10,18 @@ describe('the gauges the short records figure draws', () => {
   it('draws each gauge once, shortest record first', () => {
     const days = records.GAUGES.map(gauge => gauge.days)
     expect(days).toStrictEqual(days.toSorted((one, other) => one - other))
-    expect(records.GAUGES.map(gauge => gauge.label).toSorted()).toStrictEqual([...new Set(tides.SHORT.map(row => row.label))].toSorted())
+    expect(records.GAUGES.map(gauge => gauge.label).toSorted())
+      .toStrictEqual([...new Set(tides.SHORT.map(row => row.label))].toSorted())
   })
 
-  it('names the constituent each departure is worst on', () => {
-    for (const { height, minutes, worst } of records.GAUGES) {
-      expect(height[worst.height]).toBe(Math.max(...tides.WAVES.map(wave => height[wave])))
-      expect(minutes[worst.minutes]).toBe(Math.max(...tides.WAVES.map(wave => minutes[wave])))
-    }
+  it.each(records.GAUGES)('names each departure’s worst wave at $label', ({ height, minutes, worst }) => {
+    expect(height[worst.height]).toBe(Math.max(...tides.WAVES.map(wave => height[wave])))
+    expect(minutes[worst.minutes]).toBe(Math.max(...tides.WAVES.map(wave => minutes[wave])))
   })
 
   it('lands every departure inside its target', () => {
-    const departures = records.GAUGES.flatMap(({ height, minutes }) => tides.WAVES.flatMap(wave => [height[wave], minutes[wave]]))
+    const departures = records.GAUGES.flatMap(({ height, minutes }) =>
+      tides.WAVES.flatMap(wave => [height[wave], minutes[wave]]))
     expect(Math.max(...departures)).toBeLessThan(records.REACH)
   })
 

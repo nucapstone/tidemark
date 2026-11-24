@@ -27,8 +27,8 @@ export interface Stop {
  */
 const BOX = { east: -66.5, north: 45.3, south: 42.6, west: -71.3 } as const
 /**
- * How far a degree of longitude runs against one of latitude at 44° north,
- * the middle of the coast the stations stand on.
+ * How far a degree of longitude runs against one of latitude at 44° north, the
+ * middle of the coast the stations stand on.
  */
 const EAST = Math.cos(44 * svg.DEGREE)
 /**
@@ -50,8 +50,8 @@ const BEARING = bearingOf(PLACES.at(-1)!.at, PLACES[0]!.at)
  */
 export const FALLING = turned(-90 - BEARING)
 /**
- * The coast turned to run level, its last station at the left and its first
- * at the right.
+ * The coast turned to run level, its last station at the left and its first at
+ * the right.
  */
 export const LEVEL = turned(-BEARING)
 
@@ -77,7 +77,9 @@ function shoreOf(): svg.Point[] {
   const runs: svg.Point[][] = [[]]
   for (const point of greatest(COASTLINE, ring => ring.length)!) {
     const [longitude, latitude] = point
-    const inside = longitude >= BOX.west && longitude <= BOX.east && latitude >= BOX.south && latitude <= BOX.north
+
+    const inside = longitude >= BOX.west && longitude <= BOX.east
+      && latitude >= BOX.south && latitude <= BOX.north
     if (inside) runs.at(-1)!.push(flat(point))
     else if (runs.at(-1)!.length > 0) runs.push([])
   }

@@ -12,6 +12,12 @@ import * as harness     from '../../../common/harness/mounting.ts'
 const { after, test } = harness
 
 /**
+ * What each gauge's tile reads, in the order the tiles stand.
+ */
+const TILES = records.GAUGES.map(gauge =>
+  `${records.namedOf(gauge)}${gauge.days.toLocaleString('en-US')}d`)
+
+/**
  * Where each hit of the large target stands.
  */
 const landedIn = (widget: VueWrapper): string[] => largeIn(widget).findAll('[data-part=hit]')
@@ -19,12 +25,17 @@ const landedIn = (widget: VueWrapper): string[] => largeIn(widget).findAll('[dat
 
 const largeIn = (widget: VueWrapper) => widget.get('svg[role=group]')
 
-const tileOf = (widget: VueWrapper, named: string) => widget.findAll('li button').find(tile => tile.text().startsWith(named))!
+const noteIn = (widget: VueWrapper) => wordsOf(widget, 'note')[0]
+
+const saidIn = (widget: VueWrapper) => largeIn(widget).attributes('aria-label')
+
+const tileOf = (widget: VueWrapper, named: string) =>
+  widget.findAll('li button').find(tile => tile.text().startsWith(named))!
 
 describe('the short records figure', () => {
   test('sets a tile for each gauge, shortest record first, its days on a chip', () => {
-    expect(mount(ShortRecords).findAll('li button').map(tile => tile.text()))
-      .toStrictEqual(records.GAUGES.map(gauge => `${records.namedOf(gauge)}${gauge.days.toLocaleString('en-US')}d`))
+    const tiles = mount(ShortRecords).findAll('li button').map(tile => tile.text())
+    expect(tiles).toStrictEqual(TILES)
   })
 
   test('opens on the first gauge past 200 days, its worst departures set large', () => {
@@ -32,7 +43,7 @@ describe('the short records figure', () => {
     const fort   = records.GAUGES.find(gauge => gauge.place === 'Fort Popham')!
     expect(widget.get('button[aria-pressed=true]').text()).toBe('Fort Popham246d')
     expect(widget.text()).toContain('Phippsburg246 days of record')
-    expect(largeIn(widget).attributes('aria-label')).toBe(records.gaugeSaid(fort))
+    expect(saidIn(widget)).toBe(records.gaugeSaid(fort))
     expect(widget.text()).toContain(`Worst height${fort.worst.height}`)
     expect(widget.text()).toContain(`Worst timing${fort.worst.minutes}`)
   })
@@ -41,16 +52,16 @@ describe('the short records figure', () => {
     const widget = mount(ShortRecords)
     await tileOf(widget, 'Lindsey Brook').trigger('click')
     expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook58d')
-    expect(largeIn(widget).attributes('aria-label')).toMatch(/^Lindsey Brook, Rockland, 58 days of record, fit 31 times/u)
+    expect(saidIn(widget)).toMatch(/^Lindsey Brook, Rockland, 58 days of record, fit 31 times/u)
     expect(wordsOf(widget, 'name')).toHaveLength(tides.WAVES.length)
   })
 
   test('lays the hits of the gauge a reader points at dashed beneath the picked one’s', async () => {
     const widget = mount(ShortRecords)
     expect(largeIn(widget).findAll('[data-part=ghost]')).toStrictEqual([])
-    expect(wordsOf(widget, 'note')[0]).toMatch(/^Point at a tile/u)
+    expect(noteIn(widget)).toMatch(/^Point at a tile/u)
     await tileOf(widget, 'Port Clyde').trigger('pointerenter')
-    expect(wordsOf(widget, 'note')).toStrictEqual(['Dashed: Port Clyde, 1,084 days of record, beside the picked gauge.'])
+    expect(noteIn(widget)).toBe('Dashed: Port Clyde, 1,084 days of record, beside the picked gauge.')
     await after(1)
     expect(largeIn(widget).findAll('[data-part=ghost]')).toHaveLength(tides.WAVES.length)
   })

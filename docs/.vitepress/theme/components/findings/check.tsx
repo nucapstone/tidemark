@@ -42,7 +42,9 @@ export const NoaaCheck = defineComponent({
             <span class={PARTS.chips()}>
               <span class={CHIP({ tone: 'ink' })}>cm · mm</span>
               <span class={CHIP({ tone: 'quiet' })}>
-                <svg aria-hidden='true' class={PARTS.disc()} viewBox='0 0 12 12'><circle cx={6} cy={6} r={5} /></svg>
+                <svg aria-hidden='true' class={PARTS.disc()} viewBox='0 0 12 12'>
+                  <circle cx={6} cy={6} r={5} />
+                </svg>
                 Largest miss, mm
               </span>
             </span>

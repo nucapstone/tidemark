@@ -36,12 +36,13 @@ interface Target {
 }
 
 /**
- * The share of the ink each ring's band is filled with, the widest first.
+ * The share of the ink each band is filled with, from the corner out to the
+ * edge.
  */
-const BANDS = [[50, 0.03], [25, 0.04], [10, 0.05]] as const
+const BANDS = [0.05, 0.04, 0.03, 0.03] as const
 /**
- * Where the large target stands in its drawing: the gutters its figures and
- * its axes take, the width of its names, and how far apart they stand.
+ * Where the large target stands in its drawing: the gutters its figures and its
+ * axes take, the width of its names, and how far apart they stand.
  */
 const LARGE = { above: 24, bare: 12, below: 36, gap: 30, left: 34, names: 180, right: 6, words: 22 } as const
 /**
@@ -77,17 +78,18 @@ const arc = (radius: number): string =>
  * joined to its hit by a fine leader and holding its two departures, one a
  * reader reaches lighting its wave on every target.
  */
-function names(departures: records.Departures, radius: number, lit: Wave | undefined): VNode[] {
+function names(departures: records.Departures, lit: Wave | undefined, radius: number): VNode[] {
   const hits    = records.hitsOf(departures, radius)
   const heights = records.spaced(hits.map(({ at }) => at[1]), LARGE.gap, -radius + 16, -8)
   const left    = radius + LARGE.words
   return hits.map(({ at, wave }, index) => {
-    const y = heights[index]!
+    const y    = heights[index]!
+    const said = records.saidOf(departures, wave)
     return (
-      <g class={lit && lit !== wave ? 'opacity-35' : ''} style={tidal.hued(wave)}>
+      <g class={tidal.fadedBut(lit, wave, 'opacity-35')} style={tidal.hued(wave)}>
         <path class={PARTS.leader()} d={svg.trail([[at[0] + 7, at[1]], [left - 6, y - 4]])} />
         <g
-          aria-label={`${wave}, ${records.saidOf(departures, wave).join(', ')}`}
+          aria-label={`${wave}, ${said.join(', ')}`}
           class={PARTS.name()}
           data-entry={wave}
           data-part='name'
@@ -97,7 +99,7 @@ function names(departures: records.Departures, radius: number, lit: Wave | undef
           <rect class='fill-transparent' height={28} width={150} x={left - 4} y={svg.fmt(y - 18)} />
           <rect class={PARTS.chip()} height={22} rx={11} width={34} x={left - 4} y={svg.fmt(y - 16)} />
           <text class={PARTS.wave()} x={left + 3} y={svg.fmt(y)}>{wave}</text>
-          <text class={PARTS.figure()} x={left + 40} y={svg.fmt(y)}>{records.saidOf(departures, wave).join(' · ')}</text>
+          <text class={PARTS.figure()} x={left + 40} y={svg.fmt(y)}>{said.join(' · ')}</text>
         </g>
       </g>
     )
@@ -113,9 +115,8 @@ function quarter({ departures, ghost = null, large = false, lit, radius }: Targe
   const dot = large ? 5.5 : Math.max(2.6, radius / 19)
   return (
     <g>
-      <path class={PARTS.band()} d={sector(radius)} fill-opacity={0.03} />
-      {BANDS.map(([ring, share]) => (
-        <path class={PARTS.band()} d={sector(records.outOf(ring, radius))} fill-opacity={share} />
+      {[...records.RINGS, records.REACH].map((ring, at) => (
+        <path class={PARTS.band()} d={sector(records.outOf(ring, radius))} fill-opacity={BANDS[at]} />
       ))}
       {records.RINGS.map(ring => (
         <path class={PARTS.ring()} d={arc(records.outOf(ring, radius))} stroke-width={large ? 1 : 0.75} />
@@ -157,7 +158,7 @@ function quarter({ departures, ghost = null, large = false, lit, radius }: Targe
 const scale = (radius: number): VNode[] => [
   ...records.RINGS.flatMap(ring => {
     const out  = records.outOf(ring, radius)
-    const halo = { 'class': PARTS.scale(), 'paint-order': 'stroke', 'stroke-linejoin': 'round', 'stroke-width': 4 } as const
+    const halo = { ...tidal.HALO, 'class': PARTS.scale(), 'stroke-width': 4 }
     return [
       <text {...halo} text-anchor='end' x={-8} y={svg.fmt(-out + 4)}>{ring}</text>,
       <text {...halo} text-anchor='middle' x={svg.fmt(out)} y={17}>{ring}</text>
@@ -173,13 +174,20 @@ const scale = (radius: number): VNode[] => [
 const sector = (radius: number): string => `${arc(radius)} L0 0 Z`
 
 /**
+ * The width the large target takes beside its own radius, its gutters and,
+ * where they are drawn, its names.
+ */
+export const besideOf = (named: boolean): number =>
+  LARGE.left + LARGE.right + (named ? LARGE.names : LARGE.bare)
+
+/**
  * The target of the gauge picked, its scale beside it and its hits named where
  * the layout leaves them room.
  */
 export const LargeTarget: FunctionalComponent<Large> = ({ gauge, ghost, hits, lighting, named, radius }) => {
   const lit  = lighting.lit.value
   const tall = LARGE.above + radius + LARGE.below
-  const wide = LARGE.left + radius + LARGE.right + (named ? LARGE.names : LARGE.bare)
+  const wide = besideOf(named) + radius
   return (
     <svg
       aria-label={records.gaugeSaid(gauge)}
@@ -192,7 +200,7 @@ export const LargeTarget: FunctionalComponent<Large> = ({ gauge, ghost, hits, li
       <g transform={`translate(${LARGE.left} ${LARGE.above + radius})`}>
         {quarter({ departures: hits.shown.value, ghost, large: true, lit, radius })}
         {scale(radius)}
-        {named ? names(hits.shown.value, radius, lit) : null}
+        {named ? names(hits.shown.value, lit, radius) : null}
       </g>
     </svg>
   )
