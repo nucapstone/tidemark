@@ -788,6 +788,28 @@ def test_a_refused_dry_run_still_checks_the_checkout_the_release_is_proved_over(
     ) == (proved, not proved)
 
 
+def test_a_description_that_is_no_text_is_refused_beside_every_other_refusal(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run refuses a description file that does not read as
+    UTF-8, naming it on its closing line beside the other refusals.
+    """
+    answered(unlisted=["Unlisted"])
+    descriptions["closing"].write_bytes(b"caf\xe9\n")
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "0.4.0 blocked by: site.tar holds Unlisted, whose terms docs/licenses.toml "
+        f"does not list; {descriptions['closing']} fails drafts:lint or holds no text"
+    )
+
+
 def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run(
     answered     : Answerer,
     capsys       : CaptureFixture[str],
@@ -831,39 +853,6 @@ def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run
     )
 
 
-def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
-    answered     : Answerer,
-    capsys       : CaptureFixture[str],
-    descriptions : dict[str, Path],
-    rolled       : Roller
-):
-    """
-    Asserts that a description this run drafted from a title `drafts:lint`
-    fails is refused, while the one it passes reads as one to review that
-    the closing line leaves out.
-    """
-    answered(items=(opened([70])[0] | {"title": "Load \N{EM DASH} the gauges"},))
-    for path in descriptions.values():
-        path.unlink()
-
-    with raises(SystemExit):
-        rolled("--dry-run")
-
-    printed = capsys.readouterr().out.splitlines()
-
-    assert (
-        [line for line in printed if line.startswith("review: ")],
-        printed[-1]
-    ) == (
-        [
-            f"review: {descriptions['closing']}, which this run drafted. Rewrite it "
-            "where it needs it before any run that sends it."
-        ],
-        f"0.4.0 blocked by: {descriptions['opening']} fails drafts:lint or holds no "
-        "text"
-    )
-
-
 @mark.parametrize(
     "runs, stood",
     [
@@ -903,6 +892,39 @@ def test_a_dry_run_names_each_workflow_that_failed_or_never_ran_beside_no_kept_s
     )
 
 
+def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a description this run drafted from a title `drafts:lint`
+    fails is refused, while the one it passes reads as one to review that
+    the closing line leaves out.
+    """
+    answered(items=(opened([70])[0] | {"title": "Load \N{EM DASH} the gauges"},))
+    for path in descriptions.values():
+        path.unlink()
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    printed = capsys.readouterr().out.splitlines()
+
+    assert (
+        [line for line in printed if line.startswith("review: ")],
+        printed[-1]
+    ) == (
+        [
+            f"review: {descriptions['closing']}, which this run drafted. Rewrite it "
+            "where it needs it before any run that sends it."
+        ],
+        f"0.4.0 blocked by: {descriptions['opening']} fails drafts:lint or holds no "
+        "text"
+    )
+
+
 def test_a_dry_run_names_every_refusal_on_its_closing_line(
     answered     : Answerer,
     capsys       : CaptureFixture[str],
@@ -926,28 +948,6 @@ def test_a_dry_run_names_every_refusal_on_its_closing_line(
         f"does not list; no run of 🌊 Pages on {HEAD} kept its site; "
         f"{descriptions['opening']} fails drafts:lint or holds no text; "
         f"{join(Replay.checks[Checked.COMPARE])} failed"
-    )
-
-
-def test_a_description_that_is_no_text_is_refused_beside_every_other_refusal(
-    answered     : Answerer,
-    capsys       : CaptureFixture[str],
-    descriptions : dict[str, Path],
-    rolled       : Roller
-):
-    """
-    Asserts that a dry run refuses a description file that does not read as
-    UTF-8, naming it on its closing line beside the other refusals.
-    """
-    answered(unlisted=["Unlisted"])
-    descriptions["closing"].write_bytes(b"caf\xe9\n")
-
-    with raises(SystemExit):
-        rolled("--dry-run")
-
-    assert capsys.readouterr().out.splitlines()[-1] == (
-        "0.4.0 blocked by: site.tar holds Unlisted, whose terms docs/licenses.toml "
-        f"does not list; {descriptions['closing']} fails drafts:lint or holds no text"
     )
 
 
@@ -983,25 +983,6 @@ def test_a_dry_run_shows_each_run_the_publish_waits_on_as_waiting(
     ) == ([f"waiting: 🌊 Pages in progress on {HEAD}"], True, PUBLISHABLE)
 
 
-def test_a_dry_run_of_a_published_release_stops_on_a_refused_description(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    fp           : FakeProcess,
-    rolled       : Roller
-):
-    """
-    Asserts that a dry run of a release already published stops as the run
-    does where a description the milestones take is refused.
-    """
-    answered(**RESUMED)
-    descriptions["closing"].write_text("\n", encoding="utf-8")
-
-    with raises(SystemExit, match="^Each refused line above names a condition"):
-        rolled("--dry-run")
-
-    assert not writes(fp.calls)
-
-
 def test_a_dry_run_of_a_published_release_shows_each_draft_to_review(
     answered     : Answerer,
     capsys       : CaptureFixture[str],
@@ -1027,6 +1008,25 @@ def test_a_dry_run_of_a_published_release_shows_each_draft_to_review(
         ],
         writes(fp.calls)
     ) == ([f"review: {path}" for path in descriptions.values()], [])
+
+
+def test_a_dry_run_of_a_published_release_stops_on_a_refused_description(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run of a release already published stops as the run
+    does where a description the milestones take is refused.
+    """
+    answered(**RESUMED)
+    descriptions["closing"].write_text("\n", encoding="utf-8")
+
+    with raises(SystemExit, match="^Each refused line above names a condition"):
+        rolled("--dry-run")
+
+    assert not writes(fp.calls)
 
 
 @mark.usefixtures("sent")

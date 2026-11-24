@@ -509,7 +509,7 @@ class Description(BaseModel, extra="forbid", frozen=True):
                 if any(violation.kind == "unreadable" for violation in failing)
                 else path.read_text(encoding="utf-8")
             ),
-            told   = told
+            told = told
         )
 
 
