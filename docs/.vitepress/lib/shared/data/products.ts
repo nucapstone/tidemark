@@ -1,5 +1,6 @@
 import { DEGREE, type Point } from '@tidemark/kit/drawing'
 
+import { rowsOf } from '../common/columns.ts'
 import { figure } from '../common/lengths.ts'
 import rendered   from '../../rendered/products.json' with { type: 'json' }
 
@@ -124,8 +125,11 @@ export const WIDEST = { km: rendered.view[0]! / 1000, ratio: rendered.view[1]! /
 /**
  * The products the fetch keeps, in the order the record lists them.
  */
-export const PRODUCTS: readonly Product[] = rendered.products.map((row, at) =>
-  ({ ...row, hue: HUES[at]!, level: row.level as Level }))
+export const PRODUCTS: readonly Product[] = rowsOf({
+  ...rendered.products,
+  hue   : HUES,
+  level : rendered.products.level as Level[]
+})
 /**
  * The spacing of the coarsest grid, the cell each product's samples are
  * counted in.

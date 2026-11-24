@@ -309,7 +309,7 @@ class Outputs(RootModel[list[Output]]):
                 kept  = undrawn,
                 name  = "products",
                 page  = RENDERED / "products.json",
-                value = lambda: products().document
+                value = lambda: Document.columned(products().document, "products")
             ),
             Document.json(
                 name  = "studies",
