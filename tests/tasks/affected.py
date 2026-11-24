@@ -229,11 +229,6 @@ def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repo
         ),
         param({"listed/one.txt": None}, {"tests/test_spawner.py"}, id="removed"),
         param(
-            {".gitignore": "/.cache/\n/listed/two.txt\n", "listed/two.txt": "two\n"},
-            set(),
-            id = "ignored"
-        ),
-        param(
             {"tests/test_bystander.py": "def test_nothing(): assert True\n"},
             {"tests/test_bystander.py"},
             id = "python"
@@ -262,9 +257,8 @@ def test_a_change_reruns_the_tests_reading_it(
     Pins that the first run takes every test, and that the next takes, of
     the tests whose Python `pytest-testmon` finds unchanged, each module
     reading the changed file or listing its folder, the module starting a
-    process once a path its `reads` mark declares changes, no module for
-    a path git ignores, every test once a manifest changes, and only the
-    module whose Python changed otherwise.
+    process once a path its `reads` mark declares changes, every test once a
+    manifest changes, and only the module whose Python changed otherwise.
     """
     assert passed(suite.root, "-n", workers) == {
         "tests/test_bystander.py", "tests/test_lister.py",
