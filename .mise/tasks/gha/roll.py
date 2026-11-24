@@ -452,16 +452,15 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
         Raises:
             SystemExit: Where no milestone is open or no release carries the
                         released milestone's version, naming `task` as the
-                        command that sent nothing.
+                        command that stopped.
         """
         milestones = Milestone.opened()
         if (released := Milestone.earliest(milestones)) is None:
-            raise SystemExit(f"No milestone is open, so mise run {task} sent nothing.")
+            raise SystemExit(f"No milestone is open, so mise run {task} stopped.")
 
         if not (releases := ListedRelease.tagged(released.version)):
             raise SystemExit(
-                f"No release carries {released.version}, so mise run {task} sent "
-                "nothing."
+                f"No release carries {released.version}, so mise run {task} stopped."
             )
 
         return cls(

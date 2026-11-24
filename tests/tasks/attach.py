@@ -25,6 +25,7 @@ from re               import sub
 from subprocess       import CalledProcessError, DEVNULL, run
 from syrupy.assertion import SnapshotAssertion
 from task_io          import GhCall
+from tenacity         import wait
 from threading        import Barrier
 from types            import ModuleType
 
@@ -42,12 +43,16 @@ SPANNING      = tuple(
 The tars of two cycles of the Unsmoothed file, the first of which an earlier
 release carries in the case pinning it there.
 """
+BUILT = b"site" * 8
+"""
+The site `deployed` downloads, larger than any file a case pins.
+"""
 RELEASED = {
     "description" : "",
     "number"      : 4,
     "title"       : "0.4"
 }
-SITE = f"sha256:{sha256(b'site').hexdigest()}"
+SITE = f"sha256:{sha256(BUILT).hexdigest()}"
 """
 The digest GitHub lists for the site `deployed` downloads.
 """
@@ -124,7 +129,7 @@ def deployed(run: FakePopen):
     Writes the `artifact.tar` the `github-pages` artifact holds into the
     directory `gh run download` names in its `--dir`.
     """
-    Path(run.args[run.args.index("--dir") + 1], "artifact.tar").write_bytes(b"site")
+    Path(run.args[run.args.index("--dir") + 1], "artifact.tar").write_bytes(BUILT)
 
 
 @fixture
@@ -266,17 +271,20 @@ def test_attaching_stops_before_it_changes_the_draft(
 
 
 def test_an_upload_that_keeps_failing_stops_after_its_last_attempt(
-    answered : Answerer,
-    attach   : ModuleType,
-    drafted  : Drafter,
-    fp       : FakeProcess,
-    pinning  : Pinner,
-    retried  : list[float]
+    answered    : Answerer,
+    attach      : ModuleType,
+    drafted     : Drafter,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    pinning     : Pinner,
+    retried     : list[float]
 ):
     """
     Asserts that a file whose upload fails on every attempt raises after the
-    tenth, each wait drawn inside the window the backoff doubles.
+    tenth, each wait drawn from a window that doubles up to 2 minutes, here
+    half of it.
     """
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high / 2)
     pinning(*PINNED[:1])
     answered(uploads=[1] * 20)
     for _ in range(9):
@@ -287,8 +295,8 @@ def test_an_upload_that_keeps_failing_stops_after_its_last_attempt(
 
     assert (
         fp.call_count(["gh", "release", "upload", fp.any()]),
-        [wait <= min(2**doubled, 120) for doubled, wait in enumerate(retried)]
-    ) == (20, [True] * 9)
+        retried
+    ) == (20, [0.5, 1, 2, 4, 8, 16, 32, 60, 60])
 
 
 def test_attaching_a_site_holding_a_source_with_no_terms_sends_nothing(
@@ -380,33 +388,68 @@ def test_a_failed_upload_sends_again_only_what_the_draft_lacks(
     )
 
 
+@mark.parametrize("failed", range(4))
+def test_a_lone_failed_upload_is_sent_again(
+    answered : Answerer,
+    attach   : ModuleType,
+    drafted  : Drafter,
+    failed   : int,
+    fp       : FakeProcess,
+    pinning  : Pinner,
+    retried  : list[float]
+):
+    """
+    Asserts that one upload command failing, whichever of the four it is,
+    reads the draft again and sends what it lacks.
+    """
+    pinning(*PINNED)
+    answered(uploads=[int(started == failed) for started in range(4)])
+    drafted(drafts=(True,), milestones=[RELEASED])
+    fp.register(
+        ["gh", "release", "upload", "0.4.0", "--clobber", fp.any()],
+        occurrences = 4
+    )
+
+    attach.Attachment.read().apply()
+
+    assert (
+        fp.call_count(["gh", "release", "upload", fp.any()]),
+        len(retried)
+    ) == (8, 1)
+
+
 @mark.parametrize(
-    "draft, title",
-    [param(False, "0.4", id="published"), param(True, "0.3", id="another draft")]
+    "draft, refusal, title",
+    [
+        param((False,), "0.4.0 is no longer the draft", "0.4", id="published"),
+        param((), "No release carries 0.4.0, so .* stopped", "0.4", id="deleted"),
+        param((True,), "0.4.0 is no longer the draft", "0.3", id="another draft")
+    ]
 )
 def test_a_retry_stops_where_the_draft_is_gone(
     answered : Answerer,
     attach   : ModuleType,
-    draft    : bool,
+    draft    : tuple[bool, ...],
     drafted  : Drafter,
     fp       : FakeProcess,
     pinning  : Pinner,
+    refusal  : str,
     retried  : list[float],
     title    : str
 ):
     """
-    Asserts that a retry uploads nothing where the release was published, or
-    another release became the draft, after the first attempt.
+    Asserts that a retry uploads nothing where the release was published or
+    deleted, or another release became the draft, after the first attempt.
     """
     pinning(*PINNED)
     answered(uploads=[1] * 4)
     drafted(
-        drafts     = (draft,),
+        drafts     = draft,
         milestones = [RELEASED | {"title": title}],
         tag        = f"{title}.0"
     )
 
-    with raises(SystemExit, match="^0.4.0 is no longer the draft"):
+    with raises(SystemExit, match=f"^{refusal}"):
         attach.Attachment.read().apply()
 
     assert fp.call_count(["gh", "release", "upload", fp.any()]) == 4

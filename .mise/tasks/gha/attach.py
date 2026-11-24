@@ -239,7 +239,7 @@ class Upload(BaseModel, extra="forbid", frozen=True):
         Raises:
             SystemExit: Where the draft is no longer the release of the
                         open milestone of the lowest version, such as one
-                        published meanwhile.
+                        published or deleted meanwhile.
         """
         shipment = Shipment.read("gha:attach")
         if shipment.draft is None or shipment.draft.tag_name != self.version:

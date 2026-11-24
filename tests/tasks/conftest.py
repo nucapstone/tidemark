@@ -1,6 +1,6 @@
 """
 Defines the fixtures the task tests share, meaning `drafted`, which
-answers one read of the open milestones and the releases carrying `0.4.0`
+answers one read of the open milestones and the releases carrying one tag
 as `Shipment.read` makes it, `headed`, which answers each fetch of `main`
 and each read of the commit it heads, `listed`, which answers the read of
 every page of a GitHub listing a task makes through `gh`, `milestoned`,
