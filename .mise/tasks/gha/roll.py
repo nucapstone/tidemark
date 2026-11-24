@@ -379,22 +379,20 @@ class Description(BaseModel, extra="forbid", frozen=True):
         """
         Checks that the description can be sent as it stands, with a draft
         this run wrote as one to review before the publish sends it, naming
-        its bullets where they pass `bounds`, which every later run refuses.
+        how many bullets it carries where they are more than `bounds` holds.
         """
         if self.told is None and not self.wrong:
-            over = self.themes > max(self.bounds)
-
             return Condition(
                 found = f"{self.path}, which this run drafted"
                 + (
                     f" with {self.themes} bullets under its Tidings header"
-                    if over
+                    if self.over
                     else ""
                 ),
                 remedy = (
-                    f"Merge its bullets into at most {max(self.bounds)} themes, since "
-                    "every later run refuses more."
-                    if over
+                    f"Merge its bullets into {min(self.bounds)} to {max(self.bounds)} "
+                    "themes, since a later run refuses fewer or more."
+                    if self.over
                     else "Rewrite it where it needs it before the publish sends it."
                 ),
                 standing = Standing.REVIEW
@@ -413,6 +411,14 @@ class Description(BaseModel, extra="forbid", frozen=True):
         the line naming its file.
         """
         return indent(self.text.rstrip("\n"), "  ")
+
+    @property
+    def over(self) -> bool:
+        """
+        Reads whether the Tidings header carries more bullets than `bounds`
+        holds.
+        """
+        return self.themes > max(self.bounds)
 
     @property
     def themes(self) -> int:
@@ -440,8 +446,8 @@ class Description(BaseModel, extra="forbid", frozen=True):
         Writes why the description cannot be sent as it stands, where the
         lint fails the file, it holds no text, or its Tidings header carries
         more bullets than `bounds` holds, or fewer where `told` reaches its
-        lower bound, and nothing otherwise. The bounds leave the bullets of
-        a draft this run wrote unchecked until it is rewritten.
+        lower bound, and nothing otherwise. A draft this run wrote is held
+        to neither bound here, and to both on the next run that reads it.
         """
         if not self.linted or not self.text.strip():
             return f"{self.path} fails drafts:lint or holds no text"
@@ -450,7 +456,7 @@ class Description(BaseModel, extra="forbid", frozen=True):
             return ""
 
         carries = f"{self.path} carries {self.themes} bullets under its Tidings header"
-        if self.themes > max(self.bounds):
+        if self.over:
             return (
                 f"{carries}, more than the {max(self.bounds)} themes a description "
                 "takes"

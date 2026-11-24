@@ -797,10 +797,10 @@ def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run
 ):
     """
     Asserts that the dry run drafting an opening description of seven
-    bullets prints it beneath the plan and names the bound it passes on the
-    line to review, and that the run after it, reading the file unchanged,
-    stops before it writes to GitHub. `fp` keeps each answer past its first
-    read, so the second run reads the same ones.
+    bullets prints it beneath the plan and names the themes a later run
+    takes on the line to review, and that the run after it, reading the file
+    unchanged, stops before it writes to GitHub. `fp` keeps each answer past
+    its first read, so the second run reads the same ones.
     """
     fp.keep_last_process(True)
     answered(
@@ -823,8 +823,8 @@ def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run
         True,
         [
             f"review: {descriptions['opening']}, which this run drafted with 7 bullets "
-            "under its Tidings header. Merge its bullets into at most 6 themes, since "
-            "every later run refuses more."
+            "under its Tidings header. Merge its bullets into 5 to 6 themes, since a "
+            "later run refuses fewer or more."
         ],
         True,
         []

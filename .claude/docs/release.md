@@ -77,7 +77,7 @@ It records nothing on the draft beyond those files and the site, meaning no stam
 
 ### The Refusals
 
-Every refusal stops the run before the write it guards and, but for the closing line of a dry run, names the command to run again, which for the roll is the exact `gha:roll` command the run was given, with the files and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
+Every refusal stops the run before the write it guards and names the command to run again, but for the closing line of a dry run and the refusals of a `--next` title, a missing milestone or release, or a published one. For the roll that command is the exact `gha:roll` command the run was given, with the files and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
 
 | **Refusal Opens On** | **Printed By** | **What to Do, Then Run Again** |
 |---|---|---|
