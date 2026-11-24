@@ -37,7 +37,8 @@ loose=$(
                 | contains("\($key | tojson):\($value | tojson)")
               )
           ),
-          {file: $lines[0].file, line: 1}
+          ($lines[] | select(.text | contains($key | tojson))),
+          $lines[0]
         )
       | "\(.file):\(.line) declares \($key) at \($value), so pin one exact version"
     ' \

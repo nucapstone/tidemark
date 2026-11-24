@@ -97,23 +97,50 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     return lambda: received.read_text(encoding="utf-8").splitlines()
 
 
-def test_a_dependency_split_from_its_version_fails_the_task_at_the_first_line(
+def test_a_dependency_escaping_its_name_fails_the_task_at_the_first_line(
     audited : Copy,
     calls   : Calls
 ):
     """
-    Pins that the task names the first line of the manifest where no one
-    line holds a loose dependency beside its version, rather than passing.
+    Pins that the task names the first line of the manifest where no line
+    holds a loose dependency's name as JSON prints it, rather than passing.
+    """
+    audited.drift(
+        "docs/package.json",
+        r'"@types/culori"(\s*): "[^"]+"',
+        r'"@types\\/culori"\1: "^4"'
+    )
+    ran = checked(audited)
+
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        "docs/package.json:1 declares @types/culori at ^4, "
+        "so pin one exact version\n"
+    )
+
+
+def test_a_dependency_split_from_its_version_fails_the_task_naming_its_line(
+    audited : Copy,
+    calls   : Calls
+):
+    """
+    Pins that the task names the line holding a loose dependency's name
+    where its version sits on the line after.
     """
     audited.drift(
         "docs/package.json",
         r'"culori"(\s*): "[^"]+"',
         r'"culori"\1:\n            "^4"'
     )
-    ran = checked(audited)
+    ran         = checked(audited)
+    ahead, _, _ = (
+        audited.root / "docs/package.json"
+    ).read_text(encoding="utf-8").partition('"culori"')
 
     assert (ran.returncode, ran.stderr) == (
-        1, "docs/package.json:1 declares culori at ^4, so pin one exact version\n"
+        1,
+        f"docs/package.json:{ahead.count("\n") + 1} declares culori at ^4, "
+        "so pin one exact version\n"
     )
 
 
@@ -194,10 +221,16 @@ def test_a_loose_dependency_an_override_repeats_is_named_once(
     """
     for _ in range(2):
         audited.drift("docs/package.json", r'"vue"(\s*): "3[^"]+"', r'"vue"\1: "^3"')
-    ran = checked(audited)
+    ran         = checked(audited)
+    ahead, _, _ = (
+        audited.root / "docs/package.json"
+    ).read_text(encoding="utf-8").partition('"^3"')
 
-    assert ran.returncode == 1
-    assert ran.stderr.count("declares vue at ^3") == 1
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        f"docs/package.json:{ahead.count("\n") + 1} declares vue at ^3, "
+        "so pin one exact version\n"
+    )
 
 
 def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
