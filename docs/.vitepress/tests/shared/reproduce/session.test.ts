@@ -23,7 +23,7 @@ describe('the session the setup script prints', () => {
   it('prints the version mise reports, gh’s login, the clone, and the setup in the order they ran', () => {
     const rows  = texts(startTape())
     const lines = [
-      'mise: installed successfully', '2026.11.9 macos-arm64', 'Logged in as you', 'Cloning into',
+      'mise: installed successfully', '2026.11.10 macos-arm64', 'Logged in as you', 'Cloning into',
       'Resolving deltas: 100%', '[setup:install] passed'
     ]
     const found = lines.map(line => rows.findIndex(row => row.includes(line)))

@@ -13,9 +13,12 @@ from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
 from contextlib        import AbstractContextManager, nullcontext
+from datetime          import UTC, datetime, timedelta
+from hashlib           import sha256
 from io                import StringIO
 from json              import dumps, loads
 from pathlib           import Path
+from pydantic          import BaseModel
 from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape, findall
@@ -25,17 +28,21 @@ from syrupy.assertion  import SnapshotAssertion
 from sys               import executable
 from task_io           import GhCall, ListedRelease
 from threading         import Event
+from time_machine      import TimeMachineFixture
 from types             import ModuleType
 from unittest.mock     import MagicMock
 
-from tidemark.sources.storage.releases import Pack, Packed, Packs, Release
-from tidemark.sources.storage.store    import Store
+from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar
+from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.samples     import Restaged
 from tidemark.tooling.repo.replays     import Check, Checked, Replay
 
 pytestmark    = mark.reads(".mise")
 type Answerer = Callable[..., list[str]]
+type Records  = tuple[Path, Path]
 type Roller   = Callable[..., None]
 ITEMS         = [99, 64]
+LOCKS         = (".mise/mise.lock", "docs/bun.lock", "uv.lock")
 MERGED        = [
     {
         "number"       : 61,
@@ -84,8 +91,9 @@ PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false", "--target", HEA
 PUBLISHING = (
     f"watch 🌊 Draft and 🌊 Pages on {HEAD} while every check of site:replay runs "
     "over this checkout's data/ with an empty Hamilton cache and parts of the "
-    "samples table are staged again, put the files packs.json pins and the site "
-    f"on 0.4.0 through gha:attach, publish it at {HEAD}, and deploy the site again"
+    "samples table are staged again, unless a recorded proof read the same inputs, "
+    "put the files packs.json pins and the site on 0.4.0 through gha:attach, "
+    f"publish it at {HEAD}, and deploy the site again"
 )
 REDEPLOY = [
     "gh", "workflow", "run", "pages.yml",
@@ -174,9 +182,20 @@ the one the rollover watches.
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
+PART = Restaged(name="a.nc", sampling="0" * 64, stamp={"part": "1" * 64})
+"""
+The part every proof the stand-in for `Matching.read` runs stages again.
+"""
+
+TAR = Tar(cycle="012", pack=Pack.SWOT_EXPERT)
+"""
+The tar `fingerprinted` records, one cycle's tar of a SWOT pack.
+"""
+
 
 @fixture
 def answered(
+    data        : Store,
     drafted     : Drafter,
     fp          : FakeProcess,
     headed      : Header,
@@ -191,8 +210,9 @@ def answered(
     each in the milestone `HELD` gives it until an earlier run moved it, the
     items closed in the released milestone are `MERGED`, and the milestone
     the rollover opens is number 5. The checks `Matching.read` runs read no
-    checkout, and the records of what each tar was packed from are read from
-    no `data/`.
+    checkout, the records of what each tar was packed from are read from no
+    `data/`, and each of `LOCKS`, the lockfiles a proof reads, sits in the
+    test's own folder holding its own path.
 
     Returns:
         A function that registers those answers beside the open milestones,
@@ -244,6 +264,9 @@ def answered(
         the parts `restaged` names differ once staged again.
         """
         pinning(*pinned, heads=pinned_at, kept=kept)
+        for lock in LOCKS:
+            (Store.repository() / lock).parent.mkdir(exist_ok=True, parents=True)
+            (Store.repository() / lock).write_text(lock, encoding="utf-8")
         monkeypatch.setattr(roll, "records", lambda _: {})
         monkeypatch.setattr(Packs, "unmatched", lambda *_: list(unmatched))
         if not checked:
@@ -332,7 +355,7 @@ def checking(
             "    flush = True\n"
             ")\n"
         )
-        checks = {name: (executable, "-c", printing) for name in Checked} | {
+        checks = {name: (executable, "-c", printing) for name in Replay.checks} | {
             Checked.COMPARE: (
                 executable, "-c",
                 printing + "from sys import exit, stderr\n"
@@ -368,6 +391,31 @@ def descriptions(tmp_path: Path) -> dict[str, Path]:
     written["closing"].write_text("The release that shipped.\n", encoding="utf-8")
     written["opening"].write_text("The release that opens.\n", encoding="utf-8")
     return written
+
+
+@fixture
+def proved(
+    answered    : Answerer,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
+) -> Records:
+    """
+    Records a proof through a dry run, each answer `fp` gives kept past its
+    first read, `TAR` packed from one file, and each stage's time printed
+    apart from the stream `capsys` reads.
+
+    Returns:
+        The proof's record and the record of parts, each by its path.
+    """
+    fp.keep_last_process(True)
+    answered()
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("2" * 64))
+    monkeypatch.setattr(roll, "stderr", StringIO())
+    rolled("--dry-run")
+
+    return recordings()
 
 
 @fixture
@@ -417,10 +465,11 @@ def checks(failing: Collection[Checked], restaged: Sequence[str]) -> classmethod
     """
     Stands in for the constructor of `Matching` that runs no check, its
     checks each of `Replay.checks`, passing but those `failing` names, each
-    printing a line naming a gauge, beside the parts `restaged` names.
+    printing a line naming a gauge, beside the parts `restaged` names, with
+    `PART` drawn.
     """
     return classmethod(
-        lambda cls: cls(
+        lambda cls, _: cls(
             checks = tuple(
                 Check(
                     command = join(command),
@@ -429,9 +478,26 @@ def checks(failing: Collection[Checked], restaged: Sequence[str]) -> classmethod
                 )
                 for name, command in Replay.checks.items()
             ),
+            drawn    = (PART,),
             restaged = tuple(restaged)
         )
     )
+
+
+def fingerprinted(digest: str) -> dict[Tar, Packed]:
+    """
+    Records `TAR` as packed from one file holding `digest`.
+    """
+    return {
+        TAR: Packed(
+            fingerprints = {
+                "swot/l2/expert": Fingerprint(
+                    digests  = {"a.nc": digest},
+                    manifest = "{}"
+                )
+            }
+        )
+    }
 
 
 def opened(numbers: Iterable[int]) -> tuple[dict, ...]:
@@ -448,6 +514,28 @@ def opened(numbers: Iterable[int]) -> tuple[dict, ...]:
         }
         for number in numbers
     )
+
+
+def proven(commit: str, roll: ModuleType):
+    """
+    Records a proof of `commit` over no tar and the lockfiles `answered`
+    writes.
+    """
+    roll.Proof(
+        covered  = roll.Covered.read(commit, {}),
+        ended    = "2026-10-14T12:00:00Z",
+        matching = roll.Matching(checks=())
+    ).write(recordings()[0])
+
+
+def recordings() -> Records:
+    """
+    Locates the record of the `0.4` milestone's proof and the record of
+    parts.
+    """
+    folder = Store.cache("roll")
+
+    return folder / "0.4" / "proof.json", folder / "staged.json"
 
 
 @mark.parametrize(
@@ -863,28 +951,35 @@ def test_only_the_top_level_bullets_under_the_tidings_header_count_as_themes(
     assert not writes(fp.calls)
 
 
-def test_a_milestone_github_refuses_to_open_moves_nothing(
-    answered : Answerer,
-    fp       : FakeProcess,
-    rolled   : Roller,
-    subtests : Subtests
+def test_a_later_proof_adds_its_parts_to_those_recorded(
+    monkeypatch : MonkeyPatch,
+    proved      : Records,
+    roll        : ModuleType,
+    rolled      : Roller
 ):
     """
-    Asserts that a milestone GitHub refuses to open, as one already opened
-    by hand, stops the rollover before it moves an item or closes the
-    released milestone. The refusal is registered before the defaults, so it
-    is the first answer the task reads.
+    Asserts that a proof is given every part recorded as checked, and that
+    one that passes adds its own to them, the same part under other digests
+    among them.
     """
-    fp.register(GhCall.api("milestones", body={}, method="POST").argv, returncode=1)
-    answered()
+    _, staged = proved
+    earlier   = PART.model_copy(update={"sampling": "9" * 64})
+    given     = []
+    roll.Staged(parts={earlier}).write(staged)
+    passing = checks((), ()).__func__
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
+    monkeypatch.setattr(
+        roll.Matching,
+        "read",
+        classmethod(lambda cls, parts: given.append(parts) or passing(cls, parts))
+    )
 
-    with raises(CalledProcessError):
-        rolled()
+    rolled("--dry-run")
 
-
-    for command in fp.calls:
-        with subtests.test(command=command):
-            assert "PATCH" not in command
+    assert (given, roll.Staged.recorded(staged).parts) == (
+        [{earlier}],
+        {PART, earlier}
+    )
 
 
 @mark.parametrize(
@@ -1169,27 +1264,28 @@ def test_the_shipment_names_each_file_its_draft_and_the_record_hold_otherwise(
     assert shipment.differing(pinning(*pinned)) == differing
 
 
-def test_a_refused_run_names_the_descriptions_it_drafted(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    rolled       : Roller
+def test_a_milestone_github_refuses_to_open_moves_nothing(
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller,
+    subtests : Subtests
 ):
     """
-    Asserts that a run a condition refuses still names each description it
-    drafted, so the run it points at never sends them unread.
+    Asserts that a milestone GitHub refuses to open, as one already opened
+    by hand, stops the rollover before it moves an item or closes the
+    released milestone. The refusal is registered before the defaults, so it
+    is the first answer the task reads.
     """
-    answered(pinned_at=())
-    for path in descriptions.values():
-        path.unlink()
+    fp.register(GhCall.api("milestones", body={}, method="POST").argv, returncode=1)
+    answered()
 
-    with raises(SystemExit) as refusal:
+    with raises(CalledProcessError):
         rolled()
 
-    assert (
-        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
-            "above, to review before running again."
-        in str(refusal.value)
-    )
+
+    for command in fp.calls:
+        with subtests.test(command=command):
+            assert "PATCH" not in command
 
 
 @mark.parametrize(
@@ -1312,26 +1408,22 @@ def test_the_rollover_publishes_the_draft_at_the_commit_it_read_in_one_step(
     )
 
 
-def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
-    data : Store,
-    roll : ModuleType,
-    sent : list[str]
+def test_a_refused_run_leaves_the_proof_it_would_have_replaced(
+    answered : Answerer,
+    roll     : ModuleType,
+    rolled   : Roller
 ):
     """
-    Asserts that a run naming no description file, once a dry run drafted
-    both under `.cache/roll/`, sends them as they stand there, so the
-    approval of the dry run's plan stands for the text sent.
+    Asserts that a dry run a condition refuses leaves the record of a proof
+    of another commit as it was.
     """
-    folder = Store.cache("roll") / "0.4"
-    folder.mkdir(parents=True)
-    for name, text in DRAFTED.items():
-        (folder / f"{name}.md").write_text(text, encoding="utf-8")
+    answered(pinned_at=())
+    proven(MOVED, roll)
 
-    roll.app([], result_action="return_value")
+    with raises(SystemExit):
+        rolled("--dry-run")
 
-    assert [
-        loads(body)["description"] for body in sent if "description" in loads(body)
-    ] == [DRAFTED["opening"], DRAFTED["closing"]]
+    assert roll.Proof.recorded(recordings()[0]).covered.commit == MOVED
 
 
 @mark.parametrize(
@@ -1510,59 +1602,49 @@ def test_a_release_whose_checks_fail_reaches_no_draft(
     ) == (printed, False, [])
 
 
-def test_a_stage_that_raises_still_prints_its_time(
-    capsys      : CaptureFixture[str],
-    load_task   : TaskLoader,
-    monkeypatch : MonkeyPatch
+def test_a_refused_run_names_the_descriptions_it_drafted(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    rolled       : Roller
 ):
     """
-    Asserts that a stage the rollover stops inside still prints on standard
-    error how long it took, beside its reason past a minute. The task loads
-    inside the test, so the `stderr` it imports is the stream `capsys`
-    reads.
+    Asserts that a run a condition refuses still names each description it
+    drafted, so the run it points at never sends them unread.
     """
-    roll = load_task(".mise/tasks/gha/roll.py")
-    monkeypatch.setattr(roll, "monotonic", iter((0.0, 61.0)).__next__)
+    answered(pinned_at=())
+    for path in descriptions.values():
+        path.unlink()
 
-    with raises(SystemExit), roll.timed(reason="each part is read", stage="staging"):
-        raise SystemExit
-
-    assert capsys.readouterr().err == "staging took 0:01:01, since each part is read\n"
-
-
-def test_each_stage_of_a_roll_prints_its_time(
-    answered    : Answerer,
-    capsys      : CaptureFixture[str],
-    monkeypatch : MonkeyPatch,
-    roll        : ModuleType,
-    rolled      : Roller
-):
-    """
-    Asserts that a roll publishing its draft prints on standard output the
-    line opening its checks, naming the runs it watches meanwhile, and on
-    standard error how long each stage it runs took, in the order each ends,
-    the checks `Matching.read` runs standing in for their own two stages.
-    """
-    answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
-    printed = StringIO()
-    monkeypatch.setattr(roll, "stderr", printed)
-
-    rolled()
+    with raises(SystemExit) as refusal:
+        rolled()
 
     assert (
-        f"{CHECKING} while 🌊 Draft and 🌊 Pages on {HEAD} finish"
-        in capsys.readouterr().out.splitlines(),
-        findall("(?m)^(.+) took ", printed.getvalue())
-    ) == (
-        True,
-        [
-            "reading the milestones, the draft, and the checkout",
-            f"watching 🌊 Draft and 🌊 Pages on {HEAD}",
-            "gha:attach",
-            f"publishing 0.4.0 at {HEAD}",
-            "deploying the site and rolling the milestones over"
-        ]
+        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
+            "above, to review before running again."
+        in str(refusal.value)
     )
+
+
+def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
+    data : Store,
+    roll : ModuleType,
+    sent : list[str]
+):
+    """
+    Asserts that a run naming no description file, once a dry run drafted
+    both under `.cache/roll/`, sends them as they stand there, so the
+    approval of the dry run's plan stands for the text sent.
+    """
+    folder = Store.cache("roll") / "0.4"
+    folder.mkdir(parents=True)
+    for name, text in DRAFTED.items():
+        (folder / f"{name}.md").write_text(text, encoding="utf-8")
+
+    roll.app([], result_action="return_value")
+
+    assert [
+        loads(body)["description"] for body in sent if "description" in loads(body)
+    ] == [DRAFTED["opening"], DRAFTED["closing"]]
 
 
 @mark.parametrize(
@@ -1610,7 +1692,7 @@ def test_a_dry_run_proves_the_draft_and_prints_each_stage_time_sending_nothing(
     monkeypatch.setattr(
         roll.Samples,
         "over",
-        lambda: MagicMock(**{"restaged.return_value": []})
+        lambda: MagicMock(**{"restaged.return_value": {}})
     )
     printed = StringIO()
     monkeypatch.setattr(roll, "stderr", printed)
@@ -1626,6 +1708,343 @@ def test_a_dry_run_proves_the_draft_and_prints_each_stage_time_sending_nothing(
     ) == (stages, drafts == (True,), 0, False, [])
 
 
+def test_a_stage_that_raises_still_prints_its_time(
+    capsys      : CaptureFixture[str],
+    load_task   : TaskLoader,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a stage the rollover stops inside still prints on standard
+    error how long it took, beside its reason past a minute. The task loads
+    inside the test, so the `stderr` it imports is the stream `capsys`
+    reads.
+    """
+    roll = load_task(".mise/tasks/gha/roll.py")
+    monkeypatch.setattr(roll, "monotonic", iter((0.0, 61.0)).__next__)
+
+    with raises(SystemExit), roll.timed(reason="each part is read", stage="staging"):
+        raise SystemExit
+
+    assert capsys.readouterr().err == "staging took 0:01:01, since each part is read\n"
+
+
+@mark.parametrize(
+    "state, words",
+    [
+        param({}, ["--dry-run"], id="dry-run"),
+        param({}, [], id="run"),
+        param({"attaching": 1}, [], id="attach failing"),
+        param({"reread": (False,)}, [], id="published meanwhile"),
+        param({"heads": (HEAD, MOVED)}, [], id="main moved while checking")
+    ]
+)
+def test_a_proof_that_passes_is_recorded_before_any_file_is_sent(
+    answered     : Answerer,
+    monkeypatch  : MonkeyPatch,
+    roll         : ModuleType,
+    rolled       : Roller,
+    state        : dict,
+    time_machine : TimeMachineFixture,
+    words        : list[str]
+):
+    """
+    Asserts that a dry run and a roll each record the commit, what each tar
+    was packed from, each lockfile's digest, what each check found, no part
+    differing, and when the proof ended, an hour after it started, beside
+    the part it staged again in a file of its own, and that a roll refused
+    past its checks leaves both.
+    """
+    answered(**state)
+    passing = roll.Matching.read
+
+    def hourlong(checked: Collection[Restaged]) -> BaseModel:
+        """
+        Runs the checks `checked` is given to, an hour passing meanwhile.
+        """
+        time_machine.shift(timedelta(hours=1))
+        return passing(checked)
+
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("2" * 64))
+    monkeypatch.setattr(roll.Matching, "read", hourlong)
+    time_machine.move_to(datetime(2026, 10, 14, 11, tzinfo=UTC), tick=False)
+
+    with raises(SystemExit) if state else nullcontext():
+        rolled(*words)
+
+    proof, staged = (loads(path.read_bytes()) for path in recordings())
+
+    assert (
+        proof["covered"],
+        proof["matching"],
+        proof["ended"],
+        staged
+    ) == (
+        {
+            "commit" : HEAD,
+            "data"   : {
+                tar.asset: loads(record.model_dump_json())
+                for tar, record in fingerprinted("2" * 64).items()
+            },
+            "locks"  : {lock: sha256(lock.encode()).hexdigest() for lock in LOCKS}
+        },
+        {
+            "checks"   : [
+                {
+                    "command" : join(command),
+                    "passed"  : True,
+                    "lines"   : [f"Hohonu_tide_Bath_ME fails {name}"]
+                }
+                for name, command in Replay.checks.items()
+            ],
+            "restaged" : []
+        },
+        "2026-10-14T12:00:00Z",
+        {"parts": [PART.model_dump(mode="json")]}
+    )
+
+
+@mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
+def test_a_proof_already_held_is_skipped(
+    capsys      : CaptureFixture[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    proved      : Records,
+    roll        : ModuleType,
+    rolled      : Roller,
+    words       : list[str]
+):
+    """
+    Asserts that a run and a dry run over the inputs an earlier proof read
+    run no check, stage no part, and leave both records as they were, naming
+    the commit and when it was proved, and that the run still publishes.
+    """
+    held     = [path.read_bytes() for path in proved]
+    ended    = datetime.fromisoformat(loads(held[0])["ended"])
+    matching = MagicMock()
+    monkeypatch.setattr(roll.Matching, "read", matching)
+    capsys.readouterr()
+
+    rolled(*words)
+
+    printed = capsys.readouterr().out
+    assert (
+        f"ready: {HEAD} was proved at {ended:%Y-%m-%d %H:%M} UTC"
+        in printed.splitlines(),
+        CHECKING in printed,
+        matching.called,
+        [path.read_bytes() for path in proved],
+        PUBLISH in fp.calls
+    ) == (True, False, False, held, not words)
+
+
+@mark.parametrize(
+    "state, refusal",
+    [
+        param({"attaching": 1}, "mise run gha:attach failed", id="attach failing"),
+        param(
+            {"heads": (HEAD, MOVED)},
+            f"main moved from {HEAD} to {MOVED} while the checks ran, so",
+            id = "main moved"
+        ),
+        param(
+            {"runs": (RUNS[1:], RUNS[2:])},
+            f"🌊 Draft had not finished on {HEAD}, so",
+            id = "a run not started"
+        ),
+        param(
+            {"attached": frozendict.fromkeys(PINNED, {})},
+            f"0.4.0 and packs.json on {HEAD} differ in {Release.site}",
+            id = "the site missing"
+        )
+    ]
+)
+def test_a_roll_that_skips_its_proof_still_meets_each_later_refusal(
+    answered : Answerer,
+    fp       : FakeProcess,
+    refusal  : str,
+    roll     : ModuleType,
+    rolled   : Roller,
+    state    : dict
+):
+    """
+    Asserts that a roll skipping a proof it holds still refuses where
+    `gha:attach` fails, `main` moves, a run never started, or the draft
+    lacks the site, writing nothing to GitHub.
+    """
+    answered(**state)
+    proven(HEAD, roll)
+
+    with raises(SystemExit, match=refusal):
+        rolled()
+
+    assert not writes(fp.calls)
+
+
+@mark.parametrize(
+    "changed, differing",
+    [
+        param(("commit",), "the commit", id="the commit"),
+        param(("data",), f"the data/ files of {TAR.asset}", id="data/"),
+        param(
+            ("tar",),
+            f"the data/ files of {Pack.COOPS.asset}, {TAR.asset}",
+            id = "one tar in place of another"
+        ),
+        *(param((lock,), lock, id=lock) for lock in LOCKS),
+        param(
+            ("commit", "data", *LOCKS),
+            f"the commit, the data/ files of {TAR.asset}, {', '.join(LOCKS)}",
+            id = "every input"
+        )
+    ]
+)
+def test_a_changed_input_proves_again_and_is_named(
+    capsys      : CaptureFixture[str],
+    changed     : tuple[str, ...],
+    differing   : str,
+    monkeypatch : MonkeyPatch,
+    proved      : Records,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that a dry run over another commit, another file under `data/`,
+    one tar in place of another, or another lockfile than the recorded proof
+    read names each one that differs, runs the checks, and records the proof
+    again in place of the earlier one.
+    """
+    path, _ = proved
+    if "commit" in changed:
+        path.write_text(path.read_text().replace(HEAD, MOVED), encoding="utf-8")
+    if "data" in changed:
+        monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
+    if "tar" in changed:
+        monkeypatch.setattr(
+            roll,
+            "records",
+            lambda _: {Pack.COOPS.tar: Packed(fingerprints={})}
+        )
+    for lock in {*changed} & {*LOCKS}:
+        (Store.repository() / lock).write_text("another", encoding="utf-8")
+    capsys.readouterr()
+
+    rolled("--dry-run")
+
+    printed = capsys.readouterr().out.splitlines()
+    assert (
+        printed[-2].endswith(f", differing from this run in {differing}"),
+        printed[-1],
+        roll.Proof.recorded(path).covered
+    ) == (
+        True, CHECKING,
+        roll.Covered.read(
+            HEAD,
+            {tar.asset: record for tar, record in roll.records(None).items()}
+        )
+    )
+
+
+@mark.parametrize("lock", LOCKS)
+def test_the_checkout_holds_each_lockfile_a_proof_reads(lock: str):
+    """
+    Asserts that each lockfile a proof hashes sits where it reads it.
+    """
+    assert (ROOT / lock).is_file()
+
+
+@mark.parametrize("text", [param(None, id="missing"), param("{", id="cut short")])
+def test_no_proof_that_reads_runs_the_checks(
+    capsys : CaptureFixture[str],
+    proved : Records,
+    rolled : Roller,
+    text   : str | None
+):
+    """
+    Asserts that a dry run whose two records are missing, or do not read,
+    runs the checks and writes both.
+    """
+    for path in proved:
+        if text is None:
+            path.unlink()
+        else:
+            path.write_text(text, encoding="utf-8")
+    capsys.readouterr()
+
+    rolled("--dry-run")
+
+    proof, staged = (loads(path.read_bytes()) for path in proved)
+    assert (
+        capsys.readouterr().out.splitlines()[-1],
+        proof["covered"]["commit"],
+        staged
+    ) == (CHECKING, HEAD, {"parts": [PART.model_dump(mode="json")]})
+
+
+def test_each_stage_of_a_roll_prints_its_time(
+    answered    : Answerer,
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that a roll publishing its draft prints on standard output the
+    line opening its checks, naming the runs it watches meanwhile, and on
+    standard error how long each stage it runs took, in the order each ends,
+    the checks `Matching.read` runs standing in for their own two stages.
+    """
+    answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
+    printed = StringIO()
+    monkeypatch.setattr(roll, "stderr", printed)
+
+    rolled()
+
+    assert (
+        f"{CHECKING} while 🌊 Draft and 🌊 Pages on {HEAD} finish"
+        in capsys.readouterr().out.splitlines(),
+        findall("(?m)^(.+) took ", printed.getvalue())
+    ) == (
+        True,
+        [
+            "reading the milestones, the draft, and the checkout",
+            f"watching 🌊 Draft and 🌊 Pages on {HEAD}",
+            "gha:attach",
+            f"publishing 0.4.0 at {HEAD}",
+            "deploying the site and rolling the milestones over"
+        ]
+    )
+
+
+@mark.parametrize(
+    "failing, restaged",
+    [
+        param((Checked.COMPARE,), (), id="a check"),
+        param((), ("a.nc",), id="a part differing")
+    ]
+)
+def test_a_proof_that_fails_removes_the_earlier_one_and_records_no_part(
+    failing     : tuple[Checked, ...],
+    monkeypatch : MonkeyPatch,
+    proved      : Records,
+    restaged    : tuple[str, ...],
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that a proof where a check fails or a part differs leaves no
+    record of the earlier proof and the record of parts as it was.
+    """
+    proof, staged = proved
+    roll.Staged().write(staged)
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
+    monkeypatch.setattr(roll.Matching, "read", checks(failing, restaged))
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    assert (proof.exists(), roll.Staged.recorded(staged)) == (False, roll.Staged())
+
+
 def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     checking    : Callable[[bool], None],
     fp          : FakeProcess,
@@ -1638,18 +2057,20 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     checkout, then runs every check of `Replay.checks` there, each with a
     cache folder of its own that holds nothing yet, removed once the checks
     end, rather than the Hamilton cache the checkout keeps, and stages the
-    samples table's parts again on a pool, naming each failing check and
-    each line it printed.
+    samples table's parts again on a pool, given the parts already checked,
+    naming each failing check, each line it printed, and, of the parts
+    drawn, only the one that differs.
     """
     checking(True)
     monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
-    for name in Checked:
+    for name in Replay.checks:
         (roll.Store.cache("hamilton") / name).mkdir(parents=True)
     monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
-    staged = MagicMock(**{"restaged.return_value": ["a.nc"]})
+    other  = PART.model_copy(update={"name": "b.nc"})
+    staged = MagicMock(**{"restaged.return_value": {PART: False, other: True}})
     monkeypatch.setattr(roll.Samples, "over", lambda: staged)
 
-    matching = roll.Matching.read()
+    matching = roll.Matching.read({PART})
     printed  = {
         Path(path): (exists, Path(cwd), installed)
         for path, exists, cwd, installed in (
@@ -1661,16 +2082,17 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
         {path.name: found for path, found in printed.items()},
         [check.passed for check in matching.checks],
         matching.checks[0].lines[1:],
-        matching.restaged,
-        staged.restaged.call_args.args[:2],
+        matching.restaged, matching.drawn,
+        staged.restaged.call_args.args[:3],
         any(path.parent.exists() for path in printed),
         fp.call_count(["mise", "run", "site:install"])
     ) == (
-        dict.fromkeys(map(str, Checked), ("False", tmp_path, "True")),
+        dict.fromkeys(map(str, Replay.checks), ("False", tmp_path, "True")),
         [name != Checked.COMPARE for name in Replay.checks],
         ["Hohonu_tide_Bath_ME holds other readings"],
         ("a.nc",),
-        ("cores", roll.Matching.sampled),
+        (PART, other),
+        ({PART}, "cores", roll.Matching.sampled),
         False, 1
     )
 
@@ -1691,9 +2113,10 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
     Asserts that the rollover and its dry run stop before `gha:attach` puts
     anything on the draft where the install of the site's packages fails,
     naming its command and the command to run again rather than raising its
-    exit status.
+    exit status, and that it leaves no record of an earlier proof.
     """
     answered(checked=True)
+    proven(MOVED, roll)
     fp.register(["mise", "run", "site:install"], returncode=1)
     checking(False)
     monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
@@ -1706,14 +2129,16 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
     assert (
         str(stopped.value),
         ["mise", "run", "--yes", "gha:attach"] in fp.calls,
-        writes(fp.calls)
+        writes(fp.calls),
+        recordings()[0].exists()
     ) == (
         "mise run site:install failed in this checkout, so mise run gha:roll "
         "published nothing. Run it there until it passes, then run mise run "
         f"gha:roll -- --closing={descriptions['closing']} "
         f"--opening={descriptions['opening']} --next=0.5 again.",
         False,
-        []
+        [],
+        False
     )
 
 
@@ -1834,7 +2259,11 @@ def test_the_rollover_watches_each_run_in_progress_while_it_checks(
     monkeypatch.setattr(
         roll.Matching,
         "read",
-        lambda: (checked.set(), started.append(watching.wait(10)), read())[2]
+        lambda parts: (
+            checked.set(),
+            started.append(watching.wait(10)),
+            read(parts)
+        )[2]
     )
     monkeypatch.setattr(
         roll.Runs,

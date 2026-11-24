@@ -39,8 +39,8 @@ from tidemark.tooling.repo.clones        import Clone
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One check a replay runs inside its clone, or `gha:roll` inside the
-    checkout, by the command it runs, whether it passed, and each line it
-    printed.
+    checkout, or the update a replay runs ahead of its checks, by the
+    command it runs, whether it passed, and each line it printed.
     """
 
     command: str
@@ -51,8 +51,8 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     lines: list[str]
     """
     Each line the command printed to stdout or stderr, in the order it
-    printed them, which names what a rebuild reads differently where the
-    check fails.
+    printed them, which names what a rebuild reads differently where a
+    check fails, and why the update stopped where it fails.
     """
 
     passed: bool
@@ -125,12 +125,14 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
 class Checked(StrEnum):
     """
-    Names each check a replay runs inside its clone.
+    Names each check a replay runs inside its clone, beside the update of
+    the samples table it runs there ahead of them.
     """
 
     COMPARE   = auto()
     MEASURE   = auto()
     RENDER    = auto()
+    SAMPLES   = auto()
     SCHEDULE  = auto()
     SNAPSHOTS = auto()
 
@@ -278,6 +280,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     in that order.
     """
 
+    updates: ClassVar[dict[Checked, tuple[str, ...]]] = {
+        Checked.SAMPLES: ("mise", "x", "--", "tidemark", "run", "samples")
+    }
+    """
+    The command bringing the samples table up to date inside the clone
+    before any of `checks` starts, under its name.
+    """
+
     tag: str | None
     """
     The release replayed, by its tag, or none for the working tree.
@@ -344,12 +354,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def failed(self) -> list[Checked]:
         """
-        Reads each check `checks.json` records as failing, in the order
-        `checks` names them.
+        Reads the update and each check `checks.json` records as failing, in
+        the order `Checked` names them.
         """
         checked = loads(self.results.read_text(encoding="utf-8"))
 
-        return [name for name in self.checks if not checked[name]["passed"]]
+        return [
+            name
+            for name in Checked
+            if name in checked and not checked[name]["passed"]
+        ]
 
     @property
     def found(self) -> Path:
@@ -375,8 +389,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def results(self) -> Path:
         """
-        Locates `checks.json` beside the clone, holding what each check
-        found.
+        Locates `checks.json` beside the clone, holding what the update and
+        each check found.
         """
         return self.directory / "checks.json"
 
@@ -416,19 +430,27 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def check(self) -> dict[Checked, Check]:
         """
-        Runs every one of `checks` inside the clone at once, as
-        `Check.every` runs them. Once every check has ended, it writes
-        what each found into `checks.json` beside the clone, in the order
-        `checks` names them.
+        Brings the samples table up to date inside the clone through
+        `updates`, wherever the clone holds the `data:measure` task reading
+        that table, and starts no check where that fails. It otherwise
+        runs every one of `checks` there at once, as `Check.every` runs
+        them. Once every command has ended, it writes what each found into
+        `checks.json` beside the clone, the update first and the checks in
+        the order `checks` names them.
 
         Returns:
-            Each check under its name.
+            The update and each check, under its name.
         """
+        caches  = self.clone.path / ".cache" / "hamilton"
+        reads   = (self.clone.path / ".mise" / "tasks" / "data" / "measure").is_file()
         checked = Check.every(
             self.clone,
-            self.checks,
-            caches = self.clone.path / ".cache" / "hamilton"
+            self.updates if reads else {},
+            caches = caches
         )
+
+        if all(each.passed for each in checked.values()):
+            checked |= Check.every(self.clone, self.checks, caches=caches)
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),
@@ -566,9 +588,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, linking each entry of the checkout's `data/`
-        into the clone's, so the working tree replays over the local store,
-        then shares each of `caches` with the checkout, leaving the installs
-        to `install`.
+        but `data/runs/` into the clone's and dropping a link to it the
+        clone already holds, so the working tree replays over the local
+        store and records its runs in the clone, then shares each of
+        `caches` with the checkout, leaving the installs to `install`.
 
         Returns:
             The clone.
@@ -579,8 +602,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             clone = Clone.tagged(self.clone.path, self.tag)
         else:
             clone = Clone.checkout(self.clone.path)
+            store = Store()
 
-            for kept in Store().root.iterdir():
+            if (runs := clone.path / "data" / store.runs.name).is_symlink():
+                runs.unlink()
+
+            for kept in set(store.root.iterdir()) - {store.runs}:
                 if not (linked := clone.path / "data" / kept.name).exists():
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 

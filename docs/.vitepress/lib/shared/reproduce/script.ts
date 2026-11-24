@@ -101,7 +101,7 @@ export const VERSION = [
   ' / / / / / / (__  )  __/_____/  __/ / / /_____/ /_/ / / /_/ / /__/  __/',
   '/_/ /_/ /_/_/____/\\___/      \\___/_/ /_/     / .___/_/\\__,_/\\___/\\___/',
   '                                            /_/\u001B[0m                 by @jdx',
-  '2026.11.9 macos-arm64 (2026-11-16)',
+  '2026.11.10 macos-arm64 (2026-11-18)',
   '\u001B[2mmise\u001B[0m \u001B[33m\u001B[2mhint\u001B[0m keep mise updated automatically with '
     + '\u001B[1mmise settings self_update.auto=true\u001B[0m',
   ''
