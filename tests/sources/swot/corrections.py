@@ -202,3 +202,17 @@ def test_the_table_of_corrections_sets_out_each_term_once():
         ("Ionosphere", "No", "Applies"),
         ("Sea state bias", "No", "Applies")
     }
+
+
+def test_the_wet_troposphere_rests_on_the_passes_each_height_keeps():
+    """
+    Asserts that the reason the default height reads `ssh_karin_2` counts
+    the passes at the anchors each height keeps and how far the two differ
+    where both do, rather than stating the two match the gauges alike, which
+    the comparison here does not measure.
+    """
+    reason = Correction.WET_TROPOSPHERE.reason
+
+    assert "same accuracy" not in reason
+    assert "of the 894 passes at the six anchors 823 keep five samples" in reason
+    assert "differ by 0.5 cm in the median against a spread of 2.4 cm" in reason

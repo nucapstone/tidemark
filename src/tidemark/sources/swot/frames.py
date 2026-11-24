@@ -644,12 +644,12 @@ class SampleSchema(PartSchema):
         Technical file separates the load tide from `ocean_tide` (Table
         6). The Level 3 file names no ellipsoid for its sum, whereas it
         names its mean sea surface as CNES_CLS_2025, which AVISO publishes
-        above WGS 84. A Level 3 sample counts as good at a `quality_flag`
-        of `good` or `eclipse`, the values 0 and 3 the handbook recommends
-        keeping (§2.5), whatever band `config` names. The product carries
-        no random error or surface type, so those columns stay empty, and
-        the editing that set `quality_flag` already read the surface type
-        (§2.5).
+        above WGS 84 and whose sum carries the level AVISO's calibration
+        gives. A Level 3 sample counts as good at a `quality_flag` of `good`
+        or `eclipse`, the values 0 and 3 the handbook recommends keeping
+        (§2.5), whatever band `config` names. The product carries no random
+        error or surface type, so those columns stay empty, and the editing
+        that set `quality_flag` already read the surface type (§2.5).
         """
         match level:
             case Level.L2:

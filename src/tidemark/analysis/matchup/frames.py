@@ -318,7 +318,8 @@ class ResidualSchema(TableSchema):
     anchor: bool = Field(
         description = (
             "Whether an agency established the gauge's vertical reference, so "
-            "its residual measures SWOT's own error"
+            "its residual holds SWOT's error beside the error of the gauge's tie "
+            "to NAVD 88"
         )
     )
     bias: float = Field(
@@ -434,7 +435,8 @@ class DepartureSchema(ProductSchema):
     anchor: bool = Field(
         description = (
             "Whether an agency established the gauge's vertical reference, so "
-            "its departure measures SWOT's own error"
+            "its departure, taken less the gauge's own median, holds SWOT's error "
+            "about it"
         )
     )
     band: str = Field(

@@ -243,8 +243,11 @@ class Correction(StrEnum):
             case Correction.WET_TROPOSPHERE: return (
                 "Near the coast, land in the radiometer's view spoils its reading of "
                 "the water vapor that delays the radar, where a weather model's "
-                "correction kept more valid measurements with the same accuracy "
-                "against gauges[^gomezenri2026], so $h_S$ reads `ssh_karin_2`, "
+                "correction kept more valid measurements[^gomezenri2026], and of "
+                "the 894 passes at the six anchors 823 keep five samples of "
+                "`ssh_karin_2` within the radius against 264 of `ssh_karin`, where "
+                "the 264 passes both keep differ by 0.5 cm in the median against a "
+                "spread of 2.4 cm, so $h_S$ reads `ssh_karin_2`, "
                 "and the `height` setting reads either product height in its "
                 "place. `ssh_karin_2` also swaps the sea state bias, since "
                 "`ssh_karin` takes `rad_wet_tropo_cor` and `sea_state_bias_cor` "
