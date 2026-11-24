@@ -38,15 +38,16 @@ const SIDES: readonly { name: (tag: string) => string, side: Side }[] = [
   { name: () => 'The rebuild', side: 'rebuild' }
 ]
 /**
- * The pieces of the split preview: its frame, each side under its name and
- * port, ruled beneath in that site's color, and the seam between the sides,
- * across the frame where it is narrow and down it where it is wide.
+ * The pieces of the split preview: its frame, each side under its name and port
+ * on one line, ruled beneath in that site's color, the port layered over the
+ * window's link, and the seam between the sides, across the frame where it is
+ * narrow and down it where it is wide.
  */
 const SPLIT = tv({
   slots: {
     frame : 'grid grid-cols-1 rounded-6 bg-raised @min-352:grid-cols-2',
-    name  : 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b-3 pb-4',
-    port  : 'font-numerals text-12 text-quiet',
+    name  : 'flex items-baseline justify-between gap-8 border-b-3 pb-4',
+    port  : 'relative font-numerals text-12 text-quiet',
     side  : 'grid min-w-0 content-start gap-6 p-8',
     split : '@container block'
   },
@@ -97,8 +98,8 @@ export const OnWindows = defineComponent({
 })
 /**
  * One frame split at a seam, each half the offsets figure as one site draws it
- * live under its own address: the release's on the left and the rebuild's on
- * the right, one above the other in a narrow frame.
+ * live under its own port: the release's on the left and the rebuild's on the
+ * right, one above the other in a narrow frame.
  */
 export const Split = defineComponent({
   name: 'ReproduceSplit',
@@ -119,7 +120,7 @@ export const Split = defineComponent({
               <span class={parts.side()}>
                 <span class={parts.name()}>
                   <span class='caps'><Who side={side}>{name(props.tag)}</Who></span>
-                  <span class={parts.port()}>{PORTS[side]}</span>
+                  <span class={parts.port()} title={PORTS[side]}>{`:${PORTS[side].split(':')[1]}`}</span>
                 </span>
                 <Shrunk tall={0.62}>{h(props.widget)}</Shrunk>
               </span>

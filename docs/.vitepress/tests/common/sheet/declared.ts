@@ -2,7 +2,7 @@ import { type Declaration, type TokenOrValue, type Variable, transformStyleAttri
 import { type StyleValue, h }                                                          from 'vue'
 import { renderToString }                                                              from 'vue/server-renderer'
 
-import lint from '../../../config/.stylelintrc.json' with { type: 'json' }
+import manifest from '../../../../package.json' with { type: 'json' }
 
 import { PLACING }                                 from '../harness/markup.ts'
 import { CLEAR, colorsIn }                         from './colors.ts'
@@ -13,7 +13,7 @@ import { nameOf, picked, thousandth, tokensOf }    from './parsed.ts'
  * Each unit that measures a distance, meaning every unit `site:lint` refuses
  * in a sheet but the two a time is written in.
  */
-const DISTANCES = (lint.rules['unit-disallowed-list'][0] as string[]).filter(unit => !['ms', 's'].includes(unit))
+const DISTANCES = (manifest.stylelint.rules['unit-disallowed-list'][0] as string[]).filter(unit => !['ms', 's'].includes(unit))
 /**
  * A length as `valuesIn` writes one, a number beside a unit that measures a
  * distance, which the parser gives a stroke width written as a bare number.

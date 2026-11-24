@@ -504,8 +504,8 @@ class AvisoSubset(Parts):
     @cached_property
     def declared(self) -> DataSource:
         """
-        Reads the product's entry in `docs/licenses.toml`, whose
-        modifications, producer, and terms each part states.
+        Reads the product's entry in `licenses.toml`, whose modifications,
+        producer, and terms each part states.
         """
         return Licensing.shipped().sources["aviso2024"]
 

@@ -2,28 +2,30 @@ import { fileURLToPath }        from 'node:url'
 import stylelint                from 'stylelint'
 import { describe, expect, it } from 'vitest'
 
-import lint                from '../../config/.stylelintrc.json' with { type: 'json' }
-import { CURVED, EASINGS } from '../common/sheet/curves.ts'
+import manifest            from '../../package.json' with { type: 'json' }
+import { CURVED, EASINGS } from './common/sheet/curves.ts'
+
+const { rules } = manifest.stylelint
 
 /**
- * The rule of each problem Stylelint finds in a sheet of the theme holding one
- * rule that sets `css`, under the site's own configuration.
+ * The rule of each problem Stylelint finds in the sheet at `sheet`, one of the
+ * theme's unless named, holding one rule that sets `css`, under the site's own
+ * configuration.
  */
-const refusing = async (css: string): Promise<string[]> => {
+const refusing = async (css: string, sheet = '../theme/styles/sheet.css'): Promise<string[]> => {
   const { results: [linted] } = await stylelint.lint({
     code         : `.a { ${css}; }`,
-    codeFilename : fileURLToPath(new URL('../../theme/styles/sheet.css', import.meta.url)),
-    configFile   : fileURLToPath(new URL('../../config/.stylelintrc.json', import.meta.url))
+    codeFilename : fileURLToPath(new URL(sheet, import.meta.url))
   })
   return linted!.warnings.map(warning => warning.rule)
 }
 
 describe('a value a hand-written sheet writes out', () => {
   it('refuses every curve the proof reads, as a function anywhere or a keyword in motion', () => {
-    const [eased] = Object.entries(lint.rules['declaration-property-value-disallowed-list'])
+    const [eased] = Object.entries(rules['declaration-property-value-disallowed-list'])
       .filter(([property]) => new RegExp(property.slice(1, -1), 'u').test('transition'))
       .flatMap(([, patterns]) => patterns.map(pattern => new RegExp(pattern.slice(1, -1), 'u')))
-    expect(lint.rules['function-disallowed-list']).toEqual(expect.arrayContaining([...CURVED]))
+    expect(rules['function-disallowed-list']).toEqual(expect.arrayContaining([...CURVED]))
     expect([...EASINGS].filter(keyword => !eased!.test(`opacity var(--t) ${keyword}`))).toStrictEqual([])
   })
 
@@ -42,6 +44,10 @@ describe('a value a hand-written sheet writes out', () => {
     { css: 'stroke-opacity: 40%', rule: 'scale-unlimited/declaration-strict-value' }
   ])('refuses $css through $rule', async ({ css, rule }) => {
     expect(await refusing(css)).toContain(rule)
+  })
+
+  it('refuses a literal in a sheet of the kit, whose own manifest declares no rule', async () => {
+    expect(await refusing('opacity: 0.4', '../../kit/styles/sheet.css')).toContain('scale-unlimited/declaration-strict-value')
   })
 
   it('passes a shorthand reading a declared value for every part', async () => {

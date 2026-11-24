@@ -248,7 +248,7 @@ def test_an_entry_of_a_type_the_file_reads_no_form_for_is_refused(tmp_path: Path
 )
 def test_every_data_product_says_what_the_project_reads_from_it(product: Entry):
     """
-    Asserts that every data product's entry in `docs/references.bib` carries
+    Asserts that every data product's entry in `references.bib` carries
     an `annote`, which no record reads, since the site's citation leaves
     it out.
     """
@@ -263,8 +263,8 @@ def test_every_data_product_the_site_cites_names_a_shorthand_and_a_link(
     product: Dataset
 ):
     """
-    Asserts that every data product `docs/references.bib` holds names the
-    short name a caption shows and carries a DOI or an address.
+    Asserts that every data product `references.bib` holds names the short
+    name a caption shows and carries a DOI or an address.
     """
     assert product.shorthand and (product.doi or product.url)
 
@@ -273,9 +273,8 @@ def test_every_entry_the_bibliography_holds_reads_under_its_key(
     references: Bibliography
 ):
     """
-    Asserts that each entry `docs/references.bib` holds reads under its own
-    key as a study or a data product, so no entry the pages cite is left
-    out.
+    Asserts that each entry `references.bib` holds reads under its own key
+    as a study or a data product, so no entry the pages cite is left out.
     """
     keys = [
         line.partition("{")[2].rstrip(",")

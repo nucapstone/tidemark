@@ -11,11 +11,12 @@ the environment's own `pytest`.
 from collections.abc import Mapping
 from common.hooks    import ROOT
 from common.reads    import SUITE, passed_modules
-from common.tasks    import Placer, Repository
-from os              import environ, pathsep
+from common.tasks    import IDENTITY, Placer
+from dataclasses     import dataclass
+from os              import environ, pathsep, utime
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
-from subprocess      import CompletedProcess, run
+from subprocess      import CompletedProcess, check_output, run
 
 from tidemark.tooling.repo.tree import Tree
 
@@ -27,6 +28,88 @@ pytestmark = mark.reads(
 
 PYTHON = ".mise/tasks/py/affected"
 SITE   = ".mise/tasks/site/affected"
+
+
+@dataclass(frozen=True)
+class Repository:
+    """
+    A scratch git repository at `root` ignoring `.cache/` as the project
+    does, so what a task records there stays out of its tree.
+    """
+
+    root: Path
+
+    def committed(self, files: Mapping[str, str]) -> str:
+        """
+        Writes `files` through `written` and commits every change.
+
+        Returns:
+            The commit's hash.
+        """
+        self.written(files)
+        self.git("add", "--all")
+        self.git(*IDENTITY, "commit", "--message", "change", "--quiet")
+
+        return self.git("rev-parse", "HEAD")
+
+    def git(self, *args: str) -> str:
+        """
+        Runs `git` in the repository.
+
+        Returns:
+            What `git` prints, stripped.
+        """
+        return check_output(["git", *args], cwd=self.root, text=True).strip()
+
+    def rewritten(self, files: Mapping[str, str]):
+        """
+        Writes `files` over tracked files of the same size, as an edit made
+        in the second git last wrote the index. Git checks an entry whose
+        stat matches against the file's content only while the index file is
+        no newer than the entry.
+
+        Sets `core.trustCtime` to `false`, leaving the modification time,
+        the size, the inode, and the owner as the fields git compares.
+        Each file takes a whole-second time in September 2001 before `git
+        update-index --refresh` caches it and again after the edit, which
+        writes the file in place, and the index file then takes the same
+        time. That time is older than any index the test writes.
+        """
+        cached = (10**9, 10**9)
+        self.git("config", "core.trustCtime", "false")
+        paths = [self.root / name for name in files]
+        for path in paths:
+            utime(path, cached)
+        self.git("update-index", "--refresh")
+        self.written(files)
+        for path in [*paths, self.root / ".git/index"]:
+            utime(path, cached)
+
+    def written(self, files: Mapping[str, str | None]):
+        """
+        Writes the text each path in `files` maps to under `root`, removing
+        the file at each path mapped to `None`.
+        """
+        for name, text in files.items():
+            path = self.root / name
+            if text is None:
+                path.unlink()
+            else:
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_text(text, encoding="utf-8")
+
+
+@fixture
+def repository(tmp_path: Path) -> Repository:
+    """
+    Lays out a scratch git repository in `tmp_path` on one commit holding
+    its `.gitignore`.
+    """
+    made = Repository(tmp_path)
+    made.git("init", "--quiet")
+    made.committed({".gitignore": "/.cache/\n"})
+
+    return made
 
 
 def passed(cwd: Path, *args: str) -> set[str]:
@@ -83,16 +166,20 @@ def ran(cwd: Path, task: str, *args: str) -> CompletedProcess:
     )
 
 
-def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repository):
+def test_the_check_runs_the_lints_and_the_selected_tests():
     """
-    Pins that a same-size edit made in the second git last wrote the index
-    reaches the tree the run reads.
+    Pins that `repo:check` runs the lints and the type check `repo:verify`
+    runs, beside the two selected test runs in place of the full suites.
     """
-    tested.rewritten({"tests/fixtures/held.txt": "hold\n"})
+    tasks = Tree().tasks
+    lints = {"gha:lint", "lock:check", "py:lint", "site:lint", "site:typecheck"}
 
-    assert ran(tested.root, PYTHON).stdout.splitlines()[1].split()[1] == tested.git(
-        "hash-object",
-        "tests/fixtures/held.txt"
+    assert (
+        set(tasks["repo:check"].depends),
+        lints <= set(tasks["repo:verify"].depends)
+    ) == (
+        lints | {"py:affected", "site:affected"},
+        True
     )
 
 
@@ -115,20 +202,16 @@ def suite(monkeypatch: MonkeyPatch, repository: Repository) -> Repository:
     return repository
 
 
-def test_the_check_runs_the_lints_and_the_selected_tests():
+def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repository):
     """
-    Pins that `repo:check` runs the lints and the type check `repo:verify`
-    runs, beside the two selected test runs in place of the full suites.
+    Pins that a same-size edit made in the second git last wrote the index
+    reaches the tree the run reads.
     """
-    tasks = Tree().tasks
-    lints = {"gha:lint", "lock:check", "py:lint", "site:lint", "site:typecheck"}
+    tested.rewritten({"tests/fixtures/held.txt": "hold\n"})
 
-    assert (
-        set(tasks["repo:check"].depends),
-        lints <= set(tasks["repo:verify"].depends)
-    ) == (
-        lints | {"py:affected", "site:affected"},
-        True
+    assert ran(tested.root, PYTHON).stdout.splitlines()[1].split()[1] == tested.git(
+        "hash-object",
+        "tests/fixtures/held.txt"
     )
 
 
@@ -144,6 +227,7 @@ def test_the_check_runs_the_lints_and_the_selected_tests():
             {"tests/test_spawner.py"},
             id = "declared-listing"
         ),
+        param({"listed/one.txt": None}, {"tests/test_spawner.py"}, id="removed"),
         param(
             {"tests/test_bystander.py": "def test_nothing(): assert True\n"},
             {"tests/test_bystander.py"},
@@ -164,7 +248,7 @@ def test_the_check_runs_the_lints_and_the_selected_tests():
 )
 @mark.parametrize("workers", ["0", "1"], ids=["serial", "xdist"])
 def test_a_change_reruns_the_tests_reading_it(
-    change   : Mapping[str, str],
+    change   : Mapping[str, str | None],
     selected : set[str],
     suite    : Repository,
     workers  : str
