@@ -900,8 +900,8 @@ def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
 ):
     """
     Asserts that a description this run drafted from a title `drafts:lint`
-    fails is refused, while the one it passes reads as one to review that
-    the closing line leaves out.
+    fails is refused, its text still shown beneath the plan, while the one
+    it passes reads as one to review that the closing line leaves out.
     """
     answered(items=(opened([70])[0] | {"title": "Load \N{EM DASH} the gauges"},))
     for path in descriptions.values():
@@ -914,12 +914,14 @@ def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
 
     assert (
         [line for line in printed if line.startswith("review: ")],
+        "  - Load \N{EM DASH} the gauges" in printed,
         printed[-1]
     ) == (
         [
             f"review: {descriptions['closing']}, which this run drafted. Rewrite it "
             "where it needs it before any run that sends it."
         ],
+        True,
         f"0.4.0 blocked by: {descriptions['opening']} fails drafts:lint or holds no "
         "text"
     )
