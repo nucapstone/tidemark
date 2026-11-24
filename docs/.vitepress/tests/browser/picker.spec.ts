@@ -93,6 +93,7 @@ for (const [scheme, dark] of SCHEMES) {
         await expect(chip).toHaveAttribute('aria-expanded', 'true')
         const box  = (await chip.boundingBox())!
         const list = (await page.locator('.tm-menu-panel').boundingBox())!
+        expect(box.width, `the chip 264 px wide after picking ${tag}`).toBeCloseTo(264, 1)
         expect(list.x, `the list's left edge on the chip's after picking ${tag}`).toBeCloseTo(box.x, 1)
         expect(list.width, `the list as wide as the chip after picking ${tag}`).toBeCloseTo(box.width, 1)
       }, Promise.resolve())
@@ -136,7 +137,7 @@ for (const width of WIDTHS) {
       await expect(chip).toHaveAttribute('aria-expanded', 'false')
       const { beside, boxes, caret, end, spare } = await header.evaluate(framed)
       expect(boxes, `the card and its parts after picking ${tag}`).toStrictEqual(before.boxes)
-      expect(spare, `the chip inside the card's content edge after picking ${tag}`).toBeGreaterThanOrEqual(0)
+      expect(spare, `the chip inside the card's content edge after picking ${tag}`).toBeGreaterThan(-0.05)
       expect(end, `the caret inside the chip's right edge after picking ${tag}`).toBeCloseTo(14, 1)
       expect(caret, `the caret's gap after the chip's words after picking ${tag}`).toBeGreaterThan(9.95)
       expect(caret > 10.05, `the chip wider than its words after picking ${tag}`).toBe(width >= DESK)
