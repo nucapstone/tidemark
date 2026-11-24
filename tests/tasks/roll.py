@@ -1867,8 +1867,9 @@ def test_a_roll_that_skips_its_proof_still_meets_each_later_refusal(
     state    : dict
 ):
     """
-    Asserts that a roll skipping a proof it holds still refuses on each
-    condition it reads past the checks, writing nothing to GitHub.
+    Asserts that a roll skipping a proof it holds still refuses where
+    `gha:attach` fails, `main` moves, a run never started, or the draft
+    lacks the site, writing nothing to GitHub.
     """
     answered(**state)
     proven(HEAD, roll)
@@ -1886,13 +1887,8 @@ def test_a_roll_that_skips_its_proof_still_meets_each_later_refusal(
         param(("data",), f"the data/ files of {TAR.asset}", id="data/"),
         param(
             ("tar",),
-            f"the data/ files of {TAR.asset}",
-            id = "a tar no longer packed"
-        ),
-        param(
-            ("added",),
-            f"the data/ files of {TAR.asset}",
-            id = "a tar newly packed"
+            f"the data/ files of {Pack.COOPS.asset}, {TAR.asset}",
+            id = "one tar in place of another"
         ),
         *(param((lock,), lock, id=lock) for lock in LOCKS),
         param(
@@ -1913,7 +1909,7 @@ def test_a_changed_input_proves_again_and_is_named(
 ):
     """
     Asserts that a dry run over another commit, another file under `data/`,
-    a tar fewer, a tar more, or another lockfile than the recorded proof
+    one tar in place of another, or another lockfile than the recorded proof
     read names each one that differs, runs the checks, and records the proof
     again in place of the earlier one.
     """
@@ -1923,11 +1919,11 @@ def test_a_changed_input_proves_again_and_is_named(
     if "data" in changed:
         monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
     if "tar" in changed:
-        monkeypatch.setattr(roll, "records", lambda _: {})
-    if "added" in changed:
-        roll.Proof.recorded(path).model_copy(
-            update = {"covered": roll.Covered.read(HEAD, {})}
-        ).write(path)
+        monkeypatch.setattr(
+            roll,
+            "records",
+            lambda _: {Pack.COOPS.tar: Packed(fingerprints={})}
+        )
     for lock in {*changed} & {*LOCKS}:
         (Store.repository() / lock).write_text("another", encoding="utf-8")
     capsys.readouterr()

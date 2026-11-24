@@ -351,25 +351,36 @@ def test_a_part_whose_fetch_or_sampling_changed_is_unchecked_again(
     granules    : list[Granule],
     monkeypatch : MonkeyPatch,
     subset      : Subset,
+    subtests    : Subtests,
     table       : Samples
 ):
     """
     Asserts that a part compares equal to itself drawn again, and unequal
-    once the part holds other bytes or what every part is read with changes.
+    once the part holds other bytes or what every part is read with changes,
+    so a draw takes it ahead of a part checked under its present digests.
     """
-    part = parted(granules[0], subset)
+    first, second = (parted(granule, subset) for granule in granules[:2])
     table.update(cores)
-    before = [*table.restaged((), cores, 1, Random(0))]
+    before = {*table.restaged((), cores, 2, Random(0))}
 
-    assert [drawn.name for drawn in before] == [part.name]
-    assert [*table.restaged((), cores, 1, Random(0))] == before
+    assert {drawn.name for drawn in before} == {first.name, second.name}
+    assert {*table.restaged((), cores, 2, Random(0))} == before
 
     if changed == "fetch":
-        rewritten(part, subset)
+        rewritten(first, subset)
     else:
         monkeypatch.setattr(Sampling, "libraries", ("polars",))
 
-    assert not {*table.restaged((), cores, 1, Random(0))} & {*before}
+    now     = {part.name: part for part in table.restaged((), cores, 2, Random(0))}
+    checked = before | {now[second.name]}
+
+    assert now[first.name] not in before
+
+    for seed in range(4):
+        with subtests.test(seed=seed):
+            assert [*table.restaged(checked, cores, 1, Random(seed))] == [
+                now[first.name]
+            ]
 
 
 @mark.parametrize(
