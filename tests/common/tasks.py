@@ -6,7 +6,7 @@ registers the lockfile `uv pip compile` answers with, `Header`, the type
 of the function the `headed` fixture returns, which registers the commit
 `main` heads after each fetch of it, `Drafter`, the type of the function the
 `drafted` fixture returns, which registers one read of the open milestones
-and the releases carrying `0.4.0`, `Lister`, the type of the functions the
+and the releases carrying one tag, `Lister`, the type of the functions the
 `listed` and the `milestoned` fixtures return, which register the pages
 `gh` answers a GitHub listing's read with, `ManifestWriter`, the type
 of the writer the `manifest` fixture returns, which puts the TOML text

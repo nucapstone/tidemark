@@ -6,16 +6,18 @@ measure` read beside the rate of each GNSS station they took the land's
 motion from, and the service answers `tidemark catalog` recorded, which
 each writes as `parts.json` in the manifests folder and reads back under
 `--check`, so a rebuild reads exactly what the shipped tables were built
-from.
+from. Beside it sit `Share`, the share of that check `--only` names, and
+`Digests`, the SHA-256 of each SWOT part the share hashing them found.
 """
 
 from collections.abc     import Callable, Iterable, Mapping
 from concurrent.futures  import ThreadPoolExecutor
+from enum                import StrEnum, auto
 from importlib.resources import files
 from json                import dumps
 from operator            import attrgetter
 from pathlib             import Path
-from pydantic            import BaseModel
+from pydantic            import BaseModel, RootModel, ValidationError
 from typing              import ClassVar, Literal, Self, get_args
 
 from tidemark.analysis.geodesy.motion  import MidasTable, Velocity
@@ -27,9 +29,99 @@ from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import GaugeSeries, Series
 from tidemark.sources.services.tapes   import Tape
 from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
-from tidemark.sources.swot.schemas     import Parts
+from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.swot.schemas     import Parts, Subset
 
 type Command = Literal["catalog", "compare", "measure", "schedule"]
+
+
+class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
+    """
+    The SHA-256 of each SWOT part `tidemark compare` and `tidemark measure`
+    last hashed under `--only parts`, in hexadecimal, under the part's name
+    and the path of its directory below `data/`, such as `swot/l2/expert`,
+    which `--only tables` reads in place of the parts.
+    """
+
+    def hashed(
+        self,
+        held     : Mapping[str, Mapping[str, str]],
+        recorded : Mapping[str, Fingerprint]
+    ) -> Self:
+        """
+        Replaces the digest of each part `recorded` names with the one
+        `held` gives it, dropping each `held` lacks and keeping the digest
+        of every other part.
+
+        Args:
+            held: The digest of each part hashed now, as `Origins.held`
+                  hashes them.
+            recorded: What a command recorded of each directory hashed.
+        """
+        return type(self)(
+            self.root | {
+                folder: {
+                    name: digest
+                    for name, digest in self.root.get(folder, {}).items()
+                    if name not in kept.digests
+                } | held[folder]
+                for folder, kept in recorded.items()
+            }
+        )
+
+    @staticmethod
+    def path() -> Path:
+        """
+        Locates `digests.json` in `data/swot/`, whether or not a check has
+        written it yet.
+        """
+        return Store().directory(Source.SWOT) / "digests.json"
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads the digests kept, none where none were kept or the file
+        holding them no longer reads as digests.
+        """
+        try:
+            return cls.model_validate_json(cls.path().read_bytes())
+        except FileNotFoundError, ValidationError:
+            return cls(frozendict())
+
+    def unnamed(self, recorded: Mapping[str, Fingerprint]) -> dict[str, int]:
+        """
+        Counts the parts `recorded` names in each directory that the digests
+        do not name under the recorded SHA-256.
+
+        Returns:
+            Each count under its directory's path, leaving out each
+            directory whose parts the digests all name.
+        """
+        return {
+            folder: count
+            for folder, kept in recorded.items()
+            if (count := len(kept.digests.items() - self.root.get(folder, {}).items()))
+        }
+
+    def write(self):
+        """
+        Writes the digests as `Store.replacing` writes a file.
+        """
+        self.path().parent.mkdir(exist_ok=True, parents=True)
+
+        with Store.replacing(self.path()) as partial:
+            partial.write_text(self.model_dump_json(indent=2), encoding="utf-8")
+
+
+class Share(StrEnum):
+    """
+    Names a share of the check `tidemark compare` and `tidemark measure`
+    run, `PARTS` hashing the SWOT parts `parts.json` records and `TABLES`
+    computing the tables on the digests `PARTS` kept.
+    """
+
+    PARTS  = auto()
+    TABLES = auto()
 
 
 class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -101,6 +193,48 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             path for path in parts.passes if path.name in named
         ]
 
+    def astray(self, command: Command) -> dict[Path, str]:
+        """
+        Compares the readings of each gauge's series `command` recorded
+        with the ones `series` reads up to the newest of them, as
+        `Series.checked` pins them, hashing each column apart only for a
+        gauge whose readings differ, and, where it recorded any velocities,
+        the gauges they name with every gauge the catalog names.
+
+        Returns:
+            Each gauge's directory the store lacks or holding other readings
+            up to the newest recorded, as its path under the `root` of
+            `command`, and the record itself where its velocities leave a
+            gauge out, each beside what is wrong with it, which for a
+            gauge's readings `Pinned.against` words, and nothing where every
+            reading and gauge is as recorded.
+        """
+        root    = self.root(command)
+        series  = {self.folder(command, each): each for each in self.series(command)}
+        checked = self.pinned(series.values(), attrgetter("checked"))
+        differ  = {
+            folder: kept.readings
+            for folder, kept in getattr(self, command).items()
+            if kept.readings and not kept.readings.same(checked.get(series.get(folder)))
+        }
+        pinned = self.pinned(series[folder] for folder in differ if folder in series)
+        velocities = self.velocities.get(command, {})
+        missing    = sorted(
+            set(Catalog.shipped().stations[KEY])
+            - {gauge for each in velocities.values() for gauge in each.gauges}
+        ) if velocities else []
+
+        return {
+            root / folder: (
+                readings.against(pinned.get(series.get(folder)))
+                if (root / folder).is_dir() else "is missing"
+            )
+            for folder, readings in differ.items()
+        } | (
+            {self.destination(): f"records no GNSS station for {', '.join(missing)}"}
+            if missing else {}
+        )
+
     @classmethod
     def destination(cls) -> Path:
         """
@@ -151,9 +285,9 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         source revised, or for `tidemark catalog` naming that rebuild alone.
         """
         return [
-            self.restoring(command, path, problem)
+            failure
             for command in commands or get_args(Command.__value__)
-            for path, problem in self.lacking(command).items()
+            for failure in self.restored(command, self.lacking(command))
         ]
 
     @classmethod
@@ -171,6 +305,48 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         recorded where it recorded any, or else as `data/gnss/` holds it.
         """
         return MidasTable(velocities=self.velocities.get(command))
+
+    def hashed(self, command: Command) -> list[Failure]:
+        """
+        Hashes each SWOT part `command` recorded, keeps what it hashed in
+        `Digests`, and writes the failure line `failures` writes for each
+        part missing or differing.
+        """
+        recorded = self.swot(command)
+        held     = self.held(command, recorded)
+        (
+            Digests.read()
+                   .hashed(held, recorded)
+                   .write()
+        )
+
+        return self.restored(command, self.unlike(command, held))
+
+    def held(
+        self,
+        command : Command,
+        folders : Iterable[str]
+    ) -> dict[str, frozendict[str, str]]:
+        """
+        Hashes each file `command` recorded in each of `folders` that the
+        store holds now.
+
+        Returns:
+            The SHA-256 of each, under its name and its directory's path
+            below the `root` of `command`.
+        """
+        return {
+            folder: Fingerprint.read(
+                directory,
+                [
+                    path
+                    for name in getattr(self, command)[folder].digests
+                    if (path := directory / name).is_file()
+                ]
+            ).digests
+            for folder in folders
+            for directory in [self.root(command) / folder]
+        }
 
     def kept(
         self,
@@ -220,66 +396,18 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def lacking(self, command: Command) -> dict[Path, str]:
         """
-        Compares each part `command` recorded with the part of that name
-        the store holds now, hashing each one the store holds, the readings
-        of each gauge's series it recorded with the ones `series` reads up
-        to the newest of them, as `Series.checked` pins them, hashing each
-        column apart only for a gauge whose readings differ, and, where it
-        recorded any velocities, the gauges they name with every gauge the
-        catalog names.
+        Compares each part `command` recorded with the part of that name the
+        store holds now, hashing each one the store holds, and what else it
+        recorded with the store as `astray` compares it.
 
         Returns:
-            Each part the store lacks or holds under another SHA-256 than
-            the recorded one, and each gauge's directory the store lacks or
-            holding other readings up to the newest recorded, as its path
-            under the `root` of `command`, and the record itself where its
-            velocities leave a gauge out, each beside what is wrong with it,
-            which for a gauge's readings `Pinned.against` words, and nothing
+            What `unlike` and `astray` return, the parts first, and nothing
             where every part, reading, and gauge is as recorded.
         """
-        root     = self.root(command)
-        recorded = getattr(self, command)
-        series   = {self.folder(command, each): each for each in self.series(command)}
-        checked  = self.pinned(series.values(), attrgetter("checked"))
-        differ   = {
-            folder: kept.readings
-            for folder, kept in recorded.items()
-            if kept.readings and not kept.readings.same(checked.get(series.get(folder)))
-        }
-        pinned = self.pinned(series[folder] for folder in differ if folder in series)
-        held   = {
-            folder: Fingerprint.read(
-                root / folder,
-                [
-                    path
-                    for name in kept.digests
-                    if (path := root / folder / name).is_file()
-                ]
-            ).digests
-            for folder, kept in recorded.items()
-        }
-        velocities = self.velocities.get(command, {})
-        missing    = sorted(
-            set(Catalog.shipped().stations[KEY])
-            - {gauge for each in velocities.values() for gauge in each.gauges}
-        ) if velocities else []
-
-        return {
-            (path := root / folder / name):
-                "differs from the part recorded" if path.is_file() else "is missing"
-            for folder, kept in recorded.items()
-            for name, digest in kept.digests.items()
-            if held[folder].get(name) != digest
-        } | {
-            root / folder: (
-                readings.against(pinned.get(series.get(folder)))
-                if (root / folder).is_dir() else "is missing"
-            )
-            for folder, readings in differ.items()
-        } | (
-            {self.destination(): f"records no GNSS station for {', '.join(missing)}"}
-            if missing else {}
-        )
+        return self.unlike(
+            command,
+            self.held(command, getattr(self, command))
+        ) | self.astray(command)
 
     def named(self, command: Command, parts: Parts) -> frozenset[str] | None:
         """
@@ -315,8 +443,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return {
             (root / folder).relative_to(swot).as_posix(): recorded
-            for folder, recorded in getattr(self, command).items()
-            if (root / folder).is_relative_to(swot)
+            for folder, recorded in self.swot(command).items()
         }
 
     @staticmethod
@@ -353,6 +480,17 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ).values()
             for name in recorded.digests
         )
+
+    @classmethod
+    def restored(cls, command: Command, problems: Mapping[Path, str]) -> list[Failure]:
+        """
+        Writes the failure line `restoring` writes for each path of
+        `problems`, beside the problem it holds.
+        """
+        return [
+            cls.restoring(command, path, problem)
+            for path, problem in problems.items()
+        ]
 
     @classmethod
     def restoring(cls, command: Command, path: Path, problem: str) -> Failure:
@@ -423,19 +561,130 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return cls.model_validate_json(path.read_bytes()) if path.is_file() else cls()
 
-    def stopped(self, command: Command, shown: Screen, *, check: bool) -> bool:
+    def stopped(
+        self,
+        command : Command,
+        shown   : Screen,
+        *,
+        check   : bool,
+        only    : Share | None = None
+    ) -> bool:
         """
-        Prints on `shown` the failure lines `failures` writes for `command`
-        under `check`, which a check prints before computing anything.
+        Prints on `shown` the failure lines a check prints before computing
+        anything, the ones `failures` writes for `command` under `check`,
+        or where `only` names a share of the check, the ones `hashed` writes
+        for the parts and `unproven` for the tables.
 
         Returns:
             Whether `command` stops, meaning a failure line was printed.
         """
-        if check and (lacking := self.failures(command)):
-            shown.errors.print(*lacking)
-            return True
+        match only:
+            case Share.PARTS  : found = self.hashed(command)
+            case Share.TABLES : found = self.unproven(command)
+            case None         : found = self.failures(command) if check else []
 
-        return False
+        if found:
+            shown.errors.print(*found)
+
+        return bool(found)
+
+    def swot(self, command: Command) -> dict[str, Fingerprint]:
+        """
+        Reads the SWOT parts `command` recorded, under each directory
+        holding them below its `root`.
+        """
+        root = self.root(command)
+        swot = Store().directory(Source.SWOT)
+
+        return {
+            folder: recorded
+            for folder, recorded in getattr(self, command).items()
+            if (root / folder).is_relative_to(swot)
+        }
+
+    def unlike(
+        self,
+        command : Command,
+        held    : Mapping[str, Mapping[str, str]]
+    ) -> dict[Path, str]:
+        """
+        Compares each part `command` recorded in a directory of `held` with
+        the digest `held` gives it.
+
+        Returns:
+            Each part the store lacks or holds under another SHA-256 than
+            the recorded one, as its path under the `root` of `command`,
+            beside what is wrong with it.
+        """
+        return {
+            (path := self.root(command) / folder / name):
+                "differs from the part recorded" if path.is_file() else "is missing"
+            for folder, digests in held.items()
+            for name, digest in getattr(self, command)[folder].digests.items()
+            if digests.get(name) != digest
+        }
+
+    def unproven(self, command: Command) -> list[Failure]:
+        """
+        Writes the failure lines that stop `command` computing its tables
+        without the parts it recorded:
+
+        - Each Expert part `tidemark compare` reads a nadir track of that the
+          store lacks or holds under another SHA-256, as `unlike` finds them
+        - Each gauge and the record itself, as `astray` finds them
+        - Each other directory holding a part `Digests` does not name under
+          the recorded SHA-256, naming the run that hashes the parts
+        - The samples table where `Samples.unstaged` names a part, naming
+          the fetch that fills it
+        - The record itself where it names no part
+        """
+        root     = self.root(command)
+        recorded = self.swot(command)
+        table    = Samples.over()
+        read     = recorded.keys() & (
+            {self.folder(command, Subset.over())} if command == "compare" else set()
+        )
+        unstaged = table.unstaged(
+            {
+                fetch: recorded[folder].digests
+                for fetch in table.fetches
+                if (folder := self.folder(command, fetch)) in recorded
+            }
+        )
+        problems = {
+            **self.unlike(command, self.held(command, read)),
+            **self.astray(command),
+            **({} if recorded else {self.destination(): "records no SWOT part"})
+        }
+
+        return [
+            *self.restored(command, problems),
+            *(
+                Failure(
+                    item    = relative(root / folder),
+                    link    = documented(f"reproduce/commands#tidemark-{command}"),
+                    problem = f"holds no digest of {count:,} of its recorded parts",
+                    remedy  = f"mise run data:{command} -- --only parts"
+                )
+                for folder, count in (
+                    Digests.read()
+                           .unnamed(recorded)
+                           .items()
+                )
+                if folder not in read
+            ),
+            *(
+                [
+                    Failure(
+                        item    = relative(table.folder()),
+                        link    = documented("reproduce/commands#tidemark-fetch-swot"),
+                        problem = f"lacks {len(unstaged):,} of the recorded parts",
+                        remedy  = "mise run data:fetch:swot"
+                    )
+                ]
+                if unstaged else []
+            )
+        ]
 
     def write(self):
         """
