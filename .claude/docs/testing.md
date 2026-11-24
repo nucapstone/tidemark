@@ -250,11 +250,10 @@ A change meets the tests at two tiers, the fast check locally and the full suite
 - `site:affected` runs `vitest --changed` against the commit the branch left `main` at, since a bare `--changed` reads only uncommitted files, and `forceRerunTriggers` in `docs/.vitepress/config/vitest.config.ts` runs every site test once a file outside Vite's module graph changes (*the suite's config and plugins, `bun.lock`, a stylesheet, a snapshot, a page, `pyproject.toml`, `.mise/`, the tables*)
 - Neither selected run measures coverage, builds the site, runs `repo:audit`, or exercises the orderings a full shuffled run reaches, which CI covers on every push to a pull request out of draft
 - A pull request is ready only once CI is green on its head SHA, and a failing row goes back to a fresh builder as a finding, per `/build` → Step 14a
-- `mise stamp` runs `mise verify` unless a passing run already holds the same tree on disk, tool versions, platform, and day, so a second full local sweep of an unchanged tree is skipped
 
 ## Heavy Runs
 
-A heavy run means `mise verify`, `mise stamp`, `mise check`, `mise test`, `mise cover`, a `site:` test task, `pytest`, Vitest, or a Playwright run, and every agent and skill that starts one keeps the bullets below.
+A heavy run means `mise verify`, `mise check`, `mise test`, `mise cover`, a `site:` test task, `pytest`, Vitest, or a Playwright run, and every agent and skill that starts one keeps the bullets below.
 
 - Wait on it in the foreground or watch it with a `Monitor`, and stop it with `TaskStop` before the turn ends otherwise, because a run left in the background past the end of a turn holds the machine's cores with nothing reading its result
 - Pass no worker or job count (*`-n 4`, `--numprocesses=4`, `--maxWorkers`, `--workers`, `MISE_JOBS`*), because the `--numprocesses=auto` in `[tool.pytest].addopts` and each runner's own default size the run, and `PYTEST_XDIST_AUTO_NUM_WORKERS` sets how many workers `auto` starts on a machine sharing its cores
