@@ -870,8 +870,8 @@ def test_the_bibliography_is_read_once_for_the_notice(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that `tidemark pack` reads `docs/references.bib` once, however
-    many tars it writes.
+    Asserts that `tidemark pack` reads `references.bib` once, however many
+    tars it writes.
     """
     read = Mock(wraps=Bibliography.read)
     monkeypatch.setattr(Bibliography, "read", read)

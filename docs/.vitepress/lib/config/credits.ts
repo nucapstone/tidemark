@@ -32,8 +32,8 @@ const credit = (md: MarkdownRenderer, { citation, key, kind, short, year }: Ship
 /**
  * Renders each source's citation ahead of its link, beside the address the
  * link opens, the kinds, and the short name and year of each source
- * `docs:render` writes from `docs/licenses.toml`, and what each sealed
- * source's badge says Tidemark changed the same way.
+ * `docs:render` writes from `licenses.toml`, and what each sealed source's badge
+ * says Tidemark changed the same way.
  *
  * Args:
  *   srcDir: The folder the site's pages sit in.
