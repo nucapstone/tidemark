@@ -16,7 +16,7 @@ from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
 from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
 from polars.testing  import assert_frame_equal
-from pytest          import MonkeyPatch, approx, fixture, mark, raises
+from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 from unittest.mock   import MagicMock
 
 from tidemark.analysis.geodesy.motion       import MidasTable
@@ -1190,6 +1190,55 @@ def test_a_level_3_sample_takes_the_load_tide_of_the_expert_samples_alone():
 
     assert row["product"] == Level.L3
     assert row["height_ellipsoid"] == approx(-26.975)
+
+
+@mark.parametrize(
+    ("level", "ocean", "shift"),
+    [
+        param(Level.L2, True, -0.0047465, id="level 2 over the ocean"),
+        param(Level.L2, False, -0.010, id="level 2 over land"),
+        param(Level.L3, True, 0.0052535, id="level 3")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_pass_keeps_the_ocean_part_of_the_pole_tide(
+    level : Level,
+    ocean : bool,
+    shift : float
+):
+    """
+    Asserts that a pole tide of 1 cm moves a Level 2 pass over the ocean by
+    the ground's own part of it and one over land by all of it, whereas it
+    raises a Level 3 pass by the ocean's part.
+    """
+    surrounding(6, level, ocean=ocean, pole=0.010)
+
+    (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+
+    assert row["product"] == level
+    assert row["height_ellipsoid"] == approx(-26.975 + shift, abs=1e-6)
+
+
+@mark.usefixtures("data")
+def test_a_level_3_sample_takes_its_pole_tide_from_the_expert_samples_over_the_ocean():
+    """
+    Asserts that a Level 3 sample takes the median pole tide of the Expert
+    samples of its pass over the ocean alone, none of theirs over land, and
+    has no height where every one lies over land.
+    """
+    kept(
+        Level.L3,
+        [
+            sample(-27.0, Level.L3, meters=500.0, pole=0.010),
+            sample(-27.0, Level.L3, meters=1_000.0, ocean=False, pole=0.030),
+            sample(-27.0, Level.L3, cycle_number=30, ocean=False, pole=0.030)
+        ]
+    )
+    nearby  = near(PipelineConfig()).collect().sort("cycle_number", "distance")
+    heights = nearby["height_ellipsoid"].to_list()
+
+    assert heights[:2] == approx([-27.0 + 0.0052535] * 2, abs=1e-6)
+    assert heights[2] is None
 
 
 @mark.parametrize("withheld", ["geoid", "gnss"])

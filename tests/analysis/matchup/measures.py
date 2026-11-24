@@ -33,6 +33,7 @@ from tidemark.sources.storage.store     import Snapshot
 pytestmark = mark.reads("src/tidemark")
 
 BOUND = 0.7
+SOLID = 0.002 * 0.4746501
 WELLS = "Hohonu_tide_Wells_ME"
 """
 `BOUND` is the largest share of what a read holding the samples near 160
@@ -42,7 +43,8 @@ gauge at a time on the same Polars pool. It sits near the midpoint between
 column of every gauge's samples at once reached, over five runs at each of
 1, 4, 10, and 16 threads on a 10-core Mac on Polars 2.1.0, while a read
 holding only the columns `Measure.over` reads reached 0.906 to 0.927.
-`WELLS` is a second gauge a pass crosses beside Bath.
+`SOLID` is the part of the pole tide of `TERMS` the ground's own motion
+holds, in meters. `WELLS` is a second gauge a pass crosses beside Bath.
 """
 
 
@@ -81,15 +83,15 @@ def aside(
 @mark.parametrize(
     ("level", "corrected", "above"),
     [
-        param(Level.L2, False, -27.0 + 28.0 - 0.2 - 0.04 - 0.002, id="l2"),
-        param(Level.L2, True, -27.0 + 28.0 - 0.2 - 0.04 - 0.002 + 0.03, id="l2-xover"),
+        param(Level.L2, False, -27.0 + 28.0 - 0.2 - 0.04 - SOLID, id="l2"),
+        param(Level.L2, True, -27.0 + 28.0 - 0.2 - 0.04 - SOLID + 0.03, id="l2-xover"),
         param(
             Level.L3,
             False,
-            0.3 + 0.1 + 0.5 + 0.01 - 0.04 - 0.02,
+            0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID - 0.02,
             id = "l3-uncalibrated"
         ),
-        param(Level.L3, True, 0.3 + 0.1 + 0.5 + 0.01 - 0.04, id="l3")
+        param(Level.L3, True, 0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID, id="l3")
     ]
 )
 def test_surfaced_reads_the_height_above_the_mean_sea_surface(
@@ -99,10 +101,11 @@ def test_surfaced_reads_the_height_above_the_mean_sea_surface(
 ):
     """
     Asserts that a Level 2 sample's height is `ssh_karin` less the mean sea
-    surface and the solid Earth, load, and pole tides, adding the crossover
-    correction where corrected, and that a Level 3 sample's adds back the
-    atmosphere's response, the ocean tide, and the internal tide, takes out
-    the load tide, and takes out the calibration where not corrected.
+    surface, the solid Earth and load tides, and the solid part of the pole
+    tide, adding the crossover correction where corrected, and that a Level
+    3 sample's adds back the atmosphere's response, the ocean tide, the
+    internal tide, and the ocean part of the pole tide, takes out the load
+    tide, and takes out the calibration where not corrected.
     """
     row = DataFrame([TERMS]).select(
         surfaced(level, corrected=corrected, height=Height.SSH_KARIN_2)
@@ -111,7 +114,7 @@ def test_surfaced_reads_the_height_above_the_mean_sea_surface(
         named = True
     )
 
-    assert row["above"] == approx(above)
+    assert row["above"] == approx(above, abs=1e-7)
     assert row["corrected"] is corrected
     assert row["cross_track"] == approx(25.0)
     assert row["baseline"] == {Level.L2: "PID0", Level.L3: "v3.0"}[level]
@@ -256,18 +259,20 @@ def test_a_pass_the_screen_sets_aside_leaves_its_samples_out(
 
 def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeries):
     """
-    Asserts that each Level 3 sample reads the median `load_tide_fes` and
-    `swh_karin` of the Expert samples of its cycle and pass, the load tide
-    coming out of its height and the wave height standing as its condition.
+    Asserts that each Level 3 sample reads the median `load_tide_fes`,
+    `pole_tide`, and `swh_karin` of the Expert samples of its cycle and
+    pass, the load tide coming out of its height, the ocean part of the pole
+    tide going into it, and the wave height standing as its condition.
     """
     near = DataFrame(
         [
             TERMS | {"load_tide_fes": 0.02, "swh_karin": 1.0},
-            TERMS | {"load_tide_fes": 0.06, "swh_karin": 2.0},
+            TERMS | {"load_tide_fes": 0.06, "pole_tide": 0.004, "swh_karin": 2.0},
             TERMS | {
                 "file"          : "Unsmoothed",
                 "level"         : "l3",
                 "load_tide_fes" : None,
+                "pole_tide"     : None,
                 "swh_karin"     : None
             }
         ]
@@ -279,7 +284,10 @@ def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeri
     )
 
     assert level3["waves"].to_list() == [1.5]
-    assert level3["above"].to_list() == approx([0.3 + 0.1 + 0.5 + 0.01 - 0.04 - 0.02])
+    assert level3["above"].to_list() == approx(
+        [0.3 + 0.1 + 0.5 + 0.01 - 0.04 - 0.02 + 0.003 * (1 - 0.4746501)],
+        abs = 1e-7
+    )
 
 
 def test_differences_take_out_each_products_median(measured: Measuring):

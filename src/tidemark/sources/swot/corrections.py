@@ -7,21 +7,34 @@ the table of corrections on the heights page through `Correction.tabled`.
 """
 
 from enum   import StrEnum, auto
-from polars import Expr, col
+from polars import Expr, col, when
 
 from tidemark.analysis.pipeline.config import Level
 from tidemark.site.docs.outputs        import Table
 
 CRUST = ("solid_earth_tide", "pole_tide", "load_tide_fes")
 """
-The tides that move the crust a gauge stands on, which `surfaced` subtracts
-in the order they are named.
+The columns holding the tides that move the crust a gauge stands on.
+"""
+
+GROUND = 0.6207 / (0.6870 + 0.6207)
+"""
+The share of `pole_tide` over the ocean that the body pole tide makes up,
+the ground's own motion, h₂ over one plus k₂. The IERS Conventions (2010)
+give the pole tide an h₂ of 0.6207 (§7.1.4) and a γ, which is one plus k₂
+less h₂, of 0.6870 (§7.1.5).
 """
 
 RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
 """
 The terms a Level 3 height adds back to `ssha_unfiltered`, which the AVISO
 fetch reads and sums in the order they are named.
+"""
+
+OCEANIC = col("ocean_tide_fes").is_not_null()
+"""
+Whether a Level 2 sample lies over the ocean, where its file gives an ocean
+tide.
 """
 
 
@@ -51,14 +64,17 @@ class Correction(StrEnum):
 
     ATMOSPHERE       = auto()
     CROSSOVER        = auto()
+    DRY_TROPOSPHERE  = auto()
     EQUILIBRIUM_TIDE = auto()
     INTERNAL_TIDE    = auto()
+    IONOSPHERE       = auto()
     LOAD_TIDE        = auto()
     MEAN_SEA_SURFACE = auto()
     NONEQUILIBRIUM   = auto()
     OCEAN_TIDE       = auto()
     PERMANENT_TIDE   = auto()
     POLE_TIDE        = auto()
+    SEA_STATE_BIAS   = auto()
     SOLID_EARTH_TIDE = auto()
     WET_TROPOSPHERE  = auto()
 
@@ -86,7 +102,10 @@ class Correction(StrEnum):
         """
         match self:
             case Correction.POLE_TIDE      : return "Its ocean part"
-            case Correction.PERMANENT_TIDE : return "No, since its datum is tide-free"
+            case Correction.PERMANENT_TIDE : return (
+                "No, since the NAD83(2011) heights GEOID18 is fit to are tide-free, "
+                "whatever tide system NAVD 88 itself is on"
+            )
             case (
                 Correction.ATMOSPHERE
                 | Correction.EQUILIBRIUM_TIDE
@@ -106,14 +125,17 @@ class Correction(StrEnum):
         match self:
             case Correction.ATMOSPHERE       : return "Dynamic atmospheric correction"
             case Correction.CROSSOVER        : return "Crossover correction"
+            case Correction.DRY_TROPOSPHERE  : return "Dry troposphere"
             case Correction.EQUILIBRIUM_TIDE : return "Long-period equilibrium tide"
             case Correction.INTERNAL_TIDE    : return "Internal tide"
+            case Correction.IONOSPHERE       : return "Ionosphere"
             case Correction.LOAD_TIDE        : return "Load tide"
             case Correction.MEAN_SEA_SURFACE : return "Mean sea surface"
             case Correction.NONEQUILIBRIUM   : return "Long-period nonequilibrium tide"
             case Correction.OCEAN_TIDE       : return "Short-period ocean tide"
             case Correction.PERMANENT_TIDE   : return "Permanent tide"
             case Correction.POLE_TIDE        : return "Pole tide"
+            case Correction.SEA_STATE_BIAS   : return "Sea state bias"
             case Correction.SOLID_EARTH_TIDE : return "Solid Earth tide"
             case Correction.WET_TROPOSPHERE  : return "Wet troposphere"
 
@@ -138,6 +160,11 @@ class Correction(StrEnum):
                 "Correction](../findings/offsets.md#the-last-correction) draws the "
                 "spread with each left out"
             )
+            case Correction.DRY_TROPOSPHERE: return (
+                "The delay dry air puts on the radar pulse moves no water, and the "
+                "product applies `model_dry_tropo_cor` to `ssh_karin` and "
+                "`ssh_karin_2` alike (§4.3.6)"
+            )
             case Correction.EQUILIBRIUM_TIDE: return (
                 "The fortnightly and longer tides raise and lower the water as the "
                 "short-period tide does, so the gauge reads them, and `ssh_karin_2` "
@@ -149,6 +176,11 @@ class Correction(StrEnum):
                 "and JPL D-56407 takes `internal_tide_hret` out of the anomaly "
                 "alone, whereas Level 3 adds `internal_tide` back as the handbook "
                 "sets out (§6.1)"
+            )
+            case Correction.IONOSPHERE: return (
+                "The delay the ionosphere puts on the radar pulse moves no water, "
+                "and the product applies `iono_cor_gim_ka` to `ssh_karin` and "
+                "`ssh_karin_2` alike (§4.3.6)"
             )
             case Correction.LOAD_TIDE: return (
                 "The weight of the ocean tide bends the crust, which carries the "
@@ -186,11 +218,22 @@ class Correction(StrEnum):
                 "with SWOT's[^hay2025]"
             )
             case Correction.POLE_TIDE: return (
-                "`pole_tide` sums the solid Earth, ocean, and load pole tides, so "
-                "taking it out removes the ocean part the gauge reads as well, "
-                "whereas Ray and colleagues took the ocean pole tide out of each "
-                "gauge series, a change at periods of 12 and 14 months[^ray2023] "
-                "that a median over several years of passes averages out"
+                "Over the ocean `pole_tide` sums the solid Earth, ocean, and load "
+                "pole tides, and over land it leaves the ocean one out (§4.3.5), so "
+                "a sample over the ocean takes out 0.475 of it, the share the Love "
+                "numbers of the [IERS Conventions (2010)](https://www.iers.org/IERS/"
+                "EN/Publications/TechnicalNotes/tn36.html) give the ground's own "
+                "motion, and a sample over land takes out all of it. The Level "
+                "3 anomaly leaves the whole term out, so a Level 3 sample adds the "
+                "rest back, whereas Ray and colleagues took the ocean pole tide out "
+                "of each gauge series[^ray2023]"
+            )
+            case Correction.SEA_STATE_BIAS: return (
+                "The radar reads the surface nearer the wave troughs than its "
+                "mean, and the product takes the bias out before it makes "
+                "`ssh_karin` and `ssh_karin_2`, from `sea_state_bias_cor` and "
+                "`sea_state_bias_cor_2`, which differ in their wave heights and "
+                "winds and are both zero over land (§4.3.7)"
             )
             case Correction.SOLID_EARTH_TIDE: return (
                 "The body tide moves the ground and the gauge together, so the "
@@ -202,8 +245,11 @@ class Correction(StrEnum):
                 "the water vapor that delays the radar, where a weather model's "
                 "correction kept more valid measurements with the same accuracy "
                 "against gauges[^gomezenri2026], so $h_S$ reads `ssh_karin_2`, "
-                "and the `height` setting reads either product height as it "
-                "stands in its place"
+                "and the `height` setting reads either product height in its "
+                "place. `ssh_karin_2` also swaps the sea state bias, since "
+                "`ssh_karin` takes `rad_wet_tropo_cor` and `sea_state_bias_cor` "
+                "where `ssh_karin_2` takes `model_wet_tropo_cor` and "
+                "`sea_state_bias_cor_2` (§4.1.3)"
             )
 
     @property
@@ -212,8 +258,14 @@ class Correction(StrEnum):
         Names what the rebuilt height does with the term.
         """
         match self:
-            case Correction.CROSSOVER       : return Treatment.APPLIES
-            case Correction.WET_TROPOSPHERE : return Treatment.SUBSTITUTES
+            case Correction.WET_TROPOSPHERE: return Treatment.SUBSTITUTES
+            case (
+                Correction.CROSSOVER
+                | Correction.DRY_TROPOSPHERE
+                | Correction.IONOSPHERE
+                | Correction.SEA_STATE_BIAS
+            ):
+                return Treatment.APPLIES
             case (
                 Correction.LOAD_TIDE
                 | Correction.PERMANENT_TIDE
@@ -230,11 +282,17 @@ class Correction(StrEnum):
         already holds the term as `treatment` leaves it.
 
         Level 2 takes out each tide `CRUST` names and adds the crossover
-        correction. Level 3 adds back each term `RESTORED` names and takes
-        out the load tide `ocean_tide` holds. Both take out the radial
-        permanent displacement of the crust at the sample's latitude, in
-        meters, from equation 7.14a of the IERS Conventions (2010), which is
-        added to a tide-free position to give a mean tide one.
+        correction. Its `pole_tide` sums the body, ocean, and load pole
+        tides over the ocean and the body and load ones alone over land (JPL
+        D-56407 §4.3.5, Table 4), so it takes out the `GROUND` share of the
+        term where the sample holds an ocean tide and all of it elsewhere.
+        Level 3 adds back each term `RESTORED` names and the rest of the
+        pole tide, all of which its anomaly leaves out, and takes out the
+        load tide `ocean_tide` holds. The load pole tide, far smaller than
+        either, stays with the ocean one. Both take out the radial permanent
+        displacement of the crust at the sample's latitude, in meters, from
+        equation 7.14a of the IERS Conventions (2010), which is added to a
+        tide-free position to give a mean tide one.
         """
         match self, level, self.column:
             case Correction.PERMANENT_TIDE, _, _:
@@ -244,6 +302,11 @@ class Correction(StrEnum):
                                    .pow(2)
                 ) - 1) / 2
                 return (0.1206 - 0.0001 * legendre) * legendre
+            case Correction.POLE_TIDE, Level.L2, column:
+                return -col(column) * when(OCEANIC).then(GROUND).otherwise(1.0)
+            case Correction.POLE_TIDE, Level.L3, column: return (1 - GROUND) * col(
+                column
+            )
             case Correction.CROSSOVER, Level.L2, column    : return col(column)
             case _, Level.L2, column if column in CRUST    : return -col(column)
             case _, Level.L3, column if column in RESTORED : return col(column)

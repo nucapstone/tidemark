@@ -87,11 +87,24 @@ def test_each_named_column_carries_a_term_of_its_treatment(
             {
                 "height_cor_xover" : 0.05,
                 "load_tide_fes"    : 0.01,
-                "pole_tide"        : 0.002,
+                "ocean_tide_fes"   : 0.5,
+                "pole_tide"        : 0.010,
                 "solid_earth_tide" : 0.1
             },
-            1.0 + 0.05 - 0.01 - 0.002 - 0.1 - 0.060325,
+            1.0 + 0.05 - 0.01 - 0.0047465 - 0.1 - 0.060325,
             id = "level 2 takes out the crust"
+        ),
+        param(
+            Level.L2,
+            {
+                "height_cor_xover" : 0.05,
+                "load_tide_fes"    : 0.01,
+                "ocean_tide_fes"   : None,
+                "pole_tide"        : 0.010,
+                "solid_earth_tide" : 0.1
+            },
+            1.0 + 0.05 - 0.01 - 0.010 - 0.1 - 0.060325,
+            id = "level 2 takes the whole pole tide out over land"
         ),
         param(
             Level.L3,
@@ -100,9 +113,10 @@ def test_each_named_column_carries_a_term_of_its_treatment(
                 "internal_tide" : 0.004,
                 "load_tide_fes" : 0.01,
                 "mss"           : 20.0,
-                "ocean_tide"    : 0.5
+                "ocean_tide"    : 0.5,
+                "pole_tide"     : 0.010
             },
-            1.0 + 20.0 + 0.5 + 0.03 + 0.004 - 0.01 - 0.060325,
+            1.0 + 20.0 + 0.5 + 0.03 + 0.004 - 0.01 + 0.0052535 - 0.060325,
             id = "level 3 restores the anomaly"
         )
     ]
@@ -114,14 +128,27 @@ def test_a_rebuilt_height_holds_the_terms_its_level_keeps(
 ):
     """
     Asserts that a rebuilt height adds each term its level restores and
-    takes out each term it backs out, at the equator, where the permanent
-    tide adds −0.060325 m.
+    takes out each term it backs out, of the pole tide only the ground's
+    own part over the ocean, at the equator, where the permanent tide adds
+    −0.060325 m.
     """
     frame = DataFrame(
         {"latitude": [0.0]} | {name: [value] for name, value in terms.items()}
     )
+    rebuilt = frame.select(Correction.rebuilt(lit(1.0), level)).item()
 
-    assert frame.select(Correction.rebuilt(lit(1.0), level)).item() == approx(expected)
+    assert rebuilt == approx(expected, abs=1e-6)
+
+
+def test_each_header_of_the_table_of_corrections_holds_words_beside_its_math():
+    """
+    Asserts that each header of the table of corrections keeps words once
+    its math is taken out, since a header holding only a formula reads as
+    empty to a screen reader.
+    """
+    headers = Table.read(Correction.tabled()).headers
+
+    assert all(sub(r"\$[^$]*\$", "", header).strip() for header in headers)
 
 
 @mark.parametrize(
@@ -138,22 +165,40 @@ def test_the_modeled_tide_leaves_out_the_load_tide(level: Level, ocean: str):
     assert frame.select(Correction.modeled(level)).item() == approx(0.49)
 
 
-def test_each_header_of_the_table_of_corrections_holds_words_beside_its_math():
+def test_either_level_keeps_the_ocean_part_of_the_pole_tide():
     """
-    Asserts that each header of the table of corrections keeps words once
-    its math is taken out, since a header holding only a formula reads as
-    empty to a screen reader.
+    Asserts that a Level 2 sample over the ocean takes out the share of
+    `pole_tide` the crust's own motion holds, and that a Level 3 sample adds
+    back the rest, since its anomaly already leaves the whole term out.
     """
-    headers = Table.read(Correction.tabled()).headers
+    frame  = DataFrame({"ocean_tide_fes": [0.5, None], "pole_tide": [0.010, 0.010]})
+    level2 = Correction.POLE_TIDE.added(Level.L2)
+    level3 = Correction.POLE_TIDE.added(Level.L3)
 
-    assert all(sub(r"\$[^$]*\$", "", header).strip() for header in headers)
+    assert level2 is not None
+    assert level3 is not None
+    assert frame.select(level2.alias("added"))["added"].to_list() == approx(
+        [-0.0047465, -0.010],
+        abs = 1e-6
+    )
+    assert frame.select(level3.alias("added"))["added"][0] == approx(
+        0.0052535,
+        abs = 1e-6
+    )
+    assert Correction.POLE_TIDE.gauged == "Its ocean part"
 
 
 def test_the_table_of_corrections_sets_out_each_term_once():
     """
     Asserts that the table of corrections holds one row for each term,
-    ordered by its name.
+    ordered by its name, among them the sea state bias and the path delays
+    JPL D-56407 applies to both Level 2 heights (§4.3.6, §4.3.7).
     """
     rows = Table.read(Correction.tabled()).rows
 
     assert [row[0] for row in rows] == sorted(term.named for term in Correction)
+    assert {tuple(row[:3]) for row in rows} >= {
+        ("Dry troposphere", "No", "Applies"),
+        ("Ionosphere", "No", "Applies"),
+        ("Sea state bias", "No", "Applies")
+    }

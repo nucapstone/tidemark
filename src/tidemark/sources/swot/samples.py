@@ -35,6 +35,7 @@ from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.storage.store    import Fingerprint, Request, Snapshot, Source, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.corrections import Correction, OCEANIC
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.schemas     import Parts, Reach, Subset
 
@@ -116,8 +117,8 @@ class Sampling(Request):
         "tidemark.sources.swot.frames:PartSchema.held",
         "tidemark.sources.swot.frames:PartSchema.masks",
         "tidemark.sources.swot.frames:PartSchema.stored",
-        "tidemark.sources.swot.frames:PassSchema",
         "tidemark.sources.swot.frames:PartSchema.unmasked",
+        "tidemark.sources.swot.frames:PassSchema",
         "tidemark.sources.swot.frames:SampleSchema",
         "tidemark.sources.swot.schemas:Parts",
         "tidemark.sources.swot.schemas:Parts.carried",
@@ -365,7 +366,9 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Sets each Level 3 sample of `near` beside the median of each of
         `columns` over the Level 2 Expert samples of `near` sharing its
         `keys`, in place of its own, so a Level 3 sample whose pass the
-        Expert fetch never kept holds none.
+        Expert fetch never kept holds none. The pole tide is the median of
+        the samples over the ocean alone, the only ones whose `pole_tide`
+        holds the ocean's part, and is empty where none lies over it.
         """
         return (
             near.filter(self.level3.rows)
@@ -374,7 +377,14 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     (
                         near.filter(self.expert.rows)
                             .group_by(keys)
-                            .agg(col(*columns).median())
+                            .agg(
+                                (
+                                    col(name).filter(OCEANIC)
+                                    if name == Correction.POLE_TIDE.column
+                                    else col(name)
+                                ).median()
+                                for name in columns
+                            )
                     ),
                     how = "left",
                     on  = keys
@@ -515,12 +525,14 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         A condition a level carries nothing for, such as the surface type
         on Level 3, leaves its column empty and keeps the sample, whereas
-        a sample with no height or no quality is never usable. Each Level
-        3 sample takes as `load_tide_fes` the median load tide of the Level
-        2 Expert samples of its pass within `radius_m` of its gauge, so a
-        Level 3 sample whose pass the Expert fetch never kept has no height.
-        The files are read through the one scan `near` makes, and the
-        samples stay lazy, so each step reading them scans the files itself.
+        a sample with no height or no quality is never usable. Each Level 3
+        sample takes as `load_tide_fes` and `pole_tide` the median load and
+        pole tides `carrying` reads from the Level 2 Expert samples of its
+        pass within `radius_m` of its gauge, so a Level 3 sample whose pass
+        the Expert fetch never kept, or kept over land alone there, has no
+        height. The files are read through the one scan `near` makes, and
+        the samples stay lazy, so each step reading them scans the files
+        itself.
 
         Under `usable`, the scan of each level leaves out each sample that
         fails the quality, coast, or surface condition, as `conditions`
@@ -547,7 +559,8 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             Level.L3 : self.carrying(
                 keys,
                 near.filter(rows[Level.L3] | self.expert.rows),
-                "load_tide_fes"
+                "load_tide_fes",
+                "pole_tide"
             ),
             Level.L2 : near.filter(rows[Level.L2])
         }

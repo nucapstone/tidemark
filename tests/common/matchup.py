@@ -44,6 +44,7 @@ TERMS          = {
     "load_tide_fes"    : 0.04,
     "mean_sea_surface_cnescls" : -28.0,
     "ocean_tide"               : 0.5,
+    "ocean_tide_fes"           : 0.5,
     "pass_number"              : 7,
     "pole_tide"                : 0.002,
     "product_version"          : "v3.0",

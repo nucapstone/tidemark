@@ -10,8 +10,7 @@ passes sets its outlying passes aside by.
 
 from collections.abc import Iterable, Iterator
 from contextlib      import contextmanager
-from functools       import cached_property, reduce
-from operator        import sub
+from functools       import cached_property
 from pathlib         import Path
 from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, concat_list, corr, cov, lit
 from polars          import scan_parquet, struct
@@ -26,7 +25,7 @@ from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import GaugeSeries
 from tidemark.sources.storage.store    import Snapshot
-from tidemark.sources.swot.corrections import CRUST
+from tidemark.sources.swot.corrections import CRUST, Correction
 from tidemark.sources.swot.frames      import GOOD, Temporality
 from tidemark.sources.swot.samples     import Samples
 
@@ -173,6 +172,7 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ["cycle_number", "pass_number"],
                 near,
                 "load_tide_fes",
+                "pole_tide",
                 "swh_karin"
             )
         }
@@ -359,19 +359,21 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
     """
     Reads each sample of `level` as the departures read it, naming its
     product, band, pass, instant, and conditions beside its height in meters
-    above the mean sea surface, with the solid Earth, load, and pole tides
-    out, since each moves the crust a gauge stands on.
+    above the mean sea surface, with the solid Earth and load tides and the
+    body pole tide out, since each moves the crust a gauge stands on.
 
     On Level 2 the height is the variable `height` reads, in its own
-    quality band, less `mean_sea_surface_cnescls` and each tide `CRUST`
-    names, `solid_earth_tide`, `pole_tide`, and `load_tide_fes`, as JPL
-    D-56407 sets each term out (§4.3.5), adding `height_cor_xover` where
-    `corrected`, which the product leaves the user to add (§4.1.8). On Level
-    3 it is `ssha_unfiltered` with `dac`, `ocean_tide`, and `internal_tide`
-    added back and the load tide `ocean_tide` carries taken out through
-    the Level 2 Expert `load_tide_fes`, taking out `calibration` unless
-    `corrected`, as the DUACS Level 3 handbook sets each term out (§6.1),
-    where the solid Earth and pole tides are already out.
+    quality band, less `mean_sea_surface_cnescls` and what `Correction`
+    takes out of each tide `CRUST` names, `solid_earth_tide`, `pole_tide`,
+    and `load_tide_fes`, as JPL D-56407 sets each term out (§4.3.5),
+    adding `height_cor_xover` where `corrected`, which the product
+    leaves the user to add (§4.1.8). On Level 3 it is `ssha_unfiltered`
+    with `dac`, `ocean_tide`, and `internal_tide` added back and the
+    load tide `ocean_tide` carries taken out through the Level 2 Expert
+    `load_tide_fes`, taking out `calibration` unless `corrected`, as the
+    DUACS Level 3 handbook sets each term out (§6.1), where the solid Earth
+    and pole tides are already out and the ocean's part of the pole tide
+    goes back in.
 
     Each sample's processing baseline is the `crid` of a Level 2 pass and
     the `product_version` of a Level 3 one, and its temporality is read
@@ -380,9 +382,8 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
     """
     match level:
         case Level.L2:
-            above = reduce(
-                sub,
-                map(col, CRUST),
+            above = sum(
+                (term.added(level) for term in Correction if term.column in CRUST),
                 col(height.variable) - col("mean_sea_surface_cnescls")
             ) + (col("height_cor_xover") if corrected else lit(0))
             band, baseline = col(height.band), col("crid")
@@ -394,6 +395,7 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
                 + col("ocean_tide")
                 + col("internal_tide")
                 - col("load_tide_fes")
+                + Correction.POLE_TIDE.added(level)
                 - (lit(0) if corrected else col("calibration"))
             )
             band, baseline = col("quality_flag"), col("product_version")
