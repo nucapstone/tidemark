@@ -38,10 +38,10 @@ const SIDES: readonly { name: (tag: string) => string, side: Side }[] = [
   { name: () => 'The rebuild', side: 'rebuild' }
 ]
 /**
- * The pieces of the split preview: its frame, each side under its name and
- * port on one line, ruled beneath in that site's color, the port layered over
- * the window's link, and the seam between the sides, across the frame where it
- * is narrow and down it where it is wide.
+ * The pieces of the split preview: its frame, each side under its name and port
+ * on one line, ruled beneath in that site's color, the port layered over the
+ * window's link, and the seam between the sides, across the frame where it is
+ * narrow and down it where it is wide.
  */
 const SPLIT = tv({
   slots: {

@@ -143,12 +143,12 @@ describe('the split preview', () => {
 
   test('sets each header’s name and port in one row, wrapping neither the row nor the name', async () => {
     expect((await headers()).map(head => [
-      head.classes().filter(name => name.includes('flex')),
+      head.classes().filter(name => /block|flex|grid/u.test(name)),
       head.get('.caps > span').classes('whitespace-nowrap')
     ])).toStrictEqual([[['flex'], true], [['flex'], true]])
   })
 
-  test('positions each port, as the link stretched over the card is', async () => {
+  test('positions each port relative to its place in the header', async () => {
     expect((await headers()).map(head => head.get('[title]').classes('relative'))).toStrictEqual([true, true])
   })
 })
