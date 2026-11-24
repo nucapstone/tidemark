@@ -797,9 +797,10 @@ def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run
 ):
     """
     Asserts that the dry run drafting an opening description of seven
-    bullets prints it beneath the plan, and that the run after it, reading
-    the file unchanged, stops before it writes to GitHub. `fp` keeps each
-    answer past its first read, so the second run reads the same ones.
+    bullets prints it beneath the plan and names the bound it passes on the
+    line to review, and that the run after it, reading the file unchanged,
+    stops before it writes to GitHub. `fp` keeps each answer past its first
+    read, so the second run reads the same ones.
     """
     fp.keep_last_process(True)
     answered(
@@ -815,9 +816,19 @@ def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run
 
     assert (
         "  - Open 75" in printed[: printed.index(PUBLISHABLE)],
+        [line for line in printed if line.startswith("review: ")],
         "7 bullets under its Tidings header, more than the 6 themes" in printed[-1],
         writes(fp.calls)
-    ) == (True, True, [])
+    ) == (
+        True,
+        [
+            f"review: {descriptions['opening']}, which this run drafted with 7 bullets "
+            "under its Tidings header. Merge its bullets into at most 6 themes, since "
+            "every later run refuses more."
+        ],
+        True,
+        []
+    )
 
 
 def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
@@ -1788,7 +1799,8 @@ def test_a_release_whose_checks_fail_reaches_no_draft(
     Asserts that the rollover and its dry run stop before `gha:attach` puts
     anything on the draft and before any write to GitHub where a check fails
     or a part staged again differs, naming each failing check beside each
-    line it printed, and each part, the dry run on its closing line.
+    line it printed, and each part, the dry run on its closing line and on a
+    refused line of its own.
     """
     answered(**state)
 
@@ -1799,6 +1811,7 @@ def test_a_release_whose_checks_fail_reaches_no_draft(
 
     assert (
         [line for line in printed if line.startswith("  Hohonu")],
+        [line for line in printed if line.startswith("refused: ")],
         str(stopped.value).startswith(
             f"{found}, so mise run gha:roll published nothing. Run mise run data:update"
         ),
@@ -1807,6 +1820,12 @@ def test_a_release_whose_checks_fail_reaches_no_draft(
         writes(fp.calls)
     ) == (
         [f"  Hohonu_tide_Bath_ME fails {name}" for name in failed],
+        [
+            f"refused: {found}. Run mise run data:update -- --issue <N> from the "
+            "worktree of an open issue where the tables differ, or merge a fix to main."
+        ]
+        if words
+        else [],
         not words,
         bool(words),
         False,
@@ -2002,16 +2021,22 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
         rolled(*words)
 
     assert (
-        capsys.readouterr().out.splitlines()[-1] if words else str(stopped.value),
+        capsys.readouterr().out.splitlines()[-2:] if words else [str(stopped.value)],
         ["mise", "run", "--yes", "gha:attach"] in fp.calls,
         writes(fp.calls)
     ) == (
-        "0.4.0 blocked by: mise run site:install failed in this checkout"
+        [
+            "refused: mise run site:install failed in this checkout. Run it there "
+            "until it passes.",
+            "0.4.0 blocked by: mise run site:install failed in this checkout"
+        ]
         if words
-        else "mise run site:install failed in this checkout, so mise run gha:roll "
-        "published nothing. Run it there until it passes. Then run mise run "
-        f"gha:roll -- --closing={descriptions['closing']} "
-        f"--opening={descriptions['opening']} --next=0.5 again.",
+        else [
+            "mise run site:install failed in this checkout, so mise run gha:roll "
+            "published nothing. Run it there until it passes. Then run mise run "
+            f"gha:roll -- --closing={descriptions['closing']} "
+            f"--opening={descriptions['opening']} --next=0.5 again."
+        ],
         False,
         []
     )

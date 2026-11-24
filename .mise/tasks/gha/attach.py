@@ -143,9 +143,9 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
     def site(self, landing: Path) -> Path:
         """
-        Downloads into `landing` the artifact the newest successful
-        run of `🌊 Pages` on `head` keeps, as `BuiltSite.read` finds
-        it, holding the site that run deployed as the `artifact.tar`
+        Downloads into `landing` the artifact of the newest successful
+        run of `🌊 Pages` on `head` that keeps it, as `BuiltSite.read`
+        finds it, holding the site that run deployed as the `artifact.tar`
         that `actions/upload-pages-artifact` packs, and names that file
         `site.tar`.
 

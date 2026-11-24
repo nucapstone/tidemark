@@ -378,12 +378,25 @@ class Description(BaseModel, extra="forbid", frozen=True):
     def condition(self) -> Condition:
         """
         Checks that the description can be sent as it stands, with a draft
-        this run wrote as one to review before the publish sends it.
+        this run wrote as one to review before the publish sends it, naming
+        its bullets where they pass `bounds`, which every later run refuses.
         """
         if self.told is None and not self.wrong:
+            over = self.themes > max(self.bounds)
+
             return Condition(
-                found    = f"{self.path}, which this run drafted",
-                remedy   = "Rewrite it where it needs it before the publish sends it.",
+                found = f"{self.path}, which this run drafted"
+                + (
+                    f" with {self.themes} bullets under its Tidings header"
+                    if over
+                    else ""
+                ),
+                remedy = (
+                    f"Merge its bullets into at most {max(self.bounds)} themes, since "
+                    "every later run refuses more."
+                    if over
+                    else "Rewrite it where it needs it before the publish sends it."
+                ),
                 standing = Standing.REVIEW
             )
 
@@ -1371,9 +1384,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
 class BuiltSite(BaseModel, extra="forbid", frozen=True):
     """
-    The site `🌊 Pages` built from `head`, by the number of its newest
-    successful run there, or `None` where no run succeeded there or that one
-    no longer keeps its site.
+    The site `🌊 Pages` built from `head`, by the number of the newest
+    successful run there that keeps it, or `None` where none does.
     """
 
     artifact: ClassVar[str] = "github-pages"
@@ -1413,25 +1425,28 @@ class BuiltSite(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def read(cls, head: str) -> Self:
         """
-        Reads the newest successful run of `🌊 Pages` on `head` and whether
-        it still keeps `artifact`, as `WorkflowRun.attached` lists those
-        that have not expired.
+        Reads the newest successful run of `🌊 Pages` on `head` that still
+        keeps `artifact`, as `WorkflowRun.attached` lists those that have
+        not expired.
         """
-        newest = max(
-            (
-                run
-                for run in WorkflowRuns.listed(head).workflow_runs
-                if run.succeeded and Path(run.path).name == Runs.watched["🌊 Pages"]
-            ),
-            default = None,
-            key     = attrgetter("id")
+        newest = sorted(
+            WorkflowRuns.listed(head).workflow_runs,
+            key     = attrgetter("id"),
+            reverse = True
         )
 
         return cls(
             head = head,
-            run  = newest.id
-            if newest and cls.artifact in map(attrgetter("name"), newest.attached)
-            else None
+            run  = next(
+                (
+                    run.id
+                    for run in newest
+                    if run.succeeded
+                    and Path(run.path).name == Runs.watched["🌊 Pages"]
+                    and cls.artifact        in map(attrgetter("name"), run.attached)
+                ),
+                None
+            )
         )
 
 

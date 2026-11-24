@@ -80,7 +80,7 @@ def answered(
         )
         headed(HEAD)
         sited(built, expired=expired)
-        fp.register(["gh", "run", "download", "41", fp.any()], callback=deployed)
+        fp.register(["gh", "run", "download", fp.any()], callback=deployed)
         fp.register(
             ["gh", "release", "delete-asset", "0.4.0", fp.any(max=1, min=1), "--yes"],
             occurrences = len(attached)
@@ -150,7 +150,7 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
 ):
     """
     Asserts that the task reads the draft and `main`'s head, downloads the
-    site the newest successful run of `🌊 Pages` there built, deletes each
+    site the newest successful run of `🌊 Pages` there keeps, deletes each
     file of a tar the draft carries that `packs.json` there does not pin, a
     piece past the pinned count and a tar whole where the record pins pieces
     among them, and a tar `packs.json` pins to an earlier release, with a
@@ -193,7 +193,7 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
         ),
         param(
             {},
-            {"expired": (41,)},
+            {"expired": (40, 41)},
             f"^no run of 🌊 Pages on {HEAD} kept its site, so mise run gha:attach "
             "changed no file on 0.4.0. Run gh workflow run pages.yml --ref main and "
             "let it pass. Then run mise run gha:attach again.$",
@@ -264,6 +264,27 @@ def test_attaching_a_site_holding_a_source_with_no_terms_sends_nothing(
         attach.Attachment.read()
 
     assert not fp.calls
+
+
+def test_attaching_a_site_the_newest_run_lost_takes_the_one_an_earlier_run_keeps(
+    answered : Answerer,
+    attach   : ModuleType,
+    fp       : FakeProcess,
+    pinning  : Pinner
+):
+    """
+    Asserts that the task downloads the site of an earlier successful run
+    of `🌊 Pages` on `main`'s head where the newest one no longer keeps
+    its own.
+    """
+    pinning(*PINNED)
+    answered(expired=(41,))
+
+    attach.Attachment.read().apply()
+
+    assert [
+        command[3] for command in fp.calls if command[:3] == ["gh", "run", "download"]
+    ] == ["40"]
 
 
 def test_attaching_stops_at_its_confirm_prompt_without_a_terminal():

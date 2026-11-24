@@ -58,7 +58,7 @@ The roll checks, within seconds and before it waits on anything, each condition 
 | `docs/licenses.toml` lists the terms of each source the site holds | *List the terms there, or take the source's data out of the site and its entry out of that file* |
 | `🌊 Draft` and `🌊 Pages` each ran on that commit and neither failed, one still in progress reading `waiting` | *`gh run rerun` on a run that failed, a fix merged to `main`, or `gh workflow run` on the workflow that has not run there* |
 | The latest `🌊 CI` on `main` passed | *`gh workflow run ci.yml --ref main`, or nothing beyond the wait where it is in progress* |
-| The newest successful `🌊 Pages` run on that commit keeps its site, read as GitHub lists its `github-pages` artifact, which expires 14 days after the run, a site still being built reading `waiting` | *`gh workflow run pages.yml --ref main`* |
+| A successful `🌊 Pages` run on that commit keeps its site, read as GitHub lists its `github-pages` artifact, a site still being built reading `waiting` | *`gh workflow run pages.yml --ref main`* |
 | Each milestone description passes `drafts:lint`, holds text, and keeps its Tidings bullets within the bounds step 3 of Release Day sets out, one this run drafted reading `review` | *Rewrite the file the line names* |
 
 A published draft skips every check but the last, since the run goes straight to the deploy and the milestones. `tidemark update` prints the same plan before it offers the roll.
@@ -69,7 +69,7 @@ A published draft skips every check but the last, since the run goes straight to
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
 3. Fetches `main` from `origin` and reads the `packs.json` its head holds through `Packs.at`, refusing a commit holding none
 4. Refuses, naming each, where `.cache/releases/` lacks a pinned file the draft does not carry under its digest, before the draft changes
-5. Downloads the `github-pages` artifact the newest successful `🌊 Pages` run on that commit keeps as `site.tar`, as `BuiltSite.read` finds it, refusing before the draft changes where no run kept its site
+5. Downloads as `site.tar` the `github-pages` artifact of the newest successful `🌊 Pages` run on that commit that keeps it, as `BuiltSite.read` finds it, refusing before the draft changes where no run kept its site
 6. Deletes through `gh release delete-asset` each file of a tar the draft carries that `packs.json` does not pin, such as a piece past a piece count that shrank, as `Packs.stale` names them
 7. Uploads in one `gh release upload --clobber` each pinned file the draft does not carry under its digest, as `Packs.differing` names them, linked under its own name out of `.cache/releases/`, beside `site.tar`, so a file listing another digest or none, or in another state, is replaced, and a file the draft already carries whole stays
 
@@ -77,7 +77,7 @@ It records nothing on the draft beyond those files and the site, meaning no stam
 
 ### The Refusals
 
-Every refusal stops the run before the write it guards and names the command to run again, which for the roll is the exact `gha:roll` command the run was given, with the files and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
+Every refusal stops the run before the write it guards and, but for the closing line of a dry run, names the command to run again, which for the roll is the exact `gha:roll` command the run was given, with the files and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
 
 | **Refusal Opens On** | **Printed By** | **What to Do, Then Run Again** |
 |---|---|---|
