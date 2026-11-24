@@ -146,7 +146,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them* |
-| `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile where a manifest or the lockfile changed since the last install* |
+| `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile, skipped while docs/node_modules holds an install newer than both manifests and the lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with `stylelint`, as annotations under GitHub Actions* |
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
