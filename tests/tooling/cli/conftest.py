@@ -88,7 +88,8 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
         A function pointing `computed` on the record's class at the record
         it is given, read back whole, as a graph whose cache keeps every
         table reads it, and handing back the list each rebuild's record
-        lands in.
+        lands in, whereas a rebuild told to read the samples table as it
+        stands computes nothing.
     """
     def point(live: Tables) -> list[Origins | None]:
         """
@@ -104,7 +105,7 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
             "computed",
             classmethod(
                 lambda cls, graph=None, recorded=None, *, update=True:
-                    handed.append(recorded) or live
+                    handed.append(recorded) or live if update else None
             )
         )
         monkeypatch.setattr(Graph, "executed", property(lambda self: []))

@@ -661,6 +661,10 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Args:
             recorded: The SHA-256 of each part, under its name and the fetch
                       keeping it.
+
+        Raises:
+            FileNotFoundError: When `data/coast/` holds no coastline, naming
+                               the task that fetches it.
         """
         experts = {
             Parts.numbered(Path(name)): digest

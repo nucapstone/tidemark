@@ -417,6 +417,18 @@ def test_every_part_is_unstaged_where_the_folder_was_read_with_anything_else(
     assert table.unstaged(recorded) == [path.name for path in paths]
 
 
+@mark.usefixtures("data")
+def test_unstaged_parts_are_named_only_where_the_coastline_is_held(table: Samples):
+    """
+    Asserts that `unstaged` raises the error naming the fetch to run where
+    `data/coast/` holds no coastline.
+    """
+    table.coastline.held().unlink()
+
+    with raises(FileNotFoundError, match="mise run data:fetch:coast"):
+        table.unstaged({})
+
+
 @mark.usefixtures("archive")
 def test_an_unsmoothed_part_is_unstaged_where_another_expert_part_is_given(
     cores    : ThreadPoolExecutor,

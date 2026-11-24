@@ -199,10 +199,11 @@ class Findings(Tables):
         cache keeps under the same key.
 
         Where `recorded` names what the measurement was built from, the
-        samples table is brought up to date and read from the samples of the
-        SWOT parts it names alone, and each gauge's series up to the newest
-        reading it names, as `Origins.series` builds them, each handed to
-        every step reading `samples` or `series` in place of that step.
+        samples table is brought up to date under `update` and read from the
+        samples of the SWOT parts it names alone, and each gauge's series
+        up to the newest reading it names, as `Origins.series` builds them,
+        each handed to every step reading `samples` or `series` in place of
+        that step.
 
         Args:
             graph: The graph computing the tables.

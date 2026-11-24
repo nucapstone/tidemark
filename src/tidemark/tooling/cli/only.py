@@ -14,7 +14,7 @@ type Only = Annotated[
         help = (
             "Run one share of `--check` alone, where `parts` hashes the SWOT parts "
             "`parts.json` records and computes nothing, and `tables` computes the "
-            "tables without those parts."
+            "tables on the digests `parts` kept."
         )
     )
 ]

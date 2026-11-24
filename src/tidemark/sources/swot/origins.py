@@ -88,6 +88,21 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
         except FileNotFoundError, ValidationError:
             return cls(frozendict())
 
+    def unnamed(self, recorded: Mapping[str, Fingerprint]) -> dict[str, int]:
+        """
+        Counts the parts `recorded` names in each directory that the digests
+        do not name under the recorded SHA-256.
+
+        Returns:
+            Each count under its directory's path, leaving out each
+            directory whose parts the digests all name.
+        """
+        return {
+            folder: count
+            for folder, kept in recorded.items()
+            if (count := len(kept.digests.items() - self.root.get(folder, {}).items()))
+        }
+
     def write(self):
         """
         Writes the digests as `Store.replacing` writes a file.
@@ -102,7 +117,7 @@ class Share(StrEnum):
     """
     Names a share of the check `tidemark compare` and `tidemark measure`
     run, `PARTS` hashing the SWOT parts `parts.json` records and `TABLES`
-    computing the tables without them.
+    computing the tables on the digests `PARTS` kept.
     """
 
     PARTS  = auto()
@@ -189,9 +204,9 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Returns:
             Each gauge's directory the store lacks or holding other readings
             up to the newest recorded, as its path under the `root` of
-            `command`, and the record itself where its velocities leave
-            a gauge out, each beside what is wrong with it, which for
-            a gauge's readings `Pinned.against` words, and nothing where every
+            `command`, and the record itself where its velocities leave a
+            gauge out, each beside what is wrong with it, which for a
+            gauge's readings `Pinned.against` words, and nothing where every
             reading and gauge is as recorded.
         """
         root    = self.root(command)
@@ -270,9 +285,9 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         source revised, or for `tidemark catalog` naming that rebuild alone.
         """
         return [
-            self.restoring(command, path, problem)
+            failure
             for command in commands or get_args(Command.__value__)
-            for path, problem in self.lacking(command).items()
+            for failure in self.restored(command, self.lacking(command))
         ]
 
     @classmethod
@@ -305,10 +320,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                    .write()
         )
 
-        return [
-            self.restoring(command, path, problem)
-            for path, problem in self.unlike(command, held).items()
-        ]
+        return self.restored(command, self.unlike(command, held))
 
     def held(
         self,
@@ -470,6 +482,17 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @classmethod
+    def restored(cls, command: Command, problems: Mapping[Path, str]) -> list[Failure]:
+        """
+        Writes the failure line `restoring` writes for each path of
+        `problems`, beside the problem it holds.
+        """
+        return [
+            cls.restoring(command, path, problem)
+            for path, problem in problems.items()
+        ]
+
+    @classmethod
     def restoring(cls, command: Command, path: Path, problem: str) -> Failure:
         """
         Writes the failure line for `path`, which `command` recorded, naming
@@ -558,7 +581,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         match only:
             case Share.PARTS  : found = self.hashed(command)
             case Share.TABLES : found = self.unproven(command)
-            case _            : found = self.failures(command) if check else []
+            case None         : found = self.failures(command) if check else []
 
         if found:
             shown.errors.print(*found)
@@ -621,13 +644,6 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         read     = recorded.keys() & (
             {self.folder(command, Subset.over())} if command == "compare" else set()
         )
-        hashed    = Digests.read().root
-        unchecked = {
-            folder: count
-            for folder, kept in recorded.items()
-            if folder not in read
-            and (count := len(kept.digests.items() - hashed.get(folder, {}).items()))
-        }
         unstaged = table.unstaged(
             {
                 fetch: recorded[folder].digests
@@ -635,17 +651,14 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 if (folder := self.folder(command, fetch)) in recorded
             }
         )
-        astray = {
+        problems = {
             **self.unlike(command, self.held(command, read)),
             **self.astray(command),
             **({} if recorded else {self.destination(): "records no SWOT part"})
         }
 
         return [
-            *(
-                self.restoring(command, path, problem)
-                for path, problem in astray.items()
-            ),
+            *self.restored(command, problems),
             *(
                 Failure(
                     item    = relative(root / folder),
@@ -653,7 +666,12 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     problem = f"holds no digest of {count:,} of its recorded parts",
                     remedy  = f"mise run data:{command} -- --only parts"
                 )
-                for folder, count in unchecked.items()
+                for folder, count in (
+                    Digests.read()
+                           .unnamed(recorded)
+                           .items()
+                )
+                if folder not in read
             ),
             *(
                 [

@@ -14,7 +14,7 @@ from tidemark.analysis.matchup.findings import Findings
 from tidemark.analysis.pipeline.config  import Variant
 from tidemark.site.identity.terminal    import relative
 from tidemark.sources.storage.store     import Fingerprint
-from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.origins      import Digests, Origins
 from tidemark.sources.swot.samples      import Samples
 from tidemark.sources.swot.schemas      import Subset
 
@@ -55,11 +55,13 @@ def test_the_measure_check_alone_rebuilds_from_the_record_parts_json_holds(
     """
     Asserts that `tidemark measure --check` hands its rebuild the record
     `parts.json` holds, so the rebuild reads exactly the parts it names, and
-    that a rebuild writing the departures hands it none.
+    that a rebuild writing the departures hands it none, each bringing the
+    samples table up to date and keeping no digest.
     """
-    invoke("measure", *flags)
+    result = invoke("measure", *flags)
 
-    assert handed == [Origins.shipped() if flags else None]
+    assert (result.code, handed) == (0, [Origins.shipped() if flags else None])
+    assert not Digests.path().exists()
 
 
 @mark.parametrize(
@@ -106,9 +108,17 @@ def test_the_measure_check_names_each_recorded_read_the_store_lacks_before_compu
     )
 
 
-@mark.parametrize("held", [True, False], ids=["held", "missing"])
+@mark.parametrize(
+    "flags, held",
+    [
+        param((), True, id="held"),
+        param((), False, id="missing"),
+        param(("--check",), True, id="beside --check")
+    ]
+)
 @mark.usefixtures("measured", "data")
 def test_the_measure_check_of_the_parts_alone_exits_on_whether_the_store_holds_each(
+    flags       : tuple[str, ...],
     held        : bool,
     monkeypatch : MonkeyPatch
 ):
@@ -127,25 +137,38 @@ def test_the_measure_check_of_the_parts_alone_exits_on_whether_the_store_holds_e
     if not held:
         part.unlink()
 
-    result = invoke("measure", "--only", "parts")
+    result = invoke("measure", "--only", "parts", *flags)
 
     assert (result.code, "is missing" in result.reported) == (int(not held), not held)
     assert held == (result.reported == "")
 
 
-@mark.parametrize("flags", [(), ("--check",)], ids=["alone", "beside --check"])
+@mark.parametrize(
+    "dropped, flags",
+    [
+        param(0, (), id="alone"),
+        param(0, ("--check",), id="beside --check"),
+        param(1, (), id="drifted")
+    ]
+)
 @mark.usefixtures("measured", "data")
 def test_the_measure_check_of_the_tables_alone_reads_the_samples_as_they_stand(
+    dropped     : int,
     flags       : tuple[str, ...],
     monkeypatch : MonkeyPatch
 ):
     """
     Asserts that `tidemark measure --only tables` rebuilds from the record
     `parts.json` holds without bringing the samples table up to date, writes
-    nothing, and exits 0 where the rebuild matches, and that it exits 1
-    before computing anything where no digest of a recorded part is kept.
+    nothing, and exits 0 where the rebuild matches and 1 where a row has
+    gone from it, and that it exits 1 before computing anything where no
+    digest of a recorded part is kept.
     """
-    handed = []
+    handed  = []
+    shipped = Findings.shipped()
+    live    = shipped.model_copy(
+        update = {"departures": shipped.departures.slice(dropped)}
+    )
     subset = Subset.over(variant=Variant.UNSMOOTHED)
     subset.directory.mkdir(parents=True)
     part = subset.directory / "a.nc"
@@ -158,7 +181,7 @@ def test_the_measure_check_of_the_tables_alone_reads_the_samples_as_they_stand(
         "computed",
         classmethod(
             lambda cls, graph, recorded, *, update:
-                handed.append((recorded, update)) or Findings.shipped()
+                handed.append((recorded, update)) or live
         )
     )
     refused = invoke("measure", "--only", "tables", *flags)
@@ -170,7 +193,8 @@ def test_the_measure_check_of_the_tables_alone_reads_the_samples_as_they_stand(
     part.unlink()
     result = invoke("measure", "--only", "tables", *flags)
 
-    assert (result.code, handed) == (0, [(recorded, False)])
+    assert (result.code, handed) == (dropped, [(recorded, False)])
+    assert ("departures holds" in result.output) == bool(dropped)
     assert Origins.shipped() == recorded
 
 

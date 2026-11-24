@@ -84,13 +84,13 @@ class ComparedTables(Tables):
         reads in place of the steps it was built from.
 
         Where `recorded` names what the comparison was built from, the
-        samples table is brought up to date and read from the samples of
-        the SWOT parts it names alone, and the nadir tracks from those parts
-        alone, on every processor core at once, and each gauge's series up
-        to the newest reading it names, as `Origins.series` builds them,
-        each handed to every step reading `samples`, `tracks`, or `series`
-        in place of that step, so a store holding later passes or readings
-        rebuilds the comparison the record describes.
+        samples table is brought up to date under `update` and read from the
+        samples of the SWOT parts it names alone, and the nadir tracks from
+        those parts alone, on every processor core at once, and each gauge's
+        series up to the newest reading it names, as `Origins.series` builds
+        them, each handed to every step reading `samples`, `tracks`, or
+        `series` in place of that step, so a store holding later passes or
+        readings rebuilds the comparison the record describes.
 
         Args:
             graph: The graph computing the tables.

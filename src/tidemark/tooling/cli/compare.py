@@ -84,12 +84,14 @@ def compare(
     records, prints the failure line `--check` prints for each one
     missing or differing, and keeps the digest of each part it hashed in
     `data/swot/digests.json`. Under `--only tables` it computes the tables
-    where the store holds none of those parts, reading the samples table,
-    the series, and the Expert passes the nadir tracks come from, each of
-    which it hashes. Where `data/swot/digests.json` does not name every
-    other part under the recorded SHA-256, or the samples table does not
-    hold each part's samples as this code reads them from a part of that
-    SHA-256, it prints a failure line and exits 1 before computing anything.
+    from the samples table, the series, and the Expert passes the nadir
+    tracks come from, each of which it hashes, whether or not the store
+    holds the other parts. It prints the failure lines `--check` prints for
+    each such pass, each gauge, and the record itself, then one for each
+    directory holding another part `data/swot/digests.json` does not name
+    under the recorded SHA-256 and one where the samples table does not hold
+    each part's samples as this code reads them from a part of that SHA-256.
+    Where it prints any line, it exits 1 before computing anything.
 
     Examples:
         Rebuild the comparison once the fetches have added passes or

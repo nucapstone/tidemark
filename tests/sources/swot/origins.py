@@ -21,7 +21,7 @@ from typing          import get_args
 from unittest.mock   import Mock
 
 from tidemark.analysis.geodesy.motion  import MidasTable, Velocity
-from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.config import PipelineConfig, Variant
 from tidemark.site.identity.terminal   import Failure, documented, relative
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
@@ -515,17 +515,47 @@ def test_hashing_the_parts_again_replaces_the_digests_of_the_parts_recorded_alon
     assert Digests.read().root == {"swot/l2/expert": {"a.nc": digests["a.nc"]}}
 
 
-def unkept(root: Path):
+@mark.usefixtures("recorded")
+def test_hashing_the_parts_of_an_empty_store_names_each_and_keeps_no_digest(
+    data: Store
+):
     """
-    Removes every file under `data/swot/` but the digests kept of them.
+    Asserts that hashing a command's parts where `data/swot/` is missing
+    writes a failure line for each and records that none was hashed.
     """
-    rmtree(root / "l2")
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept("measure", {subset: paths})
+    rmtree(data.directory(Source.SWOT))
+
+    assert [failure.item for failure in kept.hashed("measure")] == [
+        relative(path) for path in paths
+    ]
+    assert Digests.read().root == {"swot/l2/expert": {}}
+
+
+@mark.usefixtures("data")
+def test_hashing_the_parts_of_a_record_naming_none_leaves_every_digest_kept():
+    """
+    Asserts that hashing the parts of a command that recorded none reports
+    nothing and keeps the digests hashed before.
+    """
+    kept = Digests({"swot/l2/expert": {"a.nc": "0" * 64}})
+    kept.write()
+
+    assert Origins().hashed("measure") == []
+    assert Digests.read() == kept
 
 
 @mark.parametrize(
     "command, changed, problem, remedy",
     [
-        param("measure", unkept, None, None, id="measure-without-the-parts"),
+        param(
+            "measure",
+            lambda root: rmtree(root / "l2"),
+            None,
+            None,
+            id = "measure-without-the-parts"
+        ),
         param(
             "measure",
             lambda root: Digests(frozendict()).write(),
@@ -594,6 +624,44 @@ def test_tables_compute_apart_from_the_parts_only_where_each_was_hashed_as_recor
     assert [
         (failure.problem, failure.remedy) for failure in kept.unproven(command)
     ] == ([(problem, remedy)] if problem else [])
+
+
+@mark.parametrize(
+    "command, folders",
+    [
+        param("compare", ["l2/unsmoothed"], id="compare"),
+        param("measure", ["l2/expert", "l2/unsmoothed"], id="measure")
+    ]
+)
+@mark.usefixtures("recorded")
+def test_tables_stop_on_one_line_for_each_directory_whose_parts_were_not_hashed(
+    command     : Command,
+    data        : Store,
+    folders     : list[str],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that each directory holding a recorded part no run hashed takes
+    a line of its own, linked to the command's page, beside the directory of
+    the Expert passes `tidemark compare` hashes itself, which takes none.
+    """
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    expert, paths = parts(("a.nc",))
+    unsmoothed    = Subset.over(variant=Variant.UNSMOOTHED)
+    unsmoothed.directory.mkdir(parents=True)
+    part = unsmoothed.directory / "b.nc"
+    part.write_bytes(b"b")
+    kept = Origins().kept(command, {expert: paths, unsmoothed: [part]})
+
+    assert kept.unproven(command) == [
+        Failure(
+            item    = relative(data.directory(Source.SWOT) / folder),
+            link    = documented(f"reproduce/commands#tidemark-{command}"),
+            problem = "holds no digest of 1 of its recorded parts",
+            remedy  = f"mise run data:{command} -- --only parts"
+        )
+        for folder in folders
+    ]
 
 
 @mark.usefixtures("data", "recorded")
