@@ -6,10 +6,10 @@ to `mise lock --check` and to a dry run of `mise lock` that prunes no
 locked version and fails to resolve no tool, and holds `docs/public/mise`
 to the installer `mise generate install-script` writes for the pinned
 `min_version`, so a finding from any of them fails the task and no run
-changes the lockfile. A dependency of the site's manifest or the kit's
-that pins no exact version fails the task too, named beside its line.
-`bun audit` passes over an advisory `AUDIT_IGNORE` lists only while no
-release patches it.
+changes the lockfile. A dependency of the site's manifest or the kit's that
+pins no exact version fails the task too, named beside its line. `bun audit`
+passes over an advisory `AUDIT_IGNORE` lists only while no release patches
+it.
 
 Each case runs the task over the scratch copy the `audited` fixture makes,
 behind stand-ins for `bun`, `gh`, `mise`, and `uv`, which write each call
