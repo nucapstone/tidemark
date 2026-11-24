@@ -419,11 +419,12 @@ def test_a_lone_failed_upload_is_sent_again(
 
 
 @mark.parametrize(
-    "draft, refusal, title",
+    "draft, refusal, titles",
     [
-        param((False,), "0.4.0 is no longer the draft", "0.4", id="published"),
-        param((), "No release carries 0.4.0, so .* stopped", "0.4", id="deleted"),
-        param((True,), "0.4.0 is no longer the draft", "0.3", id="another draft")
+        param((False,), "0.4.0 is no longer the draft", ("0.4",), id="published"),
+        param((), "No release carries 0.4.0, so .* stopped", ("0.4",), id="deleted"),
+        param((), "No milestone is open, so .* stopped", (), id="milestone closed"),
+        param((True,), "0.4.0 is no longer the draft", ("0.3",), id="another draft")
     ]
 )
 def test_a_retry_stops_where_the_draft_is_gone(
@@ -435,18 +436,19 @@ def test_a_retry_stops_where_the_draft_is_gone(
     pinning  : Pinner,
     refusal  : str,
     retried  : list[float],
-    title    : str
+    titles   : tuple[str, ...]
 ):
     """
     Asserts that a retry uploads nothing where the release was published or
-    deleted, or another release became the draft, after the first attempt.
+    deleted, its milestone was closed, or another release became the draft,
+    after the first attempt.
     """
     pinning(*PINNED)
     answered(uploads=[1] * 4)
     drafted(
         drafts     = draft,
-        milestones = [RELEASED | {"title": title}],
-        tag        = f"{title}.0"
+        milestones = [RELEASED | {"title": title} for title in titles],
+        tag        = f"{next(iter(titles), '0.4')}.0"
     )
 
     with raises(SystemExit, match=f"^{refusal}"):
