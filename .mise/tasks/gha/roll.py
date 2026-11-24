@@ -256,8 +256,8 @@ def timed(*, reason: str, stage: str) -> Iterator[None]:
 class Standing(StrEnum):
     """
     How a condition stands, as the word its line in the plan opens on, where
-    the publish waits on a `WAITING` one, a `REVIEW` one is read before the
-    publish sends it, and only a `REFUSED` one keeps it from publishing.
+    the publish waits on a `WAITING` one, a `REVIEW` one is read before any
+    run that sends it, and only a `REFUSED` one keeps it from publishing.
     """
 
     READY   = auto()
@@ -378,7 +378,7 @@ class Description(BaseModel, extra="forbid", frozen=True):
     def condition(self) -> Condition:
         """
         Checks that the description can be sent as it stands, with a draft
-        this run wrote as one to review before the publish sends it, naming
+        this run wrote as one to review before any run that sends it, naming
         how many bullets it carries where they are more than `bounds` holds.
         """
         if self.told is None and not self.wrong:
@@ -393,7 +393,7 @@ class Description(BaseModel, extra="forbid", frozen=True):
                     f"Merge its bullets into {min(self.bounds)} to {max(self.bounds)} "
                     "themes, since a later run refuses fewer or more."
                     if self.over
-                    else "Rewrite it where it needs it before the publish sends it."
+                    else "Rewrite it where it needs it before any run that sends it."
                 ),
                 standing = Standing.REVIEW
             )

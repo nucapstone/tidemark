@@ -857,7 +857,7 @@ def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
     ) == (
         [
             f"review: {descriptions['closing']}, which this run drafted. Rewrite it "
-            "where it needs it before the publish sends it."
+            "where it needs it before any run that sends it."
         ],
         f"0.4.0 blocked by: {descriptions['opening']} fails drafts:lint or holds no "
         "text"
@@ -1283,7 +1283,7 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
         DRAFTED, True,
         [
             f"review: {folder / name}.md, which this run drafted. Rewrite it where it "
-            "needs it before the publish sends it."
+            "needs it before any run that sends it."
             for name in DRAFTED
         ],
         PUBLISHABLE,
