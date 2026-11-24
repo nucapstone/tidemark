@@ -1,13 +1,13 @@
 """
 Pins the input and output the GitHub tasks share: the command `GhCall`
-spells and how each of its runs treats the body and the answer, the file
-`EnvironmentFile` opens, the releases `ListedRelease` reads, what `Manifest`
-reads, the record `picked` builds from a payload, the words `Cut` and
-`Result` hold, and the template `Summary` names. It also pins that the
-module carries no execute bit and that it, `gha:cut`, and `gha:prune` import
-the standard library alone, since the runner's own `python3` runs them.
-Every `gh` command is answered by `pytest-subprocess`, so no test reaches
-GitHub.
+spells, how each of its runs treats the body and the answer, the variables
+a release upload takes, the file `EnvironmentFile` opens, the releases
+`ListedRelease` reads, what `Manifest` reads, the record `picked` builds
+from a payload, the words `Cut` and `Result` hold, and the template
+`Summary` names. It also pins that the module carries no execute bit and
+that it, `gha:cut`, and `gha:prune` import the standard library alone, since
+the runner's own `python3` runs them. Every `gh` command is answered by
+`pytest-subprocess`, so no test reaches GitHub.
 """
 
 from ast               import Import, ImportFrom, parse, walk
@@ -198,6 +198,47 @@ def test_every_run_sends_the_body_on_stdin(fp: FakeProcess, run: str):
     getattr(GhCall.api("pages", body={"build_type": "workflow"}), run)()
 
     assert [loads(each) for each in sent] == [{"build_type": "workflow"}]
+
+
+@mark.parametrize("run", ["attempt", "call", "output"])
+def test_every_run_of_a_release_upload_turns_http2_off(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    run         : str
+):
+    """
+    Asserts that each way of running `gh release upload` hands it
+    `GODEBUG=http2client=0` beside the task's own variables, whatever value
+    the task's own `GODEBUG` holds.
+    """
+    monkeypatch.setattr(
+        import_module("task_io"),
+        "environ",
+        {"GODEBUG": "http2client=1", "HOME": "/home"}
+    )
+    upload = fp.register(["gh", "release", "upload", "0.4.0", "a.tar"])
+
+    getattr(GhCall.of("release", "upload", "0.4.0", "a.tar"), run)()
+
+    assert upload.first_call.kwargs["env"] == {
+        "GODEBUG" : "http2client=0",
+        "HOME"    : "/home"
+    }
+
+
+@mark.parametrize(
+    "call",
+    [
+        param(GhCall.of("release", "edit", "0.4.0"), id="another release command"),
+        param(GhCall.listing("releases"), id="a listing")
+    ]
+)
+def test_every_other_call_takes_the_task_s_own_variables(call: GhCall):
+    """
+    Asserts that a command other than `gh release upload` takes the
+    variables of the task running it.
+    """
+    assert call.environment is None
 
 
 def test_an_empty_body_is_still_sent():
