@@ -1002,6 +1002,33 @@ def test_a_dry_run_of_a_published_release_stops_on_a_refused_description(
     assert not writes(fp.calls)
 
 
+def test_a_dry_run_of_a_published_release_shows_each_draft_to_review(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run of a release already published that drafts both
+    descriptions shows each as one to review and stops on neither.
+    """
+    answered(**RESUMED)
+    for path in descriptions.values():
+        path.unlink()
+
+    rolled("--dry-run")
+
+    assert (
+        [
+            line.partition(", which")[0]
+            for line in capsys.readouterr().out.splitlines()
+            if line.startswith("review: ")
+        ],
+        writes(fp.calls)
+    ) == ([f"review: {path}" for path in descriptions.values()], [])
+
+
 @mark.usefixtures("sent")
 def test_the_next_milestone_takes_its_title_as_one_word(rolled: Roller):
     """
