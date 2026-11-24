@@ -59,15 +59,15 @@ def answered(
         carrying `0.4.0` is a draft, the files the draft carries, each
         uploaded with the digest `uploaded` lists for its name or with the
         digest and the state a case gives it, the successful runs of
-        `🌊 Pages` on `HEAD`, and whether the newest one's site has expired.
+        `🌊 Pages` on `HEAD`, and the numbers of those whose site expired.
     """
 
     def answer(
         *,
         attached : Mapping[str, Mapping] = frozendict(),
-        built    : tuple[int, ...]       = (41, 40),
-        expired  : bool             = False,
-        releases : tuple[bool, ...] = (True,)
+        built    : tuple[int, ...]       = (40, 41),
+        expired  : tuple[int, ...]       = (),
+        releases : tuple[bool, ...]      = (True,)
     ):
         """
         Registers the answer to each command the task runs, as the fixture
@@ -193,7 +193,7 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
         ),
         param(
             {},
-            {"expired": True},
+            {"expired": (41,)},
             f"^no run of 🌊 Pages on {HEAD} kept its site, so mise run gha:attach "
             "changed no file on 0.4.0. Run gh workflow run pages.yml --ref main and "
             "let it pass. Then run mise run gha:attach again.$",

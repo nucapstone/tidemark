@@ -19,9 +19,9 @@ was packed from, that the checkout it runs from heads that commit with no
 change, that `docs/licenses.toml` lists the terms of each source the site
 holds, that each run `Runs` waits on started there and none failed, that
 the latest `🌊 CI` on `main` passed, and that a run of `🌊 Pages` there
-keeps its `Site` or is building it. The rollover then installs the site's
-locked packages in the checkout, runs every check of `site:replay` over
-it with an empty Hamilton cache, and stages parts of the samples table
+keeps its `BuiltSite` or is building it. The rollover then installs the
+site's locked packages in the checkout, runs every check of `site:replay`
+over it with an empty Hamilton cache, and stages parts of the samples table
 again, as `Matching` reads them, while it watches the runs on that commit,
 runs `gha:attach` to put the pinned files and the site on the draft, and
 publishes the draft at that commit once every check passes, the draft
@@ -30,7 +30,7 @@ then opens the next minor release's milestone or the one `--next` names,
 moves every open issue and pull request into it, and closes the released
 one, skipping each step an earlier run already took. Every run also starts
 `🌊 Pages` on `main` for the published release. A dry run sends nothing and
-watches no run, running the same checks and staging parts again where the
+watches no run. It runs the same checks and stages parts again where the
 checkout and its `data/` are the ones they prove, whatever else is refused,
 and closes the plan of an unpublished draft on one line reading whether it
 can publish, naming everything refused, as `Rollover.rehearse` sets out.
@@ -308,9 +308,9 @@ class Condition(BaseModel, extra="forbid", frozen=True):
         Stops the task where the condition is refused.
 
         Raises:
-            SystemExit: Naming what the check found, `stopped`, what the
-                        task left undone, the command that settles it, and
-                        `rerun`, the command to run again.
+            SystemExit: Naming what the check found, what the task left
+                        undone, as `stopped` words it, the step that settles
+                        it, and the command `rerun` holds to run again.
         """
         if self.refused:
             raise SystemExit(
@@ -605,9 +605,10 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
     `.cache/releases/`, a checkout at that commit holding no change, its
     `data/` holding the files each tar was packed from, terms listed for
     each source the site holds, each run on that commit `Runs` waits on
-    started and not failed, the latest run of `🌊 CI` on `main` passed, and
-    a run of `🌊 Pages` on that commit keeping its site, beside whether the
-    checkout and its `data/` are the ones the checks of `Matching` prove.
+    started and not failed, the latest run of `🌊 CI` on `main` passed,
+    and a run of `🌊 Pages` on that commit keeping its site or building it,
+    beside whether the checkout and its `data/` are the ones the checks of
+    `Matching` prove.
     """
 
     conditions : tuple[Condition, ...] = ()
@@ -734,7 +735,7 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
                 *proving,
                 cls.licensed(),
                 *runs.conditions,
-                Site.read(head).condition(building=runs.building)
+                BuiltSite.read(head).condition(building=runs.building)
             ),
             provable = not any(condition.refused for condition in proving)
         )
@@ -784,9 +785,9 @@ class Runs(BaseModel, extra="forbid", frozen=True):
     @property
     def blocking(self) -> list[str]:
         """
-        Names what keeps the release from being published at `head`, each
-        condition of `conditions` that is not ready, one to wait on among
-        them.
+        Names each condition of `conditions` that is not ready, one still in
+        progress among them, which keeps the release from being published at
+        `head` once the runs were watched.
         """
         return [
             condition.found
@@ -814,8 +815,11 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         return [
             *map(self.stood, self.watched),
             Condition(
-                found = "the latest 🌊 CI on main "
-                + (self.tested.shown if self.tested else "not run"),
+                found = (
+                    f"the latest 🌊 CI on main {self.tested.shown}"
+                    if self.tested
+                    else "🌊 CI has not run on main"
+                ),
                 remedy = (
                     "Let it pass where it is in progress, or run gh workflow run "
                     f"{self.tests} --ref main and let that pass."
@@ -1334,8 +1338,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             refused += [proof] if proof.refused else []
         else:
             print(
-                f"skip the checks of {version}, which prove it only over the checkout "
-                "and the data/ the refused lines above name"
+                f"skip the checks of {version}, which prove it only over a checkout of "
+                f"{self.head} and the data/ its packs.json pins"
             )
 
         if refused:
@@ -1365,11 +1369,11 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         return shipment
 
 
-class Site(BaseModel, extra="forbid", frozen=True):
+class BuiltSite(BaseModel, extra="forbid", frozen=True):
     """
-    The site `🌊 Pages` built from `head`, as the newest of its successful
-    runs there keeps it, by the run's number, or `None` where that run keeps
-    none.
+    The site `🌊 Pages` built from `head`, by the number of its newest
+    successful run there, or `None` where no run succeeded there or that one
+    no longer keeps its site.
     """
 
     artifact: ClassVar[str] = "github-pages"
@@ -1383,9 +1387,9 @@ class Site(BaseModel, extra="forbid", frozen=True):
 
     def condition(self, *, building: bool = False) -> Condition:
         """
-        Checks that a run keeps the site, whereas a site no run keeps while
-        `building` holds, as a run of `🌊 Pages` on `head` is in progress,
-        is one the publish waits on.
+        Checks that a run keeps the site, which the publish waits on where
+        none does and `building` reads that a run of `🌊 Pages` on `head` is
+        in progress.
         """
         return Condition(
             found = (
@@ -1395,7 +1399,10 @@ class Site(BaseModel, extra="forbid", frozen=True):
                 if building
                 else f"no run of 🌊 Pages on {self.head} kept its site"
             ),
-            remedy   = "Run gh workflow run pages.yml --ref main and let it pass.",
+            remedy = (
+                f"Run gh workflow run {Runs.watched['🌊 Pages']} --ref main and let "
+                "it pass."
+            ),
             standing = (
                 Standing.READY if self.run
                 else Standing.WAITING if building

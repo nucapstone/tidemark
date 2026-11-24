@@ -21,7 +21,7 @@ alone.
 from cyclopts import App, Parameter
 from pathlib  import Path
 from pydantic import BaseModel
-from roll     import Condition, Preflight, Shipment, Site
+from roll     import BuiltSite, Condition, Preflight, Shipment
 from task_io  import GhCall
 from tempfile import TemporaryDirectory
 from typing   import ClassVar, Self
@@ -71,8 +71,8 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             SystemExit: Where `.cache/releases/` lacks a pinned file the
-                        draft lacks, naming each, as `Preflight.kept` checks
-                        it, or no run of `🌊 Pages` on `head` keeps its
+                        draft lacks, naming each, as `Preflight.kept` reads
+                        them, or no run of `🌊 Pages` on `head` keeps its
                         site, before the draft changes.
         """
         carried   = self.shipment.carried
@@ -143,10 +143,11 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
     def site(self, landing: Path) -> Path:
         """
-        Downloads the artifact the newest successful run of `🌊 Pages` on
-        `head` keeps, as `Site.read` finds it, into `landing`, the site
-        that run deployed, which `actions/upload-pages-artifact` packs as
-        `artifact.tar`, and names that file `site.tar`.
+        Downloads into `landing` the artifact the newest successful
+        run of `🌊 Pages` on `head` keeps, as `BuiltSite.read` finds
+        it, holding the site that run deployed as the `artifact.tar`
+        that `actions/upload-pages-artifact` packs, and names that file
+        `site.tar`.
 
         Returns:
             The file, under `landing`.
@@ -155,7 +156,7 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             SystemExit: Where no run of `🌊 Pages` on `head` keeps its site,
                         before the draft changes.
         """
-        site = Site.read(self.head)
+        site = BuiltSite.read(self.head)
         self.require(site.condition())
 
         GhCall.of(

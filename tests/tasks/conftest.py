@@ -9,7 +9,7 @@ which answers the read of the open milestones `Milestone.opened` makes,
 answers each read of the `packs.json` a commit holds, `placed`, which puts
 a stand-in for a command a bash task runs ahead of the real one on the path,
 `repository`, a scratch git repository on one commit, and `sited`, which
-answers the reads of the site `🌊 Pages` built that `Site.read` makes.
+answers the reads of the site `🌊 Pages` built that `BuiltSite.read` makes.
 """
 
 from collections.abc   import Collection, Iterable, Mapping, Sequence
@@ -258,16 +258,17 @@ def repository(tmp_path: Path) -> Repository:
 @fixture
 def sited(fp: FakeProcess) -> Siter:
     """
-    Answers the read of the runs on `HEAD` and of the artifacts each
-    attached through `fp`, as `Site.read` in the rollover task makes them.
+    Answers through `fp` the reads `BuiltSite.read` in the rollover task
+    makes of the runs on `HEAD` and of the artifacts each attached.
 
     Returns:
         A function registering a successful run of `🌊 Pages` for each
-        number it is given, each keeping its site unless it is expired, below
-        a later run of `🌊 Pages` that failed and one of `🌊 Draft`.
+        number it is given, each keeping its coverage report and, unless
+        `expired` names the run, its site, below a later run of `🌊 Pages`
+        that failed and one of `🌊 Draft`.
     """
 
-    def answer(built: Iterable[int], *, expired: bool = False):
+    def answer(built: Iterable[int], *, expired: Collection[int] = ()):
         """
         Registers those runs and the site each attached.
         """
@@ -298,7 +299,12 @@ def sited(fp: FakeProcess) -> Siter:
                 stdout = dumps(
                     {
                         "artifacts": [
-                            {"expired": expired, "id": 7, "name": "github-pages"}
+                            {"expired": False, "id": 8, "name": "coverage"},
+                            {
+                                "expired" : number in expired,
+                                "id"      : 7,
+                                "name"    : "github-pages"
+                            }
                         ]
                     }
                 )
