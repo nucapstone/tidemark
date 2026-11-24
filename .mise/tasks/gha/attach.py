@@ -31,10 +31,11 @@ from tempfile           import TemporaryDirectory
 from tenacity           import Retrying, retry_if_exception_type, stop_after_attempt
 from typing             import ClassVar, Self
 
-from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.services.pacing  import Pace
-from tidemark.sources.storage.releases import Packs, Pin, Release
-from tidemark.sources.storage.store    import Fingerprint
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.sources.services.pacing    import Pace
+from tidemark.sources.storage.exceptions import Unseeded
+from tidemark.sources.storage.releases   import Packs, Pin, Release
+from tidemark.sources.storage.store      import Fingerprint
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -202,14 +203,13 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
 class Upload(BaseModel, extra="forbid", frozen=True):
     """
-    The files one run puts on the draft tagged `version`, each under its
-    own name in `landing`, beside the pin of each, the site's among them, as
-    `packs` holds them.
+    The files one run puts on the draft tagged `version`, the site's among
+    them, which `landing` holds under their own names and `packs` pins.
     """
 
     patience: ClassVar[Retrying] = Retrying(
         reraise = True,
-        retry   = retry_if_exception_type(CalledProcessError),
+        retry   = retry_if_exception_type((CalledProcessError, Unseeded)),
         stop    = stop_after_attempt(10),
         wait    = Pace.backoff
     )
@@ -252,16 +252,18 @@ class Upload(BaseModel, extra="forbid", frozen=True):
 
     def send(self):
         """
-        Uploads every file, each share `shares` splits them into through one
-        `gh release upload --clobber` running beside the others, and, where
-        a process fails, tries again as `patience` sets out with only the
-        files `lacking` names, writing what each process printed on standard
-        error.
+        Uploads every file through one `gh release upload --clobber` for
+        each share `shares` makes, all running at once, and writes what each
+        printed to standard error. Where one fails, or the draft cannot be
+        read again, the upload runs again, as `patience` sets out, with the
+        files `lacking` names.
 
         Raises:
-            CalledProcessError: Where a process still fails on the last
-                                attempt.
+            CalledProcessError: Where a process, or the read of the
+                                releases, still fails on the last attempt.
             SystemExit: As `lacking` sets out.
+            Unseeded: Where the read of the milestones still fails on the
+                      last attempt.
         """
         for attempt in self.patience:
             with attempt, ThreadPoolExecutor(self.processes) as pool:

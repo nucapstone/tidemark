@@ -14,7 +14,7 @@ what the task sends GitHub reads as a diff.
 from collections.abc   import Callable, Mapping, Sequence
 from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
-from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
+from common.tasks      import Drafter, HEAD, Header, Pinner, TaskLoader, transcribed
 from hashlib           import sha256
 from io                import StringIO
 from pathlib           import Path
@@ -24,11 +24,12 @@ from pytest_subprocess.fake_popen import FakePopen
 from re               import sub
 from subprocess       import CalledProcessError, DEVNULL, run
 from syrupy.assertion import SnapshotAssertion
+from task_io          import GhCall
 from threading        import Barrier
 from types            import ModuleType
 
 from tidemark.site.citations.licenses  import Licensing
-from tidemark.sources.storage.releases import Pack, Packs, Pin, Release, Tar
+from tidemark.sources.storage.releases import Milestone, Pack, Packs, Pin, Release, Tar
 
 pytestmark = mark.reads(".mise")
 
@@ -285,7 +286,7 @@ def test_an_upload_that_keeps_failing_stops_after_its_last_attempt(
         attach.Attachment.read().apply()
 
     assert (
-        sum("upload" in call for call in fp.calls),
+        fp.call_count(["gh", "release", "upload", fp.any()]),
         [wait <= min(2**doubled, 120) for doubled, wait in enumerate(retried)]
     ) == (20, [True] * 9)
 
@@ -384,15 +385,14 @@ def test_a_failed_upload_sends_again_only_what_the_draft_lacks(
     [param(False, "0.4", id="published"), param(True, "0.3", id="another draft")]
 )
 def test_a_retry_stops_where_the_draft_is_gone(
-    answered   : Answerer,
-    attach     : ModuleType,
-    draft      : bool,
-    fp         : FakeProcess,
-    listed     : Lister,
-    milestoned : Lister,
-    pinning    : Pinner,
-    retried    : list[float],
-    title      : str
+    answered : Answerer,
+    attach   : ModuleType,
+    draft    : bool,
+    drafted  : Drafter,
+    fp       : FakeProcess,
+    pinning  : Pinner,
+    retried  : list[float],
+    title    : str
 ):
     """
     Asserts that a retry uploads nothing where the release was published, or
@@ -400,23 +400,54 @@ def test_a_retry_stops_where_the_draft_is_gone(
     """
     pinning(*PINNED)
     answered(uploads=[1] * 4)
-    milestoned([RELEASED | {"title": title}])
-    listed(
-        "releases",
-        [
-            {
-                "draft"    : draft,
-                "html_url" : "u",
-                "tag_name" : f"{title}.0",
-                "assets"   : []
-            }
-        ]
+    drafted(
+        drafts     = (draft,),
+        milestones = [RELEASED | {"title": title}],
+        tag        = f"{title}.0"
     )
 
     with raises(SystemExit, match="^0.4.0 is no longer the draft"):
         attach.Attachment.read().apply()
 
-    assert sum("upload" in call for call in fp.calls) == 4
+    assert fp.call_count(["gh", "release", "upload", fp.any()]) == 4
+
+
+@mark.parametrize(
+    "read",
+    [
+        param(["gh", *Milestone.listing()], id="the milestones"),
+        param(GhCall.listing("releases").argv, id="the releases")
+    ]
+)
+def test_a_retry_that_cannot_read_the_draft_tries_again(
+    answered : Answerer,
+    attach   : ModuleType,
+    drafted  : Drafter,
+    fp       : FakeProcess,
+    pinning  : Pinner,
+    read     : list[str],
+    retried  : list[float]
+):
+    """
+    Asserts that a retry whose read of the milestones or the releases fails
+    waits and reads the draft again before it uploads anything.
+    """
+    pinning(*PINNED)
+    answered(uploads=[1] * 4)
+    fp.register(read, returncode=1)
+    for _ in range(2):
+        drafted(drafts=(True,), milestones=[RELEASED])
+    fp.register(
+        ["gh", "release", "upload", "0.4.0", "--clobber", fp.any()],
+        occurrences = 4
+    )
+
+    attach.Attachment.read().apply()
+
+    assert (
+        fp.call_count(["gh", "release", "upload", fp.any()]),
+        len(retried)
+    ) == (8, 2)
 
 
 def test_attaching_runs_its_four_uploads_at_once(
@@ -431,6 +462,7 @@ def test_attaching_runs_its_four_uploads_at_once(
     """
     pinning(*PINNED)
     answered(uploads=[])
+    # `timeout` fails the case where fewer than four start, in seconds.
     started = Barrier(4, timeout=30)
     uploads = fp.register(
         ["gh", "release", "upload", "0.4.0", "--clobber", fp.any()],

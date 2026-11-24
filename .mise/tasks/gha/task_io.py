@@ -118,10 +118,9 @@ class GhCall:
     @property
     def environment(self) -> dict[str, str] | None:
         """
-        Sets out the variables each run hands `gh`, where the task's
-        own stand unless the command is `gh release upload`, which takes
-        them with `GODEBUG=http2client=0` beside them, under which Go's
-        `net/http` sends every request over HTTP/1.1.
+        Adds `GODEBUG=http2client=0` to the task's own variables for `gh
+        release upload`, under which Go's `net/http` sends every request
+        over HTTP/1.1, and leaves any other command the task's own.
         """
         return (
             environ | {"GODEBUG": "http2client=0"}
