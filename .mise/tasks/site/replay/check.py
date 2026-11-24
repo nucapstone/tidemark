@@ -12,7 +12,6 @@
 # MISE     "repo/docs/.vitepress/lib/**/*",
 # MISE     "repo/docs/.vitepress/tests/**/*",
 # MISE     "repo/docs/pages/figures/*.svg",
-# MISE     "repo/docs/references.bib",
 # MISE     "repo/pyproject.toml",
 # MISE     "repo/src/**/*",
 # MISE     "seeded"

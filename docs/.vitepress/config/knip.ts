@@ -18,7 +18,6 @@ export default defineConfig({
       oxlint             : { config: ['.vitepress/config/.oxlintrc.json'] },
       playwright         : { config: ['.vitepress/config/playwright.config.ts'] },
       'size-limit'       : { config: ['.vitepress/config/size-limit.ts'] },
-      stylelint          : { config: ['.vitepress/config/.stylelintrc.json'] },
       // Tailwind's plugin reads every sheet as a module, whereas `paint.css` and `coverage.css` are read off the disk.
       tailwind           : false,
       typescript         : { config: ['.vitepress/tsconfig.json'] },

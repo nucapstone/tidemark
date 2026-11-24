@@ -25,7 +25,7 @@ def test_cite_names_each_key_no_entry_holds_and_prints_no_definition(
 
     assert result.code == 1
     assert result.errors.splitlines() == [
-        f"   Failed ▌ {key}  not in docs/references.bib  · add its entry there first"
+        f"   Failed ▌ {key}  not in references.bib  · add its entry there first"
         for key in ("zhu2099", "abe2001")
     ]
     assert capsys.readouterr().out == ""
