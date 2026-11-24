@@ -41,7 +41,7 @@ export type Themed = DefaultTheme.Config & { provenance: Provenance, replayable:
  * `data:measure --check` at its own tag, since its tars hold readings a source
  * revised after the tag pinned them, which no reader is offered.
  */
-export const FAILING: ReadonlySet<string> = new Set(['1.3.0'])
+export const FAILING: ReadonlySet<string> = new Set()
 /**
  * The `jq` filter trimming each release the API lists to the fields `Listed`
  * declares.
