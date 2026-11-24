@@ -49,28 +49,30 @@ print(*(f"{name}@{version}" for name, version in tools.items()))
 '
 )
 read -ra pinned <<< "$pinned"
-audited=$(
+audit() {
   {
-    errors=$(MISE_LOG_LEVEL=error mise audit --json "${pinned[@]}" 2>&1 >&3) || [[ -z "$errors" ]] || {
+    errors=$(MISE_LOG_LEVEL=error mise audit --json "$@" 2>&1 >&3) || [[ -z "$errors" ]] || {
       echo "$errors" >&2
-      exit 1
+      return 1
     }
   } 3>&1
-)
-unreported=$(
+}
+audited=$(audit "${pinned[@]}")
+entries=$(
   jq \
     --arg ignored "${AUDIT_IGNORE:-}" \
     --raw-output \
     '
-      .vulnerabilities as $reported
-      | [$ignored | scan("\\S+")] as $entries
+      [$ignored | scan("\\S+")] as $entries
+      | .vulnerabilities
+      | map(. + {entry: (first(.id, .aliases[] | select(IN($entries[]))) // null)})
+      | . as $reported
       | [
-          $reported[]
-          | (first(.id, .aliases[] | select(IN($entries[]))) // null) as $entry
+          .[]
           | (.fixed | join(" or ")) as $fixed
-          | if $entry and $fixed != "" then
-              "A release now patches \($entry), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \(.tool) to \($fixed)\n"
-            elif $entry then
+          | if .entry and $fixed != "" then
+              "A release now patches \(.entry), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \(.tool) to \($fixed)\n"
+            elif .entry then
               empty
             elif $fixed != "" then
               "\(.tool) \(.version) carries \(.id), so lift \(.tool) to \($fixed)\n"
@@ -79,7 +81,8 @@ unreported=$(
             end
         ]
       | if . == [] then
-          $entries - [$reported[] | .id, .aliases[]] | join(" ")
+          ($reported[] | select(.entry) | "\(.entry) \(.tool) \(.version)"),
+          ($entries - [$reported[] | .id, .aliases[]])[]
         else
           add | halt_error
         end
@@ -87,7 +90,26 @@ unreported=$(
     <<< "$audited"
 ) || exit 1
 set --
-for advisory in $unreported; do
+while read -r advisory tool version; do
+  [[ -n "$advisory" ]] || continue
+  if [[ -n "$tool" ]]; then
+    latest=$(mise latest "$tool@${version%.*}")
+    [[ "$latest" == "$version" ]] || {
+      newest=$(audit -C / "$tool@$latest")
+      jq \
+        --arg advisory "$advisory" \
+        --arg latest "$latest" \
+        --arg tool "$tool" \
+        '
+          select(any(.vulnerabilities[]; IN($advisory; .id, .aliases[])) | not)
+          | "A release now patches \($advisory), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \($tool) to \($latest)\n"
+          | halt_error
+        ' \
+        <<< "$newest" \
+        || exit 1
+    }
+    continue
+  fi
   patched=$(
     gh api \
       --jq '
@@ -105,7 +127,7 @@ for advisory in $unreported; do
     exit 1
   }
   set -- "$@" "--ignore=$advisory"
-done
+done <<< "$entries"
 bun audit --cwd docs "$@"
 minimum=$(mise config get --file .mise/config.toml min_version)
 installer=$(mise generate install-script --version "$minimum")
