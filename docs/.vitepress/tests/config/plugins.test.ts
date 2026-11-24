@@ -28,6 +28,7 @@ const LOOSE: Readonly<Record<string, string>> = {
   '.vitepress/config.ts'                                    : 'VitePress reads the configuration only there',
   '.vitepress/tests/classroom/presentations/*/index.test.ts' : 'Tests a talk’s page in the place mirroring it',
   '.vitepress/tests/config.test.ts'                         : 'Tests the configuration in the place mirroring it',
+  '.vitepress/tests/package.test.ts'                        : 'Tests the manifest in the place mirroring it',
   '.vitepress/tests/theme/index.test.ts'                    : 'Tests the theme in the place mirroring it',
   '.vitepress/theme/index.ts'                               : 'VitePress loads the theme only from there',
   '.vitepress/tsconfig.json'                                : 'An editor finds it by walking up from a module',
