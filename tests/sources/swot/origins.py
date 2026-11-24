@@ -476,6 +476,7 @@ def test_hashing_the_parts_alone_names_what_a_check_does_and_keeps_each_digest(
     )
 
     assert gauged.hashed(command) == expected
+    assert Digests.path() == Store().directory(Source.SWOT) / "digests.json"
     assert [failure.problem for failure in expected] == ([problem] if problem else [])
     assert Digests.read().root == {
         "swot/l2/expert": {
@@ -710,6 +711,36 @@ def test_tables_stop_on_the_gauges_the_samples_and_a_record_naming_no_part(
             problem = "records no SWOT part",
             remedy  = "mise run data:measure"
         )
+    ]
+
+
+@mark.usefixtures("data", "recorded")
+def test_tables_read_the_samples_of_every_fetch_recorded(monkeypatch: MonkeyPatch):
+    """
+    Asserts that computing the tables apart from the parts checks the
+    samples table for the recorded parts of every fetch it is read from.
+    """
+    asked = []
+    read  = {fetch: [fetch.directory / "a.nc"] for fetch in Samples.over().fetches}
+
+    for fetch, (path,) in read.items():
+        fetch.directory.mkdir(parents=True)
+        path.write_bytes(str(fetch.directory).encode())
+
+    kept = Origins().kept("measure", read)
+    kept.hashed("measure")
+    monkeypatch.setattr(
+        Samples,
+        "unstaged",
+        lambda table, recorded: asked.append(recorded) or []
+    )
+
+    assert kept.unproven("measure") == []
+    assert asked == [
+        {
+            fetch: kept.measure[Origins.folder("measure", fetch)].digests
+            for fetch in read
+        }
     ]
 
 

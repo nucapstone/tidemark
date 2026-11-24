@@ -455,6 +455,29 @@ def test_an_unsmoothed_part_is_unstaged_where_another_expert_part_is_given(
 
 
 @mark.usefixtures("archive")
+def test_a_level_3_part_is_unstaged_only_where_its_own_digest_differs(
+    cores  : ThreadPoolExecutor,
+    subset : Subset,
+    table  : Samples
+):
+    """
+    Asserts that `unstaged` reads a Level 3 part's samples file against the
+    digest of the part alone, whichever Expert part is given for its pass.
+    """
+    expert = parted(listed(214)[0], subset)
+    part   = Path(expert.name.replace("L2_LR_SSH_Expert", "L3_LR_SSH_Unsmoothed"))
+    given  = {subset: {expert.name: Fingerprint.digest(expert)}}
+    table.update(cores)
+    read_parquet(table.table(expert)).write_parquet(
+        table.table(part),
+        metadata = {"part": "0" * 64}
+    )
+
+    assert table.unstaged(given | {table.level3: {part.name: "0" * 64}}) == []
+    assert table.unstaged(given | {table.level3: {part.name: "1" * 64}}) == [part.name]
+
+
+@mark.usefixtures("archive")
 def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
     cores    : ThreadPoolExecutor,
     smoothed : Subset,
