@@ -4,10 +4,11 @@ each task script declaring its own dependencies, and `docs/bun.lock`
 to the published advisories as well as to their manifests, and holds
 `.mise/mise.lock` to what a fresh `mise lock` writes against a snapshot
 it restores, and `docs/public/mise` to the installer `mise generate
-install-script` writes for the pinned `min_version`, so a finding from any
-of them fails the task and no run leaves the lockfile changed. `bun audit`
-passes over an advisory `AUDIT_IGNORE` lists only while no release patches
-it.
+install-script` writes for the pinned `min_version`, so a finding from
+any of them fails the task and no run leaves the lockfile changed. A
+dependency of the site's manifest or the kit's that pins no exact version
+fails the task too, beside its line. `bun audit` passes over an advisory
+`AUDIT_IGNORE` lists only while no release patches it.
 
 Each case runs the task over the scratch copy the `audited` fixture makes,
 behind stand-ins for `bun`, `gh`, `mise`, and `uv`, which write each call
@@ -119,6 +120,74 @@ def test_a_drifted_installer_fails_the_task_naming_the_command(
         "--write docs/public/mise"
     ) in ran.stderr
     assert LOCK not in calls()
+
+
+@mark.parametrize(
+    "drift, line, named",
+    [
+        param(
+            ("docs/package.json", r'"culori"(\s+): "', r'"culori"\1: "^'),
+            '"culori"',
+            "culori at ^4.0.2",
+            id = "site-range"
+        ),
+        param(
+            (
+                "docs/package.json", r'"vue"(\s+): "[^"]+"\n    }',
+                r'"vue"\1: "latest"\n    }'
+            ),
+            '"latest"',
+            "vue at latest",
+            id = "site-tag"
+        ),
+        param(
+            (
+                "docs/kit/package.json", r'\{"@types/d3-ease": "[^"]+"\}',
+                '{"@types/d3-ease": "3.x"}'
+            ),
+            '"@types/d3-ease"',
+            "@types/d3-ease at 3.x",
+            id = "kit-inline"
+        ),
+        param(
+            (
+                "docs/kit/package.json", r'"@vueuse/core"(\s+): "',
+                r'"@vueuse/core"\1: "~'
+            ),
+            '"@vueuse/core"',
+            "@vueuse/core at ~15.0.0",
+            id = "kit-peer"
+        )
+    ]
+)
+def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
+    audited : Copy,
+    calls   : Calls,
+    drift   : tuple[str, str, str],
+    line    : str,
+    named   : str
+):
+    """
+    Pins that the task fails before it installs where a dependency of the
+    site's manifest or the kit's declares a range or a tag, naming the
+    package and its line in that manifest.
+    """
+    audited.drift(*drift)
+    ran    = checked(audited)
+    [held] = [
+        number
+        for number, text in enumerate(
+            (audited.root / drift[0]).read_text(encoding="utf-8").splitlines(),
+            start = 1
+        )
+        if line in text
+    ]
+
+    assert ran.returncode == 1
+    assert ran.stderr == (
+        f"{drift[0]}:{held} declares {named}, so pin one exact version\n"
+    )
+    assert not any(call.startswith("bun") for call in calls())
 
 
 @mark.parametrize(

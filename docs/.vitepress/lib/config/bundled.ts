@@ -4,6 +4,8 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { type Plugin, type ResolvedConfig, type Rolldown, isCSSRequest } from 'vite'
 
+import { RENDERED } from './lineage.ts'
+
 /**
  * What one package the bundle carries is released under, as the package
  * installed states it.
@@ -78,14 +80,14 @@ export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string
 /**
  * Holds the record in the folder `docs` to the packages the client's modules,
  * its assets, and `COPIED` name, with their licenses and copyright lines, which
- * `repo:audit` holds to `docs/licenses.toml`, rewriting the record and failing the
+ * `repo:audit` holds to `licenses.toml`, rewriting the record and failing the
  * build where the two differ.
  *
  * Args:
- *   docs: The folder holding the record and the `node_modules` holding each of `COPIED`.
+ *   docs: The folder holding `.vitepress`, where the record sits, and the `node_modules` holding each of `COPIED`.
  */
 export function bundled(docs: string) {
-  const file = path.join(docs, 'bundled.json')
+  const file = path.join(docs, '.vitepress', RENDERED, 'bundled.json')
   let root   = ''
   return {
     name: 'tidemark-bundled',
@@ -97,7 +99,7 @@ export function bundled(docs: string) {
       const carrying = recorded(bundle, this.getModuleIds(), root, docs)
       if (fs.existsSync(file) && isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), carrying)) return
       fs.writeFileSync(file, `${JSON.stringify(carrying, null, 2)}\n`)
-      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in docs/licenses.toml.`)
+      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in src/tidemark/site/citations/licenses.toml.`)
     }
   } satisfies Plugin
 }

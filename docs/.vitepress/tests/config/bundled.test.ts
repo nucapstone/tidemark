@@ -21,10 +21,16 @@ function installed(at: string, license: string, text?: string): Record<string, s
 }
 
 const COPIED = {
+  'docs/.vitepress/lib/rendered/.gitkeep': '',
   ...installed('docs/node_modules/@iconify-json/simple-icons', 'CC0-1.0'),
   ...installed('docs/node_modules/katex', 'MIT', 'MIT License\n\nCopyright (c) 2013 Khan\n\nThe above copyright notice.\n'),
   ...installed('docs/node_modules/tailwindcss', 'MIT', 'Copyright (c) Tailwind Labs, Inc.\nCOPYRIGHT HOLDERS BE LIABLE\n')
 }
+
+/**
+ * The record of the packages the bundle carries, in the folder `docs`.
+ */
+const recordIn = (docs: string): string => path.join(docs, '.vitepress', 'lib', 'rendered', 'bundled.json')
 
 /**
  * A client's build holding one chunk over `modules`, each under the length the
@@ -97,8 +103,8 @@ describe('the plugin holding the record to the bundle', () => {
     const { root } = checkout(COPIED)
     const docs     = path.join(root, 'docs')
 
-    expect(built(docs, root)).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('list each package in docs/licenses.toml'))
-    expect(Object.keys(JSON.parse(fs.readFileSync(path.join(docs, 'bundled.json'), 'utf8')) as object)).toContain('katex')
+    expect(built(docs, root)).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('list each package in src/tidemark/site/citations/licenses.toml'))
+    expect(Object.keys(JSON.parse(fs.readFileSync(recordIn(docs), 'utf8')) as object)).toContain('katex')
     expect(built(docs, root)).not.toHaveBeenCalled()
   })
 
@@ -108,7 +114,7 @@ describe('the plugin holding the record to the bundle', () => {
 
     built(docs, root)
     expect(built(docs, root, 'client', [`${docs}/node_modules/sheets/a.css`])).toHaveBeenCalledOnce()
-    expect(Object.keys(JSON.parse(fs.readFileSync(path.join(docs, 'bundled.json'), 'utf8')) as object)).toContain('sheets')
+    expect(Object.keys(JSON.parse(fs.readFileSync(recordIn(docs), 'utf8')) as object)).toContain('sheets')
   })
 
   test('passes over a record holding the same values in another layout', ({ checkout }) => {
@@ -116,7 +122,7 @@ describe('the plugin holding the record to the bundle', () => {
     const docs     = path.join(root, 'docs')
 
     built(docs, root)
-    const file = path.join(docs, 'bundled.json')
+    const file = recordIn(docs)
     const held = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, object>
     fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(held).map(([name, carried]) =>
       [name, Object.fromEntries(Object.entries(carried).toReversed())]))))
@@ -128,6 +134,6 @@ describe('the plugin holding the record to the bundle', () => {
     const docs     = path.join(root, 'docs')
 
     expect(built(docs, root, 'ssr')).not.toHaveBeenCalled()
-    expect(fs.existsSync(path.join(docs, 'bundled.json'))).toBe(false)
+    expect(fs.existsSync(recordIn(docs))).toBe(false)
   })
 })

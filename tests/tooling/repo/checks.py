@@ -235,16 +235,6 @@ DRIFTS = [
     param(
         Altered(
             check       = ParityCheck,
-            message     = "docs/package.json pins no exact version for culori",
-            path        = "docs/package.json",
-            pattern     = r'"culori"(\s+): "',
-            replacement = r'"culori"\1: "^'
-        ),
-        id = "parity-site-range"
-    ),
-    param(
-        Altered(
-            check       = ParityCheck,
             message     = "pyproject.toml constrains no exact version of pluggy",
             path        = "pyproject.toml",
             pattern     = r'"pluggy==',
@@ -631,7 +621,7 @@ DRIFTS = [
         Altered(
             check   = OperatorCheck,
             message = "operators the station catalog names that no entry credits: USGS",
-            path    = "docs/references.bib",
+            path    = "src/tidemark/site/citations/references.bib",
             pattern = r"shorthand = \{USGS\}",
             replacement = "shorthand = {U.S. Geological Survey}"
         ),

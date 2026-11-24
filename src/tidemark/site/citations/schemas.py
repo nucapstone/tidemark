@@ -1,5 +1,5 @@
 """
-Holds `Study`, one study in `docs/references.bib`, and `Dataset`, one data
+Holds `Study`, one study in `references.bib`, and `Dataset`, one data
 product the site shows, each beside the footnote definition citing it, with
 `Bibliography`, every entry the file holds, and `Resolved`, the citation the
 DOI resolver answers for an entry's DOI. `docs:render` writes every page's
@@ -127,8 +127,8 @@ class Resolved(Fetched, coerce_numbers_to_str=True):
 
 class Cited(BaseModel, extra="ignore", frozen=True):
     """
-    One entry in `docs/references.bib`, under the key a footnote cites it
-    by, holding the fields every kind of entry shares.
+    One entry in `references.bib`, under the key a footnote cites it by,
+    holding the fields every kind of entry shares.
     """
 
     # A `<name><year>` key, with a letter after the year for a second entry.
@@ -266,8 +266,8 @@ class Cited(BaseModel, extra="ignore", frozen=True):
 
 class Dataset(Cited):
     """
-    One data product's entry in `docs/references.bib`, holding the fields
-    its citation reads and the short name a figure's caption shows.
+    One data product's entry in `references.bib`, holding the fields its
+    citation reads and the short name a figure's caption shows.
     """
 
     shorthand: str
@@ -361,8 +361,8 @@ class Dataset(Cited):
 
 class Study(Cited):
     """
-    One study's entry in `docs/references.bib`, holding the fields its
-    citation reads.
+    One study's entry in `references.bib`, holding the fields its citation
+    reads.
     """
 
     doi     : str
@@ -414,11 +414,11 @@ class Study(Cited):
 
 class Bibliography(BaseModel, extra="forbid", frozen=True):
     """
-    Every study and every data product `docs/references.bib` holds, each
-    under the key a footnote cites it by.
+    Every study and every data product `references.bib` holds, each under
+    the key a footnote cites it by.
     """
 
-    file: ClassVar[Path] = Path("docs", "references.bib")
+    file: ClassVar[Path] = Path("src/tidemark/site/citations/references.bib")
 
     studies  : frozendict[str, Study]
     datasets : frozendict[str, Dataset] = frozendict()
@@ -500,7 +500,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def located(cls) -> Path:
         """
-        Locates `docs/references.bib` under the repository root.
+        Locates `references.bib` under the repository root.
         """
         return Store.repository() / cls.file
 

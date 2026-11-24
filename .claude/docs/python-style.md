@@ -78,7 +78,8 @@ src/tidemark/
 │   └── pipeline/       The typed config, the Hamilton driver and the Parquet adapters it
 │                       registers, and the record of each run
 ├── site/               What the site and the reports read beside the data
-│   ├── citations/      The studies in docs/references.bib and the footnote each one takes
+│   ├── citations/      The studies in references.bib and the footnote each one takes, and
+│   │                   the license and source terms in licenses.toml
 │   ├── docs/           The kinds of file docs:render writes and the tables it builds from
 │   │                   the repository's declarations
 │   └── identity/       The palette, declared once for the figures and the site alike

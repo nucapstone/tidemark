@@ -79,19 +79,19 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         ".mise/config.toml", ".mise/mise.lock",
         ".mise/tasks", "CITATION.cff",
         "LICENSE.md", "docs/.vitepress/lib/data/land.json",
+        "docs/.vitepress/lib/rendered/bundled.json",
         "docs/.vitepress/lib/shared/drawing/schemas.ts",
         "docs/.vitepress/theme/tailwind/paint.css",
         "docs/assets",
-        "docs/bundled.json",
         "docs/kit/package.json",
         "docs/package.json",
         "docs/pages/figures/network_map.svg",
         "docs/public/favicon.svg",
         "docs/public/licenses",
         "docs/public/mise",
-        "docs/references.bib",
-        "docs/licenses.toml",
         "pyproject.toml",
+        "src/tidemark/site/citations/licenses.toml",
+        "src/tidemark/site/citations/references.bib",
         "src/tidemark/tooling/cli/__init__.py"
     )
     """

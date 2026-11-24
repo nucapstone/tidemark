@@ -85,7 +85,7 @@ def declared(tmp_path: Path) -> Licensing:
         That declaration.
     """
     (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
-    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).parent.mkdir(parents=True)
     (tmp_path / Licensing.file).write_text(TEXT)
 
     return Licensing.read(tmp_path)
@@ -224,9 +224,8 @@ def test_a_holder_of_embedded_lines_stays_out_of_the_record_the_audit_compares(
     shipped: Licensing
 ):
     """
-    Asserts that a package maps to the lines of its license text
-    alone, so a package whose files hold further lines still matches
-    `docs/bundled.json`.
+    Asserts that a package maps to the lines of its license text alone, so a
+    package whose files hold further lines still matches `bundled.json`.
     """
     assert shipped.packaged["katex"] == [
         "MIT", "Copyright (c) 2013-2020 Khan Academy and other contributors"
@@ -375,7 +374,7 @@ def test_a_seal_naming_its_doi_as_an_address_is_refused(tmp_path: Path):
     than as the DOI alone fails the declaration's validation.
     """
     (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
-    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).parent.mkdir(parents=True)
     (tmp_path / Licensing.file).write_text(
         TEXT.replace(
             'rim     = "AVISO"',
@@ -393,7 +392,7 @@ def test_a_seal_quoting_a_change_its_notice_never_states_is_refused(tmp_path: Pa
     modifications state word for word fails the declaration's validation.
     """
     (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
-    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).parent.mkdir(parents=True)
     (
         tmp_path / Licensing.file
     ).write_text(TEXT.replace('changed = "AVISO."', 'changed = "Reworded."'))
@@ -467,7 +466,7 @@ def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Pa
     Asserts that a source naming no entry of the declaration as its license
     fails to validate.
     """
-    (tmp_path / Licensing.file).parent.mkdir()
+    (tmp_path / Licensing.file).parent.mkdir(parents=True)
     (tmp_path / Licensing.file).write_text(
         TEXT.replace('name           = "AVISO"', 'license = "NOPE"\nname = "AVISO"')
     )

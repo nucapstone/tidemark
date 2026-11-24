@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
 restore() {
   [[ -s "$snapshot" ]] || return 0
@@ -12,6 +12,34 @@ uv audit --locked
 while IFS= read -r script; do
   uv audit --locked --script "$script"
 done < <(grep -lr '^# /// script' .mise/tasks)
+loose=$(
+  jq \
+    --null-input \
+    --raw-input \
+    --raw-output \
+    '
+      [inputs | {file: input_filename, line: input_line_number, text: .}]
+      | group_by(.file)[]
+      | . as $lines
+      | map(.text)
+      | add
+      | fromjson
+      | to_entries
+      | map(select(.key | endswith("ependencies")).value | objects | to_entries[])
+      | unique[] as {$key, $value}
+      | select($value | test("^(workspace:\\*|\\d+\\.\\d+\\.\\d+(-[\\w.-]+)?)$") | not)
+      | $lines[]
+      | select(
+          .text
+          | gsub("\"\\s*:\\s*\""; "\":\"")
+          | contains("\($key | tojson):\($value | tojson)")
+        )
+      | "\(.file):\(.line) declares \($key) at \($value), so pin one exact version"
+    ' \
+    docs/package.json \
+    docs/kit/package.json
+)
+[[ -z "$loose" ]] || { echo "$loose" >&2; exit 1; }
 frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
 set --
 for advisory in ${AUDIT_IGNORE:-}; do

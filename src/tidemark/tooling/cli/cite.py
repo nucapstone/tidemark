@@ -33,8 +33,8 @@ def cite(
     ] = False
 ) -> int:
     """
-    Prints the footnote definition citing each study or data
-    product named by its key in `docs/references.bib`, in the form
+    Prints the footnote definition citing each study or data product named
+    by its key in `src/tidemark/site/citations/references.bib`, in the form
     `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each
     definition sits on one line with a blank line between two of them, ready
     to paste beneath the text that cites it.
@@ -76,7 +76,7 @@ def cite(
                 Failure(
                     item    = key,
                     link    = bibliography.located(),
-                    problem = f"not in {bibliography.file}",
+                    problem = f"not in {bibliography.file.name}",
                     remedy  = "add its entry there first"
                 )
                 for key in unknown

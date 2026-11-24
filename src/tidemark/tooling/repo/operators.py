@@ -1,6 +1,6 @@
 """
-Holds `OperatorCheck`, which holds every operator the station catalog names
-to an entry in `docs/references.bib` crediting the data it publishes, as
+Holds `OperatorCheck`, which holds every operator the station catalog
+names to an entry in `references.bib` crediting the data it publishes, as
 `repo:audit` runs it.
 """
 
@@ -17,9 +17,9 @@ from tidemark.tooling.repo.schemas   import Finding
 class OperatorCheck(Check):
     """
     Every operator the station catalog's `operator` column names is a
-    producer of a data product's entry in `docs/references.bib`, or that
-    entry's short name, so a gauge of a new operator reaches the site's maps
-    and tables only once an entry credits its data.
+    producer of a data product's entry in `references.bib`, or that entry's
+    short name, so a gauge of a new operator reaches the site's maps and
+    tables only once an entry credits its data.
     """
 
     bibliography: Bibliography = Field(
@@ -38,7 +38,7 @@ class OperatorCheck(Check):
     def scan(self) -> Iterator[Finding]:
         """
         Names each operator no entry credits, in one finding placed at
-        `docs/references.bib`.
+        `references.bib`.
         """
         yield from self.listed(
             {

@@ -249,8 +249,8 @@ class Pack(StrEnum):
     def asset(self) -> str:
         """
         Names the file the pack's own tar is attached to a release as, such
-        as `coops.tar.zst`, under which `docs/licenses.toml` and the notice
-        name every tar of the pack.
+        as `coops.tar.zst`, under which `licenses.toml` and the notice name
+        every tar of the pack.
         """
         return f"{self}.tar.zst"
 

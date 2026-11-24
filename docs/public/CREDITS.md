@@ -4,7 +4,7 @@ Each data source's notice stands on **[Credits](https://tidemark.fyi/data/#credi
 
 ## MIT License
 
-The MIT License covers the code, the site, the tables the package computes, the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it, and the `mise` installer the site serves, each under its own copyright line. Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`.
+The MIT License covers the code, the site, the tables the package computes, the code and the icons the site's bundle carries from each package `src/tidemark/site/citations/licenses.toml` lists under it, and the `mise` installer the site serves, each under its own copyright line. Each copy or substantial portion of the code keeps its copyright notice and the permission notice in `LICENSE.md`.
 
 MIT License
 
@@ -150,7 +150,7 @@ The Creative Commons Attribution 4.0 International, <https://creativecommons.org
 
 ## ISC License
 
-The ISC License covers the code and the icons the site's bundle carries from each package `docs/licenses.toml` lists under it. Each copy keeps the copyright notice and the permission notice in this text, which also sets the MIT terms `d3-geo` keeps for GeographicLib.
+The ISC License covers the code and the icons the site's bundle carries from each package `src/tidemark/site/citations/licenses.toml` lists under it. Each copy keeps the copyright notice and the permission notice in this text, which also sets the MIT terms `d3-geo` keeps for GeographicLib.
 
 Copyright 2010-2024 Mike Bostock
 
@@ -194,7 +194,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## BSD 3-Clause License
 
-The BSD 3-Clause License covers the code the site's bundle carries from each package `docs/licenses.toml` lists under it. A copy in binary form reproduces the copyright notice, the conditions, and the disclaimer in its documentation, and no name of an author endorses a product without written permission.
+The BSD 3-Clause License covers the code the site's bundle carries from each package `src/tidemark/site/citations/licenses.toml` lists under it. A copy in binary form reproduces the copyright notice, the conditions, and the disclaimer in its documentation, and no name of an author endorses a product without written permission.
 
 Copyright 2010-2021 Mike Bostock
 Copyright 2001 Robert Penner
@@ -229,6 +229,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Creative Commons Zero 1.0 Universal
 
-The Creative Commons Zero 1.0 Universal, <https://creativecommons.org/publicdomain/zero/1.0/>, covers the glyphs the front page draws from the package `docs/licenses.toml` lists under it. A copy keeps no notice, as the dedication waives every right it can.
+The Creative Commons Zero 1.0 Universal, <https://creativecommons.org/publicdomain/zero/1.0/>, covers the glyphs the front page draws from the package `src/tidemark/site/citations/licenses.toml` lists under it. A copy keeps no notice, as the dedication waives every right it can.
 
 - `@iconify-json/simple-icons`

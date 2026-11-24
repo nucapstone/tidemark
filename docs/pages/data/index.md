@@ -75,7 +75,7 @@ Each kind of data brings an error of its own into the comparison, and [Studies](
 
 ## Credits
 
-Each source's notice below names who produced its data, the acknowledgment its terms ask of work using those data, and where those terms are published, quoting each passage a copy shared onward keeps. `docs/licenses.toml` writes this list and the release's `NOTICE.md`, the one file of a release carrying its credits, which closes on how the fetch cut the files of each tar, and [the site's `CREDITS.md`](https://tidemark.fyi/CREDITS.md) sets out each license. Each source whose license requires a visible credit also takes a seal, its creators and year over the top and its license along the bottom, and each figure whose caption cites one closes that caption on a link to the seal of the first such source it cites.
+Each source's notice below names who produced its data, the acknowledgment its terms ask of work using those data, and where those terms are published, quoting each passage a copy shared onward keeps. `src/tidemark/site/citations/licenses.toml` writes this list and the release's `NOTICE.md`, the one file of a release carrying its credits, which closes on how the fetch cut the files of each tar, and [the site's `CREDITS.md`](https://tidemark.fyi/CREDITS.md) sets out each license. Each source whose license requires a visible credit also takes a seal, its creators and year over the top and its license along the bottom, and each figure whose caption cites one closes that caption on a link to the seal of the first such source it cites.
 
 <!-- tidemark-credits -->
 

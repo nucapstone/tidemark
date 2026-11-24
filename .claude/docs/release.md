@@ -61,7 +61,7 @@ A published draft skips every check, since the run goes straight to the deploy a
 
 ### The Files Step
 
-1. Refuses where the site holds a source whose terms `docs/licenses.toml` does not list, before it sends anything
+1. Refuses where the site holds a source whose terms `src/tidemark/site/citations/licenses.toml` does not list, before it sends anything
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
 3. Fetches `main` from `origin` and reads the `packs.json` its head holds through `Packs.at`, refusing a commit holding none
 4. Refuses, naming each, where `.cache/releases/` lacks a pinned file the draft does not carry under its digest, before the draft changes
@@ -86,7 +86,7 @@ Every refusal stops the run before the write it guards and names the command to 
 | `X pins no release files in packs.json` | `gha:attach` | *Run `mise run data:update -- --issue <N>` from the worktree of an open issue, then merge the pull request holding the `packs.json` its pack wrote* |
 | `.cache/releases/ lacks X, which packs.json on Y pins` | `gha:attach` | *Run `mise run data:pack` from a checkout of `Y` on the machine holding the data it was packed from* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
-| `site.tar holds X, whose terms docs/licenses.toml does not list` | `gha:attach` | *List the terms in `docs/licenses.toml`, or take the source's data out of the site and its entry out of `docs/licenses.toml`* |
+| `site.tar holds X, whose terms src/tidemark/site/citations/licenses.toml does not list` | `gha:attach` | *List the terms in `src/tidemark/site/citations/licenses.toml`, or take the source's data out of the site and its entry out of `src/tidemark/site/citations/licenses.toml`* |
 | `X failed on Y` | `gha:roll` | *Rerun each run it names with `gh run rerun`, or merge a fix to `main`* |
 | `X had not finished on Y` | `gha:roll` | *Nothing beyond the rerun once the runs it names finish* |
 | `the latest 🌊 CI on main X` | `gha:roll` | *Run `gh workflow run ci.yml --ref main`, or rerun the failed run, and wait for it to pass* |
@@ -168,7 +168,7 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 ### The Credits
 
-`docs/licenses.toml` declares each license and each source's terms, read through `Licensing` in `tidemark.site.citations.licenses`. A release carries its credits in one file, the `NOTICE.md` that `tidemark pack` writes beside the tars and `packs.json` pins, so no tar holds a credits file of its own. It holds a section for every source whose terms are established and for every license, then one for each tar, in the order of the tars' names, headed by the tar's name above how the fetch cut its files, from the `Credit` the record fetching it declares. Each source's section sets who produced the data, the citation in `docs/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. `docs:render` writes the Credits section of `docs/pages/data/index.md`, which sets every source's notice in `site.tar`, and `docs/public/CREDITS.md`, which sets every license's. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
+`src/tidemark/site/citations/licenses.toml` declares each license and each source's terms, read through `Licensing` in `tidemark.site.citations.licenses`. A release carries its credits in one file, the `NOTICE.md` that `tidemark pack` writes beside the tars and `packs.json` pins, so no tar holds a credits file of its own. It holds a section for every source whose terms are established and for every license, then one for each tar, in the order of the tars' names, headed by the tar's name above how the fetch cut its files, from the `Credit` the record fetching it declares. Each source's section sets who produced the data, the citation in `src/tidemark/site/citations/references.bib`, the acknowledgment the terms ask, and each passage of the terms a copy shared onward keeps, quoted beneath the address the terms sit at. `docs:render` writes the Credits section of `docs/pages/data/index.md`, which sets every source's notice in `site.tar`, and `docs/public/CREDITS.md`, which sets every license's. `tidemark pack` refuses a tar holding a source with no terms, and `gha:attach` refuses `site.tar` the same way, before anything is fetched or sent.
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|

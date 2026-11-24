@@ -1,10 +1,10 @@
 """
-Holds `Reported`, the error one study in `docs/references.bib` reports for
-SWOT's heights against a reference of its own, and `Goal`, the uncertainty
-a survey of a sensor is designed to stay under, beside `Reports`, every such
-figure the talks under `docs/classroom/presentations/` draw. `docs:render`
-writes them to `docs/.vitepress/lib/rendered/reported.json` beside the names
-and the year each study is cited by.
+Holds `Reported`, the error one study in `references.bib` reports for SWOT's
+heights against a reference of its own, and `Goal`, the uncertainty a survey
+of a sensor is designed to stay under, beside `Reports`, every such figure
+the talks under `docs/classroom/presentations/` draw. `docs:render` writes
+them to `docs/.vitepress/lib/rendered/reported.json` beside the names and
+the year each study is cited by.
 """
 
 from pydantic import BaseModel, Field
@@ -32,7 +32,7 @@ class Reported(BaseModel, extra="forbid", frozen=True):
 
     key: str
     """
-    The study's key in `docs/references.bib`.
+    The study's key in `references.bib`.
     """
 
     scope: str
@@ -61,7 +61,7 @@ class Reported(BaseModel, extra="forbid", frozen=True):
 class Reports(BaseModel, extra="forbid", frozen=True):
     """
     Every study's reported error the talks draw, and the survey's goal they
-    are read against, each cited to its entry in `docs/references.bib`.
+    are read against, each cited to its entry in `references.bib`.
     """
 
     goal     : Goal

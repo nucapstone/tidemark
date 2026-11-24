@@ -1,5 +1,5 @@
 """
-Holds `Licensing`, every license and every data source `docs/licenses.toml`
+Holds `Licensing`, every license and every data source `licenses.toml`
 declares, beside `License`, one license's terms and what they cover,
 `Family`, one font family under a license, `Holder`, the packages or the
 copied files under a license that share copyright lines, and `DataSource`,
@@ -96,7 +96,7 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     embedded: bool = False
     """
     Whether the lines sit inside the package's own files, such as a font's
-    name table, rather than in the license text `docs/bundled.json` reads.
+    name table, rather than in the license text `bundled.json` reads.
     """
 
     files: tuple[str, ...] = ()
@@ -107,7 +107,7 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     packages: tuple[str, ...] = ()
     """
-    Each package's name, as `docs/bundled.json` records it.
+    Each package's name, as `bundled.json` records it.
     """
 
     @property
@@ -136,7 +136,7 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 class Seal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The badge a source whose license requires a visible credit takes on the
-    data page, holding what its entry in `docs/references.bib` lacks.
+    data page, holding what its entry in `references.bib` lacks.
     """
 
     changed: str
@@ -188,8 +188,8 @@ class Seal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
 class DataSource(Covering):
     """
-    One data source, under the key of the entry in `docs/references.bib`
-    citing it, beside the terms a copy of its data keeps.
+    One data source, under the key of the entry in `references.bib` citing
+    it, beside the terms a copy of its data keeps.
     """
 
     kind: Kind
@@ -509,7 +509,7 @@ class License(Covering):
 class Licensing(BaseModel, extra="forbid", frozen=True):
     """
     Every license and every data source the package, the site, and the
-    releases carry, as `docs/licenses.toml` declares them.
+    releases carry, as `licenses.toml` declares them.
     """
 
     bundled: ClassVar[tuple[str, ...]] = (
@@ -520,7 +520,7 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     The folders the site's bundle ships a file of the repository's from.
     """
 
-    file: ClassVar[Path] = Path("docs", "licenses.toml")
+    file: ClassVar[Path] = Path("src/tidemark/site/citations/licenses.toml")
 
     licenses : frozendict[str, License]
     root     : Path
@@ -605,8 +605,8 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     @property
     def packaged(self) -> dict[str, list[str]]:
         """
-        Maps each package a license lists to that license's identifier and
-        the copyright lines of its license text, which `docs/bundled.json`
+        Maps each package a license lists to that license's identifier
+        and the copyright lines of its license text, which `bundled.json`
         records.
         """
         return {

@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
+| The PDF of each study in the repository's `src/tidemark/site/citations/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 | Issue specs staged for the user's review before `/file` files them | The parent-level `docs/unfiled/` | *Never, since `/file` files it as a GitHub issue* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
@@ -144,7 +144,7 @@ In published prose, meaning everything but a message to the user:
 - An instruction file opens on what it holds, a lookup as a table, a procedure as numbered steps, a rule as a bullet
 - Results prose runs imperative for an instruction and first person plural for a finding, at most four sentences a figure
 - A site page named outside the site is a bold link to its `tidemark.fyi` address
-- A claim resting on research cites a footnote named for its key in `docs/references.bib`
+- A claim resting on research cites a footnote named for its key in `src/tidemark/site/citations/references.bib`
 - Each concept has one owner, the other files linking to it
 - An edit to an instruction file takes the grep recipes and the reading round of `.claude/rules/writing-style.md` → Auditing the Instruction Files
 
@@ -294,7 +294,7 @@ No two `docs/` trees collide, in that `.claude/docs/` holds the agent references
 | **Pin** | **Value** | **Note** |
 |---|---|---|
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
-| `bun` | `1.4.4` | The site's package manager and script runner, which `bunfig.toml` pins to exact installs that run no package's install script |
+| `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
 | `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
 | `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.2` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
