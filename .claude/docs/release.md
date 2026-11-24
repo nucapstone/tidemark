@@ -80,7 +80,8 @@ A published draft skips every check, since the run goes straight to the deploy a
 4. Refuses, naming each, where `.cache/releases/` lacks a pinned file the draft does not carry under its digest, before the draft changes
 5. Downloads the `github-pages` artifact of the newest successful `🌊 Pages` run on that commit as `site.tar`, refusing before the draft changes where no run kept its site
 6. Deletes through `gh release delete-asset` each file of a tar the draft carries that `packs.json` does not pin, such as a piece past a piece count that shrank, as `Packs.stale` names them
-7. Uploads in one `gh release upload --clobber` each pinned file the draft does not carry under its digest, as `Packs.differing` names them, linked under its own name out of `.cache/releases/`, beside `site.tar`, so a file listing another digest or none, or in another state, is replaced, and a file the draft already carries whole stays
+7. Uploads each pinned file the draft does not carry under its digest, as `Packs.differing` names them, linked under its own name out of `.cache/releases/`, beside `site.tar`, so a file listing another digest or none, or in another state, is replaced, and a file the draft already carries whole stays. Four `gh release upload --clobber` processes run at once over HTTP/1.1, each taking about a quarter of the bytes, as `Upload.shares` splits the files
+8. Where a process fails, waits a jittered backoff, reads the draft again, trying again where the read itself fails, and uploads only the files the draft still lacks under their digest, `site.tar` under the digest of the downloaded copy, stopping after the tenth attempt or where the release is no longer the draft
 
 It records nothing on the draft beyond those files and the site, meaning no stamp asset, no label, and no text in the body beyond the line `gha:cut` opens the notes on, which names `mise run site:replay -- <version>`. The draft's target stays `main` as `🌊 Draft` sets it until the roll publishes the draft at the commit it read, as Main's Commit below sets out.
 
@@ -96,6 +97,7 @@ Every refusal stops the run before the write it guards and names the command to 
 | `X fails drafts:lint or holds no text`, `X carries N bullets under its Tidings header`, or `Drafted X` | `gha:roll` | *Rewrite the description file the line names* |
 | `Each refused line above names a condition` | `gha:roll` | *Run the command beside each `refused` line* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the files on the next release day* |
+| `X is no longer the draft` | `gha:attach` | *Nothing where the roll published it, or close the earlier milestone opened meanwhile* |
 | `X pins no release files in packs.json` | `gha:attach` | *Run `mise run data:update -- --issue <N>` from the worktree of an open issue, then merge the pull request holding the `packs.json` its pack wrote* |
 | `.cache/releases/ lacks X, which packs.json on Y pins` | `gha:attach` | *Run `mise run data:pack` from a checkout of `Y` on the machine holding the data it was packed from* |
 | `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
