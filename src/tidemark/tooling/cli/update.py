@@ -101,8 +101,8 @@ def update(
     to the pull request, defaulting to yes. Once nothing has changed, every
     fetch passed, and the checkout is `main`'s head, it asks whether to roll
     the release, below the plan `mise run gha:roll -- --dry-run` prints once
-    it has run the checks the roll holds the release to, defaulting to no,
-    and offers nothing where one fails.
+    the checks the roll holds the release to pass, defaulting to no, and
+    offers nothing where one fails.
 
     A run that stops partway records each step it finished under
     `.cache/update/`, and a rerun from the same commit carries on past them,

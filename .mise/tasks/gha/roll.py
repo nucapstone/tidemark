@@ -30,9 +30,9 @@ moves every open issue and pull request into it, and closes the released
 one, skipping each step an earlier run already took. Every run also starts
 `🌊 Pages` on `main` for the published release. A dry run runs the same
 checks and stages parts again once the preflight passes, watching no run and
-sending nothing. A proof that passes in either records itself and the parts
-it staged again. Each stage prints on standard error how long it took, as
-`timed` writes it, with its reason beside any taking over a minute.
+sending nothing. Either records a proof that passes and the parts it staged
+again. Each stage prints on standard error how long it took, as `timed`
+writes it, with its reason beside any taking over a minute.
 """
 
 from collections.abc    import Collection, Iterator, Mapping
@@ -87,8 +87,8 @@ class Cached(BaseModel, extra="forbid", frozen=True):
         Reads the record at `path`.
 
         Returns:
-            That record, or `None` where no such file exists or one this
-            record cannot read.
+            That record, or `None` where no file sits there or it does not
+            read as one.
         """
         try:
             return cls.model_validate_json(path.read_bytes())
@@ -134,10 +134,10 @@ class Condition(BaseModel, extra="forbid", frozen=True):
 
 class Covered(BaseModel, extra="forbid", frozen=True):
     """
-    What a proof of the release reads, the commit the checkout heads, the
-    files under `data/` the pinned tars were packed from, as the record of
-    each tar fingerprints them under the name it is attached as, and the
-    SHA-256 of each lockfile `locked` names, under its path.
+    What a proof of the release reads, meaning the commit the checkout
+    heads, the files under `data/` the pinned tars were packed from, as the
+    record of each tar fingerprints them under the name it is attached as,
+    and the SHA-256 of each lockfile `locked` names, under its path.
     """
 
     locked: ClassVar[tuple[str, ...]] = (
@@ -154,8 +154,8 @@ class Covered(BaseModel, extra="forbid", frozen=True):
     def differing(self, proved: Self) -> list[str]:
         """
         Names each input that `proved`, what an earlier proof read, holds
-        otherwise, the commit, the tars whose files under `data/` differ,
-        and each lockfile.
+        otherwise, meaning the commit, the tars whose files under `data/`
+        differ, and each lockfile.
         """
         tars, locks = (
             sorted({name for name, _ in now.items() ^ then.items()})
