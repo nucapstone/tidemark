@@ -49,35 +49,45 @@ print(*(f"{name}@{version}" for name, version in tools.items()))
 '
 )
 read -ra pinned <<< "$pinned"
-audited=$(mise audit --json "${pinned[@]}") \
-  || jq --exit-status '.vulnerabilities != []' <<< "$audited" > /dev/null \
-  || exit 1
-found=$(
+audited=$(
+  {
+    errors=$(mise audit --json "${pinned[@]}" 2>&1 >&3) || [[ -z "$errors" ]] || {
+      echo "$errors" >&2
+      exit 1
+    }
+  } 3>&1
+)
+unreported=$(
   jq \
     --arg ignored "${AUDIT_IGNORE:-}" \
     --raw-output \
     '
-      [$ignored | scan("\\S+")] as $entries
-      | .vulnerabilities[]
-      | (first(.id, .aliases[] | select(IN($entries[]))) // null) as $entry
-      | (.fixed | join(" or ")) as $fixed
-      | if $entry and $fixed != "" then
-          "A release now patches \($entry), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \(.tool) to \($fixed)"
-        elif $entry then
-          empty
-        elif $fixed != "" then
-          "\(.tool) \(.version) carries \(.id), so lift \(.tool) to \($fixed)"
+      .vulnerabilities as $reported
+      | [$ignored | scan("\\S+")] as $entries
+      | [
+          $reported[]
+          | (first(.id, .aliases[] | select(IN($entries[]))) // null) as $entry
+          | (.fixed | join(" or ")) as $fixed
+          | if $entry and $fixed != "" then
+              "A release now patches \($entry), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \(.tool) to \($fixed)\n"
+            elif $entry then
+              empty
+            elif $fixed != "" then
+              "\(.tool) \(.version) carries \(.id), so lift \(.tool) to \($fixed)\n"
+            else
+              "\(.tool) \(.version) carries \(.id), which no release fixes, so list it in AUDIT_IGNORE in .mise/config.toml with its reason\n"
+            end
+        ]
+      | if . == [] then
+          $entries - [$reported[] | .id, .aliases[]] | join(" ")
         else
-          "\(.tool) \(.version) carries \(.id), which no release fixes, so list it in AUDIT_IGNORE in .mise/config.toml with its reason"
+          add | halt_error
         end
     ' \
     <<< "$audited"
-)
-[[ -z "$found" ]] || { echo "$found" >&2; exit 1; }
-reported=" $(jq --raw-output '[.vulnerabilities[] | .id, .aliases[]] | join(" ")' <<< "$audited") "
+) || exit 1
 set --
-for advisory in ${AUDIT_IGNORE:-}; do
-  [[ "$reported" != *" $advisory "* ]] || continue
+for advisory in $unreported; do
   patched=$(
     gh api \
       --jq '
