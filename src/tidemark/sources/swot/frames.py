@@ -686,6 +686,17 @@ class SampleSchema(PartSchema):
             config.seaward(col("coastline_distance")).alias("coast")
         ]
 
+    @staticmethod
+    def streamed(level: Level) -> Expr:
+        """
+        Reads the stream each sample of `level` was processed in, from the
+        `crid` of a Level 2 granule as `Temporality.processed` reads it and
+        from the `temporality` of a Level 3 file.
+        """
+        crid = Temporality.processed(col("crid"))
+
+        return (crid if level is Level.L2 else col("temporality")).alias("stream")
+
 
 class TrackSchema(PartSchema):
     """
@@ -1020,6 +1031,21 @@ def produced() -> Any:
     )
 
 
+def streamed() -> Any:
+    """
+    Declares the column naming the stream a pass's product was processed in.
+    """
+    return Field(
+        description = (
+            "The stream the pass's product was processed in, `reproc` for a "
+            "reprocessed pass and `forward` for one processed as it arrived, empty "
+            "where a Level 2 `crid` names neither"
+        ),
+        isin     = list(Temporality),
+        nullable = True
+    )
+
+
 def share() -> Any:
     """
     Declares a column holding the share of a gauge's samples within the
@@ -1054,11 +1080,12 @@ def uncertain(description: str) -> Any:
 
 class PassHeightSchema(PassSchema):
     """
-    The heights table, one row for each pass at each gauge whose samples
-    within the search radius give a height, naming the level they were read
-    from, the height they reduce to, how widely they spread, how many there
-    are, every uncertainty of the height, and where the gauge sits across
-    the pass, beside what each step of the conversion to NAVD 88 adds.
+    The heights table, one row for each pass at each gauge and each level
+    whose samples within the search radius give a height, naming the level
+    they were read from and the stream its product was processed in, the
+    height they reduce to, how widely they spread, how many there are, every
+    uncertainty of the height, and where the gauge sits across the pass,
+    beside what each step of the conversion to NAVD 88 adds.
 
     Each spread, count, and uncertainty is that of the heights on the
     reference the settings name, and each column the conversion fills holds
@@ -1149,6 +1176,7 @@ class PassHeightSchema(PassSchema):
         )
     )
     station  : str   = catalog_key()
+    stream   : str   = streamed()
     tide_fes : float = Field(
         description = (
             "The median of the FES2022 ocean tide in meters over the kept samples "
@@ -1185,10 +1213,23 @@ class PassHeightSchema(PassSchema):
 
     class Config:
         """
-        Refuses a second row for one gauge and one pass of one cycle.
+        Refuses a second row for one level at one gauge and one pass of
+        one cycle.
         """
 
-        unique = [KEY, "cycle_number", "pass_number"]
+        unique = [KEY, "cycle_number", "pass_number", "product"]
+
+    @staticmethod
+    def preferred(frame: DataFrame) -> DataFrame:
+        """
+        Keeps one row of `frame` for each pass at each gauge, the row read
+        from Level 3 where it holds one and the Level 2 row otherwise.
+        """
+        return frame.sort(col("product") == Level.L3, descending=True).unique(
+            [KEY, "cycle_number", "pass_number"],
+            keep           = "first",
+            maintain_order = True
+        )
 
 
 class SelectionSchema(TableSchema):

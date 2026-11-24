@@ -18,7 +18,7 @@ from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.motion       import MidasTable
 from tidemark.analysis.geodesy.realizations import FrameChange
 from tidemark.analysis.geodesy.sphere       import Position
-from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.analysis.pipeline.config      import PipelineConfig, Reference
 from tidemark.analysis.pipeline.graph       import checked
 from tidemark.site.identity.logs            import pool
 from tidemark.sources.gauges.catalog        import Catalog
@@ -381,10 +381,11 @@ def heights(
 ) -> PassHeightFrame:
     """
     Reduces each pass at each gauge to one height on the reference the
-    settings name, read from the Level 3 samples wherever they keep
-    `min_samples` usable samples, from the Level 2 samples wherever those
-    keep as many instead, and not at all otherwise, beside where the gauge
-    sits across the pass.
+    settings name from each level whose samples keep `min_samples` usable
+    samples, and to none where neither level does, beside the stream the
+    level's product was processed in and where the gauge sits across the
+    pass, so a pass holding enough samples of both levels gives a row for
+    each and no row mixes the two.
 
     On NAVD 88, each sample's height above the WGS 84 ellipsoid is read
     as its height in ITRF2014, as `FrameChange` sets out. Before the pass
@@ -431,8 +432,6 @@ def heights(
         usable.group_by(*keys, "product")
               .len()
               .filter(col("len") >= config.min_samples)
-              .sort(col("product") == Level.L3, descending=True)
-              .unique(keys, keep="first", maintain_order=True)
               .select(*keys, "product")
     )
     taken = (
@@ -455,15 +454,17 @@ def heights(
             "cycle_number" : cycle,
             "pass_number"  : number,
             "product"      : product,
+            "stream"       : stream,
             KEY            : station
         }
         | Gathered.read(part, config.reference).reduced(
             config,
             config.drawn(cycle, number, station)
         )
-        for (station, cycle, number, product), part in taken.partition_by(
+        for (station, cycle, number, product, stream), part in taken.partition_by(
             *keys,
             "product",
+            "stream",
             as_dict        = True,
             maintain_order = True
         ).items()
@@ -484,7 +485,7 @@ def heights(
             passes.join(stations.select(KEY, "latitude", "longitude"), on=KEY)
         )
 
-    return PassHeightSchema.stacked([passes]).sort(KEY, "time")
+    return PassHeightSchema.stacked([passes]).sort(KEY, "time", "product")
 
 
 @cache(behavior="recompute")

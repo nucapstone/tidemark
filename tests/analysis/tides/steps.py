@@ -30,9 +30,12 @@ def test_a_gauge_whose_samples_all_lie_over_land_has_no_fes_tide():
     """
     traces = DataFrame(
         {
-            "station"     : [FORE, FORE, GMRI, GMRI, GMRI],
-            "tide_fes"    : [None, None, None, 0.3, 0.4],
-            "tide_navd88" : [0.7, -0.4, 0.2, 0.4, 0.7]
+            "cycle_number" : 1,
+            "pass_number"  : range(5),
+            "product"      : "l3",
+            "station"      : [FORE, FORE, GMRI, GMRI, GMRI],
+            "tide_fes"     : [None, None, None, 0.3, 0.4],
+            "tide_navd88"  : [0.7, -0.4, 0.2, 0.4, 0.7]
         }
     )
 
@@ -109,9 +112,12 @@ def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
     """
     traces = DataFrame(
         {
-            "station"     : [FORE, FORE, FORE, GMRI, GMRI, NOAA],
-            "tide_fes"    : [0.5, -0.5, 0.2, 0.1, 0.3, 0.0],
-            "tide_navd88" : [0.7, -0.4, None, 0.4, None, 0.1]
+            "cycle_number" : 1,
+            "pass_number"  : range(6),
+            "product"      : "l3",
+            "station"      : [FORE, FORE, FORE, GMRI, GMRI, NOAA],
+            "tide_fes"     : [0.5, -0.5, 0.2, 0.1, 0.3, 0.0],
+            "tide_navd88"  : [0.7, -0.4, None, 0.4, None, 0.1]
         }
     )
 

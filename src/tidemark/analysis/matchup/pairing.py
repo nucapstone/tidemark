@@ -29,9 +29,9 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     passes: InstanceOf[DataFrame]
     """
     The gauge's rows to pair, either its rows of the heights table, holding
-    each pass's cycle and pass number, its instant, and its height on NAVD
-    88 at epoch 2010.0, or each SWOT sample near it beside the instant it
-    was measured at.
+    each pass's cycle and pass number, the level and the stream its height
+    was read from, its instant, and its height on NAVD 88 at epoch 2010.0,
+    or each SWOT sample near it beside the instant it was measured at.
     """
 
     series: GaugeSeries
@@ -208,6 +208,8 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             KEY,
             "cycle_number",
             "pass_number",
+            "product",
+            "stream",
             "time",
             "height_navd88_2010"
         ).partition_by(KEY, as_dict=True, include_key=False)

@@ -521,7 +521,9 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Gathers every Level 3 and Level 2 Unsmoothed sample of `tables`
         within `radius_m` of a gauge, as `SampleSchema.selected` reads each
-        level, marking each sample that meets every condition as usable.
+        level beside the stream `SampleSchema.streamed` reads its pass as
+        processed in, marking each sample that meets every condition as
+        usable.
 
         A condition a level carries nothing for, such as the surface type
         on Level 3, leaves its column empty and keeps the sample, whereas
@@ -573,7 +575,8 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "latitude",
                     "longitude",
                     "distance",
-                    *SampleSchema.selected(config, level)
+                    *SampleSchema.selected(config, level),
+                    SampleSchema.streamed(level)
                 )
                 for level, rows in gathered.items()
             ]

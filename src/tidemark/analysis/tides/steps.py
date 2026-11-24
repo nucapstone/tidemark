@@ -27,7 +27,7 @@ from tidemark.sources.gauges.harmonics  import Harmonics
 from tidemark.sources.gauges.ratings    import Ratings
 from tidemark.sources.gauges.series     import CoopsSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
-from tidemark.sources.swot.frames       import PassHeightFrame
+from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
 
 
 @checked
@@ -59,10 +59,11 @@ def gaps(pairings: Matched) -> GapFrame:
 def modeled(traces: TraceFrame) -> ModeledFrame:
     """
     Sets each gauge's fitted tide at the instant of each pass it pairs with
-    against the FES2022 tide the pass's kept samples carry, giving the mean
-    and the standard deviation of the difference at each gauge whose fit
-    reads at least two passes, leaving out each pass whose kept samples
-    carry no FES2022 tide.
+    against the FES2022 tide the pass's kept samples carry, once for each
+    pass as `PassHeightSchema.preferred` keeps it, giving the mean and the
+    standard deviation of the difference at each gauge whose fit reads at
+    least two passes, leaving out each pass whose kept samples carry no
+    FES2022 tide.
 
     Args:
         traces: Each pair beside the heights table's row for its pass.
@@ -70,7 +71,8 @@ def modeled(traces: TraceFrame) -> ModeledFrame:
     difference = col("tide_navd88") - col("tide_fes")
 
     return (
-        traces.group_by(KEY)
+        PassHeightSchema.preferred(traces)
+              .group_by(KEY)
               .agg(
                   deviation = difference.std(),
                   offset    = difference.mean(),

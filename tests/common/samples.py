@@ -79,7 +79,8 @@ def sample(
     pole         : float    = 0.0,
     quality      : str      = "good",
     seconds      : float    = 0.0,
-    surface      : str      = "open_ocean"
+    surface      : str      = "open_ocean",
+    **columns    : object
 ) -> dict[str, object]:
     """
     Poses one Unsmoothed sample of `level` measured `seconds` after the
@@ -95,9 +96,10 @@ def sample(
     sample is not over the `ocean`, `pole` as the pole tide `height` leaves
     out, and `coast` as its distance to the OpenStreetMap coastline. A Level
     2 sample carries `height` as both of its heights beside no crossover
-    correction and no solid Earth tide, and takes `quality` as the band of
-    both, `error` as its random error, `coast` as the distance to the coast
-    its file gives as well, and `surface` as its surface type.
+    correction and no solid Earth tide, and takes `quality` as the band
+    of both, `error` as its random error, `coast` as the distance to the
+    coast its file gives as well, and `surface` as its surface type. Each of
+    `columns` sets one more column the sample carries.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     posed  = height + load - DataFrame({"latitude": [float(placed.latitude)]}).select(
@@ -118,7 +120,7 @@ def sample(
     }
 
     if level is Level.L3:
-        return shared | {
+        return shared | columns | {
             "dac"             : 0.0,
             "internal_tide"   : 0.0,
             "mss"             : posed,
@@ -127,7 +129,7 @@ def sample(
             "ssha_unfiltered" : 0.0
         }
 
-    return shared | {
+    return shared | columns | {
         "ancillary_surface_classification_flag": surface,
         "distance_to_coast"   : coast,
         "height_cor_xover"    : 0.0,

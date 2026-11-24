@@ -41,13 +41,12 @@ from tidemark.sources.swot.samples       import Samples
 
 
 def measurements(
-    config    : PipelineConfig,
-    pairs     : PairFrame,
-    ratings   : Ratings,
-    residuals : ResidualFrame,
-    samples   : Snapshot[Samples],
-    series    : list[Snapshot[GaugeSeries]],
-    stations  : StationFrame
+    config   : PipelineConfig,
+    pairs    : PairFrame,
+    ratings  : Ratings,
+    samples  : Snapshot[Samples],
+    series   : list[Snapshot[GaugeSeries]],
+    stations : StationFrame
 ) -> Measured:
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
@@ -57,10 +56,11 @@ def measurements(
     once the gauge's median comes out, at each gauge and across the gauges
     under each condition.
 
-    The departures sit beside the spread of the gauge's residuals, one
-    height per pass, whether the gauge is an anchor, and the tier the lab
-    rates it in. The spreads pool the samples whose band `GOOD` names into
-    the bins `Condition.binned` names for each condition.
+    The departures sit beside the spread of the gauge's residuals on the
+    same level that the screen keeps, one height per pass, whether the gauge
+    is an anchor, and the tier the lab rates it in. The spreads pool the
+    samples whose band `GOOD` names into the bins `Condition.binned` names
+    for each condition.
 
     Args:
         config: The settings naming the radius, the window, how far off the
@@ -68,7 +68,6 @@ def measurements(
                 rests on.
         pairs: Each pass paired with the gauge's level at its instant.
         ratings: The lab's rating of each gauge.
-        residuals: Each gauge's summary of its residuals.
         samples: The snapshot of the samples table.
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds.
@@ -80,7 +79,8 @@ def measurements(
         screened = pairs.filter(screened(config)).select(
             KEY,
             "cycle_number",
-            "pass_number"
+            "pass_number",
+            level = "product"
         ),
         series   = series,
         stations = stations
@@ -97,9 +97,15 @@ def measurements(
             DepartureSchema.stacked(departed for departed, _ in gauges)
                            .drop("anchor", "residual_mad", "tier")
                            .join(
-                               residuals.select(KEY, residual_mad="mad"),
+                               pairs.filter(~screened(config))
+                                    .group_by(KEY, level="product")
+                                    .agg(
+                                        residual_mad = deviation(
+                                            col("residual")
+                                        ).median()
+                                    ),
                                how = "left",
-                               on  = KEY
+                               on  = [KEY, "level"]
                            )
                            .join(stations.select(KEY, "anchor"), on=KEY)
                            .join(ratings.frame.select(KEY, "tier"), on=KEY)
@@ -213,11 +219,11 @@ def traces(
         heights: The height each pass gives at each gauge.
         pairs: Each pass paired with the gauge's level at its instant.
     """
-    keys = [KEY, "cycle_number", "pass_number"]
+    keys = [KEY, "cycle_number", "pass_number", "product"]
 
     return (
         pairs.with_columns(screened=screened(config))
-        .join(heights.drop("time"), on=keys)
+        .join(heights.drop("stream", "time"), on=keys)
         .join(
             ground_tracks.group_by("pass_number").agg(
                 northbound = (
@@ -243,14 +249,14 @@ def residuals(
     stations : StationFrame
 ) -> ResidualFrame:
     """
-    Summarizes each gauge's residuals by the statistics the comparisons
-    of SWOT with gauges report, each difference rounded to a tenth of a
-    millimeter and the correlation to four places, over the passes the
-    screen keeps, beside how many passes it keeps and how many it screens
-    out, whether the gauge is an anchor, the tier the lab rates it in, and
-    whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread
-    of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis
-    does.
+    Summarizes each gauge's residuals on each product and stream apart
+    by the statistics the comparisons of SWOT with gauges report, each
+    difference rounded to a tenth of a millimeter and the correlation to
+    four places, over the passes the screen keeps, beside how many passes
+    it keeps and how many it screens out, whether the gauge is an anchor,
+    the tier the lab rates it in, and whether the uncertainty of an anchor's
+    NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS
+    gives the gage datum at Camp Ellis does.
 
     The screen keeps each pass `screened` leaves unmarked.
 
@@ -279,14 +285,15 @@ def residuals(
         ratings: The lab's rating of each gauge.
         stations: Every gauge the catalog covers.
     """
-    keys     = [KEY, "cycle_number", "pass_number"]
+    keys     = [KEY, "cycle_number", "pass_number", "product"]
+    read     = [KEY, "product", "stream"]
     kept     = col("kept")
     residual = col("residual").filter(kept)
 
     return (
         pairs.with_columns(kept=screened(config).not_())
         .join(heights.select(*keys, "land_shift_sigma"), how="left", on=keys)
-        .group_by(KEY)
+        .group_by(read)
         .agg(
             bias        = residual.mean(),
             correlation = corr(
@@ -326,7 +333,7 @@ def residuals(
             & (col("navd88_offset_uncertainty_m").fill_null(0) > col("mad"))
         )
         .select(ResidualSchema.columns())
-        .sort(KEY)
+        .sort(read, nulls_last=True)
     )
 
 
@@ -397,7 +404,7 @@ def pairings(
         gauges = Pairing.over(config, heights, ratings, series)
     )
     tides = TidePairs.joined(fit for *_, fit in gauges)
-    keys  = [KEY, "cycle_number", "pass_number"]
+    keys  = [KEY, "cycle_number", "pass_number", "product"]
     tidal = [*READ, "tide_error"]
 
     return {

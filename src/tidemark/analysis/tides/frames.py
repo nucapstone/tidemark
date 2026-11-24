@@ -14,7 +14,7 @@ from pandera.typing.polars import DataFrame
 from typing                import TypedDict
 
 from tidemark.sources.gauges.frames import Instant, KEY, TableSchema, catalog_key
-from tidemark.sources.swot.frames   import PassSchema
+from tidemark.sources.swot.frames   import PassSchema, produced, streamed
 
 CHECKED = ["K1", "M2", "N2", "O1", "S2"]
 """
@@ -110,9 +110,9 @@ class GapSchema(TableSchema):
 class TideReadSchema(PassSchema):
     """
     The columns every table reading a gauge from its tide at a pass carries,
-    one row for each pass at each gauge, beside the gap between the readings
-    on either side and the tide's reading of the gauge at the pass's
-    instant.
+    one row for each pass at each gauge and each level its height was read
+    from, beside the gap between the readings on either side and the tide's
+    reading of the gauge at the pass's instant.
     """
 
     gap_minutes: float = Field(
@@ -126,7 +126,9 @@ class TideReadSchema(PassSchema):
             "land's motion is taken out"
         )
     )
+    product    : str   = produced()
     station    : str   = catalog_key()
+    stream     : str   = streamed()
     tide_error : float = Field(
         description = (
             "The error in meters of the tide's reading, the root-mean-square miss "
@@ -149,18 +151,26 @@ class TideReadSchema(PassSchema):
 
     class Config:
         """
-        Refuses a second row for one pass at one gauge.
+        Refuses a second row for one level at one pass at one gauge.
         """
 
-        unique = [KEY, "cycle_number", "pass_number"]
+        unique = [KEY, "cycle_number", "pass_number", "product"]
 
 
 class OutageSchema(TideReadSchema):
     """
     The outages table, one row for each pass at each gauge the lab keeps
-    whose readings on either side sit further apart than the window, beside
-    the tide's reading of the gauge at the pass's instant.
+    whose readings on either side sit further apart than the window, its
+    Level 3 height where it holds one, beside the tide's reading of the
+    gauge at the pass's instant.
     """
+
+    class Config:
+        """
+        Refuses a second row for one pass at one gauge.
+        """
+
+        unique = [KEY, "cycle_number", "pass_number"]
 
     residual: float = Field(
         description =

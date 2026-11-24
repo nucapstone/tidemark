@@ -803,17 +803,17 @@ def track(heading: float) -> DataFrame:
 
 
 @mark.usefixtures("converted")
-def test_a_pass_whose_level_3_samples_suffice_takes_its_height_from_level_3():
+def test_a_pass_s_level_3_height_reads_its_level_3_samples_alone():
     """
-    Asserts that a pass keeping enough usable Level 3 samples takes its
-    height from them even where its Level 2 samples suffice as well, beside
-    where the gauge sits across the pass, and leaves every column read from
-    the product's random error empty, since Level 3 states none.
+    Asserts that the Level 3 height of a pass whose Level 2 samples suffice
+    as well reads its Level 3 samples alone, beside where the gauge sits
+    across the pass, and leaves every column read from the product's random
+    error empty, since Level 3 states none.
     """
     surrounding(6, Level.L3)
     surrounding(9, Level.L2)
 
-    (row,) = reduced().to_dicts()
+    (row,) = reduced().filter(product=Level.L3).to_dicts()
 
     assert row["product"] == Level.L3
     assert row["samples"] == 6
@@ -1187,9 +1187,8 @@ def test_a_level_3_sample_takes_the_load_tide_of_the_expert_samples_alone():
     surrounding(6, Level.L3, load=0.03)
     surrounding(7, Level.L2, load=0.5)
 
-    (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+    (row,) = reduced(reference=Reference.ELLIPSOID).filter(product=Level.L3).to_dicts()
 
-    assert row["product"] == Level.L3
     assert row["height_ellipsoid"] == approx(-26.975)
 
 
@@ -1218,6 +1217,27 @@ def test_a_pass_keeps_the_ocean_part_of_the_pole_tide(
 
     assert row["product"] == level
     assert row["height_ellipsoid"] == approx(-26.975 + shift, abs=1e-6)
+
+
+@mark.usefixtures("data")
+def test_a_pass_gives_a_height_from_each_level_holding_enough_samples_beside_its_stream(
+):
+    """
+    Asserts that a pass keeping enough usable samples of both levels gives a
+    height from each rather than from Level 3 alone, each beside the stream
+    its product was processed in, read from the Level 3 file's `temporality`
+    and from the `crid` of a Level 2 pass.
+    """
+    surrounding(6, Level.L3, temporality="reproc")
+    surrounding(6, Level.L2, crid="PIC2")
+
+    rows = reduced(reference=Reference.ELLIPSOID).sort("product")
+
+    assert "stream" in PassHeightSchema.columns()
+    assert rows.select("product", "stream").rows() == [
+        (Level.L2, "forward"),
+        (Level.L3, "reproc")
+    ]
 
 
 @mark.usefixtures("data")

@@ -78,26 +78,6 @@ def moved(
     )
 
 
-@mark.parametrize(
-    ("value", "digits", "written"),
-    [
-        param(-0.004, 2, "0.00", id="rounds to zero"),
-        param(-0.006, 2, "\N{MINUS SIGN}0.01", id="rounds below zero"),
-        param(0.25, 1, "0.2", id="rounds half to even")
-    ]
-)
-def test_a_figure_that_rounds_to_zero_carries_no_sign(
-    value   : float,
-    digits  : int,
-    written : str
-):
-    """
-    Asserts that `said` writes a small negative value that rounds to zero
-    with no minus sign, and keeps a true minus sign on one that does not.
-    """
-    assert ComparedTables.said(value, digits) == written
-
-
 def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
     catalog    : Catalog,
     comparison : Comparison,
@@ -130,6 +110,37 @@ def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
         "Each gauge below pairs on one pass number alone:\n\n"
         "- Stonington Harbor, ME, on pass 242"
     )
+
+
+@mark.parametrize(
+    ("value", "digits", "written"),
+    [
+        param(-0.004, 2, "0.00", id="rounds to zero"),
+        param(-0.006, 2, "\N{MINUS SIGN}0.01", id="rounds below zero"),
+        param(0.25, 1, "0.2", id="rounds half to even")
+    ]
+)
+def test_a_figure_that_rounds_to_zero_carries_no_sign(
+    value   : float,
+    digits  : int,
+    written : str
+):
+    """
+    Asserts that `said` writes a small negative value that rounds to zero
+    with no minus sign, and keeps a true minus sign on one that does not.
+    """
+    assert ComparedTables.said(value, digits) == written
+
+
+def test_a_rebuild_handed_no_record_overrides_no_step():
+    """
+    Asserts that a rebuild handed no record reads every step from the graph,
+    standing nothing in for `samples` or `tracks`.
+    """
+    assert ComparedTables.overridden(
+        SimpleNamespace(config=PipelineConfig()),
+        None
+    ) == {}
 
 
 @mark.usefixtures("data")
@@ -184,17 +195,6 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
     ]
 
 
-def test_a_rebuild_handed_no_record_overrides_no_step():
-    """
-    Asserts that a rebuild handed no record reads every step from the graph,
-    standing nothing in for `samples` or `tracks`.
-    """
-    assert ComparedTables.overridden(
-        SimpleNamespace(config=PipelineConfig()),
-        None
-    ) == {}
-
-
 def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
     comparison: Comparison
 ):
@@ -214,18 +214,6 @@ def test_a_rebuild_missing_a_gauge_drifts_from_the_shipped_comparison(
     assert [line.split()[0] for line in comparison.drift(live)] == ["residuals", "1"]
 
 
-@mark.data
-def test_camp_ellis_is_the_one_uncertain_anchor(
-    comparison : Comparison,
-    snapshot   : SnapshotAssertion
-):
-    """
-    Pins the anchors the comparison the package ships marks uncertain, Camp
-    Ellis alone, whose gage datum USGS interpolated from an elevation model.
-    """
-    assert "\n".join(comparison.residuals.filter("uncertain")[KEY]) == snapshot
-
-
 def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
     catalog    : Catalog,
     comparison : Comparison,
@@ -243,6 +231,34 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
     ]
     assert far["traced"].all()
     assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
+
+
+@mark.data
+def test_camp_ellis_is_the_one_uncertain_anchor(
+    comparison : Comparison,
+    snapshot   : SnapshotAssertion
+):
+    """
+    Pins the anchors the comparison the package ships marks uncertain, Camp
+    Ellis alone, whose gage datum USGS interpolated from an elevation model.
+    """
+    assert "\n".join(comparison.residuals.filter("uncertain")[KEY]) == snapshot
+
+
+def test_no_offset_mixes_products_or_streams(comparison: Comparison):
+    """
+    Asserts that the shipped residuals hold one row for each gauge, product,
+    and stream, so no offset averages the passes of two products or of two
+    streams of one.
+    """
+    keys = [KEY, "product", "stream"]
+
+    assert set(keys) <= set(comparison.residuals.columns)
+    assert not (
+        comparison.residuals.select(keys)
+                  .is_duplicated()
+                  .any()
+    )
 
 
 def test_the_biases_name_a_far_target_no_entry_sets_beside_a_neighbor(

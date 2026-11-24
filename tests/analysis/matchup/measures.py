@@ -251,7 +251,14 @@ def test_a_pass_the_screen_sets_aside_leaves_its_samples_out(
     near = nearby(
         near     = DataFrame([TERMS | {"pass_number": number} for number in (7, 8)]),
         rising   = rising,
-        screened = DataFrame({"cycle_number": [1], "pass_number": [7], KEY: [station]})
+        screened = DataFrame(
+            {
+                "cycle_number" : [1],
+                "level"        : ["l2"],
+                "pass_number"  : [7],
+                KEY            : [station]
+            }
+        )
     )
 
     assert sorted(set(near["pass_number"])) == passes

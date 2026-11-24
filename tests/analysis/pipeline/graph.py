@@ -921,9 +921,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "hourly"        : ("neighbors", "pairs", "series"),
         "jumps"         : ("measurements",),
         "looks"         : ("crossings", "cycles"),
-        "measurements"  : (
-            "pairs", "ratings", "residuals", "samples", "series", "stations"
-        ),
+        "measurements"  : ("pairs", "ratings", "samples", "series", "stations"),
         "modeled"       : ("traces",),
         "neighbors"     : (),
         "outages"       : ("pairings",),
@@ -932,7 +930,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "parts"         : ("catalog",),
         "ratings"       : (),
         "references"    : ("checks",),
-        "residuals"     : ("pairs", "ratings", "stations"),
+        "residuals"     : ("heights", "pairs", "ratings", "stations"),
         "samples"       : ("catalog",),
         "screens"       : ("pairings",),
         "selection"     : ("heights", "samples", "stations"),

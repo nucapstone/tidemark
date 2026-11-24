@@ -162,8 +162,8 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Sets the samples of `written` near `gauge` beside its series, each
         sample read once at each level, without the level's last correction
-        and with it, as `corrections` reads it, less each pass `screened`
-        sets aside at the gauge.
+        and with it, as `corrections` reads it, less the samples of each
+        level of a pass `screened` sets aside at the gauge on that level.
         """
         near   = written.filter(col(KEY) == gauge.station)
         levels = {
@@ -191,7 +191,7 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                             .drop(KEY)
                 ),
                 how = "anti",
-                on  = ["cycle_number", "pass_number"]
+                on  = ["cycle_number", "pass_number", "level"]
             ),
             series = gauge
         )
@@ -225,7 +225,8 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ratings: The lab's rating of each gauge.
             samples: The snapshot of the samples table.
             screened: Each pass the screen sets aside, under its gauge, its
-                      cycle, and its pass.
+                      cycle, its pass, and the level its height was read
+                      from.
             series: The snapshot of each gauge's series.
             stations: Every gauge the catalog holds.
         """
@@ -296,17 +297,18 @@ def rms(values: Expr) -> Expr:
 def screened(config: PipelineConfig) -> Expr:
     """
     Marks each pass whose residual sits more than `max_deviations` standard
-    deviations from the median of every residual at its gauge, each standard
-    deviation the median absolute deviation of every residual there scaled
-    by 1/Φ⁻¹(3/4), which the screen sets aside. A pass exactly that far off
-    stays, and where most of a gauge's residuals share one value, only the
-    passes at that value do.
+    deviations from the median of every residual at its gauge read from the
+    same product and stream, each standard deviation the median absolute
+    deviation of every residual there scaled by 1/Φ⁻¹(3/4), which the screen
+    sets aside. A pass exactly that far off stays, and where most of a
+    gauge's residuals share one value, only the passes at that value do.
     """
-    departure = (col("residual") - col("residual").median().over(KEY)).abs()
+    read      = [KEY, "product", "stream"]
+    departure = (col("residual") - col("residual").median().over(read)).abs()
 
     return departure > (
         config.max_deviations
-        * departure.median().over(KEY)
+        * departure.median().over(read)
         / NormalDist().inv_cdf(0.75)
     )
 

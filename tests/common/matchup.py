@@ -62,7 +62,14 @@ TERMS          = {
 """
 One SWOT sample holding every term `surfaced` reads at either level.
 """
-UNSCREENED = DataFrame(schema={"cycle_number": int, "pass_number": int, KEY: str})
+UNSCREENED = DataFrame(
+    schema = {
+        "cycle_number" : int,
+        "level"        : str,
+        "pass_number"  : int,
+        KEY            : str
+    }
+)
 """
 The screen setting aside no pass at any gauge, as `Measure.over` reads it.
 """

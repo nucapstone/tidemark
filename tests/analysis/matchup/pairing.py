@@ -14,11 +14,12 @@ from polars         import DataFrame
 from pytest         import approx, mark, param
 
 from tidemark.analysis.matchup.pairing import Pairing
-from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.pipeline.config import Level, PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, QartodFlag
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot, Store
+from tidemark.sources.swot.frames      import Temporality
 
 pytestmark = mark.reads("src/tidemark")
 
@@ -43,6 +44,8 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
             "cycle_number"       : [1],
             "height_navd88_2010" : [1.0],
             "pass_number"        : [0],
+            "product"            : [Level.L3],
+            "stream"             : [Temporality.REPROC],
             KEY    : [BATH],
             "time" : [utc(2025, 6, 1, 0, 0)]
         }
@@ -180,8 +183,10 @@ def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
         "height_navd88_2010" : 1.0,
         "level_navd88"       : approx(0.2),
         "pass_number"        : 0,
+        "product"            : Level.L3,
         "residual"           : approx(0.8),
         "station"            : BATH,
+        "stream"             : Temporality.REPROC,
         "time"               : None
     }
 

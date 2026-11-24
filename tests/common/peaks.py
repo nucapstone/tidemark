@@ -133,6 +133,8 @@ def matched(gauges: int, root: str):
             "cycle_number"       : 1,
             "height_navd88_2010" : 0.0,
             "pass_number"        : [1] * gauges + [2] * gauges,
+            "product"            : "l3",
+            "stream"             : "reproc",
             "time"               : [first] * gauges + [last] * gauges,
             KEY: stations * 2
         }
