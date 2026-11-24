@@ -41,7 +41,7 @@ type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
 ADVISORY = "GHSA-fc5q-39xc-vjpf"
 # `AUDIT` is the tool audit's call, each tool `.mise/config.toml` pins at its version.
-AUDIT = "mise audit --json " + " ".join(
+AUDIT = "MISE_LOG_LEVEL=error mise audit --json " + " ".join(
     f"{name}@{version}" for name, version in MISE["tools"].items()
 )
 CHECK = "mise lock --check"
@@ -461,7 +461,7 @@ def test_a_tool_a_developer_pins_stays_out_of_the_audit(
     )
 
     assert checked(audited).returncode == 0
-    assert [call for call in calls() if call.startswith("mise audit")] == [AUDIT]
+    assert [call for call in calls() if "mise audit" in call] == [AUDIT]
 
 
 @mark.parametrize(
@@ -532,8 +532,9 @@ def test_a_tool_the_audit_could_not_check_fails_the_task(
         param(
             ADVISORY,
             [("CVE-2026-0001", [], [])],
-            "python 3.15.2 carries CVE-2026-0001, which no release fixes, so list it "
-            "in AUDIT_IGNORE in .mise/config.toml with its reason",
+            "python 3.15.2 carries CVE-2026-0001, for which mise audit names no fixed "
+            "release, so lift python to a release the audit no longer names it "
+            "against, or list it in AUDIT_IGNORE in .mise/config.toml with its reason",
             id = "unfixed"
         ),
         param(

@@ -51,7 +51,7 @@ print(*(f"{name}@{version}" for name, version in tools.items()))
 read -ra pinned <<< "$pinned"
 audited=$(
   {
-    errors=$(mise audit --json "${pinned[@]}" 2>&1 >&3) || [[ -z "$errors" ]] || {
+    errors=$(MISE_LOG_LEVEL=error mise audit --json "${pinned[@]}" 2>&1 >&3) || [[ -z "$errors" ]] || {
       echo "$errors" >&2
       exit 1
     }
@@ -75,7 +75,7 @@ unreported=$(
             elif $fixed != "" then
               "\(.tool) \(.version) carries \(.id), so lift \(.tool) to \($fixed)\n"
             else
-              "\(.tool) \(.version) carries \(.id), which no release fixes, so list it in AUDIT_IGNORE in .mise/config.toml with its reason\n"
+              "\(.tool) \(.version) carries \(.id), for which mise audit names no fixed release, so lift \(.tool) to a release the audit no longer names it against, or list it in AUDIT_IGNORE in .mise/config.toml with its reason\n"
             end
         ]
       | if . == [] then
