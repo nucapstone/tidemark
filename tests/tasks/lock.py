@@ -41,7 +41,7 @@ type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
 ADVISORY = "GHSA-fc5q-39xc-vjpf"
 # `AUDIT` is the tool audit's call, each tool `.mise/config.toml` pins at its version.
-AUDIT = "MISE_LOG_LEVEL=error mise audit --json " + " ".join(
+AUDIT = "MISE_LOG_LEVEL=error mise audit --json -C / " + " ".join(
     f"{name}@{version}" for name, version in MISE["tools"].items()
 )
 CHECK = "mise lock --check"
@@ -93,12 +93,13 @@ def listing(
 
 def report(
     *advisories : tuple[str, list[str], list[str]],
+    tool        : str = "python",
     version     : str = "3.15.2"
 ) -> str:
     """
     Returns what `mise audit --json` prints where it finds each of
     `advisories`, an ID, its aliases, and the versions that fix it, against
-    Python at `version`.
+    `tool` at `version`.
     """
     return dumps(
         {
@@ -110,7 +111,7 @@ def report(
                     "id"       : advisory,
                     "severity" : None,
                     "summary"  : "An advisory",
-                    "tool"     : "python",
+                    "tool"     : tool,
                     "url"      : f"https://osv.dev/vulnerability/{advisory}",
                     "version"  : version
                 }
@@ -129,21 +130,21 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
 
     Each stand-in writes its name and arguments as one line, each run of
     whitespace squeezed to a space, after whichever of `MISE_LOCKED_SCOPES`,
-    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. On the dry
-    run of `mise lock` it runs the shell command `LOCKING` holds, from
-    the copy's root, standing for the JSON the dry run prints and the
-    log it writes, on the read of `min_version` it prints the version
-    `.mise/config.toml` pins, on the audit of the pinned tools it prints
-    `AUDITED`, and `AUDIT_ERRORS` to standard error, exiting 1 where it
-    names an advisory, on `mise latest` it prints `RELEASED`, the pinned
-    Python version unless a case sets another, on an audit run from `/`
-    it prints `NEWEST_AUDITED`, exiting 1 where it names an advisory, on
-    `mise generate install-script` it prints the file `GENERATED` names,
-    `docs/public/mise` where it names none, as `gh` it runs the real `gh`
-    where `LIVE` is set and otherwise prints `PATCHED`, which stands for
-    the packages and releases its `--jq` filter reads from an advisory, and
-    where its call matches the shell pattern `FAILING` holds, it writes the
-    call to standard error and exits 1.
+    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. Where its call
+    matches the shell pattern `FAILING` holds, it writes the call to
+    standard error and exits 1, running nothing else. On the dry run of
+    `mise lock` it runs the shell command `LOCKING` holds, from the copy's
+    root, standing for the JSON the dry run prints and the log it writes,
+    on the read of `min_version` it prints the version `.mise/config.toml`
+    pins, on the audit of the pinned tools it prints `AUDITED`, and
+    `AUDIT_ERRORS` to standard error, exiting 1 where it names an advisory,
+    on `mise latest` it prints `RELEASED`, the pinned Python version unless
+    a case sets another, on any other audit it prints `NEWEST_AUDITED`,
+    exiting 1 where it names an advisory, on `mise generate install-script`
+    it prints the file `GENERATED` names, `docs/public/mise` where it
+    names none, and as `gh` it runs the real `gh` where `LIVE` is set and
+    otherwise prints `PATCHED`, which stands for the packages and releases
+    its `--jq` filter reads from an advisory.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -152,20 +153,20 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         + '${0##*/} $*"\n'
         "call=$(printf %s \"$call\" | tr -s '[:space:]' ' ')\n"
         'echo "$call" >> "$CALLS"\n'
+        '[ -n "$FAILING" ] && case "$call" in '
+        '$FAILING) echo "$call" >&2; exit 1 ;; esac\n'
         f'[ "$call" = "{LOCK}" ] && eval "$LOCKING"\n'
         f'[ "$call" = "{MINIMUM}" ] && echo "{MISE['min_version']}"\n'
         f'[ "$call" = "{AUDIT}" ] && printf "%s" "$AUDITED" '
         '&& printf "%s" "$AUDIT_ERRORS" >&2 && case $AUDITED in '
         '*\\"id\\"*) exit 1 ;; esac\n'
-        'case $call in "mise latest "*) echo "$RELEASED" ;; '
+        f'case $call in "{AUDIT}") ;; "mise latest "*) echo "$RELEASED" ;; '
         '"MISE_LOG_LEVEL=error mise audit --json -C / "*) '
         'printf "%s" "$NEWEST_AUDITED" && case $NEWEST_AUDITED in '
         '*\\"id\\"*) exit 1 ;; esac ;; esac\n'
         f'[ "$call" = "{GENERATE}" ] && cat "${{GENERATED:-docs/public/mise}}"\n'
         f'[ "${{0##*/}}" = gh ] && [ -n "$LIVE" ] && exec "{GH}" "$@"\n'
         '[ "${0##*/}" = gh ] && printf "%s" "$PATCHED"\n'
-        '[ -n "$FAILING" ] && case "$call" in '
-        '$FAILING) echo "$call" >&2; exit 1 ;; esac\n'
         "exit 0\n",
         "bun",
         "gh",
@@ -553,6 +554,13 @@ def test_a_tool_the_audit_could_not_check_fails_the_task(
             id = "unfixed"
         ),
         param(
+            ADVISORY,
+            [("CVE-2026-0001", [], ["3.15.3"]), ("CVE-2026-0002", [], ["3.15.4"])],
+            "python 3.15.2 carries CVE-2026-0001, so lift python to 3.15.3\n"
+            "python 3.15.2 carries CVE-2026-0002, so lift python to 3.15.4",
+            id = "two"
+        ),
+        param(
             f"{ADVISORY} CVE-2026-0002",
             [("CVE-2026-0001", [], ["3.15.3"]), ("CVE-2026-0002", [], [])],
             "python 3.15.2 carries CVE-2026-0001, so lift python to 3.15.3",
@@ -696,6 +704,29 @@ def test_an_accepted_tool_advisory_expires_once_the_newest_release_drops_it(
     assert any(call.startswith("gh ") for call in made) == (status == 0)
 
 
+def test_an_accepted_tool_advisory_a_release_fixes_fails_the_task(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task fails before reading any advisory from GitHub's API
+    once an advisory `AUDIT_IGNORE` lists against a pinned tool lists a
+    fixed version, naming the entry to delete and the version to lift the
+    tool to.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", f"{ADVISORY} CVE-2026-0001")
+    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], ["3.15.3"])))
+    ran = checked(audited)
+
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        "A release now patches CVE-2026-0001, so delete it from AUDIT_IGNORE in "
+        ".mise/config.toml and lift python to 3.15.3\n"
+    )
+    assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
+
+
 @mark.parametrize(
     "failing",
     [param("mise latest *", id="latest"), param(NEWEST, id="newest")]
@@ -722,29 +753,6 @@ def test_a_newest_release_the_task_could_not_read_fails_the_task(
     assert ran.returncode == 1
     assert fnmatchcase(made[-1], failing)
     assert made[-1] in ran.stderr
-
-
-def test_an_accepted_tool_advisory_a_release_fixes_fails_the_task(
-    audited     : Copy,
-    calls       : Calls,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Pins that the task fails before reading any advisory from GitHub's API
-    once an advisory `AUDIT_IGNORE` lists against a pinned tool lists a
-    fixed version, naming the entry to delete and the version to lift the
-    tool to.
-    """
-    monkeypatch.setenv("AUDIT_IGNORE", f"{ADVISORY} CVE-2026-0001")
-    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], ["3.15.3"])))
-    ran = checked(audited)
-
-    assert (ran.returncode, ran.stderr) == (
-        1,
-        "A release now patches CVE-2026-0001, so delete it from AUDIT_IGNORE in "
-        ".mise/config.toml and lift python to 3.15.3\n"
-    )
-    assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
 
 
 def test_an_empty_ignore_list_runs_the_plain_audit(
@@ -792,6 +800,30 @@ def test_an_unread_advisory_fails_the_task(
             assert not call.startswith("bun audit")
 
 
+def test_each_loose_dependency_is_named_across_both_manifests(
+    audited : Copy,
+    calls   : Calls
+):
+    """
+    Pins that the task names every dependency that pins no exact version,
+    the kit's beside the site's, rather than the first it reads.
+    """
+    loose = [
+        ("docs/kit/package.json", "d3-ease"),
+        ("docs/package.json", "culori"),
+        ("docs/package.json", "vitest")
+    ]
+    for manifest, package in loose:
+        audited.drift(manifest, rf'"{package}"(\s*): "', rf'"{package}"\1: "^')
+
+    assert findall(
+        r"^(\S+?):\d+ declares (\S+) at \^",
+        checked(audited).stderr,
+        MULTILINE
+    ) == loose
+    assert not any(call.startswith("bun") for call in calls())
+
+
 @mark.network
 @mark.parametrize(
     ("advisory", "status", "lifted"),
@@ -828,28 +860,36 @@ def test_the_task_reads_each_advisory_from_github(
     assert (f"bun audit --cwd docs --ignore={advisory}" in calls()) == (status == 0)
 
 
-def test_each_loose_dependency_is_named_across_both_manifests(
-    audited : Copy,
-    calls   : Calls
+def test_the_newest_release_is_read_in_the_series_of_the_tool_reported(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
 ):
     """
-    Pins that the task names every dependency that pins no exact version,
-    the kit's beside the site's, rather than the first it reads.
+    Pins that the task reads the newest release in the series of the tool
+    `mise audit` reports an accepted advisory against, auditing that tool at
+    that release and naming both once it no longer carries the advisory.
     """
-    loose = [
-        ("docs/kit/package.json", "d3-ease"),
-        ("docs/package.json", "culori"),
-        ("docs/package.json", "vitest")
-    ]
-    for manifest, package in loose:
-        audited.drift(manifest, rf'"{package}"(\s*): "', rf'"{package}"\1: "^')
+    node = MISE["tools"]["node"]
+    monkeypatch.setenv("AUDIT_IGNORE", f"CVE-2026-0001 {ADVISORY}")
+    monkeypatch.setenv(
+        "AUDITED",
+        report(("CVE-2026-0001", [], []), tool="node", version=node)
+    )
+    monkeypatch.setenv("RELEASED", "99.0.0")
+    ran  = checked(audited)
+    made = calls()
 
-    assert findall(
-        r"^(\S+?):\d+ declares (\S+) at \^",
-        checked(audited).stderr,
-        MULTILINE
-    ) == loose
-    assert not any(call.startswith("bun") for call in calls())
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        "A release now patches CVE-2026-0001, so delete it from AUDIT_IGNORE in "
+        ".mise/config.toml and lift node to 99.0.0\n"
+    )
+    assert [call for call in made if "mise latest" in call or "mise audit" in call] == [
+        AUDIT,
+        "mise latest node@" + node.rpartition(".")[0],
+        "MISE_LOG_LEVEL=error mise audit --json -C / node@99.0.0"
+    ]
 
 
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
