@@ -39,7 +39,7 @@ log=$(
   {
     MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json \
       | jq '
-          map("\(.lockfile) locks \(.name) \((.old_versions - .new_versions)[]), which no config declares, so prune it with: mise lock\n")
+          map("\(.lockfile) locks \(.name) \((.old_versions - .new_versions)[]), which no config declares, so prune it with mise lock, or delete its section where mise lock keeps it\n")
           | add // empty
           | halt_error
         '

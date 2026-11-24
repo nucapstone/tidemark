@@ -44,7 +44,10 @@ GENERATE = f"mise generate install-script --version {MISE['min_version']}"
 INSTALL  = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
 LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json"
 MINIMUM  = "mise config get --file .mise/config.toml min_version"
-PRUNE    = "which no config declares, so prune it with: mise lock"
+PRUNE    = (
+    "which no config declares, so prune it with mise lock, or delete its "
+    "section where mise lock keeps it"
+)
 
 
 def checked(copy: Copy) -> CompletedProcess:
