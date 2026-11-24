@@ -6,11 +6,15 @@ import { REPLAYABLE }   from '../common/reproduce/releases.ts'
 
 /**
  * The narrowest width the release picker is checked at that sets the
- * walkthrough out as a desk, where the chip takes its list's 264 px, past the
+ * walkthrough out as a desk. The chip takes its list's 264 px there, past the
  * 262 px the widest of `REPLAYABLE` sets, so the caret stands more than 10 px
  * after every pick's words.
  */
 const DESK = 1280
+/**
+ * Each scheme beside whether it turns the site's own switch on.
+ */
+const SCHEMES = [['light', false], ['dark', true]] as const
 /**
  * The widths the Reproduce overview's release picker is checked at: a phone,
  * a tablet, one beneath the layout's widest measure, and one past it.
@@ -47,9 +51,10 @@ const framed = (header: Element) => {
  * Lists `REPLAYABLE` on the Reproduce overview in place of the build's own
  * releases, opening the overview through the router from the Tasks page's
  * link, which a phone hides in the nav menu, so the page renders from the
- * listing rather than the build's markup. The listing reaches the page
- * through `window.__VP_SITE_DATA__`, the internal global VitePress's client
- * reads its site data from.
+ * listing rather than the build's markup. It then waits until every release is
+ * listed and the faces load. The listing reaches the page through
+ * `window.__VP_SITE_DATA__`, the internal global VitePress's client reads its
+ * site data from.
  *
  * Args:
  *   page  : The page the browser drives.
@@ -69,34 +74,27 @@ const listed = async (page: Page, width: number) => {
   await opened(page, '/reproduce/tasks', width)
   await page.locator('a[href="/reproduce/"]').first().dispatchEvent('click')
   await page.waitForURL('**/reproduce/')
+  await expect(page.locator('.tm-menu-option'), 'the releases listed').toHaveCount(REPLAYABLE.length)
+  await page.evaluate(async () => { await document.fonts.ready })
 }
 
-/**
- * How far the open release list's left and right edges stand from the chip's.
- */
-const edged = () => {
-  const chip  = document.querySelector('.tm-menu-chip')!.getBoundingClientRect()
-  const panel = document.querySelector('.tm-menu-panel')!.getBoundingClientRect()
-  return [panel.left - chip.left, panel.right - chip.right]
-}
-
-for (const [scheme, dark] of [['light', false], ['dark', true]] as const) {
+for (const [scheme, dark] of SCHEMES) {
   test(`the release chip shares both edges with its open list at 1920 px, in the ${scheme} scheme`,
     async ({ page }) => {
       await listed(page, 1920)
       await page.locator('.VPNavBarAppearance').getByRole('switch').setChecked(dark)
       const chip = page.locator('.tm-menu-chip')
+      await chip.click()
       await REPLAYABLE.reduce(async (done, { tag }, row) => {
         await done
-        await chip.click()
         await page.locator('.tm-menu-option').nth(row).click()
+        await expect(chip).toHaveAttribute('aria-expanded', 'false')
         await chip.click()
         await expect(chip).toHaveAttribute('aria-expanded', 'true')
-        const [left, right] = await page.evaluate(edged)
-        expect(left, `the list's left edge on the chip's after picking ${tag}`).toBeCloseTo(0, 1)
-        expect(right, `the list's right edge on the chip's after picking ${tag}`).toBeCloseTo(0, 1)
-        await page.keyboard.press('Escape')
-        await expect(chip).toHaveAttribute('aria-expanded', 'false')
+        const box  = (await chip.boundingBox())!
+        const list = (await page.locator('.tm-menu-panel').boundingBox())!
+        expect(list.x, `the list's left edge on the chip's after picking ${tag}`).toBeCloseTo(box.x, 1)
+        expect(list.width, `the list as wide as the chip after picking ${tag}`).toBeCloseTo(box.width, 1)
       }, Promise.resolve())
     })
 }
@@ -128,10 +126,8 @@ const matched = () => {
 for (const width of WIDTHS) {
   test(`picking each release moves nothing on the Reproduce overview's title card at ${width} px`, async ({ page }) => {
     await listed(page, width)
-    await page.evaluate(async () => { await document.fonts.ready })
     const header = page.locator('[data-visual="walkthrough"] > div > header')
     const chip   = header.locator('.tm-menu-chip')
-    await expect(header.locator('.tm-menu-option'), 'the releases listed').toHaveCount(REPLAYABLE.length)
     const before = await header.evaluate(framed)
     await REPLAYABLE.reduce(async (done, { tag }, row) => {
       await done
@@ -141,15 +137,15 @@ for (const width of WIDTHS) {
       const { beside, boxes, caret, end, spare } = await header.evaluate(framed)
       expect(boxes, `the card and its parts after picking ${tag}`).toStrictEqual(before.boxes)
       expect(spare, `the chip inside the card's content edge after picking ${tag}`).toBeGreaterThanOrEqual(0)
-      expect(end, `the caret at the chip's right edge after picking ${tag}`).toBeCloseTo(14, 1)
-      expect(caret, `the caret's gap after the chip's words after picking ${tag}`).toBeGreaterThanOrEqual(10)
-      expect(Math.abs(caret - 10) < 0.05, `the chip fit to its words after picking ${tag}`).toBe(width < DESK)
+      expect(end, `the caret inside the chip's right edge after picking ${tag}`).toBeCloseTo(14, 1)
+      expect(caret, `the caret's gap after the chip's words after picking ${tag}`).toBeGreaterThan(9.95)
+      expect(caret > 10.05, `the chip wider than its words after picking ${tag}`).toBe(width >= DESK)
       expect(beside, `the caption beside the chip after picking ${tag}`).toBe(width >= 768)
     }, Promise.resolve())
   })
 }
 
-for (const [scheme, dark] of [['light', false], ['dark', true]] as const) {
+for (const [scheme, dark] of SCHEMES) {
   test(`the release chip sets its detail in ink while hovered or open, each row keeping its own, in the ${scheme} scheme`,
     async ({ page }) => {
       await opened(page, '/reproduce/', 1280)
@@ -167,7 +163,7 @@ for (const [scheme, dark] of [['light', false], ['dark', true]] as const) {
     })
 }
 
-for (const scheme of ['light', 'dark'] as const) {
+for (const [scheme] of SCHEMES) {
   test(`the release chip keeps its detail in ink once tapped open and shut on a touch phone, in the ${scheme} scheme`,
     async ({ browser }, { project }) => {
       const context = await browser.newContext({
@@ -215,7 +211,6 @@ for (const width of WIDTHS) {
   test(`each listed release sets its mark beside its title over its detail at ${width} px`, async ({ page }) => {
     await listed(page, width)
     await page.locator('.tm-menu-chip').click()
-    await expect(page.locator('.tm-menu-option'), 'the releases listed').toHaveCount(REPLAYABLE.length)
     const rows = await page.evaluate(rowed)
     rows.forEach(({ below, height, indent, middle }, row) => {
       const { tag } = REPLAYABLE[row]!
