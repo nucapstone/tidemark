@@ -4,8 +4,9 @@ under the alias of any task.
 """
 
 from common.hooks import ROOT
+from contextlib   import chdir
 from itertools    import chain
-from pytest       import MonkeyPatch, mark
+from pytest       import fixture, mark
 from re           import MULTILINE, findall
 from subprocess   import check_output
 
@@ -14,14 +15,20 @@ from tidemark.tooling.repo.schemas import Task
 pytestmark = mark.reads(".mise")
 
 
-def test_no_alias_names_a_command_of_mise(monkeypatch: MonkeyPatch):
+@fixture(scope="module")
+def tasks() -> tuple[Task, ...]:
     """
-    Asserts that `repo:audit` answers to `vet`, and that no task answers to
-    the name or an alias of a command `mise usage` lists, since mise runs
-    its own command in place of a task.
+    Reads every task the checkout declares.
     """
-    monkeypatch.chdir(ROOT)
-    aliases  = {task.name: task.aliases for task in Task.listed()}
+    with chdir(ROOT):
+        return tuple(Task.listed())
+
+
+def test_no_alias_names_a_command_of_mise(tasks: tuple[Task, ...]):
+    """
+    Asserts that no task answers to the name or an alias of a command `mise
+    usage` lists, since mise runs its own command in place of a task.
+    """
     commands = set(
         " ".join(
             findall(
@@ -32,6 +39,18 @@ def test_no_alias_names_a_command_of_mise(monkeypatch: MonkeyPatch):
         ).split()
     )
 
-    assert aliases["repo:audit"] == ["vet"]
     assert {"doctor", "dr"} <= commands
-    assert commands.intersection(chain.from_iterable(aliases.values())) == set()
+    assert (
+        commands.intersection(chain.from_iterable(task.aliases for task in tasks))
+        == set()
+    )
+
+
+def test_the_audit_answers_to_its_alias(tasks: tuple[Task, ...]):
+    """
+    Asserts that `mise vet` is the command a reader types to run
+    `repo:audit`.
+    """
+    assert [task.invocation for task in tasks if task.name == "repo:audit"] == [
+        "mise vet"
+    ]
