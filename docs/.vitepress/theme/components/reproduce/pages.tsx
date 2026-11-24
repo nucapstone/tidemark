@@ -46,7 +46,7 @@ const SPLIT = tv({
   slots: {
     frame : 'grid grid-cols-1 rounded-6 bg-raised @min-352:grid-cols-2',
     name  : 'flex items-baseline justify-between gap-8 border-b-3 pb-4',
-    port  : 'font-numerals text-12 text-quiet',
+    port  : 'relative font-numerals text-12 text-quiet',
     side  : 'grid min-w-0 content-start gap-6 p-8',
     split : '@container block'
   },

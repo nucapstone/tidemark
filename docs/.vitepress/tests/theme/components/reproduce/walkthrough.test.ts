@@ -141,8 +141,14 @@ describe('the split preview', () => {
     ])
   })
 
-  test('wraps neither header, so both graphics stand at one height', async () => {
-    expect((await headers()).map(head => head.classes('flex-wrap'))).toStrictEqual([false, false])
+  test('sets each header’s name and port in one row, wrapping neither the row nor the name', async () => {
+    expect((await headers()).map(head => [
+      head.classes('flex'), head.classes('flex-wrap'), head.get('.caps > span').classes('whitespace-nowrap')
+    ])).toStrictEqual([[true, false, true], [true, false, true]])
+  })
+
+  test('sets each port above the link stretched over the card, so its title opens on hover', async () => {
+    expect((await headers()).map(head => head.get('[title]').classes('relative'))).toStrictEqual([true, true])
   })
 })
 
