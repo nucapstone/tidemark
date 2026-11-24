@@ -38,12 +38,12 @@ def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(
     tmp_path    : Path
 ):
     """
-    Asserts that a command `mise x` or a task runs from a directory below
-    the root of the checkout finds `name` at `.mise/bin/<name>`, in the
-    directory the `_.path` of `.mise/config.toml` names relative to the
-    checkout rather than to the working directory. The caller's path opens
-    on `.venv/bin` and then the folder `behind`, which mise reads as its
-    shims folder in one case and as an ordinary folder in the other.
+    Asserts that a command finds `name` at `.mise/bin/<name>` where `mise x`
+    or a task, started from a directory below the root of the checkout, runs
+    it. The `_.path` of `.mise/config.toml` names that directory relative
+    to the checkout rather than to the working directory. The caller's path
+    opens on `.venv/bin` and then the folder `behind`, which mise reads as
+    its shims folder in one case and as an ordinary folder in the other.
     """
     config = tmp_path / "config.toml"
     config.write_text('[tasks.found]\nrun = "command -v"\n', encoding="utf-8")
