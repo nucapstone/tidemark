@@ -430,6 +430,17 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return Store().directory(Source.SWOT) / "samples"
 
+    def holds(self, path: Path, stamp: Mapping[str, str]) -> bool:
+        """
+        Reads whether the folder holds the samples file of the part at
+        `path`, recording every digest `stamp` names.
+        """
+        return (
+            (table := self.table(path)).is_file()
+            and (footer := Footer.read(table)) is not None
+            and footer.records(stamp)
+        )
+
     def narrowed(self, parts: Collection[str]) -> Snapshot[Self]:
         """
         Takes a snapshot of the samples files of the parts `parts` names
@@ -662,12 +673,8 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     )
                 )
                 alike |= {
-                    parts[path]: bool(
-                        (kept := self.table(path)).is_file()
-                        and (footer := Footer.read(kept))
-                        and footer.records(stamps[path])
-                        and read_parquet(kept).equals(read_parquet(again))
-                    )
+                    parts[path]: self.holds(path, stamps[path])
+                    and read_parquet(self.table(path)).equals(read_parquet(again))
                     for path, again in zip(drawn, staged, strict=True)
                 }
 
@@ -679,6 +686,41 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         whether or not `update` has written it yet.
         """
         return self.folder() / f"{path.stem}.parquet"
+
+    def unstaged(self, recorded: Mapping[Parts, Mapping[str, str]]) -> list[str]:
+        """
+        Names each part `recorded` names whose samples file the folder lacks
+        or holds recording digests other than the ones `recorded` gives,
+        reading no part, or every part where the folder's `manifest.json`
+        records another `sampling`.
+
+        Args:
+            recorded: The SHA-256 of each part, under its name and the fetch
+                      keeping it.
+
+        Raises:
+            FileNotFoundError: When `data/coast/` holds no coastline, naming
+                               the task that fetches it.
+        """
+        experts = {
+            Parts.numbered(Path(name)): digest
+            for name, digest in sorted(recorded.get(self.expert, {}).items())
+        }
+        matched = Store.matches(self.folder(), self.sampling)
+
+        return [
+            name
+            for fetch, digests in recorded.items()
+            for name, digest in digests.items()
+            if not matched
+            or not self.holds(
+                Path(name),
+                {"part": digest} | (
+                    {"expert": experts.get(Parts.numbered(Path(name)), "")}
+                    if fetch == self.unsmoothed else {}
+                )
+            )
+        ]
 
     def update(self, cores: Executor) -> dict[Path, int]:
         """

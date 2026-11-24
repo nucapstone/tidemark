@@ -87,15 +87,18 @@ def test_every_shipped_row_rests_on_the_fewest_passes(
     assert min(shipped[name].min() for name in passes) >= PipelineConfig().min_passes
 
 
+@mark.parametrize("update", [True, False], ids=["updating", "as it stands"])
 @mark.usefixtures("data")
 def test_a_rebuild_from_a_record_reads_only_the_samples_and_series_it_names(
-    monkeypatch: MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    update      : bool
 ):
     """
     Asserts that `Findings.computed` handed a record brings the samples
-    table up to date once and hands every step reading `samples` the
-    snapshot of the parts the record names under `measure` alone, and every
-    step reading `series` the series it names there.
+    table up to date once, unless told to read it as it stands, and hands
+    every step reading `samples` the snapshot of the parts the record names
+    under `measure` alone, and every step reading `series` the series it
+    names there.
     """
     bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
     motion  = MidasTable(
@@ -124,11 +127,12 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_and_series_it_names(
             measure = {"l2/expert": None},
             names   = lambda command, fetches: {f"{command} {fetches[0]}"},
             series  = lambda command: [bounded] if command == "measure" else []
-        )
+        ),
+        update = update
     )
 
     assert (updated, handed) == (
-        [None],
+        [None] if update else [],
         [
             {
                 "samples" : ("narrowed", {"measure expert"}),
