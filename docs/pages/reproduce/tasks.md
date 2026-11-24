@@ -4,7 +4,7 @@ Beside the subcommands [The Command Line](commands.md) sets out, [`mise`](https:
 
 ## Running a Task
 
-The tasks run most often answer to a one-word alias, so `mise audit` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
+The tasks run most often answer to a one-word alias, so `mise vet` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
 
 Whatever follows the task name reaches the tool the task wraps wherever the task's file passes it on, so `mise test -k prepare` hands `-k prepare` to `pytest`.
 
@@ -74,13 +74,13 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 
 ### Locks
 
-The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails on a version a published advisory names or a dependency of the site's that pins no exact version. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails on a version of a package or a pinned tool that a published advisory names, or on a dependency of the site's that pins no exact version. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
 
 <!-- tidemark-tasks-lock -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
 | `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
@@ -111,7 +111,7 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
+| `mise vet` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
 | `mise bump` | `repo:bump` | *Move the version to the next minor release* |
 | `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
