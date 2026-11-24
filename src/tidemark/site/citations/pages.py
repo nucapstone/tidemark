@@ -2,10 +2,10 @@
 Holds `Page`, one Markdown file parsed the way the site parses a page.
 It finds each entry the file cites, a study or a data product, and each
 footnote definition it carries, and rebuilds the file's text with the
-definition of every cited entry taken from `docs/references.bib`. The
-task behind `docs:render` runs it over every tracked Markdown file, so a
-contributor types only the footnote marker, such as `[^lichtman2025]`, and
-the task writes its definition.
+definition of every cited entry taken from `references.bib`. The task behind
+`docs:render` runs it over every tracked Markdown file, so a contributor
+types only the footnote marker, such as `[^lichtman2025]`, and the task
+writes its definition.
 """
 
 from difflib           import SequenceMatcher

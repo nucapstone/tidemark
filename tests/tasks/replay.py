@@ -260,9 +260,8 @@ def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
     Asserts that every file the repository tracks under `docs/`, beside
     `pyproject.toml` and the faces the cards set their words from, matches
     a source of the build step, apart from the suites, the linters'
-    configuration, the classroom's documents, the bibliography, and the
-    declaration of licenses, which the site's build never reads, so a replay
-    changing one file alone rebuilds.
+    configuration, and the classroom's documents, which the site's build
+    never reads, so a replay changing one file alone rebuilds.
     """
     root    = pytestconfig.rootpath
     task    = (root / ".mise/tasks/site/replay/build.py").read_text(encoding="utf-8")
@@ -290,7 +289,7 @@ def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
                 "docs/.vitepress/config/", "docs/.vitepress/tests/",
                 "docs/classroom/documents/"
             )
-        ) and file not in {"docs/licenses.toml", "docs/references.bib"}
+        )
     ]
 
     assert [

@@ -74,13 +74,13 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 
 ### Locks
 
-The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails on a version a published advisory names. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails on a version a published advisory names or a dependency of the site's that pins no exact version. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
 
 <!-- tidemark-tasks-lock -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
 | `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
@@ -148,7 +148,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
-| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
+| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with `stylelint`, as annotations under GitHub Actions* |
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, the built sheet and every style a page sets for a length, a time, an opacity, a curve, a color, a scale, or a stacking order no declared value supplies, every opacity a page writes flat, and every coordinate written past the places a drawing rounds to* |
 | `mise reel` | `site:reel` | *Write the drawing in motion the README opens on to docs/assets/reel.gif from the modules that draw it* |

@@ -228,11 +228,12 @@ def pack(
     seed downloads it from, and `gha:attach` uploads only the rest, beside
     `NOTICE.md`, which every release carries itself.
 
-    Where the catalog's answers, any gauge, the grid, the table, or a
-    SWOT file holds no file under `data/` beyond its `manifest.json`
-    and `revisions.json`, it prints a failure line for each, naming its
-    directory and the fetch that fills it, and exits 1 writing no tar. A
-    tar falling under no source in `docs/licenses.toml`, or holding a source
+    Where the catalog's answers, any gauge, the grid, the
+    table, or a SWOT file holds no file under `data/` beyond its
+    `manifest.json` and `revisions.json`, it prints a failure line
+    for each, naming its directory and the fetch that fills it,
+    and exits 1 writing no tar. A tar falling under no source in
+    `src/tidemark/site/citations/tables/licenses.toml`, or holding a source
     whose terms it does not list, prints a failure line and exits 1 the same
     way. Otherwise it keeps each tar whose record reads the same beside that
     record, removes every other file in `data/packs/`, such as a piece past

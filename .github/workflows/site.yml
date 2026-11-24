@@ -44,7 +44,7 @@ jobs:
       - &checkout
         name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with : { fetch-depth: 2, persist-credentials: false }
+        with : { persist-credentials: false }
 
       - &provision
         name : Provision the tools and caches the job reads

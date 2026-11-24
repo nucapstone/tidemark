@@ -203,9 +203,9 @@ def committed(pytestconfig: Config, tmp_path_factory: TempPathFactory) -> Path:
 @fixture
 def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Store:
     """
-    Roots a `Store` at `tmp_path`, so a test fills a data root of its own,
-    beside a link to the repository's `docs/references.bib`, which a tar's
-    credits read their citations from, and to `docs/licenses.toml` and the
+    Roots a `Store` at `tmp_path`, so a test fills a data root of its
+    own, beside a link to the repository's `references.bib`, which a tar's
+    credits read their citations from, and to `licenses.toml` and the
     license texts it names, which they read their notices from.
 
     Returns:
@@ -568,8 +568,8 @@ def release(released: Releasing) -> Releasing:
 @fixture(scope="session")
 def references() -> Bibliography:
     """
-    Reads `docs/references.bib` once for every case that only reads the
-    studies it holds.
+    Reads `references.bib` once for every case that only reads the studies
+    it holds.
     """
     return Bibliography.shipped()
 
@@ -717,19 +717,19 @@ def stale(tmp_path: Path) -> StaleRegion:
 
 def rooted(repository: Path, root: Path):
     """
-    Lays out under `root` an empty `data` folder beside a link to each file
-    of `repository` a tar's credits read, meaning `docs/references.bib`,
-    `docs/licenses.toml`, `LICENSE.md`, the fonts, and the license texts.
+    Lays out under `root` an empty `data` folder beside a link to each
+    file of `repository` a tar's credits read, meaning `references.bib`,
+    `licenses.toml`, `LICENSE.md`, the fonts, and the license texts.
     """
     (root / "data").mkdir()
-    (root / Bibliography.file).parent.mkdir()
-    fonts = Path("src/tidemark/site/identity/fonts")
-    texts = Path("docs/public/licenses")
 
-    for path in (fonts, texts):
-        (root / path).parent.mkdir(parents=True)
-
-    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
+    for path in (
+        Bibliography.file, Licensing.file,
+        Path("LICENSE.md"),
+        Path("docs/public/licenses"),
+        Path("src/tidemark/site/identity/fonts")
+    ):
+        (root / path).parent.mkdir(exist_ok=True, parents=True)
         (root / path).symlink_to(repository / path)
 
 

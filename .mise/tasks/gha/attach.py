@@ -11,8 +11,8 @@ to the draft and uploads, in one `gh release upload --clobber`, each file it
 pins that no earlier release carries and the draft lacks under its digest,
 from `.cache/releases/`, where `tidemark pack` keeps each under its SHA-256,
 leaving each file an earlier release carries to that release, beside the
-site the `🌊 Pages` workflow built from that commit as `site.tar`, which it
-refuses while the site holds a source whose terms `docs/licenses.toml` does
+site the `🌊 Pages` workflow built from that commit as `site.tar`, which
+it refuses while the site holds a source whose terms `licenses.toml` does
 not list. It fetches, packs, and checks nothing. `gha:roll` runs it before
 it publishes, and a run between releases puts `main`'s files on the draft
 alone.
@@ -113,11 +113,10 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
         Raises:
             SystemExit: Where the site holds a source whose terms
-                        `docs/licenses.toml` does not list, the release
-                        of the open milestone of the lowest version is
-                        published or missing, as `Shipment.read` sets out,
-                        or `main`'s head holds no `packs.json`, before
-                        anything is sent.
+                        `licenses.toml` does not list, the release of the
+                        open milestone of the lowest version is published
+                        or missing, as `Shipment.read` sets out, or `main`'s
+                        head holds no `packs.json`, before anything is sent.
         """
         if refused := Licensing.shipped().refused(Release.site):
             raise SystemExit(
