@@ -864,23 +864,42 @@ def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
     )
 
 
-def test_a_dry_run_names_each_workflow_that_never_ran_beside_the_site_it_keeps(
+@mark.parametrize(
+    "runs, stood",
+    [
+        param((), ["🌊 Draft has not run", "🌊 Pages has not run"], id="never ran"),
+        param(
+            (
+                RUNS[1] | {"conclusion": "", "status": "in_progress"},
+                RUNS[2] | {"conclusion": "failure"}
+            ),
+            ["🌊 Pages failed"],
+            id = "Pages failed while Draft runs"
+        )
+    ]
+)
+def test_a_dry_run_names_each_workflow_that_failed_or_never_ran_beside_no_kept_site(
     answered : Answerer,
     capsys   : CaptureFixture[str],
-    rolled   : Roller
+    rolled   : Roller,
+    runs     : tuple[dict, ...],
+    stood    : list[str]
 ):
     """
-    Asserts that a dry run on a commit no workflow ran on refuses each
-    workflow the publish waits on and the site neither kept nor building.
+    Asserts that a dry run on a commit with no site refuses the site beside
+    each workflow the publish waits on that failed or never ran there, a run
+    of `🌊 Draft` in progress building none.
     """
-    answered(built=(), runs=((),))
+    answered(built=(), runs=(runs,))
 
     with raises(SystemExit):
         rolled("--dry-run")
 
-    assert capsys.readouterr().out.splitlines()[-1] == (
-        f"0.4.0 blocked by: 🌊 Draft has not run on {HEAD}; 🌊 Pages has not run on "
-        f"{HEAD}; no run of 🌊 Pages on {HEAD} kept its site"
+    assert capsys.readouterr().out.splitlines()[-1] == "0.4.0 blocked by: " + "; ".join(
+        [
+            *(f"{each} on {HEAD}" for each in stood),
+            f"no run of 🌊 Pages on {HEAD} kept its site"
+        ]
     )
 
 
