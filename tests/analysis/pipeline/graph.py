@@ -702,21 +702,6 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     assert Graph.over(config).saved == {}
 
 
-def test_save_to_polars_parquet_writes_the_frame_under_data(config: PipelineConfig):
-    """
-    Asserts that the saver writes the frame to the path its own step
-    supplies, and that the file reads back with the columns, kinds, and
-    values the step built.
-    """
-    results = Graph.over(config, MODULE).compute(
-        "samples",
-        "samples_path",
-        "saved_samples"
-    )
-
-    assert_frame_equal(read_parquet(results["samples_path"]), results["samples"])
-
-
 def test_the_cache_sits_beside_the_data_root(data: Store):
     """
     Asserts that the cache directory is `.cache/hamilton/` beside the

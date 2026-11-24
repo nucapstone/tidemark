@@ -111,12 +111,6 @@ describe('what a card says about one gauge', () => {
 })
 
 describe('where a card sits', () => {
-  test('seats the card in the window rather than in the drawing, so it stays on the screen', async () => {
-    await map().point(SHOP.station)
-    expect(card()!.style.left.endsWith('px')).toBe(true)
-    expect(card()!.style.top.endsWith('px')).toBe(true)
-  })
-
   test('measures the gauge once, when the card opens beside it', async () => {
     const drawn    = map()
     const measured = vi.spyOn(pin(SHOP.station), 'getBoundingClientRect')

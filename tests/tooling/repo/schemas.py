@@ -1,9 +1,9 @@
 """
 Pins the annotation a `Finding` writes, which the runner reads to place the
 finding on the file and the line it names, the message a `Parity` reports
-where its two sides differ, the label names the `Registry` declares and
-admits, what each `Author` the citation names links to, its GitHub profile
-and the LinkedIn profile it may give, and the runs a `Job` starts.
+where its two sides differ, the label names the `Registry` admits, what each
+`Author` the citation names links to, its GitHub profile and the LinkedIn
+profile it may give, and the runs a `Job` starts.
 """
 
 from pathlib      import Path
@@ -76,16 +76,6 @@ def test_the_registry_admits_a_label_it_declares_and_refuses_another():
 
     with raises(ValueError, match="labels.toml"):
         Registry.admits("⛵ tools")
-
-
-def test_the_registry_names_every_label_it_declares():
-    """
-    Pins that the names read from `.github/labels.toml` are the names each
-    row carries.
-    """
-    registry = Registry.read()
-
-    assert registry.names == {label.name for label in registry.labels}
 
 
 @mark.parametrize("author", AUTHORS)

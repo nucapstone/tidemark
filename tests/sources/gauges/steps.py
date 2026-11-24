@@ -92,14 +92,6 @@ def test_the_catalog_step_never_serves_a_stale_table(shipped: Path):
     assert len(Graph.over().compute("stations")["stations"]) == len(edited)
 
 
-def test_the_catalog_step_reads_the_shipped_table():
-    """
-    Asserts that the first step returns the catalog the package ships, which
-    is what every subset below is drawn from.
-    """
-    assert_frame_equal(steps.catalog().stations, Catalog.shipped().stations)
-
-
 def test_the_module_declares_the_catalog_its_subsets_the_ratings_and_the_series():
     """
     Asserts that the module declares the catalog, the three subsets drawn

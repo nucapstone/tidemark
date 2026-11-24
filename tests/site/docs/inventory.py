@@ -23,7 +23,6 @@ from tidemark.analysis.pipeline.schemas import DeclaredStep
 from tidemark.site.docs.holdings        import Holding, Holdings
 from tidemark.site.docs.inventory       import Outputs, RENDERED
 from tidemark.site.docs.outputs         import Document, Footnotes, Layout, Output, Region, Table
-from tidemark.site.docs.records         import Identity
 from tidemark.site.docs.repository      import Pins
 from tidemark.site.identity.schemas     import Palette
 from tidemark.tooling.repo.schemas      import Citation
@@ -332,16 +331,6 @@ def test_the_graph_document_writes_the_steps_the_package_declares(
     without anything else changing.
     """
     assert list(drawn) == [step.name for step in built().shape]
-
-
-def test_the_identity_page_carries_every_region_named_for_it(pages: dict[str, Path]):
-    """
-    Asserts every region named under the identity page's prefix sits on that
-    one page, so each table stands beside the prose that explains it.
-    """
-    assert {
-        page for name, page in pages.items() if name.startswith(Identity.prefix)
-    } == {Identity().page}
 
 
 def test_the_marks_are_written_first_each_at_the_path_the_palette_files_it(

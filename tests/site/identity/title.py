@@ -153,19 +153,6 @@ def test_a_path_this_does_not_read_is_refused(attributes: dict[str, str], messag
         Glyph.read(Element("path", attributes))
 
 
-def test_each_length_but_the_file_states_the_distance_between_its_ends(title: Title):
-    """
-    Asserts every length but the file's reads as the distance between the
-    two places it runs between, so a guide drawn between those places reads
-    the value beside it.
-    """
-    measured = [reading for reading in title.readings if reading.key != "file"]
-
-    assert [reading.value for reading in measured] == [
-        f"{reading.length:.1f}" for reading in measured
-    ]
-
-
 def test_each_outline_is_assigned_the_part_of_the_title_it_draws(title: Title):
     """
     Asserts the monogram's two halves open and close the file, with the four

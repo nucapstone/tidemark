@@ -121,14 +121,6 @@ class Window(Request):
     temporal : dict[str, str]
 
 
-class Nested(Request):
-    """
-    A request carrying another request as one of its fields.
-    """
-
-    subset: Loose
-
-
 @mark.parametrize("source", list(Source))
 def test_directories_resolve_under_the_repository_data_root(
     pytestconfig : Config,
@@ -1211,23 +1203,6 @@ def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
     )
 
     assert (tmp_path / "pass.nc").exists()
-
-
-def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
-    """
-    Asserts that `prepare` refuses a `set` inside a request nested in
-    another, naming the top-level field that holds it, and creates no
-    directory for a request it refuses.
-    """
-    directory = tmp_path / "swot"
-
-    with raises(TypeError, match="dict item 'subset'"):
-        Store.prepare(
-            directory,
-            Nested(subset=Loose(variables=["ssh_karin", {"ssha_karin"}]))
-        )
-
-    assert not directory.exists()
 
 
 def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):

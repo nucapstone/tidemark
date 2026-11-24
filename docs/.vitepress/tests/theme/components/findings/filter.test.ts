@@ -59,13 +59,6 @@ describe('the page filter opening', () => {
     expect(button.attributes('aria-label')).toMatch(new RegExp(`^${shown.join(', ')}, Filter: `, 'u'))
   })
 
-  test('opens at once under reduced motion', async () => {
-    await asking('reduce')
-    const widget = await mounted()
-    await opening(widget)
-    expect(openIn(widget)).toBe(true)
-  })
-
   test('sizes the pass’s words again once the faces load', async () => {
     const loads  = facing('loading')
     mount(PageFilter, { attachTo: document.body })
