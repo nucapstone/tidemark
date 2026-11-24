@@ -96,8 +96,7 @@ UV_LOCKED                = "1"
 _.path                   = ".mise/bin"
 
 [settings]
-activate_aggressive = true
-auto_install        = false
+auto_install = false
 
 [tasks."drafts:lint"]
 description = "Lint a public-bound draft for local paths, banned marks, banned words, supporting Key Changes bullets, and a spec's structure"

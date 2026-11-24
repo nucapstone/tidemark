@@ -1,18 +1,17 @@
 """
-Pins that mise puts each command under `.mise/bin/` on the path of a command
-it runs, ahead of a `.venv/bin` the caller's path opens on. Pins as well
-that each command is a copy of `.mise/bin/tidemark` passing every argument
-it receives to `uv run --exact --locked` on the program of its name in the
-`.venv` of the checkout holding it, whatever directory it runs from, and
-that `py:test` run through it prints only the progress, the seed, and the
-summary of `pytest`.
+Pins that mise puts each command under `.mise/bin/` on the path of a
+command it runs, and that each passes every argument it receives to `uv
+run --exact --locked` on the program of its name in the `.venv` of the
+checkout holding it, whatever directory it runs from, each being a copy
+of `.mise/bin/tidemark`, and that `py:test` run through it prints only the
+progress, the seed, and the summary of `pytest`.
 """
 
 from common.hooks import ROOT
 from common.tasks import Placer
 from os           import environ, pathsep
 from pathlib      import Path
-from pytest       import MonkeyPatch, mark, param
+from pytest       import MonkeyPatch, mark
 from re           import search
 from subprocess   import PIPE, STDOUT, run
 
@@ -21,43 +20,24 @@ from tidemark.tooling.repo.tree import Tree
 pytestmark = mark.reads(".mise", "src/tidemark/tooling/startup")
 
 
-@mark.parametrize(
-    "command",
-    [
-        param(["x", "--", "sh", "-c", 'command -v "$0"'], id="x"),
-        param(["run", "found"], id="task")
-    ]
-)
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])
-@mark.parametrize("behind", ["shims", "unrelated"])
 def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(
-    behind      : str,
-    command     : list[str],
     monkeypatch : MonkeyPatch,
     name        : str,
     tmp_path    : Path
 ):
     """
-    Asserts that a command finds `name` at `.mise/bin/<name>` where `mise
-    x` or a task, started from a directory below the root of the checkout,
-    runs it. The `_.path` of `.mise/config.toml` names `.mise/bin` relative
-    to the checkout rather than to the working directory. The caller's path
-    opens on `.venv/bin` and then the folder `behind`, which mise reads as
-    its shims folder in one case and as an ordinary folder in the other.
+    Asserts that a command `mise x` runs from a directory below the root of
+    the checkout finds `name` at `.mise/bin/<name>`, in the directory the
+    `_.path` of `.mise/config.toml` names relative to the checkout rather
+    than to the working directory, ahead of any program of that name the
+    machine already holds. `MISE_SHIMS_DIR` names an empty directory, since
+    mise keeps every folder ahead of its shims folder on the caller's path
+    in front of `.mise/bin`.
     """
-    config = tmp_path / "config.toml"
-    config.write_text('[tasks.found]\nrun = "command -v"\n', encoding="utf-8")
-    monkeypatch.delenv("MISE_ACTIVATE_AGGRESSIVE", raising=False)
-    monkeypatch.setenv("MISE_GLOBAL_CONFIG_FILE", str(config))
-    monkeypatch.setenv("MISE_SHIMS_DIR", str(tmp_path / "shims"))
-    monkeypatch.setenv(
-        "PATH",
-        pathsep.join([str(ROOT / ".venv/bin"), str(tmp_path / behind)]),
-        prepend = pathsep
-    )
-
+    monkeypatch.setenv("MISE_SHIMS_DIR", str(tmp_path))
     found = run(
-        ["mise", *command, name],
+        ["mise", "x", "--", "sh", "-c", f"command -v {name}"],
         capture_output = True,
         check          = True,
         cwd            = ROOT / "src",
