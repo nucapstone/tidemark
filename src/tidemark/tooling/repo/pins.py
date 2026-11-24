@@ -18,6 +18,7 @@ from urllib.parse       import urljoin
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.site.citations.schemas   import Bibliography
 from tidemark.site.docs.captions       import Caption
+from tidemark.site.docs.inventory      import RENDERED
 from tidemark.site.identity.schemas    import DIGITS, Palette
 from tidemark.site.identity.values     import Faces
 from tidemark.sources.storage.releases import Pack, Release
@@ -132,7 +133,7 @@ class ParityCheck(Check):
     workflow step names.
     """
 
-    record: ClassVar[str] = "docs/.vitepress/lib/rendered/bundled.json"
+    record: ClassVar[Path] = RENDERED / "bundled.json"
     """
     What the site's build records of each package its bundle carries.
     """
@@ -579,9 +580,8 @@ class ParityCheck(Check):
 
     def ranges(self) -> Iterator[Finding]:
         """
-        Names the hatchling build requirement and each build constraint
-        beneath it that gives a range where the repository needs one
-        version.
+        Names the hatchling build requirement, or a build constraint beneath
+        it, wherever it gives a range rather than one version.
 
         Hatchling and its own dependencies are resolved outside `uv.lock`,
         so only an exact pin here holds them to one version.

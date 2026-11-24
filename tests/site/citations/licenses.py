@@ -368,13 +368,12 @@ def test_a_license_over_font_families_closes_on_each_package_it_holds(tmp_path: 
     ]
 
 
+@mark.usefixtures("declared")
 def test_a_seal_naming_its_doi_as_an_address_is_refused(tmp_path: Path):
     """
     Asserts that a seal whose DOI is written as a `doi.org` address rather
     than as the DOI alone fails the declaration's validation.
     """
-    (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
-    (tmp_path / Licensing.file).parent.mkdir(parents=True)
     (tmp_path / Licensing.file).write_text(
         TEXT.replace(
             'rim     = "AVISO"',
@@ -386,13 +385,12 @@ def test_a_seal_naming_its_doi_as_an_address_is_refused(tmp_path: Path):
         Licensing.read(tmp_path)
 
 
+@mark.usefixtures("declared")
 def test_a_seal_quoting_a_change_its_notice_never_states_is_refused(tmp_path: Path):
     """
     Asserts that a seal whose change neither the acknowledgment nor the
     modifications state word for word fails the declaration's validation.
     """
-    (tmp_path / "LICENSE.md").write_text("MIT License\n\nThe permission.\n")
-    (tmp_path / Licensing.file).parent.mkdir(parents=True)
     (
         tmp_path / Licensing.file
     ).write_text(TEXT.replace('changed = "AVISO."', 'changed = "Reworded."'))
@@ -461,12 +459,12 @@ def test_a_source_s_notice_keeps_each_paragraph_its_terms_ask(
     assert declared.sources[source].notice("The citation.") == expected
 
 
+@mark.usefixtures("declared")
 def test_a_source_naming_a_license_the_declaration_lacks_is_refused(tmp_path: Path):
     """
     Asserts that a source naming no entry of the declaration as its license
     fails to validate.
     """
-    (tmp_path / Licensing.file).parent.mkdir(parents=True)
     (tmp_path / Licensing.file).write_text(
         TEXT.replace('name           = "AVISO"', 'license = "NOPE"\nname = "AVISO"')
     )

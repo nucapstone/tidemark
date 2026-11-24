@@ -90,8 +90,8 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/public/licenses",
         "docs/public/mise",
         "pyproject.toml",
-        "src/tidemark/site/citations/licenses.toml",
-        "src/tidemark/site/citations/references.bib",
+        "src/tidemark/site/citations/tables/licenses.toml",
+        "src/tidemark/site/citations/tables/references.bib",
         "src/tidemark/tooling/cli/__init__.py"
     )
     """

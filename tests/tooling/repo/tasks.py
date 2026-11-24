@@ -95,7 +95,7 @@ def test_the_render_check_names_a_key_naming_no_entry_at_its_page(
 
     assert [finding.annotation for finding in RenderCheck(outputs=[notes]).scan()] == [
         f"::error file={page}::line 1: zhu2099 names no entry in "
-        "src/tidemark/site/citations/references.bib"
+        "src/tidemark/site/citations/tables/references.bib"
     ]
 
 

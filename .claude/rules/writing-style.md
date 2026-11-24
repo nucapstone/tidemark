@@ -381,7 +381,7 @@ Prose that reaches GitHub from outside the site's own pages links the site where
 
 ## Citing a Study
 
-Every claim resting on published research cites the study with a footnote named for its key in `src/tidemark/site/citations/references.bib`, the definition rendering the full citation and its DOI, whether the claim sits on a page under the repository's `docs/`, in the README, in an issue spec, in a PR body, or in a comment. A study enters that file only once someone on the team has read it in full and found that it can guide the method, and a table, a drawing, or a chart showing a data product's numbers cites that product's `@dataset` entry the same way. `.github/CONTRIBUTING.md` → Citing a Study sets out each citation's form and the fields each kind of entry carries, whereas `docs-site.md` → Citing a Study holds the rules an agent adds.
+Every claim resting on published research cites the study with a footnote named for its key in `src/tidemark/site/citations/tables/references.bib`, the definition rendering the full citation and its DOI, whether the claim sits on a page under the repository's `docs/`, in the README, in an issue spec, in a PR body, or in a comment. A study enters that file only once someone on the team has read it in full and found that it can guide the method, and a table, a drawing, or a chart showing a data product's numbers cites that product's `@dataset` entry the same way. `.github/CONTRIBUTING.md` → Citing a Study sets out each citation's form and the fields each kind of entry carries, whereas `docs-site.md` → Citing a Study holds the rules an agent adds.
 
 ---
 

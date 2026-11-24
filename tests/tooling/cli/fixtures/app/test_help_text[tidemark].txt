@@ -11,7 +11,7 @@ surface heights against the water levels Maine's tide gauges record.
 │              CO-OPS metadata API, and the USGS Water Data API.               │
 │ cite         Prints the footnote definition citing each study or data        │
 │              product named by its key in                                     │
-│              src/tidemark/site/citations/references.bib, in the form         │
+│              src/tidemark/site/citations/tables/references.bib, in the form  │
 │              .github/CONTRIBUTING.md → Citing a Study sets out for its kind. │
 │              Each definition sits on one line with a blank line between two  │
 │              of them, ready to paste beneath the text that cites it.         │

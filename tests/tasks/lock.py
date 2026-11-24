@@ -4,10 +4,10 @@ each task script declaring its own dependencies, and `docs/bun.lock`
 to the published advisories as well as to their manifests, and holds
 `.mise/mise.lock` to what a fresh `mise lock` writes against a snapshot
 it restores, and `docs/public/mise` to the installer `mise generate
-install-script` writes for the pinned `min_version`, so a finding from
-any of them fails the task and no run leaves the lockfile changed. A
-dependency of the site's manifest or the kit's that pins no exact version
-fails the task too, beside its line. `bun audit` passes over an advisory
+install-script` writes for the pinned `min_version`, so a finding from any
+of them fails the task and no run leaves the lockfile changed. A dependency
+of the site's manifest or the kit's that pins no exact version fails
+the task too, named beside its line. `bun audit` passes over an advisory
 `AUDIT_IGNORE` lists only while no release patches it.
 
 Each case runs the task over the scratch copy the `audited` fixture makes,
@@ -27,7 +27,7 @@ from os              import getuid
 from pathlib         import Path
 from pwd             import getpwuid
 from pytest          import MonkeyPatch, Subtests, fixture, mark, param
-from re              import MULTILINE, search
+from re              import MULTILINE, findall, search
 from shutil          import which
 from subprocess      import CompletedProcess, check_output
 
@@ -123,71 +123,77 @@ def test_a_drifted_installer_fails_the_task_naming_the_command(
 
 
 @mark.parametrize(
-    "drift, line, named",
+    "manifest, package, loose",
     [
-        param(
-            ("docs/package.json", r'"culori"(\s+): "', r'"culori"\1: "^'),
-            '"culori"',
-            "culori at ^4.0.2",
-            id = "site-range"
-        ),
-        param(
-            (
-                "docs/package.json", r'"vue"(\s+): "[^"]+"\n    }',
-                r'"vue"\1: "latest"\n    }'
-            ),
-            '"latest"',
-            "vue at latest",
-            id = "site-tag"
-        ),
-        param(
-            (
-                "docs/kit/package.json", r'\{"@types/d3-ease": "[^"]+"\}',
-                '{"@types/d3-ease": "3.x"}'
-            ),
-            '"@types/d3-ease"',
-            "@types/d3-ease at 3.x",
-            id = "kit-inline"
-        ),
-        param(
-            (
-                "docs/kit/package.json", r'"@vueuse/core"(\s+): "',
-                r'"@vueuse/core"\1: "~'
-            ),
-            '"@vueuse/core"',
-            "@vueuse/core at ~15.0.0",
-            id = "kit-peer"
-        )
+        param("docs/kit/package.json", "tailwind-variants", "*", id="kit-direct"),
+        param("docs/kit/package.json", "@types/d3-ease", "3.x", id="kit-inline"),
+        param("docs/kit/package.json", "@vueuse/core", "~15", id="kit-peer"),
+        param("docs/package.json", "culori", "^4", id="site-range"),
+        param("docs/package.json", "vue", "latest", id="site-tag"),
+        param("docs/package.json", "vitest", "5.0.3 || 6", id="site-union")
     ]
 )
 def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
-    audited : Copy,
-    calls   : Calls,
-    drift   : tuple[str, str, str],
-    line    : str,
-    named   : str
+    audited  : Copy,
+    calls    : Calls,
+    loose    : str,
+    manifest : str,
+    package  : str
 ):
     """
     Pins that the task fails before it installs where a dependency of the
     site's manifest or the kit's declares a range or a tag, naming the
     package and its line in that manifest.
     """
-    audited.drift(*drift)
-    ran    = checked(audited)
-    [held] = [
-        number
-        for number, text in enumerate(
-            (audited.root / drift[0]).read_text(encoding="utf-8").splitlines(),
-            start = 1
-        )
-        if line in text
-    ]
+    audited.drift(
+        manifest,
+        rf'"{package}"(\s*): "[^"]+"',
+        rf'"{package}"\1: "{loose}"'
+    )
+    ran         = checked(audited)
+    ahead, _, _ = (
+        audited.root / manifest
+    ).read_text(encoding="utf-8").partition(f'"{loose}"')
 
     assert ran.returncode == 1
     assert ran.stderr == (
-        f"{drift[0]}:{held} declares {named}, so pin one exact version\n"
+        f"{manifest}:{ahead.count("\n") + 1} declares {package} at {loose}, "
+        "so pin one exact version\n"
     )
     assert not any(call.startswith("bun") for call in calls())
+
+
+def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
+    """
+    Pins that a range in the `overrides` of the site's manifest passes the
+    task, since that table declares no dependency.
+    """
+    audited.drift("docs/package.json", r'"fflate"(\s*): "', r'"fflate"\1: "^')
+
+    assert checked(audited).returncode == 0
+    assert calls()[-1] == INSTALL
+
+
+def test_a_missing_lockfile_fails_the_task_and_stays_missing(
+    audited : Copy,
+    calls   : Calls
+):
+    """
+    Pins that the task fails where `.mise/mise.lock` is missing, before
+    `mise lock` runs, and leaves no lockfile behind even where an earlier
+    run's snapshot still sits under `.cache/lock/`, since the task empties
+    the snapshot before it copies the lockfile.
+    """
+    locked = audited.root / ".mise/mise.lock"
+    stale  = audited.root / ".cache/lock/mise.lock"
+    stale.parent.mkdir(parents=True)
+    locked.rename(stale)
+
+    assert (
+        checked(audited).returncode,
+        locked.exists(),
+        LOCK in calls()
+    ) == (1, False, False)
 
 
 @mark.parametrize(
@@ -268,28 +274,6 @@ def test_the_task_leaves_the_lockfile_as_it_found_it(
     assert (locked.read_bytes(), getattr(locked.stat(), held)) == before
 
 
-def test_a_missing_lockfile_fails_the_task_and_stays_missing(
-    audited : Copy,
-    calls   : Calls
-):
-    """
-    Pins that the task fails where `.mise/mise.lock` is missing, before
-    `mise lock` runs, and leaves no lockfile behind even where an earlier
-    run's snapshot still sits under `.cache/lock/`, since the task empties
-    the snapshot before it copies the lockfile.
-    """
-    locked = audited.root / ".mise/mise.lock"
-    stale  = audited.root / ".cache/lock/mise.lock"
-    stale.parent.mkdir(parents=True)
-    locked.rename(stale)
-
-    assert (
-        checked(audited).returncode,
-        locked.exists(),
-        LOCK in calls()
-    ) == (1, False, False)
-
-
 def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
     audited     : Copy,
     calls       : Calls,
@@ -313,6 +297,28 @@ def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
     for call in calls():
         with subtests.test(call=call):
             assert not call.startswith("bun audit")
+
+
+def test_an_empty_ignore_list_runs_the_plain_audit(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch,
+    subtests    : Subtests
+):
+    """
+    Pins that the task runs `bun audit` with no `--ignore` and reads no
+    advisory where `AUDIT_IGNORE` holds no id, as it does where the variable
+    is unset, the case the order of the task's calls pins.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", "")
+
+    assert checked(audited).returncode == 0
+    made = calls()
+    assert "bun audit --cwd docs" in made
+
+    for call in made:
+        with subtests.test(call=call):
+            assert not call.startswith("gh ")
 
 
 @mark.parametrize(
@@ -345,26 +351,27 @@ def test_an_unpatched_advisory_is_ignored(
     ) in made
 
 
-def test_an_empty_ignore_list_runs_the_plain_audit(
+def test_an_unread_advisory_fails_the_task(
     audited     : Copy,
     calls       : Calls,
     monkeypatch : MonkeyPatch,
     subtests    : Subtests
 ):
     """
-    Pins that the task runs `bun audit` with no `--ignore` and reads no
-    advisory where `AUDIT_IGNORE` holds no id, as it does where the variable
-    is unset, the case the order of the task's calls pins.
+    Pins that the task fails before `bun audit` where GitHub's API refuses
+    or cannot be reached for an advisory `AUDIT_IGNORE` lists, rather than
+    ignoring an advisory it could not read, naming that advisory.
     """
-    monkeypatch.setenv("AUDIT_IGNORE", "")
+    monkeypatch.setenv("AUDIT_IGNORE", ADVISORY)
+    monkeypatch.setenv("FAILING", "gh *")
+    ran = checked(audited)
 
-    assert checked(audited).returncode == 0
-    made = calls()
-    assert "bun audit --cwd docs" in made
+    assert ran.returncode == 1
+    assert ADVISORY in ran.stderr
 
-    for call in made:
+    for call in calls():
         with subtests.test(call=call):
-            assert not call.startswith("gh ")
+            assert not call.startswith("bun audit")
 
 
 @mark.network
@@ -403,27 +410,28 @@ def test_the_task_reads_each_advisory_from_github(
     assert (f"bun audit --cwd docs --ignore={advisory}" in calls()) == (status == 0)
 
 
-def test_an_unread_advisory_fails_the_task(
-    audited     : Copy,
-    calls       : Calls,
-    monkeypatch : MonkeyPatch,
-    subtests    : Subtests
+def test_each_loose_dependency_is_named_across_both_manifests(
+    audited : Copy,
+    calls   : Calls
 ):
     """
-    Pins that the task fails before `bun audit` where GitHub's API refuses
-    or cannot be reached for an advisory `AUDIT_IGNORE` lists, rather than
-    ignoring an advisory it could not read, naming that advisory.
+    Pins that the task names every dependency that pins no exact version,
+    the kit's beside the site's, rather than the first it reads.
     """
-    monkeypatch.setenv("AUDIT_IGNORE", ADVISORY)
-    monkeypatch.setenv("FAILING", "gh *")
-    ran = checked(audited)
+    loose = [
+        ("docs/kit/package.json", "d3-ease"),
+        ("docs/package.json", "culori"),
+        ("docs/package.json", "vitest")
+    ]
+    for manifest, package in loose:
+        audited.drift(manifest, rf'"{package}"(\s*): "', rf'"{package}"\1: "^')
 
-    assert ran.returncode == 1
-    assert ADVISORY in ran.stderr
-
-    for call in calls():
-        with subtests.test(call=call):
-            assert not call.startswith("bun audit")
+    assert findall(
+        r"^(\S+?):\d+ declares (\S+) at \^",
+        checked(audited).stderr,
+        MULTILINE
+    ) == loose
+    assert not any(call.startswith("bun") for call in calls())
 
 
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(

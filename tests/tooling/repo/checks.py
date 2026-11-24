@@ -621,7 +621,7 @@ DRIFTS = [
         Altered(
             check   = OperatorCheck,
             message = "operators the station catalog names that no entry credits: USGS",
-            path    = "src/tidemark/site/citations/references.bib",
+            path    = "src/tidemark/site/citations/tables/references.bib",
             pattern = r"shorthand = \{USGS\}",
             replacement = "shorthand = {U.S. Geological Survey}"
         ),

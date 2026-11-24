@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
 restore() {
   [[ -s "$snapshot" ]] || return 0

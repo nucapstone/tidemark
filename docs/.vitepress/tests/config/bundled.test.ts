@@ -5,6 +5,7 @@ import type { Rolldown }        from 'vite'
 import { describe, expect, vi } from 'vitest'
 
 import { bundled, recorded } from '../../lib/config/bundled.ts'
+import { repoRoot }          from '../../lib/shared/site/paths.ts'
 import { test }              from '../common/harness/checkout.ts'
 
 type Bundle = Rolldown.OutputBundle
@@ -100,10 +101,11 @@ function built(docs: string, root: string, name = 'client', modules: string[] = 
 
 describe('the plugin holding the record to the bundle', () => {
   test('rewrites a differing record and fails the build, then passes over the record it wrote', ({ checkout }) => {
-    const { root } = checkout(COPIED)
-    const docs     = path.join(root, 'docs')
+    const { root }      = checkout(COPIED)
+    const docs          = path.join(root, 'docs')
+    const [declaration] = fs.globSync('src/**/licenses.toml', { cwd: repoRoot(import.meta.url) })
 
-    expect(built(docs, root)).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('list each package in src/tidemark/site/citations/licenses.toml'))
+    expect(built(docs, root)).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`list each package in ${declaration}.`))
     expect(Object.keys(JSON.parse(fs.readFileSync(recordIn(docs), 'utf8')) as object)).toContain('katex')
     expect(built(docs, root)).not.toHaveBeenCalled()
   })

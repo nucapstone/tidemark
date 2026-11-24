@@ -418,7 +418,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
     the key a footnote cites it by.
     """
 
-    file: ClassVar[Path] = Path("src/tidemark/site/citations/references.bib")
+    file: ClassVar[Path] = Path("src/tidemark/site/citations/tables/references.bib")
 
     studies  : frozendict[str, Study]
     datasets : frozendict[str, Dataset] = frozendict()

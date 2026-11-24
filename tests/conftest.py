@@ -722,14 +722,14 @@ def rooted(repository: Path, root: Path):
     `licenses.toml`, `LICENSE.md`, the fonts, and the license texts.
     """
     (root / "data").mkdir()
-    (root / Bibliography.file).parent.mkdir(parents=True)
-    fonts = Path("src/tidemark/site/identity/fonts")
-    texts = Path("docs/public/licenses")
 
-    for path in (fonts, texts):
-        (root / path).parent.mkdir(parents=True)
-
-    for path in (Bibliography.file, Licensing.file, Path("LICENSE.md"), fonts, texts):
+    for path in (
+        Bibliography.file, Licensing.file,
+        Path("LICENSE.md"),
+        Path("docs/public/licenses"),
+        Path("src/tidemark/site/identity/fonts")
+    ):
+        (root / path).parent.mkdir(exist_ok=True, parents=True)
         (root / path).symlink_to(repository / path)
 
 

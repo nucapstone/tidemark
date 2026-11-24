@@ -99,7 +99,7 @@ export function bundled(docs: string) {
       const carrying = recorded(bundle, this.getModuleIds(), root, docs)
       if (fs.existsSync(file) && isDeepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), carrying)) return
       fs.writeFileSync(file, `${JSON.stringify(carrying, null, 2)}\n`)
-      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in src/tidemark/site/citations/licenses.toml.`)
+      this.error(`The packages the bundle names, with their licenses and copyright lines, differ from ${file}, so the record is rewritten. Run docs:render, commit it, and list each package in src/tidemark/site/citations/tables/licenses.toml.`)
     }
   } satisfies Plugin
 }

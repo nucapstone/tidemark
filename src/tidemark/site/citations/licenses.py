@@ -520,7 +520,7 @@ class Licensing(BaseModel, extra="forbid", frozen=True):
     The folders the site's bundle ships a file of the repository's from.
     """
 
-    file: ClassVar[Path] = Path("src/tidemark/site/citations/licenses.toml")
+    file: ClassVar[Path] = Path("src/tidemark/site/citations/tables/licenses.toml")
 
     licenses : frozendict[str, License]
     root     : Path

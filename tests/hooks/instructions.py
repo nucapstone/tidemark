@@ -66,7 +66,7 @@ def test_each_rules_file_loads_once_a_session_reaches_a_file_it_governs(path: Pa
         "Backticks", "`$...$`", "title case",
         "Numbered lists", "hard line wrap", '*"honest"*',
         "instruction file opens", "first person plural",
-        "`tidemark.fyi`", "`src/tidemark/site/citations/references.bib`",
+        "`tidemark.fyi`", "`src/tidemark/site/citations/tables/references.bib`",
         "one owner", "Auditing the Instruction Files",
         "Lead with the answer", "decision-deferral",
         "A number carries", "modal opens alone",

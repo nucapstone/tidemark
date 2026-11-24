@@ -79,7 +79,7 @@ def test_a_drift_names_its_problem_in_the_annotations_words():
     """
     assert Mismatch(key="ames2024", line=3).problem == (
         "the ames2024 footnote differs from its entry in "
-        "src/tidemark/site/citations/references.bib "
+        "src/tidemark/site/citations/tables/references.bib "
         "or sits out of the order the file first cites it in"
     )
     assert Mismatch(
@@ -138,7 +138,7 @@ def test_a_key_naming_no_entry_is_refused_at_its_line(studied: Bibliography):
     with raises(
         ValueError,
         match = r"^line 3: zhu2099 names no entry in "
-        r"src/tidemark/site/citations/references\.bib$"
+        r"src/tidemark/site/citations/tables/references\.bib$"
     ):
         page.cited(studied)
 

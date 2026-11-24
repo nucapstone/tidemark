@@ -21,11 +21,11 @@ Every row runs on GitHub's `ubuntu-26.04` image unless the repository variable `
 
 Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is an error the whole suite still runs green over. One row runs [`repo:audit`](tasks.md#repository) for that alone, reading each declaration against the others rather than against a hand-written description.
 
-- The authors and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`, and its licenses against `src/tidemark/site/citations/licenses.toml`
+- The authors and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`, and its licenses against `src/tidemark/site/citations/tables/licenses.toml`
 - The owners `.github/CODEOWNERS` assigns every path to are held against the GitHub login `CITATION.cff` gives each author, in the citation's order
-- The title and the copyright line of `LICENSE.md` are held against the license `src/tidemark/site/citations/licenses.toml` declares and the authors in `pyproject.toml`
-- The license expression and each pattern `license-files` names in `pyproject.toml` are held against `src/tidemark/site/citations/licenses.toml` and the files each pattern matches, so a license text the wheel ships cannot drop out of it unnoticed
-- Each file the wheel and the site ship, each release asset, and each package `docs/.vitepress/lib/rendered/bundled.json` records the site's build carrying is held against the licenses and the source terms `src/tidemark/site/citations/licenses.toml` lists, so a file under no listed terms fails the row, as does a file copied from another project whose copyright line a license lists where the site ships no such file under that license
+- The title and the copyright line of `LICENSE.md` are held against the license `src/tidemark/site/citations/tables/licenses.toml` declares and the authors in `pyproject.toml`
+- The license expression and each pattern `license-files` names in `pyproject.toml` are held against `src/tidemark/site/citations/tables/licenses.toml` and the files each pattern matches, so a license text the wheel ships cannot drop out of it unnoticed
+- Each file the wheel and the site ship, each release asset, and each package `docs/.vitepress/lib/rendered/bundled.json` records the site's build carrying is held against the licenses and the source terms `src/tidemark/site/citations/tables/licenses.toml` lists, so a file under no listed terms fails the row, as does a file copied from another project whose copyright line a license lists where the site ships no such file under that license
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it
 - The runner image one job names is held against every other job's

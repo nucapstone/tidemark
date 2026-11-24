@@ -340,7 +340,7 @@ from tidemark.tooling.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r"Copyright 2017 The Literata",
                 replacement = "Copyright 2018 The Literata",
                 subject     = "font copyright"
@@ -360,7 +360,7 @@ from tidemark.tooling.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'family    = "Young Serif"',
                 replacement = 'family    = "Serif"',
                 subject     = "bundled package license"
@@ -380,7 +380,7 @@ from tidemark.tooling.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'packages   = \["katex"\]',
                 replacement = 'packages   = ["ghost"]',
                 subject     = "bundled package license"
@@ -390,7 +390,7 @@ from tidemark.tooling.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r"Copyright \(c\) 2013-2020 Khan Academy",
                 replacement = "Copyright (c) 2013 Khan Academy",
                 subject     = "bundled package license"
@@ -434,7 +434,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check   = ParityCheck,
                 message = "no license or source: src/tidemark/tooling/cli/__init__.py",
-                path    = "src/tidemark/site/citations/licenses.toml",
+                path    = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern = r'"src/tidemark/\*\*/\*\.py"',
                 replacement = '"src/none"'
             ),
@@ -444,7 +444,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "no license or source: docs/public/favicon.svg",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'"docs/public/favicon\.svg"',
                 replacement = '"docs/public/none.svg"'
             ),
@@ -454,7 +454,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check   = ParityCheck,
                 message = "no license or source: docs/.vitepress/lib/data/land.json",
-                path    = "src/tidemark/site/citations/licenses.toml",
+                path    = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern = r'"docs/\.vitepress/lib/data/land\.json"',
                 replacement = '"docs/none.json"'
             ),
@@ -464,7 +464,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "docs/.vitepress/lib/shared/drawing/schemas.ts",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'"docs/\.vitepress/lib/shared/\*\*/\*\.ts"',
                 replacement = '"docs/none.ts"'
             ),
@@ -474,7 +474,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "docs/.vitepress/theme/tailwind/paint.css",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'"docs/\.vitepress/theme/\*\*/\*\.css"',
                 replacement = '"docs/none.css"'
             ),
@@ -484,7 +484,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "no license or source: docs/kit/package.json",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'"docs/kit/\*\*/\*\.json"',
                 replacement = '"docs/none.json"'
             ),
@@ -494,7 +494,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "packages no bundle carries: ghost",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'embedded   = true\npackages   = \["culori"\]',
                 replacement = 'embedded   = true\npackages   = ["culori", "ghost"]'
             ),
@@ -504,7 +504,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "outside their license's files: docs/pages/none.md",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'files      = \["docs/public/mise"\]',
                 replacement = 'files      = ["docs/pages/none.md"]'
             ),
@@ -514,7 +514,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "outside their license's files: docs/public/mise",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'"docs/public/mise",\n',
                 replacement = ""
             ),
@@ -534,7 +534,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "no bundle carries: none",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'packages   = \["katex"\]',
                 replacement = 'packages   = ["katex", "none"]'
             ),
@@ -544,7 +544,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "no license or source: coops.tar.zst",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'"catalog\.tar\.zst", "coops\.tar\.zst", ',
                 replacement = '"catalog.tar.zst", '
             ),
@@ -554,7 +554,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "no release carries: none.tar.zst",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'"coops\.tar\.zst", ',
                 replacement = '"none.tar.zst", "coops.tar.zst", '
             ),
@@ -564,7 +564,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "no source declares: ryan2009",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r"(?s)\[sources\.ryan2009(\].*?)ryan2009\.seal\]",
                 replacement = r"[sources.ryan2010\1ryan2010.seal]"
             ),
@@ -574,7 +574,7 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
             Altered(
                 check       = ParityCheck,
                 message     = "no entry cites: ryan2010",
-                path        = "src/tidemark/site/citations/licenses.toml",
+                path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r"(?s)\[sources\.ryan2009(\].*?)ryan2009\.seal\]",
                 replacement = r"[sources.ryan2010\1ryan2010.seal]"
             ),
