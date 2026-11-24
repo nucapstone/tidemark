@@ -2,8 +2,10 @@
 Pins `Origins`, the record of the SWOT parts each shipped table was built
 from, covering what a command records reading, the parts it names back, the
 part the store lacks or holds in other bytes, the GNSS station rates a check
-reads in place of NGL's table and the gauge they leave out, the failure line
-naming each, and the file the record is written to and read back from.
+reads in place of NGL's table and the gauge they leave out, the failure
+line naming each, the file the record is written to and read back from, the
+digests the share of a check hashing the parts keeps, and what stops the
+share computing the tables without them.
 """
 
 from collections.abc import Callable
@@ -27,8 +29,9 @@ from tidemark.sources.gauges.ranges    import Range
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.gauges.series    import ErddapRequest, ErddapSeries
 from tidemark.sources.services.tapes   import Tape
-from tidemark.sources.storage.store    import Fingerprint, Pinned, Store
-from tidemark.sources.swot.origins     import Command, Origins
+from tidemark.sources.storage.store    import Fingerprint, Pinned, Source, Store
+from tidemark.sources.swot.origins     import Command, Digests, Origins
+from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Subset
 
 pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
@@ -429,6 +432,216 @@ def test_a_record_of_the_comparison_files_its_parts_and_series_below_the_data():
     assert sorted(failure.remedy for failure in kept.failures("compare")) == [
         "mise run data:fetch:gauges, then mise run data:compare",
         "mise run data:fetch:swot, then mise run data:compare"
+    ]
+
+
+@mark.parametrize(
+    "changed, problem",
+    [
+        param(lambda path: None, None, id="intact"),
+        param(lambda path: path.unlink(), "is missing", id="missing"),
+        param(
+            lambda path: path.write_bytes(b"other"),
+            "differs from the part recorded",
+            id = "changed"
+        )
+    ]
+)
+@mark.parametrize("command", GNSS)
+@mark.usefixtures("data", "recorded")
+def test_hashing_the_parts_alone_names_what_a_check_does_and_keeps_each_digest(
+    changed : Callable[[Path], object],
+    command : Command,
+    problem : str | None
+):
+    """
+    Asserts that hashing the parts a command recorded writes the failure
+    lines a check writes for them, leaving the gauges it recorded unread,
+    and keeps the digest of every part the store holds under its directory.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept(command, {subset: paths})
+    changed(paths[1])
+    expected = kept.failures(command)
+    gauged   = kept.model_copy(
+        update = {
+            command: getattr(kept, command) | {
+                "gauges/Hohonu_tide_Bath_ME": Fingerprint(
+                    digests  = frozendict(),
+                    manifest = None,
+                    readings = pinned_through(2025, 6, 1)
+                )
+            }
+        }
+    )
+
+    assert gauged.hashed(command) == expected
+    assert [failure.problem for failure in expected] == ([problem] if problem else [])
+    assert Digests.read().root == {
+        "swot/l2/expert": {
+            path.name: Fingerprint.digest(path) for path in paths if path.is_file()
+        }
+    }
+
+
+@mark.usefixtures("data", "recorded")
+def test_hashing_the_parts_again_replaces_the_digests_of_the_parts_recorded_alone():
+    """
+    Asserts that hashing a command's parts again drops the digest of each
+    part gone since, keeps the digest of a part it did not record and of
+    each part in another directory, and takes the place of a file that does
+    not read as digests.
+    """
+    subset, paths = parts(("a.nc", "b.nc", "c.nc"))
+    digests       = {path.name: Fingerprint.digest(path) for path in paths}
+    kept          = Origins().kept("measure", {subset: paths[:2]})
+    Digests(
+        {
+            "swot/l2/expert"     : {"b.nc": "0" * 64, "c.nc": digests["c.nc"]},
+            "swot/l3/unsmoothed" : {"d.nc": "1" * 64}
+        }
+    ).write()
+    paths[1].unlink()
+    kept.hashed("measure")
+
+    assert Digests.read().root == {
+        "swot/l2/expert"     : {name: digests[name] for name in ("a.nc", "c.nc")},
+        "swot/l3/unsmoothed" : {"d.nc": "1" * 64}
+    }
+
+    Digests.path().write_text("[", encoding="utf-8")
+    kept.hashed("measure")
+
+    assert Digests.read().root == {"swot/l2/expert": {"a.nc": digests["a.nc"]}}
+
+
+def unkept(root: Path):
+    """
+    Removes every file under `data/swot/` but the digests kept of them.
+    """
+    rmtree(root / "l2")
+
+
+@mark.parametrize(
+    "command, changed, problem, remedy",
+    [
+        param("measure", unkept, None, None, id="measure-without-the-parts"),
+        param(
+            "measure",
+            lambda root: Digests(frozendict()).write(),
+            "holds no digest of 2 of its recorded parts",
+            "mise run data:measure -- --only parts",
+            id = "measure-unhashed"
+        ),
+        param(
+            "measure",
+            lambda root: Digests(
+                {
+                    "swot/l2/expert": Digests.read().root["swot/l2/expert"] | {
+                        "b.nc": "0" * 64
+                    }
+                }
+            ).write(),
+            "holds no digest of 1 of its recorded parts",
+            "mise run data:measure -- --only parts",
+            id = "measure-hashed-otherwise"
+        ),
+        param(
+            "compare",
+            lambda root: Digests(frozendict()).write(),
+            None,
+            None,
+            id = "compare-hashing-its-own-passes"
+        ),
+        param(
+            "compare",
+            lambda root: (root / "l2/expert/b.nc").unlink(),
+            "is missing",
+            "mise run data:fetch:swot, then mise run data:compare",
+            id = "compare-without-a-pass"
+        ),
+        param(
+            "compare",
+            lambda root: (root / "l2/expert/b.nc").write_bytes(b"other"),
+            "differs from the part recorded",
+            "mise run data:fetch:swot, then mise run data:compare",
+            id = "compare-with-another-pass"
+        )
+    ]
+)
+@mark.usefixtures("recorded")
+def test_tables_compute_apart_from_the_parts_only_where_each_was_hashed_as_recorded(
+    changed     : Callable[[Path], object],
+    command     : Command,
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    problem     : str | None,
+    remedy      : str | None
+):
+    """
+    Asserts that nothing stops a command computing its tables where each
+    part it recorded was hashed under the recorded SHA-256, whether or
+    not the store holds it, or is an Expert pass `tidemark compare` hashes
+    itself, and that a part hashed otherwise, or a pass gone or differing,
+    stops it on one failure line.
+    """
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    subset, paths = parts(("a.nc", "b.nc"))
+    kept          = Origins().kept(command, {subset: paths})
+    kept.hashed(command)
+    changed(data.directory(Source.SWOT))
+
+    assert [
+        (failure.problem, failure.remedy) for failure in kept.unproven(command)
+    ] == ([(problem, remedy)] if problem else [])
+
+
+@mark.usefixtures("data", "recorded")
+def test_tables_stop_on_the_gauges_the_samples_and_a_record_naming_no_part(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that computing the tables apart from the parts stops on a gauge
+    whose readings the store lacks, on the samples table lacking the samples
+    of the parts each fetch recorded, and on a record naming no SWOT part.
+    """
+    asked         = []
+    subset, paths = parts(("a.nc", "b.nc"))
+    series        = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    saved(series, covered=EARLY, readings=erddap_readings([0.2, 0.3], [0, 6]))
+    kept = Origins().kept("measure", {series: series.ranges.files, subset: paths})
+    kept.hashed("measure")
+    rmtree(series.directory)
+    monkeypatch.setattr(
+        Samples,
+        "unstaged",
+        lambda table, recorded: asked.append(recorded) or ["b.nc"]
+    )
+
+    assert [
+        (failure.item, failure.problem, failure.remedy)
+        for failure in kept.unproven("measure")
+    ] == [
+        (
+            relative(series.directory),
+            "is missing", "mise run data:fetch:gauges, then mise run data:measure"
+        ),
+        (
+            relative(Samples.folder()),
+            "lacks 1 of the recorded parts", "mise run data:fetch:swot"
+        )
+    ]
+    assert asked == [{Samples.over().expert: kept.measure["swot/l2/expert"].digests}]
+
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+
+    assert Origins().unproven("measure") == [
+        Failure(
+            item    = relative(Origins.destination()),
+            link    = documented("reproduce/commands#tidemark-measure"),
+            problem = "records no SWOT part",
+            remedy  = "mise run data:measure"
+        )
     ]
 
 

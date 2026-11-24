@@ -103,7 +103,8 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
             type(live),
             "computed",
             classmethod(
-                lambda cls, graph=None, recorded=None: handed.append(recorded) or live
+                lambda cls, graph=None, recorded=None, *, update=True:
+                    handed.append(recorded) or live
             )
         )
         monkeypatch.setattr(Graph, "executed", property(lambda self: []))

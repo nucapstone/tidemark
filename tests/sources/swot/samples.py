@@ -347,6 +347,101 @@ def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
     assert Store.matches(Samples.folder(), table.sampling)
 
 
+@mark.parametrize(
+    "altered, named",
+    [
+        param(lambda table, part: None, False, id="unaltered"),
+        param(lambda table, part: part.unlink(), False, id="part gone"),
+        param(lambda table, part: table.table(part).unlink(), True, id="file removed"),
+        param(
+            lambda table, part: table.table(part).write_bytes(b"PAR1"),
+            True,
+            id = "file cut short"
+        ),
+        param(
+            lambda table, part: read_parquet(table.table(part)).write_parquet(
+                table.table(part),
+                metadata = {"part": "0" * 64}
+            ),
+            True,
+            id = "another part's digest"
+        )
+    ]
+)
+@mark.usefixtures("archive")
+def test_a_part_is_unstaged_where_its_file_does_not_record_the_digest_given_for_it(
+    altered  : Callable[[Samples, Path], object],
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    named    : bool,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that `unstaged` names exactly the part whose samples file is
+    missing, does not read, or records another digest than the one given,
+    whether or not the store still holds the part.
+    """
+    paths    = [parted(granule, subset) for granule in granules[:2]]
+    recorded = {subset: {path.name: Fingerprint.digest(path) for path in paths}}
+    table.update(cores)
+    altered(table, paths[0])
+
+    assert table.unstaged(recorded) == ([paths[0].name] if named else [])
+
+
+@mark.usefixtures("archive")
+def test_every_part_is_unstaged_where_the_folder_was_read_with_anything_else(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that `unstaged` names every part where the folder's
+    `manifest.json` records another coastline than a read takes now, and
+    where the folder holds no manifest.
+    """
+    paths    = [parted(granule, subset) for granule in granules[:2]]
+    recorded = {subset: {path.name: Fingerprint.digest(path) for path in paths}}
+
+    assert table.unstaged(recorded) == [path.name for path in paths]
+
+    table.update(cores)
+    manifest = Store.manifest(Samples.folder())
+    manifest.write_text(
+        dumps(from_json(manifest.read_bytes()) | {"coastline": "0" * 64}),
+        encoding = "utf-8"
+    )
+
+    assert table.unstaged(recorded) == [path.name for path in paths]
+
+
+@mark.usefixtures("archive")
+def test_an_unsmoothed_part_is_unstaged_where_another_expert_part_is_given(
+    cores    : ThreadPoolExecutor,
+    smoothed : Subset,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that `unstaged` reads the digest an Unsmoothed part's samples
+    file records of its Expert part against the Expert part given for its
+    pass, naming the Unsmoothed part where none or another is given.
+    """
+    expert = parted(listed(214)[0], subset)
+    part   = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    table.update(cores)
+    given   = {smoothed: {part.name: Fingerprint.digest(part)}}
+    matched = given | {subset: {expert.name: Fingerprint.digest(expert)}}
+
+    assert table.unstaged(matched) == []
+    assert table.unstaged(given) == [part.name]
+    assert table.unstaged(given | {subset: {expert.name: "0" * 64}}) == [
+        part.name, expert.name
+    ]
+
+
 @mark.usefixtures("archive")
 def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
     cores    : ThreadPoolExecutor,

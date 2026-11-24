@@ -3,9 +3,9 @@ Rebuilds how far SWOT departs from each gauge, the tables the package ships,
 from the samples and the series the fetches kept, or reports how far a
 rebuild would read from them. The `data:measure` task runs this command.
 
-The help for `--check` and for `--verbose` sits in each one's annotation
-rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
-sets out.
+The help for `--check`, for `--only`, and for `--verbose` sits in
+each one's annotation rather than in an `Args` block, for the reason
+`tidemark.tooling.cli.logs` sets out.
 """
 
 from cyclopts import Parameter
@@ -17,8 +17,9 @@ from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.site.identity.terminal    import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog    import Catalog
 from tidemark.sources.storage.store     import Source, Store
-from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.origins      import Origins, Share
 from tidemark.tooling.cli.logs          import Verbose
+from tidemark.tooling.cli.only          import Only
 from tidemark.tooling.cli.screen        import screen
 
 
@@ -44,6 +45,7 @@ def measure(
             )
         )
     ] = False,
+    only    : Only    = None,
     verbose : Verbose = False
 ) -> int:
     """
@@ -76,6 +78,16 @@ def measure(
     the `manifest.json` of the directory holding it, the rate of the GNSS
     station `MidasTable.chosen` chose for each gauge the catalog names.
 
+    Under `--only parts` the check hashes each SWOT part `parts.json`
+    records, prints the failure line `--check` prints for each one
+    missing or differing, and keeps the digest of each part it hashed in
+    `data/swot/digests.json`. Under `--only tables` it computes the tables
+    where the store holds none of those parts, reading the samples table
+    and the series. Where `data/swot/digests.json` does not name every part
+    under the recorded SHA-256, or the samples table does not hold each
+    part's samples as this code reads them from a part of that SHA-256, it
+    prints a failure line and exits 1 before computing anything.
+
     Examples:
         Rebuild the tables once the fetches have added passes or readings:
 
@@ -88,16 +100,32 @@ def measure(
         ```bash
         mise run data:measure -- --check
         ```
+
+        Run the same check as two shares, the first where the store holds
+        the parts:
+
+        ```bash
+        mise run data:measure -- --only parts
+        mise run data:measure -- --only tables
+        ```
     """
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
-    if recorded.stopped("measure", shown, check=check):
+    if recorded.stopped("measure", shown, check=check, only=only):
         return 1
+    if only is Share.PARTS:
+        return 0
+
+    check = check or only is Share.TABLES
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
-        live  = Findings.computed(graph, recorded if check else None)
+        live  = Findings.computed(
+            graph,
+            recorded if check else None,
+            update = only is None
+        )
 
     if live.departures.is_empty():
         shown.errors.print(

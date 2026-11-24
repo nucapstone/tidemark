@@ -49,20 +49,36 @@ class ComparedTables(Tables):
     """
 
     @classmethod
-    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
+    def computed(
+        cls,
+        graph    : Graph | None   = None,
+        recorded : Origins | None = None,
+        *,
+        update   : bool           = True
+    ) -> Self:
         """
         Computes every table from the passes and the series the fetches
         kept, through `graph`, or through the analysis graph over the
         default each setting declares, reading back each table the graph's
         cache keeps under the same key, with the results `overridden` gives
         in place of the steps it names.
+
+        Args:
+            graph: The graph computing the tables.
+            recorded: The record of what the comparison was built from.
+            update: Whether to bring the samples table up to date first.
         """
         graph = graph or Graph.over()
 
-        return super().computed(graph, cls.overridden(graph, recorded))
+        return super().computed(graph, cls.overridden(graph, recorded, update=update))
 
     @staticmethod
-    def overridden(graph: Graph, recorded: Origins | None) -> dict[str, object]:
+    def overridden(
+        graph    : Graph,
+        recorded : Origins | None,
+        *,
+        update   : bool = True
+    ) -> dict[str, object]:
         """
         Reads what a rebuild of the comparison the record `recorded` names
         reads in place of the steps it was built from.
@@ -76,6 +92,12 @@ class ComparedTables(Tables):
         in place of that step, so a store holding later passes or readings
         rebuilds the comparison the record describes.
 
+        Args:
+            graph: The graph computing the tables.
+            recorded: The record of what the comparison was built from.
+            update: Whether to bring the samples table up to date, which
+                    removes the samples of every part the store lacks.
+
         Returns:
             Those results under the names of the steps they stand in for,
             or none where `recorded` names nothing.
@@ -87,7 +109,9 @@ class ComparedTables(Tables):
             subset = Subset.over(config=graph.config)
 
             with pool() as cores:
-                table.update(cores)
+                if update:
+                    table.update(cores)
+
                 overrides["samples"] = table.narrowed(
                     recorded.names("compare", table.fetches)
                 )

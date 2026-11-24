@@ -185,7 +185,13 @@ class Findings(Tables):
         )
 
     @classmethod
-    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
+    def computed(
+        cls,
+        graph    : Graph | None   = None,
+        recorded : Origins | None = None,
+        *,
+        update   : bool           = True
+    ) -> Self:
         """
         Computes every table from the samples and the series the fetches
         kept, through `graph`, or through the analysis graph over the
@@ -197,6 +203,12 @@ class Findings(Tables):
         SWOT parts it names alone, and each gauge's series up to the newest
         reading it names, as `Origins.series` builds them, each handed to
         every step reading `samples` or `series` in place of that step.
+
+        Args:
+            graph: The graph computing the tables.
+            recorded: The record of what the measurement was built from.
+            update: Whether to bring the samples table up to date, which
+                    removes the samples of every part the store lacks.
         """
         graph     = graph or Graph.over()
         overrides = {}
@@ -204,8 +216,9 @@ class Findings(Tables):
         if recorded and recorded.measure:
             table = Samples.over(config=graph.config)
 
-            with pool() as cores:
-                table.update(cores)
+            if update:
+                with pool() as cores:
+                    table.update(cores)
 
             overrides["samples"] = table.narrowed(
                 recorded.names("measure", table.fetches)

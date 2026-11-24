@@ -3,9 +3,9 @@ Rebuilds the comparison of SWOT with the gauges and the tide fit the package
 ships from the passes and the series the fetches kept, or reports how far a
 rebuild would read from it. The `data:compare` task runs this command.
 
-The help for `--check` and for `--verbose` sits in each one's annotation
-rather than in an `Args` block, for the reason `tidemark.tooling.cli.logs`
-sets out.
+The help for `--check`, for `--only`, and for `--verbose` sits in
+each one's annotation rather than in an `Args` block, for the reason
+`tidemark.tooling.cli.logs` sets out.
 """
 
 from cyclopts import Parameter
@@ -18,8 +18,9 @@ from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.store       import Source, Store
-from tidemark.sources.swot.origins        import Origins
+from tidemark.sources.swot.origins        import Origins, Share
 from tidemark.tooling.cli.logs            import Verbose
+from tidemark.tooling.cli.only            import Only
 from tidemark.tooling.cli.screen          import screen
 
 
@@ -45,6 +46,7 @@ def compare(
             )
         )
     ] = False,
+    only    : Only    = None,
     verbose : Verbose = False
 ) -> int:
     """
@@ -78,6 +80,17 @@ def compare(
     of the GNSS station `MidasTable.chosen` chose for each gauge the catalog
     names.
 
+    Under `--only parts` the check hashes each SWOT part `parts.json`
+    records, prints the failure line `--check` prints for each one
+    missing or differing, and keeps the digest of each part it hashed in
+    `data/swot/digests.json`. Under `--only tables` it computes the tables
+    where the store holds none of those parts, reading the samples table,
+    the series, and the Expert passes the nadir tracks come from, each of
+    which it hashes. Where `data/swot/digests.json` does not name every
+    other part under the recorded SHA-256, or the samples table does not
+    hold each part's samples as this code reads them from a part of that
+    SHA-256, it prints a failure line and exits 1 before computing anything.
+
     Examples:
         Rebuild the comparison once the fetches have added passes or
         readings:
@@ -91,18 +104,30 @@ def compare(
         ```bash
         mise run data:compare -- --check
         ```
+
+        Run the same check as two shares, the first where the store holds
+        the parts:
+
+        ```bash
+        mise run data:compare -- --only parts
+        mise run data:compare -- --only tables
+        ```
     """
     shown    = screen(verbose)
     recorded = Origins.shipped()
 
-    if recorded.stopped("compare", shown, check=check):
+    if recorded.stopped("compare", shown, check=check, only=only):
         return 1
+    if only is Share.PARTS:
+        return 0
+
+    check = check or only is Share.TABLES
 
     with shown.computing() as progress:
         graph  = Graph.over(progress=progress)
         handed = recorded if check else None
-        live   = Comparison.computed(graph, handed)
-        tides  = Tides.computed(graph, handed)
+        live   = Comparison.computed(graph, handed, update=only is None)
+        tides  = Tides.computed(graph, handed, update=only is None)
 
     if live.residuals.is_empty():
         shown.errors.print(
