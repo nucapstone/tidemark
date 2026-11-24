@@ -12,9 +12,9 @@ from common.series  import utc
 from common.tides   import TIDED, tidal
 from contextlib     import nullcontext
 from datetime       import timedelta
-from math           import inf, nextafter
+from math           import hypot, inf, nextafter, pi, sqrt
 from polars         import DataFrame, col, lit
-from pytest         import mark, param
+from pytest         import approx, mark, param
 from statistics     import NormalDist
 from unittest.mock  import patch
 
@@ -49,13 +49,35 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
     }
 
 
+def heighted(passes: int = 10, sigma: float | None = None) -> DataFrame:
+    """
+    Gives each of `passes` at the Hohonu gauge at Bath a land shift as
+    uncertain as `sigma`, in meters.
+    """
+    return DataFrame(
+        {
+            "cycle_number"     : 1,
+            "land_shift_sigma" : [sigma] * passes,
+            KEY                : [BATH] * passes,
+            "pass_number"      : range(passes)
+        },
+        schema_overrides = {"land_shift_sigma": float}
+    )
+
+
 def paired_at(levels: list[float], residuals: list[float]) -> DataFrame:
     """
     Pairs passes at the Hohonu gauge at Bath with `levels`, each pass's
     height standing its residual above its level.
     """
     return DataFrame(
-        {KEY: [BATH] * len(levels), "level_navd88": levels, "residual": residuals}
+        {
+            KEY            : [BATH] * len(levels),
+            "cycle_number" : 1,
+            "level_navd88" : levels,
+            "pass_number"  : range(len(levels)),
+            "residual"     : residuals
+        }
     ).with_columns(height_navd88_2010=col("level_navd88") + col("residual"))
 
 
@@ -85,6 +107,7 @@ def summarized(residuals: list[float]) -> dict[str, object]:
     """
     return steps.residuals(
         PipelineConfig(),
+        heighted(),
         paired_at([float(level) for level in range(len(residuals))], residuals),
         rated(Tier.HIGH),
         stationed(anchor=False)
@@ -179,6 +202,7 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
     """
     assert steps.residuals(
         PipelineConfig(),
+        heighted(),
         paired_at([1.0, 2.0, 3.0], [-0.10006, 0.20012, 0.60018]),
         rated(Tier.HIGH),
         stationed(anchor, uncertainty)
@@ -190,6 +214,7 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
         "bias"          : 0.2334,
         "correlation"   : 0.9998,
         "deviation"     : 0.3513,
+        "level_sigma"   : None,
         "mad"           : 0.3002,
         "mean_absolute" : 0.3001,
         "median"        : 0.2001,
@@ -205,7 +230,7 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
 @mark.parametrize(
     ("levels", "residuals", "empty"),
     [
-        param([1.0], [0.1], {"correlation", "deviation"}, id="one pass"),
+        param([1.0], [0.1], {"correlation", "deviation", "level_sigma"}, id="one pass"),
         param([1.0, 1.0], [0.1, 0.3], {"correlation"}, id="one level")
     ]
 )
@@ -215,12 +240,13 @@ def test_residuals_leave_a_statistic_empty_where_it_is_undefined(
     residuals : list[float]
 ):
     """
-    Asserts that a gauge with a single pass carries no standard deviation
-    and no correlation, and that a gauge whose levels never move carries no
-    correlation, rather than a value NaN stands for.
+    Asserts that a gauge with a single pass carries no standard deviation,
+    no level uncertainty, and no correlation, and that a gauge whose levels
+    never move carries no correlation, rather than a value NaN stands for.
     """
     summary = steps.residuals(
         PipelineConfig(),
+        heighted(sigma=0.01),
         paired_at(levels, residuals),
         rated(Tier.HIGH),
         stationed()
@@ -303,6 +329,55 @@ def test_residuals_keep_a_pass_exactly_at_the_screens_limit(
     summary = summarized(residuals)
 
     assert (summary["passes"], summary["screened"]) == (passes, screened)
+
+
+@mark.parametrize(
+    ("anchor", "land", "uncertainty", "expected"),
+    [
+        param(
+            True,
+            0.0069,
+            0.018,
+            hypot(0.0069, 0.0127, 0.018, sqrt(pi / 2) * 0.1 / sqrt(5)),
+            id = "every term"
+        ),
+        param(
+            True,
+            0.0069,
+            None,
+            hypot(0.0069, 0.0127, sqrt(pi / 2) * 0.1 / sqrt(5)),
+            id = "no datum uncertainty stated"
+        ),
+        param(True, None, 0.018, None, id="no rate uncertainty recorded"),
+        param(False, 0.0069, 0.018, None, id="a target")
+    ]
+)
+def test_an_anchor_s_level_carries_the_uncertainty_of_its_tie_and_of_its_median(
+    anchor      : bool,
+    expected    : float | None,
+    land        : float | None,
+    uncertainty : float | None
+):
+    """
+    Asserts that an anchor's level uncertainty adds in quadrature those
+    of its land shift, of GEOID18, of its NAVD 88 offset where the catalog
+    states one, and of the median of its residuals, exceeding the largest of
+    them, and that a target, or an anchor whose land shift carries none, has
+    no level uncertainty.
+    """
+    summary = steps.residuals(
+        PipelineConfig(),
+        heighted(sigma=land),
+        paired_at(
+            [float(level) for level in range(5)],
+            [-0.1, -0.1, 0.0, 0.1, 0.1]
+        ),
+        rated(Tier.HIGH),
+        stationed(anchor, uncertainty)
+    ).row(0, named=True)
+
+    assert summary["level_sigma"] == (expected and approx(expected, abs=5e-5))
+    assert expected is None or summary["level_sigma"] > max(0.0127, uncertainty or 0)
 
 
 def test_hourly_sets_each_gauge_with_passes_beside_its_neighbor(paired: Paired):

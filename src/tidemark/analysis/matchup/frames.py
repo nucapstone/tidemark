@@ -338,6 +338,15 @@ class ResidualSchema(TableSchema):
         ge       = 0,
         nullable = True
     )
+    level_sigma: float = Field(
+        description = (
+            "The uncertainty in meters of the level an anchor's median residual reads, "
+            "from its land shift, GEOID18, its NAVD 88 offset where the catalog states "
+            "that uncertainty, and the spread of its residuals, empty at a target"
+        ),
+        ge       = 0,
+        nullable = True
+    )
     mad: float = Field(
         description =
             "The median absolute deviation of the gauge's residuals, in meters",

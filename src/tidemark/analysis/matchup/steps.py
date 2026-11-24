@@ -15,9 +15,11 @@ declares.
 """
 
 from hamilton.function_modifiers import cache
+from math     import pi
 from operator import attrgetter
-from polars   import DataFrame, Float64, Int64, col, concat, corr, lit
+from polars   import DataFrame, Float64, Int64, col, concat, corr, lit, when
 
+from tidemark.analysis.geodesy.geoid     import GeoidGrid
 from tidemark.analysis.matchup.changes   import Changes
 from tidemark.analysis.matchup.frames    import Condition, DepartureFrame, DepartureSchema, HourlyFrame, HourlySchema
 from tidemark.analysis.matchup.frames    import JumpFrame, JumpSchema, Matched, Measured, PairFrame, PairSchema
@@ -235,6 +237,7 @@ def traces(
 @checked
 def residuals(
     config   : PipelineConfig,
+    heights  : PassHeightFrame,
     pairs    : PairFrame,
     ratings  : Ratings,
     stations : StationFrame
@@ -251,6 +254,17 @@ def residuals(
 
     The screen keeps each pass `screened` leaves unmarked.
 
+    An anchor's level uncertainty adds four terms in quadrature, as
+    independent of each other, meaning the median over its passes of the
+    uncertainty of its land shift, GEOID18's own `SIGMA`, the uncertainty
+    of its NAVD 88 offset where the catalog states one, and the standard
+    error of a median, √(π/2) times the standard deviation of the residuals
+    over the square root of the passes, so an anchor whose datum states no
+    uncertainty reads a lower bound. It leaves out what every anchor shares,
+    the product's own level, the change of frame, the permanent tide, and
+    the pole tide, and holds no covariance between anchors a pass crosses
+    together.
+
     The statistics are the mean of the residuals as the bias and their
     standard deviation, as Fan and colleagues report a bias as the signed
     mean difference, the root-mean-square and the mean absolute differences
@@ -260,15 +274,18 @@ def residuals(
 
     Args:
         config: The settings naming how far off the screen keeps a pass.
+        heights: The height each pass gives at each gauge.
         pairs: Each pass paired with the gauge's level at its instant.
         ratings: The lab's rating of each gauge.
         stations: Every gauge the catalog covers.
     """
+    keys     = [KEY, "cycle_number", "pass_number"]
     kept     = col("kept")
     residual = col("residual").filter(kept)
 
     return (
         pairs.with_columns(kept=screened(config).not_())
+        .join(heights.select(*keys, "land_shift_sigma"), how="left", on=keys)
         .group_by(KEY)
         .agg(
             bias        = residual.mean(),
@@ -277,6 +294,7 @@ def residuals(
                 col("level_navd88").filter(kept)
             ).fill_nan(None),
             deviation     = residual.std(),
+            land          = col("land_shift_sigma").filter(kept).median(),
             mad           = deviation(residual).median(),
             mean_absolute = residual.abs().mean(),
             median        = residual.median(),
@@ -288,8 +306,20 @@ def residuals(
                     .cast(Int64)
             )
         )
-        .with_columns(col(Float64).round(4))
         .join(stations.select(KEY, "anchor", "navd88_offset_uncertainty_m"), on=KEY)
+        .with_columns(
+            level_sigma = when(col("anchor")).then(
+                (
+                    col("land").pow(2)
+                    + GeoidGrid.SIGMA ** 2
+                    + col("navd88_offset_uncertainty_m").fill_null(0).pow(2)
+                    + pi / 2 * col("deviation").pow(2) / col("passes")
+                ).sqrt()
+            )
+        )
+        .with_columns(
+            col(Float64).exclude("navd88_offset_uncertainty_m").round(4)
+        )
         .join(ratings.frame.select(KEY, "tier"), on=KEY)
         .with_columns(
             uncertain = col("anchor")

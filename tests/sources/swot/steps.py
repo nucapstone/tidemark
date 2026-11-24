@@ -1121,6 +1121,7 @@ def test_a_pass_on_navd88_takes_out_the_geoid_and_the_land_motion_since_2010(
     assert row["gnss_station"] == "BARH"
     assert row["rate_up_nad83"] == approx(0.002, abs=1e-3)
     assert row["land_shift"] == approx(-row["rate_up_nad83"] * (year - 2010.0))
+    assert row["land_shift_sigma"] == approx(0.0005 * (year - 2010.0))
     assert row["height_navd88_2010"] == approx(row["height_navd88"] + row["land_shift"])
 
 
@@ -1136,7 +1137,7 @@ def test_a_pass_on_the_ellipsoid_reads_no_geoid_and_no_gnss_station():
 
     converted = (
         "frame_shift", "geoid_height", "gnss_station", "height_navd88",
-        "height_navd88_2010", "land_shift", "rate_up_nad83"
+        "height_navd88_2010", "land_shift", "land_shift_sigma", "rate_up_nad83"
     )
 
     (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()

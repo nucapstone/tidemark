@@ -1114,6 +1114,12 @@ class PassHeightSchema(PassSchema):
             "land's motion beneath the gauge since then"
         )
     )
+    land_shift_sigma: float = converted(
+        description = (
+            "The uncertainty in meters of that shift, the uncertainty of the rate over "
+            "the years since epoch 2010.0"
+        )
+    )
     mad: float = Field(
         description = "The median absolute deviation in meters of the kept samples",
         ge          = 0

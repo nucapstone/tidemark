@@ -264,7 +264,7 @@
                 "`uncertainty_bootstrap`, where filled, is 0 or more",
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`cycle_number`, `pass_number`, `height_ellipsoid`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, and `time_start` are never empty",
-                "It carries exactly its 27 columns, each of its declared type"
+                "It carries exactly its 28 columns, each of its declared type"
             ]
         },
 
@@ -468,18 +468,19 @@
                 "No two rows share a `station`",
                 "`correlation`, where filled, lies between −1 and 1",
                 "`deviation`, where filled, is 0 or more",
+                "`level_sigma`, where filled, is 0 or more",
                 "`mad` is 0 or more",
                 "`mean_absolute` is 0 or more",
                 "`passes` is 1 or more",
                 "`rmsd` is 0 or more",
                 "`screened` is 0 or more",
                 "`tier` is `dropped`, `high`, `lower`, or `pending`",
-                "Only `correlation` and `deviation` may be empty",
-                "It carries exactly its 13 columns, each of its declared type"
+                "Only `correlation`, `deviation`, and `level_sigma` may be empty",
+                "It carries exactly its 14 columns, each of its declared type"
             ]
         },
 
-        "reads": ["pairs", "ratings", "stations"]
+        "reads": ["heights", "pairs", "ratings", "stations"]
     },
     {
         "kind"     : "object",
@@ -670,7 +671,7 @@
                 "`gap_minutes` is 0 or more",
                 "`tide_error`, where filled, is 0 or more",
                 "`cycle_number`, `pass_number`, `height_ellipsoid`, `height_navd88_2010`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, `time_start`, `gap_minutes`, `level_navd88`, `residual`, `northbound`, and `screened` are never empty",
-                "It carries exactly its 36 columns, each of its declared type"
+                "It carries exactly its 37 columns, each of its declared type"
             ]
         },
 
