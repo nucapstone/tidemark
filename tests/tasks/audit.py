@@ -17,18 +17,21 @@ pytestmark = mark.reads(".mise")
 def test_no_alias_names_a_command_of_mise(monkeypatch: MonkeyPatch):
     """
     Asserts that `repo:audit` answers to `vet`, and that no task answers to
-    the name or an alias of a command `mise usage` lists, since mise runs its
-    own command in place of a task.
+    the name or an alias of a command `mise usage` lists, since mise runs
+    its own command in place of a task.
     """
     monkeypatch.chdir(ROOT)
-    aliases = {task.name: task.aliases for task in Task.listed()}
-    listed  = findall(
-        r"^(?:cmd| {4}alias) ([\w -]+?)(?= \w+=| \{|$)",
-        check_output(["mise", "usage"], encoding="utf-8"),
-        MULTILINE
+    aliases  = {task.name: task.aliases for task in Task.listed()}
+    commands = set(
+        " ".join(
+            findall(
+                r"^(?:cmd| {4}alias) ([\w -]+?)(?= \w+=| \{|$)",
+                check_output(["mise", "usage"], encoding="utf-8"),
+                MULTILINE
+            )
+        ).split()
     )
-    commands = set(" ".join(listed).split())
 
     assert aliases["repo:audit"] == ["vet"]
-    assert {"dr", "doctor"} <= commands
+    assert {"doctor", "dr"} <= commands
     assert commands.intersection(chain.from_iterable(aliases.values())) == set()
