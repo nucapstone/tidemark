@@ -117,6 +117,18 @@ describe('the layouts of the short records figure', () => {
     expect(widget.get('ul').attributes('style')).toContain('repeat(4')
   })
 
+  test.for([[624, 162, 5], [688, 226, 6]] as const)(
+    'keeps its words beside a target narrowed to a tablet’s column of %s pixels',
+    async ([width, radius, columns]) => {
+      const resize = harness.resizing()
+      const widget = mount(ShortRecords)
+      await resize(width)
+      expect(largeIn(widget).attributes('width')).toBe(String(220 + radius))
+      expect(largeIn(widget).findAll('[data-part=name]')).toHaveLength(tides.WAVES.length)
+      expect(widget.get('ul').attributes('style')).toContain(`repeat(${columns}`)
+    }
+  )
+
   test('sets its tiles beside the target in a desktop’s column, as many as fit', async () => {
     const resize = harness.resizing()
     const widget = mount(ShortRecords)

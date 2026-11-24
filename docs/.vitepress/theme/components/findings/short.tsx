@@ -12,14 +12,16 @@ import { Tiles }            from './tiles.tsx'
 
 /**
  * How the figure lays out on each column, in pixels: how many tiles a row
- * takes, the large target's radius, and on a desktop how wide a tile stands at
- * least, the room either side of the rule, and the width right of it, and on a
- * phone the room beside its target and the column its longer rows start at.
+ * takes, the large target's radius, and on a desktop and a tablet how wide a
+ * tile stands at least, on a desktop the room either side of the rule and the
+ * width right of it, on a tablet the width its words take and the room its
+ * target's gutters and the gap between the two take, and on a phone the room
+ * beside its target and the column its longer rows start at.
  */
 const LAID = {
   desk   : { cell: 100, columns: [6, 10], inset: 28, radius: 270, side: 520 },
   phone  : { columns: [3, 4], edges: 60, radius: 300, wide: 420 },
-  tablet : { columns: 6, radius: 230 }
+  tablet : { cell: 100, columns: 6, edges: 248, radius: 230, words: 184 }
 } as const
 /**
  * The columns the waves' list sets its chips and its departures in.
@@ -35,6 +37,7 @@ const PARTS = tv({
     figure  : 'font-title text-ink tabular-nums',
     head    : 'flex min-h-20 min-w-0 flex-wrap items-baseline justify-between gap-x-12 gap-y-4',
     heading : 'm-0 font-title text-balance text-ink',
+    kinds   : 'grid grid-cols-2',
     note    : 'm-0 font-text text-13/1.5 text-pretty text-quiet',
     plate   : 'grid min-w-0 grid-cols-1 content-start gap-10 px-14 py-12',
     record  : 'rounded-12 border border-rule px-8 py-1 caps text-quiet',
@@ -48,9 +51,9 @@ const PARTS = tv({
 
   variants: {
     tier: {
-      desk   : { figure: 'text-32/1.1', heading: 'text-21/1.2' },
-      phone  : { figure: 'text-30/1.1', heading: 'text-18/1.2' },
-      tablet : { figure: 'text-32/1.1', heading: 'text-21/1.2' }
+      desk   : { figure: 'text-32/1.1', heading: 'text-21/1.2', kinds: 'gap-x-18' },
+      phone  : { figure: 'text-30/1.1', heading: 'text-18/1.2', kinds: 'gap-x-18' },
+      tablet : { figure: 'text-30/1.1', heading: 'text-21/1.2', kinds: 'gap-x-10' }
     }
   }
 })()
@@ -100,9 +103,9 @@ const heading = (gauge: records.Gauge, tier: Tier): VNode => (
 const howTo = (): VNode => (
   <p class={PARTS.note()}>
     {'NOAA’s constants sit at the corner. Each of the five waves lands as a dot in its own hue, right by the minutes '
-      + 'its peak runs late and up by the millimeters its height runs high, on a square-root scale with rings at 10, '
-      + `25, and 50, the edge at ${records.REACH}. The page’s departures carry no sign, so every hit falls in this one `
-      + 'quarter.'}
+      + 'its timing departs from NOAA’s and up by the millimeters its height departs, on a square-root scale with '
+      + `rings at 10, 25, and 50, the edge at ${records.REACH}. The departures carry no sign, so every hit falls in `
+      + 'this one quarter.'}
   </p>
 )
 
@@ -158,15 +161,16 @@ const phone = (aim: Aim): VNode => {
  * The figure across a tablet's column, the target picked over its tiles.
  */
 const tablet = (aim: Aim): VNode => {
-  const { columns, radius } = LAID.tablet
+  const { cell, columns, edges, radius, words: side } = LAID.tablet
+  const { width: { value: width } }                   = aim
   return (
     <div class='grid gap-18'>
       <div class='flex items-start gap-x-28'>
-        <div class='shrink-0'>{target(aim, radius, true)}</div>
+        <div class='shrink-0'>{target(aim, Math.min(radius, width - edges - side), true)}</div>
         <div class={[PARTS.aside(), 'min-w-0 flex-1']}>{words(aim)}{note(aim)}</div>
       </div>
       {howTo()}
-      <Tiles aim={aim} columns={columns} width={aim.width.value} />
+      <Tiles aim={aim} columns={Math.min(columns, Math.floor(width / cell))} width={width} />
     </div>
   )
 }
@@ -201,7 +205,7 @@ const words = ({ reach: { picked: { value: gauge } }, tier }: Aim): VNode[] =>
  * measures and the wave it falls on.
  */
 const worst = (gauge: records.Gauge, tier: Tier): VNode => (
-  <div class='grid grid-cols-2 gap-x-18'>
+  <div class={PARTS.kinds({ tier })}>
     {([['height', 'Worst height'], ['minutes', 'Worst timing']] as const).map(([kind, said], at) => {
       const wave          = gauge.worst[kind]
       const [value, unit] = records.saidOf(gauge, wave)[at]!.split(' ')

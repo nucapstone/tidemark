@@ -23,9 +23,10 @@ interface Props {
 
 /**
  * Where a name stands right of the line of a route running down the coast,
- * and how far its letters run, in pixels, as the mono face sets them.
+ * and how far each of its letters runs, in pixels, as the mono face sets them
+ * at 11 pixels and the `caps` utility spaces them.
  */
-const NAMED = { across: 64, letter: 6.6, past: 10 } as const
+const NAMED = { across: 64, letter: 7.84, past: 10 } as const
 /**
  * The parts of a route: its line over a broad wash of itself, each stop as a
  * ring the keyboard's focus reaches around a disc, and the tie from the stop

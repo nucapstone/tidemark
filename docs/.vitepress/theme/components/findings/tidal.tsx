@@ -15,24 +15,33 @@ export type Tier = 'desk' | 'phone' | 'tablet'
 
 /**
  * A chip of small capitals on the plate's own ground, in the ink or the quiet
- * ink.
+ * ink, its words nearer its edge where it stands in a narrow row.
  */
 export const CHIP = tv({
-  base: 'inline-flex min-h-24 items-center gap-6 rounded-pill border border-rule bg-raised px-8 py-2 caps '
-      + 'leading-1.5 whitespace-nowrap',
+  base: 'inline-flex min-h-24 items-center gap-6 rounded-pill border border-rule bg-raised py-2 caps leading-1.5 '
+      + 'whitespace-nowrap',
 
   variants: {
+    snug: {
+      false : 'px-8',
+      true  : 'px-4'
+    },
+
     tone: {
       ink   : 'text-ink',
       quiet : 'text-quiet'
     }
-  }
+  },
+
+  defaultVariants: { snug: false }
 })
 /**
- * The widths between which a figure sets out its tablet layout, and the
- * narrowest it sets anything out at, inside its plate's own padding and edge.
+ * The widths between which a figure sets out its tablet layout, the narrower
+ * the least that holds the short records' target with its five names beside
+ * its words and the check's five dials over their chips, and the narrowest it
+ * sets anything out at, inside its plate's own padding and edge.
  */
-const FITS = { desk: 1100, edges: 30, least: 270, tablet: 560 } as const
+const FITS = { desk: 1100, edges: 30, least: 270, tablet: 576 } as const
 /**
  * Where a plot sits inside its drawing, in pixels from each edge, and its
  * height.

@@ -12,7 +12,7 @@ import * as tidal       from './tidal.tsx'
 /**
  * The gap between two dials, in pixels.
  */
-const GAP = 8
+const GAP = 4
 /**
  * The dials' parts, each dial beside its name and its two misses on a desktop
  * and over them on a tablet or a phone.
@@ -25,7 +25,7 @@ const PARTS = tv({
     miss   : 'font-numerals text-11 uppercase tabular-nums',
     misses : '',
     name   : 'font-title text-17 leading-1.25 text-ink',
-    row    : 'grid grid-cols-5 gap-8',
+    row    : 'grid grid-cols-5 gap-4',
     words  : 'grid gap-4'
   },
 
@@ -131,7 +131,10 @@ export const Dials: FunctionalComponent<{ reading: Reading, width: number }> = (
               <span class={parts.misses()}>
                 {misses.map((miss, part) => {
                   const tone = part === 0 ? 'ink' : 'quiet'
-                  return <span class={tier.value === 'phone' ? parts.miss({ tone }) : tidal.CHIP({ tone })}>{miss}</span>
+                  const look = tier.value === 'phone'
+                    ? parts.miss({ tone })
+                    : tidal.CHIP({ snug: tier.value === 'tablet', tone })
+                  return <span class={look}>{miss}</span>
                 })}
               </span>
             </figcaption>
