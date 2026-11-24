@@ -1,10 +1,10 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
-Markdown file, the paths the site imports each document from, the pages
-the identity and each table's columns sit on, the markers each page carries
-for the regions written onto it, the pin table and the notes it keeps,
-the documents written from the package's own records, and the row the site
-reference keeps for each file written for the site.
+Markdown file, the paths the site imports each document from, the page
+each table's columns sit on, the markers each page carries for the regions
+written onto it, the pin table and the notes it keeps, the documents written
+from the package's own records, and the row the site reference keeps for
+each file written for the site.
 """
 
 from common.graphs  import built
