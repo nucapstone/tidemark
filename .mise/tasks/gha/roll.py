@@ -986,10 +986,11 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     @property
     def publishing(self) -> str:
         """
-        Writes the step publishing the release at `head`, once the runs it
-        watches end and the checks `Matching` runs pass, after `gha:attach`
-        puts the pinned files and the site on it, or that the release is
-        published already, beside the deploy that follows either.
+        Writes the step publishing the release at `head`, once the runs
+        it watches end and the checks `Matching` runs pass, or passed in
+        a recorded proof, after `gha:attach` puts the pinned files and the
+        site on it, or that the release is published already, beside the
+        deploy that follows either.
         """
         version = self.released.version
 

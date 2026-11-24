@@ -13,7 +13,7 @@ from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
 from contextlib        import AbstractContextManager, nullcontext
-from datetime          import datetime, timedelta
+from datetime          import datetime
 from hashlib           import sha256
 from io                import StringIO
 from json              import dumps, loads
@@ -183,6 +183,11 @@ RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 PART = Restaged(name="a.nc", sampling="0" * 64, stamp={"part": "1" * 64})
 """
 The part every proof the stand-in for `Matching.read` runs stages again.
+"""
+
+TAR = Tar(cycle="012", pack=Pack.SWOT_EXPERT)
+"""
+The tar `fingerprinted` records, one cycle's tar of a SWOT pack.
 """
 
 
@@ -396,8 +401,8 @@ def proved(
 ) -> Records:
     """
     Records a proof through a dry run, each answer `fp` gives kept past its
-    first read, the tar of the NOAA stations packed from one file, and each
-    stage's time printed apart from the stream `capsys` reads.
+    first read, `TAR` packed from one file, and each stage's time printed
+    apart from the stream `capsys` reads.
 
     Returns:
         The proof's record and the record of parts, each by its path.
@@ -479,14 +484,13 @@ def checks(failing: Collection[Checked], restaged: Sequence[str]) -> classmethod
 
 def fingerprinted(digest: str) -> dict[Tar, Packed]:
     """
-    Records the tar of the NOAA stations as packed from one file holding
-    `digest`.
+    Records `TAR` as packed from one file holding `digest`.
     """
     return {
-        Pack.COOPS.tar: Packed(
+        TAR: Packed(
             fingerprints = {
-                "gauges/coops": Fingerprint(
-                    digests  = {"2026-10.json": digest},
+                "swot/l2/expert": Fingerprint(
+                    digests  = {"a.nc": digest},
                     manifest = "{}"
                 )
             }
@@ -1748,6 +1752,11 @@ def test_a_proof_that_passes_is_recorded_before_any_file_is_sent(
     """
     answered(**state)
     monkeypatch.setattr(roll, "records", lambda _: fingerprinted("2" * 64))
+    monkeypatch.setattr(
+        roll,
+        "datetime",
+        MagicMock(now=lambda zone: datetime(2026, 10, 14, 12, tzinfo=zone))
+    )
 
     with raises(SystemExit) if state else nullcontext():
         rolled(*words)
@@ -1757,7 +1766,7 @@ def test_a_proof_that_passes_is_recorded_before_any_file_is_sent(
     assert (
         proof["covered"],
         proof["matching"],
-        datetime.fromisoformat(proof["ended"]).utcoffset(),
+        proof["ended"],
         staged
     ) == (
         {
@@ -1779,7 +1788,7 @@ def test_a_proof_that_passes_is_recorded_before_any_file_is_sent(
             ],
             "restaged" : []
         },
-        timedelta(0),
+        "2026-10-14T12:00:00Z",
         {"parts": [PART.model_dump(mode="json")]}
     )
 
@@ -1864,21 +1873,21 @@ def test_a_roll_that_skips_its_proof_still_meets_each_later_refusal(
     "changed, differing",
     [
         param(("commit",), "the commit", id="the commit"),
-        param(("data",), f"the data/ files of {Pack.COOPS.asset}", id="data/"),
+        param(("data",), f"the data/ files of {TAR.asset}", id="data/"),
         param(
             ("tar",),
-            f"the data/ files of {Pack.COOPS.asset}",
+            f"the data/ files of {TAR.asset}",
             id = "a tar no longer packed"
         ),
         param(
             ("added",),
-            f"the data/ files of {Pack.COOPS.asset}",
+            f"the data/ files of {TAR.asset}",
             id = "a tar newly packed"
         ),
         *(param((lock,), lock, id=lock) for lock in LOCKS),
         param(
             ("commit", "data", *LOCKS),
-            f"the commit, the data/ files of {Pack.COOPS.asset}, {', '.join(LOCKS)}",
+            f"the commit, the data/ files of {TAR.asset}, {', '.join(LOCKS)}",
             id = "every input"
         )
     ]
@@ -2042,18 +2051,20 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     checkout, then runs every check of `Replay.checks` there, each with a
     cache folder of its own that holds nothing yet, removed once the checks
     end, rather than the Hamilton cache the checkout keeps, and stages the
-    samples table's parts again on a pool, naming each failing check and
-    each line it printed.
+    samples table's parts again on a pool, given the parts already checked,
+    naming each failing check, each line it printed, and, of the parts
+    drawn, only the one that differs.
     """
     checking(True)
     monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
     for name in Checked:
         (roll.Store.cache("hamilton") / name).mkdir(parents=True)
     monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
-    staged = MagicMock(**{"restaged.return_value": {PART: False}})
+    other  = PART.model_copy(update={"name": "b.nc"})
+    staged = MagicMock(**{"restaged.return_value": {PART: False, other: True}})
     monkeypatch.setattr(roll.Samples, "over", lambda: staged)
 
-    matching = roll.Matching.read(frozenset())
+    matching = roll.Matching.read({PART})
     printed  = {
         Path(path): (exists, Path(cwd), installed)
         for path, exists, cwd, installed in (
@@ -2074,8 +2085,8 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
         [name != Checked.COMPARE for name in Replay.checks],
         ["Hohonu_tide_Bath_ME holds other readings"],
         ("a.nc",),
-        (PART,),
-        (frozenset(), "cores", roll.Matching.sampled),
+        (PART, other),
+        ({PART}, "cores", roll.Matching.sampled),
         False, 1
     )
 
