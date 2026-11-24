@@ -588,9 +588,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, linking each entry of the checkout's `data/`
-        but `data/runs/` into the clone's, so the working tree replays over
-        the local store and records its runs in the clone, then shares each
-        of `caches` with the checkout, leaving the installs to `install`.
+        but `data/runs/` into the clone's and dropping a link to it the
+        clone already holds, so the working tree replays over the local
+        store and records its runs in the clone, then shares each of
+        `caches` with the checkout, leaving the installs to `install`.
 
         Returns:
             The clone.
@@ -602,6 +603,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         else:
             clone = Clone.checkout(self.clone.path)
             store = Store()
+
+            if (runs := clone.path / "data" / store.runs.name).is_symlink():
+                runs.unlink()
 
             for kept in set(store.root.iterdir()) - {store.runs}:
                 if not (linked := clone.path / "data" / kept.name).exists():

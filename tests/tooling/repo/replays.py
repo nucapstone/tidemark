@@ -1041,10 +1041,11 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
 ):
     """
     Asserts that a replay of the working tree links each entry of the local
-    store but its `runs/` into its clone's `data/`, leaving each file the
-    clone tracks there in place, and installs the clone's toolchain and
-    packages with neither `mise` nor `uv` held offline, so a clone whose
-    lockfiles pin what the caches lack downloads it.
+    store but its `runs/` into its clone's `data/`, dropping a link to
+    `runs/` the clone already holds and leaving each file the clone tracks
+    there in place, and installs the clone's toolchain and packages with
+    neither `mise` nor `uv` held offline, so a clone whose lockfiles pin
+    what the caches lack downloads it.
     """
     replay = Replay(tag=None)
     store  = Store()
@@ -1053,6 +1054,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     (store.root / ".gitkeep").write_text("", encoding="utf-8")
     (replay.clone.path / "data").mkdir(parents=True)
     (replay.clone.path / "data" / ".gitkeep").write_text("kept", encoding="utf-8")
+    (replay.clone.path / "data" / "runs").symlink_to(store.runs)
     monkeypatch.setattr(
         Clone,
         "checkout",
@@ -1367,10 +1369,13 @@ def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
 
 def test_the_update_computes_a_step_the_analysis_graph_declares():
     """
-    Asserts that the update of the samples table names, as its last word, a
-    step `tidemark run` computes.
+    Asserts that the update of the samples table runs `tidemark run` through
+    `mise x` on a step the analysis graph declares.
     """
-    assert Replay.updates[Checked.SAMPLES][-1] in Graph.over().declared
+    *launched, step = Replay.updates[Checked.SAMPLES]
+
+    assert launched == ["mise", "x", "--", "tidemark", "run"]
+    assert step in Graph.over().declared
 
 
 def test_the_update_waits_on_a_task_the_checkout_holds():
