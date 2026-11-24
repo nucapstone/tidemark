@@ -19,7 +19,7 @@ The CI rows, each a `mise run` of one task but `🪼 Clone`, which runs the scri
 | **Row** | **Task** | **Local Alias** | **Fails When** |
 |---|---|---|---|
 | `🪝 Lockfile` | `lock:check` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, or the lockfile beside a task script drifts from its manifest, or a published advisory names a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins |
-| `🦈 Audit` | `repo:audit` | `mise audit` | Any check below fails |
+| `🦈 Audit` | `repo:audit` | `mise vet` | Any check below fails |
 | `🪻 Prose` | `py:lint` | `mise lint` | The formatter reports a rewrite or a lint finding, each shown as an annotation on the changed line through `--output-format github` |
 | `🤿 Suite` | `py:cover`, then `data:pack -- --check` | `mise cover` | A test fails under coverage, the project total falls below the 95% `fail_under` threshold, or the `parts.json` the package ships hashes otherwise than the digest `packs.json` records, a check that reads no data and downloads nothing |
 | `🗝️ Workflows` | `gha:lint` | | zizmor reports a finding in a workflow or in the composite action, each shown as an annotation through `--format github` |

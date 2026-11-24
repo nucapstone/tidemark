@@ -4,7 +4,7 @@ Beside the subcommands [The Command Line](commands.md) sets out, [`mise`](https:
 
 ## Running a Task
 
-The tasks run most often answer to a one-word alias, so `mise audit` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
+The tasks run most often answer to a one-word alias, so `mise vet` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
 
 Whatever follows the task name reaches the tool the task wraps wherever the task's file passes it on, so `mise test -k prepare` hands `-k prepare` to `pytest`.
 
@@ -111,7 +111,7 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
+| `mise vet` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
 | `mise bump` | `repo:bump` | *Move the version to the next minor release* |
 | `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
