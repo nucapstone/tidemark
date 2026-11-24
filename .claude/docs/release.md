@@ -47,7 +47,7 @@ A run that stopped partway finishes on the next one, which skips each step the e
 
 ### The Proof's Records
 
-A dry run or a roll whose checks pass writes two records under the `.cache/roll/` of the checkout it runs in before `gha:attach` sends any file, so a roll that stops in the files step or after it leaves both for its rerun:
+A dry run or a roll whose proof passes writes two records under the `.cache/roll/` of the checkout it runs in before `gha:attach` sends any file, so a roll that stops in the files step or after it leaves both for its rerun:
 
 | **Record** | **Holds** |
 |---|---|

@@ -13,11 +13,12 @@ from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
 from contextlib        import AbstractContextManager, nullcontext
-from datetime          import datetime
+from datetime          import UTC, datetime, timedelta
 from hashlib           import sha256
 from io                import StringIO
 from json              import dumps, loads
 from pathlib           import Path
+from pydantic          import BaseModel
 from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, Subtests, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape, findall
@@ -27,6 +28,7 @@ from syrupy.assertion  import SnapshotAssertion
 from sys               import executable
 from task_io           import GhCall, ListedRelease
 from threading         import Event
+from time_machine      import TimeMachineFixture
 from types             import ModuleType
 from unittest.mock     import MagicMock
 
@@ -1737,26 +1739,34 @@ def test_a_stage_that_raises_still_prints_its_time(
     ]
 )
 def test_a_proof_that_passes_is_recorded_before_any_file_is_sent(
-    answered    : Answerer,
-    monkeypatch : MonkeyPatch,
-    roll        : ModuleType,
-    rolled      : Roller,
-    state       : dict,
-    words       : list[str]
+    answered     : Answerer,
+    monkeypatch  : MonkeyPatch,
+    roll         : ModuleType,
+    rolled       : Roller,
+    state        : dict,
+    time_machine : TimeMachineFixture,
+    words        : list[str]
 ):
     """
     Asserts that a dry run and a roll each record the commit, what each tar
     was packed from, each lockfile's digest, what each check found, no part
-    differing, and when the proof ended, beside the part it staged again in
-    a file of its own, and that a roll refused past its checks leaves both.
+    differing, and when the proof ended, an hour after it started, beside
+    the part it staged again in a file of its own, and that a roll refused
+    past its checks leaves both.
     """
     answered(**state)
+    passing = roll.Matching.read
+
+    def hourlong(checked: Collection[Restaged]) -> BaseModel:
+        """
+        Runs the checks `checked` is given to, an hour passing meanwhile.
+        """
+        time_machine.shift(timedelta(hours=1))
+        return passing(checked)
+
     monkeypatch.setattr(roll, "records", lambda _: fingerprinted("2" * 64))
-    monkeypatch.setattr(
-        roll,
-        "datetime",
-        MagicMock(now=lambda zone: datetime(2026, 10, 14, 12, tzinfo=zone))
-    )
+    monkeypatch.setattr(roll.Matching, "read", hourlong)
+    time_machine.move_to(datetime(2026, 10, 14, 11, tzinfo=UTC), tick=False)
 
     with raises(SystemExit) if state else nullcontext():
         rolled(*words)
