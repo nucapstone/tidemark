@@ -109,7 +109,7 @@ Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `i
 
 ## Workflows Skip With Their Paths
 
-A pull request that touches only the site's pages or its `docs/.vitepress/` folder starts no `🌊 CI` workflow run, unless it touches the identity page, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, or the drawings under `docs/pages/figures/` whose citations the captions read. One that touches nothing the site reads starts no `🌊 Site` workflow run, so an untouched surface costs no runner at all.
+A pull request that touches only the site's pages or its `docs/.vitepress/` folder starts no `🌊 CI` workflow run, unless it touches the identity page, a file under `docs/.vitepress/lib/rendered/`, or the drawings under `docs/pages/figures/` whose citations the captions read. One that touches nothing the site reads starts no `🌊 Site` workflow run, so an untouched surface costs no runner at all.
 
 | **Piece** | **What It Does** |
 |---|---|
@@ -117,7 +117,7 @@ A pull request that touches only the site's pages or its `docs/.vitepress/` fold
 | `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/site/identity/fonts/` the preview cards are set in, the site's own tasks and workflow, `pages.yml` and `gha:roll`, which the site's suite reads for the deploy a release starts, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/site/identity/fonts/` the preview cards are set in
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/package.json`, `docs/kit/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, every file under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/site/identity/fonts/` the preview cards are set in
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
 - The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `GateCheck` reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names
