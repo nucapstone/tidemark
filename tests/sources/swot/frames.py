@@ -314,12 +314,30 @@ def test_a_level_2_height_adds_the_crossover_and_takes_out_the_tides_of_the_crus
     )
 
     assert selected(frame)["height_ellipsoid"] == approx(
-        -27.0 + 0.05 - 0.1 - 0.002 + 0.03014375
+        -27.0 + 0.05 - 0.1 - 0.0009493 + 0.03014375
     )
-    assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(-30.0)
+    assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(
+        -29.95
+    )
     assert selected(frame, height=Height.SSH_KARIN_2)["height_ellipsoid"] == approx(
-        -27.0
+        -26.95
     )
+
+
+@mark.parametrize("height", list(Height))
+@mark.usefixtures("data")
+def test_a_level_2_sample_without_a_good_crossover_correction_has_no_height(
+    height: Height
+):
+    """
+    Asserts that a Level 2 sample whose crossover correction a read left
+    empty has no height under any `height` setting.
+    """
+    frame = DataFrame([sample(-27.0, Level.L2)]).with_columns(
+        height_cor_xover = lit(None, Float64)
+    )
+
+    assert selected(frame, height=height)["height_ellipsoid"] is None
 
 
 @mark.usefixtures("data")

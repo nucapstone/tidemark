@@ -133,7 +133,7 @@ Each Level 2 height's quality flag is a set of bits naming what lowered the qual
 | `dac` | *The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind, already removed from `ssha_unfiltered`* |
 | `distance_to_coast` | *The distance in meters along the surface to the nearest coast, which the files sign negative on the land side, although JPL D-56407 describes it as zero over land (§4.1.5)* |
 | `file` | *The file of its level the sample was read from, spelled as the file's own name spells it* |
-| `height_cor_xover` | *The crossover correction in meters, which the product computes and adds to no height* |
+| `height_cor_xover` | *The crossover correction in meters, which the product computes and adds to no height, empty wherever `height_cor_xover_qual` does not read good* |
 | `internal_tide` | *The coherent internal tide in meters, already removed from `ssha_unfiltered`* |
 | `latitude` | *Where the sample sits in degrees north* |
 | `level` | *The level of SWOT product the sample was read from* |
@@ -142,7 +142,7 @@ Each Level 2 height's quality flag is a set of bits naming what lowered the qual
 | `mean_sea_surface_cnescls` | *The mean sea surface in meters above the ellipsoid* |
 | `mss` | *The mean sea surface in meters above the ellipsoid* |
 | `ocean_tide` | *The geocentric ocean tide in meters, the ocean tide and its load tide summed, already removed from `ssha_unfiltered`* |
-| `ocean_tide_fes` | *The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide* |
+| `ocean_tide_fes` | *The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide, empty wherever the Expert file's `ancillary_surface_classification_flag` reads neither open ocean nor floating ice, since the product gives the load tide alone there* |
 | `pole_tide` | *The pole tide in meters* |
 | `product_version` | *The version of the Level 3 product the pass was read from* |
 | `quality_flag` | *The name the product gives the sample's quality value* |

@@ -117,6 +117,7 @@ class Sampling(Request):
         "tidemark.sources.swot.frames:PartSchema.masks",
         "tidemark.sources.swot.frames:PartSchema.stored",
         "tidemark.sources.swot.frames:PassSchema",
+        "tidemark.sources.swot.frames:PartSchema.unmasked",
         "tidemark.sources.swot.frames:SampleSchema",
         "tidemark.sources.swot.schemas:Parts",
         "tidemark.sources.swot.schemas:Parts.carried",

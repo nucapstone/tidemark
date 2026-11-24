@@ -187,9 +187,9 @@ class Height(StrEnum):
     `H_S` for the water surface elevation $h_S$ that `Correction.rebuilt`
     computes from `ssh_karin_2` and the samples table's correction columns,
     and each other member spelled as the variable JPL D-56407 names, read
-    as the product gives it, with the solid Earth, pole, and load tides left
-    in and on the mean tide system. A Level 3 height is rebuilt whatever
-    the member.
+    with the crossover correction applied, and with the solid Earth, pole,
+    and load tides left in, on the mean tide system. A Level 3 height is
+    rebuilt whatever the member.
 
     JPL D-56407 corrects `ssh_karin` for the wet troposphere with the
     satellite's radiometer and `ssh_karin_2` with a weather model, which
@@ -542,9 +542,9 @@ class PipelineConfig(
     default `h_s`, the water surface elevation rebuilt from `ssh_karin_2`,
     whose weather model leaves no void where the radiometer reads land, the
     height Hay and colleagues read beside the coast, whereas `ssh_karin` and
-    `ssh_karin_2` read the product's height as it stands, with the solid
-    Earth, pole, and load tides left in and on the mean tide system, and a
-    Level 3 height is rebuilt under every setting.
+    `ssh_karin_2` read the product's height with the crossover correction
+    applied, and with the solid Earth, pole, and load tides left in, on the
+    mean tide system, and a Level 3 height is rebuilt under every setting.
     """
 
     jump_cycles: Annotated[int, Field(ge=1, le=12)] = 4

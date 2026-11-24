@@ -61,7 +61,8 @@ def modeled(traces: TraceFrame) -> ModeledFrame:
     Sets each gauge's fitted tide at the instant of each pass it pairs with
     against the FES2022 tide the pass's kept samples carry, giving the mean
     and the standard deviation of the difference at each gauge whose fit
-    reads at least two passes.
+    reads at least two passes, leaving out each pass whose kept samples
+    carry no FES2022 tide.
 
     Args:
         traces: Each pair beside the heights table's row for its pass.

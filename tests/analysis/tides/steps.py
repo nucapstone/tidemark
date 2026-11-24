@@ -11,14 +11,34 @@ from polars   import DataFrame
 from pytest   import MonkeyPatch, approx
 from types    import SimpleNamespace
 
-from tidemark.analysis.tides         import steps
-from tidemark.sources.gauges.catalog import Catalog
-from tidemark.sources.gauges.ranges  import Extent
+from tidemark.analysis.matchup.frames import TraceSchema
+from tidemark.analysis.tides          import steps
+from tidemark.sources.gauges.catalog  import Catalog
+from tidemark.sources.gauges.ranges   import Extent
 
 FORE   = "Hohonu_tide_Fore_River_Portland_ME"
 GMRI   = "Hohonu_tide_GMRI_Pier_Portland_ME"
 JORDAN = "Hohonu_tide_Jordans_Pier_ME"
 NOAA   = "NWLON_8418150"
+
+
+def test_a_gauge_whose_samples_all_lie_over_land_has_no_fes_tide():
+    """
+    Asserts that the traces hold a pass whose samples all lie over the
+    product's land cells with an empty FES tide, and that `modeled` reads no
+    pass at a gauge every pass of which is one.
+    """
+    traces = DataFrame(
+        {
+            "station"     : [FORE, FORE, GMRI, GMRI, GMRI],
+            "tide_fes"    : [None, None, None, 0.3, 0.4],
+            "tide_navd88" : [0.7, -0.4, 0.2, 0.4, 0.7]
+        }
+    )
+
+    TraceSchema.to_schema().columns["tide_fes"].validate(traces)
+
+    assert steps.modeled(traces).rows() == [(GMRI, approx(sqrt(0.02)), approx(0.2), 2)]
 
 
 def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(

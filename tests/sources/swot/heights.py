@@ -186,6 +186,33 @@ def test_the_clipped_reduction_leaves_an_outlier_out_of_every_column():
     assert row["time_end"] == 1_700_000
 
 
+@mark.parametrize(
+    ("tides", "read"),
+    [
+        ([0.4, 0.5, 0.6, nan, nan, nan, nan, nan], 0.5),
+        ([nan] * 8, None)
+    ]
+)
+@mark.usefixtures("data")
+def test_the_row_records_the_fes_tide_of_the_samples_over_the_ocean_alone(
+    read  : float | None,
+    tides : list[float]
+):
+    """
+    Asserts that the row carries the median FES tide of the kept samples
+    holding one, which a sample over the product's land cells lacks, and
+    none where no kept sample holds one.
+    """
+    given = gathered()
+    row   = replace(given, terms=given.terms | {"tide_fes": array(tides)}).reduced(
+        PipelineConfig(),
+        default_rng(0)
+    )
+
+    assert row["tide_fes"] == (read and approx(read))
+    assert row["height_navd88"] == approx(-27.0)
+
+
 @mark.usefixtures("data")
 def test_the_row_records_the_median_of_each_term_beside_the_height():
     """
