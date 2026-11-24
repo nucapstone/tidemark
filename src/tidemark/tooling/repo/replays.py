@@ -39,8 +39,8 @@ from tidemark.tooling.repo.clones        import Clone
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One check a replay runs inside its clone, or `gha:roll` inside the
-    checkout, by the command it runs, whether it passed, and each line it
-    printed.
+    checkout, or the update a replay runs ahead of its checks, by the
+    command it runs, whether it passed, and each line it printed.
     """
 
     command: str
@@ -51,8 +51,8 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     lines: list[str]
     """
     Each line the command printed to stdout or stderr, in the order it
-    printed them, which names what a rebuild reads differently where the
-    check fails.
+    printed them, which names what a rebuild reads differently where a
+    check fails, and why the update stopped where it fails.
     """
 
     passed: bool
@@ -354,14 +354,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def failed(self) -> list[Checked]:
         """
-        Reads each check `checks.json` records as failing, the update ahead
-        of the checks and the checks in the order `checks` names them.
+        Reads the update and each check `checks.json` records as failing, in
+        the order `Checked` names them.
         """
         checked = loads(self.results.read_text(encoding="utf-8"))
 
         return [
             name
-            for name in (*self.updates, *self.checks)
+            for name in Checked
             if name in checked and not checked[name]["passed"]
         ]
 
@@ -389,8 +389,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def results(self) -> Path:
         """
-        Locates `checks.json` beside the clone, holding what each check
-        found.
+        Locates `checks.json` beside the clone, holding what the update and
+        each check found.
         """
         return self.directory / "checks.json"
 
@@ -432,11 +432,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Brings the samples table up to date inside the clone through
         `updates`, wherever the clone holds the `data:measure` task reading
-        that table, then runs every one of `checks` there at once, as
-        `Check.every` runs them, or none where the update fails. Once every
-        command has ended, it writes what each found into `checks.json`
-        beside the clone, the update first and the checks in the order
-        `checks` names them.
+        that table, and starts no check where that fails. It otherwise
+        runs every one of `checks` there at once, as `Check.every` runs
+        them. Once every command has ended, it writes what each found into
+        `checks.json` beside the clone, the update first and the checks in
+        the order `checks` names them.
 
         Returns:
             The update and each check, under its name.

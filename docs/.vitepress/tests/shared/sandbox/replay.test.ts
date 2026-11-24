@@ -61,7 +61,8 @@ describe('what a replay found for a visual’s data', () => {
 
   it('names the update of the samples table that failed before any check started', () => {
     expect(dataFound(visual('ring'), STOPPED).says).toBe(
-      'This replay checked no table behind `passes.json`, since `mise x -- tidemark run samples` failed before any check started.'
+        'This replay checked no table behind `passes.json`, since `mise x -- tidemark run samples` '
+      + 'failed before any check started.'
     )
   })
 })

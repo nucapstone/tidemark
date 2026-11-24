@@ -1,11 +1,11 @@
 """
 Pins `Replay`, one replay of a release's data and site, covering where it
-keeps its clone, the checks it runs inside the clone and what it writes of
-them, the fetches it seeds the clone through, the release it compares the
-rebuild with, and the file-by-file comparison it writes beside the rebuild,
-with every command answered by `pytest-subprocess`, so no test reaches
-GitHub, beside a real clone of a tag from each side of the move of the
-shipped files, which a replay finds by name.
+keeps its clone, the update and the checks it runs inside the clone and what
+it writes of them, the fetches it seeds the clone through, the release it
+compares the rebuild with, and the file-by-file comparison it writes beside
+the rebuild, with every command answered by `pytest-subprocess`, so no test
+reaches GitHub, beside a real clone of a tag from each side of the move of
+the shipped files, which a replay finds by name.
 """
 
 from asyncio           import run as awaited
@@ -432,18 +432,17 @@ def test_a_replay_runs_its_checks_at_once_after_the_update(
     each marking that it started and passing only once it reads every other
     check's mark, which checks run one after another never read.
     """
-    # Each check waits up to 30 s for the others, against the well under a
-    # second the whole test takes when every check starts at once.
+    # Up to 30 s for the others, against under a second when all start at once.
     replay = checking(
         "from pathlib import Path\n"
         "from sys import argv, exit\n"
         "from time import monotonic, sleep\n"
         f"names = {[str(name) for name in Replay.checks]}\n"
+        "marks = [Path(name) for name in names]\n"
         "Path(argv[1]).touch()\n"
         "if argv[1] == 'samples':\n"
-        "    exit(any(map(Path.exists, map(Path, names))))\n"
+        "    exit(any(map(Path.exists, marks)))\n"
         "deadline = monotonic() + 30\n"
-        "marks = [Path(name) for name in names]\n"
         "while not all(map(Path.exists, marks)) and monotonic() < deadline:\n"
         "    sleep(0.01)\n"
         "exit(not all(map(Path.exists, marks)))\n"
