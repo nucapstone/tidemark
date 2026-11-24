@@ -50,8 +50,8 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         the folder of the running environment's scripts on `PATH`. Where
         the clone's config leaves `activate_aggressive` unset, a nested mise
         keeps every folder ahead of its shims folder on `PATH` in front of
-        the clone's `.mise/bin`, and it reads `__MISE_DIFF`, which stays
-        with every other variable mise set, to take back what it set for the
+        the clone's `.mise/bin`. It reads `__MISE_DIFF`, which stays with
+        every other variable mise set, to take back what it set for the
         checkout before it sets what the clone's config declares.
         """
         scripts = get_path("scripts")

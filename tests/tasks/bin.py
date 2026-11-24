@@ -1,10 +1,11 @@
 """
-Pins that mise puts each command under `.mise/bin/` on the path of a
-command it runs, and that each passes every argument it receives to `uv
-run --exact --locked` on the program of its name in the `.venv` of the
-checkout holding it, whatever directory it runs from, each being a copy
-of `.mise/bin/tidemark`, and that `py:test` run through it prints only the
-progress, the seed, and the summary of `pytest`.
+Pins that mise puts each command under `.mise/bin/` on the path of a command
+it runs, ahead of a `.venv/bin` the caller's path opens on. Pins as well
+that each command is a copy of `.mise/bin/tidemark` passing every argument
+it receives to `uv run --exact --locked` on the program of its name in the
+`.venv` of the checkout holding it, whatever directory it runs from, and
+that `py:test` run through it prints only the progress, the seed, and the
+summary of `pytest`.
 """
 
 from common.hooks import ROOT
@@ -40,9 +41,9 @@ def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(
     Asserts that a command `mise x` or a task runs from a directory below
     the root of the checkout finds `name` at `.mise/bin/<name>`, in the
     directory the `_.path` of `.mise/config.toml` names relative to the
-    checkout rather than to the working directory, where the caller's path
-    opens on `.venv/bin` and then the folder `behind`, whether or not mise
-    reads that folder as its shims folder.
+    checkout rather than to the working directory. The caller's path opens
+    on `.venv/bin` and then the folder `behind`, which mise reads as its
+    shims folder in one case and as an ordinary folder in the other.
     """
     config = tmp_path / "config.toml"
     config.write_text('[tasks.found]\nrun = "command -v"\n', encoding="utf-8")
