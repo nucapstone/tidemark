@@ -28,11 +28,16 @@ loose=$(
       | map(select(.key | endswith("ependencies")).value | objects | to_entries[])
       | unique[] as {$key, $value}
       | select($value | test("^(workspace:\\*|\\d+\\.\\d+\\.\\d+(-[\\w.-]+)?)$") | not)
-      | $lines[]
-      | select(
-          .text
-          | gsub("\"\\s*:\\s*\""; "\":\"")
-          | contains("\($key | tojson):\($value | tojson)")
+      | first(
+          (
+            $lines[]
+            | select(
+                .text
+                | gsub("\"\\s*:\\s*\""; "\":\"")
+                | contains("\($key | tojson):\($value | tojson)")
+              )
+          ),
+          {file: $lines[0].file, line: 1}
         )
       | "\(.file):\(.line) declares \($key) at \($value), so pin one exact version"
     ' \

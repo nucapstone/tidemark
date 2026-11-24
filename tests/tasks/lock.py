@@ -97,29 +97,24 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     return lambda: received.read_text(encoding="utf-8").splitlines()
 
 
-def test_a_drifted_installer_fails_the_task_naming_the_command(
-    audited     : Copy,
-    calls       : Calls,
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+def test_a_dependency_split_from_its_version_fails_the_task_at_the_first_line(
+    audited : Copy,
+    calls   : Calls
 ):
     """
-    Pins that the task fails before `mise lock` where `docs/public/mise`
-    differs from the installer `mise generate install-script` writes for the
-    `min_version` `.mise/config.toml` pins, naming the file and the command
-    that rewrites it.
+    Pins that the task names the first line of the manifest where no one
+    line holds a loose dependency beside its version, rather than passing.
     """
-    generated = tmp_path / "generated"
-    generated.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
-    monkeypatch.setenv("GENERATED", str(generated))
+    audited.drift(
+        "docs/package.json",
+        r'"culori"(\s*): "[^"]+"',
+        r'"culori"\1:\n            "^4"'
+    )
     ran = checked(audited)
 
-    assert ran.returncode == 1
-    assert (
-        f"mise generate install-script --version {MISE['min_version']} "
-        "--write docs/public/mise"
-    ) in ran.stderr
-    assert LOCK not in calls()
+    assert (ran.returncode, ran.stderr) == (
+        1, "docs/package.json:1 declares culori at ^4, so pin one exact version\n"
+    )
 
 
 @mark.parametrize(
@@ -161,6 +156,48 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
         "so pin one exact version\n"
     )
     assert not any(call.startswith("bun") for call in calls())
+
+
+def test_a_drifted_installer_fails_the_task_naming_the_command(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Pins that the task fails before `mise lock` where `docs/public/mise`
+    differs from the installer `mise generate install-script` writes for the
+    `min_version` `.mise/config.toml` pins, naming the file and the command
+    that rewrites it.
+    """
+    generated = tmp_path / "generated"
+    generated.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    monkeypatch.setenv("GENERATED", str(generated))
+    ran = checked(audited)
+
+    assert ran.returncode == 1
+    assert (
+        f"mise generate install-script --version {MISE['min_version']} "
+        "--write docs/public/mise"
+    ) in ran.stderr
+    assert LOCK not in calls()
+
+
+def test_a_loose_dependency_an_override_repeats_is_named_once(
+    audited : Copy,
+    calls   : Calls
+):
+    """
+    Pins that the task names a loose dependency at its own line alone where
+    `overrides` repeats its package and version, since that table declares
+    no dependency.
+    """
+    for _ in range(2):
+        audited.drift("docs/package.json", r'"vue"(\s*): "3[^"]+"', r'"vue"\1: "^3"')
+    ran = checked(audited)
+
+    assert ran.returncode == 1
+    assert ran.stderr.count("declares vue at ^3") == 1
 
 
 def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
