@@ -54,17 +54,23 @@ def checked(copy: Copy) -> CompletedProcess:
     return Command.read(copy.root / ".mise/tasks/lock/check").ran(copy.root)
 
 
-def listing(*names: str, new: Sequence[str] = ()) -> str:
+def listing(
+    *names   : str,
+    lockfile : str           = ".mise/mise.lock",
+    new      : Sequence[str] = (),
+    old      : Sequence[str] = ("1.0.0",)
+) -> str:
     """
     Returns the shell command printing what the dry run of `mise lock` lists
-    for each of `names` locked at 1.0.0 where it would lock `new` instead.
+    for each of `names` that `lockfile` locks at `old` where it would lock
+    `new` instead.
     """
     entries = [
         {
-            "lockfile"     : ".mise/mise.lock",
+            "lockfile"     : lockfile,
             "name"         : name,
             "new_versions" : [*new],
-            "old_versions" : ["1.0.0"]
+            "old_versions" : [*old]
         }
         for name in names
     ]
@@ -196,7 +202,19 @@ def test_a_failing_check_fails_the_task(
             f".mise/mise.lock locks zizmor 1.0.0, {PRUNE}",
             id = "pruned-both"
         ),
+        param(
+            listing("shfmt", lockfile="mise.local.lock"),
+            1,
+            f"mise.local.lock locks shfmt 1.0.0, {PRUNE}",
+            id = "pruned-local"
+        ),
         param(listing("gh", new=["1.1.0"]), 1, f"locks gh 1.0.0, {PRUNE}", id="moved"),
+        param(
+            listing("gh", new=["1.1.0"], old=["1.1.0", "1.0.0"]),
+            1,
+            f"locks gh 1.0.0, {PRUNE}",
+            id = "stale"
+        ),
         param(listing("gh", new=["1.0.0", "1.1.0"]), 0, "", id="added"),
         param(
             "echo 'mise WARN  failed to resolve gh' >&2",
@@ -221,12 +239,12 @@ def test_the_task_leaves_the_lockfile_as_it_found_it(
     status      : int
 ):
     """
-    Pins that the task fails where the dry run of `mise lock` would prune
-    a tool no config declares or a version of one, naming the lockfile, the
-    tool, the version, and the command that prunes it, or reports a tool it
-    failed to resolve while exiting 0, leaves a version the lockfile lacks
-    to `mise lock --check`, and never writes the lockfile, so its bytes and
-    the time it last changed stay as the task found them.
+    Pins that the task fails where the dry run of `mise lock` would prune a
+    tool or a version no config declares, naming the lockfile, the tool, the
+    version, and the command that prunes it, or reports a tool it failed to
+    resolve while exiting 0, leaves a version the lockfile lacks to `mise
+    lock --check`, and never writes the lockfile, so its bytes and the time
+    it last changed stay as the task found them.
     """
     locked = audited.root / ".mise/mise.lock"
     before = locked.read_bytes(), locked.stat().st_ctime_ns
@@ -366,7 +384,7 @@ def test_an_unread_advisory_fails_the_task(
     ran = checked(audited)
 
     assert ran.returncode == 1
-    assert ADVISORY in ran.stderr
+    assert f"Could not read {ADVISORY}, which AUDIT_IGNORE lists" in ran.stderr
 
     for call in calls():
         with subtests.test(call=call):
