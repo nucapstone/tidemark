@@ -999,9 +999,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         return (
             f"watch {' and '.join(Runs.watched)} on {self.head} while every check of "
             "site:replay runs over this checkout's data/ with an empty Hamilton "
-            "cache and parts of the samples table are staged again, put the files "
-            f"packs.json pins and the site on {version} through gha:attach, publish "
-            f"it at {self.head}, and deploy the site again"
+            "cache and parts of the samples table are staged again, unless a recorded "
+            "proof read the same inputs, put the files packs.json pins and the site on "
+            f"{version} through gha:attach, publish it at {self.head}, and deploy the "
+            "site again"
         )
 
     @property
@@ -1461,8 +1462,9 @@ def main(
     dry_run   : Annotated[
         bool,
         Parameter(
-            help = "Print the changes the rollover sends and run the checks it holds "
-            "the release to, and send none of them."
+            help = "Print the changes the rollover sends and send none of them, "
+            "running the checks it holds the release to unless a recorded proof read "
+            "the same inputs."
         )
     ] = False,
     opening   : Annotated[

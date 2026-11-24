@@ -289,16 +289,20 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
     table    : Samples
 ):
     """
-    Asserts that staging again draws the count of parts it is given from a
-    fetch rather than every part, so with each kept file gone one part reads
-    as differing where one is drawn.
+    Asserts that staging again draws the count of parts it is given from
+    a fetch through the generator it is given, so with each kept file
+    gone only the part that generator draws reads as differing where one
+    is drawn.
     """
     first, second = (parted(granule, subset) for granule in granules[:2])
     table.update(cores)
     table.table(first).unlink()
     table.table(second).unlink()
 
-    assert list(table.restaged((), cores, 1, Random(0)).values()) == [False]
+    assert {
+        part.name: alike
+        for part, alike in table.restaged((), cores, 1, Random(0)).items()
+    } == {Random(0).sample(sorted([first, second]), 2)[0].name: False}
 
 
 @mark.parametrize(
@@ -426,7 +430,7 @@ def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
     """
     Asserts that the file of an Unsmoothed part records the digest of the
     Expert part its corrections come from beside its own, so rewriting that
-    Expert part stages the Unsmoothed part again.
+    Expert part stages the Unsmoothed part again and leaves it unchecked.
     """
     expert = parted(listed(214)[0], subset)
     part   = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
@@ -435,6 +439,7 @@ def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
 
     assert Footer.read(table.table(part)).records(joined)
 
+    checked = {*table.restaged((), cores, 1, Random(0))}
     rewritten(expert, subset)
     table.update(cores)
 
@@ -442,6 +447,7 @@ def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
     assert Footer.read(table.table(part)).records(
         joined | {"expert": Fingerprint.digest(expert)}
     )
+    assert not {*table.restaged((), cores, 1, Random(0))} & checked
 
 
 @mark.usefixtures("archive")

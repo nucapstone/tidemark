@@ -89,8 +89,9 @@ PUBLISH    = ["gh", "release", "edit", "0.4.0", "--draft=false", "--target", HEA
 PUBLISHING = (
     f"watch 🌊 Draft and 🌊 Pages on {HEAD} while every check of site:replay runs "
     "over this checkout's data/ with an empty Hamilton cache and parts of the "
-    "samples table are staged again, put the files packs.json pins and the site "
-    f"on 0.4.0 through gha:attach, publish it at {HEAD}, and deploy the site again"
+    "samples table are staged again, unless a recorded proof read the same inputs, "
+    "put the files packs.json pins and the site on 0.4.0 through gha:attach, "
+    f"publish it at {HEAD}, and deploy the site again"
 )
 REDEPLOY = [
     "gh", "workflow", "run", "pages.yml",
@@ -1869,6 +1870,11 @@ def test_a_roll_that_skips_its_proof_still_meets_each_later_refusal(
             f"the data/ files of {Pack.COOPS.asset}",
             id = "a tar no longer packed"
         ),
+        param(
+            ("added",),
+            f"the data/ files of {Pack.COOPS.asset}",
+            id = "a tar newly packed"
+        ),
         *(param((lock,), lock, id=lock) for lock in LOCKS),
         param(
             ("commit", "data", *LOCKS),
@@ -1888,9 +1894,9 @@ def test_a_changed_input_proves_again_and_is_named(
 ):
     """
     Asserts that a dry run over another commit, another file under `data/`,
-    a tar fewer, or another lockfile than the recorded proof read names each
-    one that differs, runs the checks, and records the proof again in place
-    of the earlier one.
+    a tar fewer, a tar more, or another lockfile than the recorded proof
+    read names each one that differs, runs the checks, and records the proof
+    again in place of the earlier one.
     """
     path, _ = proved
     if "commit" in changed:
@@ -1899,6 +1905,10 @@ def test_a_changed_input_proves_again_and_is_named(
         monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
     if "tar" in changed:
         monkeypatch.setattr(roll, "records", lambda _: {})
+    if "added" in changed:
+        roll.Proof.recorded(path).model_copy(
+            update = {"covered": roll.Covered.read(HEAD, {})}
+        ).write(path)
     for lock in {*changed} & {*LOCKS}:
         (Store.repository() / lock).write_text("another", encoding="utf-8")
     capsys.readouterr()
