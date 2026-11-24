@@ -105,7 +105,7 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that opens each release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps of the Python each test runs and a record of the files each test module reads from disk, and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions, and `repo:stamp` runs `repo:verify` unless a passing run already holds the same tree, tool versions, platform, and day. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
+The `repo:` group holds the gates, the coverage total, and the version bump that opens each release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:check` runs the lints, the type check, and only the tests a change reaches before a commit, which `py:affected` selects through the record `pytest-testmon` keeps of the Python each test runs and a record of the files each test module reads from disk, and `site:affected` through `vitest --changed`, leaving the full suite to GitHub Actions. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
 
 <!-- tidemark-tasks-repo -->
 
@@ -115,7 +115,6 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 | `mise bump` | `repo:bump` | *Move the version to the next minor release* |
 | `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
-| `mise stamp` | `repo:stamp` | *Run the full local CI sweep unless a passing run already holds the same tree, toolchain, platform, and day, recording each passing run under `VERIFY_STAMPS` or `.cache/verify`* |
 | `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 

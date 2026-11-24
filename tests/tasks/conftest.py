@@ -7,14 +7,14 @@ every page of a GitHub listing a task makes through `gh`, `milestoned`,
 which answers the read of the open milestones `Milestone.opened` makes,
 `load_task`, which imports a task script as a module, `pinning`, which
 answers each read of the `packs.json` a commit holds, `placed`, which puts
-a stand-in for a command a bash task runs ahead of the real one on the path,
-`repository`, a scratch git repository on one commit, and `sited`, which
-answers the reads of the site `🌊 Pages` built that `BuiltSite.read` makes.
+a stand-in for a command a bash task runs ahead of the real one on the
+path, and `sited`, which answers the reads of the site `🌊 Pages` built that
+`BuiltSite.read` makes.
 """
 
 from collections.abc   import Collection, Iterable, Mapping, Sequence
 from common.releases   import uploaded
-from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, Repository, Siter, TaskLoader
+from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, Siter, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
 from json              import dumps
 from os                import pathsep
@@ -240,19 +240,6 @@ def placed(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Place
         return folder
 
     return place
-
-
-@fixture
-def repository(tmp_path: Path) -> Repository:
-    """
-    Lays out a scratch git repository in `tmp_path` on one commit holding
-    its `.gitignore`.
-    """
-    made = Repository(tmp_path)
-    made.git("init", "--quiet")
-    made.committed({".gitignore": "/.cache/\n"})
-
-    return made
 
 
 @fixture
