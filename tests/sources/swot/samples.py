@@ -2,8 +2,9 @@
 Pins the samples table, meaning the file the folder holds for each part of
 each fetch and the columns it reads them into, which part an update stages
 again and which file it removes, what the folder's manifest records, what a
-file's footer reads, the one scan the table is read through, and the samples
-it reads near each gauge.
+file's footer reads, the parts staged again to compare with the files kept,
+the one scan the table is read through, and the samples it reads near each
+gauge.
 """
 
 from ast                import parse
@@ -18,6 +19,7 @@ from polars             import DataFrame, col, lit, read_parquet, scan_parquet
 from polars.testing     import assert_frame_equal
 from pydantic_core      import from_json
 from pytest             import MonkeyPatch, Subtests, approx, fixture, mark, param, raises
+from random             import Random
 from unittest.mock      import MagicMock
 
 from tidemark.analysis.geodesy.coast   import Coastline
@@ -228,6 +230,73 @@ def test_an_update_removes_the_file_of_each_part_gone(
 
     assert table.update(cores) == {second: 6}
     assert table.tables == [table.table(second)]
+
+
+@mark.parametrize(
+    "altered",
+    [
+        param(
+            lambda kept, part: read_parquet(kept).head(1).write_parquet(
+                kept,
+                metadata = {"part": Fingerprint.digest(part)}
+            ),
+            id = "fewer samples"
+        ),
+        param(
+            lambda kept, _: read_parquet(kept).write_parquet(
+                kept,
+                metadata = {"part": "0" * 64}
+            ),
+            id = "another part's digest"
+        ),
+        param(lambda kept, _: kept.unlink(), id="gone")
+    ]
+)
+@mark.usefixtures("archive")
+def test_parts_staged_again_read_as_the_files_the_folder_keeps(
+    altered  : Callable[[Path, Path], object],
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that staging every part again into a folder of its own finds
+    nothing differing where the folder is up to date, leaving the folder's
+    files as they were, and names only the part whose kept file holds fewer
+    samples, records another part's digest, or is gone.
+    """
+    first, second = (parted(granule, subset) for granule in granules[:2])
+    table.update(cores)
+
+    assert table.restaged(cores, 5, Random(0)) == []
+    assert table.tables == [table.table(first), table.table(second)]
+
+    altered(table.table(first), first)
+
+    assert table.restaged(cores, 5, Random(0)) == [first.name]
+
+
+@mark.usefixtures("archive")
+def test_staging_again_draws_only_the_count_of_parts_it_is_given(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that staging again draws the count of parts it is given from a
+    fetch rather than every part, so with each kept file gone one part reads
+    as differing where one is drawn.
+    """
+    first, second = (parted(granule, subset) for granule in granules[:2])
+    table.update(cores)
+    table.table(first).unlink()
+    table.table(second).unlink()
+
+    assert table.restaged(cores, 1, Random(0)) == [
+        Random(0).sample(sorted([first, second]), 1)[0].name
+    ]
 
 
 @mark.parametrize(
@@ -454,7 +523,9 @@ def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
     wherever each gauge's box falls on the grid the samples are joined
     on, over samples just inside and just outside the distance in every
     direction from each gauge, and that each row holds the table's columns
-    beside the gauge's key, its position, and the distance.
+    beside the gauge's key, its position, and the distance, every value
+    alike once both are sorted, as a pairing of every sample with every
+    gauge reads them, so the cells the scan keeps lose no sample.
     """
     azimuths = range(-180, 180, 15)
     gauges   = DataFrame(positions).with_row_index(KEY)
@@ -467,15 +538,19 @@ def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
             for azimuth in azimuths
         )
     )
-    named  = [KEY, "latitude", "longitude"]
-    within = read_parquet(tables).select("latitude", "longitude").join(
-        gauges,
+    within = read_parquet(tables).join(
+        gauges.rename(
+            {"latitude": "gauge_latitude", "longitude": "gauge_longitude"}
+        ),
         how = "cross"
-    ).filter(
-        Reach.RADIUS * Position(col("latitude"), col("longitude")).separation(
-            Position(col("latitude_right"), col("longitude_right"))
-        ) <= 5_000
-    ).select(named)
+    ).with_columns(
+        distance = Reach.RADIUS * Position(
+            col("latitude"),
+            col("longitude")
+        ).separation(
+            Position(col("gauge_latitude"), col("gauge_longitude"))
+        )
+    ).filter(col("distance") <= 5_000)
 
     read = Samples.near(5_000, gauges, tables).collect()
 
@@ -484,7 +559,11 @@ def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
         *SampleSchema.columns(),
         KEY, "gauge_latitude", "gauge_longitude", "distance"
     ]
-    assert_frame_equal(read.select(named), within, check_row_order=False)
+    assert_frame_equal(
+        read.sort(read.columns),
+        within.select(read.columns).sort(read.columns),
+        check_exact = True
+    )
 
 
 @mark.usefixtures("data")
@@ -551,12 +630,16 @@ def test_the_join_near_reads_through_hashes_only_the_gauges():
     """
     Asserts that the join `Samples.near` reads through is an equality join
     whose hash table holds the gauges, so the samples pass through it on the
-    streaming engine without being gathered in memory.
+    streaming engine without being gathered in memory, and that the samples
+    are filtered on the key combining band and strip before they reach it.
     """
     plan = Samples.near(5_000, Catalog.shipped().stations, []).explain()
 
     assert "INNER JOIN" in plan
     assert "BUILD SIDE: ForceRight" in plan
+    assert plan.index('(col("band") * 4294967296) + col("strip")') > plan.index(
+        "LEFT PLAN ON"
+    )
     assert 'RIGHT PLAN ON: [col("band"), col("strip")]' in plan
 
 

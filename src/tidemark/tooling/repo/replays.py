@@ -38,13 +38,14 @@ from tidemark.tooling.repo.clones        import Clone
 
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One check a replay runs inside the clone, by the command it runs,
-    whether it passed, and each line it printed.
+    One check a replay runs inside its clone, or `gha:roll` inside the
+    checkout, by the command it runs, whether it passed, and each line it
+    printed.
     """
 
     command: str
     """
-    The command the check runs inside the clone.
+    The command the check runs, joined as a shell would read it.
     """
 
     lines: list[str]
@@ -63,12 +64,14 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def every(
         cls,
         clone    : Clone,
-        commands : Mapping[Checked, Sequence[str]]
+        commands : Mapping[Checked, Sequence[str]],
+        *,
+        caches   : Path
     ) -> dict[Checked, Self]:
         """
-        Runs every one of `commands` inside `clone` at once, as `ran`
-        runs each, each computing into a cache of its own at the clone's
-        `.cache/hamilton/<check>/`, and waits until each has ended.
+        Runs every one of `commands` inside `clone` at once, as `ran` runs
+        each, each computing into a cache of its own at `caches/<check>/`,
+        and waits until each has ended.
 
         Returns:
             What each check found under its name, in the order `commands`
@@ -83,7 +86,7 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             """
             return await gather(
                 *(
-                    cls.ran(clone.path / ".cache" / "hamilton" / name, clone, argv)
+                    cls.ran(caches / name, clone, argv)
                     for name, argv in commands.items()
                 )
             )
@@ -421,7 +424,11 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Returns:
             Each check under its name.
         """
-        checked = Check.every(self.clone, self.checks)
+        checked = Check.every(
+            self.clone,
+            self.checks,
+            caches = self.clone.path / ".cache" / "hamilton"
+        )
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),

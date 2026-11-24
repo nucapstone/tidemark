@@ -155,6 +155,28 @@ def test_a_record_lists_the_parts_a_command_read_among_those_the_store_holds():
     )
 
 
+@mark.usefixtures("data")
+def test_a_record_names_each_part_packed_other_than_recorded_under_its_command():
+    """
+    Asserts that `differing` names each part a command recorded under
+    a SHA-256 other than the one packed for the file at its path below
+    `data/`, whichever directory the command files its parts below, under
+    each command recording any, and passes over a part no tar packed.
+    """
+    kept   = Fingerprint(digests={"a.nc": "aa", "b.nc": "bb"}, manifest=None)
+    record = Origins(
+        compare = {"swot/l2/expert": kept},
+        measure = {
+            "swot/l2/expert": Fingerprint(digests={"c.nc": "cc"}, manifest=None)
+        },
+        schedule = {"l2/expert": kept}
+    )
+
+    assert record.differing(
+        {"swot/l2/expert/a.nc": "aa", "swot/l2/expert/b.nc": "b2"}
+    ) == {"compare": ["swot/l2/expert/b.nc"], "schedule": ["swot/l2/expert/b.nc"]}
+
+
 @mark.usefixtures("recorded")
 def test_a_package_shipping_no_record_reads_as_one_naming_no_part():
     """

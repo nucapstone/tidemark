@@ -1,7 +1,8 @@
 """
 Holds the records the analysis graph reports about its steps, meaning
-`CachedStep`, what the cache records about one result, and `DeclaredStep`,
-one step as the site's drawing of the graph and its card read it.
+`CachedStep`, what the cache records about one result, `DeclaredStep`, one
+step as the site's drawing of the graph and its card read it, and `Recheck`,
+what `tidemark cache --check` finds of the kept results.
 """
 
 from collections.abc import Iterable
@@ -14,6 +15,7 @@ from pydantic        import BaseModel, Field
 from typing          import Literal, Self
 
 from tidemark.analysis.pipeline.promises import Promises
+from tidemark.site.identity.terminal     import Notice
 
 type StepKind = Literal["object", "table"]
 
@@ -126,3 +128,44 @@ class DeclaredStep(BaseModel, extra="forbid", frozen=True):
         said = cleandoc(docstring or "").partition("\n\n")[0]
 
         return " ".join(said.split()).removesuffix(".")
+
+
+class Recheck(BaseModel, extra="forbid", frozen=True):
+    """
+    What computing each kept step again finds, meaning the version of the
+    result each step computes beside the version the cache keeps under the
+    same key, for each step whose key the cache holds.
+
+    A step whose key the cache does not hold is unchecked, since no kept
+    result shares its key to compare with, and after any change to the
+    package that is every step.
+    """
+
+    computed : frozendict[str, str] = frozendict()
+    held     : frozendict[str, str] = frozendict()
+
+    @property
+    def differing(self) -> list[str]:
+        """
+        Writes one line for each step whose result reads differently from
+        the one the cache keeps under its key.
+        """
+        return [
+            f"{step} computes a result other than the one the cache keeps under its key"
+            for step, version in self.held.items()
+            if version != self.computed[step]
+        ]
+
+    @property
+    def unchecked(self) -> list[Notice]:
+        """
+        Names each step whose key the cache does not hold, as a notice.
+        """
+        return [
+            Notice(
+                item   = step,
+                reason = "the cache keeps no result under its key to compare"
+            )
+            for step in self.computed
+            if step not in self.held
+        ]
