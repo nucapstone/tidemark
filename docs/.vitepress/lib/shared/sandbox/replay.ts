@@ -2,14 +2,21 @@ import { LISTED, fedBy, number, partsOf }              from './fields.ts'
 import { DATA, type Datum, type Stamped, type Visual } from './schemas.ts'
 
 /**
- * One check a replay ran inside the clone, by the command it ran, whether it
- * passed, and each line it printed where it found a difference.
+ * One check a replay ran inside the clone, or the update of the samples table
+ * ahead of them, by the command it ran, whether it passed, and each line it
+ * printed where it found a difference.
  */
 interface Check {
   command : string
   lines   : readonly string[]
   passed  : boolean
 }
+
+/**
+ * Each check a replay runs inside the clone, beside the update of the samples
+ * table ahead of them, as `site:replay` names each.
+ */
+type Checked = 'compare' | 'measure' | 'render' | 'samples' | 'schedule' | 'snapshots'
 
 /**
  * One file that differs between the rebuild and the release's own site, which
@@ -30,12 +37,13 @@ export const REPLAY = 'replay.json'
 /**
  * What one replay found, as `site:replay` writes it into `REPLAY` beside
  * the rebuild: the tag it replayed, or none for the working tree, the commit it
- * built, the release whose site it compared the rebuild with, each check, and
- * how the rebuild's files compared with that site's, the release and the
- * comparison both none where it has no release's site to compare with.
+ * built, the release whose site it compared the rebuild with, each check beside
+ * the update of the samples table ahead of them, the update alone where it
+ * failed, and how the rebuild's files compared with that site's, the release
+ * and the comparison both none where it has no release's site to compare with.
  */
 export interface Replayed {
-  checks   : Readonly<Record<'compare' | 'measure' | 'render' | 'schedule' | 'snapshots', Check>>
+  checks   : Readonly<Partial<Record<Checked, Check>>>
   commit   : string
   compared : { differ: readonly Differing[], same: number } | null
   release  : string | null
@@ -55,8 +63,9 @@ export interface Found {
 /**
  * What the replay found for a visual's data: whether the release's parts
  * rebuilt the tables behind the file it reads and matched the ones the package
- * ships, or that the file is drawn from the station catalog the release's
- * package ships, which the replay reads as the release holds it.
+ * ships, that a failed update of the samples table left them unchecked, or that
+ * the file is drawn from the station catalog the release's package ships, which
+ * the replay reads as the release holds it.
  *
  * Args:
  *   visual   : The visual.
@@ -74,7 +83,16 @@ export function dataFound(visual: Stamped, replayed: Replayed | null): Found {
     }
   }
   if (replayed === null) return none(fed)
-  const { lines, passed } = replayed.checks[command as keyof Replayed['checks']]
+  const check = replayed.checks[command as Checked]
+  if (check === undefined) {
+    return {
+      mark : 'none',
+      says : `This replay checked no table behind \`${fed}\`, since \`${replayed.checks.samples!.command}\` failed `
+           + 'before any check started.',
+      word : 'Not checked'
+    }
+  }
+  const { lines, passed } = check
   return passed
     ? {
       mark : 'matched',
@@ -148,5 +166,5 @@ export function pageFound(visual: Visual, replayed: Replayed | null): Found {
  */
 export function findingsOf(visual: Stamped, replayed: Replayed | null): (readonly [string, Found])[] {
   const data = dataFound(visual, replayed)
-  return data.mark === 'none' ? [['Replay', data]] : [['Rebuild', data], ['Files', pageFound(visual, replayed)]]
+  return replayed === null && data.mark === 'none' ? [['Replay', data]] : [['Rebuild', data], ['Files', pageFound(visual, replayed)]]
 }
