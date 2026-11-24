@@ -20,30 +20,32 @@ that no run `Runs` waits on failed there, and that the latest `🌊 CI` on
 `main` passed. The rollover then installs the site's locked packages in the
 checkout, runs every check of `site:replay` over it with an empty Hamilton
 cache, and stages parts of the samples table again, as `Matching` reads
-them, while it watches the runs on that commit, runs `gha:attach` to put
-the pinned files and the site on the draft, and publishes the draft at that
-commit once every check passes, the draft carries each file under its pinned
-digest, and `main` has not moved. It then opens the next minor release's
-milestone or the one `--next` names, moves every open issue and pull request
-into it, and closes the released one, skipping each step an earlier run
-already took. Every run also starts `🌊 Pages` on `main` for the published
-release. A dry run runs the same checks and stages parts again once the
-preflight passes, watching no run and sending nothing. Each stage prints
-on standard error how long it took, as `timed` writes it, with its reason
-beside any taking over a minute.
+them, skipping all three where the `Proof` recorded under `.cache/roll/`
+read the same `Covered` inputs, while it watches the runs on that commit,
+runs `gha:attach` to put the pinned files and the site on the draft, and
+publishes the draft at that commit once every check passes, the draft
+carries each file under its pinned digest, and `main` has not moved. It
+then opens the next minor release's milestone or the one `--next` names,
+moves every open issue and pull request into it, and closes the released
+one, skipping each step an earlier run already took. Every run also starts
+`🌊 Pages` on `main` for the published release. A dry run runs the same
+checks and stages parts again once the preflight passes, watching no run and
+sending nothing. Either records a proof that passes and the parts it staged
+again. Each stage prints on standard error how long it took, as `timed`
+writes it, with its reason beside any taking over a minute.
 """
 
-from collections.abc    import Iterator
+from collections.abc    import Collection, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from cyclopts           import App, Parameter
-from datetime           import datetime, timedelta
+from datetime           import UTC, datetime, timedelta
 from itertools          import takewhile
 from markdown_it        import MarkdownIt
 from operator           import attrgetter
 from packaging.version  import Version
 from pathlib            import Path
-from pydantic           import BaseModel, Field
+from pydantic           import AwareDatetime, BaseModel, Field, ValidationError
 from random             import Random
 from re                 import Pattern, compile
 from shlex              import join
@@ -59,9 +61,9 @@ from yaml               import safe_load
 from drafts.lint                 import Body
 from tidemark.site.identity.logs import pool
 from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.storage.releases import Asset, Milestone, Packs, Release
-from tidemark.sources.storage.store    import Store
-from tidemark.sources.swot.samples     import Samples
+from tidemark.sources.storage.releases import Asset, Milestone, Packed, Packs, Release, Tar
+from tidemark.sources.storage.store    import Fingerprint, Store
+from tidemark.sources.swot.samples     import Restaged, Samples
 from tidemark.tooling.cli.pack         import records
 from tidemark.tooling.repo.clones      import Clone
 from tidemark.tooling.repo.replays     import Check, Replay
@@ -71,6 +73,40 @@ app = App(
     name              = "gha:roll",
     version_flags     = ()
 )
+
+
+class Cached(BaseModel, extra="forbid", frozen=True):
+    """
+    One JSON file a passing proof writes under `.cache/roll/`, which a later
+    run of the rollover reads.
+    """
+
+    @classmethod
+    def recorded(cls, path: Path) -> Self | None:
+        """
+        Reads the record at `path`.
+
+        Returns:
+            That record, or `None` where no file sits there or it does not
+            read as one.
+        """
+        try:
+            return cls.model_validate_json(path.read_bytes())
+        except (FileNotFoundError, ValidationError):
+            return None
+
+    def write(self, path: Path):
+        """
+        Writes the record to `path` as JSON, as `Store.replacing` writes a
+        file, with any folder it needs.
+        """
+        path.parent.mkdir(exist_ok=True, parents=True)
+
+        with Store.replacing(path) as partial:
+            partial.write_text(
+                self.model_dump_json(indent=2) + "\n",
+                encoding = "utf-8"
+            )
 
 
 class Condition(BaseModel, extra="forbid", frozen=True):
@@ -93,6 +129,58 @@ class Condition(BaseModel, extra="forbid", frozen=True):
             f"ready: {self.found}"
             if self.held
             else f"refused: {self.found}. {self.remedy}"
+        )
+
+
+class Covered(BaseModel, extra="forbid", frozen=True):
+    """
+    What a proof of the release reads, meaning the commit the checkout
+    heads, the files under `data/` the pinned tars were packed from, as the
+    record of each tar fingerprints them under the name it is attached as,
+    and the SHA-256 of each lockfile `locked` names, under its path.
+    """
+
+    locked: ClassVar[tuple[str, ...]] = (
+        ".mise/mise.lock", "docs/bun.lock", "uv.lock"
+    )
+    """
+    The lockfiles pinning what the checks run with, below the checkout.
+    """
+
+    commit : str
+    data   : frozendict[str, Packed]
+    locks  : frozendict[str, str]
+
+    def differing(self, proved: Self) -> list[str]:
+        """
+        Names each input that `proved`, what an earlier proof read, holds
+        otherwise, meaning the commit, the tars whose files under `data/`
+        differ, and each lockfile.
+        """
+        tars, locks = (
+            sorted({name for name, _ in now.items() ^ then.items()})
+            for now, then in ((self.data, proved.data), (self.locks, proved.locks))
+        )
+
+        return [
+            *(["the commit"] if self.commit != proved.commit else []),
+            *([f"the data/ files of {', '.join(tars)}"] if tars else []),
+            *locks
+        ]
+
+    @classmethod
+    def read(cls, commit: str, data: Mapping[str, Packed]) -> Self:
+        """
+        Hashes each lockfile `locked` names in the checkout, beside `commit`
+        and `data`, as the preflight read them.
+        """
+        return cls(
+            commit = commit,
+            data   = data,
+            locks  = {
+                name: Fingerprint.digest(Store.repository() / name)
+                for name in cls.locked
+            }
         )
 
 
@@ -201,14 +289,6 @@ class Description(BaseModel, extra="forbid", frozen=True):
         return description
 
 
-class Label(BaseModel, extra="ignore", frozen=True):
-    """
-    One label an issue or a pull request carries, by name.
-    """
-
-    name: str
-
-
 @contextmanager
 def timed(*, reason: str, stage: str) -> Iterator[None]:
     """
@@ -230,6 +310,14 @@ def timed(*, reason: str, stage: str) -> Iterator[None]:
         )
 
 
+class Label(BaseModel, extra="ignore", frozen=True):
+    """
+    One label an issue or a pull request carries, by name.
+    """
+
+    name: str
+
+
 class Matching(BaseModel, extra="forbid", frozen=True):
     """
     The checks a release is held to before any file reaches the draft, as
@@ -248,7 +336,8 @@ class Matching(BaseModel, extra="forbid", frozen=True):
     """
 
     checks   : tuple[Check, ...]
-    restaged : tuple[str, ...] = ()
+    drawn    : tuple[Restaged, ...] = Field(default=(), exclude=True)
+    restaged : tuple[str, ...]      = ()
 
     @property
     def failed(self) -> bool:
@@ -284,7 +373,7 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         )
 
     @classmethod
-    def read(cls) -> Self:
+    def read(cls, checked: Collection[Restaged]) -> Self:
         """
         Installs the site's locked packages in the checkout
         `Store.repository` resolves, which the snapshot check reads past
@@ -294,8 +383,9 @@ class Matching(BaseModel, extra="forbid", frozen=True):
         in a temporary folder, so `tidemark compare --check` and `tidemark
         measure --check` compute every step again from the checkout's
         `data/` against the tables it ships, then stages again `sampled`
-        parts of each fetch of the samples table on a pool of processes, as
-        `Samples.restaged` compares them.
+        parts of each fetch of the samples table on a pool of processes,
+        those `checked` leaves out ahead of the rest, as `Samples.restaged`
+        draws and compares them.
 
         Raises:
             CalledProcessError: Where the install of the site's packages
@@ -325,9 +415,13 @@ class Matching(BaseModel, extra="forbid", frozen=True):
             ),
             pool() as cores
         ):
-            restaged = Samples.over().restaged(cores, cls.sampled, Random())
+            alike = Samples.over().restaged(checked, cores, cls.sampled, Random())
 
-        return cls(checks=tuple(checks.values()), restaged=tuple(restaged))
+        return cls(
+            checks   = tuple(checks.values()),
+            drawn    = tuple(alike),
+            restaged = tuple(part.name for part, held in alike.items() if not held)
+        )
 
 
 class Merge(BaseModel, extra="ignore", frozen=True):
@@ -519,10 +613,12 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
     `.cache/releases/`, a checkout at that commit holding no change, its
     `data/` holding the files each tar was packed from, no run on that
     commit `Runs` waits on failed, and the latest run of `🌊 CI` on `main`
-    passed.
+    passed. Beside them it keeps the record of the files under `data/` that
+    each tar was packed from, under the name the tar is attached as.
     """
 
-    conditions: tuple[Condition, ...] = ()
+    conditions : tuple[Condition, ...]   = ()
+    data       : frozendict[str, Packed] = frozendict()
 
     @property
     def refused(self) -> list[Condition]:
@@ -584,14 +680,15 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         )
 
     @staticmethod
-    def matched(head: str, packs: Packs) -> Condition:
+    def matched(head: str, packed: Mapping[Tar, Packed], packs: Packs) -> Condition:
         """
         Checks that each tar `packs`, the `packs.json` at `head`, pins was
         packed from the files the checkout's `data/` holds, comparing the
         record `tidemark pack` wrote beside each tar in `data/packs/` with
-        the fingerprint of those files, as `Packs.unmatched` compares them.
+        `packed`, the fingerprint of those files, as `Packs.unmatched`
+        compares them.
         """
-        unmatched = packs.unmatched(Store().packs, records(Catalog.shipped()))
+        unmatched = packs.unmatched(Store().packs, packed)
 
         return Condition(
             found = (
@@ -618,9 +715,11 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         if not head:
             return cls()
 
+        packs  = Packs.at(head)
+        packed = records(Catalog.shipped()) if packs else {}
         pinned = (
-            (cls.kept(head, packs, shipment), cls.matched(head, packs))
-            if (packs := Packs.at(head))
+            (cls.kept(head, packs, shipment), cls.matched(head, packed, packs))
+            if packs
             else (
                 Condition(
                     found  = f"{head} pins no release files in packs.json",
@@ -632,8 +731,29 @@ class Preflight(BaseModel, extra="forbid", frozen=True):
         )
 
         return cls(
-            conditions = (*pinned, cls.checked_out(head), Runs.read(head).condition)
+            conditions = (*pinned, cls.checked_out(head), Runs.read(head).condition),
+            data       = {tar.asset: record for tar, record in packed.items()}
         )
+
+
+class Proof(Cached):
+    """
+    One proof of the release that passed, by what it covered, what each
+    check found beside the parts staged again that differed, of which it
+    holds none, and when it ended.
+    """
+
+    covered  : Covered
+    ended    : AwareDatetime
+    matching : Matching
+
+    @property
+    def named(self) -> str:
+        """
+        Names the proof by its commit and when it ended in UTC, to the
+        minute.
+        """
+        return f"{self.covered.commit} was proved at {self.ended:%Y-%m-%d %H:%M} UTC"
 
 
 class Runs(BaseModel, extra="forbid", frozen=True):
@@ -803,6 +923,15 @@ class Runs(BaseModel, extra="forbid", frozen=True):
         return self.read(self.head) if waiting else self
 
 
+class Staged(Cached):
+    """
+    Every part a passing proof staged again, beside the digests each was
+    checked under, which each later proof adds to.
+    """
+
+    parts: frozenset[Restaged] = frozenset()
+
+
 class Rollover(BaseModel, extra="forbid", frozen=True):
     """
     The released milestone, the draft of its release until it is published,
@@ -810,11 +939,13 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     opened it, every open issue and pull request outside it, the description
     the milestone that opens and the one that closes each take, beside the
     commit `main` headed when the run checked `preflight`, the conditions
-    its later steps need, and each description this run drafted.
+    its later steps need, each description this run drafted, and the folder
+    `.cache/roll/` keeps for the released milestone.
     """
 
     closing   : Description
     draft     : ListedRelease | None
+    folder    : Path
     items     : list[int]
     opened    : Milestone | None
     opening   : Description
@@ -855,10 +986,11 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     @property
     def publishing(self) -> str:
         """
-        Writes the step publishing the release at `head`, once the runs it
-        watches end and the checks `Matching` runs pass, after `gha:attach`
-        puts the pinned files and the site on it, or that the release is
-        published already, beside the deploy that follows either.
+        Writes the step publishing the release at `head`, once the runs
+        it watches end and the checks `Matching` runs pass, or passed in
+        a recorded proof, after `gha:attach` puts the pinned files and the
+        site on it, or that the release is published already, beside the
+        deploy that follows either.
         """
         version = self.released.version
 
@@ -868,9 +1000,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         return (
             f"watch {' and '.join(Runs.watched)} on {self.head} while every check of "
             "site:replay runs over this checkout's data/ with an empty Hamilton "
-            "cache and parts of the samples table are staged again, put the files "
-            f"packs.json pins and the site on {version} through gha:attach, publish "
-            f"it at {self.head}, and deploy the site again"
+            "cache and parts of the samples table are staged again, unless a recorded "
+            "proof read the same inputs, put the files packs.json pins and the site on "
+            f"{version} through gha:attach, publish it at {self.head}, and deploy the "
+            "site again"
         )
 
     @property
@@ -961,8 +1094,14 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
     def prove(self, meanwhile: str = ""):
         """
-        Runs the checks `Matching.read` runs over the checkout, naming the
-        release they prove beside `meanwhile`, what runs alongside them.
+        Runs the checks `Matching.read` runs over the checkout, naming
+        the release they prove beside `meanwhile`, what runs alongside
+        them, then records every part staged again in `staged.json` beside
+        `folder` and the proof in `proof.json` in it. Where that file
+        records a proof of all `Covered` reads, it prints that the commit
+        was proved and runs nothing. Otherwise it names each input the
+        recorded proof read otherwise and removes that record before the
+        checks start.
 
         Raises:
             SystemExit: Where the install of the site's packages fails,
@@ -971,10 +1110,26 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                         and each part, and the command to run again.
         """
         version = self.released.version
+        path    = self.folder / "proof.json"
+        parts   = self.folder.parent / "staged.json"
+        covered = Covered.read(self.head, self.preflight.data)
+
+        if proof := Proof.recorded(path):
+            if not (differing := covered.differing(proof.covered)):
+                print(f"ready: {proof.named}", flush=True)
+                return
+
+            print(
+                f"{proof.named}, differing from this run in {', '.join(differing)}",
+                flush = True
+            )
+
+        path.unlink(missing_ok=True)
         print(f"check {version} over this checkout{meanwhile}", flush=True)
+        staged = Staged.recorded(parts) or Staged()
 
         try:
-            matching = Matching.read()
+            matching = Matching.read(staged.parts)
         except CalledProcessError as error:
             raise SystemExit(
                 f"{join(error.cmd)} failed in this checkout, so mise run gha:roll "
@@ -991,6 +1146,9 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 f"{self.rerun} again."
             )
 
+        Staged(parts=staged.parts.union(matching.drawn)).write(parts)
+        Proof(covered=covered, ended=datetime.now(UTC), matching=matching).write(path)
+
     def publish(self):
         """
         Publishes the draft at `head`, the commit `main` headed when
@@ -1000,7 +1158,8 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         checkout keeps, and that `origin/main` holds pin, as `Packs.prune`
         sets out:
 
-        - The checks `Matching.read` runs over the checkout pass, while
+        - The checks `Matching.read` runs over the checkout pass, or passed
+          in the proof `prove` finds recorded over the same inputs, while
           the runs `Runs.watched` names on `head` end, as `Runs.watch`
           waits on them, each having run there and none failing, the latest
           `🌊 CI` on `main` passed, and `main` still heads `head` once the
@@ -1172,6 +1331,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             closing   = closed,
             draft     = shipment.draft,
             drafted   = drafted,
+            folder    = folder,
             head      = head,
             items     = [item.number for item in items if not item.within(opened)],
             opened    = opened,
@@ -1303,8 +1463,9 @@ def main(
     dry_run   : Annotated[
         bool,
         Parameter(
-            help = "Print the changes the rollover sends and run the checks it holds "
-            "the release to, and send none of them."
+            help = "Print the changes the rollover sends and send none of them, "
+            "running the checks it holds the release to unless a recorded proof read "
+            "the same inputs."
         )
     ] = False,
     opening   : Annotated[
@@ -1332,9 +1493,9 @@ def main(
     Prints each condition the rollover checks before it waits on anything
     and each change it sends, then sends them unless `--dry-run` is given,
     a condition does not hold, or the run drafted a description, which then
-    waits for approval of the plan. A dry run of an unpublished draft runs
-    the checks `Rollover.prove` runs, printing how long each took, and sends
-    nothing.
+    waits for approval of the plan. A dry run of an unpublished draft proves
+    it as `Rollover.prove` does, skipping a proof already recorded, printing
+    how long each stage took, and sends nothing.
 
     Raises:
         SystemExit: Where a condition does not hold, naming the command
