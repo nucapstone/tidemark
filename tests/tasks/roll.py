@@ -929,6 +929,28 @@ def test_a_dry_run_names_every_refusal_on_its_closing_line(
     )
 
 
+def test_a_description_that_is_no_text_is_refused_beside_every_other_refusal(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run refuses a description file that does not read as
+    UTF-8, naming it on its closing line beside the other refusals.
+    """
+    answered(unlisted=["Unlisted"])
+    descriptions["closing"].write_bytes(b"caf\xe9\n")
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "0.4.0 blocked by: site.tar holds Unlisted, whose terms docs/licenses.toml "
+        f"does not list; {descriptions['closing']} fails drafts:lint or holds no text"
+    )
+
+
 @mark.parametrize(
     "built, site",
     [

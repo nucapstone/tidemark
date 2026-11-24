@@ -504,7 +504,11 @@ class Description(BaseModel, extra="forbid", frozen=True):
         return cls(
             linted = not failing,
             path   = path,
-            text   = path.read_text(encoding="utf-8"),
+            text   = (
+                ""
+                if any(violation.kind == "unreadable" for violation in failing)
+                else path.read_text(encoding="utf-8")
+            ),
             told   = told
         )
 
