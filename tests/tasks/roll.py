@@ -355,7 +355,7 @@ def checking(
             "    flush = True\n"
             ")\n"
         )
-        checks = {name: (executable, "-c", printing) for name in Checked} | {
+        checks = {name: (executable, "-c", printing) for name in Replay.checks} | {
             Checked.COMPARE: (
                 executable, "-c",
                 printing + "from sys import exit, stderr\n"
@@ -2063,7 +2063,7 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     """
     checking(True)
     monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
-    for name in Checked:
+    for name in Replay.checks:
         (roll.Store.cache("hamilton") / name).mkdir(parents=True)
     monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
     other  = PART.model_copy(update={"name": "b.nc"})
@@ -2087,7 +2087,7 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
         any(path.parent.exists() for path in printed),
         fp.call_count(["mise", "run", "site:install"])
     ) == (
-        dict.fromkeys(map(str, Checked), ("False", tmp_path, "True")),
+        dict.fromkeys(map(str, Replay.checks), ("False", tmp_path, "True")),
         [name != Checked.COMPARE for name in Replay.checks],
         ["Hohonu_tide_Bath_ME holds other readings"],
         ("a.nc",),
