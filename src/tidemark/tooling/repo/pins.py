@@ -32,10 +32,11 @@ class LockCheck(Check):
     at that version, holding an address and a checksum for each platform the
     lockfile covers.
 
-    This is the half of the lockfile's check `repo:audit` runs offline. The
-    other half is the snapshot `lock:check` takes, which fails wherever a
-    fresh `mise lock` writes the lockfile differently, as it does over an
-    altered checksum, and puts the lockfile back afterwards.
+    `lock:check` runs `mise lock --check`, which passes a platform entry
+    with no address wherever mise can look the address up and verify the
+    download against the checksum, so this check is the only one to fail on
+    that entry. `lock:check` also fails on each version a dry run of `mise
+    lock` would prune and on each tool it fails to resolve.
     """
 
     def scan(self) -> Iterator[Finding]:
