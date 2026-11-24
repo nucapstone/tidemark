@@ -30,9 +30,11 @@ class LockCheck(Check):
     at that version, holding an address and a checksum for each platform the
     lockfile covers.
 
-    `lock:check` runs the same check through `mise lock --check`, and
-    also fails on each tool a dry run of `mise lock` would prune or fail
-    to resolve.
+    `lock:check` runs `mise lock --check`, which passes a platform entry
+    with no address wherever mise can look the address up and verify the
+    download against the checksum, so this check is the only one to fail on
+    that entry. `lock:check` also fails on each version a dry run of `mise
+    lock` would prune and on each tool it fails to resolve.
     """
 
     def scan(self) -> Iterator[Finding]:

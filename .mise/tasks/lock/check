@@ -38,8 +38,8 @@ mise lock --check > /dev/null
 log=$(
   {
     MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json \
-      | jq --raw-output '
-          map(select(.new_versions == []) | ".mise/mise.lock locks \(.name), which no config declares, so prune it with: mise lock\n")
+      | jq '
+          map("\(.lockfile) locks \(.name) \((.old_versions - .new_versions)[]), which no config declares, so prune it with: mise lock\n")
           | add // empty
           | halt_error
         '

@@ -2,12 +2,12 @@
 Pins that the `lock:check` task holds `uv.lock`, the lockfile beside each
 task script declaring its own dependencies, and `docs/bun.lock` to the
 published advisories as well as to their manifests, holds `.mise/mise.lock`
-to `mise lock --check` and to the tools a dry run of `mise lock` would prune
-or fail to resolve, and holds `docs/public/mise` to the installer `mise
-generate install-script` writes for the pinned `min_version`, so a finding
-from any of them fails the task and no run changes the lockfile. `bun audit`
-passes over an advisory `AUDIT_IGNORE` lists only while no release patches
-it.
+to `mise lock --check` and to a dry run of `mise lock` that prunes no
+locked version and fails to resolve no tool, and holds `docs/public/mise`
+to the installer `mise generate install-script` writes for the pinned
+`min_version`, so a finding from any of them fails the task and no run
+changes the lockfile. `bun audit` passes over an advisory `AUDIT_IGNORE`
+lists only while no release patches it.
 
 Each case runs the task over the scratch copy the `audited` fixture makes,
 behind stand-ins for `bun`, `gh`, `mise`, and `uv`, which write each call
@@ -60,7 +60,12 @@ def listing(*names: str, new: Sequence[str] = ()) -> str:
     for each of `names` locked at 1.0.0 where it would lock `new` instead.
     """
     entries = [
-        {"name": name, "new_versions": [*new], "old_versions": ["1.0.0"]}
+        {
+            "lockfile"     : ".mise/mise.lock",
+            "name"         : name,
+            "new_versions" : [*new],
+            "old_versions" : ["1.0.0"]
+        }
         for name in names
     ]
 
@@ -84,7 +89,8 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     names, `docs/public/mise` where it names none, as `gh` it runs the real
     `gh` where `LIVE` is set and otherwise prints `PATCHED`, which stands
     for the packages and releases its `--jq` filter reads from an advisory,
-    and it exits 1 where its call matches the shell pattern `FAILING` holds.
+    and where its call matches the shell pattern `FAILING` holds, it writes
+    the call to standard error and exits 1.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -98,7 +104,8 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         f'[ "$call" = "{GENERATE}" ] && cat "${{GENERATED:-docs/public/mise}}"\n'
         f'[ "${{0##*/}}" = gh ] && [ -n "$LIVE" ] && exec "{GH}" "$@"\n'
         '[ "${0##*/}" = gh ] && printf "%s" "$PATCHED"\n'
-        '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
+        '[ -n "$FAILING" ] && case "$call" in '
+        '$FAILING) echo "$call" >&2; exit 1 ;; esac\n'
         "exit 0\n",
         "bun",
         "gh",
@@ -158,32 +165,39 @@ def test_a_failing_check_fails_the_task(
     monkeypatch : MonkeyPatch
 ):
     """
-    Pins that the task exits 1 and runs nothing further once a check it
-    runs exits 1, which is how `uv audit` reports a published advisory
-    against `uv.lock` or a task script's lockfile, `bun audit` one against
-    `docs/bun.lock`, `mise generate install-script` a release it could not
-    read, `mise lock --check` a lockfile a locked install would reject, the
-    dry run of `mise lock` a lockfile it could not resolve, and the locked
-    install a tool the lockfile holds no address for.
+    Pins that the task exits 1, runs nothing further, and passes on what
+    the check wrote to standard error once a check it runs exits 1, which
+    is how `uv audit` reports a published advisory against `uv.lock` or
+    a task script's lockfile, `bun audit` one against `docs/bun.lock`,
+    `mise generate install-script` a release it could not read, `mise lock
+    --check` a lockfile a locked install would reject, the dry run of `mise
+    lock` a lockfile it could not resolve, and the locked install a tool the
+    lockfile holds no address for.
     """
     monkeypatch.setenv("FAILING", failing)
 
-    assert checked(audited).returncode == 1
-    assert fnmatchcase(calls()[-1], failing)
+    ran  = checked(audited)
+    last = calls()[-1]
+
+    assert ran.returncode == 1
+    assert fnmatchcase(last, failing)
+    assert last in ran.stderr
 
 
 @mark.parametrize(
     "locking, status, named",
     [
         param("echo '[]'", 0, "", id="unchanged"),
-        param(listing("zizmor"), 1, f"locks zizmor, {PRUNE}", id="pruned"),
+        param(listing("zizmor"), 1, f"locks zizmor 1.0.0, {PRUNE}", id="pruned"),
         param(
             listing("lychee", "zizmor"),
             1,
-            f"locks lychee, {PRUNE}\n.mise/mise.lock locks zizmor, {PRUNE}",
+            f".mise/mise.lock locks lychee 1.0.0, {PRUNE}\n"
+            f".mise/mise.lock locks zizmor 1.0.0, {PRUNE}",
             id = "pruned-both"
         ),
-        param(listing("gh", new=["1.1.0"]), 0, "", id="moved"),
+        param(listing("gh", new=["1.1.0"]), 1, f"locks gh 1.0.0, {PRUNE}", id="moved"),
+        param(listing("gh", new=["1.0.0", "1.1.0"]), 0, "", id="added"),
         param(
             "echo 'mise WARN  failed to resolve gh' >&2",
             1,
@@ -207,11 +221,12 @@ def test_the_task_leaves_the_lockfile_as_it_found_it(
     status      : int
 ):
     """
-    Pins that the task fails where the dry run of `mise lock` would prune a
-    tool no config declares, naming the tool and the command that prunes it,
-    or reports a tool it failed to resolve while exiting 0, leaves a version
-    change to `mise lock --check`, and never writes the lockfile, so its
-    bytes and the time it last changed stay as the task found them.
+    Pins that the task fails where the dry run of `mise lock` would prune
+    a tool no config declares or a version of one, naming the lockfile, the
+    tool, the version, and the command that prunes it, or reports a tool it
+    failed to resolve while exiting 0, leaves a version the lockfile lacks
+    to `mise lock --check`, and never writes the lockfile, so its bytes and
+    the time it last changed stay as the task found them.
     """
     locked = audited.root / ".mise/mise.lock"
     before = locked.read_bytes(), locked.stat().st_ctime_ns
