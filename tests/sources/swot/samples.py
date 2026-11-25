@@ -13,6 +13,7 @@ from common.granules    import listed, parted, rewritten
 from common.samples     import kept, sample
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from importlib.metadata import version
+from itertools          import product
 from json               import dumps
 from pathlib            import Path
 from polars             import DataFrame, col, lit, read_parquet, scan_parquet
@@ -263,18 +264,21 @@ def test_parts_staged_again_read_as_the_files_the_folder_keeps(
     """
     Asserts that staging every part again into a folder of its own finds
     nothing differing where the folder is up to date, leaving the folder's
-    files as they were, and names only the part whose kept file holds fewer
-    samples, records another part's digest, or is gone.
+    files as they were, and differing only in the part whose kept file holds
+    fewer samples, records another part's digest, or is gone.
     """
     first, second = (parted(granule, subset) for granule in granules[:2])
     table.update(cores)
 
-    assert table.restaged(cores, 5, Random(0)) == []
+    assert set(table.restaged((), cores, 5, Random(0)).values()) == {True}
     assert table.tables == [table.table(first), table.table(second)]
 
     altered(table.table(first), first)
 
-    assert table.restaged(cores, 5, Random(0)) == [first.name]
+    assert {
+        part.name: alike
+        for part, alike in table.restaged((), cores, 5, Random(0)).items()
+    } == {first.name: False, second.name: True}
 
 
 @mark.usefixtures("archive")
@@ -285,18 +289,98 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
     table    : Samples
 ):
     """
-    Asserts that staging again draws the count of parts it is given from a
-    fetch rather than every part, so with each kept file gone one part reads
-    as differing where one is drawn.
+    Asserts that staging again draws the count of parts it is given from
+    a fetch through the generator it is given, so with each kept file
+    gone only the part that generator draws reads as differing where one
+    is drawn.
     """
     first, second = (parted(granule, subset) for granule in granules[:2])
     table.update(cores)
     table.table(first).unlink()
     table.table(second).unlink()
 
-    assert table.restaged(cores, 1, Random(0)) == [
-        Random(0).sample(sorted([first, second]), 1)[0].name
-    ]
+    assert {
+        part.name: alike
+        for part, alike in table.restaged((), cores, 1, Random(0)).items()
+    } == {Random(0).sample(sorted([first, second]), 2)[0].name: False}
+
+
+@mark.parametrize(
+    "count",
+    [param(1, id="unchecked alone"), param(2, id="filled to the count")]
+)
+@mark.usefixtures("archive")
+def test_a_draw_takes_the_parts_not_yet_checked_ahead_of_the_rest(
+    cores    : ThreadPoolExecutor,
+    count    : int,
+    granules : list[Granule],
+    subset   : Subset,
+    subtests : Subtests,
+    table    : Samples
+):
+    """
+    Asserts that staging again draws each part `checked` leaves out before
+    any it holds, whatever the order drawn, fills the count from the parts
+    it holds, and draws from every part where it holds each.
+    """
+    for granule in granules[:2]:
+        parted(granule, subset)
+    table.update(cores)
+    first, second = table.restaged((), cores, 2, Random(0))
+
+    for held, seed in product((first, second), range(4)):
+        with subtests.test(held=held.name, seed=seed):
+            drawn = [*table.restaged({held}, cores, count, Random(seed))]
+            assert (
+                drawn[0] == held,
+                drawn.count(held),
+                len(drawn)
+            ) == (False, count - 1, count)
+
+    assert len(table.restaged({first, second}, cores, count, Random(0))) == count
+
+
+@mark.parametrize(
+    "changed",
+    [param("fetch", id="the part"), param("sampling", id="the sampling")]
+)
+@mark.usefixtures("archive")
+def test_a_part_whose_fetch_or_sampling_changed_is_unchecked_again(
+    changed     : str,
+    cores       : ThreadPoolExecutor,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset,
+    subtests    : Subtests,
+    table       : Samples
+):
+    """
+    Asserts that a part compares equal to itself drawn again, and unequal
+    once the part holds other bytes or what every part is read with changes,
+    so a draw takes it ahead of a part checked under its present digests.
+    """
+    first, second = (parted(granule, subset) for granule in granules[:2])
+    table.update(cores)
+    before = {*table.restaged((), cores, 2, Random(0))}
+
+    assert {drawn.name for drawn in before} == {first.name, second.name}
+    assert {*table.restaged((), cores, 2, Random(0))} == before
+
+    if changed == "fetch":
+        rewritten(first, subset)
+    else:
+        monkeypatch.setattr(Sampling, "libraries", ("polars",))
+
+    now     = {part.name: part for part in table.restaged((), cores, 2, Random(0))}
+    checked = before | {now[second.name]}
+
+    assert now[first.name] not in before
+
+    for seed in range(4):
+        with subtests.test(seed=seed):
+            assert [*table.restaged(checked, cores, 1, Random(seed))] == [
+                now[first.name]
+            ]
 
 
 @mark.parametrize(
@@ -347,6 +431,136 @@ def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
     assert Store.matches(Samples.folder(), table.sampling)
 
 
+@mark.parametrize(
+    "altered, named",
+    [
+        param(lambda table, part: None, False, id="unaltered"),
+        param(lambda table, part: part.unlink(), False, id="part gone"),
+        param(lambda table, part: table.table(part).unlink(), True, id="file removed"),
+        param(
+            lambda table, part: table.table(part).write_bytes(b"PAR1"),
+            True,
+            id = "file cut short"
+        ),
+        param(
+            lambda table, part: read_parquet(table.table(part)).write_parquet(
+                table.table(part),
+                metadata = {"part": "0" * 64}
+            ),
+            True,
+            id = "another part's digest"
+        )
+    ]
+)
+@mark.usefixtures("archive")
+def test_a_part_is_unstaged_where_its_file_does_not_record_the_digest_given_for_it(
+    altered  : Callable[[Samples, Path], object],
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    named    : bool,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that `unstaged` names exactly the part whose samples file is
+    missing, does not read, or records another digest than the one given,
+    whether or not the store still holds the part.
+    """
+    paths    = [parted(granule, subset) for granule in granules[:2]]
+    recorded = {subset: {path.name: Fingerprint.digest(path) for path in paths}}
+    table.update(cores)
+    altered(table, paths[0])
+
+    assert table.unstaged(recorded) == ([paths[0].name] if named else [])
+
+
+@mark.usefixtures("archive")
+def test_every_part_is_unstaged_where_the_folder_was_read_with_anything_else(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that `unstaged` names every part where the folder's
+    `manifest.json` records another coastline than a read takes now, and
+    where the folder holds no manifest.
+    """
+    paths    = [parted(granule, subset) for granule in granules[:2]]
+    recorded = {subset: {path.name: Fingerprint.digest(path) for path in paths}}
+
+    assert table.unstaged(recorded) == [path.name for path in paths]
+
+    table.update(cores)
+    manifest = Store.manifest(Samples.folder())
+    manifest.write_text(
+        dumps(from_json(manifest.read_bytes()) | {"coastline": "0" * 64}),
+        encoding = "utf-8"
+    )
+
+    assert table.unstaged(recorded) == [path.name for path in paths]
+
+
+@mark.usefixtures("data")
+def test_unstaged_parts_are_named_only_where_the_coastline_is_held(table: Samples):
+    """
+    Asserts that `unstaged` raises the error naming the fetch to run where
+    `data/coast/` holds no coastline.
+    """
+    table.coastline.held().unlink()
+
+    with raises(FileNotFoundError, match="mise run data:fetch:coast"):
+        table.unstaged({})
+
+
+@mark.usefixtures("archive")
+def test_an_unsmoothed_part_is_unstaged_where_another_expert_part_is_given(
+    cores    : ThreadPoolExecutor,
+    smoothed : Subset,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that `unstaged` reads the digest an Unsmoothed part's samples
+    file records of its Expert part against the Expert part given for its
+    pass, naming the Unsmoothed part where none or another is given.
+    """
+    expert = parted(listed(214)[0], subset)
+    part   = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    table.update(cores)
+    given   = {smoothed: {part.name: Fingerprint.digest(part)}}
+    matched = given | {subset: {expert.name: Fingerprint.digest(expert)}}
+
+    assert table.unstaged(matched) == []
+    assert table.unstaged(given) == [part.name]
+    assert table.unstaged(given | {subset: {expert.name: "0" * 64}}) == [
+        part.name, expert.name
+    ]
+
+
+@mark.usefixtures("archive")
+def test_a_level_3_part_is_unstaged_only_where_its_own_digest_differs(
+    cores  : ThreadPoolExecutor,
+    subset : Subset,
+    table  : Samples
+):
+    """
+    Asserts that `unstaged` reads a Level 3 part's samples file against the
+    digest of the part alone, whichever Expert part is given for its pass.
+    """
+    expert = parted(listed(214)[0], subset)
+    part   = Path(expert.name.replace("L2_LR_SSH_Expert", "L3_LR_SSH_Unsmoothed"))
+    given  = {subset: {expert.name: Fingerprint.digest(expert)}}
+    table.update(cores)
+    read_parquet(table.table(expert)).write_parquet(
+        table.table(part),
+        metadata = {"part": "0" * 64}
+    )
+
+    assert table.unstaged(given | {table.level3: {part.name: "0" * 64}}) == []
+    assert table.unstaged(given | {table.level3: {part.name: "1" * 64}}) == [part.name]
+
+
 @mark.usefixtures("archive")
 def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
     cores    : ThreadPoolExecutor,
@@ -357,7 +571,7 @@ def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
     """
     Asserts that the file of an Unsmoothed part records the digest of the
     Expert part its corrections come from beside its own, so rewriting that
-    Expert part stages the Unsmoothed part again.
+    Expert part stages the Unsmoothed part again and leaves it unchecked.
     """
     expert = parted(listed(214)[0], subset)
     part   = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
@@ -366,6 +580,7 @@ def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
 
     assert Footer.read(table.table(part)).records(joined)
 
+    checked = {*table.restaged((), cores, 1, Random(0))}
     rewritten(expert, subset)
     table.update(cores)
 
@@ -373,6 +588,7 @@ def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
     assert Footer.read(table.table(part)).records(
         joined | {"expert": Fingerprint.digest(expert)}
     )
+    assert not {*table.restaged((), cores, 1, Random(0))} & checked
 
 
 @mark.usefixtures("archive")

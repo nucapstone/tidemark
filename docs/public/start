@@ -11,7 +11,7 @@
 
   step=mise
   export MISE_DISABLE_UPDATE_WARNING=1
-  pinned=2026.11.9
+  pinned=2026.11.12
   bin=$HOME/.local/bin/mise
   if [ -e "$bin" ] && "$bin" --version 2> /dev/null | awk -F '[. ]' -v pinned="$pinned" '{
     split(pinned, floor, ".")
