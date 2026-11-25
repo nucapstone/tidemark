@@ -164,13 +164,17 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
     def stale(self, command: Command) -> list[Failure]:
         """
         Writes the failure lines that stop `command` writing its tables from
-        the digests, each naming the share that hashes the parts:
+        the digests, each naming the share that hashes the parts unless it
+        names the fetch:
 
         - Each directory a fetch the samples table is read from keeps its
           parts in that holds a part the digests do not name under its
           SHA-256, as `unnamed` counts them
         - The samples table where `Samples.unstaged` names a part the
           digests name
+        - The directory of the Expert passes where it lacks a part the
+          digests name, naming the fetch, since the nadir tracks are read
+          from those parts
         """
         table    = Samples.over()
         link     = documented(f"reproduce/commands#tidemark-{command}")
@@ -179,6 +183,11 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
             {fetch: self.root.get(self.folder(fetch), {}) for fetch in table.fetches}
         )
         unnamed = self.unnamed(self.fingerprints(table.fetches))
+        gone    = [
+            name
+            for name in self.root.get(self.folder(table.expert), {})
+            if not (table.expert.directory / name).is_file()
+        ]
 
         return [
             *(
@@ -200,6 +209,17 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
                     )
                 ]
                 if unstaged else []
+            ),
+            *(
+                [
+                    Failure(
+                        item    = relative(table.expert.directory),
+                        link    = documented("reproduce/commands#tidemark-fetch-swot"),
+                        problem = f"lacks {len(gone):,} of the digested parts",
+                        remedy  = "mise run data:fetch:swot"
+                    )
+                ]
+                if gone else []
             )
         ]
 

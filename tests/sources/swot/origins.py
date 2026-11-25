@@ -586,7 +586,13 @@ def test_a_record_read_from_the_digests_reads_as_one_hashing_the_parts(
     """
     subset, paths = parts(("b.nc", "a.nc"))
     monkeypatch.setattr(Samples, "update", lambda table, cores: {})
-    digests = Digests.staged()
+    digests = Digests(
+        {
+            "swot/l2/expert": dict(
+                reversed(Digests.staged().root["swot/l2/expert"].items())
+            )
+        }
+    )
 
     for path in paths:
         path.unlink()
@@ -645,6 +651,32 @@ def test_tables_rebuilt_from_the_digests_stop_on_each_part_or_sample_they_lack(
         for item, problem in (
             (subset.directory, "holds no digest of 1 of its parts"),
             (Samples.folder(), "lacks 1 of the digested parts")
+        )
+    ]
+
+
+@mark.usefixtures("data", "recorded")
+def test_tables_rebuilt_from_the_digests_stop_where_the_expert_parts_they_name_are_gone(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that rebuilding the tables from the digests stops on one line
+    naming the fetch of the Expert passes where the store no longer holds
+    a part of theirs the digests name, since the nadir tracks are read from
+    those parts.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    Digests.staged().write()
+    paths[0].unlink()
+
+    assert Digests.read().stale("measure") == [
+        Failure(
+            item    = relative(subset.directory),
+            link    = documented("reproduce/commands#tidemark-fetch-swot"),
+            problem = "lacks 1 of the digested parts",
+            remedy  = "mise run data:fetch:swot"
         )
     ]
 
