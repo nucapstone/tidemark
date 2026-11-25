@@ -1,0 +1,250 @@
+"""
+Declares the tables the air temperature fit computes, which `tidemark run`
+writes under `data/runs/` and `tidemark compare` ships. `SensitivitySchema`
+holds each term of the fit of an ultrasonic gauge's error against the air
+temperature, the hour of day, and the season, `SizeSchema` the daily and the
+seasonal size of that error across every reading and at the instants SWOT
+passes, and `CorrectionSchema` how much of it a correction recomputing the
+speed of sound from the air temperature removes.
+"""
+
+from pandera.polars        import Field
+from pandera.typing.polars import DataFrame
+from typing                import TypedDict
+
+from tidemark.sources.gauges.frames import KEY, TableSchema, catalog_key
+
+SAMPLED = ["passes", "readings"]
+"""
+The instants a size is measured at, every paired reading or the readings
+nearest each pass.
+"""
+
+TERMS = ["air", "hour_cosine", "hour_sine", "season_cosine", "season_sine", "trend"]
+"""
+The terms the fit reports beside its intercept, the air temperature's
+slope, the two halves of the daily and the annual harmonic, and the trend.
+"""
+
+
+def reference_key() -> object:
+    """
+    Declares the column naming the gauge or the NOAA station whose readings
+    an ultrasonic gauge's readings are differenced against.
+    """
+    return Field(
+        description = (
+            "The gauge or NOAA station read beside the ultrasonic gauge, named "
+            "as the station catalog files it"
+        )
+    )
+
+
+class SensitivitySchema(TableSchema):
+    """
+    The sensitivity table, one row for each term at each ultrasonic gauge,
+    fitting the gauge's readings less the reference's against the air
+    temperature at a NOAA station, the hour of day, and the season by least
+    squares, with an interval from resampling whole days.
+    """
+
+    air_station: str = Field(
+        description = (
+            "The NOAA station whose air temperature the fit reads, named as the "
+            "station catalog files it"
+        )
+    )
+    coefficient: float = Field(
+        description = (
+            "The term's coefficient, in meters per degree Celsius for the air "
+            "temperature, meters per year for the trend, and meters for each "
+            "half of a harmonic"
+        )
+    )
+    coefficient_ci: float = Field(
+        description = (
+            "The half width of the 95% interval of the coefficient that "
+            "resampling whole days gives, in the coefficient's unit"
+        ),
+        ge = 0
+    )
+    explained: float = Field(
+        description = "The share of the difference's variance the whole fit explains",
+        in_range    = {"max_value": 1, "min_value": 0}
+    )
+    reference     : str   = reference_key()
+    residual_rmsd : float = Field(
+        description = "The root-mean-square difference in meters the whole fit leaves",
+        ge          = 0
+    )
+    station : str = catalog_key()
+    term    : str = Field(description="The term the row reports", isin=TERMS)
+
+    class Config:
+        """
+        Refuses a second row for one term at one gauge.
+        """
+
+        unique = [KEY, "term"]
+
+
+class SizeSchema(TableSchema):
+    """
+    The sizes table, one row for each ultrasonic gauge and the instants its
+    error is measured at, every paired reading or the readings nearest each
+    pass, so the share of the error that averaging over passes removes is
+    read off the two rows.
+    """
+
+    daily: float = Field(
+        description = (
+            "The root-mean-square departure in meters of each reading from its "
+            "own day's mean"
+        ),
+        ge = 0
+    )
+    offset: float = Field(
+        description = (
+            "The mean in meters of the difference at these instants less its "
+            "mean across every paired reading, the share of the error an "
+            "average over these instants keeps"
+        )
+    )
+    readings: int = Field(
+        description = "The paired readings these instants hold, after the screen",
+        ge          = 0
+    )
+    reference : str   = reference_key()
+    rmsd      : float = Field(
+        description = (
+            "The root-mean-square departure in meters of the difference from "
+            "its mean across every paired reading"
+        ),
+        ge = 0
+    )
+    sampled  : str = Field(description="The instants the row measures", isin=SAMPLED)
+    screened : int = Field(
+        description = (
+            "The paired readings the screen dropped as further from the median "
+            "difference than ten scaled median absolute deviations"
+        ),
+        ge = 0
+    )
+    seasonal: float = Field(
+        description = (
+            "The highest monthly mean of the difference less the lowest, in "
+            "meters, over the months these instants reach"
+        ),
+        ge       = 0,
+        nullable = True
+    )
+    station: str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one set of instants at one gauge.
+        """
+
+        unique = [KEY, "sampled"]
+
+
+class CorrectionSchema(TableSchema):
+    """
+    The correction table, one row for each ultrasonic gauge, setting the
+    error a sensor measuring the distance at the mean air temperature's
+    speed of sound would carry against the difference the gauge's readings
+    show, and the spread left once that error is taken out.
+    """
+
+    corrected_rmsd: float = Field(
+        description = (
+            "The root-mean-square departure in meters of the difference from "
+            "its mean once the full correction is taken out"
+        ),
+        ge = 0
+    )
+    distance_m: float = Field(
+        description = (
+            "The mean distance in meters from the sensor down to the water, "
+            "the sensor's elevation less each reading's level"
+        ),
+        ge = 0
+    )
+    mean_air_celsius: float = Field(
+        description = (
+            "The mean air temperature over the paired readings, in degrees "
+            "Celsius"
+        )
+    )
+    reference : str   = reference_key()
+    rmsd      : float = Field(
+        description = (
+            "The root-mean-square departure in meters of the difference from "
+            "its mean before the correction"
+        ),
+        ge = 0
+    )
+    sensor_navd88: float = Field(
+        description = (
+            "The sensor's elevation in meters above NAVD 88, the level the gauge "
+            "reports where its sensor measures no distance"
+        )
+    )
+    share: float = Field(
+        description = (
+            "The least-squares slope of the difference on the full correction, "
+            "the share of the uncorrected speed of sound's error the gauge's "
+            "readings carry"
+        )
+    )
+    share_ci: float = Field(
+        description = (
+            "The half width of the 95% interval of the share that resampling "
+            "whole days gives"
+        ),
+        ge = 0
+    )
+    slope_m_per_celsius: float = Field(
+        description = (
+            "The full correction's change in meters for each degree Celsius, at "
+            "the mean distance and the mean air temperature"
+        )
+    )
+    station: str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
+
+
+CorrectionFrame  = DataFrame[CorrectionSchema]
+SensitivityFrame = DataFrame[SensitivitySchema]
+SizeFrame        = DataFrame[SizeSchema]
+
+
+class Warmed(TypedDict):
+    """
+    The sensitivity, the sizes, and the correction one read of each
+    ultrasonic gauge's series gives, which the analysis graph splits into a
+    step apiece.
+    """
+
+    correction: CorrectionFrame
+    """
+    How much of the error the full speed of sound correction removes.
+    """
+
+    sensitivity: SensitivityFrame
+    """
+    Each term of the fit against the air temperature, the hour, and the
+    season.
+    """
+
+    sizes: SizeFrame
+    """
+    The daily and the seasonal size of the error across every reading and at
+    the passes.
+    """

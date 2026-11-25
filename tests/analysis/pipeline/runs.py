@@ -32,10 +32,11 @@ from tidemark.sources.swot.frames      import Half
 
 pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
-# The tide and measured tables, which the recorded run's two passes leave without a row
+# The tables the recorded run leaves without a row
 UNFIT      = {"constituents", "gaps", "outages", "references", "shortened"}
 UNMEASURED = {"departures", "jumps", "spreads"}
 UNPAIRED   = {"hourly"}
+UNWARMED   = {"correction", "sensitivity", "sizes"}
 
 
 @fixture(scope="module")
@@ -100,6 +101,19 @@ def test_the_recorded_run_sets_no_gauge_beside_a_neighbor(
     Asserts that the recorded run's one gauge, which no entry of
     `neighbors.toml` sets beside a neighbor, leaves the hourly table without
     a row, which the recorder leaves out of the run's record.
+    """
+    assert recorded_run.results[table].height == 0
+
+
+@mark.parametrize("table", sorted(UNWARMED))
+def test_the_recorded_run_fits_no_air_temperature_away_from_machias(
+    table        : str,
+    recorded_run : RecordedRun
+):
+    """
+    Asserts that the recorded run's one gauge, which is neither Machias
+    series, leaves each air temperature table without a row, which the
+    recorder leaves out of the run's record.
     """
     assert recorded_run.results[table].height == 0
 
@@ -372,7 +386,7 @@ def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
 
 @mark.parametrize(
     "table",
-    sorted(set(built(recorded=True).saved) - UNFIT - UNMEASURED - UNPAIRED)
+    sorted(set(built(recorded=True).saved) - UNFIT - UNMEASURED - UNPAIRED - UNWARMED)
 )
 def test_the_viewer_shows_every_table_a_run_saves(table: str, viewer: ModuleType):
     """
