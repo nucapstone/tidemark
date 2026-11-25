@@ -416,18 +416,14 @@ def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     } - {name.removeprefix("--tm-") for name in set_elsewhere} == set()
 
 
-@mark.parametrize("ratio", [1, 2])
 @mark.parametrize("figure", "0123456789")
-def test_each_figure_sits_in_the_middle_of_its_panel(
-    figure   : str,
-    numerals : TTFont,
-    ratio    : int
-):
+def test_each_figure_sits_in_the_middle_of_its_panel(figure: str, numerals: TTFont):
     """
     Asserts the ink of each figure stands within half a device pixel of the
     middle of its panel's field both ways, the swallowtail left out, at a
-    pixel ratio of 1 and of 2, where the cap line set the inset below the
-    panel's top puts that middle half the cap height above the baseline.
+    pixel ratio of 2 and therefore of 1, where the cap line set the inset
+    below the panel's top puts that middle half the cap height above the
+    baseline.
     """
     named      = numerals.getBestCmap()[ord(figure)]
     glyph      = numerals["glyf"][named]
@@ -436,7 +432,7 @@ def test_each_figure_sits_in_the_middle_of_its_panel(
     across     = (glyph.xMin + glyph.xMax - advance) * scale / 2
     down       = (numerals["OS/2"].sCapHeight - glyph.yMin - glyph.yMax) * scale / 2
 
-    assert max(abs(across), abs(down)) * ratio <= 0.5
+    assert max(abs(across), abs(down)) * 2 <= 0.5
 
 
 @mark.parametrize(

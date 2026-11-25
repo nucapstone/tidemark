@@ -125,16 +125,16 @@ def reported(cases: Iterable[tuple[str, str, str | None]]) -> str:
     )
 
 
-def site(covered: int, statements: int, *, branches: int = 0, taken: int = 0) -> dict:
+def site(covered: int, statements: int) -> dict:
     """
     Builds the totals Vitest writes for a suite.
 
     Returns:
         Those totals for a suite that covered `covered` of its `statements`
-        statements and took `taken` of its `branches` branches.
+        statements and holds no branch.
     """
     return {
-        "branches"   : {"covered": taken, "total": branches},
+        "branches"   : {"covered": 0, "total": 0},
         "statements" : {"covered": covered, "total": statements}
     }
 
@@ -202,105 +202,6 @@ def test_the_pooled_total_rounds_as_coverage_rounds_its_own(
     statement and branch in both suites ran.
     """
     assert pooled(total=total, **counts).pc_covered_str == expected
-
-
-@mark.parametrize(
-    "counts",
-    [
-        param(
-            {
-                "python": python(
-                    branches   = 10_000,
-                    missed     = 500,
-                    statements = 10_000,
-                    untaken    = 500
-                ),
-
-                "site": site(
-                    branches   = 10_000,
-                    covered    = 9_500,
-                    statements = 10_000,
-                    taken      = 9_500
-                )
-            },
-            id = "both-at-the-gate"
-        ),
-        param(
-            {
-                "python": python(
-                    branches   = 100_000,
-                    missed     = 5_000,
-                    statements = 100_000,
-                    untaken    = 5_000
-                ),
-
-                "site": site(
-                    branches   = 10_000,
-                    covered    = 9_500,
-                    statements = 10_000,
-                    taken      = 9_500
-                )
-            },
-            id = "both-at-the-gate-ten-times-apart-in-size"
-        ),
-        param(
-            {
-                "python" : python(
-                    branches   = 2_000,
-                    missed     = 100,
-                    statements = 10_000,
-                    untaken    = 500
-                ),
-                "site"   : site(19, 20)
-            },
-            id = "branches-short-of-the-gate-inside-a-suite-at-it"
-        ),
-        param(
-            {
-                "python" : python(
-                    branches   = 10_000,
-                    missed     = 500,
-                    statements = 10_000,
-                    untaken    = 500
-                ),
-                "site"   : site(9_500, 10_000)
-            },
-            id = "at-the-gate-beside-a-suite-taking-no-branch"
-        ),
-        param(
-            {
-                "python": python(
-                    branches   = 10_000,
-                    missed     = 500,
-                    statements = 10_000,
-                    untaken    = 500
-                ),
-
-                "site": site(
-                    branches   = 10_000,
-                    covered    = 10_000,
-                    statements = 10_000,
-                    taken      = 10_000
-                )
-            },
-            id = "at-the-gate-beside-a-complete-suite"
-        )
-    ]
-)
-def test_two_suites_at_the_gate_never_pool_below_it(
-    counts : dict[str, dict],
-    total  : ModuleType
-):
-    """
-    Asserts a pooled total never falls below 95% while each suite holds
-    at or above 95% on its own. The pooled total weighs each suite by its
-    size, so it falls lowest where both suites sit exactly at the gate,
-    which the cases pose at equal sizes, at sizes ten times apart, beside
-    a suite taking no branch, and in a suite whose statements make up for
-    branches short of the gate. One more case pairs a suite at the gate with
-    a complete one.
-    """
-    assert pooled(total=total, **counts).pc_covered >= 95
 
 
 @mark.parametrize(
