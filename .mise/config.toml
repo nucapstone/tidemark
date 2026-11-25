@@ -1,4 +1,4 @@
-min_version = "2026.11.9"
+min_version = "2026.11.12"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
@@ -37,14 +37,14 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://dat
 timeout     = "15s"
 
 [doctor.checks.jq]
-description = "`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through"
+description = "`jq` is installed, which reads each hook payload's `cwd` for `.claude/hooks/hook.sh` and, for `lock:check`, the site's manifests, the advisories `mise audit` reports, and the dry run of `mise lock`"
 hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
 run         = "command -v jq"
 timeout     = "5s"
 
 [doctor.checks.lockfile]
-description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins, beyond one `AUDIT_IGNORE` lists while no release patches it, and `docs/public/mise` is the installer `mise generate install-script` writes for the `min_version` `.mise/config.toml` sets"
-hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed, deleting the advisory from `AUDIT_IGNORE` where the check names it. Where `gh` holds no login, run `gh auth login`, since the check reads each advisory `AUDIT_IGNORE` lists through `gh api`. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back. Where the check names `docs/public/mise`, run the `mise generate install-script` command it prints."
+description = "`uv.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, `.mise/mise.lock` passes `mise lock --check` and locks no tool or version `.mise/config.toml` has dropped and no tool mise fails to resolve, each dependency in `docs/package.json` and `docs/kit/package.json` pins an exact version, no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins or a tool version `.mise/config.toml` pins, beyond one `AUDIT_IGNORE` lists while no release patches it, and `docs/public/mise` is the installer `mise generate install-script` writes for the `min_version` `.mise/config.toml` sets"
+hint        = "Where the check names `mise lock`, run it, which adds each tool the lockfile lacks and prunes each tool or version no config declares, then delete by hand any section it keeps for a tool the config now names another way, and otherwise run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package or a tool a published advisory names to the version the advisory gives as fixed, deleting the advisory from `AUDIT_IGNORE` where the check names it. Where `gh` holds no login, run `gh auth login`, since the check reads each advisory `AUDIT_IGNORE` lists through `gh api`. Where `uv audit`, `bun audit`, or `mise audit` could not reach its advisory database, or mise failed to resolve a tool, rerun once the network is back. Where the check names a dependency that pins no exact version, pin it at the version `docs/bun.lock` records. Where the check names `docs/public/mise`, run the `mise generate install-script` command it prints."
 run         = "mise run lock:check"
 timeout     = "30s"
 
@@ -85,15 +85,17 @@ run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d 
 timeout     = "5s"
 
 [env]
-AUDIT_IGNORE             = "GHSA-fc5q-39xc-vjpf" # A ReDoS in picomatch, reached only through the site's development tools, with no release that fixes it
-HOOKS_STATE_DIR          = "{{config_root}}/.cache/ledger"
-NODE_COMPILE_CACHE       = "{{config_root}}/.cache/node"
-PLAYWRIGHT_BROWSERS_PATH = "{{config_root}}/.cache/playwright"
-PROSE_CACHE_DIR          = "{{config_root}}/.cache/prose"
-PYTHONPYCACHEPREFIX      = "{{config_root}}/.cache/pycache"
-TESTMON_DATAFILE         = "{{config_root}}/.cache/testmon/data"
-UV_LOCKED                = "1"
-_.path                   = ".mise/bin"
+AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf CVE-2026-124249" # A ReDoS in picomatch, reached only through the site's development tools, and the expired cookies `http.cookiejar` keeps in Python 3.15.2, neither with a release that fixes it
+BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
+HOOKS_STATE_DIR           = "{{config_root}}/.cache/ledger"
+NODE_COMPILE_CACHE        = "{{config_root}}/.cache/node"
+NPM_CONFIG_IGNORE_SCRIPTS = "true"
+PLAYWRIGHT_BROWSERS_PATH  = "{{config_root}}/.cache/playwright"
+PROSE_CACHE_DIR           = "{{config_root}}/.cache/prose"
+PYTHONPYCACHEPREFIX       = "{{config_root}}/.cache/pycache"
+TESTMON_DATAFILE          = "{{config_root}}/.cache/testmon/data"
+UV_LOCKED                 = "1"
+_.path                    = ".mise/bin"
 
 [settings]
 auto_install = false

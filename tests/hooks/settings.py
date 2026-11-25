@@ -4,7 +4,8 @@ script and runs that script end to end through `/bin/sh` for each route, the
 way Claude Code does, beside the skill it lists by its name alone. It also
 pins which checkout the script starts the interpreter in for a payload, the
 environment it starts it under, and the mise config pointing the advisory
-ledger at the repository's cache.
+ledger and Bun's cache at the repository's cache and having Bun skip every
+install script.
 """
 
 from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH, frontmatter
@@ -315,6 +316,22 @@ def test_the_mise_config_routes_the_ledger_under_the_repository():
     call when nothing sets it.
     """
     assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+
+
+@mark.parametrize(
+    ("variable", "value"),
+    [
+        param("BUN_INSTALL_CACHE_DIR", "{{config_root}}/.cache/bun", id="the-cache"),
+        param("NPM_CONFIG_IGNORE_SCRIPTS", "true", id="no-scripts")
+    ]
+)
+def test_the_mise_config_sets_how_bun_installs(value: str, variable: str):
+    """
+    Pins that the mise config fills the repository's own cache on every `bun
+    install` and has it skip each package's install script, as a `bun add`
+    typed by hand then does too.
+    """
+    assert MISE["env"][variable] == value
 
 
 @mark.parametrize(

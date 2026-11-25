@@ -5,8 +5,8 @@ import { networkAtRest }         from '../shared/schedule/network.ts'
 
 /**
  * One drawing a page embeds, meaning the module that draws it and the key in
- * `docs/references.bib` of each data product it is drawn from, none for a
- * drawing no data shapes.
+ * `references.bib` of each data product it is drawn from, none for a drawing no
+ * data shapes.
  */
 export interface Figure {
   cites? : readonly string[]

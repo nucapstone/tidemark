@@ -1,11 +1,11 @@
 """
 Pins `Replay`, one replay of a release's data and site, covering where it
-keeps its clone, the checks it runs inside the clone and what it writes of
-them, the fetches it seeds the clone through, the release it compares the
-rebuild with, and the file-by-file comparison it writes beside the rebuild,
-with every command answered by `pytest-subprocess`, so no test reaches
-GitHub, beside a real clone of a tag from each side of the move of the
-shipped files, which a replay finds by name.
+keeps its clone, the update and the checks it runs inside the clone and what
+it writes of them, the fetches it seeds the clone through, the release it
+compares the rebuild with, and the file-by-file comparison it writes beside
+the rebuild, with every command answered by `pytest-subprocess`, so no test
+reaches GitHub, beside a real clone of a tag from each side of the move of
+the shipped files, which a replay finds by name.
 """
 
 from asyncio           import run as awaited
@@ -32,6 +32,7 @@ from tarfile           import ReadError, open as opened
 from tempfile          import TemporaryDirectory
 from unittest.mock     import Mock, call
 
+from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.sources.storage.releases import Pack, Release
 from tidemark.sources.storage.shipped  import Worktrees
 from tidemark.sources.storage.store    import Store
@@ -339,29 +340,38 @@ def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
 @fixture
 def checking(monkeypatch: MonkeyPatch) -> Callable[[str], Replay]:
     """
-    Makes the factory of a replay of tag `1.1.0` whose every check runs the
-    Python program it is given in this interpreter, under the check's name
-    as its one argument, inside a clone directory of the replay's own. Each
-    check runs a real interpreter, since pytest-subprocess 1.6.0 fakes an
-    asyncio process with a pipe transport Python 3.15 cannot finalize.
+    Makes the factory of a replay of tag `1.1.0` whose update and every
+    check run the Python program it is given in this interpreter, under
+    the name of each as its one argument, inside a clone directory of
+    the replay's own holding the `data:measure` task. Each runs a real
+    interpreter, since pytest-subprocess 1.6.0 fakes an asyncio process with
+    a pipe transport Python 3.15 cannot finalize.
 
     Returns:
         The function taking the program.
     """
     def replaying(program: str) -> Replay:
         """
-        Makes the clone directory and points every check at `program`.
+        Makes the clone directory and points the update and every check
+        at `program`.
 
         Returns:
             The replay.
         """
-        replay = Replay(tag="1.1.0")
-        replay.clone.path.mkdir(parents=True)
-        monkeypatch.setattr(
-            Replay,
-            "checks",
-            {name: (executable, "-c", program, name) for name in Checked}
-        )
+        replay  = Replay(tag="1.1.0")
+        measure = replay.clone.path / ".mise" / "tasks" / "data" / "measure"
+        measure.parent.mkdir(parents=True)
+        measure.touch()
+
+        for named in ("checks", "updates"):
+            monkeypatch.setattr(
+                Replay,
+                named,
+                {
+                    name: (executable, "-c", program, name)
+                    for name in getattr(Replay, named)
+                }
+            )
 
         return replay
 
@@ -373,10 +383,10 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
     checking: Callable[[str], Replay]
 ):
     """
-    Asserts that a replay writes beside the clone whether each check passed
-    and every line it printed, to stdout and to stderr alike, in the order
-    the checks are named, each check computing into a cache of its own named
-    for it.
+    Asserts that a replay writes beside the clone whether the update and
+    each check passed and every line it printed, to stdout and to stderr
+    alike, the update first and the checks in the order they are named, each
+    computing into a cache of its own named for it.
     """
     replay = checking(
         "from os import environ\n"
@@ -390,13 +400,14 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
         "compare"   : False,
         "measure"   : True,
         "render"    : True,
+        "samples"   : True,
         "schedule"  : False,
         "snapshots" : True
     }
 
     written = loads(replay.results.read_text(encoding="utf-8"))
 
-    assert list(written) == list(Checked)
+    assert list(written) == [*Replay.updates, *Replay.checks]
     assert written["schedule"] == {
         "command" : join(Replay.checks[Checked.SCHEDULE]),
         "passed"  : False,
@@ -412,28 +423,76 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
 
 
 @mark.usefixtures("data")
-def test_a_replay_runs_its_checks_at_once(checking: Callable[[str], Replay]):
+def test_a_replay_runs_its_checks_at_once_after_the_update(
+    checking: Callable[[str], Replay]
+):
     """
-    Asserts that every check starts before any ends, each marking that it
-    started and passing only once it reads every other check's mark, which
-    checks run one after another never read.
+    Asserts that the update ends before any check starts, passing only where
+    it reads no check's mark, and that every check starts before any ends,
+    each marking that it started and passing only once it reads every other
+    check's mark, which checks run one after another never read.
     """
-    # Each check waits up to 30 s for the others, against the well under a
-    # second the whole test takes when every check starts at once.
+    # Up to 30 s for the others, against under a second when all start at once.
     replay = checking(
         "from pathlib import Path\n"
         "from sys import argv, exit\n"
         "from time import monotonic, sleep\n"
-        f"names = {[str(name) for name in Checked]}\n"
-        "Path(argv[1]).touch()\n"
-        "deadline = monotonic() + 30\n"
+        f"names = {[str(name) for name in Replay.checks]}\n"
         "marks = [Path(name) for name in names]\n"
+        "Path(argv[1]).touch()\n"
+        "if argv[1] == 'samples':\n"
+        "    exit(any(map(Path.exists, marks)))\n"
+        "deadline = monotonic() + 30\n"
         "while not all(map(Path.exists, marks)) and monotonic() < deadline:\n"
         "    sleep(0.01)\n"
         "exit(not all(map(Path.exists, marks)))\n"
     )
 
     assert [name for name, each in replay.check().items() if not each.passed] == []
+
+
+@mark.usefixtures("data")
+def test_a_replay_whose_update_fails_starts_no_check(checking: Callable[[str], Replay]):
+    """
+    Asserts that a replay whose update of the samples table fails starts no
+    check, and writes the update alone beside the clone as a failed check
+    naming its command and each line it printed, which `failed` reads.
+    """
+    replay = checking(
+        "from pathlib import Path\n"
+        "from sys import argv, exit, stderr\n"
+        "Path(argv[1]).touch()\n"
+        "print('read no part', file=stderr)\n"
+        "print('stopped')\n"
+        "exit(1)\n"
+    )
+    replay.check()
+
+    assert loads(replay.results.read_text(encoding="utf-8")) == {
+        "samples": {
+            "command" : join(Replay.updates[Checked.SAMPLES]),
+            "passed"  : False,
+            "lines"   : ["read no part", "stopped"]
+        }
+    }
+    assert replay.failed == [Checked.SAMPLES]
+    assert [name for name in Checked if (replay.clone.path / name).exists()] == [
+        Checked.SAMPLES
+    ]
+
+
+@mark.usefixtures("data")
+def test_a_replay_of_a_tag_without_the_measure_task_runs_the_checks_alone(
+    checking: Callable[[str], Replay]
+):
+    """
+    Asserts that a replay whose clone holds no `data:measure` task, as a tag
+    through 1.2.0 holds none, runs every check with no update before them.
+    """
+    replay = checking("print('checked')")
+    (replay.clone.path / ".mise" / "tasks" / "data" / "measure").unlink()
+
+    assert list(replay.check()) == list(Replay.checks)
 
 
 def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
@@ -982,17 +1041,20 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
 ):
     """
     Asserts that a replay of the working tree links each entry of the local
-    store into its clone's `data/`, leaving each file the clone tracks there
-    in place, and installs the clone's toolchain and packages with neither
-    `mise` nor `uv` held offline, so a clone whose lockfiles pin what the
-    caches lack downloads it.
+    store but its `runs/` into its clone's `data/`, dropping a link to
+    `runs/` the clone already holds and leaving each file the clone tracks
+    there in place, and installs the clone's toolchain and packages with
+    neither `mise` nor `uv` held offline, so a clone whose lockfiles pin
+    what the caches lack downloads it.
     """
     replay = Replay(tag=None)
     store  = Store()
     (store.root / "swot").mkdir()
+    store.runs.mkdir()
     (store.root / ".gitkeep").write_text("", encoding="utf-8")
     (replay.clone.path / "data").mkdir(parents=True)
     (replay.clone.path / "data" / ".gitkeep").write_text("kept", encoding="utf-8")
+    (replay.clone.path / "data" / "runs").symlink_to(store.runs)
     monkeypatch.setattr(
         Clone,
         "checkout",
@@ -1016,11 +1078,12 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     assert (
         linked.is_symlink(),
         linked.resolve(),
+        (replay.clone.path / "data" / "runs").exists(),
         (replay.clone.path / "data" / ".gitkeep").read_text()
     ) == (
         True,
         (store.root / "swot").resolve(),
-        "kept"
+        False, "kept"
     )
     assert [call[:3] for call in fp.calls] == [
         ["mise", "install", "--quiet"],
@@ -1302,6 +1365,25 @@ def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
         *(path for path in checked if not path.endswith(named)),
         *(name for name in named if not any(path.endswith(name) for path in checked))
     ] == []
+
+
+def test_the_update_computes_a_step_the_analysis_graph_declares():
+    """
+    Asserts that the update of the samples table runs `tidemark run` through
+    `mise x` on a step the analysis graph declares.
+    """
+    *launched, step = Replay.updates[Checked.SAMPLES]
+
+    assert launched == ["mise", "x", "--", "tidemark", "run"]
+    assert step in Graph.over().declared
+
+
+def test_the_update_waits_on_a_task_the_checkout_holds():
+    """
+    Asserts that the checkout holds the `data:measure` task file a replay
+    looks for in its clone before it runs the update.
+    """
+    assert (ROOT / ".mise" / "tasks" / "data" / "measure").is_file()
 
 
 @mark.parametrize(

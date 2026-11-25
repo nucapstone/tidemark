@@ -1,6 +1,6 @@
 """
 Defines the fixtures the task tests share, meaning `drafted`, which
-answers one read of the open milestones and the releases carrying `0.4.0`
+answers one read of the open milestones and the releases carrying one tag
 as `Shipment.read` makes it, `headed`, which answers each fetch of `main`
 and each read of the commit it heads, `listed`, which answers the read of
 every page of a GitHub listing a task makes through `gh`, `milestoned`,
@@ -31,23 +31,25 @@ from tidemark.sources.storage.releases import Milestone, Packs, Pin, Release
 @fixture
 def drafted(listed: Lister, milestoned: Lister) -> Drafter:
     """
-    Answers one read of the open milestones and the releases carrying
-    `0.4.0`, as `Shipment.read` in the rollover task makes it.
+    Answers one read of the open milestones and the releases, as
+    `Shipment.read` in the rollover task makes it.
 
     Returns:
         A function registering those listings from the milestones it is
-        given, whether each release is a draft, and the files each carries.
+        given, whether each release is a draft, the files each carries, and
+        the tag they carry.
     """
 
     def answer(
         *,
         drafts     : Iterable[bool],
         milestones : Sequence[dict],
-        assets     : Sequence[dict] = ()
+        assets     : Sequence[dict] = (),
+        tag        : str            = "0.4.0"
     ):
         """
         Registers the listing of `milestones` and of a release carrying
-        `0.4.0` for each of `drafts`, each carrying `assets`.
+        `tag` for each of `drafts`, each carrying `assets`.
         """
         milestoned(list(milestones))
         listed(
@@ -57,7 +59,7 @@ def drafted(listed: Lister, milestoned: Lister) -> Drafter:
                     "assets"   : list(assets),
                     "draft"    : draft,
                     "html_url" : "u",
-                    "tag_name" : "0.4.0"
+                    "tag_name" : tag
                 }
                 for draft in drafts
             ]

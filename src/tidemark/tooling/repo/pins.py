@@ -11,12 +11,14 @@ from functools          import cached_property
 from importlib.metadata import version
 from packaging          import requirements
 from pathlib            import Path
-from re                 import findall, fullmatch, search
+from re                 import findall, search
+from typing             import ClassVar
 from urllib.parse       import urljoin
 
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.site.citations.schemas   import Bibliography
 from tidemark.site.docs.captions       import Caption
+from tidemark.site.docs.inventory      import RENDERED
 from tidemark.site.identity.schemas    import DIGITS, Palette
 from tidemark.site.identity.values     import Faces
 from tidemark.sources.storage.releases import Pack, Release
@@ -30,10 +32,11 @@ class LockCheck(Check):
     at that version, holding an address and a checksum for each platform the
     lockfile covers.
 
-    This is the half of the lockfile's check `repo:audit` runs offline. The
-    other half is the snapshot `lock:check` takes, which fails wherever a
-    fresh `mise lock` writes the lockfile differently, as it does over an
-    altered checksum, and puts the lockfile back afterwards.
+    `lock:check` runs `mise lock --check`, which passes a platform entry
+    with no address wherever mise can look the address up and verify the
+    download against the checksum, so this check is the only one to fail on
+    that entry. `lock:check` also fails on each version a dry run of `mise
+    lock` would prune and on each tool it fails to resolve.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -74,31 +77,30 @@ class LockCheck(Check):
 class ParityCheck(Check):
     """
     Every cross-config pin and shared declaration agrees across its homes,
-    the citation file and `LICENSE.md` included, and every package the site
-    pins, the hatchling build requirement, and each build constraint names
-    one version.
+    the citation file and `LICENSE.md` included, and the hatchling build
+    requirement and each build constraint name one version.
 
     The owners `.github/CODEOWNERS` assigns every path to are compared
     with the GitHub login the citation keeps as each author's alias, in the
     citation's order.
 
     The manifest's license expression and `license-files` are compared
-    with what `docs/licenses.toml` declares for the files the wheel ships,
-    the citation file's license with the declaration's first license, each
+    with what `licenses.toml` declares for the files the wheel ships, the
+    citation file's license with the declaration's first license, each
     license a citation reference names with the declaration, and the title
     of `LICENSE.md` with that license's name. Each pattern the manifest's
     `license-files` names is compared with the files it matches in the
     checkout.
 
     Each file the wheel and the site ship and each release asset is compared
-    with the entries the declaration lists, each package `docs/bundled.json`
+    with the entries the declaration lists, each package `bundled.json`
     records the site's build carrying with the license and the copyright
     lines the declaration lists for it, each family's copyright line with
     the license text beside the face, each asset the declaration names with
     the assets a release carries, each package it lists with the record,
     each file a holder names with the files the checkout ships under its
-    license, each data product in `docs/references.bib` with a source, and
-    each source with an entry.
+    license, each data product in `references.bib` with a source, and each
+    source with an entry.
 
     The manifest's `requires-python` is compared with three values:
 
@@ -130,6 +132,11 @@ class ParityCheck(Check):
     The runner image each job names is compared with the first job's across
     every workflow, and each third-party action's pin with the pin its first
     workflow step names.
+    """
+
+    record: ClassVar[Path] = RENDERED / "bundled.json"
+    """
+    What the site's build records of each package its bundle carries.
     """
 
     @property
@@ -197,7 +204,7 @@ class ParityCheck(Check):
 
         return [
             Parity(
-                label   = f"docs/bundled.json {package} ↔ docs/licenses.toml",
+                label   = f"{self.record} {package} ↔ {Licensing.file}",
                 left    = [held["license"], *held["copyrights"]],
                 right   = declared.get(package, "no license"),
                 subject = "bundled package license"
@@ -211,7 +218,7 @@ class ParityCheck(Check):
         Reads what the site's build records of each package its bundle
         carries.
         """
-        return self.tree.parsed("docs/bundled.json")
+        return self.tree.parsed(self.record)
 
     @property
     def copyrights(self) -> list[Parity]:
@@ -230,13 +237,13 @@ class ParityCheck(Check):
             for key, (entry, lines) in fonts.items()
             for parity in (
                 Parity(
-                    label   = f"docs/licenses.toml {key} copyright lines ↔ its texts",
+                    label   = f"{Licensing.file} {key} copyright lines ↔ its texts",
                     left    = sorted(each.copyright for each in entry.families),
                     right   = lines,
                     subject = "font copyright"
                 ),
                 Parity(
-                    label = f"docs/licenses.toml {key} Reserved Font Names ↔ its texts",
+                    label = f"{Licensing.file} {key} Reserved Font Names ↔ its texts",
                     left  = sorted(
                         each.reserved for each in entry.families if each.reserved
                     ),
@@ -251,8 +258,7 @@ class ParityCheck(Check):
     @cached_property
     def declared(self) -> Licensing:
         """
-        Reads `docs/licenses.toml` from the checkout in the working
-        directory.
+        Reads `licenses.toml` from the checkout in the working directory.
         """
         return Licensing.read(Path())
 
@@ -379,19 +385,19 @@ class ParityCheck(Check):
                 subject = "site address"
             ),
             Parity(
-                label   = "pyproject.toml license ↔ docs/licenses.toml",
+                label   = f"pyproject.toml license ↔ {Licensing.file}",
                 left    = project["license"],
                 right   = terms.expression(wheel),
                 subject = "license"
             ),
             Parity(
-                label   = "pyproject.toml license-files ↔ docs/licenses.toml",
+                label   = f"pyproject.toml license-files ↔ {Licensing.file}",
                 left    = str(project["license-files"]),
                 right   = str(terms.texts(wheel)),
                 subject = "license file"
             ),
             Parity(
-                label = "CITATION.cff license ↔ docs/licenses.toml, its first license",
+                label   = f"CITATION.cff license ↔ {Licensing.file}, its first license",
                 left    = citation.license,
                 right   = terms.code,
                 subject = "license"
@@ -488,7 +494,7 @@ class ParityCheck(Check):
         """
         return [
             Parity(
-                label = f"CITATION.cff {reference.title} license ↔ docs/licenses.toml",
+                label = f"CITATION.cff {reference.title} license ↔ {Licensing.file}",
                 left  = reference.license,
                 right = (
                     reference.license
@@ -575,28 +581,12 @@ class ParityCheck(Check):
 
     def ranges(self) -> Iterator[Finding]:
         """
-        Names each version specifier that gives a range where the repository
-        needs one version:
-
-        - A package `docs/package.json` pins loosely, which the lockfile
-          check would pass, leaving out one of the site's own workspaces,
-          which the `workspace:*` protocol links from the repository
-        - The hatchling build requirement
-        - Each build constraint beneath it
+        Names the hatchling build requirement, or a build constraint beneath
+        it, wherever it gives a range rather than one version.
 
         Hatchling and its own dependencies are resolved outside `uv.lock`,
         so only an exact pin here holds them to one version.
         """
-        if loose := [
-            name for name, pin in self.site.items() if not fullmatch(
-                r"workspace:\*|\d+\.\d+\.\d+(?:-[\w.]+)?",
-                pin
-            )
-        ]:
-            yield Finding(
-                message = "docs/package.json pins no exact version for "
-                f"{self.serial(loose)}"
-            )
         if not any(
             pin.name == "hatchling" and self.exact(pin)
             for pin in map(

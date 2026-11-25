@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount }      from '@vue/test-utils'
-import { describe, expect, vi }        from 'vitest'
-import { defineComponent, h, markRaw } from 'vue'
+import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, vi }                    from 'vitest'
+import { defineComponent, h, markRaw }             from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -64,6 +64,14 @@ const feet = (shown: VueWrapper): string[] =>
   shown.findAll('[role="region"] > div').map(panel => panel.element.lastElementChild?.textContent ?? '')
 
 /**
+ * Each side's header in the split preview, the release's and then the
+ * rebuild's.
+ */
+async function headers(): Promise<DOMWrapper<Element>[]> {
+  return (await opened()).findAll('span:has(> [title^="127.0.0.1:"])')
+}
+
+/**
  * The walkthrough with every step open, once the page has drawn them.
  */
 async function opened(): Promise<VueWrapper> {
@@ -111,6 +119,37 @@ describe('the walkthrough', () => {
     const shown = walked()
     await shown.find('[role="region"] button.group').trigger('click')
     expect(shown.find('[aria-expanded="true"]').attributes('aria-controls')).toMatch(/-panel-2$/u)
+  })
+
+  test('names each site a step opens by its full address', async () => {
+    const links = (await opened()).findAll('a[href^="http://127.0.0.1:"]')
+    expect(links.map(link => [link.attributes('href'), link.get('span').text()])).toStrictEqual([
+      ['http://127.0.0.1:4173', '127.0.0.1:4173'],
+      ['http://127.0.0.1:4174', '127.0.0.1:4174'],
+      ['http://127.0.0.1:4174/reproduce/sandbox/', '127.0.0.1:4174']
+    ])
+  })
+})
+
+describe('the split preview', () => {
+  test('heads each side with its name and its port alone, the full address as the port’s title', async () => {
+    expect((await headers()).map(head => Array.from(head.element.children, part => [
+      part.textContent, part.getAttribute('title')
+    ]))).toStrictEqual([
+      [['Release 1.3.0', null], [':4173', '127.0.0.1:4173']],
+      [['The rebuild', null], [':4174', '127.0.0.1:4174']]
+    ])
+  })
+
+  test('sets each header’s name and port in one row, wrapping neither the row nor the name', async () => {
+    expect((await headers()).map(head => [
+      head.classes().filter(name => /block|flex|grid/u.test(name)),
+      head.get('.caps > span').classes('whitespace-nowrap')
+    ])).toStrictEqual([[['flex'], true], [['flex'], true]])
+  })
+
+  test('positions each port relative to its place in the header', async () => {
+    expect((await headers()).map(head => head.get('[title]').classes('relative'))).toStrictEqual([true, true])
   })
 })
 

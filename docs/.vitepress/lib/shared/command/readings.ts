@@ -18,7 +18,7 @@ export interface Reading {
 }
 
 /**
- * One study `docs/references.bib` holds, as the render task writes it.
+ * One study `references.bib` holds, as the render task writes it.
  */
 interface Study {
   authors : string

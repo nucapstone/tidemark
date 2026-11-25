@@ -94,7 +94,7 @@ mise run data:catalog -- --check
 
 ### `tidemark cite`
 
-Prints the footnote definition citing each study or data product named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
+Prints the footnote definition citing each study or data product named by its key in `src/tidemark/site/citations/tables/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
 
 Prints a failure line for each key no entry in the file holds, and exits 1 without printing any definition, as it does when neither a key nor `--check` is given.
 
@@ -145,6 +145,8 @@ A table is read back from the analysis graph's cache wherever its code, the data
 
 A rebuild also records in the package's `parts.json` every part of each SWOT file the samples and the nadir tracks are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names.
 
+Under `--only parts` the check hashes each SWOT part `parts.json` records, prints the failure line `--check` prints for each one missing or differing, and keeps the digest of each part it hashed in `data/swot/digests.json`. Under `--only tables` it computes the tables from the samples table, the series, and the Expert passes the nadir tracks come from, each of which it hashes, whether or not the store holds the other parts. It prints the failure lines `--check` prints for each such pass, each gauge, and the record itself, then one for each directory holding another part `data/swot/digests.json` does not name under the recorded SHA-256 and one where the samples table does not hold each part's samples as this code reads them from a part of that SHA-256. Where it prints any line, it exits 1 before computing anything.
+
 ```console
 tidemark compare [OPTIONS]
 ```
@@ -152,6 +154,7 @@ tidemark compare [OPTIONS]
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `--check` | No value | Off | *Computes the comparison from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing it, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part* |
+| `--only` | One of `parts`, `tables` | Optional | *Run one share of `--check` alone, where `parts` hashes the SWOT parts `parts.json` records and computes nothing, and `tables` computes the tables on the digests `parts` kept* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the comparison once the fetches have added passes or readings:
@@ -164,6 +167,13 @@ Compute the same tables without writing anything:
 
 ```bash
 mise run data:compare -- --check
+```
+
+Run the same check as two shares, the first where the store holds the parts:
+
+```bash
+mise run data:compare -- --only parts
+mise run data:compare -- --only tables
 ```
 
 ### `tidemark downloads`
@@ -530,6 +540,8 @@ A table is read back from the analysis graph's cache wherever its code, the data
 
 A rebuild also records in the package's `parts.json` every part of each SWOT file the samples are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names.
 
+Under `--only parts` the check hashes each SWOT part `parts.json` records, prints the failure line `--check` prints for each one missing or differing, and keeps the digest of each part it hashed in `data/swot/digests.json`. Under `--only tables` it computes the tables from the samples table and the series, whether or not the store holds the parts. It prints the failure lines `--check` prints for each gauge and the record itself, then one for each directory holding a part `data/swot/digests.json` does not name under the recorded SHA-256 and one where the samples table does not hold each part's samples as this code reads them from a part of that SHA-256. Where it prints any line, it exits 1 before computing anything.
+
 ```console
 tidemark measure [OPTIONS]
 ```
@@ -537,6 +549,7 @@ tidemark measure [OPTIONS]
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `--check` | No value | Off | *Computes the tables from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part* |
+| `--only` | One of `parts`, `tables` | Optional | *Run one share of `--check` alone, where `parts` hashes the SWOT parts `parts.json` records and computes nothing, and `tables` computes the tables on the digests `parts` kept* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Rebuild the tables once the fetches have added passes or readings:
@@ -549,6 +562,13 @@ Compute the same tables without writing anything:
 
 ```bash
 mise run data:measure -- --check
+```
+
+Run the same check as two shares, the first where the store holds the parts:
+
+```bash
+mise run data:measure -- --only parts
+mise run data:measure -- --only tables
 ```
 
 ### `tidemark pack`
@@ -581,7 +601,7 @@ Where `gh` cannot read the published releases, it prints a failure line naming `
 
 Once every tar is written, it pins each tar or piece and `NOTICE.md` in the package's `packs.json`, by the SHA-256 and the size of each, beside the SHA-256 of the package's `parts.json`, and links each into `.cache/releases/` under its SHA-256, where `gha:attach` uploads it from and a seed finds it, so committing `packs.json` beside `parts.json` names what the next release spans. Each tar or piece a published release already carries under the same name and digest, as `gh` lists every release, is pinned to the first release published carrying it, which a seed downloads it from, and `gha:attach` uploads only the rest, beside `NOTICE.md`, which every release carries itself.
 
-Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `docs/licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each source's tar, how many files its tars hold, and their size in bytes, beside how many tars they take where they take more than one, or how many pieces where the one tar takes more than one, and `kept` where it kept every tar, or how many it kept. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
+Where the catalog's answers, any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json` and `revisions.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. A tar falling under no source in `src/tidemark/site/citations/tables/licenses.toml`, or holding a source whose terms it does not list, prints a failure line and exits 1 the same way. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each source's tar, how many files its tars hold, and their size in bytes, beside how many tars they take where they take more than one, or how many pieces where the one tar takes more than one, and `kept` where it kept every tar, or how many it kept. Should the Level 3 tar, read back, hold a part lacking what the pipeline adds, it prints a failure line for each and exits 1.
 
 Under `--release`, it packs nothing under `data/packs/`, and instead writes the Level 3 tar that release carries into `.cache/repacked/<tag>/` as a tar of parts holding those additions, measured from the coastline `data/coast/` holds, keeping that tar's manifest and every variable, so the tag's own code reads the new tar's parts as it read the old tar's.
 
@@ -740,7 +760,7 @@ Updates the data and the tables the package ships for the open issue `--issue` n
 5. Where a record was rebuilt, renders the page regions through `mise run docs:render` and runs the tests the changed tables reach through `mise run py:affected` and `mise run site:affected`, recording again the values the tests marked `data` pin where any test fails
 6. Commits the files that changed on the issue's branch and pushes it, commenting on the open pull request closing the issue, or opening a draft one titled `[<issue>] <title>` that closes it, with its labels and its milestone, where no CI runs until it is marked ready
 
-It asks before fetching whether to ask every source for every file again, defaulting to no, below the lines each check that fails prints, which name how many rows a table holds in the package and in a rebuild and how many the two share, whether to rebuild that record, defaulting to yes, once the tests fail whether to record the values again, defaulting to yes, and once a file has changed whether to carry them to the pull request, defaulting to yes. Once nothing has changed, every fetch passed, and the checkout is `main`'s head, it asks whether to roll the release, below the plan `mise run gha:roll -- --dry-run` prints once it has run the checks the roll holds the release to, defaulting to no, and offers nothing where one fails.
+It asks before fetching whether to ask every source for every file again, defaulting to no, below the lines each check that fails prints, which name how many rows a table holds in the package and in a rebuild and how many the two share, whether to rebuild that record, defaulting to yes, once the tests fail whether to record the values again, defaulting to yes, and once a file has changed whether to carry them to the pull request, defaulting to yes. Once nothing has changed, every fetch passed, and the checkout is `main`'s head, it asks whether to roll the release, below the plan `mise run gha:roll -- --dry-run` prints, once the checks the roll holds the release to pass, defaulting to no, and offers nothing where one fails.
 
 A run that stops partway records each step it finished under `.cache/update/`, and a rerun from the same commit carries on past them, over the files the stopped run left uncommitted. A run in which a fetch failed records no step finished, so a rerun fetches every source again.
 

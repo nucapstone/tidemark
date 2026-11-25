@@ -4,7 +4,7 @@ Beside the subcommands [The Command Line](commands.md) sets out, [`mise`](https:
 
 ## Running a Task
 
-The tasks run most often answer to a one-word alias, so `mise audit` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
+The tasks run most often answer to a one-word alias, so `mise vet` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
 
 Whatever follows the task name reaches the tool the task wraps wherever the task's file passes it on, so `mise test -k prepare` hands `-k prepare` to `pytest`.
 
@@ -74,13 +74,13 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 
 ### Locks
 
-The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails on a version a published advisory names. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails on a version of a package or a pinned tool that a published advisory names, or on a dependency of the site's that pins no exact version. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
 
 <!-- tidemark-tasks-lock -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
 | `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
@@ -111,7 +111,7 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
+| `mise vet` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
 | `mise bump` | `repo:bump` | *Move the version to the next minor release* |
 | `mise check` | `repo:check` | *Run the lints, the type check, and the tests a change reaches, the check before each commit, leaving the full suite to CI and `mise verify`* |
 | `mise merges` | `repo:merges` | *Report how a commit merges with each open pull request* |
@@ -141,14 +141,14 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise run site:affected` | `site:affected` | *Run the site tests whose module graph reaches a file changed since the branch left `main`, forwarding any further arguments* |
-| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core`, at 390 and 768 px for a page wider than the viewport, at 390 and 1024 px for install terminal type other than 14 px, at 1280 px for an install terminal row wider than its screen, and at 1280 px for the Reproduce overview's open step's words off their 340 px column, at 1281 and 1920 px for its preview off 33% of the step's width, at 1280 and 1920 px for another page of the section without its On This Page column, at every width for the overview's walkthrough short of the window's width, its title words over the rose, its cards off one pair of edges, its line of soundings off the buoys, the walkthrough or its cards on a ground of their own in either scheme, a section after it, or a pick of a release that moves its title card, sets the chip past the card's content edge, sets its caret other than 10 px after the chip's words, or sets the caption off its place beside the chip from a tablet up, or a listed release whose mark sits off its row's middle, whose detail sits off its place under its title's left edge, or whose row stands under 56 px tall, at 1280 px, and at 390 px on a touch phone once tapped open and shut, for the release chip's detail off ink while hovered or open, or a row's detail in ink, in either scheme, at 1280 and 1920 px for its footer off its 688 px column, for a rule along its edge that fails to bring its sidebar over and take it away, for a rule or a bar's left section off the sidebar's color in either scheme, and for an arrival that peeks the sidebar out other than once or under reduced motion, at 390 and 768 px for an On This Page on the overview or a Menu that fails to open its sidebar, under Playwright Test* |
+| `mise axe` | `site:axe` | *Check every built page in both schemes for accessibility violations through `axe-core`, at 390 and 768 px for a page wider than the viewport, at 390 and 1024 px for install terminal type other than 14 px, at 1280 px for an install terminal row wider than its screen, and at 1280 px for the Reproduce overview's open step's words off their 340 px column, at 1281 and 1920 px for its preview off 33% of the step's width, at 1280 and 1920 px for another page of the section without its On This Page column, at every width for the overview's walkthrough short of the window's width, its title words over the rose, its cards off one pair of edges, its line of soundings off the buoys, the walkthrough or its cards on a ground of their own in either scheme, a section after it, or a pick of a release that moves its title card, sets the chip past the card's content edge, sets its caret other than 14 px inside the chip's right edge, other than 10 px after the chip's words beneath a desk, or within 10 px of them on one, or sets the caption off its place beside the chip from a tablet up, or a listed release whose mark sits off its row's middle, whose detail sits off its place under its title's left edge, or whose row stands under 56 px tall, at 1920 px for the release chip other than 264 px wide or off either edge of its open list in either scheme, at 1280 px, and at 390 px on a touch phone once tapped open and shut, for the release chip's detail off ink while hovered or open, or a row's detail in ink, in either scheme, at 1280 and 1920 px for its footer off its 688 px column, for a rule along its edge that fails to bring its sidebar over and take it away, for a rule or a bar's left section off the sidebar's color in either scheme, and for an arrival that peeks the sidebar out other than once or under reduced motion, at 390 and 768 px for an On This Page on the overview or a Menu that fails to open its sidebar, under Playwright Test* |
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys, or under `SITE_BUILT` hold the site already there to the commit checked out* |
 | `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them* |
-| `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
+| `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile, skipped while docs/node_modules holds an install newer than both manifests and the lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
-| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
+| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with `stylelint`, as annotations under GitHub Actions* |
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, the built sheet and every style a page sets for a length, a time, an opacity, a curve, a color, a scale, or a stacking order no declared value supplies, every opacity a page writes flat, and every coordinate written past the places a drawing rounds to* |
 | `mise reel` | `site:reel` | *Write the drawing in motion the README opens on to docs/assets/reel.gif from the modules that draw it* |

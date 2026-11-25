@@ -6,14 +6,16 @@ import { built, listed }                                   from '../../common/sa
 const visual = (key: string) => listed.find(each => each.key === key)!
 
 /**
- * A replay whose schedule rebuilt differently and whose example matched, and
- * whose rebuild differs from the release's site in the schedule page alone.
+ * A replay whose update of the samples table passed, whose schedule rebuilt
+ * differently and whose example matched, and whose rebuild differs from the
+ * release's site in the schedule page alone.
  */
 const REPLAYED: Replayed = {
   checks: {
     compare   : { command: 'mise run data:compare -- --check', lines: [], passed: true },
     measure   : { command: 'mise run data:measure -- --check', lines: [], passed: true },
     render    : { command: 'mise run docs:render -- --check', lines: [], passed: true },
+    samples   : { command: 'mise x -- tidemark run samples', lines: [], passed: true },
     schedule  : { command: 'mise run data:schedule -- --check', lines: ['looks holds 3309 rows', 'cycles holds 57 rows'], passed: false },
     snapshots : { command: 'mise run site:test', lines: [], passed: true }
   },
@@ -31,6 +33,14 @@ const REPLAYED: Replayed = {
 }
 
 /**
+ * A replay whose update of the samples table failed, so no check of it ran.
+ */
+const STOPPED: Replayed = {
+  ...REPLAYED,
+  checks: { samples: { command: 'mise x -- tidemark run samples', lines: ['stopped'], passed: false } }
+}
+
+/**
  * A replay of the working tree, which no release carrying a site was compared
  * with.
  */
@@ -41,6 +51,7 @@ describe('what a replay found for a visual’s data', () => {
     { key: 'pass',     mark: 'matched', replayed: REPLAYED, word: 'Matches'      },
     { key: 'ring',     mark: 'differs', replayed: REPLAYED, word: 'Differs'      },
     { key: 'catalog',  mark: 'catalog', replayed: REPLAYED, word: 'As shipped'   },
+    { key: 'ring',     mark: 'none',    replayed: STOPPED,  word: 'Not checked'  },
     { key: 'ring',     mark: 'none',    replayed: null,     word: 'Not replayed' }
   ])('reads $word for $key', ({ key, mark, replayed, word }) => {
     expect(dataFound(visual(key), replayed)).toMatchObject({ mark, word })
@@ -48,6 +59,13 @@ describe('what a replay found for a visual’s data', () => {
 
   it('names each table a rebuild reads differently, joined as a sentence joins a list', () => {
     expect(dataFound(visual('ring'), REPLAYED).says).toContain('since looks holds 3309 rows and cycles holds 57 rows.')
+  })
+
+  it('names the update of the samples table that failed before any check started', () => {
+    expect(dataFound(visual('ring'), STOPPED).says).toBe(
+        'This replay checked no table behind `passes.json`, since `mise x -- tidemark run samples` '
+      + 'failed before any check started.'
+    )
   })
 })
 
@@ -83,6 +101,7 @@ describe('what a replay found for the files a visual feeds', () => {
 describe('the rows the glass names what a replay found in', () => {
   it.each([
     { key: 'ring',    replayed: REPLAYED, rows: ['Rebuild', 'Files'] },
+    { key: 'ring',    replayed: STOPPED,  rows: ['Rebuild', 'Files'] },
     { key: 'catalog', replayed: null,     rows: ['Rebuild', 'Files'] },
     { key: 'ring',    replayed: null,     rows: ['Replay']           }
   ])('names $rows for $key', ({ key, replayed, rows }) => {

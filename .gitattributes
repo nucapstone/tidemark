@@ -1,8 +1,7 @@
-*                                                  text=auto eol=lf
-uv.lock                                            linguist-generated=true
-.mise/mise.lock                                    linguist-generated=true
-.mise/tasks/gha/summarize.py.lock                  linguist-generated=true
-docs/bun.lock                                      linguist-generated=true
-docs/.vitepress/config/stylelint-suppressions.json linguist-generated=true
-docs/.vitepress/lib/shared/terrain/grid.json       linguist-generated=true
-docs/public/terrain/soundings.svg                  linguist-generated=true
+*                                            text=auto eol=lf
+uv.lock                                      linguist-generated=true
+.mise/mise.lock                              linguist-generated=true
+.mise/tasks/gha/summarize.py.lock            linguist-generated=true
+docs/bun.lock                                linguist-generated=true
+docs/.vitepress/lib/shared/terrain/grid.json linguist-generated=true
+docs/public/terrain/soundings.svg            linguist-generated=true

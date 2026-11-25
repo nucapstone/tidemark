@@ -21,14 +21,23 @@ pytestmark = mark.reads(".mise", "src/tidemark/tooling/startup")
 
 
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])
-def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(name: str):
+def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(
+    monkeypatch : MonkeyPatch,
+    name        : str,
+    tmp_path    : Path
+):
     """
     Asserts that a command `mise x` runs from a directory below the root of
     the checkout finds `name` at `.mise/bin/<name>`, in the directory the
     `_.path` of `.mise/config.toml` names relative to the checkout rather
     than to the working directory, ahead of any program of that name the
-    machine already holds.
+    machine already holds. `MISE_SHIMS_DIR` and `MISE_SYSTEM_SHIMS_DIR` name
+    a directory outside the caller's path, since mise keeps every folder
+    ahead of either shims folder on that path in front of `.mise/bin`.
     """
+    monkeypatch.setenv("MISE_SHIMS_DIR", str(tmp_path))
+    monkeypatch.setenv("MISE_SYSTEM_SHIMS_DIR", str(tmp_path))
+
     found = run(
         ["mise", "x", "--", "sh", "-c", f"command -v {name}"],
         capture_output = True,
