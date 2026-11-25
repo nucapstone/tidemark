@@ -164,7 +164,7 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
     def stale(self, command: Command) -> list[Failure]:
         """
         Writes the failure lines that stop `command` writing its tables from
-        the digests, the first two naming the share that hashes the parts
+        the digests, the first three naming the share that hashes the parts
         as their remedy:
 
         - Each directory a fetch the samples table is read from keeps its
@@ -172,6 +172,8 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
           SHA-256, as `unnamed` counts them
         - The samples table where `Samples.unstaged` names a part the
           digests name
+        - The samples table where it holds the samples of a part the digests
+          do not name, as a fetch after the parts share stages them
         - The directory of the Expert passes where it lacks a part the
           digests name, naming the fetch, since the nadir tracks are read
           from those parts
@@ -185,7 +187,13 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
             {fetch: self.root.get(self.folder(fetch), {}) for fetch in table.fetches}
         )
         unnamed = self.unnamed(self.fingerprints(table.fetches))
-        gone    = [
+        named   = {
+            table.table(Path(name))
+            for fetch in table.fetches
+            for name in self.root.get(self.folder(fetch), {})
+        }
+        undigested = [path for path in table.tables if path not in named]
+        gone       = [
             name
             for name in self.root.get(self.folder(table.expert), {})
             if not (table.expert.directory / name).is_file()
@@ -217,6 +225,20 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
                     )
                 ]
                 if unstaged else []
+            ),
+            *(
+                [
+                    Failure(
+                        item    = relative(table.folder()),
+                        link    = link,
+                        problem = (
+                            "holds samples no digest names for "
+                            f"{len(undigested):,} of its parts"
+                        ),
+                        remedy = remedy
+                    )
+                ]
+                if undigested else []
             ),
             *(
                 [

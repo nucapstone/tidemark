@@ -83,12 +83,13 @@ def measure(
     `data/swot/digests.json`, computing nothing. Under `--only tables`
     it computes the tables from the samples table, the series, and the
     Expert passes the nadir tracks come from, recording each SWOT part
-    `digests.json` names under the SHA-256 it names there, whether or not
-    the store holds the part. Before computing anything, it exits 1 on a
-    failure line naming `--only parts` for each directory holding a part
-    `digests.json` does not name under its SHA-256, for the samples table
-    where it lacks the samples of a part `digests.json` names, and on
-    one naming `tidemark fetch swot` where the store lacks an Expert pass
+    `digests.json` names under the SHA-256 it names there, whether or
+    not the store holds the part. Before computing anything, it exits 1
+    on a failure line naming `--only parts` for each directory holding a
+    part `digests.json` does not name under its SHA-256, for the samples
+    table where it lacks the samples of a part `digests.json` names or
+    holds the samples of a part `digests.json` does not name, and on one
+    naming `tidemark fetch swot` where the store lacks an Expert pass
     `digests.json` names, and on one where it lacks the `manifest.json` of
     a directory whose parts `digests.json` names, which `parts.json` records
     beside them.

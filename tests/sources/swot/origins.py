@@ -707,6 +707,33 @@ def test_tables_rebuilt_from_the_digests_stop_where_a_digested_fetch_lacks_its_m
     ]
 
 
+@mark.usefixtures("data", "recorded")
+def test_tables_rebuilt_from_the_digests_stop_where_the_samples_hold_an_undigested_part(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that rebuilding the tables from the digests stops on one line
+    naming the samples table and the parts share where the table holds the
+    samples of a part the digests do not name, as a fetch after the parts
+    share stages them.
+    """
+    parts(("a.nc",))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    Digests.staged().write()
+    Samples.folder().mkdir(parents=True)
+    (Samples.folder() / "b.parquet").write_bytes(b"b")
+
+    assert Digests.read().stale("measure") == [
+        Failure(
+            item    = relative(Samples.folder()),
+            link    = documented("reproduce/commands#tidemark-measure"),
+            problem = "holds samples no digest names for 1 of its parts",
+            remedy  = "mise run data:measure -- --only parts"
+        )
+    ]
+
+
 @mark.parametrize(
     "command, changed, problem, remedy",
     [
