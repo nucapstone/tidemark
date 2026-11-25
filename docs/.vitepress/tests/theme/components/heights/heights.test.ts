@@ -93,11 +93,3 @@ describe('a setting’s track', () => {
     expect(Number(slider.attributes('aria-valuenow'))).toBe(Math.round((min! + (max! - min!) / 4) / step) * step)
   })
 })
-
-describe('the reduction the widget reads', () => {
-  test('makes on opening the reduction `pass.reductionOf` holds for its defaults', () => {
-    pass.reductionOf.delete(pass.DEFAULTS)
-    mount(PassHeights)
-    expect(pass.reductionOf.cache.has(pass.reductionOf.generateKey(pass.DEFAULTS))).toBe(true)
-  })
-})

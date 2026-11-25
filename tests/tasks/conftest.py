@@ -1,19 +1,20 @@
 """
 Defines the fixtures the task tests share, meaning `drafted`, which
-answers one read of the open milestones and the releases carrying `0.4.0`
+answers one read of the open milestones and the releases carrying one tag
 as `Shipment.read` makes it, `headed`, which answers each fetch of `main`
 and each read of the commit it heads, `listed`, which answers the read of
 every page of a GitHub listing a task makes through `gh`, `milestoned`,
 which answers the read of the open milestones `Milestone.opened` makes,
 `load_task`, which imports a task script as a module, `pinning`, which
-answers each read of the `packs.json` a commit holds, and `placed`, which
-puts a stand-in for a command a bash task runs ahead of the real one on
-the path.
+answers each read of the `packs.json` a commit holds, `placed`, which puts
+a stand-in for a command a bash task runs ahead of the real one on the
+path, and `sited`, which answers the reads of the site `🌊 Pages` built that
+`BuiltSite.read` makes.
 """
 
 from collections.abc   import Collection, Iterable, Mapping, Sequence
 from common.releases   import uploaded
-from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, TaskLoader
+from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Placer, Siter, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
 from json              import dumps
 from os                import pathsep
@@ -30,23 +31,25 @@ from tidemark.sources.storage.releases import Milestone, Packs, Pin, Release
 @fixture
 def drafted(listed: Lister, milestoned: Lister) -> Drafter:
     """
-    Answers one read of the open milestones and the releases carrying
-    `0.4.0`, as `Shipment.read` in the rollover task makes it.
+    Answers one read of the open milestones and the releases, as
+    `Shipment.read` in the rollover task makes it.
 
     Returns:
         A function registering those listings from the milestones it is
-        given, whether each release is a draft, and the files each carries.
+        given, whether each release is a draft, the files each carries, and
+        the tag they carry.
     """
 
     def answer(
         *,
         drafts     : Iterable[bool],
         milestones : Sequence[dict],
-        assets     : Sequence[dict] = ()
+        assets     : Sequence[dict] = (),
+        tag        : str            = "0.4.0"
     ):
         """
         Registers the listing of `milestones` and of a release carrying
-        `0.4.0` for each of `drafts`, each carrying `assets`.
+        `tag` for each of `drafts`, each carrying `assets`.
         """
         milestoned(list(milestones))
         listed(
@@ -56,7 +59,7 @@ def drafted(listed: Lister, milestoned: Lister) -> Drafter:
                     "assets"   : list(assets),
                     "draft"    : draft,
                     "html_url" : "u",
-                    "tag_name" : "0.4.0"
+                    "tag_name" : tag
                 }
                 for draft in drafts
             ]
@@ -239,3 +242,61 @@ def placed(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Place
         return folder
 
     return place
+
+
+@fixture
+def sited(fp: FakeProcess) -> Siter:
+    """
+    Answers through `fp` the reads `BuiltSite.read` in the rollover task
+    makes of the runs on `HEAD` and of the artifacts each attached.
+
+    Returns:
+        A function registering a successful run of `🌊 Pages` for each
+        number it is given, each keeping its coverage report and, unless
+        `expired` names the run, its site, below a later run of `🌊 Pages`
+        that failed and one of `🌊 Draft`.
+    """
+
+    def answer(built: Iterable[int], *, expired: Collection[int] = ()):
+        """
+        Registers those runs and the site each attached.
+        """
+        fp.register(
+            GhCall.api(f"actions/runs?head_sha={HEAD}&per_page=100").argv,
+            stdout = dumps(
+                {
+                    "workflow_runs": [
+                        {
+                            "conclusion"  : conclusion,
+                            "html_url"    : f"runs/{number}",
+                            "id"          : number,
+                            "path"        : f".github/workflows/{workflow}",
+                            "head_commit" : {"tree_id": "tree"}
+                        }
+                        for conclusion, number, workflow in (
+                            ("failure", 99, "pages.yml"),
+                            ("success", 98, "draft.yml"),
+                            *(("success", number, "pages.yml") for number in built)
+                        )
+                    ]
+                }
+            )
+        )
+        for number in built:
+            fp.register(
+                GhCall.api(f"actions/runs/{number}/artifacts").argv,
+                stdout = dumps(
+                    {
+                        "artifacts": [
+                            {"expired": False, "id": 8, "name": "coverage"},
+                            {
+                                "expired" : number in expired,
+                                "id"      : 7,
+                                "name"    : "github-pages"
+                            }
+                        ]
+                    }
+                )
+            )
+
+    return answer
