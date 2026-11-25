@@ -17,7 +17,7 @@ from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.site.identity.terminal    import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog    import Catalog
 from tidemark.sources.storage.store     import Source, Store
-from tidemark.sources.swot.origins      import Origins, Share
+from tidemark.sources.swot.origins      import Digests, Origins, Share
 from tidemark.tooling.cli.logs          import Verbose
 from tidemark.tooling.cli.only          import Only
 from tidemark.tooling.cli.screen        import screen
@@ -78,12 +78,26 @@ def measure(
     the `manifest.json` of the directory holding it, the rate of the GNSS
     station `MidasTable.chosen` chose for each gauge the catalog names.
 
-    Under `--only parts` the check hashes each SWOT part `parts.json`
+    Under `--only parts` a rebuild brings the samples table up to
+    date and keeps the digest of every SWOT part the store holds in
+    `data/swot/digests.json`, computing nothing. Under `--only tables`
+    it computes the tables from the samples table, the series, and the
+    Expert passes the nadir tracks come from, recording each SWOT part
+    `digests.json` names under the SHA-256 it names there, whether or not
+    the store holds the part. It prints a failure line naming `--only parts`
+    for each directory holding a part `digests.json` does not name under
+    its SHA-256 and one where the samples table does not hold the samples
+    of each part `digests.json` names as this code reads them from a part of
+    that SHA-256, and where it prints any line, it exits 1 before computing
+    anything.
+
+    Under `--check`, `--only parts` hashes each SWOT part `parts.json`
     records, prints the failure line `--check` prints for each one
-    missing or differing, and keeps the digest of each part it hashed in
-    `data/swot/digests.json`. Under `--only tables` it computes the tables
-    from the samples table and the series, whether or not the store holds
-    the parts. It prints the failure lines `--check` prints for each gauge
+    missing or differing, and keeps the digest of each part it hashed
+    in `data/swot/digests.json`. Under `--only tables` it computes the
+    tables from the samples table, the series, and the Expert passes
+    the nadir tracks come from, whether or not the store holds the other
+    parts. It prints the failure lines `--check` prints for each gauge
     and the record itself, then one for each directory holding a part
     `data/swot/digests.json` does not name under the recorded SHA-256 and
     one where the samples table does not hold each part's samples as this
@@ -103,12 +117,19 @@ def measure(
         mise run data:measure -- --check
         ```
 
-        Run the same check as two shares, the first where the store holds
+        Rebuild the tables as two shares, the first where the store holds
         the parts:
 
         ```bash
         mise run data:measure -- --only parts
         mise run data:measure -- --only tables
+        ```
+
+        Run the check as the same two shares:
+
+        ```bash
+        mise run data:measure -- --check --only parts
+        mise run data:measure -- --check --only tables
         ```
     """
     shown    = screen(verbose)
@@ -117,15 +138,23 @@ def measure(
     if recorded.stopped("measure", shown, check=check, only=only):
         return 1
     if only is Share.PARTS:
+        if not check:
+            Digests.staged().write()
         return 0
 
-    check = check or only is Share.TABLES
+    digests = Digests.read() if only and not check else None
 
     with shown.computing() as progress:
         graph = Graph.over(progress=progress)
-        live  = Findings.computed(
+        kept  = None if check else recorded.kept(
+            "measure",
+            Findings.parts(graph.config, digests),
+            MidasTable().measured(graph.config, Catalog.shipped().stations),
+            digests = digests
+        )
+        live = Findings.computed(
             graph,
-            recorded if check else None,
+            recorded if check else kept if only else None,
             update = only is None
         )
 
@@ -140,13 +169,9 @@ def measure(
         )
         return 1
 
-    if not check:
+    if kept:
         live.write()
-        recorded.kept(
-            "measure",
-            Findings.parts(graph.config),
-            MidasTable().measured(graph.config, Catalog.shipped().stations)
-        ).write()
+        kept.write()
         shown.closed(
             guide = Guide(read="findings/"),
             sheet = Sheet.counts(

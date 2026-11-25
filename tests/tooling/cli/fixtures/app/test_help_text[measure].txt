@@ -26,16 +26,27 @@ every reading up to it, each beside the manifest.json of the directory holding
 it, the rate of the GNSS station MidasTable.chosen chose for each gauge the     
 catalog names.                                                                  
 
-Under --only parts the check hashes each SWOT part parts.json records, prints   
-the failure line --check prints for each one missing or differing, and keeps the
+Under --only parts a rebuild brings the samples table up to date and keeps the  
+digest of every SWOT part the store holds in data/swot/digests.json, computing  
+nothing. Under --only tables it computes the tables from the samples table, the 
+series, and the Expert passes the nadir tracks come from, recording each SWOT   
+part digests.json names under the SHA-256 it names there, whether or not the    
+store holds the part. It prints a failure line naming --only parts for each     
+directory holding a part digests.json does not name under its SHA-256 and one   
+where the samples table does not hold the samples of each part digests.json     
+names as this code reads them from a part of that SHA-256, and where it prints  
+any line, it exits 1 before computing anything.                                 
+
+Under --check, --only parts hashes each SWOT part parts.json records, prints the
+failure line --check prints for each one missing or differing, and keeps the    
 digest of each part it hashed in data/swot/digests.json. Under --only tables it 
-computes the tables from the samples table and the series, whether or not the   
-store holds the parts. It prints the failure lines --check prints for each gauge
-and the record itself, then one for each directory holding a part               
-data/swot/digests.json does not name under the recorded SHA-256 and one where   
-the samples table does not hold each part's samples as this code reads them from
-a part of that SHA-256. Where it prints any line, it exits 1 before computing   
-anything.
+computes the tables from the samples table, the series, and the Expert passes   
+the nadir tracks come from, whether or not the store holds the other parts. It  
+prints the failure lines --check prints for each gauge and the record itself,   
+then one for each directory holding a part data/swot/digests.json does not name 
+under the recorded SHA-256 and one where the samples table does not hold each   
+part's samples as this code reads them from a part of that SHA-256. Where it    
+prints any line, it exits 1 before computing anything.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check        Computes the tables from exactly the SWOT parts, the gauge    │
@@ -53,8 +64,9 @@ anything.
 │                and how its readings differ, and exits 1 before computing     │
 │                anything, whereas readings a later fetch adds after the       │
 │                newest recorded play no part. [default: False]                │
-│ --only CHOICE  Run one share of --check alone, where parts hashes the SWOT   │
-│                parts parts.json records and computes nothing, and tables     │
+│ --only CHOICE  Run one share of the rebuild or of --check alone, where parts │
+│                hashes the SWOT parts and computes nothing, bringing the      │
+│                samples table up to date first in a rebuild, and tables       │
 │                computes the tables on the digests parts kept. [choices:      │
 │                parts, tables]                                                │
 │ --verbose      Print the log lines the analysis steps write to standard      │

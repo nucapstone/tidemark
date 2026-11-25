@@ -6,8 +6,9 @@ measure` read beside the rate of each GNSS station they took the land's
 motion from, and the service answers `tidemark catalog` recorded, which
 each writes as `parts.json` in the manifests folder and reads back under
 `--check`, so a rebuild reads exactly what the shipped tables were built
-from. Beside it sit `Share`, the share of that check `--only` names, and
-`Digests`, the SHA-256 of each SWOT part the share hashing them found.
+from. Beside it sit `Share`, the share of a rebuild or of that check
+`--only` names, and `Digests`, the SHA-256 of each SWOT part the share
+hashing them found.
 """
 
 from collections.abc     import Callable, Iterable, Mapping
@@ -22,6 +23,7 @@ from typing              import ClassVar, Literal, Self, get_args
 
 from tidemark.analysis.geodesy.motion  import MidasTable, Velocity
 from tidemark.site.docs.outputs        import Document
+from tidemark.site.identity.logs       import pool
 from tidemark.site.identity.terminal   import Failure, Screen, documented, relative
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
@@ -42,6 +44,32 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
     and the path of its directory below `data/`, such as `swot/l2/expert`,
     which `--only tables` reads in place of the parts.
     """
+
+    def fingerprint(self, parts: Parts, paths: Iterable[Path]) -> Fingerprint:
+        """
+        Reads the fingerprint `Fingerprint.read` reads of the
+        `manifest.json` of the directory `parts` keeps its parts in and
+        of each of `paths`, taking each part's SHA-256 from the digests in
+        place of hashing it, so the store need not hold the part.
+        """
+        kept = self.root[self.folder(parts)]
+
+        return Fingerprint.read(
+            parts.directory,
+            [Store.manifest(parts.directory)]
+        ).model_copy(
+            update = {
+                "digests": frozendict({path.name: kept[path.name] for path in paths})
+            }
+        )
+
+    @staticmethod
+    def folder(parts: Parts) -> str:
+        """
+        Names the directory `parts` keeps its parts in below `data/`, such
+        as `swot/l2/expert`, which the digests file its parts under.
+        """
+        return parts.directory.relative_to(Store().root).as_posix()
 
     def hashed(
         self,
@@ -69,10 +97,24 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
             }
         )
 
+    def passes(self, parts: Parts) -> list[Path]:
+        """
+        Locates each part the digests name in the directory `parts` keeps
+        its parts in, whether or not the store holds it.
+
+        Returns:
+            The parts in the order of their names, as `Parts.passes` lists
+            the ones the directory holds.
+        """
+        return [
+            parts.directory / name
+            for name in sorted(self.root.get(self.folder(parts), {}))
+        ]
+
     @staticmethod
     def path() -> Path:
         """
-        Locates `digests.json` in `data/swot/`, whether or not a check has
+        Locates `digests.json` in `data/swot/`, whether or not a share has
         written it yet.
         """
         return Store().directory(Source.SWOT) / "digests.json"
@@ -87,6 +129,76 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
             return cls.model_validate_json(cls.path().read_bytes())
         except FileNotFoundError, ValidationError:
             return cls(frozendict())
+
+    @classmethod
+    def staged(cls) -> Self:
+        """
+        Brings the samples table up to date, as `Samples.update` does on
+        every processor core at once, then hashes every part each fetch it
+        is read from holds, in place of the digests kept of the parts of
+        that fetch's directory, keeping every other directory's.
+        """
+        table = Samples.over()
+
+        with pool() as cores:
+            table.update(cores)
+
+        return cls(
+            cls.read().root | {
+                cls.folder(fetch): Fingerprint.read(
+                    fetch.directory,
+                    fetch.passes
+                ).digests
+                for fetch in table.fetches
+            }
+        )
+
+    def stale(self, command: Command) -> list[Failure]:
+        """
+        Writes the failure lines that stop `command` writing its tables from
+        the digests, each naming the share that hashes the parts:
+
+        - Each directory a fetch the samples table is read from keeps its
+          parts in that holds a part the digests do not name under its
+          SHA-256, as `unnamed` counts them
+        - The samples table where `Samples.unstaged` names a part the
+          digests name
+        """
+        table    = Samples.over()
+        link     = documented(f"reproduce/commands#tidemark-{command}")
+        remedy   = f"mise run data:{command} -- --only parts"
+        unstaged = table.unstaged(
+            {fetch: self.root.get(self.folder(fetch), {}) for fetch in table.fetches}
+        )
+        unnamed = self.unnamed(
+            {
+                self.folder(fetch): Fingerprint.read(fetch.directory, fetch.passes)
+                for fetch in table.fetches
+            }
+        )
+
+        return [
+            *(
+                Failure(
+                    item    = relative(Store().root / folder),
+                    link    = link,
+                    problem = f"holds no digest of {count:,} of its parts",
+                    remedy  = remedy
+                )
+                for folder, count in unnamed.items()
+            ),
+            *(
+                [
+                    Failure(
+                        item    = relative(table.folder()),
+                        link    = link,
+                        problem = f"lacks {len(unstaged):,} of the digested parts",
+                        remedy  = remedy
+                    )
+                ]
+                if unstaged else []
+            )
+        ]
 
     def unnamed(self, recorded: Mapping[str, Fingerprint]) -> dict[str, int]:
         """
@@ -115,8 +227,8 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
 
 class Share(StrEnum):
     """
-    Names a share of the check `tidemark compare` and `tidemark measure`
-    run, `PARTS` hashing the SWOT parts `parts.json` records and `TABLES`
+    Names a share of the rebuild or of the check `tidemark compare` and
+    `tidemark measure` run, `PARTS` hashing the SWOT parts and `TABLES`
     computing the tables on the digests `PARTS` kept.
     """
 
@@ -352,16 +464,20 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         self,
         command    : Command,
         read       : Mapping[Parts | Responses | Series, Iterable[Path]],
-        velocities : Mapping[str, Velocity] | None = None
+        velocities : Mapping[str, Velocity] | None = None,
+        *,
+        digests    : Digests | None                = None
     ) -> Self:
         """
         Records what `command` read in place of what it recorded before,
         as the record of each directory `read` names beside the files read
         there, the directory's `manifest.json` included, which for a gauge's
-        series holds the readings `Series.pinned` pins in place of the files
-        holding them, `velocities` in place of the velocities it recorded
-        before, or none where `velocities` is none, leaving every other
-        command's as it stands.
+        series holds the readings `Series.pinned` pins in place of the
+        files holding them, and for SWOT parts takes each part's SHA-256
+        from `digests` where it is given, as `Digests.fingerprint` reads
+        them, `velocities` in place of the velocities it recorded before,
+        or none where `velocities` is none, leaving every other command's as
+        it stands.
         """
         pinned = self.pinned(parts for parts in read if isinstance(parts, Series))
 
@@ -379,6 +495,8 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                                 parts.directory,
                                 [Store.manifest(parts.directory), *paths]
                             )
+                            if digests is None
+                            else digests.fingerprint(parts, paths)
                         )
                         for parts, paths in read.items()
                     }
@@ -573,15 +691,18 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Prints on `shown` the failure lines a check prints before computing
         anything, the ones `failures` writes for `command` under `check`,
         or where `only` names a share of the check, the ones `hashed` writes
-        for the parts and `unproven` for the tables.
+        for the parts and `unproven` for the tables, and where it names the
+        tables share of a rebuild, the ones `Digests.stale` writes.
 
         Returns:
             Whether `command` stops, meaning a failure line was printed.
         """
         match only:
-            case Share.PARTS  : found = self.hashed(command)
-            case Share.TABLES : found = self.unproven(command)
-            case None         : found = self.failures(command) if check else []
+            case Share.PARTS  : found = self.hashed(command) if check else []
+            case Share.TABLES : found = (
+                self.unproven(command) if check else Digests.read().stale(command)
+            )
+            case None: found = self.failures(command) if check else []
 
         if found:
             shown.errors.print(*found)
@@ -664,7 +785,7 @@ class Origins(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     item    = relative(root / folder),
                     link    = documented(f"reproduce/commands#tidemark-{command}"),
                     problem = f"holds no digest of {count:,} of its recorded parts",
-                    remedy  = f"mise run data:{command} -- --only parts"
+                    remedy  = f"mise run data:{command} -- --check --only parts"
                 )
                 for folder, count in (
                     Digests.read()

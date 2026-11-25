@@ -18,7 +18,7 @@ from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import Failure, Guide, Sheet, documented, relative
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.store       import Source, Store
-from tidemark.sources.swot.origins        import Origins, Share
+from tidemark.sources.swot.origins        import Digests, Origins, Share
 from tidemark.tooling.cli.logs            import Verbose
 from tidemark.tooling.cli.only            import Only
 from tidemark.tooling.cli.screen          import screen
@@ -80,7 +80,20 @@ def compare(
     of the GNSS station `MidasTable.chosen` chose for each gauge the catalog
     names.
 
-    Under `--only parts` the check hashes each SWOT part `parts.json`
+    Under `--only parts` a rebuild brings the samples table up to
+    date and keeps the digest of every SWOT part the store holds in
+    `data/swot/digests.json`, computing nothing. Under `--only tables`
+    it computes the tables from the samples table, the series, and the
+    Expert passes the nadir tracks come from, recording each SWOT part
+    `digests.json` names under the SHA-256 it names there, whether or not
+    the store holds the part. It prints a failure line naming `--only parts`
+    for each directory holding a part `digests.json` does not name under
+    its SHA-256 and one where the samples table does not hold the samples
+    of each part `digests.json` names as this code reads them from a part of
+    that SHA-256, and where it prints any line, it exits 1 before computing
+    anything.
+
+    Under `--check`, `--only parts` hashes each SWOT part `parts.json`
     records, prints the failure line `--check` prints for each one
     missing or differing, and keeps the digest of each part it hashed in
     `data/swot/digests.json`. Under `--only tables` it computes the tables
@@ -107,12 +120,19 @@ def compare(
         mise run data:compare -- --check
         ```
 
-        Run the same check as two shares, the first where the store holds
-        the parts:
+        Rebuild the comparison as two shares, the first where the store
+        holds the parts:
 
         ```bash
         mise run data:compare -- --only parts
         mise run data:compare -- --only tables
+        ```
+
+        Run the check as the same two shares:
+
+        ```bash
+        mise run data:compare -- --check --only parts
+        mise run data:compare -- --check --only tables
         ```
     """
     shown    = screen(verbose)
@@ -121,13 +141,21 @@ def compare(
     if recorded.stopped("compare", shown, check=check, only=only):
         return 1
     if only is Share.PARTS:
+        if not check:
+            Digests.staged().write()
         return 0
 
-    check = check or only is Share.TABLES
+    digests = Digests.read() if only and not check else None
 
     with shown.computing() as progress:
-        graph  = Graph.over(progress=progress)
-        handed = recorded if check else None
+        graph = Graph.over(progress=progress)
+        kept  = None if check else recorded.kept(
+            "compare",
+            Comparison.parts(graph.config, digests),
+            MidasTable().measured(graph.config, Catalog.shipped().stations),
+            digests = digests
+        )
+        handed = recorded if check else kept if only else None
         live   = Comparison.computed(graph, handed, update=only is None)
         tides  = Tides.computed(graph, handed, update=only is None)
 
@@ -142,14 +170,10 @@ def compare(
         )
         return 1
 
-    if not check:
+    if kept:
         live.write()
         tides.write()
-        recorded.kept(
-            "compare",
-            Comparison.parts(graph.config),
-            MidasTable().measured(graph.config, Catalog.shipped().stations)
-        ).write()
+        kept.write()
         shown.closed(
             guide = Guide(read="methods/residuals"),
             sheet = Sheet.counts(
