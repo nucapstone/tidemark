@@ -16,13 +16,19 @@ so it also reads as how far the sensor elevation SWOT and the gauge's distance t
 
 $$\Delta = \epsilon_S - \epsilon_z + \epsilon_d + \epsilon_m,$$
 
-for SWOT's error $\epsilon_S$, the survey's error $\epsilon_z$, the gauge's error in the distance to water $\epsilon_d$, and the mismatch $\epsilon_m$ in where and when the pass and the gauge read the water. An agency established the vertical reference of each NOAA station and USGS gauge, whose levels the comparison holds as the standard, so at one of those anchors $\epsilon_z$ and $\epsilon_d$ drop out and only $\epsilon_S$ and $\epsilon_m$ remain, except at an [uncertain anchor](residuals.md#screening-the-readings) such as Camp Ellis, whose NAVD 88 offset carries an uncertainty of its own. The anchors also fix the comparison's zero point, the one constant that shifting every elevation by the same amount would leave open, much as standard stars fix the zero point of a survey's brightness scale[^padmanabhan2008].
+and the offsets follow from it in five steps:
+
+1. For pass $i$ at gauge $g$, the residual $\Delta_i$ holds SWOT's error $\epsilon_S$, the error $\epsilon_z$ in the sensor elevation the gauge's levels rest on, the gauge's error $\epsilon_d$ in the distance to water, and the mismatch $\epsilon_m$ in where and when the pass and the gauge read the water
+2. The gauge's offset is $o_g = \operatorname{median}_{i \in g} \Delta_i$, taken over the passes the [robust screen](#each-gauge-s-statistics) keeps there, so it holds the median of that sum
+3. At an anchor, whose vertical reference an agency established, all four parts remain: $\epsilon_z$ is the error of the agency's tie to NAVD 88, of the geoid, and of the land's rate, and $\epsilon_d$ is the gauge's own, which no page here bounds. An [uncertain anchor](residuals.md#screening-the-readings) such as Camp Ellis carries a larger $\epsilon_z$
+4. The median anchor offset is $\bar{o} = \operatorname{median}_{a \in A} o_a$, over the anchors $A$ whose datum the comparison trusts, for one product and stream, since $\epsilon_S$ need not agree between Level 3 and Level 2. It holds the median of the four parts at the anchors and sets the comparison's zero within the anchors' own uncertainty rather than at a fixed point
+5. At a network gauge, $o_g - \bar{o}$ for the same product and stream is the change SWOT reads in the sensor elevation the gauge's published levels rest on
 
 The word bias means two things in the papers the method draws on. Fan and colleagues call the signed mean difference between SWOT and a gauge the bias[^fan2026], whereas SWOT's calibration calls the systematic error that stays constant across one swath a bias[^dibarboure2022], which this site calls a pass's offset and tilt once the part growing with the cross-track distance is added[^ubelmann2024]. In the statistics below, bias names the mean difference alone.
 
 ## A Sensor Elevation From Orbit
 
-At a gauge no survey has reached, the pass and the gauge's own distance to water give the sensor elevation $h_S + d$ directly, which carries $\epsilon_S + \epsilon_d + \epsilon_m$ and no survey error. The residuals at the anchors therefore measure the part of that error SWOT and the mismatch contribute, which is the part the comparison can settle before a new gauge's distance to water enters it.
+At a gauge no survey has reached, the pass and the gauge's own distance to water give the sensor elevation $h_S + d$ directly, which carries $\epsilon_S + \epsilon_d + \epsilon_m$ and no survey error. The residuals at the anchors therefore bound SWOT's part and the mismatch only together with the anchors' own parts that step 3 names, as one sum, which is the part the comparison can settle before a new gauge's distance to water enters it.
 
 ## Each Gauge's Statistics
 
@@ -44,8 +50,6 @@ Every statistic reads only the passes a **robust screen** keeps at each gauge. T
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
-
-[^padmanabhan2008]: Padmanabhan et al. 2008. "An Improved Photometric Calibration of the Sloan Digital Sky Survey Imaging Data." *The Astrophysical Journal* 674(2): 1217–1233. <https://doi.org/10.1086/524677>
 
 [^dibarboure2022]: Dibarboure et al. 2022. "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission." *Remote Sensing* 14(23): 6070. <https://doi.org/10.3390/rs14236070>
 

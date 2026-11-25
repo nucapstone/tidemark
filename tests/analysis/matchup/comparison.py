@@ -9,7 +9,6 @@ from a record reads.
 from common.matchup   import BATH
 from common.series    import utc
 from contextlib       import nullcontext
-from operator         import itemgetter
 from polars           import DataFrame, Expr, col, concat, lit, when
 from pytest           import MonkeyPatch, Subtests, approx, fixture, mark, param
 from syrupy.assertion import SnapshotAssertion
@@ -307,7 +306,7 @@ def test_the_document_carries_an_uncertain_anchors_offset(
 
 
 @mark.parametrize("anchor", [param(True, id="anchors"), param(False, id="targets")])
-def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
+def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its_kind(
     anchor     : bool,
     catalog    : Catalog,
     comparison : Comparison,
@@ -315,46 +314,56 @@ def test_the_statistics_table_lists_each_gauge_of_its_kind_by_label(
 ):
     """
     Asserts that the statistics table for the anchors, or for the targets,
-    holds one row for each gauge of that kind in the order of its label, the
-    label linking to the offsets page opened on the gauge, each difference
-    in centimeters to a tenth and the correlation to a thousandth with a
-    true minus sign beside the passes the screen keeps and those it screens
-    out, under the headers the page sets.
+    holds one row for each product and stream at each gauge of that kind,
+    Level 3 before Level 2 and the reprocessed stream before the forward
+    one, then in the order of the gauge's label, the label linking to the
+    offsets page opened on the gauge, each difference in centimeters to a
+    tenth and the correlation to a thousandth with a true minus sign beside
+    the passes the screen keeps and those it screens out, under the headers
+    the page sets.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
-    gauges = sorted(
-        (entry for entry in document["gauges"] if entry["anchor"] == anchor),
-        key = itemgetter("label")
-    )
-    shown = comparison.residuals.select(
-        KEY,
-        "passes",
-        "screened",
-        "bias",
-        "deviation",
-        "rmsd",
-        "mean_absolute",
-        "median",
-        "mad",
-        "correlation"
-    )
-    cells = {
-        station: [
-            str(passes),
-            str(screened),
-            *(Comparison.said(value * 100) for value in differences),
-            Comparison.said(correlation, 3)
-        ]
-        for station, passes, screened, *differences, correlation in shown.iter_rows()
+    labels = {
+        entry[KEY]: entry["label"]
+        for entry in document["gauges"]
+        if entry["anchor"] == anchor
     }
+    rows = sorted(
+        (
+            row for row in comparison.residuals.iter_rows(named=True)
+            if row[KEY] in labels
+        ),
+        key = lambda row: (
+            row["product"] != Level.L3,
+            row["stream"] != Temporality.REPROC,
+            labels[row[KEY]]
+        )
+    )
 
     assert table.headers == [
-        "Gauge", "Passes", "Screened", "Bias", "Standard Deviation",
-        "RMSD", "Mean Absolute", "Median", "MAD", "Correlation"
+        "Product", "Stream", "Gauge", "Passes", "Screened", "Bias",
+        "Standard Deviation", "RMSD", "Mean Absolute", "Median", "MAD",
+        "Correlation"
     ]
     assert table.rows == [
-        [f"[{entry['label']}](offsets.md?gauge={entry[KEY]})", *cells[entry[KEY]]]
-        for entry in gauges
+        [
+            {Level.L3: "Level 3", Level.L2: "Level 2"}[row["product"]],
+            {Temporality.REPROC: "Reprocessed", Temporality.FORWARD: "Forward"}.get(
+                row["stream"],
+                ""
+            ),
+            f"[{labels[row[KEY]]}](offsets.md?gauge={row[KEY]})",
+            str(row["passes"]),
+            str(row["screened"]),
+            *(
+                Comparison.said(row[column] * 100)
+                for column in (
+                    "bias", "deviation", "rmsd", "mean_absolute", "median", "mad"
+                )
+            ),
+            Comparison.said(row["correlation"], 3)
+        ]
+        for row in rows
     ]
 
 
@@ -943,7 +952,7 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     cells = dict(
         zip(
             table.headers,
-            next(row for row in table.rows if row[0].startswith(f"[{label}]")),
+            next(row for row in table.rows if row[2].startswith(f"[{label}]")),
             strict = True
         )
     )

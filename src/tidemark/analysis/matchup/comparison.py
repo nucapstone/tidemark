@@ -548,9 +548,10 @@ class Comparison(ComparedTables):
             f"{Bullets(items=placed.filter(many == most)['listed'].to_list())}"
         )
 
-    def named(self, catalog: Catalog) -> DataFrame:
+    def named(self, catalog: Catalog, *, every: bool = False) -> DataFrame:
         """
-        Sets each gauge's summary, every difference in centimeters,
+        Sets each gauge's summary, or under `every` its summary of each
+        product and stream the residuals hold, every difference in centimeters,
         beside the uncertainty of its NAVD 88 offset in centimeters, under
         `offset`, and the label the site gives it, under `label`, ordered by
         the gauge's key. The label is the place the catalog names the gauge
@@ -561,9 +562,13 @@ class Comparison(ComparedTables):
 
         Args:
             catalog: The station catalog naming each gauge.
+            every: Whether to keep every product and stream of each gauge
+                   rather than the one `chosen` picks.
         """
+        summaries = self.residuals if every else self.summaries
+
         return (
-            self.summaries.join(catalog.labeled(self.summaries[KEY]), on=KEY)
+            summaries.join(catalog.labeled(summaries[KEY]), on=KEY)
             .join(
                 catalog.stations.select(KEY, offset="navd88_offset_uncertainty_m"),
                 on = KEY
@@ -959,8 +964,10 @@ class Comparison(ComparedTables):
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """
         Writes the statistics of each anchor's residuals, or of each
-        target's, as a table of one row for each gauge in the order of its
-        label, the label linking to the offsets page opened on the gauge,
+        target's, as a table of one row for each product and stream at each
+        gauge, Level 3 before Level 2, the reprocessed stream before the
+        forward one, then in the order of the gauge's label, the label
+        linking to the offsets page opened on the gauge,
         the passes the screen keeps and those it screens out beside every
         difference in centimeters to a tenth and the correlation to a
         thousandth, each with a true minus sign, a cell left empty where the
@@ -979,20 +986,30 @@ class Comparison(ComparedTables):
             ("MAD", "mad", 1),
             ("Correlation", "correlation", 3)
         ]
-        gauges = (
-            self.named(catalog)
+        products = {Level.L3: "Level 3", Level.L2: "Level 2"}
+        streams  = {Temporality.REPROC: "Reprocessed", Temporality.FORWARD: "Forward"}
+        gauges   = (
+            self.named(catalog, every=True)
                 .filter(col("anchor") == anchor)
-                .sort("label")
+                .sort(
+                    col("product") == Level.L3,
+                    col("stream") == Temporality.REPROC,
+                    "label",
+                    descending = [True, True, False],
+                    nulls_last = True
+                )
         )
 
         return str(
             Table(
                 headers = [
-                    "Gauge", "Passes", "Screened",
+                    "Product", "Stream", "Gauge", "Passes", "Screened",
                     *(header for header, _, _ in shown)
                 ],
                 rows = [
                     [
+                        products[gauge["product"]],
+                        streams.get(gauge["stream"], ""),
                         f"[{gauge['label']}](offsets.md?gauge={gauge[KEY]})",
                         str(gauge["passes"]),
                         str(gauge["screened"]),
