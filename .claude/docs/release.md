@@ -20,7 +20,7 @@ Release day is one command, `mise run gha:roll`, run in the checkout whose `mise
    mise run --yes gha:roll -- --dry-run
    ```
 
-   The plan opens on a line for each condition a later step needs, each reading `ready` or `refused` beside the command that settles it, as The Preflight below sets out. Where every condition holds and the draft is unpublished, the dry run then runs the checks and stages the samples again as step 4 of The Roll Step by Step below sets out, watching no run, refuses where the install of the site's packages fails, a check fails, or a part differs, and prints on standard error how long each stage took. A dry run that passes records its proof, so the dry run of step 3 below and the roll itself each skip it over the same inputs, as The Proof's Records below sets out. The task sends nothing. With no `--closing` or `--opening` given, it drafts the released milestone's notes from its merged pull requests, and the next milestone's description from the open issues, under `.cache/roll/<title>/`, and shows each beneath the plan.
+   The plan opens on a line for each condition a later step needs, reading `ready`, `waiting` for a run the publish waits on, `review` for a description this run drafted, or `refused` beside the command that settles it, as The Preflight below sets out. Where the draft is unpublished, the dry run then runs the checks and stages the samples again, as step 4 of The Roll Step by Step below sets out, watching no run and printing on standard error how long each stage took. A refused condition skips neither, unless it is one the checks prove the release over, meaning the `packs.json` on that commit, the `data/` its tars were packed from, or the checkout itself. A failed install of the site's packages, a failed check, and a differing part each read as `refused` in turn. The plan closes on one line, `X can publish`, or `X blocked by:` followed by everything refused above it, on which it exits 1. A dry run that passes records its proof, so the dry run of step 3 below and the roll itself each skip it over the same inputs, as The Proof's Records below sets out. The task sends nothing. With no `--closing` or `--opening` given, it drafts the released milestone's notes from its merged pull requests, and the next milestone's description from the open issues, under `.cache/roll/<title>/`, and shows each beneath the plan.
 
 2. Rewrite each draft into five or six themes. A draft opens on one line saying what the release is, then the Tidings header over a bullet for each pull request or issue, outside the labels `.github/release.yml` files under `🦞 Fixes` and `⛵ Tooling`, so the drafted bullets are the material the themes are written from. The Tidings header carries five or six bullets, each a theme naming a major change a reader would notice (*a page, a data source entering the pipeline, an analysis step*) and written as a sentence in the voice of `.claude/rules/writing-style.md`, with related changes merged into one and small pages dropped. `--closing` and `--opening` name another file in place of a draft.
 
@@ -32,9 +32,9 @@ Release day is one command, `mise run gha:roll`, run in the checkout whose `mise
 
 1. Reads, through `Shipment` in `.mise/tasks/gha/roll.py`, every open milestone, the one of the lowest version as the released one (*`0.4`*), and the draft carrying its version (*`0.4.0`*), the one lookup `gha:attach` reads as well
 2. Where the draft is unpublished, fetches `main` from `origin` and records the commit it heads
-3. Checks each condition The Preflight below names, and stops before it waits on anything where one does not hold
+3. Checks each condition The Preflight below names, and stops before it waits on anything where one is refused
 4. Watches each run of `🌊 Draft` and `🌊 Pages` on the commit that has not finished through `gh run watch --exit-status`, as `Runs.watch` reads them, while it installs the site's locked packages in the checkout through `mise run site:install`, which the snapshot check skips as a dependency, then runs there, all at once, every check `mise run site:replay` runs, `data:compare --check` and `data:measure --check` among them, each with a Hamilton cache of its own in an empty scratch folder, so every step is computed again and compared with the tables the commit ships, and stages again 8 parts of each SWOT fetch the samples table holds, drawn at random from those `staged.json` does not hold under their present digests, then from the rest, into a scratch folder, comparing each with the part `data/` keeps, as `Matching` reads them. It skips the install, the checks, and the parts where a recorded proof read the same inputs, as The Proof's Records below sets out
-5. Stops before anything reaches the draft where the install of the site's packages fails, naming its command, where a check fails, naming each line it printed, which names each gauge whose readings differ from the pins, or where a part staged again differs, naming each, then stops where a run on the commit failed or has not run, as the runs read once each watched run ended, where the latest `🌊 CI` on `main` has not passed, or where `main` heads another commit once the checks end
+5. Stops before anything reaches the draft where the install of the site's packages fails, naming its command, where a check fails, naming each line it printed, which names each gauge whose readings differ from the pins, or where a part staged again differs, naming each, then stops where a run on the commit failed, has not run, or has not finished, as the runs read once each watched run ended, where the latest `🌊 CI` on `main` has not passed, or where `main` heads another commit once the checks end
 6. Runs `mise run --yes gha:attach`, which puts the files `packs.json` on that commit pins and the site built from it on the draft, as The Files Step below sets out
 7. Reads the draft again and checks that it carries every pinned file, each one's `state` reading `uploaded` under the digest `packs.json` pins, and `site.tar` whole, with no file of a tar the record leaves out, as `Shipment.differing` reads them, naming each file that differs, then fetches `main` again and checks that it still heads the recorded commit
 8. Publishes the draft at the recorded commit in one call, `gh release edit <tag> --draft=false --target <sha>`, which writes the tag there, then removes from `.cache/releases/` each file that neither the `packs.json` on that commit, nor that of a tag a replay keeps under the `.cache/replay/` of the checkout the roll runs in, nor the one in the working tree of any worktree of the clone, nor the one `origin/main` holds as the roll last fetched it pins, as `Packs.prune` sets out
@@ -60,7 +60,7 @@ A dry run or a roll whose proof passes writes two records under the `.cache/roll
 
 ### The Preflight
 
-The roll checks, within seconds and before it waits on anything, each condition a later step needs, prints a line for each, and refuses where any does not hold, naming the command that settles each:
+The roll checks, within seconds and before it waits on anything, each condition a later step needs, each refusal of `gha:attach` among them, prints a line for each, and refuses where any does not hold, naming the command that settles each:
 
 | **Condition** | **Command That Settles It** |
 |---|---|
@@ -68,9 +68,13 @@ The roll checks, within seconds and before it waits on anything, each condition 
 | `.cache/releases/` keeps each file that `packs.json` pins and the draft lacks | *`mise run data:pack` from a checkout of that commit on the machine holding the data it was packed from* |
 | `data/` holds the files each tar that `packs.json` pins was packed from, its `Packed` record in `data/packs/` reading as `tidemark pack` would write it now and each piece hashing to its pin | *Run the roll from the checkout whose `mise run data:pack` wrote that `packs.json`, once it heads `main`* |
 | The checkout heads that commit and `git status` lists no change | *`git switch --detach origin/main` in that checkout, with no change left in it* |
-| No run on that commit failed, and the latest `🌊 CI` on `main` passed | *`gh run rerun` on each run that failed, a fix merged to `main`, or `gh workflow run ci.yml --ref main`* |
+| `src/tidemark/site/citations/tables/licenses.toml` lists the terms of each source the site holds | *List the terms there, or take the source's data out of the site and its entry out of that file* |
+| `🌊 Draft` and `🌊 Pages` each ran on that commit and neither failed, one still in progress reading `waiting` | *`gh run rerun` on a run that failed, a fix merged to `main`, or `gh workflow run` on the workflow that has not run there* |
+| The latest `🌊 CI` on `main` passed | *`gh workflow run ci.yml --ref main`, or nothing beyond the wait where it is in progress* |
+| A successful `🌊 Pages` run on that commit keeps its site, read as GitHub lists its `github-pages` artifact, a site still being built reading `waiting` | *`gh workflow run pages.yml --ref main`* |
+| Each milestone description passes `drafts:lint`, holds text, and keeps its Tidings bullets within the bounds step 3 of Release Day sets out, one this run drafted reading `review` | *Rewrite the file the line names* |
 
-A published draft skips every check, since the run goes straight to the deploy and the milestones. `tidemark update` prints the same plan before it offers the roll.
+A published draft skips every check but the last, since the run goes straight to the deploy and the milestones. `tidemark update` prints the same plan before it offers the roll.
 
 ### The Files Step
 
@@ -78,7 +82,7 @@ A published draft skips every check, since the run goes straight to the deploy a
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
 3. Fetches `main` from `origin` and reads the `packs.json` its head holds through `Packs.at`, refusing a commit holding none
 4. Refuses, naming each, where `.cache/releases/` lacks a pinned file the draft does not carry under its digest, before the draft changes
-5. Downloads the `github-pages` artifact of the newest successful `🌊 Pages` run on that commit as `site.tar`, refusing before the draft changes where no run kept its site
+5. Downloads as `site.tar` the `github-pages` artifact of the newest successful `🌊 Pages` run on that commit that keeps it, as `BuiltSite.read` finds it, refusing before the draft changes where no run kept its site
 6. Deletes through `gh release delete-asset` each file of a tar the draft carries that `packs.json` does not pin, such as a piece past a piece count that shrank, as `Packs.stale` names them
 7. Uploads each pinned file the draft does not carry under its digest, as `Packs.differing` names them, linked under its own name out of `.cache/releases/`, beside `site.tar`, so a file listing another digest or none, or in another state, is replaced, and a file the draft already carries whole stays. Four `gh release upload --clobber` processes run at once over HTTP/1.1, each taking about a quarter of the bytes, as `Upload.shares` splits the files
 8. Where a process fails, waits a jittered backoff, reads the draft again, trying again where the read itself fails, and uploads only the files the draft still lacks under their digest, `site.tar` under the digest of the downloaded copy, stopping after the tenth attempt or where the release is no longer the draft
@@ -87,26 +91,27 @@ It records nothing on the draft beyond those files and the site, meaning no stam
 
 ### The Refusals
 
-Every refusal stops the run before the write it guards and names the command to run again, which for the roll is the exact `gha:roll` command the run was given, with the files and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
+Every refusal stops the run before the write it guards. Where one names the command to run again, the roll's is the exact `gha:roll` command the run was given, with the files and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
 
 | **Refusal Opens On** | **Printed By** | **What to Do, Then Run Again** |
 |---|---|---|
 | `--next X is not a major and a minor version` or `names no later version` | `gha:roll` | *Name a title such as `1.0` or `1.0.1` past the released milestone* |
 | `No milestone is open` | `gha:roll`, `gha:attach` | *Open the milestone the release ships from* |
 | `No release carries X` | `gha:roll`, `gha:attach` | *Let the bump's merge fire `🌊 Draft`, or run it under Actions → 🌊 Draft → Run workflow* |
-| `X fails drafts:lint or holds no text`, `X carries N bullets under its Tidings header`, or `Drafted X` | `gha:roll` | *Rewrite the description file the line names* |
-| `Each refused line above names a condition` | `gha:roll` | *Run the command beside each `refused` line* |
+| `Drafted X` | `gha:roll` | *Rewrite the description file the line names* |
+| `Each refused line above names a condition`, or `X blocked by:` in a dry run | `gha:roll` | *Run the command beside each `refused` line* |
 | `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the files on the next release day* |
 | `X is no longer the draft` | `gha:attach` | *Nothing where the roll published it, or close the earlier milestone opened meanwhile* |
 | `X pins no release files in packs.json` | `gha:attach` | *Run `mise run data:update -- --issue <N>` from the worktree of an open issue, then merge the pull request holding the `packs.json` its pack wrote* |
 | `.cache/releases/ lacks X, which packs.json on Y pins` | `gha:attach` | *Run `mise run data:pack` from a checkout of `Y` on the machine holding the data it was packed from* |
-| `No run of 🌊 Pages on X kept its site` | `gha:attach` | *Run 🌊 Pages on `main` under Actions, then run the task again* |
+| `no run of 🌊 Pages on X kept its site` | `gha:attach` | *Run `gh workflow run pages.yml --ref main`, then run the task again once it passes* |
 | `site.tar holds X, whose terms src/tidemark/site/citations/tables/licenses.toml does not list` | `gha:attach` | *List the terms in `src/tidemark/site/citations/tables/licenses.toml`, or take the source's data out of the site and its entry out of `src/tidemark/site/citations/tables/licenses.toml`* |
-| `X failed on Y` | `gha:roll` | *Rerun each run it names with `gh run rerun`, or merge a fix to `main`* |
-| `X had not finished on Y` | `gha:roll` | *Nothing beyond the rerun once the runs it names finish* |
+| `X failed on Y` | `gha:roll` | *Rerun the run it names with `gh run rerun`, or merge a fix to `main`* |
+| `X in progress on Y` | `gha:roll` | *Nothing beyond the rerun once the run it names finishes* |
+| `X has not run on Y` | `gha:roll` | *Run `gh workflow run` on the workflow it names with `--ref main`* |
 | `the latest 🌊 CI on main X` | `gha:roll` | *Run `gh workflow run ci.yml --ref main`, or rerun the failed run, and wait for it to pass* |
 | `main moved from X to Y` | `gha:roll` | *Nothing beyond the rerun, which reads the new head and the files its `packs.json` pins* |
-| `The checks of X at Y failed` | `gha:roll` | *Read the lines each check printed above. Where the tables differ, run `mise run data:update -- --issue <N>` from the worktree of an open issue, which rebuilds the tables from the readings the sources now serve and pins them again, then merge the pull request holding what it writes. Otherwise merge a fix to `main`* |
+| `X failed`, naming a check, or `X staged again differ from the samples files data/ keeps` | `gha:roll` | *Read the lines each check printed above. Where the tables differ, run `mise run data:update -- --issue <N>` from the worktree of an open issue, which rebuilds the tables from the readings the sources now serve and pins them again, then merge the pull request holding what it writes. Otherwise merge a fix to `main`* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
 | `mise run site:install failed in this checkout` | `gha:roll` | *Run `mise run site:install` in that checkout until it passes* |
 | `X was published while the files went up` | `gha:roll` | *Nothing beyond the roll's rerun, which skips the files and rolls the milestones over* |

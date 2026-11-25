@@ -8,3 +8,5 @@ git rev-parse HEAD
 git status --porcelain
 gh run list --commit 4f2a9c0d --json conclusion,databaseId,status,workflowName
 gh run list --workflow ci.yml --branch main --limit 1 --json conclusion,databaseId,status,workflowName
+gh api 'repos/{owner}/{repo}/actions/runs?head_sha=4f2a9c0d&per_page=100'
+gh api 'repos/{owner}/{repo}/actions/runs/3/artifacts'

@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from cyclopts           import App, Parameter
 from pathlib            import Path
 from pydantic           import BaseModel
-from roll               import Shipment
+from roll               import BuiltSite, Condition, Preflight, Shipment
 from subprocess         import CalledProcessError
 from sys                import stderr
 from task_io            import GhCall
@@ -31,7 +31,6 @@ from tempfile           import TemporaryDirectory
 from tenacity           import Retrying, retry_if_exception_type, stop_after_attempt
 from typing             import ClassVar, Self
 
-from tidemark.site.citations.licenses    import Licensing
 from tidemark.sources.services.pacing    import Pace
 from tidemark.sources.storage.exceptions import Unseeded
 from tidemark.sources.storage.releases   import Packs, Pin, Release
@@ -49,6 +48,11 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
     The draft release of the open milestone of the lowest version, which the
     release's files go on, beside the commit `main` heads, whose site goes
     on it too, and the files the `packs.json` there pins.
+    """
+
+    task: ClassVar[str] = "mise run gha:attach"
+    """
+    The command a refusal names to run again.
     """
 
     head     : str
@@ -74,23 +78,15 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         and one for the upload.
 
         Raises:
-            SystemExit: Where `.cache/releases/` lacks a pinned file
-                        the draft lacks, naming each, or no run of `🌊
-                        Pages` on `head` kept its site, before the draft
-                        changes, or where a retry finds the draft gone, as
-                        `Upload.lacking` reads it.
+            SystemExit: Where `.cache/releases/` lacks a pinned file the
+                        draft lacks, naming each, as `Preflight.kept` reads
+                        them, or no run of `🌊 Pages` on `head` keeps its
+                        site, before the draft changes, or where a retry
+                        finds the draft gone, as `Upload.lacking` reads it.
         """
         carried   = self.shipment.carried
         differing = self.packs.differing(carried)
-
-        if missing := self.packs.missing(differing):
-            raise SystemExit(
-                f".cache/releases/ lacks {', '.join(missing)}, which packs.json on "
-                f"{self.head} pins, so mise run gha:attach changed no file on "
-                f"{self.version}. Run mise run data:pack from a checkout of "
-                f"{self.head} on the machine holding the data it was packed from, "
-                "then run it again."
-            )
+        self.require(Preflight.kept(self.head, self.packs, self.shipment))
 
         cache = Release.cache()
         cache.mkdir(exist_ok=True, parents=True)
@@ -126,77 +122,65 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         `main` heads after a fetch holds.
 
         Raises:
-            SystemExit: Where the site holds a source whose terms
-                        `licenses.toml` does not list, the release of the
+            SystemExit: Where the site holds a source whose
+                        terms `licenses.toml` does not list, as
+                        `Preflight.licensed` checks it, the release of the
                         open milestone of the lowest version is published
                         or missing, as `Shipment.read` sets out, or `main`'s
-                        head holds no `packs.json`, before anything is sent.
+                        head holds no `packs.json`, as `Preflight.recorded`
+                        checks it, before anything is sent.
         """
-        if refused := Licensing.shipped().refused(Release.site):
-            raise SystemExit(
-                f"{Release.site} holds {', '.join(refused)}, whose terms "
-                f"{Licensing.file} does not list, so mise run gha:attach sent nothing."
-            )
+        stopped = f"{cls.task} sent nothing"
+        Preflight.licensed().require(rerun=cls.task, stopped=stopped)
 
         shipment = Shipment.read("gha:attach")
         if shipment.draft is None:
-            raise SystemExit(
-                f"{shipment.released.version} is published, so mise run gha:attach "
-                "sent nothing."
-            )
+            raise SystemExit(f"{shipment.released.version} is published, so {stopped}.")
 
-        if (packs := Packs.at(head := Shipment.head())) is None:
-            raise SystemExit(
-                f"{head} pins no release files in packs.json, so mise run gha:attach "
-                "sent nothing. Run mise run data:pack, then merge the packs.json it "
-                "writes."
-            )
+        packs = Packs.at(head := Shipment.head())
+        Preflight.recorded(head, packs).require(rerun=cls.task, stopped=stopped)
 
         return cls(head=head, packs=packs, shipment=shipment)
 
+    def require(self, condition: Condition):
+        """
+        Stops before the draft changes where `condition` is refused.
+
+        Raises:
+            SystemExit: As `Condition.require` sets out.
+        """
+        condition.require(
+            rerun   = self.task,
+            stopped = f"{self.task} changed no file on {self.version}"
+        )
+
     def site(self, landing: Path) -> Path:
         """
-        Downloads the `github-pages` artifact of the newest successful run
-        of `🌊 Pages` on `head` into `landing`, the site that run deployed,
-        which `actions/upload-pages-artifact` packs as `artifact.tar`, and
-        names that file `site.tar`.
+        Downloads into `landing` the artifact of the newest successful
+        run of `🌊 Pages` on `head` that keeps it, as `BuiltSite.read`
+        finds it, holding the site that run deployed as the `artifact.tar`
+        that `actions/upload-pages-artifact` packs, and names that file
+        `site.tar`.
 
         Returns:
             The file, under `landing`.
 
         Raises:
-            SystemExit: Where no run of `🌊 Pages` on `head` succeeded or
-                        its artifact has expired, before the draft changes.
+            SystemExit: Where no run of `🌊 Pages` on `head` keeps its site,
+                        before the draft changes.
         """
-        runs = GhCall.of(
-            "run",
-            "list",
-            "--commit",
-            self.head,
-            "--json",
-            "databaseId",
-            "--jq",
-            ".[].databaseId",
-            "--status",
-            "success",
-            "--workflow",
-            "pages.yml"
-        ).output().split()
+        site = BuiltSite.read(self.head)
+        self.require(site.condition())
 
-        if not runs or GhCall.of(
+        GhCall.of(
             "run",
             "download",
-            runs[0],
+            str(site.run),
             "--dir",
             str(landing),
             "--name",
-            "github-pages"
-        ).attempt().returncode:
-            raise SystemExit(
-                f"No run of 🌊 Pages on {self.head} kept its site, so mise run "
-                f"gha:attach changed no file on {self.version}. Run 🌊 Pages on main "
-                "under Actions, then run it again."
-            )
+            site.artifact
+        ).call()
 
         return (landing / "artifact.tar").rename(landing / Release.site)
 

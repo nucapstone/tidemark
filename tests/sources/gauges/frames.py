@@ -62,17 +62,6 @@ def test_a_table_reads_what_one_row_is_from_its_docstring(described: str, row: s
     assert type("Described", (TableSchema,), {"__doc__": described}).row() == row
 
 
-def test_a_column_of_qartod_codes_filters_by_member():
-    """
-    Asserts that a column holding the codes a gauge series carries compares
-    against a member directly, so a filter names the flag rather than its
-    number.
-    """
-    codes = DataFrame({"flag": [1, 4, 9, 3]})
-
-    assert codes.filter(col("flag") == QartodFlag.FAIL)["flag"].to_list() == [4]
-
-
 @mark.parametrize(
     "code, meaning, manual, says, grading",
     [

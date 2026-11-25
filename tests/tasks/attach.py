@@ -14,7 +14,7 @@ what the task sends GitHub reads as a diff.
 from collections.abc   import Callable, Mapping, Sequence
 from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
-from common.tasks      import Drafter, HEAD, Header, Pinner, TaskLoader, transcribed
+from common.tasks      import Drafter, HEAD, Header, Pinner, Siter, TaskLoader, transcribed
 from hashlib           import sha256
 from io                import StringIO
 from pathlib           import Path
@@ -59,7 +59,12 @@ The digest GitHub lists for the site `deployed` downloads.
 
 
 @fixture
-def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
+def answered(
+    drafted : Drafter,
+    fp      : FakeProcess,
+    headed  : Header,
+    sited   : Siter
+) -> Answerer:
     """
     Answers every command the attach task runs through `fp`.
 
@@ -67,18 +72,18 @@ def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
         A function that registers those answers beside whether each release
         carrying `0.4.0` is a draft, the files the draft carries, each
         uploaded with the digest `uploaded` lists for its name or with the
-        digest and the state a case gives it, the runs of `🌊 Pages` on
-        `HEAD`, whether downloading the newest one's site succeeds, and the
-        status each upload exits with in the order they start.
+        digest and the state a case gives it, the successful runs of
+        `🌊 Pages` on `HEAD`, the numbers of those whose site expired, and
+        the status each upload exits with in the order they start.
     """
 
     def answer(
         *,
         attached : Mapping[str, Mapping] = frozendict(),
-        built    : str              = "41\n40\n",
-        expired  : bool             = False,
-        releases : tuple[bool, ...] = (True,),
-        uploads  : Sequence[int]    = (0,) * 4
+        built    : tuple[int, ...]       = (40, 41),
+        expired  : tuple[int, ...]       = (),
+        releases : tuple[bool, ...]      = (True,),
+        uploads  : Sequence[int]         = (0,) * 4
     ):
         """
         Registers the answer to each command the task runs, as the fixture
@@ -90,12 +95,8 @@ def answered(drafted: Drafter, fp: FakeProcess, headed: Header) -> Answerer:
             milestones = [RELEASED]
         )
         headed(HEAD)
-        fp.register(["gh", "run", "list", "--commit", HEAD, fp.any()], stdout=built)
-        fp.register(
-            ["gh", "run", "download", "41", fp.any()],
-            callback   = deployed,
-            returncode = int(expired)
-        )
+        sited(built, expired=expired)
+        fp.register(["gh", "run", "download", fp.any()], callback=deployed)
         fp.register(
             ["gh", "release", "delete-asset", "0.4.0", fp.any(max=1, min=1), "--yes"],
             occurrences = len(attached)
@@ -184,7 +185,7 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
 ):
     """
     Asserts that the task reads the draft and `main`'s head, downloads the
-    site the newest successful run of `🌊 Pages` there built, deletes each
+    site the newest successful run of `🌊 Pages` there keeps, deletes each
     file of a tar the draft carries that `packs.json` there does not pin, a
     piece past the pinned count and a tar whole where the record pins pieces
     among them, and a tar `packs.json` pins to an earlier release, with a
@@ -217,19 +218,23 @@ def test_attaching_sends_the_commands_its_snapshot_holds(
         param(
             {"heads": ()},
             {},
-            f"^{HEAD} pins no release files in packs.json",
+            f"^{HEAD} pins no release files in packs.json, so mise run gha:attach sent "
+            "nothing. Run mise run data:pack, then merge the packs.json it writes. "
+            "Then run mise run gha:attach again.$",
             id = "no-record"
         ),
         param(
             {},
-            {"built": ""},
-            f"^No run of 🌊 Pages on {HEAD} kept its site",
+            {"built": ()},
+            f"^no run of 🌊 Pages on {HEAD} kept its site",
             id = "site never built"
         ),
         param(
             {},
-            {"expired": True},
-            f"^No run of 🌊 Pages on {HEAD} kept its site",
+            {"expired": (40, 41)},
+            f"^no run of 🌊 Pages on {HEAD} kept its site, so mise run gha:attach "
+            "changed no file on 0.4.0. Run gh workflow run pages.yml --ref main and "
+            "let it pass. Then run mise run gha:attach again.$",
             id = "site expired"
         ),
         param(
@@ -495,29 +500,25 @@ def test_a_retry_that_cannot_read_the_draft_tries_again(
     ) == (8, 2)
 
 
-def test_attaching_runs_its_four_uploads_at_once(
+def test_attaching_a_site_the_newest_run_lost_takes_the_one_an_earlier_run_keeps(
     answered : Answerer,
     attach   : ModuleType,
     fp       : FakeProcess,
     pinning  : Pinner
 ):
     """
-    Asserts that four upload commands run at the same time, each ending only
-    once all four have started.
+    Asserts that the task downloads the site of an earlier successful run
+    of `🌊 Pages` on `main`'s head where the newest one no longer keeps
+    its own.
     """
     pinning(*PINNED)
-    answered(uploads=[])
-    # `timeout` fails the case where fewer than four start, in seconds.
-    started = Barrier(4, timeout=30)
-    uploads = fp.register(
-        ["gh", "release", "upload", "0.4.0", "--clobber", fp.any()],
-        callback    = lambda _: started.wait(),
-        occurrences = 4
-    )
+    answered(expired=(41,))
 
     attach.Attachment.read().apply()
 
-    assert uploads.call_count() == 4
+    assert [
+        command[3] for command in fp.calls if command[:3] == ["gh", "run", "download"]
+    ] == ["40"]
 
 
 @mark.parametrize(
@@ -590,6 +591,31 @@ def test_an_upload_splits_its_files_by_size(
     )
 
     assert upload.shares(sizes) == shares
+
+
+def test_attaching_runs_its_four_uploads_at_once(
+    answered : Answerer,
+    attach   : ModuleType,
+    fp       : FakeProcess,
+    pinning  : Pinner
+):
+    """
+    Asserts that four upload commands run at the same time, each ending only
+    once all four have started.
+    """
+    pinning(*PINNED)
+    answered(uploads=[])
+    # `timeout` fails the case where fewer than four start, in seconds.
+    started = Barrier(4, timeout=30)
+    uploads = fp.register(
+        ["gh", "release", "upload", "0.4.0", "--clobber", fp.any()],
+        callback    = lambda _: started.wait(),
+        occurrences = 4
+    )
+
+    attach.Attachment.read().apply()
+
+    assert uploads.call_count() == 4
 
 
 def test_attaching_stops_at_its_confirm_prompt_without_a_terminal():

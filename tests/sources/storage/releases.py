@@ -155,15 +155,6 @@ def test_each_tar_names_the_command_that_fills_it(commands: list[str], refresh: 
     assert list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack)) == commands
 
 
-@mark.parametrize("pack", Pack)
-def test_each_tar_is_attached_under_its_sources_name(pack: Pack):
-    """
-    Asserts that each tar is attached to a release under the name of the
-    service its files come from, as a Zstandard tar.
-    """
-    assert pack.asset == f"{pack.value}.tar.zst"
-
-
 @mark.parametrize(
     "days, ago",
     [

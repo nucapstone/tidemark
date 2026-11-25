@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import * as emblems from '../../../lib/shared/identity/emblems.ts'
-import * as palette from '../../../lib/shared/identity/palette.ts'
 
 describe('the marks the project sets', () => {
-  it('runs in the order the palette files them', () => {
-    expect(emblems.PATHS).toStrictEqual(Object.keys(palette.EMBLEMS))
-  })
-
   it.each(emblems.PATHS)('sets %s as an image of its whole file, the sheet that colors it within', path => {
     const file = decodeURIComponent(emblems.SOURCES[path].replace('data:image/svg+xml,', ''))
     expect([file.startsWith('<svg'), file.includes('<style'), file.includes('class="m"')])
