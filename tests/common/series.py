@@ -3,12 +3,13 @@ Holds the helpers a test posing part of a gauge's series calls, `utc` and
 `whole_month` for the instants and the months a case names, `fresh` for the
 months a NOAA fetch asks for that a station holds none of, `saved` for a
 range the NERACOOS ERDDAP answered with, `saved_levels` for a month NOAA's
-CO-OPS Data API answered with, and `pinned_through` for the pin a record
+CO-OPS Data API answered with, `saved_air` for a month of a station's air
+temperature it answered with, and `pinned_through` for the pin a record
 keeps of a series.
 """
 
 from collections.abc import Sequence
-from common.services import Answering, CoopsReading, coops_levels
+from common.services import Answering, CoopsReading, coops_air, coops_levels
 from datetime        import UTC, datetime, timedelta
 from polars          import DataFrame
 
@@ -36,6 +37,24 @@ def pinned_through(*parts: int) -> Pinned:
         digest  = "0" * 64,
         rows    = 0,
         through = utc(*parts)
+    )
+
+
+def saved_air(
+    answering : Answering,
+    covered   : Range,
+    series    : CoopsSeries,
+    *readings : tuple[str, float | None]
+):
+    """
+    Saves `readings` as the Data API's answer to `covered` among the months
+    of air temperature `series` holds, through the request the station's air
+    temperature is asked with.
+    """
+    answering(CoopsLevels, coops_air(*readings))
+    series.air.ranges.prepare(series.air.request)
+    series.air.ranges.keep(
+        series.asked(Month(air=True, covered=covered), series.provenance).covered
     )
 
 

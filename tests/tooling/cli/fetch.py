@@ -1692,12 +1692,14 @@ def test_fetch_names_how_long_a_station_takes_past_a_week_behind_or_under_refres
     estimate once its newest reading is more than a week old, and under
     `--refresh` whatever it holds, which also reads no release.
     """
+    portland = catalog.series("NWLON_8418150")[0]
     saved_levels(
         answering,
         whole_month(2025, 6),
-        catalog.series("NWLON_8418150")[0],
+        portland,
         ("2025-06-01 00:00", 1.0, "v")
     )
+    portland.air.ranges.prepare(portland.air.request)
     time_machine.move_to(utc(2025, 6, day, 0, 0, 1), tick=False)
 
     assert estimate(invoke("fetch", "gauges", *flags, "NWLON_8418150")) == line
@@ -1838,12 +1840,14 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     downloads no tar and prints no seed line, the station also sitting
     within a week of now.
     """
+    portland = catalog.series("NWLON_8418150")[0]
     saved_levels(
         answering,
         whole_month(2025, 6),
-        catalog.series("NWLON_8418150")[0],
+        portland,
         ("2025-06-01 00:00", 1.0, "v")
     )
+    portland.air.ranges.prepare(portland.air.request)
     time_machine.move_to(utc(2025, 6, 3), tick=False)
     tar = tmp_path / Pack.COOPS.asset
     tar.write_bytes(b"tar")

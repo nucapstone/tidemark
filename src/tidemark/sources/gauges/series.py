@@ -25,8 +25,8 @@ from tidemark.analysis.pipeline.config  import Days, Identifier, Names
 from tidemark.analysis.pipeline.runs    import Revision
 from tidemark.site.identity.terminal    import Item, Notice, Status
 from tidemark.sources.gauges.exceptions import Unreferenced
-from tidemark.sources.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
-from tidemark.sources.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
+from tidemark.sources.gauges.frames     import AirFrame, AirSchema, Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
+from tidemark.sources.gauges.ranges     import AirRanges, ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
 from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
 from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.sources.services.schemas  import Fetched
@@ -50,6 +50,11 @@ class CoopsRequest(Request):
     revision of another datum's height changes a reading held. The Data API
     writes the CSV's header as `Date Time, Water Level, Sigma, O or I (for
     verified), F, R, L, Quality`.
+    """
+
+    product: ClassVar[str] = "water_level"
+    """
+    The Data API product every month is asked for.
     """
 
     station: Identifier
@@ -133,7 +138,7 @@ class CoopsRequest(Request):
             "begin_date": f"{covered.start:%Y%m%d %H:%M}",
             # The Data API reads `end_date` as the last minute it answers for.
             "end_date" : f"{covered.end - timedelta(microseconds=1):%Y%m%d %H:%M}",
-            "product"  : "water_level"
+            "product"  : self.product
         }
 
     def save(self, covered: Range, path: Path, provenance: Mapping[str, object]):
@@ -345,11 +350,13 @@ class Fetch(BaseModel, extra="forbid", frozen=True):
 class Month(BaseModel, extra="forbid", frozen=True):
     """
     One calendar month a fetch asks NOAA's CO-OPS Data API for, beside
-    whether the station held a range of it and what showed NOAA revised the
-    readings held there, as `CoopsSeries.months` decides them.
+    whether it asks for the station's air temperature rather than its water
+    levels, whether the station held a range of it, and what showed NOAA
+    revised the readings held there, as `CoopsSeries.months` decides them.
     """
 
     covered  : Range
+    air      : bool            = False
     evidence : Evidence | None = None
     held     : bool            = False
 
@@ -524,6 +531,54 @@ class UsgsRequest(Request):
         )
 
         return Extent.read(path)
+
+
+class CoopsAirRequest(CoopsRequest):
+    """
+    The NOAA station an air temperature series is read from and the columns
+    each month holds, which `Store.prepare` records as the `manifest.json`
+    of the station's `air` directory.
+
+    Every month is asked for as the six-minute `air_temperature` product in
+    degrees Celsius and in GMT, whose CSV the Data API heads `Date Time, Air
+    Temperature, X, N, R`, the three flags the response help page defines
+    as set to 1 where the maximum expected air temperature, the minimum
+    expected air temperature, or the rate of change tolerance limit was
+    exceeded.
+    """
+
+    product: ClassVar[str] = "air_temperature"
+
+    columns: list[Identifier] = Field(
+        default_factory = lambda: [
+            "time", "air_celsius", "coops_maximum",
+            "coops_minimum", "coops_rate_of_change"
+        ]
+    )
+
+    def save(self, covered: Range, path: Path, provenance: Mapping[str, object]):
+        """
+        Asks the Data API for every air temperature taken inside `covered`
+        and writes them to `path` as Parquet, an empty month carrying the
+        same columns where no reading matches, as `stored` writes a range.
+
+        Raises:
+            HTTPError: When the Data API refuses the query, as
+                       `CoopsLevels.table` sets out.
+        """
+        query = self.query(covered)
+        table = CoopsLevels.table("Date Time", **query)
+        empty = AirSchema.empty().select(self.columns)
+        stored(
+            path       = path,
+            provenance = provenance,
+            query      = query,
+            readings   = empty if table is None else read_csv(
+                table,
+                new_columns = self.columns,
+                schema      = empty.schema
+            )
+        )
 
 
 class Series(BaseModel, extra="forbid", frozen=True):
@@ -768,6 +823,111 @@ class Series(BaseModel, extra="forbid", frozen=True):
         Replacements.record(self.directory, revised)
 
         return len(revised)
+
+
+class CoopsAir(BaseModel, extra="forbid", frozen=True):
+    """
+    One NOAA station's air temperature, which NOAA's CO-OPS Data API answers
+    one calendar month at a time as `CoopsAirRequest` asks, each month saved
+    as a range of its own in the `air` directory beside the station's water
+    levels, so the tar of the NOAA stations carries both.
+    """
+
+    coops_id  : Identifier
+    directory : Path
+    station   : Identifier
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates the `manifest.json` of the `air` directory and the file of
+        each month it holds, each where a fetch has written it.
+        """
+        return [*Store.records(self.directory), *self.ranges.files]
+
+    @cached_property
+    def ranges(self) -> AirRanges:
+        """
+        Reads the `air` directory as the months of air temperature it holds.
+        """
+        return AirRanges(directory=self.directory)
+
+    @cached_property
+    def request(self) -> CoopsAirRequest:
+        """
+        Builds the request every month of air temperature is asked with.
+        """
+        return CoopsAirRequest(station=self.coops_id)
+
+    def frame(self) -> AirFrame:
+        """
+        Reads every air temperature the months hold into one frame, one row
+        per reading, ordered by time, each reading kept only where no month
+        fetched after its own covers its instant.
+
+        Raises:
+            FileNotFoundError: When no fetch has saved any month, naming the
+                               command that fetches it.
+        """
+        if not self.ranges.held:
+            raise FileNotFoundError(
+                f"{self.station} has no air temperature fetched, which tidemark "
+                f"fetch gauges {self.station} fetches"
+            )
+
+        return AirSchema.validate(
+            (
+                self.ranges.scanned(self.ranges.held)
+                    .with_columns(lit(self.station).alias(KEY))
+                    .sort("time")
+                    .collect()
+            )
+        ).select(AirSchema.columns())
+
+    def months(self, inventory: CoopsInventory, *, refresh: bool) -> list[Month]:
+        """
+        Decides which calendar months of air temperature to ask the Data
+        API for, every month a stretch of air temperatures in `inventory`
+        reaches into where the `air` directory records another request, or
+        none, or under `refresh`, and otherwise each such month missing from
+        the directory or reaching past the newest reading it holds.
+
+        Returns:
+            One month for each, marked as asking for air temperature, in
+            order.
+        """
+        held  = set(self.ranges.starts)
+        fresh = refresh or not Store.matches(self.directory, self.request)
+        asked = set(inventory.months(None, air=True))
+
+        if not fresh:
+            asked = {start for start in asked if start not in held} | set(
+                inventory.months(self.ranges.extent.last, air=True)
+            )
+
+        return [
+            Month(air=True, covered=covered, held=not fresh and covered.start in held)
+            for covered in Range.monthly(asked, now=Range.now())
+        ]
+
+    def seed(self, staged: Path, store: Store) -> int:
+        """
+        Takes into the `air` directory each month the release unpacked under
+        `staged` holds that no month the directory holds covers, once the
+        directory is readied for `request`, as `Ranges.take` sets out, and
+        none where the release records another request.
+
+        Returns:
+            How many months it took.
+        """
+        unpacked = AirRanges(directory=store.staged(self.directory, staged))
+
+        if not Store.matches(unpacked.directory, self.request):
+            return 0
+
+        self.ranges.prepare(self.request)
+
+        return self.ranges.take(unpacked)
 
 
 class ErddapSeries(Series):
@@ -1125,6 +1285,18 @@ class CoopsSeries(RequestedSeries):
     navd88_stnd_m  : float | None = None
     retired        : date | None  = None
 
+    @cached_property
+    def air(self) -> CoopsAir:
+        """
+        Places the station's air temperature in the `air` directory beside
+        its water levels.
+        """
+        return CoopsAir(
+            coops_id  = self.coops_id,
+            directory = self.directory / "air",
+            station   = self.station
+        )
+
     @property
     def elevations(self) -> list[Expr]:
         """
@@ -1138,6 +1310,14 @@ class CoopsSeries(RequestedSeries):
             )
             for datum, height in self.heights.items()
         ]
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates every file the station's directory keeps, as `Series.files`
+        names them, beside the files of its air temperature.
+        """
+        return [*super().files, *self.air.files]
 
     @property
     def heights(self) -> dict[Datum, float | None]:
@@ -1243,14 +1423,16 @@ class CoopsSeries(RequestedSeries):
         """
         Writes the Data API's answer to `month` under the name
         `Ranges.unfinished` gives it, its footer recording `provenance`, as
-        `CoopsRequest.save` sets out.
+        `CoopsRequest.save` sets out, in the `air` directory where `month`
+        asks for air temperature.
 
         Returns:
             `month`, once its answer is written, which `save` keeps.
         """
-        self.request.save(
+        target = self.air if month.air else self
+        target.request.save(
             month.covered,
-            self.ranges.unfinished(month.covered),
+            target.ranges.unfinished(month.covered),
             provenance
         )
 
@@ -1264,7 +1446,18 @@ class CoopsSeries(RequestedSeries):
         """
         return self.operating and last < instant
 
-    def months(self, *, refresh: bool = False) -> list[Month]:
+    def lags(self, instant: datetime) -> bool:
+        """
+        Reads whether the station lags a release published at `instant`,
+        as `RequestedSeries.lags` sets out, or its `air` directory records
+        another request than the air temperature is fetched with, or none.
+        """
+        return super().lags(instant) or not Store.matches(
+            self.air.directory,
+            self.air.request
+        )
+
+    def levels(self, *, refresh: bool = False) -> list[Month]:
         """
         Decides which calendar months of the series to ask the Data API for,
         from the stretches `inventory` lists, beside whether the station
@@ -1356,6 +1549,25 @@ class CoopsSeries(RequestedSeries):
             if start in covering
         ]
 
+    def months(self, *, refresh: bool = False) -> list[Month]:
+        """
+        Decides which calendar months to ask the Data API for, the months
+        of water levels `levels` decides followed by the months of air
+        temperature `CoopsAir.months` decides, every month of which is
+        asked for again where the station's `manifest.json` records another
+        request, since `save` then empties the station's directory.
+
+        Returns:
+            Those months, the water levels' first, each in order.
+        """
+        return [
+            *self.levels(refresh=refresh),
+            *self.air.months(
+                self.inventory,
+                refresh = refresh or not Store.matches(self.directory, self.request)
+            )
+        ]
+
     def record(self):
         """
         Records the monthly means the Data API gives now as `means_file`, as
@@ -1370,15 +1582,17 @@ class CoopsSeries(RequestedSeries):
         track  : Callable[[Sequence[Month]], Iterable[Month]] = iter
     ) -> Fetch:
         """
-        Readies the station's directory for the series' request, sends every
-        one of `months` to the Data API at once through `Fetched.sent`, as
-        far as the host's `Pace` takes them, as `asked` writes each answer
-        with the provenance read once here, and keeps each month as a range
-        the station's directory holds, oldest first, as `Ranges.keep` sets
-        out, whatever order the answers land in, waiting on each as `track`
-        hands it over. It then records the monthly means as `record` sets
-        out. A refused month stops the keeping there, so every month before
-        it stays in place and none after it.
+        Readies the station's directory for the series' request, and then
+        its `air` directory for the air temperature's, sends every one of
+        `months` to the Data API at once through `Fetched.sent`, as far as
+        the host's `Pace` takes them, as `asked` writes each answer with
+        the provenance read once here, and keeps each month as a range the
+        station's directory holds, oldest first, as `Ranges.keep` sets out,
+        each month of air temperature in the `air` directory, whatever order
+        the answers land in, waiting on each as `track` hands it over. It
+        then records the monthly means as `record` sets out. A refused month
+        stops the keeping there, so every month before it stays in place and
+        none after it.
 
         Each month kept that carries its `Evidence` is added to the
         `Replacements` of the station's directory, the months kept before a
@@ -1391,15 +1605,17 @@ class CoopsSeries(RequestedSeries):
                    bar counting the months passes through.
 
         Returns:
-            What the fetch added, nothing where `months` holds none, and how
-            many months it kept the station held no range of and replaced as
-            revised, beside the extent the series holds after it.
+            What the fetch added, water levels and air temperatures alike,
+            nothing where `months` holds none, and how many months it kept
+            the station held no range of and replaced as revised, beside the
+            extent the water level series holds after it.
 
         Raises:
             HTTPError: When the Data API refuses a month, as
                        `CoopsLevels.table` sets out.
         """
         self.ranges.prepare(self.request)
+        self.air.ranges.prepare(self.air.request)
         kept: list[tuple[Month, Extent]] = []
 
         try:
@@ -1408,7 +1624,9 @@ class CoopsSeries(RequestedSeries):
                 partial(self.asked, provenance=self.provenance),
                 track
             ):
-                if extent := self.ranges.keep(month.covered):
+                held = self.air.ranges if month.air else self.ranges
+
+                if extent := held.keep(month.covered):
                     kept.append((month, extent))
         finally:
             fetched  = Range.now()
@@ -1426,6 +1644,18 @@ class CoopsSeries(RequestedSeries):
             new     = sum(not month.held for month, _ in kept),
             revised = len(replaced)
         )
+
+    def seed(self, staged: Path) -> int:
+        """
+        Takes into the station's directory what the release unpacked under
+        `staged` holds for it, as `RequestedSeries.seed` sets out, and
+        then into its `air` directory each month of air temperature, as
+        `CoopsAir.seed` sets out.
+
+        Returns:
+            How many months it took, of either.
+        """
+        return super().seed(staged) + self.air.seed(staged, self.store)
 
 
 class UsgsSeries(RequestedSeries):

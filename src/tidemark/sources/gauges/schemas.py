@@ -216,6 +216,14 @@ class CoopsStretch(Retrieved):
     """
 
     @property
+    def air(self) -> bool:
+        """
+        Reads whether the stretch holds air temperatures, which is what the
+        Data API's `air_temperature` product answers with.
+        """
+        return self.name == "Air Temperature"
+
+    @property
     def six_minute(self) -> bool:
         """
         Reads whether the stretch holds six-minute water levels, preliminary
@@ -485,11 +493,11 @@ class CoopsInventory(CoopsFetched):
         """
         return cls.fetched("/response.jsp", format="xml", stationId=identifier)
 
-    def months(self, after: datetime | None) -> list[datetime]:
+    def months(self, after: datetime | None, *, air: bool = False) -> list[datetime]:
         """
         Lists the calendar months a stretch of six-minute water levels
-        reaches into, counting only the part of each stretch after `after`
-        where it is given.
+        reaches into, or under `air` a stretch of air temperatures, counting
+        only the part of each stretch after `after` where it is given.
 
         Returns:
             The first instant of each such month in UTC, in order.
@@ -499,7 +507,8 @@ class CoopsInventory(CoopsFetched):
                 [
                     {"first": stretch.first, "last": stretch.last}
                     for stretch in self.stretches
-                    if stretch.six_minute and (after is None or stretch.last > after)
+                    if (stretch.air if air else stretch.six_minute)
+                    and (after is None or stretch.last > after)
                 ],
                 schema = {"first": Instant, "last": Instant}
             )
