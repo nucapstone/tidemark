@@ -681,6 +681,32 @@ def test_tables_rebuilt_from_the_digests_stop_where_the_expert_parts_they_name_a
     ]
 
 
+@mark.usefixtures("data", "recorded")
+def test_tables_rebuilt_from_the_digests_stop_where_a_digested_fetch_lacks_its_manifest(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that rebuilding the tables from the digests stops on one line
+    naming the `manifest.json` of each directory whose parts the digests
+    name where the store no longer holds it, since `parts.json` records it
+    beside the parts.
+    """
+    subset, _ = parts(("a.nc",))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    Digests.staged().write()
+    Store.manifest(subset.directory).unlink()
+
+    assert Digests.read().stale("measure") == [
+        Failure(
+            item    = relative(Store.manifest(subset.directory)),
+            link    = documented("reproduce/commands#tidemark-measure"),
+            problem = "is missing, which parts.json records beside the parts",
+            remedy  = "copy it from the store the parts share ran on"
+        )
+    ]
+
+
 @mark.parametrize(
     "command, changed, problem, remedy",
     [

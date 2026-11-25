@@ -91,7 +91,9 @@ def compare(
     `digests.json` does not name under its SHA-256, for the samples table
     where it lacks the samples of a part `digests.json` names, and on
     one naming `tidemark fetch swot` where the store lacks an Expert pass
-    `digests.json` names.
+    `digests.json` names, and on one where it lacks the `manifest.json` of
+    a directory whose parts `digests.json` names, which `parts.json` records
+    beside them.
 
     Under `--check`, `--only parts` hashes each SWOT part `parts.json`
     records, prints the failure line `--check` prints for each one

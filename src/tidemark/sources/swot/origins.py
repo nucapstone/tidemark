@@ -164,8 +164,8 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
     def stale(self, command: Command) -> list[Failure]:
         """
         Writes the failure lines that stop `command` writing its tables from
-        the digests, each naming the share that hashes the parts unless it
-        names the fetch:
+        the digests, the first two naming the share that hashes the parts
+        as their remedy:
 
         - Each directory a fetch the samples table is read from keeps its
           parts in that holds a part the digests do not name under its
@@ -175,6 +175,8 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
         - The directory of the Expert passes where it lacks a part the
           digests name, naming the fetch, since the nadir tracks are read
           from those parts
+        - The `manifest.json` of each directory whose parts the digests name
+          where the store lacks it, since `parts.json` records it beside them
         """
         table    = Samples.over()
         link     = documented(f"reproduce/commands#tidemark-{command}")
@@ -187,6 +189,12 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
             name
             for name in self.root.get(self.folder(table.expert), {})
             if not (table.expert.directory / name).is_file()
+        ]
+        unfiled = [
+            Store.manifest(fetch.directory)
+            for fetch in table.fetches
+            if self.root.get(self.folder(fetch))
+            and not Store.manifest(fetch.directory).is_file()
         ]
 
         return [
@@ -220,6 +228,15 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
                     )
                 ]
                 if gone else []
+            ),
+            *(
+                Failure(
+                    item    = relative(manifest),
+                    link    = link,
+                    problem = "is missing, which parts.json records beside the parts",
+                    remedy  = "copy it from the store the parts share ran on"
+                )
+                for manifest in unfiled
             )
         ]
 

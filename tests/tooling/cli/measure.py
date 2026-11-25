@@ -221,7 +221,7 @@ def test_the_measure_rebuild_of_the_tables_alone_records_the_digests_the_parts_k
     """
     handed = []
     subset = Subset.over(variant=Variant.UNSMOOTHED)
-    subset.directory.mkdir(parents=True)
+    subset.prepare()
     part = subset.directory / "a.nc"
     part.write_bytes(b"a")
     monkeypatch.setattr(Samples, "update", lambda table, cores: {})

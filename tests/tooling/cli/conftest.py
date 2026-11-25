@@ -219,7 +219,7 @@ def revisited(
     for cycle, started in enumerate(passed, start=29):
         for variant in (Variant.EXPERT, Variant.UNSMOOTHED):
             subset = Subset.over(variant=variant)
-            subset.directory.mkdir(exist_ok=True, parents=True)
+            subset.prepare()
             (granule,) = listed(214, cycle_number=cycle, variant=variant)
             whole(
                 subset.directory / granule.name,
@@ -251,13 +251,14 @@ def rebuilt(revisited: Store) -> Rebuilt:
     """
     Hands a test the means to rebuild the store `revisited` keeps on an
     empty cache, once whole or once under each share it names, with the
-    Unsmoothed parts set aside for the tables share.
+    Unsmoothed parts set aside for the tables share, leaving the directory's
+    `manifest.json` in place.
 
     Returns:
         A function taking the command, the tables it writes, and the shares
         to run, handing back the bytes of each table and of `parts.json`.
     """
-    unsmoothed = Subset.over(variant=Variant.UNSMOOTHED).directory
+    unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
     aside      = revisited.root.parent / "aside"
 
     def rebuild(command: str, tables: Iterable[Path], *shares: str) -> dict[str, bytes]:
@@ -272,12 +273,15 @@ def rebuilt(revisited: Store) -> Rebuilt:
 
         for share in shares or [None]:
             if share == "tables":
-                unsmoothed.rename(aside)
+                aside.mkdir(exist_ok=True)
+
+                for part in unsmoothed.passes:
+                    part.rename(aside / part.name)
 
             assert invoke(command, *("--only", share) if share else ()).code == 0
 
-            if share == "tables":
-                aside.rename(unsmoothed)
+            for part in aside.glob("*") if share == "tables" else ():
+                part.rename(unsmoothed.directory / part.name)
 
         return {
             path.name: path.read_bytes()
