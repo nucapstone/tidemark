@@ -4,12 +4,11 @@ records reading, what it reports under `--check`, the record a check hands
 its rebuild, and the status each mode exits with.
 """
 
-from common.cli    import Rebuilding, invoke
+from common.cli    import Rebuilding, Rebuilt, invoke
 from common.midas  import MEASURED
 from common.series import pinned_through
 from pathlib       import Path
 from pytest        import MonkeyPatch, fixture, mark, param
-from shutil        import rmtree
 
 from tidemark.analysis.geodesy.motion     import MidasTable
 from tidemark.analysis.matchup.comparison import Comparison
@@ -17,7 +16,7 @@ from tidemark.analysis.pipeline.config    import Variant
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import relative
-from tidemark.sources.storage.store       import Fingerprint, Store
+from tidemark.sources.storage.store       import Fingerprint
 from tidemark.sources.swot.origins        import Digests, Origins
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schemas        import Subset
@@ -174,9 +173,7 @@ def test_the_compare_rebuild_of_the_parts_alone_keeps_each_digest_held(
     subset.directory.mkdir(parents=True)
     part = subset.directory / "a.nc"
     part.write_bytes(b"a")
-    Origins(
-        compare = frozendict({"swot/l2/expert": ABSENT})
-    ).write()
+    Origins(compare=frozendict({"swot/l2/expert": ABSENT})).write()
     monkeypatch.setattr(Comparison, "computed", None)
     monkeypatch.setattr(Samples, "update", lambda table, cores: staged.append(table))
     result = invoke("compare", "--only", "parts")
@@ -185,10 +182,7 @@ def test_the_compare_rebuild_of_the_parts_alone_keeps_each_digest_held(
     assert Digests.read().root["swot/l2/expert"] == {"a.nc": Fingerprint.digest(part)}
 
 
-@mark.parametrize(
-    "dropped",
-    [param(0, id="matching"), param(1, id="drifted")]
-)
+@mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
 @mark.usefixtures("compared", "data")
 def test_the_compare_check_of_the_tables_alone_reads_the_samples_as_they_stand(
     dropped     : int,
@@ -291,9 +285,9 @@ def test_the_compare_rebuild_of_the_tables_alone_records_the_digests_the_parts_k
     }
 
 
-@mark.usefixtures("compared", "revisited")
+@mark.usefixtures("compared")
 def test_the_compare_rebuild_as_two_shares_writes_every_table_as_one_rebuild_does(
-    data: Store
+    rebuilt: Rebuilt
 ):
     """
     Asserts that `tidemark compare --only parts`, then `--only tables` where
@@ -301,39 +295,12 @@ def test_the_compare_rebuild_as_two_shares_writes_every_table_as_one_rebuild_doe
     `parts.json` bit for bit as one rebuild of the same store does, each
     computed on an empty cache.
     """
-    unsmoothed = Subset.over(variant=Variant.UNSMOOTHED).directory
-    aside      = data.root.parent / "aside"
+    tables = [
+        *map(Comparison.destination, Comparison.model_fields),
+        *map(Tides.destination, Tides.model_fields)
+    ]
 
-    def rebuilt(*shares: str) -> dict[str, bytes]:
-        """
-        Rebuilds once under each of `shares`, or once whole where none is
-        named, on an empty cache, with the parts set aside for the tables
-        share.
-
-        Returns:
-            The bytes of each table the command wrote and of `parts.json`.
-        """
-        rmtree(Store.cache("hamilton"), ignore_errors=True)
-
-        for share in shares or [None]:
-            if share == "tables":
-                unsmoothed.rename(aside)
-
-            assert invoke("compare", *("--only", share) if share else ()).code == 0
-
-            if share == "tables":
-                aside.rename(unsmoothed)
-
-        return {
-            path.name: path.read_bytes()
-            for path in (
-                *map(Comparison.destination, Comparison.model_fields),
-                *map(Tides.destination, Tides.model_fields),
-                Origins.destination()
-            )
-        }
-
-    assert rebuilt("parts", "tables") == rebuilt()
+    assert rebuilt("compare", tables, "parts", "tables") == rebuilt("compare", tables)
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])

@@ -2,13 +2,14 @@
 Holds the fixtures the command tests share, `landing`, running a command
 from the folder holding the test's own data root, `opened`, recording each
 step the bars a command draws counted, `rebuilding`, posing what a rebuild
-of a shipped record computes, and `sourced`, handing every case the code
-digests `digests` reads once for the worker, and `revisited`, a store of
-a few files every table `tidemark compare` and `tidemark measure` write is
-rebuilt from.
+of a shipped record computes, `sourced`, handing every case the code digests
+`digests` reads once for the worker, `revisited`, a store of a few files
+every table `tidemark compare` and `tidemark measure` write is rebuilt from,
+and `rebuilt`, rebuilding that store whole or as two shares.
 """
 
-from common.cli         import Rebuilding, Step
+from collections.abc    import Iterable
+from common.cli         import Rebuilding, Rebuilt, Step, invoke
 from common.geodesy     import converting
 from common.granules    import STARTED, listed, whole
 from common.midas       import MEASURED
@@ -21,6 +22,7 @@ from pathlib            import Path
 from polars             import DataFrame
 from pytest             import FixtureRequest, MonkeyPatch, fixture
 from rich.progress      import Progress
+from shutil             import rmtree
 
 from tidemark.analysis.geodesy.coast   import Coastline
 from tidemark.analysis.geodesy.motion  import MidasTable
@@ -242,3 +244,44 @@ def revisited(
     )
 
     return landing
+
+
+@fixture
+def rebuilt(revisited: Store) -> Rebuilt:
+    """
+    Hands a test the means to rebuild the store `revisited` keeps on an
+    empty cache, once whole or once under each share it names, with the
+    Unsmoothed parts set aside for the tables share.
+
+    Returns:
+        A function taking the command, the tables it writes, and the shares
+        to run, handing back the bytes of each table and of `parts.json`.
+    """
+    unsmoothed = Subset.over(variant=Variant.UNSMOOTHED).directory
+    aside      = revisited.root.parent / "aside"
+
+    def rebuild(command: str, tables: Iterable[Path], *shares: str) -> dict[str, bytes]:
+        """
+        Rebuilds under `command` once under each of `shares`, or once whole
+        where none is named, asserting each run exits 0.
+
+        Returns:
+            The bytes of each of `tables` and of `parts.json`.
+        """
+        rmtree(Store.cache("hamilton"), ignore_errors=True)
+
+        for share in shares or [None]:
+            if share == "tables":
+                unsmoothed.rename(aside)
+
+            assert invoke(command, *("--only", share) if share else ()).code == 0
+
+            if share == "tables":
+                aside.rename(unsmoothed)
+
+        return {
+            path.name: path.read_bytes()
+            for path in (*tables, Origins.destination())
+        }
+
+    return rebuild

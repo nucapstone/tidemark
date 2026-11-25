@@ -558,8 +558,8 @@ def test_staging_the_parts_brings_the_samples_up_to_date_and_hashes_each_part_he
     in place of the ones kept there, dropping each part gone, and keeps the
     digests of every other directory.
     """
-    staged        = []
-    subset, paths = parts(("a.nc", "b.nc"))
+    staged   = []
+    _, paths = parts(("a.nc", "b.nc"))
     Digests(
         {"swot/l2/expert": {"gone.nc": "0" * 64}, "swot/other": {"c.nc": "1" * 64}}
     ).write()

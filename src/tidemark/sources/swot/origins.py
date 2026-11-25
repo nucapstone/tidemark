@@ -63,6 +63,17 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
             }
         )
 
+    @classmethod
+    def fingerprints(cls, fetches: Iterable[Parts]) -> dict[str, Fingerprint]:
+        """
+        Hashes every part each of `fetches` holds, as `Fingerprint.read`
+        reads them, each fetch's under the directory `folder` names.
+        """
+        return {
+            cls.folder(fetch): Fingerprint.read(fetch.directory, fetch.passes)
+            for fetch in fetches
+        }
+
     @staticmethod
     def folder(parts: Parts) -> str:
         """
@@ -145,11 +156,8 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
 
         return cls(
             cls.read().root | {
-                cls.folder(fetch): Fingerprint.read(
-                    fetch.directory,
-                    fetch.passes
-                ).digests
-                for fetch in table.fetches
+                folder: held.digests
+                for folder, held in cls.fingerprints(table.fetches).items()
             }
         )
 
@@ -170,12 +178,7 @@ class Digests(RootModel[frozendict[str, frozendict[str, str]]]):
         unstaged = table.unstaged(
             {fetch: self.root.get(self.folder(fetch), {}) for fetch in table.fetches}
         )
-        unnamed = self.unnamed(
-            {
-                self.folder(fetch): Fingerprint.read(fetch.directory, fetch.passes)
-                for fetch in table.fetches
-            }
-        )
+        unnamed = self.unnamed(self.fingerprints(table.fetches))
 
         return [
             *(
