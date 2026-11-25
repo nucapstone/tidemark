@@ -177,7 +177,7 @@ Each release spans one Zstandard tar for each source the analysis or a page read
 | **Left Out** | **Because** |
 |---|---|
 | *The SWOT samples table in `data/swot/samples/`* | Every SWOT fetch and every run reads a part's samples into the folder wherever its file is missing or records another digest of the part, so a seeded clone fills it, and the samples are the larger part of what `data/swot/` holds |
-| *`data/swot/digests.json`* | It holds the SHA-256 of each part the checks under `--only parts` hashed on one machine, which a clone takes from its own parts |
+| *`data/swot/digests.json`* | It holds the SHA-256 of each part the shares under `--only parts` hashed on one machine, which a clone takes from its own parts |
 | *`data/provided/`* | It holds the stakeholder's files, which reach a clone by hand rather than through a fetch and are not the project's to share onward |
 | *`data/runs/`* | It holds the record of each run, which `tidemark run` computes again from the inputs the tars carry |
 | *`data/packs/`* | It holds the tars themselves, beside the record of what each was packed from |

@@ -29,7 +29,7 @@ from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.series      import Series
 from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.storage.tables     import Tables
-from tidemark.sources.swot.origins       import Origins
+from tidemark.sources.swot.origins       import Digests, Origins
 from tidemark.sources.swot.samples       import Samples
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Parts, Reach, Subset
@@ -612,17 +612,25 @@ class Comparison(ComparedTables):
         )
 
     @staticmethod
-    def parts(config: PipelineConfig | None = None) -> dict[Parts | Series, list[Path]]:
+    def parts(
+        config  : PipelineConfig | None = None,
+        digests : Digests | None        = None
+    ) -> dict[Parts | Series, list[Path]]:
         """
         Gathers what a rebuild reads under `config`, or under the default
         settings, which `tidemark compare` records: every part of each file
         the samples table is read from and of the file the nadir tracks are
-        read from, and the ranges of each gauge's series the catalog names
-        that `tidemark fetch gauges` kept, as a `Snapshot` lists them, each
-        under the fetch or the series keeping it, leaving out any keeping
-        nothing.
+        read from, or each part `digests` names where it is given, and the
+        ranges of each gauge's series the catalog names that `tidemark fetch
+        gauges` kept, as `reads` gathers them.
         """
-        return reads((*Samples.over(config=config).fetches, Subset.over(config=config)))
+        return reads(
+            fetches = (
+                *Samples.over(config=config).fetches,
+                Subset.over(config=config)
+            ),
+            digests = digests
+        )
 
     def placed(self, catalog: Catalog) -> DataFrame:
         """
@@ -973,14 +981,22 @@ class Comparison(ComparedTables):
         )
 
 
-def reads(fetches: Iterable[Parts]) -> dict[Parts | Series, list[Path]]:
+def reads(
+    fetches : Iterable[Parts],
+    digests : Digests | None = None
+) -> dict[Parts | Series, list[Path]]:
     """
-    Gathers every part each of `fetches` keeps and the ranges of each
+    Gathers every part each of `fetches` keeps, or each part `digests`
+    names in its directory where it is given, and the ranges of each
     gauge's series the catalog names that `tidemark fetch gauges` kept, as
     a `Snapshot` lists them, each under the fetch or the series keeping it,
     leaving out any keeping nothing.
     """
-    return {fetch: passes for fetch in fetches if (passes := fetch.passes)} | {
+    return {
+        fetch: passes
+        for fetch in fetches
+        if (passes := fetch.passes if digests is None else digests.passes(fetch))
+    } | {
         series: paths
         for series in Catalog.shipped().series()
         if (paths := Snapshot.of(series).paths)

@@ -28,8 +28,21 @@ beside the SHA-256 of every reading up to it, each beside the manifest.json of
 the directory holding it, the rate of the GNSS station MidasTable.chosen chose  
 for each gauge the catalog names.                                               
 
-Under --only parts the check hashes each SWOT part parts.json records, prints   
-the failure line --check prints for each one missing or differing, and keeps the
+Under --only parts a rebuild brings the samples table up to date and keeps the  
+digest of every SWOT part the store holds in data/swot/digests.json, computing  
+nothing. Under --only tables it computes the tables from the samples table, the 
+series, and the Expert passes the nadir tracks come from, recording each SWOT   
+part digests.json names under the SHA-256 it names there, whether or not the    
+store holds the part. Before computing anything, it exits 1 on a failure line   
+naming --only parts for each directory holding a part digests.json does not name
+under its SHA-256, for the samples table where it lacks the samples of a part   
+digests.json names or holds the samples of a part digests.json does not name,   
+and on one naming tidemark fetch swot where the store lacks an Expert pass      
+digests.json names, and on one where it lacks the manifest.json of a directory  
+whose parts digests.json names, which parts.json records beside them.           
+
+Under --check, --only parts hashes each SWOT part parts.json records, prints the
+failure line --check prints for each one missing or differing, and keeps the    
 digest of each part it hashed in data/swot/digests.json. Under --only tables it 
 computes the tables from the samples table, the series, and the Expert passes   
 the nadir tracks come from, each of which it hashes, whether or not the store   
@@ -56,8 +69,9 @@ computing anything.
 │                line naming each and how its readings differ, and exits 1     │
 │                before computing anything, whereas readings a later fetch     │
 │                adds after the newest recorded play no part. [default: False] │
-│ --only CHOICE  Run one share of --check alone, where parts hashes the SWOT   │
-│                parts parts.json records and computes nothing, and tables     │
+│ --only CHOICE  Run one share of the rebuild or of --check alone, where parts │
+│                hashes the SWOT parts and computes nothing, bringing the      │
+│                samples table up to date first in a rebuild, and tables       │
 │                computes the tables on the digests parts kept. [choices:      │
 │                parts, tables]                                                │
 │ --verbose      Print the log lines the analysis steps write to standard      │

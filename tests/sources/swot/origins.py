@@ -12,6 +12,7 @@ from collections.abc import Callable
 from common.midas    import line
 from common.series   import pinned_through, saved, utc
 from common.services import erddap_readings, taped
+from hashlib         import sha256
 from os              import utime
 from pathlib         import Path
 from polars          import DataFrame, lit
@@ -547,6 +548,192 @@ def test_hashing_the_parts_of_a_record_naming_none_leaves_every_digest_kept():
     assert Digests.read() == kept
 
 
+@mark.usefixtures("data", "recorded")
+def test_staging_the_parts_brings_the_samples_up_to_date_and_hashes_each_part_held(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the share staging the parts brings the samples table up to
+    date, then takes the digest of every part each fetch's directory holds
+    in place of the ones kept there, dropping each part gone, and keeps the
+    digests of every other directory.
+    """
+    staged   = []
+    _, paths = parts(("a.nc", "b.nc"))
+    Digests(
+        {"swot/l2/expert": {"gone.nc": "0" * 64}, "swot/other": {"c.nc": "1" * 64}}
+    ).write()
+    monkeypatch.setattr(Samples, "update", lambda table, cores: staged.append(table))
+
+    assert Digests.staged().root == {
+        Digests.folder(fetch): {} for fetch in Samples.over().fetches
+    } | {
+        "swot/l2/expert" : {path.name: Fingerprint.digest(path) for path in paths},
+        "swot/other"     : {"c.nc": "1" * 64}
+    }
+    assert staged == [Samples.over()]
+
+
+@mark.usefixtures("data", "recorded")
+def test_a_record_read_from_the_digests_reads_as_one_hashing_the_parts(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a command recording its parts from the digests the
+    parts share kept records each by the SHA-256 of its bytes beside the
+    directory's `manifest.json`, as hashing it records it, once the store no
+    longer holds the parts, each part in the order of its name.
+    """
+    subset, paths = parts(("b.nc", "a.nc"))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    digests = Digests(
+        {
+            "swot/l2/expert": dict(
+                reversed(Digests.staged().root["swot/l2/expert"].items())
+            )
+        }
+    )
+
+    for path in paths:
+        path.unlink()
+
+    assert digests.passes(subset) == sorted(paths)
+    assert Origins().kept(
+        "measure",
+        {subset: digests.passes(subset)},
+        digests = digests
+    ).measure == {
+        "swot/l2/expert": Fingerprint(
+            digests = frozendict(
+                {name: sha256(name.encode()).hexdigest() for name in ("a.nc", "b.nc")}
+            ),
+            manifest = '{"fetch": "expert"}\n'
+        )
+    }
+
+
+@mark.usefixtures("data", "recorded")
+def test_tables_rebuilt_from_the_digests_stop_on_each_part_or_sample_they_lack(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that rebuilding the tables from the digests stops on one line
+    for each directory holding a part the digests do not name under its
+    SHA-256 and one for the samples table lacking the samples of a part
+    the digests name, each naming the parts share, and on neither where the
+    digests name every part held and the table holds each one's samples.
+    """
+    asked         = []
+    subset, paths = parts(("a.nc",))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    digests = Digests.staged()
+    monkeypatch.setattr(
+        Samples,
+        "unstaged",
+        lambda table, recorded: asked.append(recorded) or []
+    )
+
+    assert digests.stale("measure") == []
+    assert asked == [
+        {fetch: digests.root[Digests.folder(fetch)] for fetch in Samples.over().fetches}
+    ]
+
+    paths[0].write_bytes(b"other")
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: ["a.nc"])
+
+    assert digests.stale("measure") == [
+        Failure(
+            item    = relative(item),
+            link    = documented("reproduce/commands#tidemark-measure"),
+            problem = problem,
+            remedy  = "mise run data:measure -- --only parts"
+        )
+        for item, problem in (
+            (subset.directory, "holds no digest of 1 of its parts"),
+            (Samples.folder(), "lacks 1 of the digested parts")
+        )
+    ]
+
+
+@mark.usefixtures("data", "recorded")
+def test_tables_rebuilt_from_the_digests_stop_where_the_expert_parts_they_name_are_gone(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that rebuilding the tables from the digests stops on one line
+    naming the fetch of the Expert passes where the store no longer holds
+    a part of theirs the digests name, since the nadir tracks are read from
+    those parts.
+    """
+    subset, paths = parts(("a.nc", "b.nc"))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    Digests.staged().write()
+    paths[0].unlink()
+
+    assert Digests.read().stale("measure") == [
+        Failure(
+            item    = relative(subset.directory),
+            link    = documented("reproduce/commands#tidemark-fetch-swot"),
+            problem = "lacks 1 of the digested parts",
+            remedy  = "mise run data:fetch:swot"
+        )
+    ]
+
+
+@mark.usefixtures("data", "recorded")
+def test_tables_rebuilt_from_the_digests_stop_where_a_digested_fetch_lacks_its_manifest(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that rebuilding the tables from the digests stops on one line
+    naming the `manifest.json` of each directory whose parts the digests
+    name where the store no longer holds it, since `parts.json` records it
+    beside the parts.
+    """
+    subset, _ = parts(("a.nc",))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    Digests.staged().write()
+    Store.manifest(subset.directory).unlink()
+
+    assert Digests.read().stale("measure") == [
+        Failure(
+            item    = relative(Store.manifest(subset.directory)),
+            link    = documented("reproduce/commands#tidemark-measure"),
+            problem = "is missing, which parts.json records beside the parts",
+            remedy  = "copy it from the store the parts share ran on"
+        )
+    ]
+
+
+@mark.usefixtures("data", "recorded")
+def test_tables_rebuilt_from_the_digests_stop_where_the_samples_hold_an_undigested_part(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that rebuilding the tables from the digests stops on one line
+    naming the samples table and the parts share where the table holds the
+    samples of a part the digests do not name, as a fetch after the parts
+    share stages them.
+    """
+    parts(("a.nc",))
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    Digests.staged().write()
+    Samples.folder().mkdir(parents=True)
+    (Samples.folder() / "b.parquet").write_bytes(b"b")
+
+    assert Digests.read().stale("measure") == [
+        Failure(
+            item    = relative(Samples.folder()),
+            link    = documented("reproduce/commands#tidemark-measure"),
+            problem = "holds samples no digest names for 1 of its parts",
+            remedy  = "mise run data:measure -- --only parts"
+        )
+    ]
+
+
 @mark.parametrize(
     "command, changed, problem, remedy",
     [
@@ -561,7 +748,7 @@ def test_hashing_the_parts_of_a_record_naming_none_leaves_every_digest_kept():
             "measure",
             lambda root: Digests(frozendict()).write(),
             "holds no digest of 2 of its recorded parts",
-            "mise run data:measure -- --only parts",
+            "mise run data:measure -- --check --only parts",
             id = "measure-unhashed"
         ),
         param(
@@ -574,7 +761,7 @@ def test_hashing_the_parts_of_a_record_naming_none_leaves_every_digest_kept():
                 }
             ).write(),
             "holds no digest of 1 of its recorded parts",
-            "mise run data:measure -- --only parts",
+            "mise run data:measure -- --check --only parts",
             id = "measure-hashed-otherwise"
         ),
         param(
@@ -659,7 +846,7 @@ def test_tables_stop_on_one_line_for_each_directory_whose_parts_were_not_hashed(
             item    = relative(data.directory(Source.SWOT) / folder),
             link    = documented(f"reproduce/commands#tidemark-{command}"),
             problem = "holds no digest of 1 of its recorded parts",
-            remedy  = f"mise run data:{command} -- --only parts"
+            remedy  = f"mise run data:{command} -- --check --only parts"
         )
         for folder in folders
     ]
