@@ -436,13 +436,12 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {
-                    "anchors" : lambda: comparison().statistics(True, catalog()),
                     "biased"  : lambda: comparison().biased(catalog(), neighbors()),
                     "brook"   : lambda: comparison().brook(catalog(), neighbors()),
                     "opened"  : lambda: comparison().opened(catalog(), neighbors()),
                     "published": lambda: comparison().published(catalog(), neighbors()),
                     "stepped" : lambda: comparison().stepped(catalog(), neighbors()),
-                    "targets" : lambda: comparison().statistics(False, catalog())
+                    "tabled"  : lambda: comparison().tabled(catalog())
                 }
             ),
             *Region.each(

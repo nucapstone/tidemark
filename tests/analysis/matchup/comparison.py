@@ -397,6 +397,58 @@ def test_the_document_holds_every_gauge_in_centimeters(
     assert gauges[0]["mad"] == round(first["mad"] * 100, 1)
 
 
+def test_the_document_carries_the_statistics_each_table_gives(
+    comparison : Comparison,
+    document   : dict[str, object]
+):
+    """
+    Asserts that each entry of the figure's document holds the passes kept
+    and screened out beside the bias, standard deviation, RMSD, and mean
+    absolute residual in centimeters to a tenth and the correlation to a
+    thousandth, as the statistics table gives them.
+    """
+    held = {
+        row[KEY]: row
+        for row in comparison.residuals.to_dicts()
+    }
+
+    for entry in document["gauges"]:
+        row = held[entry[KEY]]
+
+        assert (entry["passes"], entry["screened"]) == (
+            row["passes"], row["screened"]
+        )
+        assert entry["correlation"] == round(row["correlation"], 3)
+        assert [
+            entry[name]
+            for name in ("bias", "deviation", "mean_absolute", "rmsd")
+        ] == [
+            round(row[name] * 100, 1)
+            for name in ("bias", "deviation", "mean_absolute", "rmsd")
+        ]
+
+
+def test_the_tabled_statistics_set_the_anchors_before_the_targets(
+    catalog    : Catalog,
+    comparison : Comparison
+):
+    """
+    Asserts that the statistics region holds the anchors' table under its
+    sentence and then the targets' under its own, each table the one
+    `statistics` writes.
+    """
+    anchors, targets = (
+        comparison.statistics(anchor, catalog) for anchor in (True, False)
+    )
+
+    assert comparison.tabled(catalog) == (
+        "The statistics at each anchor, every difference in centimeters to "
+        f"a tenth.\n\n{anchors}\n\n"
+        "The statistics at each target, every difference in centimeters to "
+        f"a tenth.\n\n{targets}"
+    )
+
+
 def test_the_gapped_list_names_each_place_no_swath_covers_nor_pass_pairs(
     catalog    : Catalog,
     comparison : Comparison,

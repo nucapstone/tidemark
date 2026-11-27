@@ -86,6 +86,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
 
   [sectionPage('findings', 'statistics')]: [
     { after: 'Statistics and Biases',         draw: 'filter'       },
+    { draw: 'ridges', region: 'statistics-tabled' },
     { after: 'Screens and Uncertain Anchors', draw: 'spread-rings' },
     { after: 'The Large Target Biases',       draw: 'causes'       },
     { after: 'The Brook Against the Harbor',  draw: 'brook'        }
