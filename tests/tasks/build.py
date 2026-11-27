@@ -88,6 +88,7 @@ def test_every_row_reading_the_built_site_takes_it_from_the_build_row():
             step["with"]
             for step in jobs[job].steps
             if "-artifact@" in step.get("uses", "")
+            and not step["with"]["name"].startswith("report-")
         )
 
     assert (

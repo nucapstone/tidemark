@@ -40,7 +40,7 @@ timeout     = "15s"
 
 [doctor.checks.jq]
 description = "`jq` is installed, which reads each hook payload's `cwd` for `.claude/hooks/hook.sh` and, for `lock:check`, the site's manifests, the advisories `mise audit` reports, and the dry run of `mise lock`"
-hint        = "Run `mise install`, which installs the `jq` that `.mise/config.toml` pins."
+hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
 run         = "command -v jq"
 timeout     = "5s"
 
