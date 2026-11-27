@@ -215,7 +215,12 @@ def test_the_registry_admits_a_label_it_declares_and_refuses_another():
     [
         param({"status": "open"}, ("status",), id="undeclared-field"),
         param({"labels": ["⛵ tools"]}, ("labels", 0), id="unregistered-label"),
-        param({"depends": ["Gauge_Catalog"]}, ("depends", 0), id="slug-out-of-shape"),
+        param(
+            {"depends": ["gauge_catalog"]},
+            ("depends", 0),
+            id = "slug-with-an-underscore"
+        ),
+        param({"depends": ["Gauge-Catalog"]}, ("depends", 0), id="slug-with-a-capital"),
         param({"depends": [1.5]}, ("depends", 0), id="fractional-number"),
         param({"depends": [True]}, ("depends", 0), id="boolean"),
         param({"depends": [0]}, ("depends", 0), id="zero"),
