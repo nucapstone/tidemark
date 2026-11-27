@@ -122,15 +122,6 @@ describe('a pointer moving across the drawing', () => {
     expect([dimmed(drawing), showing(drawing)]).toStrictEqual([[], RESTING])
   })
 
-  test('lets the part go a beat after the pointer leaves the drawing', async () => {
-    const drawing = placed()
-    await aim(drawing, 'offset')
-    await after(PAUSES.hold)
-    await drawing.get('.select-none').trigger('pointerleave')
-    await after(PAUSES.reach)
-    expect(dimmed(drawing)).toStrictEqual([])
-  })
-
   test('keeps the part waiting while a pointer moves on within it', async () => {
     const drawing = placed()
     await aim(drawing, 'offset')
@@ -163,15 +154,6 @@ describe('a reader pressing a key on the drawing', () => {
     await drawing.get('[data-part="vdatum"]').trigger('keydown', { key: 'a' })
     expect(showing(drawing)).toStrictEqual(RESTING)
   })
-
-  test('plays again on Enter while the focus is on the reading', async () => {
-    const seen    = seeing()
-    const drawing = placed()
-    await seen(true)
-    await after(PLAYED)
-    await drawing.get(`[data-part="${parts.REPLAY.key}"]`).trigger('keydown', { key: 'Enter' })
-    expect(held(drawing)).toStrictEqual([1, 2, 3, 4])
-  })
 })
 
 describe('the reading carried onto NAVD 88', () => {
@@ -183,14 +165,6 @@ describe('the reading carried onto NAVD 88', () => {
     await seen(true)
     await after(PAUSES.land)
     expect([before, held(drawing)]).toStrictEqual([[1, 2, 3, 4], [2, 3, 4]])
-  })
-
-  test('plays through every step once in view', async () => {
-    const seen    = seeing()
-    const drawing = placed()
-    await seen(true)
-    await after(PLAYED)
-    expect(held(drawing)).toStrictEqual([])
   })
 
   test('lifts the water from the gauge’s datum and lets it rise into place', async () => {

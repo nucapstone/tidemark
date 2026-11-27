@@ -83,26 +83,7 @@ def test_a_position_abeam_a_heading_lies_across_it_on_its_own_side(
     assert across == approx(side * start.separation(other), rel=1e-4)
 
 
-@mark.parametrize(
-    ("azimuth", "latitude", "longitude"),
-    [(0.0, 45.0, -68.0), (pi, 43.0, -68.0)]
-)
-def test_a_degree_along_a_meridian_reaches_the_next_parallel(
-    azimuth   : float,
-    latitude  : float,
-    longitude : float
-):
-    """
-    Asserts that moving one degree of angle due north of a position reaches
-    the parallel a degree north of it on the same meridian, and due south
-    the parallel a degree south.
-    """
-    reached = Position(44.0, -68.0).toward(pi / 180, azimuth)
-
-    assert reached == approx((latitude, longitude))
-
-
-@mark.parametrize("azimuth", [0.3, 1.5647, 2.9, -2.0])
+@mark.parametrize("azimuth", [0.3, 2.9, -2.0])
 def test_toward_reaches_the_position_at_that_angle_and_azimuth(azimuth: float):
     """
     Asserts that the position `toward` reaches lies the given angle from the

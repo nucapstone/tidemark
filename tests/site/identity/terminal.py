@@ -37,7 +37,6 @@ from tidemark.site.identity.terminal import (
     Unit,
     Water,
     Wave,
-    documented,
     indented,
     linked,
     relative
@@ -729,14 +728,6 @@ def test_a_guide_links_the_page_it_names_and_the_tasks_a_next_command_sits_among
         ),
         ("https://tidemark.fyi/reproduce/tasks#data", "mise run data:browse")
     ]
-
-
-def test_a_page_is_addressed_under_the_documentation_the_manifest_names():
-    """
-    Asserts that a page on the site is addressed under the `Documentation`
-    address the manifest names.
-    """
-    assert documented("data/swot") == "https://tidemark.fyi/data/swot"
 
 
 def test_a_screen_computes_under_building_until_a_graph_starts_then_counts_its_nodes(

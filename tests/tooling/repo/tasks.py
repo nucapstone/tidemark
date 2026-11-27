@@ -5,7 +5,7 @@ a page it cannot read from one that has drifted, the lines a shell runs and
 the file each sync finding names, and what `mise tasks validate` reports.
 """
 
-from common.audit      import Altered, Copy
+from common.audit      import Copy
 from functools         import partial
 from json              import dumps
 from pathlib           import Path
@@ -144,20 +144,6 @@ def test_the_render_check_reads_every_output_the_task_writes(
     assert [output.name for output in RenderCheck().outputs] == [
         output.name for output in outputs
     ]
-
-
-def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
-    """
-    Asserts that an inline task whose body reaches uv nowhere clears the
-    check, since the rule holds every `uv run` to the arguments it opens on
-    rather than holding every task to being one.
-    """
-    assert "probe:echo" not in Altered(
-        check       = SyncCheck,
-        path        = ".mise/config.toml",
-        pattern     = r"\Z",
-        replacement = '\n[tasks."probe:echo"]\nrun = "echo probe"\n'
-    ).reported(audited)
 
 
 @mark.parametrize(

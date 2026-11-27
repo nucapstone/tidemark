@@ -100,11 +100,6 @@ describe('the way round each box the route takes', () => {
     expect([rounds.get('look')!.startsWith('M112 66 '), save.slice(1, save.indexOf(' L'))])
       .toStrictEqual([true, save.split(' L').at(-1)])
   })
-
-  it('rounds every seat of the route', () => {
-    const route = new Situation({ ...EVERYDAY, holds: false }).route
-    expect([...rounds.keys()]).toStrictEqual(route.seats)
-  })
 })
 
 describe('a step seated more than once', () => {

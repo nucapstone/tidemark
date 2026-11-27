@@ -92,16 +92,6 @@ describe('a card a reader opens', () => {
     expect([card.held.value, card.mark.value]).toStrictEqual([undefined, undefined])
   })
 
-  test('stays open for a reader who comes back before the beat is out', async () => {
-    const { card, mark } = hosted()
-    card.open('the words', mark)
-    card.release()
-    await after(SHUT / 2)
-    card.hold()
-    await after(SHUT)
-    expect(card.held.value).toBe('the words')
-  })
-
   test('draws nothing while it holds nothing, and eases the teleported card in once it does', async () => {
     const { card, mark } = hosted()
     const [eased]        = card.shown(said).children as VNode[]

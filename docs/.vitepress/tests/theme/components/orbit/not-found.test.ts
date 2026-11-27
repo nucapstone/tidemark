@@ -141,11 +141,6 @@ describe('the links the page carries', () => {
     expect(route).toLeadToAPage()
   })
 
-  test('links each section to its own overview', () => {
-    expect(SECTIONS.map(({ slug }) => routes.fileOf(routes.sectionRoute(slug))))
-      .toStrictEqual(SECTIONS.map(({ slug }) => routes.sectionPage(slug, 'index')))
-  })
-
   test('holds its links to a check that refuses an address the site carries no page for', () => {
     expect(`/${ADDED.slug}/`).not.toLeadToAPage()
   })

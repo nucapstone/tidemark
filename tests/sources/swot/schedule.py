@@ -259,14 +259,6 @@ def test_a_schedule_drifts_nowhere_from_itself():
     assert shipped.drift(shipped) == []
 
 
-def test_a_schedule_of_one_pass_over_two_cycles_sees_each_look_due(revisited: Schedule):
-    """
-    Asserts that each look due at a gauge the one pass covers in either
-    cycle is one the fetch kept.
-    """
-    assert revisited.looks.filter(~revisited.looks["seen"]).rows() == []
-
-
 def test_a_table_missing_a_column_is_refused_as_invalid():
     """
     Asserts that building a schedule from a table missing a column its

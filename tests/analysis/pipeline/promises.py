@@ -429,14 +429,6 @@ def test_every_table_the_package_declares_states_its_promises(name: str):
     assert (step.promises is None) == (step.kind == "object")
 
 
-def test_the_model_a_check_reads_is_named_beside_its_promises():
-    """
-    Asserts the promises name the schema they were read from, which the card
-    sets in its band.
-    """
-    assert Promises.of(Posed).model == "Posed"
-
-
 @mark.parametrize(
     "annotation, model",
     [

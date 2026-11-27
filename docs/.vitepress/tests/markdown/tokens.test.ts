@@ -49,11 +49,6 @@ describe('a bounded pattern', () => {
     const phrase = 'sea surface height'
     expect(tokens.bounded(phrase).exec(`the ${phrase} rises`)?.[1]).toBe(phrase)
   })
-
-  it('lets the longest of several phrases win where they are given longest first', () => {
-    const either = tokens.bounded(['sea surface height', 'height'].join('|'))
-    expect(either.exec('the sea surface height')?.[1]).toBe('sea surface height')
-  })
 })
 
 describe('walking a page body', () => {

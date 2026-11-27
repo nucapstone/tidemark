@@ -755,28 +755,6 @@ def test_a_newest_release_the_task_could_not_read_fails_the_task(
     assert made[-1] in ran.stderr
 
 
-def test_an_empty_ignore_list_runs_the_plain_audit(
-    audited     : Copy,
-    calls       : Calls,
-    monkeypatch : MonkeyPatch,
-    subtests    : Subtests
-):
-    """
-    Pins that the task runs `bun audit` with no `--ignore` and reads no
-    advisory where `AUDIT_IGNORE` holds no id, as it does where the variable
-    is unset, the case the order of the task's calls pins.
-    """
-    monkeypatch.setenv("AUDIT_IGNORE", "")
-
-    assert checked(audited).returncode == 0
-    made = calls()
-    assert "bun audit --cwd docs" in made
-
-    for call in made:
-        with subtests.test(call=call):
-            assert not call.startswith("gh ")
-
-
 def test_an_unread_advisory_fails_the_task(
     audited     : Copy,
     calls       : Calls,

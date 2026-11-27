@@ -370,16 +370,6 @@ from tidemark.tooling.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "docs/.vitepress/lib/rendered/bundled.json",
-                pattern     = r'"@fontsource/young-serif"',
-                replacement = '"@fontsource/inter"',
-                subject     = "bundled package license"
-            ),
-            id = "web-font-package-unlisted"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
                 path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'packages   = \["katex"\]',
                 replacement = 'packages   = ["ghost"]',

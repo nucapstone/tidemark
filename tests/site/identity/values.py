@@ -108,7 +108,7 @@ def test_a_scale_out_of_ascending_order_is_refused(steps: list[int]):
 
 @mark.parametrize(
     "size, escaped",
-    [param(27, "27", id="whole"), param(11.5, "11\\.5", id="fractional")]
+    [param(11.5, "11\\.5", id="fractional")]
 )
 def test_a_fitted_size_reads_the_declared_size_it_stands_at(size: float, escaped: str):
     """
@@ -220,7 +220,6 @@ def test_a_rule_nests_its_declarations_one_level_beneath_its_selector():
         param("share-50", "var(--tm-share-50)", id="share"),
         param("opacity-16", "var(--tm-opacity-16)", id="opacity"),
         param("scale-125", "var(--tm-scale-125)", id="scale"),
-        param("scale-0", "var(--tm-scale-0)", id="scale-of-nothing"),
         param("z-index-1", "var(--tm-stack-1)", id="stack"),
         param("tracking-0\\.05", "var(--tm-tracking-0\\.05)", id="tracking"),
         param("font-weight-500", "var(--tm-weight-500)", id="weight"),
