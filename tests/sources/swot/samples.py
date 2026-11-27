@@ -888,7 +888,6 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
     } == {Random(0).sample(sorted([first, second]), 2)[0].name: False}
 
 
-@mark.usefixtures("archive")
 @mark.usefixtures("staged")
 def test_a_snapshot_of_the_folder_lists_every_samples_file(table: Samples):
     """
