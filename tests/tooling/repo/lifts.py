@@ -32,9 +32,8 @@ from tidemark.tooling.repo.lifts      import (
 from tidemark.tooling.repo.registries import Advisory, Vulnerability
 
 pytestmark = mark.reads()
-
-CLONE = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
-DRY   = [
+CLONE      = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
+DRY        = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
 LISTING  = ["mise", "tasks", "ls", FakeProcess.any()]
@@ -46,7 +45,25 @@ NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
 OUTDATED = ["mise", "outdated", "--bump", "--json"]
 PINNED   = "a" * 40
 SCRIPTS  = get_path("scripts")
-TARGET   = "b" * 40
+BAR      = "\N{BOX DRAWINGS LIGHT VERTICAL}"
+EMPTY    = (
+    "| Package | Current | Update | Latest |\n"
+    "|---------|---------|--------|--------|\n"
+)
+PIPED = (
+    "bun outdated v1.4.4\n"
+    "| Package         | Current | Update | Latest |\n"
+    "|-----------------|---------|--------|--------|\n"
+    "| vite (dev)      | 8.3.0   | 8.3.0  | 8.3.3  |\n"
+)
+TARGET  = "b" * 40
+COLORED = (
+    "\x1b[1mbun outdated\x1b[0m\n"
+    f"{BAR} \x1b[34mPackage\x1b[0m {BAR} Current {BAR} Update {BAR} Latest {BAR}\n"
+    "├─────────┼─────────┤\n"
+    f"{BAR} vite\x1b[2m (dev)\x1b[0m {BAR} 8.3.0 {BAR} 8.3.0 "
+    f"{BAR} 8.3.\x1b[32m3\x1b[0m {BAR}\n"
+)
 
 
 def lift(
@@ -679,26 +696,6 @@ def test_the_requirements_write_moves_each_pin_in_the_file_spelling_it(
     )
 
 
-BAR = "\N{BOX DRAWINGS LIGHT VERTICAL}"
-
-COLORED = (
-    "\x1b[1mbun outdated\x1b[0m\n"
-    f"{BAR} \x1b[34mPackage\x1b[0m {BAR} Current {BAR} Update {BAR} Latest {BAR}\n"
-    f"\N{BOX DRAWINGS LIGHT VERTICAL AND RIGHT}{'\N{BOX DRAWINGS LIGHT HORIZONTAL}' * 9}\N{BOX DRAWINGS LIGHT VERTICAL AND LEFT}\n"
-    f"{BAR} vite\x1b[2m (dev)\x1b[0m {BAR} 8.3.0 {BAR} 8.3.0 "
-    f"{BAR} 8.3.\x1b[32m3\x1b[0m {BAR}\n"
-)
-
-PIPED = (
-    "bun outdated v1.4.4\n"
-    "| Package         | Current | Update | Latest |\n"
-    "|-----------------|---------|--------|--------|\n"
-    "| vite (dev)      | 8.3.0   | 8.3.0  | 8.3.3  |\n"
-)
-
-EMPTY = "| Package | Current | Update | Latest |\n|---------|---------|--------|--------|\n"
-
-
 @mark.parametrize(
     "drawn",
     [param(PIPED, id="ascii"), param(COLORED, id="box-drawing")]
@@ -710,10 +707,10 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
 ):
     """
     Asserts that the report reads each package out of the table `bun
-    outdated` draws, in the ASCII form a pipe receives and the
-    box-drawing form a terminal receives, dates its latest release through
-    `bun info`, and names each advisory the audit reports whose range leaves
-    the latest release out.
+    outdated` draws, in the ASCII form a pipe receives and the box-drawing
+    form a terminal receives, dates its latest release through `bun info`,
+    and names each advisory the audit reports whose range leaves the latest
+    release out.
     """
     fp.register(["bun", "outdated"], stdout=drawn)
     monkeypatch.setattr(
@@ -758,8 +755,8 @@ def test_the_site_report_holds_no_lift_where_bun_outdated_draws_no_table(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that output holding only the version line yields no lift and no
-    error.
+    Asserts that output holding only the version line yields no lift and
+    no error.
     """
     fp.register(["bun", "outdated"], stdout="bun outdated v1.4.4\n")
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))

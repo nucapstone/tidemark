@@ -550,12 +550,12 @@ class Site(Manager):
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the rows of the table `bun outdated` draws, in the ASCII form
-        a pipe receives and the box-drawing form a terminal receives, its
-        package, its current version, the newest its range admits, and its
-        latest release, beside the advisories `bun audit` reports. Output
-        drawing no table holds no lift, while a table yielding no row
-        raises.
+        Reads the rows of the table `bun outdated` draws, in the ASCII
+        form a pipe receives and the box-drawing form a terminal receives,
+        its package, its current version, the newest its range admits,
+        and its latest release, beside the advisories `bun audit` reports.
+        Output drawing no table holds no lift, while a table yielding no
+        row raises.
         """
         drawn   = check_output(["bun", "outdated"], cwd=cls.folder, text=True)
         audited = Advisory.audited(cls.folder)
@@ -564,7 +564,7 @@ class Site(Manager):
             for line in Text.from_ansi(drawn).plain.splitlines()
             if line.startswith(("|", "│"))
         ]
-        rows    = [
+        rows = [
             cells
             for cells in tabled
             if cells[0] != "Package" and set(cells[0]) != {"-"}
