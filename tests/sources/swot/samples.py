@@ -23,9 +23,9 @@ from pydantic_core      import from_json
 from pytest             import (
     MonkeyPatch, Subtests, TempPathFactory, approx, fixture, mark, param, raises
 )
-from random             import Random
-from shutil             import copytree
-from unittest.mock      import MagicMock
+from random        import Random
+from shutil        import copytree
+from unittest.mock import MagicMock
 
 from tidemark.analysis.geodesy.coast   import Coastline
 from tidemark.analysis.geodesy.sphere  import Position
@@ -113,8 +113,8 @@ class Staging:
     granules list and update the table over them, and the name of each part.
     """
 
-    root: Path
-    names: list[str]
+    names : list[str]
+    root  : Path
 
 
 @fixture(scope="module")
@@ -123,7 +123,7 @@ def staging(tmp_path_factory: TempPathFactory) -> Staging:
     Holds, for the module, the folder the first case needing a staged table
     fills and each later case copies.
     """
-    return Staging(tmp_path_factory.mktemp("staged"), [])
+    return Staging(names=[], root=tmp_path_factory.mktemp("staged"))
 
 
 @fixture
@@ -152,7 +152,7 @@ def staged(
 
     parts = [parted(granule, subset) for granule in granules[:2]]
     table.update(cores)
-    copytree(data, staging.root / "data", symlinks=True)
+    copytree(data, staging.root / "data", dirs_exist_ok=True, symlinks=True)
     staging.names.extend(part.name for part in parts)
 
     return parts
@@ -242,7 +242,7 @@ def test_an_update_stages_again_only_the_part_whose_file_is_out_of_date(
     digest as it now reads, and leaves every other file as it was.
     """
     first, second = staged
-    kept = table.table(second).stat().st_mtime_ns
+    kept          = table.table(second).stat().st_mtime_ns
     changed(first, subset)
 
     assert table.update(cores) == {first: 6, second: 6}
@@ -250,16 +250,19 @@ def test_an_update_stages_again_only_the_part_whose_file_is_out_of_date(
     assert table.table(second).stat().st_mtime_ns == kept
 
 
-def test_an_update_staging_no_part_sends_none_to_its_pool(
-    staged : list[Path],
-    table  : Samples
-):
+def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
     """
-    Asserts that an update finding every file up to date reads each count
-    off its file's footer and sends nothing to its pool, so a pool of
-    processes starts no worker.
+    Asserts that a footer reads how many rows its file holds and records
+    exactly the digests its file was written with, each under its key.
     """
-    assert table.update(Refusing()) == dict.fromkeys(staged, 6)
+    path = tmp_path / "a.parquet"
+    DataFrame({"x": [1, 2, 3]}).write_parquet(path, metadata={"part": "1a"})
+    footer = Footer.read(path)
+
+    assert footer.rows == 3
+    assert footer.records({"part": "1a"})
+    assert not footer.records({"part": "1b"})
+    assert not footer.records({"expert": "", "part": "1a"})
 
 
 def test_an_update_removes_the_file_of_each_part_gone(
@@ -323,25 +326,16 @@ def test_parts_staged_again_read_as_the_files_the_folder_keeps(
     } == {first.name: False, second.name: True}
 
 
-def test_staging_again_draws_only_the_count_of_parts_it_is_given(
-    cores  : ThreadPoolExecutor,
+def test_an_update_staging_no_part_sends_none_to_its_pool(
     staged : list[Path],
     table  : Samples
 ):
     """
-    Asserts that staging again draws the count of parts it is given from
-    a fetch through the generator it is given, so with each kept file
-    gone only the part that generator draws reads as differing where one
-    is drawn.
+    Asserts that an update finding every file up to date reads each count
+    off its file's footer and sends nothing to its pool, so a pool of
+    processes starts no worker.
     """
-    first, second = staged
-    table.table(first).unlink()
-    table.table(second).unlink()
-
-    assert {
-        part.name: alike
-        for part, alike in table.restaged((), cores, 1, Random(0)).items()
-    } == {Random(0).sample(sorted([first, second]), 2)[0].name: False}
+    assert table.update(Refusing()) == dict.fromkeys(staged, 6)
 
 
 @mark.parametrize(
@@ -393,7 +387,7 @@ def test_a_part_whose_fetch_or_sampling_changed_is_unchecked_again(
     so a draw takes it ahead of a part checked under its present digests.
     """
     first, second = staged
-    before = {*table.restaged((), cores, 2, Random(0))}
+    before        = {*table.restaged((), cores, 2, Random(0))}
 
     assert {drawn.name for drawn in before} == {first.name, second.name}
     assert {*table.restaged((), cores, 2, Random(0))} == before
@@ -844,36 +838,54 @@ def test_near_pairs_a_gauge_only_with_the_samples_beside_it(monkeypatch: MonkeyP
     assert paired.height == 4
 
 
-def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
+def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_staged(
+    cores       : ThreadPoolExecutor,
+    monkeypatch : MonkeyPatch,
+    staged      : list[Path],
+    table       : Samples
+):
     """
-    Asserts that a footer reads how many rows its file holds and records
-    exactly the digests its file was written with, each under its key.
+    Asserts that an update staging every part again under what they are now
+    read with, stopped after its first part, leaves each file of the table
+    and its `manifest.json` as they were, and that the next update keeps the
+    part the stopped one staged and swaps the whole new table in.
     """
-    path = tmp_path / "a.parquet"
-    DataFrame({"x": [1, 2, 3]}).write_parquet(path, metadata={"part": "1a"})
-    footer = Footer.read(path)
+    held = {path.name: path.read_bytes() for path in Samples.folder().iterdir()}
+    monkeypatch.setattr(Sampling, "libraries", Sampling.libraries[1:])
+    stopping = Stopping()
 
-    assert footer.rows == 3
-    assert footer.records({"part": "1a"})
-    assert not footer.records({"part": "1b"})
-    assert not footer.records({"expert": "", "part": "1a"})
+    with raises(KeyboardInterrupt):
+        table.update(stopping)
+
+    assert {path.name: path.read_bytes() for path in Samples.folder().iterdir()} == held
+
+    written = {path: path.stat().st_mtime_ns for path in stopping.sent}
+
+    assert table.update(cores) == dict.fromkeys(staged, 6)
+    assert {path: path.stat().st_mtime_ns for path in stopping.sent} == written
+    assert {path.parent for path in written} == {Samples.folder().resolve()}
+    assert Store.matches(Samples.folder(), table.sampling)
 
 
-def test_the_join_near_reads_through_hashes_only_the_gauges():
+def test_staging_again_draws_only_the_count_of_parts_it_is_given(
+    cores  : ThreadPoolExecutor,
+    staged : list[Path],
+    table  : Samples
+):
     """
-    Asserts that the join `Samples.near` reads through is an equality join
-    whose hash table holds the gauges, so the samples pass through it on the
-    streaming engine without being gathered in memory, and that the samples
-    are filtered on the key combining band and strip before they reach it.
+    Asserts that staging again draws the count of parts it is given from
+    a fetch through the generator it is given, so with each kept file
+    gone only the part that generator draws reads as differing where one
+    is drawn.
     """
-    plan = Samples.near(5_000, Catalog.shipped().stations, []).explain()
+    first, second = staged
+    table.table(first).unlink()
+    table.table(second).unlink()
 
-    assert "INNER JOIN" in plan
-    assert "BUILD SIDE: ForceRight" in plan
-    assert plan.index('(col("band") * 4294967296) + col("strip")') > plan.index(
-        "LEFT PLAN ON"
-    )
-    assert 'RIGHT PLAN ON: [col("band"), col("strip")]' in plan
+    assert {
+        part.name: alike
+        for part, alike in table.restaged((), cores, 1, Random(0)).items()
+    } == {Random(0).sample(sorted([first, second]), 2)[0].name: False}
 
 
 @mark.usefixtures("archive")
@@ -906,33 +918,21 @@ def test_a_file_that_does_not_read_as_parquet_has_no_footer(
     assert Footer.read(path) is None
 
 
-def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_staged(
-    cores       : ThreadPoolExecutor,
-    monkeypatch : MonkeyPatch,
-    staged      : list[Path],
-    table       : Samples
-):
+def test_the_join_near_reads_through_hashes_only_the_gauges():
     """
-    Asserts that an update staging every part again under what they are now
-    read with, stopped after its first part, leaves each file of the table
-    and its `manifest.json` as they were, and that the next update keeps the
-    part the stopped one staged and swaps the whole new table in.
+    Asserts that the join `Samples.near` reads through is an equality join
+    whose hash table holds the gauges, so the samples pass through it on the
+    streaming engine without being gathered in memory, and that the samples
+    are filtered on the key combining band and strip before they reach it.
     """
-    held = {path.name: path.read_bytes() for path in Samples.folder().iterdir()}
-    monkeypatch.setattr(Sampling, "libraries", Sampling.libraries[1:])
-    stopping = Stopping()
+    plan = Samples.near(5_000, Catalog.shipped().stations, []).explain()
 
-    with raises(KeyboardInterrupt):
-        table.update(stopping)
-
-    assert {path.name: path.read_bytes() for path in Samples.folder().iterdir()} == held
-
-    written = {path: path.stat().st_mtime_ns for path in stopping.sent}
-
-    assert table.update(cores) == dict.fromkeys(staged, 6)
-    assert {path: path.stat().st_mtime_ns for path in stopping.sent} == written
-    assert {path.parent for path in written} == {Samples.folder().resolve()}
-    assert Store.matches(Samples.folder(), table.sampling)
+    assert "INNER JOIN" in plan
+    assert "BUILD SIDE: ForceRight" in plan
+    assert plan.index('(col("band") * 4294967296) + col("strip")') > plan.index(
+        "LEFT PLAN ON"
+    )
+    assert 'RIGHT PLAN ON: [col("band"), col("strip")]' in plan
 
 
 @mark.parametrize(

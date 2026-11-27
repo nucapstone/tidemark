@@ -489,7 +489,9 @@ def many(tmp_path_factory: TempPathFactory) -> tuple[Path, int]:
 
 
 @mark.slow
-def test_reading_the_samples_holds_less_than_holding_them_at_once(many: tuple[Path, int]):
+def test_reading_the_samples_holds_less_than_holding_them_at_once(
+    many: tuple[Path, int]
+):
     """
     Asserts that `Measure.over` reads the samples near 160 gauges holding
     less than `BOUND` of the memory reading them all at once holds, each
@@ -518,7 +520,6 @@ def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
     the samples of the 120 added gauges take, so the memory follows the
     largest gauge rather than the whole store.
     """
-    few, small  = crowded(tmp_path_factory.mktemp("few"), 40)
-    most, large = many
+    few, small = crowded(tmp_path_factory.mktemp("few"), 40)
 
-    assert growth(read, str(most)) - growth(read, str(few)) < large - small
+    assert growth(read, str(many[0])) - growth(read, str(few)) < many[1] - small
