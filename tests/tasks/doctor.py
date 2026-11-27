@@ -1,7 +1,9 @@
 """
 Pins what a check in `mise doctor project` that runs through `uv run`
 reports on a clone that has not built `.venv`, which is a failure that
-leaves the clone as it found it.
+leaves the clone as it found it, the checks each of them waits on, and the
+settings and workflow rows that hold the clone and CI to the tools they
+declare.
 
 Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
@@ -21,32 +23,33 @@ pytestmark = mark.reads()
     [param(
         check,
         id = name
-    ) for name, check in Command.checks().items()
-        if "uv run" in check.run and not MISE["doctor"]["checks"][name].get("depends")]
+    ) for name, check in Command.checks().items() if "uv run" in check.run
+        and "depends" not in MISE["doctor"]["checks"][name]]
 )
 def test_a_check_running_uv_fails_a_clone_without_a_venv(
     check    : Command,
     tmp_path : Path
 ):
     """
-    Pins that each check running `uv run` with no check to wait on fails a
-    clone carrying the manifest but no `.venv`, and leaves no `.venv` behind, since `uv run` creates a missing project
-    environment even under `--no-sync` and a doctor check only inspects
-    the machine.
+    Pins that each check running `uv run` with no check to wait on fails
+    a clone carrying the manifest but no `.venv`, and leaves no `.venv`
+    behind, since `uv run` creates a missing project environment even under
+    `--no-sync` and a doctor check only inspects the machine.
     """
     (ROOT / "pyproject.toml").copy_into(tmp_path)
 
     assert (check.ran(tmp_path).returncode, (tmp_path / ".venv").exists()) == (1, False)
 
 
-def test_the_venv_hint_clears_the_environment_before_syncing():
+def test_jq_is_pinned_and_locked_for_each_platform_the_lockfile_records():
     """
-    Pins that the `venv` check's hint runs `uv venv --clear` ahead of `uv
-    sync`, since `uv sync` alone keeps a `.venv` whose interpreter still
-    meets `requires-python`.
+    Pins that `.mise/config.toml` pins `jq` and that the lockfile records it
+    for every platform it records for `gh`.
     """
-    hint = MISE["doctor"]["checks"]["venv"]["hint"]
-    assert hint.index("uv venv --clear") < hint.index("uv sync")
+    locked = Tree().parsed(".mise/mise.lock")["tools"]
+
+    assert "aqua:jqlang/jq" in MISE["tools"]
+    assert locked["aqua:jqlang/jq"][0].keys() == locked["gh"][0].keys()
 
 
 @mark.parametrize(
@@ -63,63 +66,46 @@ def test_a_check_waits_on_the_checks_it_reads_the_machine_through(
 ):
     """
     Pins that the check names each check whose failure it would repeat, so
-    mise reports it as blocked rather than failed, and that no `uv run`
-    check but `venv` guards itself with a `test -d .venv` prefix.
+    mise reports it as blocked rather than failed.
     """
-    checks = MISE["doctor"]["checks"]
+    assert sorted(MISE["doctor"]["checks"][name]["depends"]) == depends
 
-    assert sorted(checks[name]["depends"]) == depends
+
+def test_only_the_venv_check_guards_itself_with_a_test_of_the_venv():
+    """
+    Pins that no check but `venv` opens on `test -d .venv`, since each other
+    check that reads `.venv` waits on `venv` instead.
+    """
     assert not {
-        other for other, check in checks.items()
-        if other != "venv" and "test -d .venv" in check["run"]
+        name for name, check in MISE["doctor"]["checks"].items()
+        if name != "venv" and "test -d .venv" in check["run"]
     }
 
 
-def test_the_tasks_compare_the_contents_of_their_sources():
-    """
-    Pins that `task.source_freshness_hash_contents` is set, so a task
-    declaring `sources` reruns on a change of contents alone.
-    """
-    assert MISE["settings"]["task"]["source_freshness_hash_contents"] is True
-
-
-def test_jq_is_pinned_and_locked_for_each_platform_the_lockfile_records():
-    """
-    Pins that `.mise/config.toml` pins `jq` and that the lockfile records
-    it for every platform it records for `gh`.
-    """
-    locked = Tree().parsed(".mise/mise.lock")["tools"]
-
-    assert "aqua:jqlang/jq" in MISE["tools"]
-    assert locked["aqua:jqlang/jq"][0].keys() == locked["gh"][0].keys()
-
-
-@mark.parametrize("workflow", ["ci.yml", "site.yml"])
-def test_each_row_runs_its_task_to_the_end_and_attaches_the_report(workflow: str):
-    """
-    Pins that each job running a matrix row's command starts it through
-    `mise run -c --report-file` and attaches that report as an artifact
-    even where the row failed.
-    """
-    jobs = Tree().jobs[Path(".github/workflows", workflow)]
-    runs = [
-        job for job in jobs.values() if any(
-            step.get("env", {}).get("COMMAND") for step in job.steps
+@mark.parametrize(
+    "tools",
+    [
+        param(
+            next(
+                row["tools"] for row in Tree().jobs[
+                    Path(".github/workflows/ci.yml")
+                ]["check"].matrix if row["name"] == "🤿 Suite"
+            ),
+            id = "suite"
+        ),
+        param(
+            Tree().jobs[Path(".github/workflows/site.yml")]["build"].env["TOOLS"],
+            id = "site"
         )
     ]
-
-    assert runs
-    for job in runs:
-        assert any(
-            step.get("run", "").startswith('mise run -c --report-file "$REPORT"')
-            for step in job.steps
-        )
-        assert any(
-            step.get("uses", "").startswith("actions/upload-artifact")
-            and "report.json" in step["with"]["path"]
-            and "!cancelled()" in step["if"]
-            for step in job.steps
-        )
+)
+def test_each_row_whose_tests_or_provisioning_start_jq_installs_it(tools: str):
+    """
+    Pins that the tool subset of the `🤿 Suite` row, whose `lock:check`
+    tests start `jq`, and of the `🌊 Site` rows, whose provisioning reads
+    `docs/package.json` through it, names the pinned `jq`.
+    """
+    assert "aqua:jqlang/jq" in tools.split()
 
 
 def test_the_prose_row_syncs_without_installing_the_project():
@@ -136,3 +122,52 @@ def test_the_prose_row_syncs_without_installing_the_project():
         "uv sync --locked --no-install-project"
     )
     assert "UV_NO_SYNC" in steps["${{ matrix.command }}"]["env"]
+
+
+def test_the_tasks_compare_the_contents_of_their_sources():
+    """
+    Pins that `task.source_freshness_hash_contents` is set, so a task
+    declaring `sources` reruns on a change of contents alone.
+    """
+    assert MISE["settings"]["task"]["source_freshness_hash_contents"] is True
+
+
+@mark.parametrize(
+    "workflow, job",
+    [
+        param("ci.yml", "check", id="ci-check"),
+        param("ci.yml", "clone", id="ci-clone"),
+        param("site.yml", "build", id="site-build"),
+        param("site.yml", "check", id="site-check"),
+        param("site.yml", "built", id="site-built")
+    ]
+)
+def test_each_row_runs_its_task_to_the_end_and_attaches_the_report(
+    job      : str,
+    workflow : str
+):
+    """
+    Pins that the job starts its command through `mise run -c --report-file`
+    and attaches that report as an artifact even where the command failed.
+    """
+    steps = Tree().jobs[Path(".github/workflows", workflow)][job].steps
+
+    assert any(
+        "run -c --report-file" in step.get("run", "") for step in steps
+    )
+    assert any(
+        step.get("uses", "").startswith("actions/upload-artifact")
+        and "report.json"  in step["with"]["path"]
+        and "!cancelled()" in step["if"]
+        for step in steps
+    )
+
+
+def test_the_venv_hint_clears_the_environment_before_syncing():
+    """
+    Pins that the `venv` check's hint runs `uv venv --clear` ahead of `uv
+    sync`, since `uv sync` alone keeps a `.venv` whose interpreter still
+    meets `requires-python`.
+    """
+    hint = MISE["doctor"]["checks"]["venv"]["hint"]
+    assert hint.index("uv venv --clear") < hint.index("uv sync")

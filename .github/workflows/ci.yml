@@ -77,7 +77,8 @@ jobs:
         if   : ${{ !cancelled() && matrix.name == '🤿 Suite' }}
         run  : mise run data:pack -- --check
 
-      - name : Attach the task report
+      - &report
+        name : Attach the task report
         if   : ${{ !cancelled() }}
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with : { name: "report-${{ github.job }}-${{ strategy.job-index }}", path: "${{ runner.temp }}/report.json", retention-days: 14 }
@@ -110,10 +111,7 @@ jobs:
           TIDEMARK_SITE="file://$GITHUB_WORKSPACE/docs/public" sh docs/public/start
           PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" run -c --report-file "$REPORT" test
 
-      - name : Attach the task report
-        if   : ${{ !cancelled() }}
-        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with : { name: report-clone, path: "${{ runner.temp }}/report.json", retention-days: 14 }
+      - *report
 
   gate:
     name            : ⚓ All Clear
