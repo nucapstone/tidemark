@@ -94,7 +94,8 @@ src/tidemark/
 │   └── swot/           SWOT product search, download, pass geometry, pixel selection
 └── tooling/            How a reader and the repository run the package
     ├── cli/            The cyclopts App and one module per subcommand
-    ├── repo/           The checks repo:audit runs and the checkout they read
+    ├── repo/           The checks repo:audit runs and the checkout they read, beside the
+    │                   draft lint and the prose rules it reads
     └── startup/        The entry point setting how every interpreter of the environment
                         loads its imports
 ```

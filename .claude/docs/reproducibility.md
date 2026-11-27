@@ -7,9 +7,8 @@ The repository is graded on whether a peer can reproduce its results from the co
 ```
 tidemark/
 ├── .claude/            The project instructions, the agent references under docs/, the
-│                       skills, the draft lint and the prose rules it reads, the hook
-│                       modules each editing tool call runs through, and the advisory
-│                       table and grammar query they read
+│                       skills, the hook modules each editing tool call runs through, and
+│                       the advisory table and grammar query they read
 ├── .github/            Workflows, the action manifest, the label registry, the release-notes
 │   │                   categories, the rulesets, the code owners, and the issue and
 │   │                   pull request templates a teammate filing in the browser starts from
