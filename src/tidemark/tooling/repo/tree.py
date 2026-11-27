@@ -103,7 +103,7 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     def sources(self) -> list[Path]:
         """
         Finds every Python file under the folders holding the project's
-        source, its hooks and drafts, its tasks, and its tests.
+        source, its hooks, its tasks, and its tests.
         """
         return sorted(
             path

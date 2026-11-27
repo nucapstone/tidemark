@@ -3,7 +3,8 @@ Holds the records the repository audit reads and reports, meaning each
 `Finding` a check makes and each `Parity` a check compares, beside a
 workflow's `Job`, a `Task` the checkout declares, the label `Registry` with
 its `Label` rows, and the `Citation` with its `Author` rows, each validated
-from the file or the listing declaring it.
+from the file or the listing declaring it, and the `Frontmatter` an issue
+spec opens on, which the draft lint validates against that registry.
 """
 
 from more_itertools import always_iterable

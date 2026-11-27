@@ -78,6 +78,7 @@ def test_a_line_names_each_local_path_it_cites(cited: list[str], text: str):
         param("A word `and an open span", "A word", id="unclosed-span"),
         param("See https://x.org/a;b now", "See now", id="bare-address"),
         param("See <https://x.org/a;b> now", "See now", id="autolink"),
+        param("See (https://x.org/a;b) now", "See now", id="parenthesized-address"),
         param("See [the page](https://x.org/a;b) now", "See [the page] now", id="link")
     ]
 )
