@@ -106,19 +106,28 @@ def test_a_line_keeps_the_words_around_a_link():
     ).outside_links.text == "See for more"
 
 
-def test_a_line_names_each_site_address_outside_bold():
+@mark.parametrize(
+    ("text", "unbolded"),
+    [
+        param(
+            "**[A](https://tidemark.fyi/a)**, [b](https://tidemark.fyi/b), "
+            "https://tidemark.fyi/c",
+            ["https://tidemark.fyi/b", "https://tidemark.fyi/c"],
+            id = "https"
+        ),
+        param(
+            "**[A](http://tidemark.fyi/a)**, http://tidemark.fyi/c",
+            ["http://tidemark.fyi/c"],
+            id = "http"
+        )
+    ]
+)
+def test_a_line_names_each_site_address_outside_bold(text: str, unbolded: list[str]):
     """
     Pins that a bold link clears while a plain link and a bare address on
-    the same line are both named.
+    the same line are both named, over `http` as over `https`.
     """
-    line = Line(
-        text = (
-            "**[A](https://tidemark.fyi/a)**, [b](https://tidemark.fyi/b), "
-            "https://tidemark.fyi/c"
-        )
-    )
-
-    assert line.unbolded == ["https://tidemark.fyi/b", "https://tidemark.fyi/c"]
+    assert Line(text=text).unbolded == unbolded
 
 
 @mark.parametrize(

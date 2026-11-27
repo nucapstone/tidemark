@@ -221,6 +221,16 @@ def test_the_registry_admits_a_label_it_declares_and_refuses_another():
             id = "slug-with-an-underscore"
         ),
         param({"depends": ["Gauge-Catalog"]}, ("depends", 0), id="slug-with-a-capital"),
+        param(
+            {"depends": ["gauge-"]},
+            ("depends", 0),
+            id = "slug-with-a-trailing-hyphen"
+        ),
+        param(
+            {"depends": ["gauge--catalog"]},
+            ("depends", 0),
+            id = "slug-with-an-empty-segment"
+        ),
         param({"depends": [1.5]}, ("depends", 0), id="fractional-number"),
         param({"depends": [True]}, ("depends", 0), id="boolean"),
         param({"depends": [0]}, ("depends", 0), id="zero"),
