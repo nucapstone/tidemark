@@ -315,11 +315,18 @@ def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one
     )
     fp.register(
         ["bun", "info", "vite", "time", "--json"],
-        stdout = dumps({"8.3.1": aged, "8.3.2-rc.1": aged, "8.3.3": inside})
+        stdout = dumps(
+            {
+                "8.3.1"        : aged,
+                "8.3.2-next.1" : aged,
+                "8.3.2-rc.1"   : aged,
+                "8.3.3"        : inside
+            }
+        )
     )
     fp.register(
         ["bun", "info", "katex", "time", "--json"],
-        stdout = dumps({"0.19.0": inside, "created": aged})
+        stdout = dumps({"0.18.1": aged, "0.19.0": inside, "created": aged})
     )
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 

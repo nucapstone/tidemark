@@ -531,6 +531,8 @@ class Site(Manager):
         window `docs/bunfig.toml` sets, dated through `bun info`, with each
         advisory `audited` names against the package whose range leaves it
         out, or nothing where no release inside that bound passes `current`.
+        A version PEP 440 cannot read is passed over, since npm's semver
+        allows one only with a prerelease tag.
         """
         published = from_json(
             check_output(
@@ -540,14 +542,19 @@ class Site(Manager):
             )
         )
         cutoff = datetime.now(UTC) - timedelta(seconds=cls.window())
-        aged   = {
-            version: released
-            for version, stamp in published.items()
-            if version not in ("created", "modified")
-            and (released := datetime.fromisoformat(stamp)) <= cutoff
-            and not Version(version).is_prerelease
-            and Version(current) < Version(version) <= Version(newest)
-        }
+        aged   = {}
+        for version, stamp in published.items():
+            try:
+                parsed = Version(version)
+            except InvalidVersion:
+                continue
+            released = datetime.fromisoformat(stamp)
+            if (
+                released <= cutoff
+                and not parsed.is_prerelease
+                and Version(current) < parsed <= Version(newest)
+            ):
+                aged[version] = released
         if not aged:
             return None
 
