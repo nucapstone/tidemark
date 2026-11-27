@@ -564,19 +564,17 @@ def test_a_fixture_built_once_lands_its_reads_under_each_module_requesting_it(
 @fixture
 def probe(listener: Listener, monkeypatch: MonkeyPatch) -> ModuleType:
     """
-    Imports a module of the checkout defining a cached loader and a class
-    with a `cached_property`, each reading `a.txt` through `listener`.
+    Imports a module of the checkout defining a cached loader that reads
+    `a.txt` through `listener`.
     """
     module          = ModuleType("probe")
     module.__file__ = str(listener.root / "probe.py")
     vars(module).update(heard=heard, listener=listener)
     exec(
         compile(
-            "from functools import cache, cached_property\n"
+            "from functools import cache\n"
             "read = dict(arguments=('a.txt', 'r', 0), event='open')\n"
-            "@cache\ndef load():\n    heard(**read, listener=listener)\n    return 1\n"
-            "class Loaded:\n    @cached_property\n    def text(self):\n"
-            "        heard(**read, listener=listener)\n        return 'a'\n",
+            "@cache\ndef load():\n    heard(**read, listener=listener)\n    return 1\n",
             module.__file__,
             "exec"
         ),
