@@ -4,6 +4,7 @@ import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
 
 import * as jumps               from '../../../../lib/shared/findings/jumps.ts'
+import { HUE, wide }        from '../../../../theme/components/findings/jumpband.tsx'
 import { ChangeJumps }          from '../../../../theme/components/findings/jumps.tsx'
 import { STATION }              from '../../../../theme/shared/picks.ts'
 import { resizing, test }       from '../../../common/harness/mounting.ts'
@@ -127,6 +128,37 @@ describe('the band, its marks and words', () => {
     await rowAt(widget, OTHER).trigger('click')
     const sides  = new Set(widget.findAll('text').map(text => text.text()))
     expect(['← SWOT lower after', 'SWOT higher after →'].map(side => sides.has(side))).toStrictEqual([true, true])
+  })
+
+})
+
+describe('the band, its axis sides and key', () => {
+  test('keeps both sides of the axis inside the band in a narrow column', async () => {
+    const resize = resizing()
+    const widget = mount(ChangeJumps)
+    await resize(390)
+    await rowAt(widget, 'Hohonu_tide_Port_Clyde_ME').trigger('click')
+    const width  = Number(widget.find('svg[role=group]').attributes('width'))
+    const lower  = widget.findAll('text').find(text => text.text() === '← SWOT lower after')!
+    const higher = widget.findAll('text').find(text => text.text() === 'SWOT higher after →')!
+    expect(Number(lower.attributes('x')) - wide(lower.text())).toBeGreaterThanOrEqual(0)
+    expect(Number(higher.attributes('x')) + wide(higher.text())).toBeLessThanOrEqual(width)
+  })
+
+  test('names only the side of the axis its scale holds', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, 'Hohonu_tide_Bath_ME').trigger('click')
+    const sides  = new Set(widget.findAll('text').map(text => text.text()))
+    expect(['← SWOT lower after', 'SWOT higher after →'].map(side => sides.has(side))).toStrictEqual([true, false])
+  })
+
+  test('keeps the change the key points at at full strength', async () => {
+    const widget = mount(ChangeJumps)
+    await widget.findAll('[role=listitem]')[1]!.trigger('pointerenter')
+    const hills  = widget.findAll('[data-part=row] path[fill^="color-mix"]')
+      .map(hill => [hill.attributes('fill')!.includes(HUE.l2), hill.element.parentElement!.getAttribute('style')!.startsWith('opacity: 1;')])
+    expect(hills.some(([lit]) => lit)).toBe(true)
+    expect(hills.map(([lit, full]) => lit === full)).toStrictEqual(hills.map(() => true))
   })
 
   test('draws a hill in each row for each change it measures', () => {
