@@ -29,15 +29,16 @@ def shaped(catalog: Catalog) -> Summary:
     """
     Reads a summary of five gauges, two anchors one of which sets its datum
     aside, and three targets, one within the goal in offset and in spread,
-    its offset exactly the goal above the median anchor offset, one within
-    it in offset alone, and one outside it in both, the median anchor offset
-    below zero.
+    its offset exactly the goal above the median anchor offset and its
+    spread exactly the goal, one within it in offset alone, and one outside
+    it in offset though within it in spread, the median anchor offset below
+    zero.
     """
     gauges = DataFrame(
         {
             "anchor"    : [True, True, False, False, False],
             "label"     : ["Alpha", "Bravo", "Charlie", "Delta", "Echo"],
-            "mad"       : [2.0, 3.0, 4.0, 7.5, 9.0],
+            "mad"       : [2.0, 3.0, 5.0, 7.5, 4.0],
             "median"    : [-2.0, 99.0, 3.0, -2.5, 10.0],
             "uncertain" : [False, True, False, False, False],
             KEY         : ["a", "b", "c", "d", "e"]
@@ -61,8 +62,9 @@ def test_the_anchors_sentence_states_the_median_and_names_the_anchor_it_leaves_o
         "median over the 1 anchors whose datum the comparison trusts, leaving out "
         "Bravo, whose datum is uncertain. Of the 1 anchors, 1 sit within 5 cm of "
         "the median anchor offset, 1 of them with a median absolute deviation "
-        "within 5 cm too, as [Offsets and Spreads](offsets.md#every-gauge-s-offset) "
-        "sets each beside it."
+        "within 5 cm too, each offset drawn on [Offsets and Spreads]"
+        "(offsets.md#every-gauge-s-offset) against zero rather than against the "
+        "median anchor offset."
     )
 
 
@@ -105,8 +107,9 @@ def test_the_targets_sentence_counts_the_offsets_and_the_spreads_within_the_goal
     """
     assert shaped.targets.split("\n\n", 1)[0] == (
         "Of the 3 targets, 2 sit within 5 cm of the median anchor offset, 1 of "
-        "them with a median absolute deviation within 5 cm too, as [Offsets and "
-        "Spreads](offsets.md#every-gauge-s-offset) sets each beside it."
+        "them with a median absolute deviation within 5 cm too, each offset drawn "
+        "on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero "
+        "rather than against the median anchor offset."
     )
 
 

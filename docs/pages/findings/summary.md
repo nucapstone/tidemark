@@ -8,17 +8,17 @@ At an agency anchor the offset measures SWOT itself, so the median over the anch
 
 <!-- tidemark-summary-anchors -->
 
-SWOT reads 3.0 cm above the gauges at the median anchor offset, the median over the 5 anchors whose datum the comparison trusts, leaving out Saco River at Camp Ellis near Saco, whose datum is uncertain. Of the 5 anchors, 5 sit within 5 cm of the median anchor offset, 4 of them with a median absolute deviation within 5 cm too, as [Offsets and Spreads](offsets.md#every-gauge-s-offset) sets each beside it.
+SWOT reads 3.0 cm above the gauges at the median anchor offset, the median over the 5 anchors whose datum the comparison trusts, leaving out Saco River at Camp Ellis near Saco, whose datum is uncertain. Of the 5 anchors, 5 sit within 5 cm of the median anchor offset, 4 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
 
 <!-- /tidemark-summary-anchors -->
 
 ## At the Targets
 
-At a target the offset less the median anchor offset is the change SWOT measures in the sensor elevation the gauge's published levels rest on, and the median absolute deviation (*MAD*) is how widely its residuals spread about that offset, each set out for every gauge on [Statistics and Biases](statistics.md#the-statistics-at-each-gauge).
+At a target the offset less the median anchor offset is the change SWOT measures in the sensor elevation the gauge's published levels rest on, and the median absolute deviation (*MAD*) is how widely its residuals spread about that offset, each set out for every gauge on [Statistics and Biases](statistics.md#the-statistics-at-each-gauge), the offset there under **Median** before the median anchor offset is taken from it.
 
 <!-- tidemark-summary-targets -->
 
-Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them with a median absolute deviation within 5 cm too, as [Offsets and Spreads](offsets.md#every-gauge-s-offset) sets each beside it.
+Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
 
 | **Gauge** | **Offset Less Median** | **MAD** | **Offset Within 5 cm** | **MAD Within 5 cm** |
 |---|---|---|---|---|

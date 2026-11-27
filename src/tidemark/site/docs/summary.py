@@ -88,12 +88,13 @@ class Summary(BaseModel, extra="forbid", frozen=True):
     @property
     def drawn(self) -> str:
         """
-        Writes the clause naming the page that sets each count's gauges
-        beside the median anchor offset.
+        Writes the clause naming the page that draws each counted gauge's
+        offset, against zero rather than the median anchor offset.
         """
         return (
-            "as [Offsets and Spreads](offsets.md#every-gauge-s-offset) sets each "
-            "beside it"
+            "each offset drawn on [Offsets and Spreads]"
+            "(offsets.md#every-gauge-s-offset) against zero rather than against "
+            "the median anchor offset"
         )
 
     @property
