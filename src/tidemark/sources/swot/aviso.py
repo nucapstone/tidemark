@@ -488,7 +488,7 @@ class AvisoSubset(Parts):
     """
     The megabytes one pass's request downloads beside the seconds it spends
     fetching them, measured on cycle 52, pass 270 within the default reach
-    of 50 km, which its part holds in about 2.2 MB once compressed.
+    of 50 km, which its part holds in about 5.2 MB once compressed.
     """
 
     pack: ClassVar[Pack] = Pack.SWOT_L3_UNSMOOTHED
