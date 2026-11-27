@@ -70,7 +70,7 @@ const keyed = (lit: Ref<jumps.Key | null>): VNode => (
       const on = lit.value === key
       return (
         <span
-          aria-pressed={on}
+          data-lit={String(on)}
           class='inline-flex items-center gap-6 rounded-6 px-6 py-3 -mx-6 -my-3 outline-offset-0 motion-safe:transition-colors'
           onBlur={() => { lit.value = null }}
           onFocus={() => { lit.value = key }}

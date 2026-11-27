@@ -2,7 +2,7 @@ import shipped from '../../rendered/jumps.json' with { type: 'json' }
 
 import { rowsOf }                              from '../common/columns.ts'
 import { STATIONS }                            from '../gauges/map/stations.ts'
-import { GAUGES as LABELLED }                  from '../residuals/residuals.ts'
+import { GAUGES as LABELED }                  from '../residuals/residuals.ts'
 import { type Product, productOf, productsIn } from './spreads.ts'
 
 export type { Product } from './spreads.ts'
@@ -60,7 +60,7 @@ export const reachOf = (held: readonly Jump[]): number =>
  * compare` ships for it, or every gauge where the jump names none.
  */
 export const namedOf = (station: string | null): string =>
-  station === null ? 'Every gauge' : LABELLED.find(each => each.station === station)?.label ?? station
+  station === null ? 'Every gauge' : LABELED.find(each => each.station === station)?.label ?? station
 
 /**
  * The four changes the figure sets, a switch in each product's processing and

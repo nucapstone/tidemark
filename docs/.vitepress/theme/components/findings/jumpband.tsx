@@ -107,10 +107,11 @@ const wrapped = (text: string, room: number, size: number): string[] => text.spl
  * reads, and the height they take.
  */
 const headOf = (station: string, room: number): { sub: string[], tall: number, title: string[] } => {
-  const who   = station === jumps.ALL ? 'every gauge together' : jumps.namedOf(station)
-  const title = wrapped(`How far SWOT moved against the gauge at ${who}, at each change`, room * 0.9, HEAD.size)
+  const days  = jumps.at(station)[0]!.applied.days
+  const who   = station === jumps.ALL ? 'every gauge together' : `the gauge at ${jumps.namedOf(station)}`
+  const title = wrapped(`How far SWOT moved against ${who}, at each change`, room * 0.9, HEAD.size)
   const sub   = wrapped(
-    'In centimeters: SWOT less the gauge over the 84 days after a change, less the same over the 84 days before. '
+    `In centimeters: SWOT less the gauge over the ${days} days after a change, less the same over the ${days} days before. `
     + 'Near 0, the change left SWOT where it was; where the 95% interval stays clear of 0, the change moved it.',
     room * 0.94, HEAD.subSize)
   return { sub, tall: title.length * HEAD.lead + 4 + sub.length * HEAD.subLead, title }
@@ -263,6 +264,7 @@ export function Band({ fade, station, top, width }: { fade: (cell: jumps.Cell) =
   const { sub, title } = headOf(station, room)
   const lower  = '← SWOT lower after'
   const higher = 'SWOT higher after →'
+  const split  = scale.low < 0 && scale.high > 0 ? clamp(x(0), left + wide(lower) + 8, right - wide(higher) - 8) : x(0)
   return (
     <g>
       {title.map((text, n) => <text style={words(HEAD.size, INK.ink, 700)} x={edge} y={svg.fmt(top + 25 + n * HEAD.lead)}>{text}</text>)}
@@ -273,8 +275,8 @@ export function Band({ fade, station, top, width }: { fade: (cell: jumps.Cell) =
         </text>
       ))}
       {cells.map((cell, k) => laneOf(cell, k, { edge, fade, lane0, left, marks, right, sideW, span, width, x }))}
-      {x(0) - left > wide(lower) + 8 ? <text style={words(12, INK.quiet)} text-anchor='end' x={svg.fmt(x(0) - 8)} y={svg.fmt(foot)}>{lower}</text> : null}
-      {right - x(0) > wide(higher) + 8 ? <text style={words(12, INK.quiet)} x={svg.fmt(x(0) + 8)} y={svg.fmt(foot)}>{higher}</text> : null}
+      {scale.low < 0 ? <text style={words(12, INK.quiet)} text-anchor='end' x={svg.fmt(split - 8)} y={svg.fmt(foot)}>{lower}</text> : null}
+      {scale.high > 0 ? <text style={words(12, INK.quiet)} x={svg.fmt(split + 8)} y={svg.fmt(foot)}>{higher}</text> : null}
     </g>
   )
 }

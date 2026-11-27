@@ -12,7 +12,7 @@ import { resizing, test }       from '../../../common/harness/mounting.ts'
  * The text a band opens on for `station`, naming the gauge it measures.
  */
 const headed = (station: string): string =>
-  `How far SWOT moved against the gauge at ${station === jumps.ALL ? 'every gauge together' : jumps.namedOf(station)}, at each change`
+  `How far SWOT moved against ${station === jumps.ALL ? 'every gauge together' : `the gauge at ${jumps.namedOf(station)}`}, at each change`
 
 /**
  * The gauge a row names, which no row of every gauge together does.
@@ -82,7 +82,8 @@ describe('the band', () => {
     const widget = mount(ChangeJumps)
     await rowAt(widget, OTHER).trigger('click')
     const lines = widget.findAll('svg text').map(text => text.text()).join(' ')
-    expect(lines).toContain('In centimeters: SWOT less the gauge over the 84 days after a change')
+    const days  = jumps.at(OTHER)[0]!.applied.days
+    expect(lines).toContain(`In centimeters: SWOT less the gauge over the ${days} days after a change`)
     expect(lines).toContain('where the 95% interval stays clear of 0, the change moved it.')
   })
 
@@ -98,14 +99,56 @@ describe('the band', () => {
   })
 })
 
+describe('the band, its marks and words', () => {
+  test('sets each bar from 0 to its jump, its whisker under the bar', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, OTHER).trigger('click')
+    const zero   = Number(widget.findAll('svg text').findLast(text => text.text() === '0')!.attributes('x'))
+    const bars   = widget.findAll('rect[height="14"]').map(bar => bar.element)
+    expect(bars.map(bar => {
+      const from  = Number(bar.getAttribute('x'))
+      const to    = from + Number(bar.getAttribute('width'))
+      const under = Number(bar.previousElementSibling!.getAttribute('d')!.split(' ')[1])
+      return [Math.min(Math.abs(from - zero), Math.abs(to - zero)) < 0.2, under > Number(bar.getAttribute('y')) + 14]
+    })).toStrictEqual(bars.map(() => [true, true]))
+  })
+
+  test('reads a move only where the 95% interval stays clear of 0', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, 'NWLON_8411060').trigger('click')
+    const reads  = widget.findAll('svg text').map(text => text.text()).filter(text => /^No clear move$|cm (?:higher|lower) after$/u.test(text))
+    expect(reads).toStrictEqual(['4.8 cm higher after', 'No clear move', 'No clear move'])
+  })
+
+  test('names both sides of the axis in a narrow column', async () => {
+    const resize = resizing()
+    const widget = mount(ChangeJumps)
+    await resize(390)
+    await rowAt(widget, OTHER).trigger('click')
+    const sides  = new Set(widget.findAll('text').map(text => text.text()))
+    expect(['← SWOT lower after', 'SWOT higher after →'].map(side => sides.has(side))).toStrictEqual([true, true])
+  })
+
+  test('draws a hill in each row for each change it measures', () => {
+    const rows = mount(ChangeJumps).findAll('[data-part=row]')
+    expect(rows.map(row => row.findAll('path[fill^="color-mix"]').length)).toStrictEqual(jumps.ROWS.map(row => jumps.at(row.station).length))
+  })
+
+  test('fades the other changes while the key points at one', async () => {
+    const widget = mount(ChangeJumps)
+    await widget.findAll('[role=listitem]')[1]!.trigger('pointerenter')
+    expect(widget.findAll('[data-part=row] g').some(part => part.attributes('style')?.includes('opacity: 0.2'))).toBe(true)
+  })
+})
+
 describe('the key', () => {
   test('fades every change but the one it points at', async () => {
     const widget = mount(ChangeJumps)
     const entry  = widget.findAll('[role=listitem]')[1]!
     await entry.trigger('pointerenter')
-    expect(entry.attributes('aria-pressed')).toBe('true')
+    expect(entry.attributes('data-lit')).toBe('true')
     await entry.trigger('pointerleave')
-    expect(entry.attributes('aria-pressed')).toBe('false')
+    expect(entry.attributes('data-lit')).toBe('false')
   })
 })
 
