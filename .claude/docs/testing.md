@@ -215,7 +215,7 @@ The native `[tool.pytest]` table in `pyproject.toml` carries the suite's configu
 | `strict` | `true` | Every strictness option pytest 9 has, so an unknown option, an unregistered mark, an expected failure that passes, and a duplicated parametrize id each fail the run |
 | `testpaths` | `["tests"]` | The suite root |
 
-Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/drafts", ".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
+Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
 
 ## Packages
 

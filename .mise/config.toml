@@ -109,7 +109,7 @@ source_freshness_hash_contents = true
 [tasks."drafts:lint"]
 description = "Lint a public-bound draft for local paths, banned marks, banned words, supporting Key Changes bullets, and a spec's structure"
 hide        = true
-run         = "uv run --exact --locked python -m drafts.lint"
+run         = "uv run --exact --locked python -m tidemark.tooling.repo.drafts"
 
 [tasks."hooks:hook"]
 description = "Route the Claude Code payload on stdin to its hook module"

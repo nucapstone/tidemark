@@ -67,12 +67,7 @@ TOOLS = mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
         param("pyproject.toml", ("config",), id="manifest"),
         param(".gitignore", ("config",), id="gitignore"),
         param("some/thing.yaml", ("config",), id="yaml-config"),
-        param(".python-version", ("config",), id="python-version"),
-        param(
-            ".claude/drafts/lint.py",
-            ("python",),
-            id = "draft-lint-module"
-        )
+        param(".python-version", ("config",), id="python-version")
     ]
 )
 def test_files_adds_the_advisory_for_the_path(

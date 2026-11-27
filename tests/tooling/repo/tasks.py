@@ -237,8 +237,8 @@ def test_the_sync_check_places_each_finding_in_the_file_declaring_it(audited: Co
     audited.drift(".mise/bin/tidemark", r"uv run --exact --locked", "uv run --locked")
     audited.drift(
         ".mise/config.toml",
-        r"uv run --exact --locked python -m drafts\.lint",
-        "uv run python -m drafts.lint"
+        r"uv run --exact --locked python -m tidemark\.tooling\.repo\.drafts",
+        "uv run python -m tidemark.tooling.repo.drafts"
     )
 
     assert [(finding.file, finding.line) for finding in SyncCheck().scan()] == [
