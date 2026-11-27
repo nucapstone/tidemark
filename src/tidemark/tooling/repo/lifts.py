@@ -550,18 +550,21 @@ class Site(Manager):
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the rows of the table `bun outdated` draws, in the ASCII
-        form a pipe receives and the box-drawing form a terminal receives,
-        its package, its current version, the newest its range admits,
-        and its latest release, beside the advisories `bun audit` reports.
-        Output drawing no table holds no lift, while a table yielding no
-        row raises.
+        Reads the rows of the table `bun outdated` draws, in the ASCII form
+        a pipe receives and the box-drawing form a terminal receives, its
+        package, its current version, the newest its range admits, and its
+        latest release, beside the advisories `bun audit` reports. Output
+        holding nothing past the version line Bun prints first yields no
+        lift, and output holding more lines yet no row raises an error
+        naming `bun outdated`.
         """
-        drawn   = check_output(["bun", "outdated"], cwd=cls.folder, text=True)
+        drawn = Text.from_ansi(
+            check_output(["bun", "outdated"], cwd=cls.folder, text=True)
+        ).plain.splitlines()
         audited = Advisory.audited(cls.folder)
         tabled  = [
             [cell.strip() for cell in line.replace("│", "|").split("|")[1:-1]]
-            for line in Text.from_ansi(drawn).plain.splitlines()
+            for line in drawn
             if line.startswith(("|", "│"))
         ]
         rows = [
@@ -569,7 +572,7 @@ class Site(Manager):
             for cells in tabled
             if cells[0] != "Package" and set(cells[0]) != {"-"}
         ]
-        if tabled and not rows:
+        if not rows and any(line.strip() for line in drawn[1:]):
             raise ValueError("`bun outdated` drew a table with no row to read")
 
         return cls.built(

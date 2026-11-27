@@ -51,10 +51,12 @@ EMPTY    = (
     "|---------|---------|--------|--------|\n"
 )
 PIPED = (
-    "bun outdated v1.4.4\n"
+    "bun outdated v1.4.4 (38afee6c8)\n"
+    "|---------------------------------------------|\n"
     "| Package         | Current | Update | Latest |\n"
     "|-----------------|---------|--------|--------|\n"
     "| vite (dev)      | 8.3.0   | 8.3.0  | 8.3.3  |\n"
+    "|---------------------------------------------|\n"
 )
 TARGET  = "b" * 40
 COLORED = (
@@ -764,7 +766,15 @@ def test_the_site_report_holds_no_lift_where_bun_outdated_draws_no_table(
     assert Site.read().lifts == ()
 
 
+@mark.parametrize(
+    "drawn",
+    [
+        param(EMPTY, id="empty"),
+        param("bun outdated v1.4.4\n┃ Package ┃ Latest ┃\n", id="unread-form")
+    ]
+)
 def test_the_site_report_raises_where_the_table_holds_no_row(
+    drawn       : str,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch
 ):
@@ -772,7 +782,7 @@ def test_the_site_report_raises_where_the_table_holds_no_row(
     Asserts that a table drawing no row raises an error naming `bun
     outdated`.
     """
-    fp.register(["bun", "outdated"], stdout=EMPTY)
+    fp.register(["bun", "outdated"], stdout=drawn)
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 
     with raises(ValueError, match="`bun outdated`"):
