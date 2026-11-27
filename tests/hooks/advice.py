@@ -14,8 +14,8 @@ from pathlib      import Path
 from pytest       import mark, param
 from re           import search, sub
 
-from drafts.rules   import Line
-from hooks.protocol import Advice
+from hooks.protocol              import Advice
+from tidemark.tooling.repo.lines import Line
 
 ABOVE = {
     "class"   : "docs/class/cadence.md",

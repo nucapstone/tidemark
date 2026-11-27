@@ -59,7 +59,7 @@ What the field reorder does to a record's published descriptions, and what to do
 | **Key** | **Value** | **Effect** |
 |---|---|---|
 | `[tool.prose].target-version` | `"3.15"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
-| `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
+| `[tool.prose.imports].first-party` | `["hooks", "tidemark"]` | An import from the package's own modules, or from the flat package under `.claude/`, lands in the local-package group beneath the external `from` imports |
 | `[tool.prose.rules.align-colons].align-docstring-entries` | `false` | An `Args` entry keeps its `:` flush against the parameter's name, since `docstring_parser`, which cyclopts reads a command's help from, takes everything before the `:` as the name, padding included, per [`align-colons`](https://prose.fyi/rules/alignment/align-colons) |
 | `[[tool.prose.overrides]]` on `cut.py`, `prune.py`, and `task_io.py` under `.mise/tasks/gha/` | `target-version = "3.14"` | Those scripts run on the `python3` `ubuntu-26.04` carries, which is 3.14, per `ci.md`, so a form of syntax 3.14 does not read fails `mise lint` at exit code `3`, whereas a name the standard library adds in 3.15 (*`frozendict`, `TypeForm`*) passes the check and fails only on the runner |
 

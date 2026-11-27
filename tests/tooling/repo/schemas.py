@@ -1,9 +1,10 @@
 """
-Pins the annotation a `Finding` writes, which the runner reads to place the
-finding on the file and the line it names, the message a `Parity` reports
-where its two sides differ, the label names the `Registry` admits, what each
-`Author` the citation names links to, its GitHub profile and the LinkedIn
-profile it may give, and the runs a `Job` starts.
+Pins the annotation a `Finding` writes, which the runner reads to place
+the finding on the file and the line it names, the message a `Parity`
+reports where its two sides differ, the label names the `Registry` admits,
+what each `Author` the citation names links to, its GitHub profile and the
+LinkedIn profile it may give, the runs a `Job` starts, and what a spec's
+`Frontmatter` accepts and rejects.
 """
 
 from pathlib      import Path
@@ -11,7 +12,15 @@ from pydantic     import ValidationError
 from pytest       import mark, param, raises
 from urllib.parse import urlsplit
 
-from tidemark.tooling.repo.schemas import Author, Citation, Finding, Job, Parity, Registry
+from tidemark.tooling.repo.schemas import (
+    Author,
+    Citation,
+    Finding,
+    Frontmatter,
+    Job,
+    Parity,
+    Registry
+)
 
 # One case for each author `CITATION.cff` names, read as the suite collects its tests
 AUTHORS = [param(author, id=author.login) for author in Citation.read().authors]
@@ -67,15 +76,18 @@ def test_a_pair_that_differs_names_its_label_and_both_values():
     ]
 
 
-def test_the_registry_admits_a_label_it_declares_and_refuses_another():
+def test_a_spec_the_rules_allow_validates():
     """
-    Pins that a label the registry names passes through as written, read the
-    way `gh` names it, and that one it does not name raises.
+    Pins a frontmatter carrying every field it may, with an issue number and
+    a slug among its blockers.
     """
-    assert Registry.admits("⛵ tooling") == "⛵ tooling"
+    fields = {
+        "title"   : "A title",
+        "depends" : [12, "gauge-catalog"],
+        "labels"  : ["⛵ tooling"]
+    }
 
-    with raises(ValueError, match="labels.toml"):
-        Registry.admits("⛵ tools")
+    assert Frontmatter.model_validate(fields).depends == (12, "gauge-catalog")
 
 
 @mark.parametrize("author", AUTHORS)
@@ -185,3 +197,40 @@ def test_a_row_names_the_task_it_runs_without_its_arguments(command: str):
         {"strategy": {"matrix": {"include": [{"command": command}]}}}
     )
     assert job.tasks == ["site:axe"]
+
+
+def test_the_registry_admits_a_label_it_declares_and_refuses_another():
+    """
+    Pins that a label the registry names passes through as written, read the
+    way `gh` names it, and that one it does not name raises.
+    """
+    assert Registry.admits("⛵ tooling") == "⛵ tooling"
+
+    with raises(ValueError, match="labels.toml"):
+        Registry.admits("⛵ tools")
+
+
+@mark.parametrize(
+    ("fields", "location"),
+    [
+        param({"status": "open"}, ("status",), id="undeclared-field"),
+        param({"labels": ["⛵ tools"]}, ("labels", 0), id="unregistered-label"),
+        param({"depends": ["Gauge_Catalog"]}, ("depends", 0), id="slug-out-of-shape"),
+        param({"depends": [1.5]}, ("depends", 0), id="fractional-number"),
+        param({"depends": [True]}, ("depends", 0), id="boolean"),
+        param({"depends": [0]}, ("depends", 0), id="zero"),
+        param({"depends": [-3]}, ("depends", 0), id="negative-number")
+    ]
+)
+def test_a_field_the_rules_refuse_fails_at_its_location(
+    fields   : dict,
+    location : tuple
+):
+    """
+    Pins the location each refused field reports, which is the line `Spec`
+    names in its finding.
+    """
+    with raises(ValidationError) as refused:
+        Frontmatter.model_validate(fields)
+
+    assert {error["loc"][:2] for error in refused.value.errors()} == {location}

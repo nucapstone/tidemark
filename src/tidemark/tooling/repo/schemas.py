@@ -8,15 +8,27 @@ from the file or the listing declaring it.
 
 from more_itertools import always_iterable
 from pathlib        import Path
-from pydantic       import BaseModel, BeforeValidator, Field, StringConstraints
-from pydantic_core  import from_json
-from subprocess     import check_output
-from tomllib        import loads
-from typing         import Annotated, ClassVar, Literal, Self
-from yaml           import safe_load
+from pydantic       import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    Field,
+    PositiveInt,
+    Strict,
+    StringConstraints
+)
+from pydantic_core import from_json
+from subprocess    import check_output
+from tomllib       import loads
+from typing        import Annotated, ClassVar, Literal, Self
+from yaml          import safe_load
 
 from tidemark.site.identity.schemas import DIGITS
 from tidemark.tooling.repo.tree     import Tree
+
+type LabelName = Annotated[str, AfterValidator(Registry.admits)]
+type Number    = Annotated[PositiveInt, Strict()]
+type Slug      = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
 
 
 class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -422,3 +434,16 @@ class Registry(BaseModel, extra="forbid", frozen=True):
                 cls.file.read_text(encoding="utf-8")
             )
         )
+
+
+class Frontmatter(BaseModel, extra="forbid", frozen=True):
+    """
+    The fields an issue spec opens on, each one GitHub keeps apart from the
+    body, where `depends` holds an issue number or the kebab-case slug of a
+    spec not yet filed, validated against the fields `spec-writing.md` sets
+    out and the labels `.github/labels.toml` registers.
+    """
+
+    depends : tuple[Number | Slug, ...] = ()
+    labels  : tuple[LabelName, ...]     = ()
+    title   : str | None                = None
