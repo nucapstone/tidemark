@@ -294,6 +294,47 @@ def test_a_lockfile_the_dry_run_moves_nothing_in_reports_no_lift(
     assert Packages.reported("uv.lock") == []
 
 
+def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one_does(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that the site report lifts a package to the newest stable
+    release older than the window `docs/bunfig.toml` sets, passing over a
+    later release inside it, and makes no lift of a package whose only newer
+    release is inside it.
+    """
+    bar    = "\N{BOX DRAWINGS LIGHT VERTICAL}"
+    aged   = (datetime.now(UTC) - timedelta(seconds=Site.window() + 3600)).isoformat()
+    inside = (datetime.now(UTC) - timedelta(seconds=Site.window() - 3600)).isoformat()
+    fp.register(
+        ["bun", "outdated"],
+        stdout = f"{bar} Package {bar} Current {bar} Update {bar} Latest {bar}\n"
+        f"{bar} vite {bar} 8.3.0 {bar} 8.3.3 {bar} 8.3.3 * {bar}\n"
+        f"{bar} katex {bar} 0.18.2 {bar} 0.19.0 {bar} 0.19.0 {bar}\n"
+    )
+    fp.register(
+        ["bun", "info", "vite", "time", "--json"],
+        stdout = dumps(
+            {"created": aged, "modified": inside} | {
+                "8.3.1"        : aged,
+                "8.3.2-next.1" : aged,
+                "8.3.2-rc.1"   : aged,
+                "8.3.3"        : inside
+            }
+        )
+    )
+    fp.register(
+        ["bun", "info", "katex", "time", "--json"],
+        stdout = dumps({"0.18.1": aged, "0.19.0": inside, "created": aged})
+    )
+    monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
+
+    assert [(lift.name, lift.newest) for lift in Site.read().lifts] == [
+        ("vite", "8.3.1")
+    ]
+
+
 def test_an_attempt_junks_a_clone_whose_setup_fails(
     fp       : FakeProcess,
     scratch  : Path,
@@ -380,6 +421,38 @@ def test_the_action_report_names_each_repository_whose_latest_release_moves_its_
     )
 
 
+@mark.parametrize(
+    "spelled",
+    [
+        param("", id="never"),
+        param('"hatchling==1.32.0", "hatchling==1.32.0"', id="twice")
+    ]
+)
+def test_the_requirements_write_refuses_a_pin_its_file_spells_other_than_once(
+    spelled : str,
+    tree    : TreeWriter
+):
+    """
+    Asserts that the write raises, writing nothing, where the file spells
+    the exact requirement out other than once, since the replacement would
+    otherwise move none or several.
+    """
+    path = tree("pyproject.toml", f"requires = [{spelled}]\n")
+
+    with raises(ValueError, match="other than once"):
+        Requirements(
+            lifts = (lift(
+                current = "1.32.0",
+                home    = "pyproject.toml",
+                name    = "hatchling",
+                newest  = "1.32.4"
+            ),)
+        ).write(
+            path.parent
+        )
+    assert path.read_text(encoding="utf-8") == f"requires = [{spelled}]\n"
+
+
 def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: TreeWriter):
     """
     Asserts that the write replaces the pinned commit with its target in
@@ -412,38 +485,6 @@ def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: TreeWri
     assert manifest.read_text(encoding="utf-8") == (
         f"runs:\n  steps:\n    - uses: actions/checkout@{TARGET}\n"
     )
-
-
-@mark.parametrize(
-    "spelled",
-    [
-        param("", id="never"),
-        param('"hatchling==1.32.0", "hatchling==1.32.0"', id="twice")
-    ]
-)
-def test_the_requirements_write_refuses_a_pin_its_file_spells_other_than_once(
-    spelled : str,
-    tree    : TreeWriter
-):
-    """
-    Asserts that the write raises, writing nothing, where the file spells
-    the exact requirement out other than once, since the replacement would
-    otherwise move none or several.
-    """
-    path = tree("pyproject.toml", f"requires = [{spelled}]\n")
-
-    with raises(ValueError, match="other than once"):
-        Requirements(
-            lifts = (lift(
-                current = "1.32.0",
-                home    = "pyproject.toml",
-                name    = "hatchling",
-                newest  = "1.32.4"
-            ),)
-        ).write(
-            path.parent
-        )
-    assert path.read_text(encoding="utf-8") == f"requires = [{spelled}]\n"
 
 
 def test_the_lifts_read_every_manager_in_the_managers_order(monkeypatch: MonkeyPatch):
