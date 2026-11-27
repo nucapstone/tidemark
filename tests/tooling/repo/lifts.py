@@ -679,24 +679,43 @@ def test_the_requirements_write_moves_each_pin_in_the_file_spelling_it(
     )
 
 
+BAR = "\N{BOX DRAWINGS LIGHT VERTICAL}"
+
+COLORED = (
+    "\x1b[1mbun outdated\x1b[0m\n"
+    f"{BAR} \x1b[34mPackage\x1b[0m {BAR} Current {BAR} Update {BAR} Latest {BAR}\n"
+    f"\N{BOX DRAWINGS LIGHT VERTICAL AND RIGHT}{'\N{BOX DRAWINGS LIGHT HORIZONTAL}' * 9}\N{BOX DRAWINGS LIGHT VERTICAL AND LEFT}\n"
+    f"{BAR} vite\x1b[2m (dev)\x1b[0m {BAR} 8.3.0 {BAR} 8.3.0 "
+    f"{BAR} 8.3.\x1b[32m3\x1b[0m {BAR}\n"
+)
+
+PIPED = (
+    "bun outdated v1.4.4\n"
+    "| Package         | Current | Update | Latest |\n"
+    "|-----------------|---------|--------|--------|\n"
+    "| vite (dev)      | 8.3.0   | 8.3.0  | 8.3.3  |\n"
+)
+
+EMPTY = "| Package | Current | Update | Latest |\n|---------|---------|--------|--------|\n"
+
+
+@mark.parametrize(
+    "drawn",
+    [param(PIPED, id="ascii"), param(COLORED, id="box-drawing")]
+)
 def test_the_site_report_reads_each_row_bun_outdated_draws(
+    drawn       : str,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch
 ):
     """
     Asserts that the report reads each package out of the table `bun
-    outdated` draws in color, dates its latest release through `bun info`,
-    and names each advisory the audit reports whose range leaves the latest
-    release out.
+    outdated` draws, in the ASCII form a pipe receives and the
+    box-drawing form a terminal receives, dates its latest release through
+    `bun info`, and names each advisory the audit reports whose range leaves
+    the latest release out.
     """
-    bar = "\N{BOX DRAWINGS LIGHT VERTICAL}"
-    fp.register(
-        ["bun", "outdated"],
-        stdout = "\x1b[1mbun outdated\x1b[0m\n"
-        f"{bar} \x1b[34mPackage\x1b[0m {bar} Current {bar} Update {bar} Latest {bar}\n"
-        f"{bar} vite\x1b[2m (dev)\x1b[0m {bar} 8.3.0 {bar} 8.3.0 "
-        f"{bar} 8.3.\x1b[32m3\x1b[0m {bar}\n"
-    )
+    fp.register(["bun", "outdated"], stdout=drawn)
     monkeypatch.setattr(
         Advisory,
         "audited",
@@ -732,6 +751,35 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
             released = NOW
         ),
     )
+
+
+def test_the_site_report_holds_no_lift_where_bun_outdated_draws_no_table(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that output holding only the version line yields no lift and no
+    error.
+    """
+    fp.register(["bun", "outdated"], stdout="bun outdated v1.4.4\n")
+    monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
+
+    assert Site.read().lifts == ()
+
+
+def test_the_site_report_raises_where_the_table_holds_no_row(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a table drawing no row raises an error naming `bun
+    outdated`.
+    """
+    fp.register(["bun", "outdated"], stdout=EMPTY)
+    monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
+
+    with raises(ValueError, match="`bun outdated`"):
+        Site.read()
 
 
 @mark.parametrize(
