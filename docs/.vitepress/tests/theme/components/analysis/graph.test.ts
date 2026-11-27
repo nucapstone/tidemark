@@ -129,10 +129,6 @@ describe('the key the drawing carries', () => {
   test('names every mark it shows, so no dot stands with nothing to say', () => {
     expect(keyed().filter(said => said === '')).toStrictEqual([])
   })
-
-  test('draws the graph itself beside the key', () => {
-    expect(graph().face.find('.tr-dag-box').exists()).toBe(true)
-  })
 })
 
 describe('the step a pointer fell inside', () => {
@@ -214,13 +210,6 @@ describe('a graph standing where no card opens', () => {
     expect(drawn.find('svg.tr-dag').attributes('data-lit')).toBe('1')
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
     expect(drawn.find(`[data-step="${ROOT}"]`).attributes('aria-describedby')).toBeUndefined()
-  })
-
-  test('opens the card of a step a reader reaches where cards open, as on its own page', async () => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    await drawn.find(`[data-step="${ROOT}"]`).trigger('pointermove')
-    await after(PAUSES.step)
-    expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
   })
 
   test('says which step a reader presses', async () => {

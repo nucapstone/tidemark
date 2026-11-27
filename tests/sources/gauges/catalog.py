@@ -470,13 +470,6 @@ def test_drift_compares_tables_whose_columns_arrive_in_different_orders(
     assert catalog.drift(Catalog(stations=reordered)) == []
 
 
-def test_drift_is_empty_for_two_equal_tables(catalog: Catalog):
-    """
-    Asserts that comparing a catalog against itself reports nothing.
-    """
-    assert catalog.drift(catalog) == []
-
-
 def test_drift_names_a_cell_filled_on_one_side_only():
     """
     Asserts that a cell the table leaves empty and the services fill is

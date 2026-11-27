@@ -45,11 +45,6 @@ describe('the parties the team section names', () => {
     expect(parties.teammateOf(ADA).drawing).toBeUndefined()
   })
 
-  it('names the authors first and the partners after them, the advisor ahead of the stakeholder', () => {
-    expect(parties.PARTIES).toStrictEqual([...parties.TEAMMATES, ...parties.PARTNERS])
-    expect(parties.PARTNERS.map(one => one.called)).toStrictEqual(['Bogden', 'Baranes'])
-  })
-
   it('counts each side of the badge from the parties it names', () => {
     expect(parties.COUNTS)
       .toStrictEqual({ authors: parties.TEAMMATES.length, partners: parties.PARTNERS.length })

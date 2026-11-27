@@ -255,9 +255,9 @@ export function rastered({ box, label, marks }: paint.Drawing, sheet: string): s
  * an `<img>` element as a document of its own, which cannot reach the site's
  * stylesheet, so the file carries its own paper, the slots for both color
  * schemes as hexes, each value its rules read, and the rules for each class
- * the drawing carries. Its root names the key in `docs/references.bib` of each
- * data product the drawing is drawn from, which `docs:render` reads to write
- * the caption beneath every page embedding it.
+ * the drawing carries. Its root names the key in `references.bib` of each data
+ * product the drawing is drawn from, which `docs:render` reads to write the
+ * caption beneath every page embedding it.
  */
 export async function standalone(drawing: paint.Drawing, cites: readonly string[] = []): Promise<string> {
   const sized = { height: drawing.box[3], width: drawing.box[2], ...cites.length > 0 && { 'data-cites': cites.join(' ') } }

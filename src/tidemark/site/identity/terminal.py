@@ -427,8 +427,8 @@ class Water(BaseModel, extra="forbid", frozen=True):
 
 class Unit(Enum):
     """
-    Each thing a bar or a seed counts, as its singular beside its plural,
-    the singular naming a count of one.
+    Each thing a count names, as its singular beside its plural, the
+    singular naming a count of one.
     """
 
     COASTLINE = ("coastline", "coastlines")
@@ -441,6 +441,7 @@ class Unit(Enum):
     RANGE     = ("range", "ranges")
     RESPONSE  = ("response", "responses")
     STATION   = ("station", "stations")
+    STEP      = ("step", "steps")
     TABLE     = ("table", "tables")
 
     def __init__(self, *forms: str):

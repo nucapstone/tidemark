@@ -1,11 +1,12 @@
 """
-Holds `Samples`, the samples table, kept as one Parquet file per part of the
-Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed fetches
-in the `samples/` folder of the SWOT directory in `data/`, beside `Footer`,
-what one file of it records, and `Sampling`, what every file is read with.
-`tidemark fetch swot` brings the folder up to date after each fetch, as
-`tidemark run` does in its `samples` step, and the `heights` and `selection`
-steps read it, as `docs:render` does to draw the methods page's passes.
+Holds `Samples`, the samples table, kept as one Parquet file per part of
+the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 Unsmoothed
+fetches in the `samples/` folder of the SWOT directory in `data/`, beside
+`Restaged`, one part staged again, `Footer`, what one file of it records,
+and `Sampling`, what every file is read with. `tidemark fetch swot`
+brings the folder up to date after each fetch, as `tidemark run` does in
+its `samples` step, and the `heights` and `selection` steps read it, as
+`docs:render` does to draw the methods page's passes.
 """
 
 from ast                import AsyncFunctionDef, ClassDef, Constant, Expr as Standalone, FunctionDef, Module, dump
@@ -18,11 +19,14 @@ from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain, repeat
 from pathlib            import Path
-from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, scan_parquet
+from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, read_parquet
+from polars             import scan_parquet
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
 from pydantic_core      import from_json
+from random             import Random
+from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
 
 from tidemark.analysis.geodesy.coast   import Coastline
@@ -79,6 +83,30 @@ class Footer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         under the same key.
         """
         return stamp.items() <= self.recorded.items()
+
+
+class Restaged(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One part `Samples.restaged` staged again, beside every digest it was
+    checked under, so a part whose fetch or sampling has changed since
+    compares unequal to the one checked.
+    """
+
+    name: str
+    """
+    The part's name.
+    """
+
+    sampling: str
+    """
+    The SHA-256 digest of the manifest `Samples.sampling` writes, in
+    hexadecimal.
+    """
+
+    stamp: frozendict[str, str]
+    """
+    The digests `Parts.stamps` of the part's fetch gives it.
+    """
 
 
 class Sampling(Request):
@@ -402,6 +430,17 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return Store().directory(Source.SWOT) / "samples"
 
+    def holds(self, path: Path, stamp: Mapping[str, str]) -> bool:
+        """
+        Reads whether the folder holds the samples file of the part at
+        `path`, recording every digest `stamp` names.
+        """
+        return (
+            (table := self.table(path)).is_file()
+            and (footer := Footer.read(table)) is not None
+            and footer.records(stamp)
+        )
+
     def narrowed(self, parts: Collection[str]) -> Snapshot[Self]:
         """
         Takes a snapshot of the samples files of the parts `parts` names
@@ -437,10 +476,13 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         the cell of a grid holding it, to every gauge in that cell or one
         beside it. A cell spans what `Reach.spans` measures, which places
         every sample within `meters` of a gauge no more than one cell from
-        it. The hash table of the join holds only the gauges' cells, so
-        a step that collects the frame on the streaming engine keeps each
-        sample in memory only as it passes through, and the distance is
-        measured only for the few samples beside each gauge.
+        it. The scan first keeps only the samples of a cell beside a gauge,
+        through one key combining each cell's band and strip, so the join
+        and the distance read only those. The hash table of the join holds
+        only the gauges' cells, so a step that collects the frame on the
+        streaming engine keeps each sample in memory only as it passes
+        through, and the distance is measured only for the few samples
+        beside each gauge.
 
         Args:
             meters: The distance from a gauge a sample is read within.
@@ -458,9 +500,10 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             "band"  : (north // north_south).cast(Int64),
             "strip" : (east // east_west).cast(Int64)
         }
+        # A band takes 2^32 keys, more than the strips a span of one meter cuts.
+        keyed  = col("band") * 2**32 + col("strip")
         gauges = (
-            stations.lazy()
-            .select(
+            stations.select(
                 KEY,
                 gauge_latitude  = north,
                 gauge_longitude = east,
@@ -473,7 +516,16 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return (
             scan_parquet(list(tables), schema=SampleSchema.empty().schema)
             .with_columns(**cells)
-            .join(gauges, build_side="force_right", on=list(cells))
+            .filter(
+                keyed.is_in(
+                    (
+                        gauges.select(keyed.unique())
+                              .to_series()
+                              .implode()
+                    )
+                )
+            )
+            .join(gauges.lazy(), build_side="force_right", on=list(cells))
             .drop(*cells)
             .with_columns(
                 distance = Reach.RADIUS * Position(north, east).separation(
@@ -575,12 +627,100 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             unsmoothed = Subset.over(catalog, config, Variant.UNSMOOTHED)
         )
 
+    def restaged(
+        self,
+        checked : Collection[Restaged],
+        cores   : Executor,
+        count   : int,
+        drawing : Random
+    ) -> dict[Restaged, bool]:
+        """
+        Stages again on `cores` `count` parts of each fetch, drawn through
+        `drawing` from the parts its directory holds, those `checked` leaves
+        out ahead of the rest, into a temporary folder, as `update` stages
+        each, and compares each with the samples file the folder keeps for
+        it, so a change to what the samples are read with that `sampling`
+        does not record reads as a part that differs.
+
+        Returns:
+            Whether the kept file of each part drawn is there, records its
+            fetch's digests, and holds the samples of the part staged again,
+            in the order the fetches and the draws name them.
+        """
+        sampling = sha256(self.sampling.manifest.encode()).hexdigest()
+        alike    = {}
+
+        with TemporaryDirectory(prefix="tidemark-samples.") as folder:
+            for fetch in self.fetches:
+                stamps = fetch.stamps
+                parts  = {
+                    path: Restaged(name=path.name, sampling=sampling, stamp=stamp)
+                    for path, stamp in sorted(stamps.items())
+                }
+                # The sort is stable, so each group keeps the order it was drawn in.
+                drawn = sorted(
+                    drawing.sample(list(parts), len(parts)),
+                    key = lambda path: parts[path] in checked
+                )[:count]
+                staged = [Path(folder, self.table(path).name) for path in drawn]
+                list(
+                    cores.map(
+                        fetch.staged,
+                        repeat(self.coastline),
+                        drawn,
+                        map(stamps.get, drawn),
+                        staged
+                    )
+                )
+                alike |= {
+                    parts[path]: self.holds(path, stamps[path])
+                    and read_parquet(self.table(path)).equals(read_parquet(again))
+                    for path, again in zip(drawn, staged, strict=True)
+                }
+
+        return alike
+
     def table(self, path: Path) -> Path:
         """
         Locates the samples file of the part at `path`, named for the part,
         whether or not `update` has written it yet.
         """
         return self.folder() / f"{path.stem}.parquet"
+
+    def unstaged(self, recorded: Mapping[Parts, Mapping[str, str]]) -> list[str]:
+        """
+        Names each part `recorded` names whose samples file the folder lacks
+        or holds recording digests other than the ones `recorded` gives,
+        reading no part, or every part where the folder's `manifest.json`
+        records another `sampling`.
+
+        Args:
+            recorded: The SHA-256 of each part, under its name and the fetch
+                      keeping it.
+
+        Raises:
+            FileNotFoundError: When `data/coast/` holds no coastline, naming
+                               the task that fetches it.
+        """
+        experts = {
+            Parts.numbered(Path(name)): digest
+            for name, digest in sorted(recorded.get(self.expert, {}).items())
+        }
+        matched = Store.matches(self.folder(), self.sampling)
+
+        return [
+            name
+            for fetch, digests in recorded.items()
+            for name, digest in digests.items()
+            if not matched
+            or not self.holds(
+                Path(name),
+                {"part": digest} | (
+                    {"expert": experts.get(Parts.numbered(Path(name)), "")}
+                    if fetch == self.unsmoothed else {}
+                )
+            )
+        ]
 
     def update(self, cores: Executor) -> dict[Path, int]:
         """

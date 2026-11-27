@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
+| The PDF of each study in the repository's `src/tidemark/site/citations/tables/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 | Issue specs staged for the user's review before `/file` files them | The parent-level `docs/unfiled/` | *Never, since `/file` files it as a GitHub issue* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
@@ -144,7 +144,7 @@ In published prose, meaning everything but a message to the user:
 - An instruction file opens on what it holds, a lookup as a table, a procedure as numbered steps, a rule as a bullet
 - Results prose runs imperative for an instruction and first person plural for a finding, at most four sentences a figure
 - A site page named outside the site is a bold link to its `tidemark.fyi` address
-- A claim resting on research cites a footnote named for its key in `docs/references.bib`
+- A claim resting on research cites a footnote named for its key in `src/tidemark/site/citations/tables/references.bib`
 - Each concept has one owner, the other files linking to it
 - An edit to an instruction file takes the grep recipes and the reading round of `.claude/rules/writing-style.md` → Auditing the Instruction Files
 
@@ -240,7 +240,7 @@ The rules below supersede the autonomy granted by auto mode, and both are absolu
 | An issue branch's `git push`, its `gh pr create`, its `gh pr ready` around a merge of `main`, a body replaced through `--body-file`, a lone `gh issue edit` of the body, title, or blockers on an issue the user wrote or is assigned | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
 
-Pushes go out once per completed body of work, since every push to an open PR reruns the check suite.
+Pushes go out once per completed body of work, since every push to a PR out of draft reruns the check suite.
 
 A `.claude/` edit a denial stops is neither dropped nor made another way (*a formatter, a task, a script*), but written as a unified diff against the live file to `~/.claude/decisions/blocked-edits/tidemark-<short-name>.diff`, opening on a comment naming the path, the reason, and the test command, whose path the session reports before carrying on.
 
@@ -293,8 +293,9 @@ No two `docs/` trees collide, in that `.claude/docs/` holds the agent references
 
 | **Pin** | **Value** | **Note** |
 |---|---|---|
+| `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
-| `bun` | `1.4.4` | The site's package manager and script runner, which `bunfig.toml` pins to exact installs that run no package's install script |
+| `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
 | `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
 | `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.2` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
@@ -321,13 +322,13 @@ Tests live under `tests/` and run through `pytest` under the `[tool.pytest]` tab
 
 Coverage is gated at **95% on the project total** by coverage.py's `fail_under`, per `.claude/docs/testing.md` → Coverage. Where a PR touches code hard to test (*a network fetch against a live archive, a credential prompt*), look first for a boundary the test controls (*a fixture file under `tests/`, an injected client, a saved response*), and where none exists, name the constraint in the PR body's Implementation Notes for a reviewer reading a coverage failure.
 
-Each change passes `mise check` before its commit, CI runs the suites on every push, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
+Each change passes `mise check` before its commit, CI runs the suites on every push to a pull request out of draft, and a pull request is ready only once CI is green on its head SHA, per `.claude/docs/testing.md` → Test Tiers, while a heavy run waits in the foreground or under a `Monitor` with no worker count.
 
 ---
 
 ## The Class
 
-DS5500 meets on Thursdays, and a release ahead of each is the suggested cadence, so the checkin reads off the release notes. The project stands apart from the course beyond its attribution and where it came from, so nothing the course asks for is described in the repository, and material of that kind is drafted under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what each release and its label-sorted notes exist to produce.
+A release is published once its work is ready, never on a date or a cadence, and a checkin reads off the notes of the releases since the last one. The project stands apart from the course beyond its attribution and where it came from, so nothing the course asks for is described in the repository, and material of that kind is drafted under the parent-level `docs/class/` beside the checkin cadence and the roles conversation. A checkin summarizes the pull requests merged since the last one and the issues the team is discussing, which is what each release and its label-sorted notes exist to produce.
 
 ---
 

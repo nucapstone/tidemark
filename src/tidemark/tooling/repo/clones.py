@@ -1,7 +1,8 @@
 """
 Holds `Clone`, a scratch clone of the repository the steps of a task run
-inside, sharing the checkout's objects and caches, which `lock:lift` tries a
-lift in and `site:replay` replays a release or the working tree in.
+inside, sharing the checkout's objects and caches, which `lock:lift` tries
+a lift in and `site:replay` replays a release or the working tree in, beside
+the environment `gha:roll` runs its checks in the checkout under.
 """
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -75,6 +76,22 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         ).strip()
 
     @classmethod
+    def at(cls, commit: str, path: Path) -> Self:
+        """
+        Clones the checkout into `path`, sharing its objects, at `commit`,
+        which the checkout already holds, or reads the clone `path` already
+        holds, which stays at the commit it holds.
+        """
+        if not path.is_dir():
+            run(["git", "clone", "--quiet", "--shared", ".", str(path)], check=True)
+            run(
+                ["git", "-C", str(path), "checkout", "--quiet", "--detach", commit],
+                check = True
+            )
+
+        return cls(path=path)
+
+    @classmethod
     def checkout(cls, path: Path) -> Self:
         """
         Clones the checkout into `path`, sharing its objects, or brings the
@@ -105,6 +122,20 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             copy2(untracked, path / untracked)
 
         return cls(path=path)
+
+    def install(self, *steps: Sequence[str]):
+        """
+        Installs the clone's own toolchain and locked packages under
+        `environment`, each tool taking what its cache holds and downloading
+        what the clone's lockfiles pin beyond it, then runs each of `steps`
+        there in turn.
+        """
+        for step in (
+            ["mise", "install", "--quiet"],
+            ["mise", "x", "--", "uv", "sync", "--quiet"],
+            *steps
+        ):
+            run(step, check=True, cwd=self.path, env=self.environment)
 
     @staticmethod
     @contextmanager
@@ -174,19 +205,14 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @classmethod
     def tagged(cls, path: Path, tag: str) -> Self:
         """
-        Clones the checkout into `path`, sharing its objects, at the commit
-        `tag` names, fetching the tag from `origin` first, or reads the
-        clone `path` already holds, which stays at that commit.
+        Clones the checkout into `path` at the commit `tag` names, fetching
+        the tag from `origin` first, as `at` clones it, or reads the clone
+        `path` already holds, which stays at that commit.
         """
         if not path.is_dir():
             run(
                 ["git", "fetch", "--quiet", "origin", "tag", tag, "--no-tags"],
                 check = True
             )
-            run(["git", "clone", "--quiet", "--shared", ".", str(path)], check=True)
-            run(
-                ["git", "-C", str(path), "checkout", "--quiet", "--detach", tag],
-                check = True
-            )
 
-        return cls(path=path)
+        return cls.at(tag, path)

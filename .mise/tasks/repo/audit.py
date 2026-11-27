@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE alias       = "audit"
+# MISE alias       = "vet"
 # MISE description = "Audit the pins, the registries, the gates, and the task tree"
 """
 Audits the repository invariants no other gate covers, as the

@@ -4,20 +4,24 @@ records reading, what it reports under `--check`, the record a check hands
 its rebuild, and the status each mode exits with.
 """
 
-from common.cli    import Rebuilding, invoke
+from common.cli    import Rebuilding, Rebuilt, invoke
 from common.midas  import MEASURED
 from common.series import pinned_through
 from pathlib       import Path
 from pytest        import MonkeyPatch, fixture, mark, param
 
+from tidemark.analysis.geodesy.motion   import MidasTable
 from tidemark.analysis.matchup.findings import Findings
+from tidemark.analysis.pipeline.config  import Variant
+from tidemark.analysis.pipeline.graph   import Graph
 from tidemark.site.identity.terminal    import relative
 from tidemark.sources.storage.store     import Fingerprint
-from tidemark.sources.swot.origins      import Origins
+from tidemark.sources.swot.origins      import Digests, Origins
+from tidemark.sources.swot.samples      import Samples
+from tidemark.sources.swot.schemas      import Subset
 
 pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
-
-ABSENT = Fingerprint(digests=frozendict({"absent": "0" * 64}), manifest=None)
+ABSENT     = Fingerprint(digests=frozendict({"absent": "0" * 64}), manifest=None)
 """
 A record of one file the store holds none of.
 """
@@ -52,11 +56,13 @@ def test_the_measure_check_alone_rebuilds_from_the_record_parts_json_holds(
     """
     Asserts that `tidemark measure --check` hands its rebuild the record
     `parts.json` holds, so the rebuild reads exactly the parts it names, and
-    that a rebuild writing the departures hands it none.
+    that a rebuild writing the departures hands it none, each bringing the
+    samples table up to date and keeping no digest.
     """
-    invoke("measure", *flags)
+    result = invoke("measure", *flags)
 
-    assert handed == [Origins.shipped() if flags else None]
+    assert (result.code, handed) == (0, [Origins.shipped() if flags else None])
+    assert not Digests.path().exists()
 
 
 @mark.parametrize(
@@ -101,6 +107,165 @@ def test_the_measure_check_names_each_recorded_read_the_store_lacks_before_compu
     ) == (
         1, True, True
     )
+
+
+@mark.parametrize("held", [True, False], ids=["held", "missing"])
+@mark.usefixtures("measured", "data")
+def test_the_measure_check_of_the_parts_alone_exits_on_whether_the_store_holds_each(
+    held        : bool,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark measure --check --only parts` exits 0 and prints
+    nothing where the store holds each recorded part under the recorded
+    SHA-256, and 1 naming each it lacks otherwise, computing nothing either
+    way.
+    """
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+    part = subset.directory / "a.nc"
+    part.write_bytes(b"a")
+    Origins().kept("measure", {subset: [part]}).write()
+    monkeypatch.setattr(Findings, "computed", None)
+
+    if not held:
+        part.unlink()
+
+    result = invoke("measure", "--check", "--only", "parts")
+
+    assert (result.code, "is missing" in result.reported) == (int(not held), not held)
+    assert held == (result.reported == "")
+
+
+@mark.usefixtures("measured", "data")
+def test_the_measure_rebuild_of_the_parts_alone_keeps_each_digest_held(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark measure --only parts` brings the samples table
+    up to date and keeps the digest of every part the store holds, whether
+    or not `parts.json` records it, exiting 0 on a recorded part the store
+    lacks and computing nothing.
+    """
+    staged = []
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+    part = subset.directory / "a.nc"
+    part.write_bytes(b"a")
+    Origins(measure=frozendict({"swot/l2/expert": ABSENT})).write()
+    monkeypatch.setattr(Findings, "computed", None)
+    monkeypatch.setattr(Samples, "update", lambda table, cores: staged.append(table))
+    result = invoke("measure", "--only", "parts")
+
+    assert (result.code, result.reported, staged) == (0, "", [Samples.over()])
+    assert Digests.read().root["swot/l2/expert"] == {"a.nc": Fingerprint.digest(part)}
+
+
+@mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
+@mark.usefixtures("measured", "data")
+def test_the_measure_check_of_the_tables_alone_reads_the_samples_as_they_stand(
+    dropped     : int,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark measure --check --only tables` rebuilds from the
+    record `parts.json` holds without bringing the samples table up to date,
+    writes nothing, and exits 0 where the rebuild matches and 1 where a row
+    has gone from it, and that it exits 1 before computing anything where no
+    digest of a recorded part is kept.
+    """
+    handed  = []
+    shipped = Findings.shipped()
+    live    = shipped.model_copy(
+        update = {"departures": shipped.departures.slice(dropped)}
+    )
+    subset = Subset.over(variant=Variant.UNSMOOTHED)
+    subset.directory.mkdir(parents=True)
+    part = subset.directory / "a.nc"
+    part.write_bytes(b"a")
+    recorded = Origins().kept("measure", {subset: [part]})
+    recorded.write()
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    monkeypatch.setattr(
+        Findings,
+        "computed",
+        classmethod(
+            lambda cls, graph, recorded, *, update:
+                handed.append((recorded, update)) or live
+        )
+    )
+    refused = invoke("measure", "--check", "--only", "tables")
+
+    assert (refused.code, handed) == (1, [])
+    assert "mise run data:measure -- --check --only parts" in refused.reported
+
+    recorded.hashed("measure")
+    part.unlink()
+    result = invoke("measure", "--check", "--only", "tables")
+
+    assert (result.code, handed) == (dropped, [(recorded, False)])
+    assert ("departures holds" in result.output) == bool(dropped)
+    assert Origins.shipped() == recorded
+
+
+@mark.usefixtures("measured", "data")
+def test_the_measure_rebuild_of_the_tables_alone_records_the_digests_the_parts_kept(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark measure --only tables` exits 1 before computing
+    anything, naming `--only parts`, where the store holds a part no digest
+    names, and once that share has run, rebuilds without bringing the
+    samples table up to date from a record naming each part under the digest
+    kept, which it writes whether or not the store holds the part.
+    """
+    handed = []
+    subset = Subset.over(variant=Variant.UNSMOOTHED)
+    subset.prepare()
+    part = subset.directory / "a.nc"
+    part.write_bytes(b"a")
+    monkeypatch.setattr(Samples, "update", lambda table, cores: {})
+    monkeypatch.setattr(Samples, "unstaged", lambda table, recorded: [])
+    monkeypatch.setattr(Graph, "executed", property(lambda self: []))
+    monkeypatch.setattr(MidasTable, "measured", lambda self, config, gauges: MEASURED)
+    monkeypatch.setattr(
+        Findings,
+        "computed",
+        classmethod(
+            lambda cls, graph, recorded, *, update:
+                handed.append((recorded, update)) or cls.shipped()
+        )
+    )
+    refused = invoke("measure", "--only", "tables")
+
+    assert (refused.code, handed) == (1, [])
+    assert refused.reported.endswith(
+        "holds no digest of 1 of its parts · mise run data:measure -- --only parts"
+    )
+
+    invoke("measure", "--only", "parts")
+    part.unlink()
+    result = invoke("measure", "--only", "tables")
+
+    assert (result.code, handed) == (0, [(Origins.shipped(), False)])
+    assert Origins.shipped().measure["swot/l2/unsmoothed"].digests == {
+        "a.nc": Digests.read().root["swot/l2/unsmoothed"]["a.nc"]
+    }
+
+
+@mark.usefixtures("measured")
+def test_the_measure_rebuild_as_two_shares_writes_every_table_as_one_rebuild_does(
+    rebuilt: Rebuilt
+):
+    """
+    Asserts that `tidemark measure --only parts`, then `--only tables` where
+    the store no longer holds the Unsmoothed parts, writes every table and
+    `parts.json` bit for bit as one rebuild of the same store does, each
+    computed on an empty cache.
+    """
+    tables = [*map(Findings.destination, Findings.model_fields)]
+
+    assert rebuilt("measure", tables, "parts", "tables") == rebuilt("measure", tables)
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
@@ -190,3 +355,4 @@ def test_the_measure_command_writes_only_when_it_is_not_checking(
         Origins().kept("measure", Findings.parts()).measure,
         {"measure": MEASURED}
     )
+

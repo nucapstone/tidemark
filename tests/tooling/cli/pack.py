@@ -43,7 +43,7 @@ from tidemark.sources.swot.aviso       import AvisoSubset
 from tidemark.sources.swot.origins     import Origins
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Subset
-from tidemark.tooling.cli.pack         import holders
+from tidemark.tooling.cli.pack         import holders, records
 
 pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
@@ -733,6 +733,29 @@ def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
     )
 
 
+def test_pack_writes_every_source_s_notice_beside_the_tars(
+    filled     : Store,
+    references : Bibliography
+):
+    """
+    Asserts that `tidemark pack` writes `Release.notice` beside the tars
+    from the declaration and the cut of each tar, and that a second pack
+    keeps it in place.
+    """
+    written = Licensing.shipped().notice(
+        references,
+        {
+            each.asset: records[0].credit.cut
+            for each, records in holders(Catalog.shipped()).items()
+        }
+    )
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
+
+    invoke("pack")
+    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
+
+
 @mark.parametrize(
     ("changed", "change"),
     [
@@ -804,29 +827,6 @@ def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
     assert noted(result) == {pack.asset for pack in Pack} - {changed.pack.asset}
 
 
-def test_pack_writes_every_source_s_notice_beside_the_tars(
-    filled     : Store,
-    references : Bibliography
-):
-    """
-    Asserts that `tidemark pack` writes `Release.notice` beside the tars
-    from the declaration and the cut of each tar, and that a second pack
-    keeps it in place.
-    """
-    written = Licensing.shipped().notice(
-        references,
-        {
-            each.asset: records[0].credit.cut
-            for each, records in holders(Catalog.shipped()).items()
-        }
-    )
-    invoke("pack")
-    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
-
-    invoke("pack")
-    assert (filled.packs / Release.notice).read_text(encoding="utf-8") == written
-
-
 def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
     """
     Asserts that every source takes one tar in `data/packs/`, and each SWOT
@@ -870,14 +870,39 @@ def test_the_bibliography_is_read_once_for_the_notice(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that `tidemark pack` reads `docs/references.bib` once, however
-    many tars it writes.
+    Asserts that `tidemark pack` reads `references.bib` once, however many
+    tars it writes.
     """
     read = Mock(wraps=Bibliography.read)
     monkeypatch.setattr(Bibliography, "read", read)
     invoke("pack")
 
     assert read.call_args_list == [call(Bibliography.located())]
+
+
+def test_the_records_read_now_match_those_a_pack_wrote_until_data_changes(
+    filled: Store
+):
+    """
+    Asserts that `records` reads, without writing a tar, the record a pack
+    wrote beside each tar while `data/` stands as the pack read it, and
+    reads another for the tar holding a file once that file changes.
+    """
+    invoke("pack")
+    names   = [path.name for path in filled.packs.iterdir()]
+    written = {
+        tar: Packed.recorded(filled.packs, tar) for pack in Pack for tar in pack.tars(
+            names
+        )
+    }
+    before = records(Catalog.shipped())
+    (filled.root / PACKED[Pack.COOPS.asset][0]).write_bytes(b"changed")
+    after = records(Catalog.shipped())
+
+    assert (before, [tar.asset for tar in after if after[tar] != before[tar]]) == (
+        written,
+        [Pack.COOPS.asset]
+    )
 
 
 @mark.parametrize(

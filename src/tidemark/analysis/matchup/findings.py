@@ -24,7 +24,7 @@ from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.series       import Series
 from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.storage.tables      import Tables
-from tidemark.sources.swot.origins        import Origins
+from tidemark.sources.swot.origins        import Digests, Origins
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schemas        import Parts
 
@@ -185,7 +185,13 @@ class Findings(Tables):
         )
 
     @classmethod
-    def computed(cls, graph: Graph | None = None, recorded: Origins | None = None) -> Self:
+    def computed(
+        cls,
+        graph    : Graph | None   = None,
+        recorded : Origins | None = None,
+        *,
+        update   : bool           = True
+    ) -> Self:
         """
         Computes every table from the samples and the series the fetches
         kept, through `graph`, or through the analysis graph over the
@@ -193,10 +199,17 @@ class Findings(Tables):
         cache keeps under the same key.
 
         Where `recorded` names what the measurement was built from, the
-        samples table is brought up to date and read from the samples of the
-        SWOT parts it names alone, and each gauge's series up to the newest
-        reading it names, as `Origins.series` builds them, each handed to
-        every step reading `samples` or `series` in place of that step.
+        samples table is brought up to date under `update` and read from the
+        samples of the SWOT parts it names alone, and each gauge's series
+        up to the newest reading it names, as `Origins.series` builds them,
+        each handed to every step reading `samples` or `series` in place of
+        that step.
+
+        Args:
+            graph: The graph computing the tables.
+            recorded: The record of what the measurement was built from.
+            update: Whether to bring the samples table up to date, which
+                    removes the samples of every part the store lacks.
         """
         graph     = graph or Graph.over()
         overrides = {}
@@ -204,8 +217,9 @@ class Findings(Tables):
         if recorded and recorded.measure:
             table = Samples.over(config=graph.config)
 
-            with pool() as cores:
-                table.update(cores)
+            if update:
+                with pool() as cores:
+                    table.update(cores)
 
             overrides["samples"] = table.narrowed(
                 recorded.names("measure", table.fetches)
@@ -246,16 +260,18 @@ class Findings(Tables):
         ).join(labels, how="left", on=KEY)
 
     @staticmethod
-    def parts(config: PipelineConfig | None = None) -> dict[Parts | Series, list[Path]]:
+    def parts(
+        config  : PipelineConfig | None = None,
+        digests : Digests | None        = None
+    ) -> dict[Parts | Series, list[Path]]:
         """
         Gathers what a rebuild reads under `config`, or under the default
-        settings, which `tidemark measure` records: every part of each
-        file the samples table is read from, and the ranges of each gauge's
-        series the catalog names that `tidemark fetch gauges` kept, as a
-        `Snapshot` lists them, each under the fetch or the series keeping
-        it, leaving out any keeping nothing.
+        settings, which `tidemark measure` records: every part of each file
+        the samples table is read from, or each part `digests` names where
+        it is given, and the ranges of each gauge's series the catalog names
+        that `tidemark fetch gauges` kept, as `reads` gathers them.
         """
-        return reads(Samples.over(config=config).fetches)
+        return reads(Samples.over(config=config).fetches, digests)
 
     @staticmethod
     def passes() -> list[Expr]:

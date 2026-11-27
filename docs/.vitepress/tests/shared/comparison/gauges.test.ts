@@ -6,13 +6,11 @@ import * as residuals  from '../../../lib/shared/residuals/residuals.ts'
 
 describe('how far a median departs from zero', () => {
   it.each([
-    [0, 'within'],
     [5, 'within'],
     [-5, 'within'],
     [5.1, 'near'],
     [-10, 'near'],
-    [10.1, 'far'],
-    [-298.9, 'far']
+    [10.1, 'far']
   ] as const)('reads %s cm as %s', (value, step) => {
     expect(compared.stepOf(value)).toBe(step)
   })

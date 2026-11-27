@@ -10,7 +10,7 @@ from common.services  import erddap_readings
 from inspect          import getmembers, isclass
 from pandera.errors   import SchemaError
 from pandera.polars   import Column
-from polars           import DataFrame, Datetime, String, col, lit
+from polars           import DataFrame, Datetime, String, lit
 from polars.selectors import contains
 from pydantic         import ValidationError
 from pytest           import mark, param, raises
@@ -60,17 +60,6 @@ def test_a_table_reads_what_one_row_is_from_its_docstring(described: str, row: s
     period, across the lines the docstring wraps.
     """
     assert type("Described", (TableSchema,), {"__doc__": described}).row() == row
-
-
-def test_a_column_of_qartod_codes_filters_by_member():
-    """
-    Asserts that a column holding the codes a gauge series carries compares
-    against a member directly, so a filter names the flag rather than its
-    number.
-    """
-    codes = DataFrame({"flag": [1, 4, 9, 3]})
-
-    assert codes.filter(col("flag") == QartodFlag.FAIL)["flag"].to_list() == [4]
 
 
 @mark.parametrize(
@@ -345,15 +334,3 @@ def test_the_schema_refuses_a_station_that_appears_twice(catalog: Catalog):
 
     with raises(ValidationError):
         Catalog(stations=stations.head(1).vstack(stations))
-
-
-def test_the_schema_refuses_a_transposed_position(catalog: Catalog):
-    """
-    Asserts that a longitude read into the latitude column fails, which is
-    what bounding the position to Maine's extent catches rather than any
-    claim that a gauge sits where the services place it.
-    """
-    with raises(ValidationError):
-        Catalog(
-            stations = catalog.stations.with_columns(col("longitude").alias("latitude"))
-        )

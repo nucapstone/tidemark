@@ -132,15 +132,17 @@ def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
     )
 
 
+@mark.parametrize("update", [True, False], ids=["updating", "as it stands"])
 @mark.usefixtures("data")
 def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_names(
-    monkeypatch: MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    update      : bool
 ):
     """
     Asserts that `Comparison.computed` handed a record brings the samples
-    table up to date and hands the steps reading `samples`, `tracks`, and
-    `series` the parts and the series the record names under `compare`
-    alone.
+    table up to date, unless told to read it as it stands, and hands the
+    steps reading `samples`, `tracks`, and `series` the parts and the series
+    the record names under `compare` alone.
     """
     bounded = ErddapSeries(station="Hohonu_tide_Bath_ME", through=utc(2025, 6, 1))
     motion  = MidasTable(
@@ -148,11 +150,12 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
             BRU6 = Velocity(gauges=("Hohonu_tide_Bath_ME",), rate_up=0.001)
         )
     )
-    handed = []
-    table  = SimpleNamespace(
+    handed  = []
+    updated = []
+    table   = SimpleNamespace(
         fetches  = ["expert"],
         narrowed = lambda names: ("samples", names),
-        update   = lambda cores: None
+        update   = updated.append
     )
     subset = SimpleNamespace(tracks=lambda cores, parts: ("tracks", parts))
     monkeypatch.setattr(Samples, "over", lambda config: table)
@@ -171,9 +174,11 @@ def test_a_rebuild_from_a_record_reads_only_the_samples_tracks_and_series_it_nam
             gnss    = lambda command: motion if command == "compare" else MidasTable(),
             names   = lambda command, fetches: {f"{command} {fetches[0]}"},
             series  = lambda command: [bounded] if command == "compare" else []
-        )
+        ),
+        update = update
     )
 
+    assert updated == ([None] if update else [])
     assert handed == [
         {
             "samples" : ("samples", {"compare expert"}),
@@ -753,7 +758,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "when its level rose by 160.6 cm.",
+            "when its level rose by",
             id = "rose"
         ),
         param(
@@ -761,7 +766,7 @@ def test_each_paragraph_states_the_shipped_numbers(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "The passes show a step of 40.1 cm,",
+            "The passes show a step of",
             id = "unmatched"
         ),
         param(

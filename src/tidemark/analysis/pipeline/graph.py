@@ -17,6 +17,7 @@ from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_outp
 from hamilton.io.materialization import MaterializerFactory, partial_materializer
 from importlib      import import_module
 from loguru         import logger
+from os             import environ
 from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
 from polars         import DataFrame
@@ -28,7 +29,7 @@ from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.keys     import StepCache
 from tidemark.analysis.pipeline.runs     import Legible, Recorder, Run
-from tidemark.analysis.pipeline.schemas  import CachedStep, DeclaredStep
+from tidemark.analysis.pipeline.schemas  import CachedStep, DeclaredStep, Recheck
 from tidemark.site.identity.terminal     import Computing, Item, Sheet
 from tidemark.sources.storage.store      import Store
 
@@ -369,22 +370,22 @@ class Graph(BaseModel, extra="forbid"):
         """
         return self.uncached.list_available_variables()
 
-    def check(self) -> list[str]:
+    def check(self) -> Recheck:
         """
         Computes every step `kept` names again with no result read back,
-        under the key a run files each result by, and compares each result
-        with the one the cache keeps under that key.
+        under the key a run files each result by, and reads the version the
+        cache keeps under that key beside the version each step computes.
 
         The run takes the adapter `StepCache.scratch` builds, so the cache
         under `.cache/hamilton/` stays as it stood.
 
         Returns:
-            One line for each step whose result reads differently from the
-            one the cache keeps, and an empty list where every result reads
-            the same or the cache keeps none.
+            The version each kept step computes, beside the version the
+            cache keeps under its key for each step whose key it holds, and
+            an empty record where the cache keeps no step.
         """
         if not (steps := [entry.step for entry in self.kept]):
-            return []
+            return Recheck()
 
         with StepCache.scratch(self.destination(), self.modules) as checking:
             logger.debug("Checking {}", ", ".join(steps))
@@ -393,15 +394,19 @@ class Graph(BaseModel, extra="forbid"):
                 *filter(None, [self.progress])
             ).build().execute(steps, inputs={"config": self.config})
 
-        held = self.driver.cache.metadata_store
-        run  = checking.last_run_id
+        store = self.driver.cache.metadata_store
+        run   = checking.last_run_id
 
-        return [
-            f"{step} computes a result other than the one the cache keeps under its key"
-            for step in steps
-            if held.get(checking.get_cache_key(run, step))
-            not in (None, checking.get_data_version(run, step))
-        ]
+        return Recheck(
+            computed = frozendict(
+                (step, checking.get_data_version(run, step)) for step in steps
+            ),
+            held = frozendict(
+                (step, version)
+                for step in steps
+                if (version := store.get(checking.get_cache_key(run, step)))
+            )
+        )
 
     def compute(
         self,
@@ -447,11 +452,12 @@ class Graph(BaseModel, extra="forbid"):
     @classmethod
     def destination(cls) -> Path:
         """
-        Locates `.cache/hamilton/`, the directory beside the repository's
-        `data/` where Hamilton keeps its results, as `Store.cache` resolves
-        it.
+        Locates the directory where Hamilton keeps its results, reading it
+        from `HAMILTON_CACHE_DIR` where that is set, as a replay sets it
+        for each check, and otherwise taking `.cache/hamilton/` beside the
+        repository's `data/`, as `Store.cache` resolves it.
         """
-        return Store.cache("hamilton")
+        return Path(environ.get("HAMILTON_CACHE_DIR") or Store.cache("hamilton"))
 
     def followed(self, name: str) -> Iterator[str]:
         """

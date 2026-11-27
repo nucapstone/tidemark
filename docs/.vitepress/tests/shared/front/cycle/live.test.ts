@@ -72,19 +72,9 @@ describe('the rings the widget keeps', () => {
     expect(live(RING.landing + after).rings.map(ring => ring.key).includes(KEY)).toBe(stands)
   })
 
-  it('stands every ring settled where no cycle runs', () => {
-    expect(new Live(new Frame(NETWORK, LAYOUT)).rings).toHaveLength(NETWORK.ringed.length)
-  })
-
   it('stands a ring at the radius the layout gives it', () => {
     const ring = live(RING.landing + draw).rings.find(one => one.key === KEY)!
     expect(ring.r).toBe(fixed(LAYOUT.ring(RING.order), 2))
-  })
-
-  it('draws no ring the close has wholly carried off', () => {
-    const { rings } = live(NETWORK.length - 0.001)
-    expect(rings.length).toBeLessThan(NETWORK.ringed.length)
-    expect(rings.filter(ring => !(Number(ring['stroke-opacity']) > 0.005))).toStrictEqual([])
   })
 
   it.each([

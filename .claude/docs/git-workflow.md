@@ -112,7 +112,7 @@ When pull requests have merged to `main` since the branch was cut, which happens
    - Keeping a file the branch retires retired
 
 8. Land the merge as one commit of its own in the form below. Then read it back with `git show --remerge-diff HEAD`, which shows only what the resolution changed, and sweep that output for a duplicate the resolution left
-9. Where the branch has an open pull request, mark it a draft with `gh pr ready <N> --undo` before pushing the merge, and once every check passes on the pushed head SHA, mark it ready again with `gh pr ready <N>` where it stood ready before the merge, all without a modal
+9. Where the branch has an open pull request, mark it a draft with `gh pr ready <N> --undo` before pushing the merge, then mark it ready again with `gh pr ready <N>` where it stood ready before the merge, all without a modal. Every job skips on a draft, so the wait for every check to pass on the pushed head SHA starts once the pull request is ready
 
 These steps run without asking only on a branch of the user's own, so a merge of `main` into a branch a teammate opened, like the pull request's own merge, stays with the user.
 
@@ -187,7 +187,7 @@ The push and `gh pr create` below run without a modal per `CLAUDE.md` → Agent 
    gh pr view <PR_NUMBER> --repo nucapstone/tidemark --json milestone,labels,assignees
    ```
 
-7. Write the ⚓ Files to Review section above Related Issues, or at the end of a body carrying none, as the weekly bump's does, linking each file the pull request changes under `src/` and `pyproject.toml` to its diff on the Files tab, whose anchor GitHub forms as `diff-` followed by the SHA-256 of the file's path. The script reads the body and the changed files back from GitHub into a fresh scratch file from `mktemp /tmp/tidemark-<N>-pr-body.XXXXXX`, replaces a section an earlier run wrote rather than adding a second, and leaves the section out where the pull request changes none of those files:
+7. Write the ⚓ Files to Review section above Related Issues, or at the end of a body carrying none, as the bump's does, linking each file the pull request changes under `src/` and `pyproject.toml` to its diff on the Files tab, whose anchor GitHub forms as `diff-` followed by the SHA-256 of the file's path. The script reads the body and the changed files back from GitHub into a fresh scratch file from `mktemp /tmp/tidemark-<N>-pr-body.XXXXXX`, replaces a section an earlier run wrote rather than adding a second, and leaves the section out where the pull request changes none of those files:
 
    ```bash
    python3 - <PR_NUMBER> /tmp/tidemark-<N>-pr-body.<suffix> <<'PY'

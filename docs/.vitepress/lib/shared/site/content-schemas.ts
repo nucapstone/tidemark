@@ -53,10 +53,10 @@ export interface Cloned {
 
 /**
  * One source of the data as the Credits of the Data overview set it out,
- * meaning its key in `docs/references.bib`, the kind of data it gives, its
- * short name and the year of its citation, the words of its citation ahead
- * of the link closing it, rendered as the site renders a page, and the
- * address that link opens.
+ * meaning its key in `references.bib`, the kind of data it gives, its short name
+ * and the year of its citation, the words of its citation ahead of the link
+ * closing it, rendered as the site renders a page, and the address that link
+ * opens.
  */
 export interface Credit {
   citation : string

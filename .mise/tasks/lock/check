@@ -1,20 +1,119 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
-restore() {
-  [[ -s "$snapshot" ]] || return 0
-  cmp -s "$snapshot" .mise/mise.lock || cp -p "$snapshot" .mise/mise.lock
-}
-
-snapshot=.cache/lock/mise.lock
 uv audit --locked
 while IFS= read -r script; do
   uv audit --locked --script "$script"
 done < <(grep -lr '^# /// script' .mise/tasks)
+loose=$(
+  jq \
+    --null-input \
+    --raw-input \
+    --raw-output \
+    '
+      [inputs | {file: input_filename, line: input_line_number, text: .}]
+      | group_by(.file)[]
+      | . as $lines
+      | map(.text)
+      | add
+      | fromjson
+      | to_entries
+      | map(select(.key | endswith("ependencies")).value | objects | to_entries[])
+      | unique[] as {$key, $value}
+      | select($value | test("^(workspace:\\*|\\d+\\.\\d+\\.\\d+(-[\\w.-]+)?)$") | not)
+      | first(
+          (
+            $lines[]
+            | select(
+                .text
+                | gsub("\"\\s*:\\s*\""; "\":\"")
+                | contains("\($key | tojson):\($value | tojson)")
+              )
+          ),
+          ($lines[] | select(.text | contains($key | tojson))),
+          $lines[0]
+        )
+      | "\(.file):\(.line) declares \($key) at \($value), so pin one exact version"
+    ' \
+    docs/package.json \
+    docs/kit/package.json
+)
+[[ -z "$loose" ]] || { echo "$loose" >&2; exit 1; }
 frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
+pinned=$(
+  python -c '
+import tomllib
+tools = tomllib.load(open(".mise/config.toml", "rb"))["tools"]
+print(*(f"{name}@{version}" for name, version in tools.items()))
+'
+)
+read -ra pinned <<< "$pinned"
+audit() {
+  {
+    errors=$(MISE_LOG_LEVEL=error mise audit --json "$@" 2>&1 >&3) || [[ -z "$errors" ]] || {
+      echo "$errors" >&2
+      return 1
+    }
+  } 3>&1
+}
+audited=$(audit -C / "${pinned[@]}")
+entries=$(
+  jq \
+    --arg ignored "${AUDIT_IGNORE:-}" \
+    --raw-output \
+    '
+      [$ignored | scan("\\S+")] as $entries
+      | .vulnerabilities
+      | map(. + {entry: (first(.id, .aliases[] | select(IN($entries[]))) // null)})
+      | . as $reported
+      | [
+          .[]
+          | (.fixed | join(" or ")) as $fixed
+          | if .entry and $fixed != "" then
+              "A release now patches \(.entry), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \(.tool) to \($fixed)\n"
+            elif .entry then
+              empty
+            elif $fixed != "" then
+              "\(.tool) \(.version) carries \(.id), so lift \(.tool) to \($fixed)\n"
+            else
+              "\(.tool) \(.version) carries \(.id), for which mise audit names no fixed release, so lift \(.tool) to a release the audit no longer names it against, or list it in AUDIT_IGNORE in .mise/config.toml with its reason\n"
+            end
+        ]
+      | if . == [] then
+          ($reported[] | select(.entry) | "\(.entry) \(.tool) \(.version)"),
+          ($entries - [$reported[] | .id, .aliases[]])[]
+        else
+          add | halt_error
+        end
+    ' \
+    <<< "$audited"
+) || exit 1
 set --
-for advisory in ${AUDIT_IGNORE:-}; do
+while read -r advisory tool version; do
+  [[ -n "$advisory" ]] || continue
+  if [[ -n "$tool" ]]; then
+    case $tool in
+      node | bun | uv) series=${version%%.*} ;;
+      *) series=${version%.*} ;;
+    esac
+    latest=$(mise latest "$tool@$series")
+    [[ "$latest" == "$version" ]] || {
+      newest=$(audit -C / "$tool@$latest")
+      jq \
+        --arg advisory "$advisory" \
+        --arg latest "$latest" \
+        --arg tool "$tool" \
+        '
+          select(any(.vulnerabilities[]; IN($advisory; .id, .aliases[])) | not)
+          | "A release now patches \($advisory), so delete it from AUDIT_IGNORE in .mise/config.toml and lift \($tool) to \($latest)\n"
+          | halt_error
+        ' \
+        <<< "$newest" \
+        || exit 1
+    }
+    continue
+  fi
   patched=$(
     gh api \
       --jq '
@@ -24,7 +123,7 @@ for advisory in ${AUDIT_IGNORE:-}; do
       ' \
       "/advisories/$advisory"
   ) || {
-    echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml, from GitHub's API" >&2
+    echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml and mise audit reports against no pinned tool, from GitHub's API" >&2
     exit 1
   }
   [[ -z "$patched" ]] || {
@@ -32,7 +131,7 @@ for advisory in ${AUDIT_IGNORE:-}; do
     exit 1
   }
   set -- "$@" "--ignore=$advisory"
-done
+done <<< "$entries"
 bun audit --cwd docs "$@"
 minimum=$(mise config get --file .mise/config.toml min_version)
 installer=$(mise generate install-script --version "$minimum")
@@ -40,12 +139,16 @@ diff docs/public/mise <(printf '%s\n' "$installer") >&2 || {
   echo "docs/public/mise is not the installer for mise $minimum, so rewrite it with: mise generate install-script --version $minimum --write docs/public/mise" >&2
   exit 1
 }
-mkdir -p "${snapshot%/*}"
-: > "$snapshot"
-trap restore EXIT
-cp -p .mise/mise.lock "$snapshot"
-log=$(MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock 2>&1) \
-  && ! grep -iq 'failed to resolve' <<< "$log" \
+mise lock --check > /dev/null
+log=$(
+  {
+    MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json \
+      | jq '
+          map("\(.lockfile) locks \(.name) \((.old_versions - .new_versions)[]), which no config declares, so prune it with mise lock, or delete its section where mise lock keeps it\n")
+          | add // empty
+          | halt_error
+        '
+  } 2>&1
+) && ! grep -iq 'failed to resolve' <<< "$log" \
   || { echo "$log" >&2; exit 1; }
-diff "$snapshot" .mise/mise.lock >&2
 MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked

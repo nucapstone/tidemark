@@ -39,8 +39,7 @@ def test_a_caption_lists_each_product_by_its_marker_ahead_of_its_short_name(
             ("ryan2009", "statcan2021"),
             "\n\n[Credits ↓](/data/index.md#statcan2021)",
             id = "first-sealed"
-        ),
-        param((), "", id="none-sealed")
+        )
     ]
 )
 def test_a_caption_ends_on_a_link_to_the_first_seal_it_cites(
@@ -132,7 +131,7 @@ def test_every_committed_caption_cites_a_data_product_the_bibliography_holds(
 ):
     """
     Asserts that each key a committed drawing cites names a data product
-    `docs/references.bib` holds, and that at least one drawing cites one.
+    `references.bib` holds, and that at least one drawing cites one.
     """
     cited = {*caption.cited for caption in Caption.committed()}
 

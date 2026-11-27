@@ -1,15 +1,14 @@
-import { Choice }                                        from '@tidemark/kit/controls'
+import { Menu, type Offering }                           from '@tidemark/kit/controls'
 import { tv }                                            from 'tailwind-variants/lite'
 import { type FunctionalComponent, type Ref, type VNode } from 'vue'
 
-import { downloadOf }      from '../../../lib/shared/reproduce/releases.ts'
+import * as releases       from '../../../lib/shared/reproduce/releases.ts'
 import type { Replayable } from '../../../lib/shared/sandbox/schemas.ts'
 
 /**
- * The release a reader picks to replay, and the radio group that writes it.
+ * The release a reader picks to replay, beside the tag that names it.
  */
 export interface Picked {
-  choice  : Choice<string>
   release : Readonly<Ref<Replayable>>
   tag     : Ref<string>
 }
@@ -46,25 +45,46 @@ const CHIP = tv({
   }
 })
 /**
- * The pieces of the release picker: its caption, its row of chips, and each
- * chip holding its check and its tag.
+ * The classes the release menu dresses its parts in: the chip and each row
+ * setting the tag over its day and its size, each row beside its mark, and
+ * the list at least as wide as the menu. The chip sets its words unhinted, so
+ * they measure the same on every system, and its detail in ink while it is
+ * hovered or open, over the tint it takes then.
+ */
+const DRESSED = {
+  chip   : 'min-h-56 gap-10 py-10 pr-14 pl-12 unhinted',
+  detail : 'whitespace-nowrap text-left lit:text-ink',
+  group  : 'py-8',
+  mark   : 'row-span-2',
+  name   : 'gap-3',
+  option : 'min-h-56 grid-cols-mark gap-x-10 gap-y-3 px-14 py-10',
+  panel  : 'w-max min-w-full',
+  title  : 'font-numerals font-600'
+}
+/**
+ * The marks a release's row sets before its tag: a filled disk for the newest
+ * and a ring for every other.
+ */
+const MARKS = {
+  newest : '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="currentColor"/></svg>',
+  older  : '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.4" fill="none" stroke="currentColor" '
+         + 'stroke-width="1.5"/></svg>'
+}
+/**
+ * The pieces of the release picker: its caption above the menu on a phone and
+ * beside it from a tablet up, and the menu. Beneath a desk the menu fits the
+ * release its chip names, and on a desk it is held at least 264 px wide, so no
+ * pick moves the column it stands in and the chip shares both edges with its
+ * list. The 264 sits just past the 262 px chip a 24-character detail sets
+ * (`Newest · Dec 19 · 5.6 GB`), and holds while every download stays under
+ * 10 GB, since the mono detail's width tracks its character count at the
+ * unrounded advances the chip's words are set at.
  */
 const PICKER = tv({
   slots: {
-    check   : 'size-12 fill-none stroke-current stroke-2 opacity-35 group-on:opacity-100 '
-            + 'motion-safe:transition-opacity '
-            + 'motion-safe:duration-hover motion-safe:ease-glide',
-    chip    : 'group relative inline-grid min-h-32 cursor-pointer grid-cols-2 items-center gap-x-6 '
-            + 'rounded-pill border '
-            + 'border-rule bg-page py-4 pr-14 pl-10 text-quiet hover:border-link on:border-link '
-            + 'on:ground-link/12 '
-            + 'data-focus-visible:focus-ring motion-safe:transition-colors motion-safe:duration-hover '
-            + 'on:text-link '
-            + 'motion-safe:ease-glide',
-    chips   : 'flex flex-wrap gap-8',
-    label   : 'caps leading-1.5 text-quiet',
-    picker  : 'flex flex-wrap items-center gap-x-12 gap-y-8',
-    tag     : 'font-numerals text-15/1.3 font-600'
+    label  : 'caps leading-1.5 text-quiet',
+    menu   : 'w-max @min-1000:min-w-264',
+    picker : 'flex flex-col items-start gap-14 @min-600:flex-row @min-600:items-center @min-600:gap-16'
   }
 })
 /**
@@ -128,6 +148,28 @@ const Glyph: FunctionalComponent<{ kind: 'disk' | 'dot' | 'down' }> = ({ kind })
 )
 
 /**
+ * The releases a replay can rebuild, newest first, under a heading for each
+ * series of their major version, each named by its tag over the day GitHub
+ * published it and its download, the newest marked as such.
+ */
+const offered = (replayable: readonly Replayable[]): Offering[] =>
+  [...Map.groupBy(replayable, release => release.tag.split('.')[0]!)].map(([major, series]) => ({
+    label   : `Releases ${major}.x`,
+    options : series.map(release => {
+      const newest = release === replayable[0]
+      const said   = [...newest ? ['Newest'] : [], releases.dayOf(release), releases.sizeOf(release)]
+      return {
+        detail : said.join(' · '),
+        hue    : 'var(--tm-link)',
+        key    : release.tag,
+        label  : `Release ${release.tag}, ${said.join(', ')}`,
+        mark   : newest ? MARKS.newest : MARKS.older,
+        title  : release.tag
+      }
+    })
+  }))
+
+/**
  * A chip's words after its mark, a dot, a benchmark disk, or a download arrow,
  * or none.
  */
@@ -147,7 +189,8 @@ export const Chip: FunctionalComponent<{ glyph?: 'disk' | 'dot' | 'down' | 'none
 export const Costs: FunctionalComponent<{ picked: Picked }> = ({ picked }) => (
   <p class='m-0 flex flex-wrap items-center gap-6'>
     <Chip glyph='down' tone='water'>
-      <span class={CHANGED} key={picked.tag.value}>{downloadOf(picked.release.value)}</span> to download
+      <span class={CHANGED} key={picked.tag.value}>{releases.downloadOf(picked.release.value)}</span>
+      {' to download'}
     </Chip>
     <Chip glyph='disk'>About 12.7 GiB of disk</Chip>
     <Chip glyph='dot'>About 9 minutes</Chip>
@@ -166,8 +209,8 @@ export const Platforms: FunctionalComponent = () => (
 )
 
 /**
- * The releases a replay can rebuild as chips a reader picks one of, each
- * holding its radio and its tag.
+ * The releases a replay can rebuild as a menu a reader picks one of, after
+ * its caption, which writes the tag it picks to `picked`.
  */
 export const Releases: FunctionalComponent<{ picked: Picked, replayable: readonly Replayable[] }> =
   ({ picked, replayable }) => {
@@ -175,17 +218,10 @@ export const Releases: FunctionalComponent<{ picked: Picked, replayable: readonl
     return (
       <div class={parts.picker()}>
         <span class={parts.label()}>Release to replay</span>
-        <div {...picked.choice.group} aria-label='Release to replay' class={parts.chips()}>
-          {replayable.map(({ tag }) => (
-            <label {...picked.choice.option(tag)} class={parts.chip()}>
-              {picked.choice.radio(tag)}
-              <svg aria-hidden='true' class={parts.check()} viewBox='0 0 12 12'>
-                <path d='M2.5 6.4 5 8.8l4.5-5.3' />
-              </svg>
-              <span class={parts.tag()}>{tag}</span>
-            </label>
-          ))}
-        </div>
+        <Menu
+          class={parts.menu()} dressed={DRESSED} groups={offered(replayable)} label='Release to replay'
+          onUpdate:picked={(tag: string) => { picked.tag.value = tag }} picked={picked.tag.value}
+        />
       </div>
     )
   }

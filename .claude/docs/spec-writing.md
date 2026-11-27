@@ -67,7 +67,7 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 - Each requirement names the behavior a teammate or a machine sees and the constraint it holds to, leaving the classes, fields, and algorithm that deliver it to the build, which chooses them once it has read the code they change
 - Tests are standard work on every spec, so they never count toward the threshold and never stand as a numbered requirement
 - A ticket carries one coherent deliverable of three or more steps rather than one step apiece, so a loader's fetch slice, its caching slice, and its catalog slice are requirements inside the loader ticket rather than tickets of their own, whereas a docs-only or figure-only ticket earns its place only as a substantial self-contained deliverable
-- The weekly bump issue takes the one fixed body at `.claude/skills/file/bump.md`, which `/file bump` fills with the version the open milestone ships
+- The bump issue takes the one fixed body at `.claude/skills/file/bump.md`, which `/file bump` fills with the version the open milestone ships
 - The opening verb varies across the numbered requirements, and the section closes on its last one, adding no summary, recap, or test-pinning line beneath
 
 ## The Checks a Spec Takes
@@ -94,6 +94,6 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 
 A requirement that fixes an analytical choice (*which SWOT product, which geoid model, which tidal datum*) names the authoritative document the choice rests on, in the form a reader can follow (*a product description document's title and version, a NOAA datum page, a library's documentation page*), because the class's LLM policy holds the team to explaining every such choice and the spec is where the choice is first written down. A link to a canonical documentation page is fine, whereas a GitHub `tree/` or `blob/` URL is not.
 
-A claim resting on a published study cites it with a Markdown footnote named for the study's key in the repository's `docs/references.bib`, its definition at the foot of the spec holding the citation and its DOI in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. The issue, the PR that closes it, and the pages therefore cite one study under one key. A study the file does not yet hold takes a key in the same `<surname><year>` form, and the branch that first cites it from a page adds its entry.
+A claim resting on a published study cites it with a Markdown footnote named for the study's key in the repository's `src/tidemark/site/citations/tables/references.bib`, its definition at the foot of the spec holding the citation and its DOI in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. The issue, the PR that closes it, and the pages therefore cite one study under one key. A study the file does not yet hold takes a key in the same `<surname><year>` form, and the branch that first cites it from a page adds its entry.
 
 Every organization, dataset, service, and library a spec names is linked on its first mention to the canonical page that describes it (*the mission's site, the collection's PO.DAAC page, the ERDDAP, an API's documentation, a library's documentation*), so a reader of the issue reaches the source the work derives from without a search, and the README and the pages under `docs/` link their sources the same way.

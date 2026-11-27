@@ -71,7 +71,7 @@ const emptied = (figure: VueWrapper): (string | undefined)[] =>
 /**
  * The press on each tar of the strip, in its order.
  */
-const tarsOn = (figure: VueWrapper) => figure.findAll('button[aria-label^="Unpack "]')
+const tarsOn = (figure: VueWrapper) => figure.findAll('button[title$=".tar.zst"]')
 
 /**
  * The tars of the strip not yet lit, those off the shelf included.

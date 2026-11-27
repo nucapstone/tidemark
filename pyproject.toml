@@ -59,7 +59,7 @@ license-files   = ["LICENSE.md", "src/tidemark/site/identity/fonts/*/OFL.txt", "
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.15"
-version         = "1.4.0"
+version         = "1.5.0"
 
 [project.scripts]
 tidemark = "tidemark.tooling.cli:app"
@@ -121,7 +121,6 @@ only-include = [
     "CITATION.cff",
     "data/.gitkeep",
     "docs",
-    "docs/licenses.toml",
     "src",
     "tests",
     "uv.lock"
@@ -177,6 +176,7 @@ filterwarnings           = [
     "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"
 ]
 markers                  = [
+    "afresh: reads the code digests `Sampling.sourced` reads from the source again in a test under `tests/tooling/cli/`, for a case checking a digest changing with a definition, where every other case there takes the digests read once for the worker",
     "data: pins a value the shipped tables hold through a snapshot, which `tidemark update` records again once a rebuild moves it",
     "network: reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, NOAA's VDatum, or GitHub's advisory API, so the default run deselects it and a selected run lets it open a connection",
     "reads(*paths, lists=()): names each glob or folder, relative to the checkout, whose files a process the module starts reads, and through `lists` each one whose paths such a process lists, so `py:affected` reruns the module once a file it matches changes or a path it matches is added or removed",

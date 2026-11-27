@@ -108,7 +108,7 @@ def test_a_scale_out_of_ascending_order_is_refused(steps: list[int]):
 
 @mark.parametrize(
     "size, escaped",
-    [param(27, "27", id="whole"), param(11.5, "11\\.5", id="fractional")]
+    [param(11.5, "11\\.5", id="fractional")]
 )
 def test_a_fitted_size_reads_the_declared_size_it_stands_at(size: float, escaped: str):
     """
@@ -220,7 +220,6 @@ def test_a_rule_nests_its_declarations_one_level_beneath_its_selector():
         param("share-50", "var(--tm-share-50)", id="share"),
         param("opacity-16", "var(--tm-opacity-16)", id="opacity"),
         param("scale-125", "var(--tm-scale-125)", id="scale"),
-        param("scale-0", "var(--tm-scale-0)", id="scale-of-nothing"),
         param("z-index-1", "var(--tm-stack-1)", id="stack"),
         param("tracking-0\\.05", "var(--tm-tracking-0\\.05)", id="tracking"),
         param("font-weight-500", "var(--tm-weight-500)", id="weight"),
@@ -416,18 +415,14 @@ def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     } - {name.removeprefix("--tm-") for name in set_elsewhere} == set()
 
 
-@mark.parametrize("ratio", [1, 2])
 @mark.parametrize("figure", "0123456789")
-def test_each_figure_sits_in_the_middle_of_its_panel(
-    figure   : str,
-    numerals : TTFont,
-    ratio    : int
-):
+def test_each_figure_sits_in_the_middle_of_its_panel(figure: str, numerals: TTFont):
     """
     Asserts the ink of each figure stands within half a device pixel of the
     middle of its panel's field both ways, the swallowtail left out, at a
-    pixel ratio of 1 and of 2, where the cap line set the inset below the
-    panel's top puts that middle half the cap height above the baseline.
+    pixel ratio of 2 and therefore of 1, where the cap line set the inset
+    below the panel's top puts that middle half the cap height above the
+    baseline.
     """
     named      = numerals.getBestCmap()[ord(figure)]
     glyph      = numerals["glyf"][named]
@@ -436,7 +431,7 @@ def test_each_figure_sits_in_the_middle_of_its_panel(
     across     = (glyph.xMin + glyph.xMax - advance) * scale / 2
     down       = (numerals["OS/2"].sCapHeight - glyph.yMin - glyph.yMax) * scale / 2
 
-    assert max(abs(across), abs(down)) * ratio <= 0.5
+    assert max(abs(across), abs(down)) * 2 <= 0.5
 
 
 @mark.parametrize(

@@ -116,6 +116,19 @@ class GhCall:
         ]
 
     @property
+    def environment(self) -> dict[str, str] | None:
+        """
+        Adds `GODEBUG=http2client=0` to the task's own variables for `gh
+        release upload`, under which Go's `net/http` sends every request
+        over HTTP/1.1, and leaves any other command the task's own.
+        """
+        return (
+            environ | {"GODEBUG": "http2client=0"}
+            if self.arguments[:2] == ("release", "upload")
+            else None
+        )
+
+    @property
     def stdin(self) -> str | None:
         """
         Writes the body as the JSON each run sends `gh` on stdin, or nothing
@@ -150,14 +163,26 @@ class GhCall:
         Runs the command, capturing both streams as text, and returns the
         finished process whatever status it exits with.
         """
-        return run(self.argv, capture_output=True, encoding="utf-8", input=self.stdin)
+        return run(
+            self.argv,
+            capture_output = True,
+            encoding       = "utf-8",
+            env            = self.environment,
+            input          = self.stdin
+        )
 
     def call(self):
         """
         Runs the command with its output reaching the terminal, raising on a
         nonzero status.
         """
-        run(self.argv, check=True, encoding="utf-8", input=self.stdin)
+        run(
+            self.argv,
+            check    = True,
+            encoding = "utf-8",
+            env      = self.environment,
+            input    = self.stdin
+        )
 
     def entries[R](self, parse: Callable[[Any], R]) -> list[R]:
         """
@@ -189,7 +214,12 @@ class GhCall:
         Returns:
             Its stdout as text, with the surrounding whitespace removed.
         """
-        return check_output(self.argv, encoding="utf-8", input=self.stdin).strip()
+        return check_output(
+            self.argv,
+            encoding = "utf-8",
+            env      = self.environment,
+            input    = self.stdin
+        ).strip()
 
     def read(self) -> Any:
         """

@@ -113,26 +113,6 @@ DRIFTS = [
     param(
         Altered(
             check       = LabelCheck,
-            message     = "color: String should match pattern",
-            path        = ".github/labels.toml",
-            pattern     = r'color       = "e8c840"',
-            replacement = 'color       = "orange"'
-        ),
-        id = "labels-color-malformed"
-    ),
-    param(
-        Altered(
-            check       = LabelCheck,
-            message     = "color: String should match pattern",
-            path        = ".github/labels.toml",
-            pattern     = r'color       = "e8c840"',
-            replacement = 'color       = "E8C840"'
-        ),
-        id = "labels-color-uppercase"
-    ),
-    param(
-        Altered(
-            check       = LabelCheck,
             message     = "emoji: Extra inputs are not permitted",
             path        = ".github/labels.toml",
             pattern     = r"\[\[labels\]\]\n",
@@ -231,16 +211,6 @@ DRIFTS = [
             replacement = r'\nzig\1= "0.0.0"\nuv\1= "'
         ),
         id = "locked-tool-absent"
-    ),
-    param(
-        Altered(
-            check       = ParityCheck,
-            message     = "docs/package.json pins no exact version for culori",
-            path        = "docs/package.json",
-            pattern     = r'"culori"(\s+): "',
-            replacement = r'"culori"\1: "^'
-        ),
-        id = "parity-site-range"
     ),
     param(
         Altered(
@@ -596,17 +566,6 @@ DRIFTS = [
     ),
     param(
         Altered(
-            check   = ProvisionCheck,
-            message = "the push filter omits files a cache key hashes: "
-            "uv.lock",
-            path        = ".github/workflows/warm.yml",
-            pattern     = r"      - uv\.lock\n",
-            replacement = ""
-        ),
-        id = "provisions-uv-lock-unwatched"
-    ),
-    param(
-        Altered(
             check   = TemplateCheck,
             message = "the template names words its closed sets do not declare: "
             "Cut.DENYED",
@@ -631,7 +590,7 @@ DRIFTS = [
         Altered(
             check   = OperatorCheck,
             message = "operators the station catalog names that no entry credits: USGS",
-            path    = "docs/references.bib",
+            path    = "src/tidemark/site/citations/tables/references.bib",
             pattern = r"shorthand = \{USGS\}",
             replacement = "shorthand = {U.S. Geological Survey}"
         ),

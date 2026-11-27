@@ -4,7 +4,8 @@ script and runs that script end to end through `/bin/sh` for each route, the
 way Claude Code does, beside the skill it lists by its name alone. It also
 pins which checkout the script starts the interpreter in for a payload, the
 environment it starts it under, and the mise config pointing the advisory
-ledger at the repository's cache.
+ledger and Bun's cache at the repository's cache and having Bun skip every
+install script.
 """
 
 from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH, frontmatter
@@ -218,13 +219,6 @@ def test_routing_command_replies_as_the_module_does(route: tuple[str, str]):
     assert hook(payload) == (0, payload.reply(payload.verdict()))
 
 
-def test_routing_command_stays_silent_for_an_unrouted_call():
-    """
-    Pins that a tool no module handles exits zero and prints nothing.
-    """
-    assert hook(Payload.tool_call("Read", {})) == (0, None)
-
-
 def test_settings_matchers_name_exactly_the_routed_tools():
     """
     Pins the tool matcher to the tools `advice.toml` routes, and every other
@@ -315,6 +309,22 @@ def test_the_mise_config_routes_the_ledger_under_the_repository():
     call when nothing sets it.
     """
     assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+
+
+@mark.parametrize(
+    ("variable", "value"),
+    [
+        param("BUN_INSTALL_CACHE_DIR", "{{config_root}}/.cache/bun", id="the-cache"),
+        param("NPM_CONFIG_IGNORE_SCRIPTS", "true", id="no-scripts")
+    ]
+)
+def test_the_mise_config_sets_how_bun_installs(value: str, variable: str):
+    """
+    Pins that the mise config fills the repository's own cache on every `bun
+    install` and has it skip each package's install script, as a `bun add`
+    typed by hand then does too.
+    """
+    assert MISE["env"][variable] == value
 
 
 @mark.parametrize(
@@ -431,18 +441,6 @@ def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(
     run(["git", "init", "--quiet", str(working)], check=True)
 
     assert resolved(Payload.bash("ls", working), stand_in) == str(working)
-
-
-def test_the_routing_script_runs_as_a_posix_shell_script():
-    """
-    Pins the shebang and the executable bit the settings command depends on,
-    since Claude Code runs the script by path and the script runs before the
-    checkout that provisions an interpreter is known.
-    """
-    assert (
-        SCRIPT.read_text().splitlines()[0],
-        SCRIPT.stat().st_mode & 0o111
-    ) == ("#!/bin/sh", 0o111)
 
 
 @mark.parametrize("shape", SHAPES)

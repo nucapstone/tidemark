@@ -12,15 +12,15 @@
 # MISE     "repo/docs/.vitepress/lib/**/*",
 # MISE     "repo/docs/.vitepress/tests/**/*",
 # MISE     "repo/docs/pages/figures/*.svg",
-# MISE     "repo/docs/references.bib",
 # MISE     "repo/pyproject.toml",
 # MISE     "repo/src/**/*",
 # MISE     "seeded"
 # MISE ]
 """
-Runs each check a replay takes inside its clone, as the `site:replay:check`
-step, through `Replay.check`, which writes what each found into
-`checks.json` beside the clone whether or not it passed.
+Brings the samples table up to date inside a replay's clone and runs each
+check the replay takes there, as the `site:replay:check` step, through
+`Replay.check`, which writes what each found into `checks.json` beside the
+clone whether or not it passed.
 """
 
 from tidemark.tooling.repo.replays import Replay

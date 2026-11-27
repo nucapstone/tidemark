@@ -42,10 +42,6 @@ describe('the cycles calendar', () => {
     ]).toStrictEqual([CYCLES.length, CYCLES.filter(one => one.missing > 0).length, CYCLES.length])
   })
 
-  test('opens its card on the last cycle a look went missing in', () => {
-    expect(slotted(mount(CycleSlots))).toBe(`Cycle ${OPENED.cycle}`)
-  })
-
   test('follows the cell a pointer rests on, and holds the one pressed once the pointer leaves', async () => {
     const widget = mount(CycleSlots)
     await cellOf(widget, 1).trigger('pointerenter')

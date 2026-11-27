@@ -6,7 +6,8 @@ the `site:replay` task and each step it runs read, the clone kept under
 run.
 """
 
-from collections.abc import Sequence
+from asyncio         import create_subprocess_exec, gather, run as awaited
+from collections.abc import Mapping, Sequence
 from enum            import StrEnum, auto
 from errno           import EADDRINUSE
 from filecmp         import cmpfiles
@@ -20,7 +21,7 @@ from re              import MULTILINE, findall
 from shlex           import join
 from shutil          import copytree, which
 from socket          import create_server
-from subprocess      import Popen, run
+from subprocess      import PIPE, Popen, STDOUT, run
 from sys             import platform
 from tarfile         import open as opened
 from tempfile        import TemporaryDirectory
@@ -37,19 +38,21 @@ from tidemark.tooling.repo.clones        import Clone
 
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One check a replay runs inside the clone, by the command it runs,
-    whether it passed, and each line it printed.
+    One check a replay runs inside its clone, or `gha:roll` inside the
+    checkout, or the update a replay runs ahead of its checks, by the
+    command it runs, whether it passed, and each line it printed.
     """
 
     command: str
     """
-    The command the check runs inside the clone.
+    The command the check runs, joined as a shell would read it.
     """
 
     lines: list[str]
     """
-    Each line the command printed, which names what a rebuild reads
-    differently where the check fails.
+    Each line the command printed to stdout or stderr, in the order it
+    printed them, which names what a rebuild reads differently where a
+    check fails, and why the update stopped where it fails.
     """
 
     passed: bool
@@ -58,34 +61,78 @@ class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
     @classmethod
-    def ran(cls, clone: Clone, command: Sequence[str]) -> Self:
+    def every(
+        cls,
+        clone    : Clone,
+        commands : Mapping[Checked, Sequence[str]],
+        *,
+        caches   : Path
+    ) -> dict[Checked, Self]:
         """
-        Runs `command` inside `clone` under its environment and reads what
-        it printed and how it exited.
+        Runs every one of `commands` inside `clone` at once, as `ran` runs
+        each, each computing into a cache of its own at `caches/<check>/`,
+        and waits until each has ended.
+
+        Returns:
+            What each check found under its name, in the order `commands`
+            names them.
         """
-        ran = run(
-            command,
-            capture_output = True,
-            cwd            = clone.path,
-            encoding       = "utf-8",
-            env            = clone.environment
+        async def checking() -> list[Self]:
+            """
+            Starts every check and waits until each has ended.
+
+            Returns:
+                What each check found, in the order `commands` names them.
+            """
+            return await gather(
+                *(
+                    cls.ran(caches / name, clone, argv)
+                    for name, argv in commands.items()
+                )
+            )
+
+        return dict(zip(commands, awaited(checking()), strict=True))
+
+    @classmethod
+    async def ran(cls, cache: Path, clone: Clone, command: Sequence[str]) -> Self:
+        """
+        Runs `command` inside `clone` under its environment, with
+        `HAMILTON_CACHE_DIR` naming `cache` as the directory the analysis
+        graph keeps its results in and `MISE_QUIET` keeping out the line
+        mise prints naming each task it starts, and reads what it printed to
+        either stream, stderr written into stdout, and how it exited.
+        """
+        ran = await create_subprocess_exec(
+            *command,
+            cwd = clone.path,
+            env = clone.environment | {
+                "HAMILTON_CACHE_DIR" : str(cache),
+                "MISE_QUIET"         : "1"
+            },
+            stderr = STDOUT,
+            stdout = PIPE
         )
+        printed, _ = await ran.communicate()
 
         return cls(
             command = join(command),
-            lines   = [line for line in ran.stdout.splitlines() if line.strip()],
-            passed  = ran.returncode == 0
+            lines   = [
+                line for line in printed.decode("utf-8").splitlines() if line.strip()
+            ],
+            passed = ran.returncode == 0
         )
 
 
 class Checked(StrEnum):
     """
-    Names each check a replay runs inside its clone.
+    Names each check a replay runs inside its clone, beside the update of
+    the samples table it runs there ahead of them.
     """
 
     COMPARE   = auto()
     MEASURE   = auto()
     RENDER    = auto()
+    SAMPLES   = auto()
     SCHEDULE  = auto()
     SNAPSHOTS = auto()
 
@@ -233,6 +280,14 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     in that order.
     """
 
+    updates: ClassVar[dict[Checked, tuple[str, ...]]] = {
+        Checked.SAMPLES: ("mise", "x", "--", "tidemark", "run", "samples")
+    }
+    """
+    The command bringing the samples table up to date inside the clone
+    before any of `checks` starts, under its name.
+    """
+
     tag: str | None
     """
     The release replayed, by its tag, or none for the working tree.
@@ -255,7 +310,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return {
             "bun"      : Store.cache("bun"),
             "previews" : previews if self.tag is None else previews / self.tag,
-            "releases" : Store.cache("releases")
+            "releases" : Release.cache()
         }
 
     @property
@@ -299,12 +354,16 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def failed(self) -> list[Checked]:
         """
-        Reads each check `checks.json` records as failing, in the order
-        `checks` runs them.
+        Reads the update and each check `checks.json` records as failing, in
+        the order `Checked` names them.
         """
         checked = loads(self.results.read_text(encoding="utf-8"))
 
-        return [name for name in self.checks if not checked[name]["passed"]]
+        return [
+            name
+            for name in Checked
+            if name in checked and not checked[name]["passed"]
+        ]
 
     @property
     def found(self) -> Path:
@@ -330,8 +389,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @property
     def results(self) -> Path:
         """
-        Locates `checks.json` beside the clone, holding what each check
-        found.
+        Locates `checks.json` beside the clone, holding what the update and
+        each check found.
         """
         return self.directory / "checks.json"
 
@@ -371,16 +430,27 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def check(self) -> dict[Checked, Check]:
         """
-        Runs each of `checks` inside the clone, one after another whatever
-        each finds, and writes what each found into `checks.json` beside
-        the clone.
+        Brings the samples table up to date inside the clone through
+        `updates`, wherever the clone holds the `data:measure` task reading
+        that table, and starts no check where that fails. It otherwise
+        runs every one of `checks` there at once, as `Check.every` runs
+        them. Once every command has ended, it writes what each found into
+        `checks.json` beside the clone, the update first and the checks in
+        the order `checks` names them.
 
         Returns:
-            Each check under its name.
+            The update and each check, under its name.
         """
-        checked = {
-            name: Check.ran(self.clone, argv) for name, argv in self.checks.items()
-        }
+        caches  = self.clone.path / ".cache" / "hamilton"
+        reads   = (self.clone.path / ".mise" / "tasks" / "data" / "measure").is_file()
+        checked = Check.every(
+            self.clone,
+            self.updates if reads else {},
+            caches = caches
+        )
+
+        if all(each.passed for each in checked.values()):
+            checked |= Check.every(self.clone, self.checks, caches=caches)
 
         self.results.write_text(
             dumps({name: each.model_dump() for name, each in checked.items()}),
@@ -487,16 +557,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def install(self):
         """
-        Installs the clone's own toolchain and locked packages under the
-        clone's environment, each tool taking what its cache holds and
-        downloading what the clone's lockfiles pin beyond it.
+        Installs the clone's own toolchain, locked packages, and the site's
+        packages, as `Clone.install` installs them.
         """
-        for step in (
-            ["mise", "install", "--quiet"],
-            ["mise", "x", "--", "uv", "sync", "--quiet"],
-            ["mise", "run", "site:install"]
-        ):
-            run(step, check=True, cwd=self.clone.path, env=self.clone.environment)
+        self.clone.install(["mise", "run", "site:install"])
 
     def lay(self):
         """
@@ -524,9 +588,10 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Clones the tag into `directory`, or the working tree with its
         changes laid over it, linking each entry of the checkout's `data/`
-        into the clone's, so the working tree replays over the local store,
-        then shares each of `caches` with the checkout, leaving the installs
-        to `install`.
+        but `data/runs/` into the clone's and dropping a link to it the
+        clone already holds, so the working tree replays over the local
+        store and records its runs in the clone, then shares each of
+        `caches` with the checkout, leaving the installs to `install`.
 
         Returns:
             The clone.
@@ -537,8 +602,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             clone = Clone.tagged(self.clone.path, self.tag)
         else:
             clone = Clone.checkout(self.clone.path)
+            store = Store()
 
-            for kept in Store().root.iterdir():
+            if (runs := clone.path / "data" / store.runs.name).is_symlink():
+                runs.unlink()
+
+            for kept in set(store.root.iterdir()) - {store.runs}:
                 if not (linked := clone.path / "data" / kept.name).exists():
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 

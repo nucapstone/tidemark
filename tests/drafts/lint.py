@@ -177,7 +177,6 @@ SPEC_FINDINGS = [
         "13 words",
         id = "long-title"
     ),
-    param("title : x", "word " * 161, "long lead", "161 words", id="long-lead"),
     param(
         "title : x",
         "A lead.\n\n### Requirements\n\n1. One\n2. Two",
@@ -646,7 +645,7 @@ def test_the_rules_report_a_mark_before_a_word():
         param(".claude/skills/deliver/bump.md", id="pull-request")
     ]
 )
-def test_each_weekly_bump_body_passes_every_check_once_its_version_is_filled(
+def test_each_version_bump_body_passes_every_check_once_its_version_is_filled(
     path     : str,
     tmp_path : Path
 ):

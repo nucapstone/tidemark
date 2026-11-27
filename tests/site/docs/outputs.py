@@ -352,8 +352,9 @@ def test_footnotes_annotate_each_drifted_definition_at_its_line(
     notes = Footnotes(bibliography=references, name="footnotes", page=page)
 
     drifted = (
-        "footnote differs from its entry in docs/references.bib or sits out of the "
-        "order the file first cites it in, so run `mise run docs:render`"
+        "footnote differs from its entry in "
+        "src/tidemark/site/citations/tables/references.bib or sits out of the order "
+        "the file first cites it in, so run `mise run docs:render`"
     )
 
     assert [finding.annotation for finding in notes.findings] == [

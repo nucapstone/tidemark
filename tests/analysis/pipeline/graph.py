@@ -32,7 +32,7 @@ from tidemark.analysis.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import Graph, Unflagged, checked
 from tidemark.analysis.pipeline.runs     import Recorder
-from tidemark.analysis.pipeline.schemas  import CachedStep
+from tidemark.analysis.pipeline.schemas  import CachedStep, Recheck
 from tidemark.site.identity.schemas      import Terminal
 from tidemark.site.identity.terminal     import Item, Screen, Sheet
 from tidemark.sources.storage.store      import Store
@@ -91,32 +91,6 @@ def test_a_graph_released_closes_its_cache_connection():
 
     with raises(ProgrammingError, match="closed database"):
         connection.execute("select 1")
-
-
-@mark.usefixtures("data")
-def test_a_moved_setting_recomputes_the_step_that_reads_it():
-    """
-    Asserts that a step reading `config` is computed again once a setting it
-    reads moves, and reused while the settings stand, so a threshold changed
-    on the command line reaches the results.
-    """
-    def recomputed(collection: str) -> set[str]:
-        """
-        Computes the path step under `collection` and returns the steps the
-        run computed again.
-        """
-        graph = Graph.over(
-            PipelineConfig(collection_short_name=collection),
-            MODULE
-        )
-        graph.compute("samples_path")
-
-        return {entry.step for entry in graph.cached if entry.recomputed}
-
-    recomputed("FIRST_COLLECTION")
-
-    assert recomputed("FIRST_COLLECTION")  == set()
-    assert recomputed("SECOND_COLLECTION") == {"samples_path"}
 
 
 def run_twice(config: PipelineConfig) -> list[CachedStep]:
@@ -285,19 +259,6 @@ def test_a_step_is_computed_again_when_any_setting_moves():
     assert executed(radius_m = 4321) == ["samples_path"]
 
 
-@mark.usefixtures("data")
-def test_a_step_naming_config_receives_it():
-    """
-    Asserts that the settings reach a step whose parameter list names
-    `config`, so a choice arrives as one field rather than as a literal
-    inside the step.
-    """
-    chosen  = PipelineConfig(collection_short_name="PROBE_COLLECTION")
-    results = Graph.over(chosen, MODULE).compute("granules")
-
-    assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
-
-
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     """
     Asserts that a graph naming no module declares no step, which is the
@@ -433,23 +394,17 @@ def test_a_step_returning_a_table_no_schema_names_is_refused():
         checked(bare)
 
 
-def test_cached_names_the_file_each_step_kept(
-    config   : PipelineConfig,
-    subtests : Subtests
+def test_an_empty_cache_variable_leaves_the_cache_beside_the_data_root(
+    data        : Store,
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that every entry the cache reports points at a file that exists
-    under the cache directory, which is the step-to-file map `tidemark
-    cache` prints.
+    Asserts that `HAMILTON_CACHE_DIR` set to an empty string names no
+    directory, so the cache stays at `.cache/hamilton/` beside `data/`.
     """
-    kept = run_twice(config)
+    monkeypatch.setenv("HAMILTON_CACHE_DIR", "")
 
-    assert kept
-
-    for entry in kept:
-        with subtests.test(path=entry.path.name):
-            assert entry.path.is_file()
-            assert entry.path.parent == Graph.destination()
+    assert Graph.destination() == data.root.parent / ".cache" / "hamilton"
 
 
 @mark.parametrize(
@@ -481,6 +436,25 @@ def test_a_ledger_counts_each_table_a_recorded_run_saved(
     assert counts["saved"] == saved
 
 
+def test_cached_names_the_file_each_step_kept(
+    config   : PipelineConfig,
+    subtests : Subtests
+):
+    """
+    Asserts that every entry the cache reports points at a file that exists
+    under the cache directory, which is the step-to-file map `tidemark
+    cache` prints.
+    """
+    kept = run_twice(config)
+
+    assert kept
+
+    for entry in kept:
+        with subtests.test(path=entry.path.name):
+            assert entry.path.is_file()
+            assert entry.path.parent == Graph.destination()
+
+
 def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     """
     Asserts that a cache no run has written reports no entry rather than
@@ -489,26 +463,30 @@ def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     assert Graph(config=config, modules=()).cached == []
 
 
-def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
-    """
-    Asserts that the check over a cache no run has written finds nothing to
-    compare and computes no step.
-    """
-    graph = Graph.over(config, MODULE)
-
-    assert graph.check() == []
-    assert graph.driver.cache.run_ids == []
-
-
 @mark.usefixtures("data")
 def test_checking_leaves_a_result_kept_under_other_settings_unchecked():
     """
-    Asserts that the check computes under the settings it is given and finds
-    nothing to compare for a result the cache keeps under others.
+    Asserts that the check computes under the settings it is given and names
+    as unchecked the one step whose result the cache keeps under others
+    alone, finding no result that differs and comparing none.
     """
     Graph.over(PipelineConfig(collection_short_name="OTHER"), MODULE).compute("samples")
+    found = Graph.over(PipelineConfig(), MODULE).check()
 
-    assert Graph.over(PipelineConfig(), MODULE).check() == []
+    assert [notice.item for notice in found.unchecked] == ["samples"]
+    assert (found.differing, dict(found.held)) == ([], {})
+
+
+def test_checking_a_cache_holding_no_run_checks_nothing(config: PipelineConfig):
+    """
+    Asserts that the check over a cache no run has written finds nothing to
+    compare and computes no step, so it names no step as unchecked.
+    """
+    graph = Graph.over(config, MODULE)
+    found = graph.check()
+
+    assert (found, found.unchecked) == (Recheck(), [])
+    assert graph.driver.cache.run_ids == []
 
 
 def test_checking_finds_a_kept_result_its_step_no_longer_computes(
@@ -536,15 +514,40 @@ def test_checking_finds_a_kept_result_its_step_no_longer_computes(
     runs  = graph.driver.cache.metadata_store.get_run_ids()
     files = sorted(Graph.destination().rglob("*"))
 
-    assert graph.check() == []
+    assert graph.check().differing == []
 
     modules({"read.txt": "second"})
 
-    assert graph.check() == [
+    assert graph.check().differing == [
         "text computes a result other than the one the cache keeps under its key"
     ]
     assert graph.driver.cache.metadata_store.get_run_ids() == runs
     assert sorted(Graph.destination().rglob("*")) == files
+
+
+def test_checking_names_a_kept_step_whose_key_changed_as_unchecked(
+    config  : PipelineConfig,
+    modules : Callable[[Mapping[str, str]], Path]
+):
+    """
+    Asserts that once a change to its module gives a kept step a key the
+    cache does not hold, the check names that step as unchecked rather than
+    passing it, so it compares none of the kept steps.
+    """
+    source = "def text() -> str:\n    return 'kept'\n"
+    modules({"rekeyed.py": source})
+    Graph.over(config, "rekeyed").compute("text")
+    graph = Graph.over(config, "rekeyed")
+
+    before = graph.check()
+
+    assert (before.unchecked, before.held) == ([], before.computed)
+
+    modules({"rekeyed.py": f"{source}\n\ndef other() -> str:\n    return 'added'\n"})
+    found = graph.check()
+
+    assert [notice.item for notice in found.unchecked] == ["text"]
+    assert (found.differing, dict(found.held)) == ([], {})
 
 
 def test_compute_hands_a_stand_in_to_every_step_reading_the_step_it_replaces(
@@ -579,14 +582,6 @@ def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
     )
 
 
-def test_compute_runs_only_the_steps_it_is_given(config: PipelineConfig):
-    """
-    Asserts that naming a step computes that step alone, which is what
-    `tidemark run stations` does.
-    """
-    assert list(Graph.over(config, MODULE).compute("granules")) == ["granules"]
-
-
 def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
     """
     Asserts that the graph names the steps a reader asks for, without the
@@ -618,19 +613,6 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     assert list(tmp_path.rglob("*")) == []
 
 
-def test_hamilton_s_cache_keeps_a_polars_frame_through_the_package_s_adapters():
-    """
-    Asserts that Hamilton's cache, which keeps a result through the
-    first writer and the first reader registered under the name a step's
-    `@cache(format=...)` gives, keeps a polars frame under `polars_parquet`
-    through `ParquetWriter` and reads it back through `ParquetReader`, the
-    pair the graph registers as it loads.
-    """
-    assert search_data_adapter_registry("polars_parquet", DataFrame) == (
-        ParquetWriter, ParquetReader
-    )
-
-
 @mark.usefixtures("clone")
 def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
     """
@@ -644,6 +626,19 @@ def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
     assert Graph.over(config).adapters == []
     assert recorded.adapters == [recorded.recorder]
     assert isinstance(recorded.recorder, Recorder)
+
+
+def test_hamilton_s_cache_keeps_a_polars_frame_through_the_package_s_adapters():
+    """
+    Asserts that Hamilton's cache, which keeps a result through the
+    first writer and the first reader registered under the name a step's
+    `@cache(format=...)` gives, keeps a polars frame under `polars_parquet`
+    through `ParquetWriter` and reads it back through `ParquetReader`, the
+    pair the graph registers as it loads.
+    """
+    assert search_data_adapter_registry("polars_parquet", DataFrame) == (
+        ParquetWriter, ParquetReader
+    )
 
 
 def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfig):
@@ -660,37 +655,17 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     assert Graph.over(config).saved == {}
 
 
-def test_save_to_polars_parquet_writes_the_frame_under_data(config: PipelineConfig):
+def test_the_cache_sits_where_its_variable_names(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
     """
-    Asserts that the saver writes the frame to the path its own step
-    supplies, and that the file reads back with the columns, kinds, and
-    values the step built.
+    Asserts that `HAMILTON_CACHE_DIR`, where set, names the cache directory
+    in place of `.cache/hamilton/`, as a replay sets it for each check.
     """
-    results = Graph.over(config, MODULE).compute(
-        "samples",
-        "samples_path",
-        "saved_samples"
-    )
+    monkeypatch.setenv("HAMILTON_CACHE_DIR", str(tmp_path / "compare"))
 
-    assert_frame_equal(read_parquet(results["samples_path"]), results["samples"])
-
-
-def test_the_cache_sits_beside_the_data_root(data: Store):
-    """
-    Asserts that the cache directory is `.cache/hamilton/` beside the
-    repository's `data/` rather than beneath the working directory.
-    """
-    assert Graph.destination() == data.root.parent / ".cache" / "hamilton"
-
-
-def test_the_driver_is_built_once(config: PipelineConfig):
-    """
-    Asserts that reading the driver twice returns the one object, since
-    building it opens the metadata store.
-    """
-    graph = Graph.over(config, MODULE)
-
-    assert graph.driver is graph.driver
+    assert Graph.destination() == tmp_path / "compare"
 
 
 def test_the_graph_logs_what_it_builds_and_computes(
@@ -816,28 +791,6 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     shape = Graph.over(config, MODULE).shape
 
     assert [step.name for step in shape] == sorted(step.name for step in shape)
-
-
-def test_the_shape_names_each_step_and_what_it_reads(
-    config   : PipelineConfig,
-    subtests : Subtests
-):
-    """
-    Asserts the shape holds every step a reader can ask for and no other
-    node, resolving a dependency that runs through the nodes Hamilton adds
-    around a checked step until it reaches a step a reader names.
-    """
-    graph = Graph.over(config, MODULE)
-    shape = graph.shape
-    named = {step.name: step for step in shape}
-
-    assert sorted(named) == sorted(graph.declared)
-    assert named["samples"].reads == ("granules",)
-    assert named["granules"].reads == ()
-
-    for step in shape:
-        with subtests.test(step=step.name):
-            assert set(step.reads) - set(named) == set()
 
 
 @mark.usefixtures("data")

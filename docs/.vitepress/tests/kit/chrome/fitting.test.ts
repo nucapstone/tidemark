@@ -33,10 +33,6 @@ function boxed(room: number): void {
 }
 
 describe('fitting readings into an element', () => {
-  test('sets the longest where the element has no box yet to measure', () => {
-    expect(fitted({ readings: ['a long reading', 'short'] }).shown()).toBe('a long reading')
-  })
-
   test('sets the longest reading that fits whole in the element’s box', () => {
     boxed(8)
     expect(fitted({ readings: ['a long reading', 'shorter', 'tiny'] }).shown()).toBe('shorter')

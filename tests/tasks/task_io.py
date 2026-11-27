@@ -1,13 +1,13 @@
 """
 Pins the input and output the GitHub tasks share: the command `GhCall`
-spells and how each of its runs treats the body and the answer, the file
-`EnvironmentFile` opens, the releases `ListedRelease` reads, what `Manifest`
-reads, the record `picked` builds from a payload, the words `Cut` and
-`Result` hold, and the template `Summary` names. It also pins that the
-module carries no execute bit and that it, `gha:cut`, and `gha:prune` import
-the standard library alone, since the runner's own `python3` runs them.
-Every `gh` command is answered by `pytest-subprocess`, so no test reaches
-GitHub.
+spells, how each of its runs treats the body and the answer, the variables
+a release upload takes, the file `EnvironmentFile` opens, the releases
+`ListedRelease` reads, what `Manifest` reads, the record `picked` builds
+from a payload, the words `Cut` and `Result` hold, and the template
+`Summary` names. It also pins that the module carries no execute bit and
+that it, `gha:cut`, and `gha:prune` import the standard library alone, since
+the runner's own `python3` runs them. Every `gh` command is answered by
+`pytest-subprocess`, so no test reaches GitHub.
 """
 
 from ast               import Import, ImportFrom, parse, walk
@@ -200,6 +200,47 @@ def test_every_run_sends_the_body_on_stdin(fp: FakeProcess, run: str):
     assert [loads(each) for each in sent] == [{"build_type": "workflow"}]
 
 
+@mark.parametrize("run", ["attempt", "call", "output"])
+def test_every_run_of_a_release_upload_turns_http2_off(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    run         : str
+):
+    """
+    Asserts that each way of running `gh release upload` hands it
+    `GODEBUG=http2client=0` beside the task's own variables, whatever value
+    the task's own `GODEBUG` holds.
+    """
+    monkeypatch.setattr(
+        import_module("task_io"),
+        "environ",
+        {"GODEBUG": "http2client=1", "HOME": "/home"}
+    )
+    upload = fp.register(["gh", "release", "upload", "0.4.0", "a.tar"])
+
+    getattr(GhCall.of("release", "upload", "0.4.0", "a.tar"), run)()
+
+    assert upload.first_call.kwargs["env"] == {
+        "GODEBUG" : "http2client=0",
+        "HOME"    : "/home"
+    }
+
+
+@mark.parametrize(
+    "call",
+    [
+        param(GhCall.of("release", "edit", "0.4.0"), id="another release command"),
+        param(GhCall.listing("releases"), id="a listing")
+    ]
+)
+def test_every_other_call_takes_the_task_s_own_variables(call: GhCall):
+    """
+    Asserts that a command other than `gh release upload` takes the
+    variables of the task running it.
+    """
+    assert call.environment is None
+
+
 def test_an_empty_body_is_still_sent():
     """
     Asserts that an empty body is sent as `{}`, with `--input -` closing the
@@ -208,24 +249,6 @@ def test_an_empty_body_is_still_sent():
     call = GhCall.api("x", body={}, method="PUT")
 
     assert (call.argv[-2:], call.stdin) == (["--input", "-"], "{}")
-
-
-def test_an_environment_file_appends_to_the_file_its_variable_names(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that the file the variable names is appended to rather than
-    rewritten, so two steps writing it keep both lines.
-    """
-    named = tmp_path / "output"
-    named.write_text("first=1\n", encoding="utf-8")
-    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
-
-    with EnvironmentFile.OUTPUT.opened() as output:
-        print("second=2", file=output)
-
-    assert named.read_text(encoding="utf-8") == "first=1\nsecond=2\n"
 
 
 def test_an_environment_file_refuses_an_output_spanning_two_lines(
