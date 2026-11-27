@@ -1,216 +1,100 @@
-import { WORDS, markKey } from '@tidemark/kit/chrome'
-import { Choice }          from '@tidemark/kit/controls'
-import * as svg            from '@tidemark/kit/drawing'
-import { type Ref, type VNode, computed, defineComponent, ref, watch } from 'vue'
+import { WORDS }                     from '@tidemark/kit/chrome'
+import * as svg                      from '@tidemark/kit/drawing'
+import { useMotion }                 from '@tidemark/kit/motion'
+import { usePreferredReducedMotion } from '@vueuse/core'
+import { type Ref, type VNode, computed, defineComponent, onUnmounted, ref, watch } from 'vue'
 
-import { centimeters }      from '../../../lib/shared/common/lengths.ts'
-import * as jumps           from '../../../lib/shared/findings/jumps.ts'
-import { GLIDE, type Figure, cardOf, figureOf, footOf, litAt, pressOf, useFigure } from '../../shared/cards.tsx'
-import { LOOK, sketched }   from '../../shared/drawn.tsx'
-import { STATION, pickOf }  from '../../shared/picks.ts'
-import { PARTS }            from './parts.tsx'
+import * as jumps                                from '../../../lib/shared/findings/jumps.ts'
+import { cardOf, figureOf, pressing, useFigure } from '../../shared/cards.tsx'
+import { PICKING, STATION, pick }                from '../../shared/picks.ts'
+import { HUE, INK, tint }                        from './jumpband.tsx'
+import { CELLS, UPSIDE, rows, table }            from './jumprows.tsx'
 
 /**
- * One row of a card, the jump at one gauge or across every gauge with the
- * correction applied and left out, either empty where too few passes reach
- * both sides.
+ * The changes in the order the key lists them.
  */
-interface Row {
-  readonly applied : jumps.Jump | undefined
-  readonly change  : string
-  readonly leftOut : jumps.Jump | undefined
-  readonly station : string | null
+const KEYS: readonly jumps.Key[] = ['l3', 'l2', 'expert', 'sensor']
+
+/**
+ * The gauge the figure opens on where the page's gauge has no row, the one
+ * holding the farthest jump.
+ */
+const FIRST = CELLS.toSorted((a, b) => Math.abs(b.applied.jump) - Math.abs(a.applied.jump))[0]!.station
+
+/**
+ * Where a gauge's row stands among the rows, top down.
+ */
+const rankOf = (station: string): number => jumps.ROWS.findIndex(row => row.station === station)
+
+/**
+ * Holds `row` where it stands in the window while the band above it closes,
+ * scrolling the window by however far the row moves until the rows settle,
+ * so the pressed row stays under the pointer.
+ */
+const keepPlace = (row: Element): void => {
+  const topOf = (): number => (row.querySelector('rect') ?? row).getBoundingClientRect().top
+  const was   = topOf()
+  const until = performance.now() + 480
+  const step  = (): void => {
+    if (!row.isConnected) return
+    const moved = topOf() - was
+    if (Math.abs(moved) >= 0.5) window.scrollBy({ behavior: 'instant', top: moved })
+    if (performance.now() < until) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
 }
 
 /**
- * The parts each series of a row takes, the correction applied in Celadon
- * above the row's middle and left out in Apricot below it.
+ * The key's mark for a change, a hill on its side of the line.
  */
-const SERIES = [
-  { bar: PARTS.northBar(), corrected: true, lift: -4, point: PARTS.north() },
-  { bar: PARTS.leftOutBar(), corrected: false, lift: 4, point: PARTS.leftOut() }
-] as const
-
-/**
- * The key of the row a jump belongs to, its change and its gauge.
- */
-const keyOf = (jump: jumps.Jump): string => `${jump.change}\n${jump.station ?? ''}`
-
-/**
- * The rows of `product` grouping each jump `held` keeps, in the order the
- * jumps file keeps them, so the row across every gauge comes ahead of each
- * gauge's.
- */
-function rowsOf(product: string, held: (jump: jumps.Jump) => boolean): Row[] {
-  const kept = jumps.inProduct(product).filter(held)
-  return [...Map.groupBy(kept, keyOf).values()].map(group => {
-    const of = (corrected: boolean) => group.find(jump => jump.corrected === corrected)
-    return { applied: of(true), change: group[0]!.change, leftOut: of(false), station: group[0]!.station }
-  })
-}
-
-/**
- * The jump a row's window and passes are read from, the one with the
- * correction applied, or the one left out where the other is empty.
- */
-const heldOf = (row: Row): jumps.Jump => (row.applied ?? row.leftOut)!
-
-/**
- * The headline row of each change, the jump across every gauge for a switch
- * in SWOT's processing and the jump at each gauge it touches for a change to
- * a gauge's sensor.
- */
-const headlinesOf = (product: string): Row[] =>
-  rowsOf(product, jump => jump.kind === 'sensor' ? jump.station !== null : jump.station === null)
-
-/**
- * The jump at each gauge for the change `row` names.
- */
-const gaugesOf = (product: string, row: Row): Row[] =>
-  rowsOf(product, jump => jump.change === row.change && jump.station !== null)
-
-/**
- * How a row names itself, the change and, where it measures one gauge, the
- * gauge.
- */
-const nameOf = (row: Row, gauge = false): string =>
-  gauge ? jumps.namedOf(row.station) : row.station === null ? row.change : `${row.change}, ${jumps.namedOf(row.station)}`
-
-/**
- * The steps a scale's grid may take, in centimeters.
- */
-const STEPS = [5, 10, 25, 50, 100] as const
-
-/**
- * How far a card's scale reaches either side of zero and the step its grid
- * takes, in centimeters.
- */
-interface Scale {
-  readonly reach : number
-  readonly step  : number
-}
-
-/**
- * The scale holding every interval of `rows`, its grid the smallest of
- * `STEPS` drawing at most four lines on each side and its reach rounded up to
- * a whole step.
- */
-function scaleOf(rows: readonly Row[]): Scale {
-  const far  = jumps.reachOf(rows.flatMap(row => [row.applied, row.leftOut]).filter(jump => jump !== undefined))
-  const step = STEPS.find(each => far / each <= 4) ?? STEPS.at(-1)!
-  return { reach: Math.ceil(far / step) * step, step }
-}
-
-/**
- * The most gauges any change touches in any product, the rows the card of
- * each gauge's jump keeps room for.
- */
-const MOST = Math.max(1, ...jumps.PRODUCTS.flatMap(product =>
-  headlinesOf(product.key).map(row => gaugesOf(product.key, row).length)))
-
-/**
- * How a jump reads beside its interval.
- */
-const said = (jump: jumps.Jump | undefined): string => jump
-  ? `${centimeters(jump.jump, { signed: true })} (${centimeters(jump.low, { signed: true })} to ${centimeters(jump.high, { signed: true })})`
-  : 'none'
-
-/**
- * The key to the figure's marks for `product`, naming the correction it
- * leaves for last.
- */
-const keyed = (product: jumps.Product): VNode => markKey(PARTS.key(), [
-  { mark: sketched([<path class={PARTS.northBar()} d={svg.level(10, 2, 18)} />, <circle class={PARTS.north()} cx={10} cy={10} r={4} />]), name: `${product.correction} applied` },
-  { mark: sketched([<path class={PARTS.leftOutBar()} d={svg.level(10, 2, 18)} />, <circle class={PARTS.leftOut()} cx={10} cy={10} r={4} />]), name: `${product.correction} left out` }
-])
-
-/**
- * How a card lays out at the figure's width, the room the names take beside
- * the rows, or none where each name stands over its row, and each row's
- * pitch.
- */
-interface Layout {
-  readonly label  : number
-  readonly narrow : boolean
-  readonly step   : number
-  readonly w      : number
-}
-
-/**
- * How a row of a card stands, at full strength or faded, and what a press on
- * it does.
- */
-type Marking = (row: Row, at: number, rows: readonly Row[]) => { lit: boolean, press: Record<string, unknown> }
-
-/**
- * Marks each change's row, the one a reader presses shown alone.
- */
-const changing = (on: Ref<number | null>): Marking => (row, at) =>
-  ({ lit: litAt(on, at), press: pressOf(on, at, `${nameOf(row)}, ${said(row.applied)}`) })
-
-/**
- * Marks each gauge's row, the gauge every Findings figure shows held at full
- * strength and the rest faded where it stands among them, a press picking
- * its gauge for every figure.
- */
-const gauging: Marking = (row, _, rows) => ({
-  lit   : row.station === STATION.value || !rows.some(each => each.station === STATION.value),
-  press : pickOf(row.station!, `${nameOf(row, true)}, ${said(row.applied)}`)
-})
-
-/**
- * One card of rows, each row's jump with the correction applied and left out
- * as a point on the line of its 95% interval, on `scale` either side of a
- * zero line, each row standing and pressing as `marking` sets, with room
- * kept for `slots` rows.
- */
-function rowsCard(layout: Layout, scale: Scale, rows: readonly Row[], slots: number, marking: Marking, gauge: boolean): VNode {
-  const { label, narrow, step, w } = layout
-  const { reach } = scale
-  const top  = narrow ? 34 : 22
-  const tall = top + slots * step + 8
-  const x    = (value: number): number => svg.lerp(label + 8, w - 16, (value + reach) / (2 * reach))
-  const grid = svg.range(-reach, reach, scale.step)
+const icon = (key: jumps.Key): VNode => {
+  const up   = UPSIDE[key] > 0
+  const tall = key === 'expert' ? 6 : 10
+  const base = up ? 14 : 4
+  const top  = up ? base - tall : base + tall
   return (
-    <svg aria-label={gauge ? 'The jump at each gauge' : 'The jump each change makes'} class='block h-auto w-full overflow-visible' role='group' viewBox={`0 0 ${w} ${tall + 20}`}>
-      {grid.map(tick => (
-        <g>
-          <path class={tick === 0 ? PARTS.zero() : PARTS.grid()} d={svg.plumb(x(tick), 6, tall)} />
-          <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(tick))} y={tall + 16}>{tick}</text>
-        </g>
-      ))}
-      {rows.map((row, at) => {
-        const y              = top + at * step
-        const { lit, press } = marking(row, at, rows)
-        return (
-          <g class={[GLIDE, lit ? 'opacity-100' : 'opacity-40', 'cursor-pointer outline-none focus-visible:[&>rect:first-child]:stroke-link']} data-part='row' {...press}>
-            <rect class='fill-transparent stroke-2' height={step - 4} rx={4} width={w} x={0} y={y - (step - 4) / 2} />
-            <foreignObject height={18} width={narrow ? w : label - 12} x={0} y={narrow ? y - 26 : y - 9}>
-              <div class='caps truncate text-ink' title={nameOf(row, gauge)}>{nameOf(row, gauge)}</div>
-            </foreignObject>
-            {SERIES.flatMap(series => {
-              const jump = series.corrected ? row.applied : row.leftOut
-              const lift = y + series.lift
-              return jump ? [
-                <path class={series.bar} d={svg.level(lift, x(jump.low), x(jump.high))} />,
-                <circle class={series.point} cx={svg.fmt(x(jump.jump))} cy={svg.fmt(lift)} data-part='jump' r={3.5} />
-              ] : []
-            })}
-          </g>
-        )
-      })}
+    <svg aria-hidden='true' height={18} viewBox='0 0 18 18' width={18}>
+      <path d={`M1 ${base} C6 ${base} 6 ${top} 9 ${top} C12 ${top} 12 ${base} 17 ${base} Z`} fill={`color-mix(in srgb, ${HUE[key]} 78%, transparent)`} stroke={HUE[key]} stroke-width={1.2} />
+      <path d={svg.level(base, 0, 18)} stroke={INK.ink} stroke-width={1.2} />
     </svg>
   )
 }
 
 /**
- * The jump SWOT less the gauge makes across each known change, under a
- * choice of product beside the key: a card of each change, the jump across
- * every gauge for a switch in SWOT's processing and at each gauge for a change
- * to a gauge's sensor, and beneath it a card of the jump at each gauge for
- * the change a reader presses, following the gauge every Findings figure
- * shows and picking it on a press, over every jump's numbers folded shut as
- * a table.
+ * The key in words, a hill's mark before each change's name, pointing at an
+ * entry or tabbing to it lighting that change in every row.
+ */
+const keyed = (lit: Ref<jumps.Key | null>): VNode => (
+  <div aria-label='What each hill stands for' class='flex flex-wrap items-center gap-x-18 gap-y-6' role='list'>
+    {KEYS.map(key => {
+      const on = lit.value === key
+      return (
+        <span
+          aria-pressed={on}
+          class='inline-flex items-center gap-6 rounded-6 px-6 py-3 -mx-6 -my-3 outline-offset-0 motion-safe:transition-colors'
+          onBlur={() => { lit.value = null }}
+          onFocus={() => { lit.value = key }}
+          onPointerenter={() => { lit.value = key }}
+          onPointerleave={() => { lit.value = null }}
+          role='listitem'
+          style={{ background: on ? tint(HUE[key], 22) : 'transparent', outlineColor: HUE[key] }}
+          tabindex={0}
+        >
+          {icon(key)}
+          <span class='caps whitespace-nowrap text-quiet'>{jumps.CAUSES.find(cause => cause.key === key)!.name}</span>
+        </span>
+      )
+    })}
+  </div>
+)
+
+/**
+ * The jump SWOT less the gauge makes at each known change, a row for every
+ * gauge along the coast holding each change as a hill over its 95% interval,
+ * and under the row a reader presses a band setting every change of that
+ * gauge on one centimeter axis, the gauge every Findings figure shows held
+ * open and a press picking its gauge for every figure, over every jump's
+ * numbers folded shut as a table.
  */
 export const ChangeJumps = defineComponent({
   name  : 'ChangeJumps',
@@ -218,66 +102,46 @@ export const ChangeJumps = defineComponent({
 
   setup(_, { slots }) {
     const figured = useFigure()
-    const chosen  = ref(jumps.PRODUCTS[0]!.key)
-    const choice  = new Choice(chosen, jumps.PRODUCTS.map(product => product.key))
-    const on      = ref<number | null>(null)
-    const product = computed(() => jumps.PRODUCTS.find(each => each.key === chosen.value)!)
-    watch(chosen, () => { on.value = null })
-    return () => (
-      <div>
-        {slots.default?.()}
-        {jumpsOf(figured, product.value, choice, on)}
-      </div>
-    )
+    const { paused } = useMotion()
+    const preferred  = usePreferredReducedMotion()
+    const still      = computed(() => paused.value || preferred.value === 'reduce')
+    const open       = ref(jumps.ROWS.some(row => row.station === STATION.value) ? STATION.value : FIRST)
+    const over       = ref<string | null>(null)
+    const lit        = ref<jumps.Key | null>(null)
+    let timer        = 0
+    watch(STATION, station => { if (rankOf(station) >= 0) open.value = station })
+    onUnmounted(() => { clearTimeout(timer) })
+    const press = (station: string, event: Event): void => {
+      if (rankOf(open.value) < rankOf(station)) keepPlace(event.currentTarget as Element)
+      open.value = station
+      if (station !== jumps.ALL) pick(STATION, station, event)
+    }
+    const mark = (station: string, label: string): Record<string, unknown> => ({
+      ...pressing(open.value === station, label, event => { press(station, event) }),
+      'class'          : PICKING,
+      'data-part'      : 'row',
+      'onBlur'         : () => { over.value = null },
+      'onFocus'        : (event: FocusEvent) => { if ((event.currentTarget as Element).matches(':focus-visible')) over.value = station },
+      'onPointerenter' : (event: PointerEvent) => { if (event.pointerType !== 'touch') { clearTimeout(timer); over.value = station } },
+      'onPointerleave' : (event: PointerEvent) => { if (event.pointerType !== 'touch') { clearTimeout(timer); timer = window.setTimeout(() => { over.value = null }, 90) } },
+      ...station === jumps.ALL ? {} : { 'data-station': station }
+    })
+    return () => {
+      const width = figured.width()
+      const phone = figured.across.value < 600
+      return figureOf(figured, 'jumps', [
+        <div>{slots.default?.()}</div>,
+        cardOf('The jump at each gauge', 'cm, after less before',
+          <div class='grid gap-12'>
+            <p class='m-0 text-13 text-quiet'>
+              Each hill peaks at the jump and its foot spans the 95% interval, solid where it stays clear of 0.
+              Press a gauge to open its changes on one centimeter axis, a bar from 0 to each jump and a whisker under it over its interval.
+              Point at a change in the key to light it at every gauge.
+            </p>
+            {keyed(lit)}
+            {rows(width, phone, { lit, mark, open: open.value, over: over.value, still: still.value })}
+          </div>)
+      ], table)
+    }
   }
 })
-
-/**
- * The figure at its current width for `product`.
- */
-function jumpsOf(figured: Figure, product: jumps.Product, choice: Choice<string>, on: Ref<number | null>): VNode {
-  const narrow    = figured.narrow.value
-  const layout    = { label: narrow ? 0 : 300, narrow, step: narrow ? 50 : 34, w: figured.width() }
-  const headlines = headlinesOf(product.key)
-  const picked    = headlines[on.value ?? 0]
-  const held      = picked && heldOf(picked)
-  const gauges    = picked ? gaugesOf(product.key, picked) : []
-  return figureOf(figured, 'jumps', [
-    <div class={PARTS.controls()}>
-      {choice.pills('Product', option => jumps.PRODUCTS.find(each => each.key === option)!.label)}
-      {keyed(product)}
-    </div>,
-    cardOf(narrow ? 'Each change' : 'The jump at each change', 'cm, after less before', rowsCard(layout, scaleOf(headlines), headlines, headlines.length, changing(on), false),
-      footOf(on.value === null ? 'Press a change' : picked!.change, held ? `${held.before} and ${held.after} passes` : '')),
-    cardOf(narrow ? 'Each gauge' : `At each gauge, ${picked?.change ?? ''}`, 'cm, after less before', rowsCard(layout, scaleOf(rowsOf(product.key, jump => jump.station !== null)), gauges, MOST, gauging, true),
-      footOf(held ? `${held.days}-day windows` : '', held ? `${held.start} to ${held.end}` : ''))
-  ], () => table(product.key))
-}
-
-/**
- * Every jump of `product` as a table.
- */
-const table = (product: string): VNode[] => [
-  <table>
-    <thead>
-      <tr>{['Change', 'Gauge', 'From', 'To', 'Window', 'Passes', 'Applied', 'Left out'].map(head => <th>{head}</th>)}</tr>
-    </thead>
-    <tbody>
-      {rowsOf(product, () => true).map(row => {
-        const held = heldOf(row)
-        return (
-          <tr>
-            <td>{row.change}</td>
-            <td>{jumps.namedOf(row.station)}</td>
-            <td>{held.start}</td>
-            <td>{held.end}</td>
-            <td>{`${held.days} days`}</td>
-            <td>{`${held.before} and ${held.after}`}</td>
-            <td>{said(row.applied)}</td>
-            <td>{said(row.leftOut)}</td>
-          </tr>
-        )
-      })}
-    </tbody>
-  </table>
-]

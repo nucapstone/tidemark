@@ -1,90 +1,117 @@
 // @vitest-environment happy-dom
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
+import { nextTick }         from 'vue'
 
-import * as jumps                    from '../../../../lib/shared/findings/jumps.ts'
-import { type Product, productOf }   from '../../../../lib/shared/findings/spreads.ts'
-import { ChangeJumps }               from '../../../../theme/components/findings/jumps.tsx'
-import { optionsIn, pick, pickedIn } from '../../../common/harness/controls.ts'
-import { resizing, test }            from '../../../common/harness/mounting.ts'
-
-/**
- * The jumps of `product`, with the correction applied where `corrected`.
- */
-const of = (product: Product, corrected: boolean): jumps.Jump[] =>
-  jumps.JUMPS.filter(jump => productOf(jump) === product.key && jump.corrected === corrected)
+import * as jumps               from '../../../../lib/shared/findings/jumps.ts'
+import { ChangeJumps }          from '../../../../theme/components/findings/jumps.tsx'
+import { STATION }              from '../../../../theme/shared/picks.ts'
+import { resizing, test }       from '../../../common/harness/mounting.ts'
 
 /**
- * The changes of `product` the first card draws a row for, each switch in
- * SWOT's processing once across every gauge and each change to a sensor at
- * each gauge it touches.
+ * The text a band opens on for `station`, naming the gauge it measures.
  */
-const headlines = (product: Product): string[] => [...new Set(of(product, true)
-  .filter(jump => jump.kind === 'sensor' ? jump.station !== null : jump.station === null)
-  .map(jump => `${jump.change}${jump.station === null ? '' : `, ${jumps.namedOf(jump.station)}`}`))]
+const headed = (station: string): string =>
+  `How far SWOT moved against the gauge at ${station === jumps.ALL ? 'every gauge together' : jumps.namedOf(station)}, at each change`
 
 /**
- * The jumps at each gauge of `change` in `product`, with the correction
- * applied.
+ * The gauge a row names, which no row of every gauge together does.
  */
-const gaugesOf = (product: Product, change: string): jumps.Jump[] =>
-  of(product, true).filter(jump => jump.change === change && jump.station !== null)
+const rowAt = (widget: ReturnType<typeof mount>, station: string) =>
+  widget.findAll('[data-part=row]').find(row => row.attributes('data-station') === station)!
 
-describe('the jump at each change', () => {
-  test('opens on Level 3, a row for each change and a point for each jump of both series', () => {
+/**
+ * A gauge with a row the figure does not open on.
+ */
+const OTHER = jumps.ROWS.find(row => row.station !== jumps.ALL && row.station !== STATION.value)!.station
+
+describe('the jump at each gauge', () => {
+  test('draws a row for every gauge, every gauge together first, a hill for each change it measures', () => {
+    const widget = mount(ChangeJumps)
+    const rows   = widget.findAll('[data-part=row]')
+    expect(rows).toHaveLength(jumps.ROWS.length)
+    expect(rows[0]!.attributes('data-station')).toBeUndefined()
+    expect(rows.map(row => row.findAll('rect[height="20"]').length)).toStrictEqual(jumps.ROWS.map(row => jumps.at(row.station).length))
+  })
+
+  test('opens the band under the row of the gauge the page holds, and no other', () => {
+    const widget = mount(ChangeJumps)
+    const open   = widget.findAll('[data-part=row][aria-pressed=true]')
+    expect(open).toHaveLength(1)
+    expect(widget.text().match(/How far SWOT moved/gu)).toHaveLength(1)
+    expect(widget.text()).toContain(headed(open[0]!.attributes('data-station')!))
+  })
+
+  test('opens the band of the gauge a press lands on and picks it for every figure', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, OTHER).trigger('click')
+    expect(STATION.value).toBe(OTHER)
+    expect(widget.findAll('[data-part=row][aria-pressed=true]').map(row => row.attributes('data-station'))).toStrictEqual([OTHER])
+    expect(widget.text()).toContain(headed(OTHER))
+    expect(widget.text().match(/How far SWOT moved/gu)).toHaveLength(1)
+  })
+
+  test('opens the band of every gauge together without moving the page’s gauge', async () => {
+    const widget = mount(ChangeJumps)
+    const held   = STATION.value
+    await widget.findAll('[data-part=row]')[0]!.trigger('keydown', { key: 'Enter' })
+    expect(widget.text()).toContain(headed(jumps.ALL))
+    expect(STATION.value).toBe(held)
+  })
+
+  test('follows a gauge another figure picks', async () => {
     const widget  = mount(ChangeJumps)
-    const product = jumps.PRODUCTS[0]!
-    const rows    = widget.findAll('svg[role=group]')[0]!.findAll('[data-part=row]')
-    expect(pickedIn(widget).text()).toBe('Level 3 Unsmoothed')
-    expect(rows.map(row => row.text())).toStrictEqual(headlines(product))
-  })
-
-  test('lists the jump at each gauge of the change a press holds, and every change again on a second press', async () => {
-    const widget = mount(ChangeJumps)
-    const first  = widget.findAll('svg[role=group]')[0]!.findAll('[data-part=row]')[0]!
-    await first.trigger('click')
-    expect(first.attributes('aria-pressed')).toBe('true')
-    const change = headlines(jumps.PRODUCTS[0]!)[0]!
-    expect(widget.findAll('svg[role=group]')[1]!.findAll('[data-part=row]')).toHaveLength(gaugesOf(jumps.PRODUCTS[0]!, change).length)
-    await first.trigger('keydown', { key: 'Enter' })
-    expect(widget.text()).toContain('Press a change')
-  })
-
-  test('draws the next product’s changes on a pick and lets the press go', async () => {
-    const widget = mount(ChangeJumps)
-    await widget.findAll('[data-part=row]')[0]!.trigger('click')
-    await pick(optionsIn(widget)[1]!)
-    expect(widget.findAll('svg[role=group]')[0]!.findAll('[data-part=row]').map(row => row.text())).toStrictEqual(headlines(jumps.PRODUCTS[1]!))
-    expect(widget.text()).toContain('Press a change')
-  })
-
-  test('folds every jump of the product shut as a table', () => {
-    const product = jumps.PRODUCTS[0]!
-    const rows    = new Set(jumps.JUMPS.filter(jump => productOf(jump) === product.key).map(jump => `${jump.change} ${jump.station}`))
-    expect(mount(ChangeJumps).findAll('details tbody tr')).toHaveLength(rows.size)
+    STATION.value = OTHER
+    await nextTick()
+    expect(widget.text()).toContain(headed(OTHER))
   })
 })
 
-describe('a press on a change', () => {
-  test('dims every other change a press leaves out, and holds the press through a key that does not press', async () => {
+describe('the band', () => {
+  test('sets a bar and a whisker for each change of the gauge, its sides named', async () => {
     const widget = mount(ChangeJumps)
-    await pick(optionsIn(widget)[1]!)
-    const rows   = widget.findAll('svg[role=group]')[0]!.findAll('[data-part=row]')
-    await rows[0]!.trigger('click')
-    await rows[0]!.trigger('keydown', { key: 'a' })
-    expect(rows[0]!.attributes('aria-pressed')).toBe('true')
-    expect(rows.slice(1).map(row => row.classes('opacity-40'))).toStrictEqual(rows.slice(1).map(() => true))
+    await rowAt(widget, OTHER).trigger('click')
+    const band = widget.find('rect[height="14"]')
+    expect(band.exists()).toBe(true)
+    expect(widget.findAll('rect[height="14"]')).toHaveLength(jumps.at(OTHER).length)
+    expect(widget.text()).toContain('How far SWOT moved')
+    expect(widget.text()).toContain('lower after')
   })
 
-  test('names each card shortly in a narrow column, the change a press holds at each gauge beneath', async () => {
+  test('names the unit and how a size reads in its heading', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, OTHER).trigger('click')
+    const lines = widget.findAll('svg text').map(text => text.text()).join(' ')
+    expect(lines).toContain('In centimeters: SWOT less the gauge over the 84 days after a change')
+    expect(lines).toContain('where the 95% interval stays clear of 0, the change moved it.')
+  })
+
+  test('sets the side labels on a row of their own in a narrow column', async () => {
     const resize = resizing()
     const widget = mount(ChangeJumps)
     await resize(390)
-    const first  = widget.findAll('svg[role=group]')[0]!.findAll('[data-part=row]')[0]!
-    await first.trigger('click')
-    const change = headlines(jumps.PRODUCTS[0]!)[0]!
-    expect(widget.text()).toContain('Each change')
-    expect(widget.text()).toContain('Each gauge')
-    expect(widget.findAll('svg[role=group]')[1]!.findAll('[data-part=row]')).toHaveLength(gaugesOf(jumps.PRODUCTS[0]!, change).length)
+    await rowAt(widget, OTHER).trigger('click')
+    const labels = widget.findAll('text').filter(text => ['← SWOT lower after', 'SWOT higher after →'].includes(text.text()))
+    const lanes  = widget.findAll('rect[height="14"]').map(rect => Number(rect.attributes('y')))
+    expect(labels.length).toBeGreaterThan(0)
+    expect(Math.min(...labels.map(label => Number(label.attributes('y'))))).toBeGreaterThan(Math.max(...lanes))
+  })
+})
+
+describe('the key', () => {
+  test('fades every change but the one it points at', async () => {
+    const widget = mount(ChangeJumps)
+    const entry  = widget.findAll('[role=listitem]')[1]!
+    await entry.trigger('pointerenter')
+    expect(entry.attributes('aria-pressed')).toBe('true')
+    await entry.trigger('pointerleave')
+    expect(entry.attributes('aria-pressed')).toBe('false')
+  })
+})
+
+describe('the table', () => {
+  test('folds every jump of every product shut', () => {
+    const keys = new Set(jumps.JUMPS.map(jump => `${jump.level} ${jump.file} ${jump.change} ${jump.station}`))
+    expect(mount(ChangeJumps).findAll('details tbody tr')).toHaveLength(keys.size)
   })
 })
