@@ -527,10 +527,10 @@ class Site(Manager):
     ) -> Lift | None:
         """
         Builds the lift of the package `name` from `current` to the newest
-        stable release no later than `newest` that is older than the window
-        `docs/bunfig.toml` sets, dated through `bun info`, with each advisory
-        `audited` names against the package whose range leaves it out, or
-        nothing where no release inside that bound passes `current`.
+        stable release no later than `newest` that is older than the
+        window `docs/bunfig.toml` sets, dated through `bun info`, with each
+        advisory `audited` names against the package whose range leaves it
+        out, or nothing where no release inside that bound passes `current`.
         """
         published = from_json(
             check_output(
@@ -542,12 +542,9 @@ class Site(Manager):
         cutoff = datetime.now(UTC) - timedelta(seconds=cls.window())
         aged   = {
             version: released
-            for version, released in (
-                (version, datetime.fromisoformat(released))
-                for version, released in published.items()
-                if version not in ("created", "modified")
-            )
-            if released <= cutoff
+            for version, stamp in published.items()
+            if version not in ("created", "modified")
+            and (released := datetime.fromisoformat(stamp)) <= cutoff
             and not Version(version).is_prerelease
             and Version(current) < Version(version) <= Version(newest)
         }
@@ -567,16 +564,6 @@ class Site(Manager):
             newest   = newest,
             released = aged[newest]
         )
-
-    @classmethod
-    def window(cls) -> int:
-        """
-        Reads the seconds `docs/bunfig.toml` holds a release back for, which
-        Bun's `install.minimumReleaseAge` sets.
-        """
-        return parse(
-            (cls.folder / "bunfig.toml").read_text(encoding="utf-8")
-        )["install"]["minimumReleaseAge"]
 
     @classmethod
     def read(cls) -> Self:
@@ -603,6 +590,16 @@ class Site(Manager):
                 newest  = row[3]
             )
         )
+
+    @classmethod
+    def window(cls) -> int:
+        """
+        Reads the seconds `docs/bunfig.toml` holds a release back for, which
+        Bun's `install.minimumReleaseAge` sets.
+        """
+        return parse(
+            (cls.folder / "bunfig.toml").read_text(encoding="utf-8")
+        )["install"]["minimumReleaseAge"]
 
     def write(self, root: Path):
         """
