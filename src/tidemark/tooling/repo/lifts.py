@@ -577,7 +577,8 @@ class Site(Manager):
         """
         Reads the rows of the table `bun outdated` draws, its package,
         its current version, the newest its range admits, and its latest
-        release, beside the advisories `bun audit` reports.
+        release, without the ` *` Bun adds where `minimumReleaseAge` holds
+        the true latest back, beside the advisories `bun audit` reports.
         """
         drawn   = check_output(["bun", "outdated"], cwd=cls.folder, text=True)
         audited = Advisory.audited(cls.folder)
@@ -594,7 +595,7 @@ class Site(Manager):
                 audited = audited,
                 current = row[1],
                 name    = row[0].partition(" ")[0],
-                newest  = row[3]
+                newest  = row[3].removesuffix(" *")
             )
         )
 

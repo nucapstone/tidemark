@@ -310,13 +310,13 @@ def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one
     fp.register(
         ["bun", "outdated"],
         stdout = f"{bar} Package {bar} Current {bar} Update {bar} Latest {bar}\n"
-        f"{bar} vite {bar} 8.3.0 {bar} 8.3.3 {bar} 8.3.3 {bar}\n"
+        f"{bar} vite {bar} 8.3.0 {bar} 8.3.3 {bar} 8.3.3 * {bar}\n"
         f"{bar} katex {bar} 0.18.2 {bar} 0.19.0 {bar} 0.19.0 {bar}\n"
     )
     fp.register(
         ["bun", "info", "vite", "time", "--json"],
         stdout = dumps(
-            {
+            {"created": aged, "modified": inside} | {
                 "8.3.1"        : aged,
                 "8.3.2-next.1" : aged,
                 "8.3.2-rc.1"   : aged,
