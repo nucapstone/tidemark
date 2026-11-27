@@ -92,7 +92,7 @@ class Outputs(RootModel[list[Output]]):
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
         schedule     = cache(Schedule.shipped)
-        summary      = cache(lambda: Summary.read(comparison(), catalog()))
+        summary      = cache(lambda: Summary.read(catalog(), comparison()))
         tides        = cache(Tides.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)

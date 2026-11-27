@@ -43,36 +43,6 @@ class Summary(BaseModel, extra="forbid", frozen=True):
     offset the comparison trusts of that anchor's median residual.
     """
 
-    @classmethod
-    def read(cls, comparison: Comparison, catalog: Catalog) -> Self:
-        """
-        Reads the summary from the comparison, naming each gauge through the
-        catalog.
-
-        Args:
-            comparison: The comparison of SWOT with the gauges.
-            catalog: The station catalog naming each gauge.
-        """
-        named  = comparison.named(catalog)
-        middle = named.filter(col("anchor") & ~col("uncertain"))["median"].median()
-
-        return cls(
-            gauges = named.select(
-                KEY,
-                "anchor",
-                "label",
-                "mad",
-                "uncertain",
-                shifted = col("median") - middle
-            )
-            .with_columns(
-                near   = col("shifted").abs() <= cls.GOAL,
-                steady = col("mad") <= cls.GOAL
-            )
-            .sort("label"),
-            middle = middle
-        )
-
     @property
     def anchors(self) -> str:
         """
@@ -83,14 +53,18 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         """
         kept  = self.gauges.filter(col("anchor") & ~col("uncertain"))
         aside = self.gauges.filter(col("anchor") & col("uncertain"))["label"].to_list()
-        left  = f", leaving out {', '.join(aside)}, whose datum is uncertain" if aside else ""
+        left  = (
+            f", leaving out {', '.join(aside)}, whose datum is uncertain"
+            if aside
+            else ""
+        )
 
         return (
-            f"SWOT reads {self.said(abs(self.middle))} cm "
+            f"SWOT reads {Comparison.said(abs(self.middle))} cm "
             f"{'above' if self.middle >= 0 else 'below'} the gauges at the median "
             f"anchor offset, the median over the {kept.height} anchors "
-            f"whose datum the comparison trusts{left}. {self.counted(kept, 'anchors')}, "
-            f"{self.drawn}."
+            f"whose datum the comparison trusts{left}. "
+            f"{self.counted(kept, 'anchors')}, {self.drawn}."
         )
 
     @property
@@ -112,27 +86,36 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         )
 
     @property
+    def drawn(self) -> str:
+        """
+        Writes the clause naming the page that sets each count's gauges
+        beside the median anchor offset.
+        """
+        return (
+            "as [Offsets and Spreads](offsets.md#every-gauge-s-offset) sets each "
+            "beside it"
+        )
+
+    @property
     def targets(self) -> str:
         """
         Writes the sentence counting the targets within the goal in offset
-        and in spread, over the table of each target's offset less the median
-        anchor offset beside its median absolute deviation, sorted by label,
-        each label linking to the offsets page opened on the gauge.
+        and in spread, over the table of each target's offset less the
+        median anchor offset beside its median absolute deviation, sorted by
+        label, each label linking to the offsets page opened on the gauge.
         """
         targets = self.gauges.filter(~col("anchor"))
         table   = Table(
             headers = [
-                "Gauge",
-                "Offset Less Median",
-                "MAD",
+                "Gauge", "Offset Less Median", "MAD",
                 f"Offset Within {self.GOAL} cm",
                 f"MAD Within {self.GOAL} cm"
             ],
             rows = [
                 [
                     f"[{gauge['label']}](offsets.md?gauge={gauge[KEY]})",
-                    self.said(gauge["shifted"]),
-                    self.said(gauge["mad"]),
+                    Comparison.said(gauge["shifted"]),
+                    Comparison.said(gauge["mad"]),
                     "Yes" if gauge["near"] else "No",
                     "Yes" if gauge["steady"] else "No"
                 ]
@@ -141,14 +124,6 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         )
 
         return f"{self.counted(targets, 'targets')}, {self.drawn}.\n\n{table}"
-
-    @property
-    def drawn(self) -> str:
-        """
-        Writes the clause naming the page that sets each count's gauges
-        beside the median anchor offset.
-        """
-        return "as [Offsets and Spreads](offsets.md#every-gauge-s-offset) sets each beside it"
 
     def counted(self, gauges: DataFrame, noun: str) -> str:
         """
@@ -168,12 +143,32 @@ class Summary(BaseModel, extra="forbid", frozen=True):
             f"deviation within {self.GOAL} cm too"
         )
 
-    @staticmethod
-    def said(value: float) -> str:
+    @classmethod
+    def read(cls, catalog: Catalog, comparison: Comparison) -> Self:
         """
-        Writes `value` to a tenth, with a true minus sign.
+        Reads the summary from the comparison, naming each gauge through
+        the catalog.
 
         Args:
-            value: A difference in centimeters.
+            catalog: The station catalog naming each gauge.
+            comparison: The comparison of SWOT with the gauges.
         """
-        return Comparison.said(value)
+        named  = comparison.named(catalog)
+        middle = named.filter(col("anchor") & ~col("uncertain"))["median"].median()
+
+        return cls(
+            gauges = named.select(
+                KEY,
+                "anchor",
+                "label",
+                "mad",
+                "uncertain",
+                shifted = col("median") - middle
+            )
+            .with_columns(
+                near   = col("shifted").abs() <= cls.GOAL,
+                steady = col("mad") <= cls.GOAL
+            )
+            .sort("label"),
+            middle = middle
+        )
