@@ -9,9 +9,10 @@ gauge.
 
 from ast                import parse
 from collections.abc    import Callable
-from common.granules    import listed, parted, rewritten
+from common.granules    import Archive, listed, parted, rewritten
 from common.samples     import kept, sample
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
+from dataclasses        import dataclass
 from importlib.metadata import version
 from itertools          import product
 from json               import dumps
@@ -19,8 +20,11 @@ from pathlib            import Path
 from polars             import DataFrame, col, lit, read_parquet, scan_parquet
 from polars.testing     import assert_frame_equal
 from pydantic_core      import from_json
-from pytest             import MonkeyPatch, Subtests, approx, fixture, mark, param, raises
+from pytest             import (
+    MonkeyPatch, Subtests, TempPathFactory, approx, fixture, mark, param, raises
+)
 from random             import Random
+from shutil             import copytree
 from unittest.mock      import MagicMock
 
 from tidemark.analysis.geodesy.coast   import Coastline
@@ -102,6 +106,58 @@ def table(shore: Coastline, smoothed: Subset, subset: Subset) -> Samples:
     )
 
 
+@dataclass(frozen=True)
+class Staging:
+    """
+    The data root of the first case to stage the two Expert parts the
+    granules list and update the table over them, and the name of each part.
+    """
+
+    root: Path
+    names: list[str]
+
+
+@fixture(scope="module")
+def staging(tmp_path_factory: TempPathFactory) -> Staging:
+    """
+    Holds, for the module, the folder the first case needing a staged table
+    fills and each later case copies.
+    """
+    return Staging(tmp_path_factory.mktemp("staged"), [])
+
+
+@fixture
+def staged(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    staging  : Staging,
+    subset   : Subset,
+    table    : Samples
+) -> list[Path]:
+    """
+    Brings the table up to date over the first two parts the granules list,
+    the data root of the first case asking for it kept in `staging` so each
+    other case copies the data root in place of staging them again.
+
+    Returns:
+        The two parts, in the order of the granules.
+    """
+    data = Store.repository() / "data"
+
+    if staging.names:
+        copytree(staging.root / "data", data, dirs_exist_ok=True, symlinks=True)
+
+        return [subset.directory / name for name in staging.names]
+
+    parts = [parted(granule, subset) for granule in granules[:2]]
+    table.update(cores)
+    copytree(data, staging.root / "data", symlinks=True)
+    staging.names.extend(part.name for part in parts)
+
+    return parts
+
+
 @mark.usefixtures("archive")
 def test_the_folder_holds_a_file_for_every_part_each_fetch_holds(
     cores    : ThreadPoolExecutor,
@@ -173,21 +229,19 @@ def test_the_folder_holds_a_file_for_every_part_each_fetch_holds(
         )
     ]
 )
-@mark.usefixtures("archive")
 def test_an_update_stages_again_only_the_part_whose_file_is_out_of_date(
-    changed  : Callable[[Path, Subset], object],
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    subset   : Subset,
-    table    : Samples
+    changed : Callable[[Path, Subset], object],
+    cores   : ThreadPoolExecutor,
+    staged  : list[Path],
+    subset  : Subset,
+    table   : Samples
 ):
     """
     Asserts that an update stages again the part whose file is missing, does
     not read, or records another digest of the part, recording the part's
     digest as it now reads, and leaves every other file as it was.
     """
-    first, second = (parted(granule, subset) for granule in granules[:2])
-    table.update(cores)
+    first, second = staged
     kept = table.table(second).stat().st_mtime_ns
     changed(first, subset)
 
@@ -196,37 +250,28 @@ def test_an_update_stages_again_only_the_part_whose_file_is_out_of_date(
     assert table.table(second).stat().st_mtime_ns == kept
 
 
-@mark.usefixtures("archive")
 def test_an_update_staging_no_part_sends_none_to_its_pool(
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    subset   : Subset,
-    table    : Samples
+    staged : list[Path],
+    table  : Samples
 ):
     """
     Asserts that an update finding every file up to date reads each count
     off its file's footer and sends nothing to its pool, so a pool of
     processes starts no worker.
     """
-    parts = [parted(granule, subset) for granule in granules[:2]]
-    table.update(cores)
-
-    assert table.update(Refusing()) == dict.fromkeys(parts, 6)
+    assert table.update(Refusing()) == dict.fromkeys(staged, 6)
 
 
-@mark.usefixtures("archive")
 def test_an_update_removes_the_file_of_each_part_gone(
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    subset   : Subset,
-    table    : Samples
+    cores  : ThreadPoolExecutor,
+    staged : list[Path],
+    table  : Samples
 ):
     """
     Asserts that an update removes the file of a part no fetch's directory
     holds any longer, so no pass is read from a part that is gone.
     """
-    first, second = (parted(granule, subset) for granule in granules[:2])
-    table.update(cores)
+    first, second = staged
     first.unlink()
 
     assert table.update(cores) == {second: 6}
@@ -253,13 +298,11 @@ def test_an_update_removes_the_file_of_each_part_gone(
         param(lambda kept, _: kept.unlink(), id="gone")
     ]
 )
-@mark.usefixtures("archive")
 def test_parts_staged_again_read_as_the_files_the_folder_keeps(
-    altered  : Callable[[Path, Path], object],
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    subset   : Subset,
-    table    : Samples
+    altered : Callable[[Path, Path], object],
+    cores   : ThreadPoolExecutor,
+    staged  : list[Path],
+    table   : Samples
 ):
     """
     Asserts that staging every part again into a folder of its own finds
@@ -267,8 +310,7 @@ def test_parts_staged_again_read_as_the_files_the_folder_keeps(
     files as they were, and differing only in the part whose kept file holds
     fewer samples, records another part's digest, or is gone.
     """
-    first, second = (parted(granule, subset) for granule in granules[:2])
-    table.update(cores)
+    first, second = staged
 
     assert set(table.restaged((), cores, 5, Random(0)).values()) == {True}
     assert table.tables == [table.table(first), table.table(second)]
@@ -281,12 +323,10 @@ def test_parts_staged_again_read_as_the_files_the_folder_keeps(
     } == {first.name: False, second.name: True}
 
 
-@mark.usefixtures("archive")
 def test_staging_again_draws_only_the_count_of_parts_it_is_given(
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    subset   : Subset,
-    table    : Samples
+    cores  : ThreadPoolExecutor,
+    staged : list[Path],
+    table  : Samples
 ):
     """
     Asserts that staging again draws the count of parts it is given from
@@ -294,8 +334,7 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
     gone only the part that generator draws reads as differing where one
     is drawn.
     """
-    first, second = (parted(granule, subset) for granule in granules[:2])
-    table.update(cores)
+    first, second = staged
     table.table(first).unlink()
     table.table(second).unlink()
 
@@ -309,12 +348,10 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
     "count",
     [param(1, id="unchecked alone"), param(2, id="filled to the count")]
 )
-@mark.usefixtures("archive")
 def test_a_draw_takes_the_parts_not_yet_checked_ahead_of_the_rest(
     cores    : ThreadPoolExecutor,
     count    : int,
-    granules : list[Granule],
-    subset   : Subset,
+    staged   : list[Path],
     subtests : Subtests,
     table    : Samples
 ):
@@ -323,9 +360,6 @@ def test_a_draw_takes_the_parts_not_yet_checked_ahead_of_the_rest(
     any it holds, whatever the order drawn, fills the count from the parts
     it holds, and draws from every part where it holds each.
     """
-    for granule in granules[:2]:
-        parted(granule, subset)
-    table.update(cores)
     first, second = table.restaged((), cores, 2, Random(0))
 
     for held, seed in product((first, second), range(4)):
@@ -344,12 +378,11 @@ def test_a_draw_takes_the_parts_not_yet_checked_ahead_of_the_rest(
     "changed",
     [param("fetch", id="the part"), param("sampling", id="the sampling")]
 )
-@mark.usefixtures("archive")
 def test_a_part_whose_fetch_or_sampling_changed_is_unchecked_again(
     changed     : str,
     cores       : ThreadPoolExecutor,
-    granules    : list[Granule],
     monkeypatch : MonkeyPatch,
+    staged      : list[Path],
     subset      : Subset,
     subtests    : Subtests,
     table       : Samples
@@ -359,8 +392,7 @@ def test_a_part_whose_fetch_or_sampling_changed_is_unchecked_again(
     once the part holds other bytes or what every part is read with changes,
     so a draw takes it ahead of a part checked under its present digests.
     """
-    first, second = (parted(granule, subset) for granule in granules[:2])
-    table.update(cores)
+    first, second = staged
     before = {*table.restaged((), cores, 2, Random(0))}
 
     assert {drawn.name for drawn in before} == {first.name, second.name}
@@ -397,13 +429,11 @@ def test_a_part_whose_fetch_or_sampling_changed_is_unchecked_again(
         param("versions", {"polars": "0.0.0"}, id="library version")
     ]
 )
-@mark.usefixtures("archive")
 def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
     cores    : ThreadPoolExecutor,
     field    : str,
-    granules : list[Granule],
     recorded : object,
-    subset   : Subset,
+    staged   : list[Path],
     subtests : Subtests,
     table    : Samples
 ):
@@ -413,16 +443,14 @@ def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
     source, or another library's version is emptied, so every part is staged
     again and the folder records what they are now read with.
     """
-    parts = [parted(granule, subset) for granule in granules[:2]]
-    table.update(cores)
-    written  = {part: table.table(part).stat().st_mtime_ns for part in parts}
+    written  = {part: table.table(part).stat().st_mtime_ns for part in staged}
     manifest = Store.manifest(Samples.folder())
     manifest.write_text(
         dumps(from_json(manifest.read_bytes()) | {field: recorded}),
         encoding = "utf-8"
     )
 
-    assert table.update(cores) == dict.fromkeys(parts, 6)
+    assert table.update(cores) == dict.fromkeys(staged, 6)
 
     for part, at in written.items():
         with subtests.test(part=part.name):
@@ -452,26 +480,22 @@ def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
         )
     ]
 )
-@mark.usefixtures("archive")
 def test_a_part_is_unstaged_where_its_file_does_not_record_the_digest_given_for_it(
-    altered  : Callable[[Samples, Path], object],
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    named    : bool,
-    subset   : Subset,
-    table    : Samples
+    altered : Callable[[Samples, Path], object],
+    named   : bool,
+    staged  : list[Path],
+    subset  : Subset,
+    table   : Samples
 ):
     """
     Asserts that `unstaged` names exactly the part whose samples file is
     missing, does not read, or records another digest than the one given,
     whether or not the store still holds the part.
     """
-    paths    = [parted(granule, subset) for granule in granules[:2]]
-    recorded = {subset: {path.name: Fingerprint.digest(path) for path in paths}}
-    table.update(cores)
-    altered(table, paths[0])
+    recorded = {subset: {path.name: Fingerprint.digest(path) for path in staged}}
+    altered(table, staged[0])
 
-    assert table.unstaged(recorded) == ([paths[0].name] if named else [])
+    assert table.unstaged(recorded) == ([staged[0].name] if named else [])
 
 
 @mark.usefixtures("archive")
@@ -682,22 +706,15 @@ def test_the_samples_manifest_records_what_every_part_is_read_with(shore: Coastl
     }
 
 
-@mark.usefixtures("archive")
+@mark.usefixtures("staged")
 def test_the_table_is_read_through_one_scan_of_every_file(
-    cores       : ThreadPoolExecutor,
-    granules    : list[Granule],
     monkeypatch : MonkeyPatch,
-    subset      : Subset,
     table       : Samples
 ):
     """
     Asserts that reading the samples near the gauges scans every file it is
     given at once.
     """
-    for granule in granules[:2]:
-        parted(granule, subset)
-
-    table.update(cores)
     scanned = MagicMock(wraps=scan_parquet)
     monkeypatch.setattr(samples, "scan_parquet", scanned)
     near = table.near(50_000, Catalog.shipped().stations, table.tables).collect()
@@ -860,21 +877,13 @@ def test_the_join_near_reads_through_hashes_only_the_gauges():
 
 
 @mark.usefixtures("archive")
-def test_a_snapshot_of_the_folder_lists_every_samples_file(
-    cores    : ThreadPoolExecutor,
-    granules : list[Granule],
-    subset   : Subset,
-    table    : Samples
-):
+@mark.usefixtures("staged")
+def test_a_snapshot_of_the_folder_lists_every_samples_file(table: Samples):
     """
     Asserts that the folder's files are its `manifest.json` and the samples
     file of each part, and that a snapshot of the folder lists each samples
     file beside the manifest `update` recorded.
     """
-    for granule in granules[:2]:
-        parted(granule, subset)
-
-    table.update(cores)
     snapshot = Snapshot.of(table)
 
     assert table.files == [Store.manifest(Samples.folder()), *table.tables]
@@ -897,12 +906,10 @@ def test_a_file_that_does_not_read_as_parquet_has_no_footer(
     assert Footer.read(path) is None
 
 
-@mark.usefixtures("archive")
 def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_staged(
     cores       : ThreadPoolExecutor,
-    granules    : list[Granule],
     monkeypatch : MonkeyPatch,
-    subset      : Subset,
+    staged      : list[Path],
     table       : Samples
 ):
     """
@@ -911,8 +918,6 @@ def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_stag
     and its `manifest.json` as they were, and that the next update keeps the
     part the stopped one staged and swaps the whole new table in.
     """
-    parts = [parted(granule, subset) for granule in granules[:2]]
-    table.update(cores)
     held = {path.name: path.read_bytes() for path in Samples.folder().iterdir()}
     monkeypatch.setattr(Sampling, "libraries", Sampling.libraries[1:])
     stopping = Stopping()
@@ -922,11 +927,11 @@ def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_stag
 
     assert {path.name: path.read_bytes() for path in Samples.folder().iterdir()} == held
 
-    staged = {path: path.stat().st_mtime_ns for path in stopping.sent}
+    written = {path: path.stat().st_mtime_ns for path in stopping.sent}
 
-    assert table.update(cores) == dict.fromkeys(parts, 6)
-    assert {path: path.stat().st_mtime_ns for path in stopping.sent} == staged
-    assert {path.parent for path in staged} == {Samples.folder().resolve()}
+    assert table.update(cores) == dict.fromkeys(staged, 6)
+    assert {path: path.stat().st_mtime_ns for path in stopping.sent} == written
+    assert {path.parent for path in written} == {Samples.folder().resolve()}
     assert Store.matches(Samples.folder(), table.sampling)
 
 
