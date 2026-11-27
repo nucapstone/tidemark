@@ -1189,32 +1189,26 @@ def test_a_refused_step_after_the_commit_names_the_command_that_retries_it(
     assert (update.report().stop, update.progress.exists()) == (stop, False)
 
 
-def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
-    updating: Updating
-):
+def test_each_pooled_fetch_runs_alone_and_the_coastline_once(subtests: Subtests):
     """
-    Asserts that the text a pull request carries lists each file changed,
-    the diff of each value recorded again, each failed fetch, and the
-    command rebuilding each record left as shipped.
+    Asserts that under `refresh`, no wave `Pack.fetch_all` writes holds a
+    fetch of a `pooled` tar beside another command, that each such fetch
+    skips its dependencies, and that the coastline's fetch runs in exactly
+    one command.
     """
-    update, _ = updating()
+    waves  = Pack.fetch_all(refresh=True)
+    pooled = [wave for wave in waves if any(
+        pack.pooled for packs in wave.values() for pack in packs
+    )]
 
-    assert update.described(
-        ("residuals.parquet",),
-        Progress(
-            commit   = "0b1d2e3f",
-            failures = (Stop(command="mise run a", step="fetch"),),
-            moved    = ("tests/fixtures/a.txt",),
-            skipped  = (Rebuild.MEASURE,)
-        )
-    ).splitlines() == [
-        "Rebuilds the shipped tables from the store.", "", "Changed:", "",
-        "- `residuals.parquet`", "", "Values the tests pin moved:", "",
-        "```diff", "-a", "+b", "```",
-        "", "Fetches that failed, whose tars keep their pins:", "", "- `mise run a`",
-        "", "Tables left as shipped, since each reads a tar a failed fetch fills:", "",
-        f"- `{Rebuild.MEASURE.rebuild}`"
-    ]
+    assert {len(wave) for wave in pooled} == {1}
+    assert sum(
+        "data:fetch:coast" in split(command) for wave in waves for command in wave
+    ) == 1
+
+    for command in (command for wave in pooled for command in wave):
+        with subtests.test(command=command):
+            assert "--skip-deps" in split(command)
 
 
 @mark.parametrize(
@@ -1411,6 +1405,34 @@ def test_each_report_exits_with_its_own_status(report: Report, shown: str, statu
     ) == (status, True)
 
 
+def test_the_body_lists_the_files_the_moved_values_and_the_failed_fetches(
+    updating: Updating
+):
+    """
+    Asserts that the text a pull request carries lists each file changed,
+    the diff of each value recorded again, each failed fetch, and the
+    command rebuilding each record left as shipped.
+    """
+    update, _ = updating()
+
+    assert update.described(
+        ("residuals.parquet",),
+        Progress(
+            commit   = "0b1d2e3f",
+            failures = (Stop(command="mise run a", step="fetch"),),
+            moved    = ("tests/fixtures/a.txt",),
+            skipped  = (Rebuild.MEASURE,)
+        )
+    ).splitlines() == [
+        "Rebuilds the shipped tables from the store.", "", "Changed:", "",
+        "- `residuals.parquet`", "", "Values the tests pin moved:", "",
+        "```diff", "-a", "+b", "```",
+        "", "Fetches that failed, whose tars keep their pins:", "", "- `mise run a`",
+        "", "Tables left as shipped, since each reads a tar a failed fetch fills:", "",
+        f"- `{Rebuild.MEASURE.rebuild}`"
+    ]
+
+
 def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
     """
     Asserts that `Pack.fetch_all` runs every fetch but the SWOT ones at
@@ -1523,28 +1545,6 @@ def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):
         hub.commented("Body", OPEN),
         [list(call) for call in fp.calls]
     ) == (ISSUE, [BRANCH], OPEN, None, NEW, None, commands)
-
-
-def test_each_pooled_fetch_runs_alone_and_the_coastline_once(subtests: Subtests):
-    """
-    Asserts that under `refresh`, no wave `Pack.fetch_all` writes holds a
-    fetch of a `pooled` tar beside another command, that each such fetch
-    skips its dependencies, and that the coastline's fetch runs in exactly
-    one command.
-    """
-    waves  = Pack.fetch_all(refresh=True)
-    pooled = [wave for wave in waves if any(
-        pack.pooled for packs in wave.values() for pack in packs
-    )]
-
-    assert {len(wave) for wave in pooled} == {1}
-    assert sum(
-        "data:fetch:coast" in split(command) for wave in waves for command in wave
-    ) == 1
-
-    for command in (command for wave in pooled for command in wave):
-        with subtests.test(command=command):
-            assert "--skip-deps" in split(command)
 
 
 @mark.parametrize(

@@ -183,7 +183,7 @@ describe('the marks each entry of the key names', () => {
   })
 
   it('leaves the water, the datum, and the dock to no entry, so they stand whole under every one', () => {
-    const named = new Set(strip.ENTRIES.flatMap(entry => [...gatheredUnder(entry)]))
+    const named = new Set(strip.ENTRIES.flatMap(entry => Array.from(gatheredUnder(entry))))
     expect(['tm-trace', 'tm-body', 'tr-datum', 'tr-built'].filter(mark => named.has(mark))).toStrictEqual([])
   })
 })
