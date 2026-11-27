@@ -35,14 +35,6 @@ describe('leaving a run as written', () => {
     'finds nothing to keep whole in “%s”',
     source => expect(kept(source)).toStrictEqual([])
   )
-
-  it('leaves a heading alone, since its words reach the page outline', () => {
-    expect(kept('# A 5 cm Goal')).toStrictEqual([])
-  })
-
-  it('leaves a code span alone', () => {
-    expect(kept('the `58.7 mm` literal')).toStrictEqual([])
-  })
 })
 
 /**

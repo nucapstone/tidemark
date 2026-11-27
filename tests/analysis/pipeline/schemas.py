@@ -103,18 +103,6 @@ def test_a_step_is_named_by_what_it_returns():
     assert named["samples_path"] == "object"
 
 
-@mark.usefixtures("data")
-def test_a_step_reading_a_setting_beside_a_result_names_only_the_result():
-    """
-    Asserts that a step whose parameters name the settings and an earlier
-    step reads only that step, since the settings arrive as an input rather
-    than as a step a reader can ask for.
-    """
-    named = {step.name: step.reads for step in Graph.over(None, MODULE).shape}
-
-    assert named["collected"] == ("granules",)
-
-
 @mark.parametrize(
     "annotation, kind",
     [

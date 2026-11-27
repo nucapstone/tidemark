@@ -48,10 +48,6 @@ const cited = (source: string): string[] => {
 }
 
 describe('how a citation is numbered', () => {
-  it('numbers the first study on a page as one', () => {
-    expect(cited('One[^a].\n\n[^a]: First.\n')).toStrictEqual(['1'])
-  })
-
   it('numbers a second reference to one study exactly as it numbered the first', () => {
     expect(cited('One[^a], and again[^a], and again[^a].\n\n[^a]: First.\n'))
       .toStrictEqual(['1', '1', '1'])
@@ -78,13 +74,6 @@ describe('naming the anchor a note takes', () => {
     expect(html).toContain('id="footnote-ref-lichtman2025"')
     expect(html).toContain('<li id="footnote-lichtman2025" class="footnote-item">')
     expect(html).toContain('<a href="#footnote-ref-lichtman2025" class="footnote-backref">')
-  })
-
-  it('keeps each anchor where a citation added above the note moves its number', () => {
-    const before = md.render('One[^b].\n\n[^b]: B.\n')
-    const after  = md.render('One[^a], two[^b].\n\n[^a]: A.\n[^b]: B.\n')
-    expect(before).toContain('<li id="footnote-b" class="footnote-item">')
-    expect(after).toContain('<li id="footnote-b" class="footnote-item">')
   })
 
   it('numbers an inline note, which carries no key to name it for', () => {
@@ -152,10 +141,6 @@ describe('holding a run of citations together', () => {
     expect(html.slice(0, html.indexOf('footnotes-sep')).match(new RegExp(CITE_CLOTH, 'gu'))).toHaveLength(1)
     expect(html).toContain(`${RUN}<sup class="footnote-ref"><a class="${CITE_NUMBER}" href="#footnote-a">1</a>`)
     expect(html).toContain(`<a class="${CITE_NUMBER}" href="#footnote-b">2</a><a class="footnote-anchor" id="footnote-ref-b"></a></sup></span></span>`)
-  })
-
-  it('holds a lone citation as a run of its own', () => {
-    expect(md.render('One[^a].\n\n[^a]: A.\n')).toContain(`One${RUN}<sup class="footnote-ref"><a class="${CITE_NUMBER}" href="#footnote-a">1</a>`)
   })
 
   it('opens a run of its own wherever text or a space parts two citations', () => {

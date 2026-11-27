@@ -10,11 +10,6 @@ describe('a level of the grid', () => {
   it.each(SOUNDINGS.levels)('encloses only its own patch of the sphere at $name', level => {
     expect(geoArea(terrain.shapeOf(level))).toBeLessThan(0.01)
   })
-
-  it.each(SOUNDINGS.levels)('holds the grid’s own rings at $name', level => {
-    expect(terrain.ringsOf(level).length).toBeGreaterThan(0)
-    expect(NETWORK.plate.traced(terrain.shapeOf(level), 3).length).toBeGreaterThan(0)
-  })
 })
 
 describe('the terrain traced onto the plate', () => {

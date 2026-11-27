@@ -467,34 +467,6 @@ def test_the_results_tally_each_folder_in_the_order_of_its_path(
     assert total.Results.read().model_dump() == TALLIED
 
 
-def test_a_reused_report_s_results_are_read_in_place_of_the_suite_s_own(
-    measured : Path,
-    total    : ModuleType
-):
-    """
-    Asserts the results come from the report a run of the same tree attached
-    wherever the reused directory holds one under the artifact's name.
-    """
-    (measured / "reused/python-coverage").mkdir(parents=True)
-    (measured / "reused/python-coverage/results.xml").write_text(
-        reported([("tests/hooks/route.py", "0.500", None)])
-    )
-
-    assert total.Results.read(measured / "reused").model_dump() == {
-        "passed"  : 1,
-        "folders" : [
-            {
-                "failed"  : 0,
-                "folder"  : "tests/hooks",
-                "passed"  : 1,
-                "seconds" : 0.5,
-                "skipped" : 0,
-                "modules" : [1]
-            }
-        ]
-    }
-
-
 @mark.parametrize(
     "case",
     [

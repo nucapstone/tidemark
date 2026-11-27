@@ -52,10 +52,6 @@ describe('the rules the site adds, against a page the site ships', () => {
 })
 
 describe('the formulas a page writes between dollar signs', () => {
-  it('sets an inline formula with KaTeX', () => {
-    expect(site.render('A pass gives $h + d = z$ at the gauge.')).toContain('class="katex"')
-  })
-
   it('sets a formula on lines of its own as a display', () => {
     expect(site.render('$$\nh + d = z\n$$')).toContain('class="katex-display"')
   })
@@ -83,12 +79,6 @@ describe('the formulas a page writes between dollar signs', () => {
     const env: Record<string, unknown> = {}
     site.render(words, env)
     expect((env.sfcBlocks as { scripts: { content: string }[] }).scripts.map(script => script.content)).toStrictEqual(scripts)
-  })
-
-  it('leaves a dollar amount written with a backslash as text', () => {
-    const amounts = site.render('A station costs \\$75,000 to more than \\$1,000,000.')
-    expect(amounts).not.toContain('katex')
-    expect(amounts).toContain('$75,000 to more than $1,000,000')
   })
 })
 

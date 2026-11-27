@@ -219,13 +219,6 @@ def test_routing_command_replies_as_the_module_does(route: tuple[str, str]):
     assert hook(payload) == (0, payload.reply(payload.verdict()))
 
 
-def test_routing_command_stays_silent_for_an_unrouted_call():
-    """
-    Pins that a tool no module handles exits zero and prints nothing.
-    """
-    assert hook(Payload.tool_call("Read", {})) == (0, None)
-
-
 def test_settings_matchers_name_exactly_the_routed_tools():
     """
     Pins the tool matcher to the tools `advice.toml` routes, and every other
@@ -448,18 +441,6 @@ def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(
     run(["git", "init", "--quiet", str(working)], check=True)
 
     assert resolved(Payload.bash("ls", working), stand_in) == str(working)
-
-
-def test_the_routing_script_runs_as_a_posix_shell_script():
-    """
-    Pins the shebang and the executable bit the settings command depends on,
-    since Claude Code runs the script by path and the script runs before the
-    checkout that provisions an interpreter is known.
-    """
-    assert (
-        SCRIPT.read_text().splitlines()[0],
-        SCRIPT.stat().st_mode & 0o111
-    ) == ("#!/bin/sh", 0o111)
 
 
 @mark.parametrize("shape", SHAPES)

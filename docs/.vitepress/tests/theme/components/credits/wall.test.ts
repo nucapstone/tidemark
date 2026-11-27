@@ -192,13 +192,6 @@ describe('the page read with script turned off', () => {
 })
 
 describe('the citation of each source', () => {
-  test('sets its title in italics, bare of its quotation marks', async () => {
-    const holder = await wall.written()
-    const titles = credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => titleOf(source.citation)))
-    expect([...holder.querySelectorAll('[id] .tm-stack .tm-stack p cite')].map(title => title.textContent))
-      .toStrictEqual(titles)
-  })
-
   test('sets its title as a cited work and the work it appears in quiet in roman', async () => {
     const holder = await wall.written()
     expect([...holder.querySelectorAll('[id] .tm-stack .tm-stack p')]

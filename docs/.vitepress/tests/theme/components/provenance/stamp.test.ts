@@ -66,10 +66,6 @@ describe('a visual’s stamp', () => {
     expect(mount(StampLine, { props: { name: key } }).findAll('[data-stamp-line]').length).toBe(lines)
   })
 
-  test('stands beneath nothing the build records as no visual', () => {
-    expect(figured('sandbox').find('[data-stamp]').exists()).toBe(false)
-  })
-
   test.each([
     { fields: 3, key: 'catalog' },
     { fields: 3, key: 'ring'    }

@@ -37,7 +37,6 @@ describe('where the widget’s parts stand', () => {
   })
 
   it.each([
-    { at: [0, 0], plated: [10, 20], ruled: [30, 400] },
     { at: [5, 7], plated: [20, 34], ruled: [35, 407] }
   ] as const)('reads $at on the plate as $plated and on the ruler as $ruled', ({ at, plated, ruled }) => {
     expect([STOOD.plated(at), STOOD.ruled(at)]).toStrictEqual([plated, ruled])

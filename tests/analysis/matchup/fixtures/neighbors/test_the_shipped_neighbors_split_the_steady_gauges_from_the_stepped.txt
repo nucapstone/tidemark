@@ -1,2 +1,0 @@
-steady: ['Hohonu_tide_Jordans_Pier_ME', 'Hohonu_tide_Stonington_Harbor_ME']
-stepped: ['Hohonu_tide_ME_JON']

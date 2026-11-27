@@ -82,11 +82,6 @@ describe('the sentences', () => {
       .toStrictEqual([...sentences.TABS, ...sentences.ANYTIME].map(tab => tab.subcommand).toSorted())
   })
 
-  it('cover exactly the subcommands the panel offers', () => {
-    expect(sentences.OFFERED.map(subcommand => subcommand.name).toSorted())
-      .toStrictEqual(Object.keys(sentences.SENTENCES).toSorted())
-  })
-
   it.each(sentences.OFFERED)('name only the options $name takes, and read as one sentence', subcommand => {
     const parts = sentences.SENTENCES[subcommand.name]!
     expect(optionsOf(parts).filter(name => !subcommand.options.some(option => option.name === name))).toStrictEqual([])

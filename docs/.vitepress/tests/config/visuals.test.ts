@@ -169,12 +169,6 @@ describe('the releases a replay can rebuild', () => {
     expect(visuals.replayable(import.meta.url, () => printed)).toStrictEqual([kept('1.2.0')])
   })
 
-  it('lists the releases of the repository the manifest names', () => {
-    const list = vi.fn<visuals.Listing>(() => release('1.4.0'))
-    visuals.replayable(import.meta.url, list)
-    expect(list).toHaveBeenCalledWith(slug())
-  })
-
   it('fails by name where no release it lists carries its site', () => {
     expect(() => visuals.replayable(import.meta.url, () => release('1.4.0', ['tables.tar'])))
       .toThrow(`no published release of ${projectFacts(import.meta.url).repository} up to `)

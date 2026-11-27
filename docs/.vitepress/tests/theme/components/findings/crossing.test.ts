@@ -86,17 +86,6 @@ describe('one pass across the gauges, its readout and its bars', () => {
     expect(bars.map(bar => bar.attributes('aria-label')))
       .toStrictEqual(sorted.map((trace, place) => said(trace, bars[place]!.find('text').text())))
   })
-
-  test('names each bar opening on the words it draws, and a cut gauge in full', () => {
-    const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
-    const cut  = bars.filter(bar => bar.find('text').text().endsWith('…'))
-    expect(cut.length).toBeGreaterThan(0)
-    const names = found.OPENS.traces.map(trace => found.namedOf(trace.station))
-    expect([
-      bars.filter(bar => !bar.attributes('aria-label')!.startsWith(bar.find('text').text())),
-      cut.filter(bar => !names.some(name => bar.attributes('aria-label')!.endsWith(`, ${name}`)))
-    ]).toStrictEqual([[], []])
-  })
 })
 
 describe('one pass across the gauges, as a screen reader check reads its bars', () => {

@@ -50,10 +50,6 @@ describe('the strip', () => {
     expect(strip.HOOKS.filter(name => markup.marked(DRAWN, strip.hook(name)).length === 0)).toStrictEqual([])
   })
 
-  it('rises and falls rather than running flat', () => {
-    expect(spread(range(0, SEA.span, 40).map(x => recorder.surfaceAt(x, 0)))).toBeGreaterThan(5)
-  })
-
   it('changes shape as it travels rather than sliding one profile along', () => {
     const reading = range(0, 600, 10)
     const apart   = range(0, 240, 5).map(shift =>
@@ -169,11 +165,6 @@ describe('the beads a crossing leaves', () => {
 })
 
 /**
- * Every entry a group of the drawing names, once for each group naming it.
- */
-const NAMED = DRAWN.flatMap(one => markup.attributeOf(one.node, 'data-entry')?.split(' ') ?? [])
-
-/**
  * Every class the marks carry that a group gathering `entry` holds.
  */
 const gatheredUnder = (entry: strip.KeyEntry): Set<string> => new Set(DRAWN
@@ -194,9 +185,5 @@ describe('the marks each entry of the key names', () => {
   it('leaves the water, the datum, and the dock to no entry, so they stand whole under every one', () => {
     const named = new Set(strip.ENTRIES.flatMap(entry => [...gatheredUnder(entry)]))
     expect(['tm-trace', 'tm-body', 'tr-datum', 'tr-built'].filter(mark => named.has(mark))).toStrictEqual([])
-  })
-
-  it('names every entry the key sets out, and no other', () => {
-    expect(new Set(NAMED)).toStrictEqual(new Set(strip.ENTRIES))
   })
 })

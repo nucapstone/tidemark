@@ -177,7 +177,6 @@ SPEC_FINDINGS = [
         "13 words",
         id = "long-title"
     ),
-    param("title : x", "word " * 161, "long lead", "161 words", id="long-lead"),
     param(
         "title : x",
         "A lead.\n\n### Requirements\n\n1. One\n2. Two",

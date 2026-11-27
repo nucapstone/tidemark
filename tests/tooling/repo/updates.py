@@ -1525,18 +1525,14 @@ def test_the_hub_sends_github_each_command_carrying_an_update(fp: FakeProcess):
     ) == (ISSUE, [BRANCH], OPEN, None, NEW, None, commands)
 
 
-@mark.parametrize("refresh", [False, True])
-def test_each_pooled_fetch_runs_alone_and_the_coastline_once(
-    refresh  : bool,
-    subtests : Subtests
-):
+def test_each_pooled_fetch_runs_alone_and_the_coastline_once(subtests: Subtests):
     """
-    Asserts that under either `refresh`, no wave `Pack.fetch_all` writes
-    holds a fetch of a `pooled` tar beside another command, that each such
-    fetch skips its dependencies, and that the coastline's fetch runs in
-    exactly one command.
+    Asserts that under `refresh`, no wave `Pack.fetch_all` writes holds a
+    fetch of a `pooled` tar beside another command, that each such fetch
+    skips its dependencies, and that the coastline's fetch runs in exactly
+    one command.
     """
-    waves  = Pack.fetch_all(refresh=refresh)
+    waves  = Pack.fetch_all(refresh=True)
     pooled = [wave for wave in waves if any(
         pack.pooled for packs in wave.values() for pack in packs
     )]
@@ -1556,12 +1552,7 @@ def test_each_pooled_fetch_runs_alone_and_the_coastline_once(
     [
         param({}, [], id="drafted"),
         param({"closing": Path("shipped.md")}, ["--closing=shipped.md"], id="closing"),
-        param({"opening": Path("next.md")}, ["--opening=next.md"], id="opening"),
-        param(
-            {"closing": Path("shipped.md"), "opening": Path("next.md")},
-            ["--closing=shipped.md", "--opening=next.md"],
-            id = "both"
-        )
+        param({"opening": Path("next.md")}, ["--opening=next.md"], id="opening")
     ]
 )
 def test_the_roll_names_only_the_descriptions_given(

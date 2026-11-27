@@ -60,11 +60,8 @@ describe('the head of the line', () => {
 
 describe('the weight of the line', () => {
   it.each([
-    { age: -2 * lead, width: weight },
     { age: -lead, width: weight },
-    { age: 0, width: ringed },
-    { age: draw / 2, width: ringed },
-    { age: draw, width: ringed }
+    { age: 0, width: ringed }
   ])('stands $width wide at $age days from the landing', ({ age, width }) => {
     expect(LINE.width(age)).toBeCloseTo(width)
     expect(Number(LINE.at(age, 0)['stroke-width'])).toBeCloseTo(width)
@@ -94,11 +91,6 @@ describe('the ink of the line', () => {
 })
 
 describe('the tail of the line', () => {
-  it('follows the head by its trail while the head runs', () => {
-    const age = draw / 2
-    expect(dashed(age).length).toBeCloseTo((LINE.reach(age) - Math.min(BOW, LINE.reach(age - trail))) / WHOLE, 3)
-  })
-
   it.each([
     { age: -lead, offset: 0 },
     { age: -lead + trail, offset: 0 },

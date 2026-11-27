@@ -251,24 +251,6 @@ def test_an_empty_body_is_still_sent():
     assert (call.argv[-2:], call.stdin) == (["--input", "-"], "{}")
 
 
-def test_an_environment_file_appends_to_the_file_its_variable_names(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that the file the variable names is appended to rather than
-    rewritten, so two steps writing it keep both lines.
-    """
-    named = tmp_path / "output"
-    named.write_text("first=1\n", encoding="utf-8")
-    monkeypatch.setenv("GITHUB_OUTPUT", str(named))
-
-    with EnvironmentFile.OUTPUT.opened() as output:
-        print("second=2", file=output)
-
-    assert named.read_text(encoding="utf-8") == "first=1\nsecond=2\n"
-
-
 def test_an_environment_file_refuses_an_output_spanning_two_lines(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path

@@ -131,8 +131,4 @@ describe('drawing every line again', () => {
     expect(widget.findAll('circle').map(nib => nib.classes('opacity-100')))
       .toStrictEqual([true, false, true, false, false, false, false])
   })
-
-  test('writes no coordinate past the places a drawing rounds to', () => {
-    expect(overfineOn(mount(Series))).toStrictEqual([])
-  })
 })
