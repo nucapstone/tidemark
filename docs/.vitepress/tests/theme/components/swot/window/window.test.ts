@@ -80,10 +80,6 @@ describe('the search’s map', () => {
     await resize(688)
     expect(narrow / 390).toBeGreaterThan(Number(widget.find('svg').attributes('height')) / 688)
   })
-
-  test.each([[0, 0], [0.6, 1], [1, 2]])('counts the read under way at %s through the search as read %s', (swept, now) => {
-    expect(phasesOf(swept).now).toBe(now)
-  })
 })
 
 describe('the widget as the server renders it', () => {

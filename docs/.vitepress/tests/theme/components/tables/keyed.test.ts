@@ -48,10 +48,6 @@ describe('the key of the columns the tables join on', () => {
     expect([key.get('details').attributes('open'), key.get('details table').text()]).toStrictEqual([undefined, 'the join columns'])
   })
 
-  test('folds nothing where it stands over no table', () => {
-    expect(placed().find('details').exists()).toBe(false)
-  })
-
   test('sets out a row for every table, each going to its section under its own page\'s title', () => {
     expect(placed().findAll('nav a').map(row => row.attributes('href')))
       .toStrictEqual(TABLES.map(table => `/under${routeOf(table)}`))

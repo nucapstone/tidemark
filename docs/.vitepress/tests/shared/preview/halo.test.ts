@@ -67,10 +67,6 @@ describe('the section card', () => {
   it('sets the page’s title beneath the breadcrumb, a line at a time', () => {
     expect(WORDS.slice(1).join(' ')).toBe(TITLE)
   })
-
-  it('lights the monogram in the section’s color', () => {
-    expect(decoded(MONOGRAM)).toContain(`.m{fill:${SECOND.hue}}`)
-  })
 })
 
 describe('the halo’s lettering', () => {

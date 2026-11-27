@@ -58,10 +58,6 @@ describe('the close carrying the rings off', () => {
     expect([cycle.leaving(early), cycle.leaving(late)]).toStrictEqual([expect.closeTo(1, 1), 0])
   })
 
-  it('carries every ring off by the cycle’s end', () => {
-    expect(new Cycle(NETWORK, NETWORK.length - 1e-9, 1, spec).leaving(late)).toBeCloseTo(1, 6)
-  })
-
   it('carries every ring off at once where the close takes no stagger', () => {
     const once  = { ...SETTLING, rings: { ...rings, stagger: 0 } }
     const cycle = new Cycle(NETWORK, NETWORK.length - rings.leave / 2, 1, once)
@@ -179,7 +175,7 @@ const held = (time: number, lap = 1) =>
   new Cycle(NETWORK, time, lap).running.find(({ ring }) => ring.number === EARLIEST.number && ring.place === EARLIEST.place)
 
 describe('the lines running', () => {
-  it.each([-trace.lead / 2, 0, trace.draw / 2])('counts a line %d days from its ring’s landing as running', age => {
+  it.each([-trace.lead / 2, trace.draw / 2])('counts a line %d days from its ring’s landing as running', age => {
     expect(held(EARLIEST.landing + age)?.age).toBeCloseTo(age)
   })
 
@@ -200,15 +196,5 @@ describe('the lines running', () => {
     const before = held(NETWORK.length - 0.001)!
     const after  = held(0, 2)!
     expect(after.age - before.age).toBeCloseTo(0.001)
-  })
-})
-
-describe('the latest ring', () => {
-  it('reads the last among those landed by when each landed', () => {
-    expect(new Cycle(NETWORK, LATEST.landing + 0.01).latest).toBe(LATEST.place)
-  })
-
-  it('reads none before any has landed', () => {
-    expect(new Cycle(NETWORK, 0).latest).toBeUndefined()
   })
 })

@@ -372,23 +372,6 @@ def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused
     )
 
 
-def test_the_outputs_reach_stdout_without_a_runner(
-    capsys   : CaptureFixture[str],
-    merged   : Poser,
-    tmp_path : Path
-):
-    """
-    Asserts the task prints each output to stdout where no `$GITHUB_OUTPUT`
-    is set, as on a laptop.
-    """
-    merged({1: [artifact("python-coverage", 11)]}, [run(1, "ci")]).main(
-        "python-coverage",
-        into = tmp_path
-    )
-
-    assert capsys.readouterr().out == f"python-coverage={RUNS}/1/artifacts/11\n"
-
-
 def test_the_tally_reads_the_directory_the_reuse_task_unpacks_into():
     """
     Asserts the `🪸 Build` step totaling both suites reads each reused

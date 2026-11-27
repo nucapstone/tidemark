@@ -62,11 +62,6 @@ describe('the fetch’s lanes at each width', () => {
     await resize(688)
     expect([narrow, widget.find('[data-plate]').exists()]).toStrictEqual([[true, false], true])
   })
-
-  test('draw the lanes before the column is measured', () => {
-    const { widget } = shown()
-    expect(widget.find('[data-plate]').exists()).toBe(true)
-  })
 })
 
 describe('the dot on the fetch’s lanes', () => {

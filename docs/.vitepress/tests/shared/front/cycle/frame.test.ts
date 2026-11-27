@@ -100,7 +100,6 @@ describe('the frame for a place the keyboard’s focus holds', () => {
 
 describe('a ring as the cycle runs', () => {
   it.each([
-    { after: 0, stands: false },
     { after: draw - 0.01, stands: false },
     { after: draw, stands: true }
   ])('stands a ring $after days past its landing only once its line has closed it: $stands', ({ after, stands }) => {

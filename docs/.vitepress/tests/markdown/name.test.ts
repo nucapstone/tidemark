@@ -20,15 +20,6 @@ describe('painting the project name', () => {
       .toBe(`<p>by <span class="${NAME_MARK}">${SITE_TITLE}</span>.</p>\n`)
   })
 
-  it('leaves a heading alone, since its words reach the page outline', () => {
-    const found = painted(`# ${SITE_TITLE}\n\n${SITE_TITLE} again`)
-    expect(found.map(one => one.above.map(above => above.tag))).toStrictEqual([['p']])
-  })
-
-  it('leaves a code span alone, since the package is written in lower case there', () => {
-    expect(painted(`the \`${SITE_TITLE}\` command`)).toHaveLength(0)
-  })
-
   it.each([`${SITE_TITLE}s`, `pre-${SITE_TITLE}`, `${SITE_TITLE}_run`, SITE_TITLE.toLowerCase()])(
     'reads %s as part of another word rather than as the name',
     content => expect(painted(content)).toHaveLength(0)

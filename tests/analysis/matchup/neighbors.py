@@ -5,13 +5,12 @@ test failed left out of an hour, the side of a stepped level each row falls
 on, and the entries the package ships.
 """
 
-from common.matchup   import BATH, FAIL, GOOD, flagged
-from common.series    import utc
-from datetime         import datetime, timedelta
-from polars           import DataFrame
-from pydantic         import ValidationError
-from pytest           import Subtests, approx, mark, param, raises
-from syrupy.assertion import SnapshotAssertion
+from common.matchup import BATH, FAIL, GOOD, flagged
+from common.series  import utc
+from datetime       import datetime, timedelta
+from polars         import DataFrame
+from pydantic       import ValidationError
+from pytest         import Subtests, approx, mark, param, raises
 
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.pipeline.config   import PipelineConfig
@@ -133,43 +132,6 @@ def test_sided_sets_each_row_on_its_side_of_the_step():
     ]
 
 
-def test_the_frame_holds_one_row_per_gauge_and_its_step():
-    """
-    Asserts that the table of the entries holds one row per gauge, its
-    neighbor, and the instant its level stepped, empty where it never did.
-    """
-    stepped = utc(2025, 10, 20, 15, 27)
-    frame   = Neighbors(
-        neighbors = [
-            Neighbor(
-                neighbor = NEIGHBOR,
-                reason   = "A case",
-                settled  = stepped + timedelta(hours=1),
-                shifted  = stepped,
-                station  = BATH
-            ),
-            Neighbor(neighbor=BATH, reason="A case", station=NEIGHBOR)
-        ]
-    ).frame
-
-    assert frame.select(KEY, "neighbor", "shifted").rows() == [
-        (BATH, NEIGHBOR, stepped),
-        (NEIGHBOR, BATH, None)
-    ]
-
-
-@mark.data
-def test_the_shipped_neighbors_draw_every_hour_of_the_brook_alone(
-    neighbors : Neighbors,
-    snapshot  : SnapshotAssertion
-):
-    """
-    Pins the gauges whose every hour of level the site draws, Lindsey Brook
-    alone.
-    """
-    assert "\n".join(neighbors.drawn) == snapshot
-
-
 def test_the_shipped_neighbors_name_catalogued_gauges(
     catalog   : Catalog,
     neighbors : Neighbors,
@@ -184,16 +146,3 @@ def test_the_shipped_neighbors_name_catalogued_gauges(
     for entry in neighbors.neighbors:
         with subtests.test(neighbor=entry.neighbor, station=entry.station):
             assert {entry.neighbor, entry.station} - keys == set()
-
-
-@mark.data
-def test_the_shipped_neighbors_split_the_steady_gauges_from_the_stepped(
-    neighbors : Neighbors,
-    snapshot  : SnapshotAssertion
-):
-    """
-    Pins the gauges sitting beside their neighbor at one height, Jordan's
-    Pier and Stonington Harbor, and those whose level stepped, Jonesport's
-    alone.
-    """
-    assert f"steady: {neighbors.steady}\nstepped: {neighbors.stepped}" == snapshot

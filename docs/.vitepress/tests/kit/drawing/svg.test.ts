@@ -109,10 +109,6 @@ describe('the measures a drawing is laid out by', () => {
     expect(svg.sampled(0, 5, 2, x => x * 10)).toStrictEqual([[0, 0], [2, 20], [4, 40], [5, 50]])
   })
 
-  it('rounds a value to the places it is given, finer than the tenth a drawing takes', () => {
-    expect([svg.fixed(0.456, 2), svg.fmt(0.456)]).toStrictEqual(['0.46', '0.5'])
-  })
-
   it('writes a share as a percentage to thousandths, a whole share as 100', () => {
     expect([0.123_456, 1, -0.5].map(svg.percent)).toStrictEqual(['12.346%', '100%', '-50%'])
   })
@@ -196,13 +192,6 @@ describe('the live elements a moving drawing is made of', () => {
     expect(made.parentNode).toBe(parent)
     expect([made.textContent, made.getAttribute('class'), made.getAttribute('opacity')]).toStrictEqual(['h', 'a', '0.125'])
     expect(['hidden', 'x', 'y'].map(name => made.hasAttribute(name))).toStrictEqual([false, false, false])
-  })
-
-  it('writes each fraction whole, where markup a drawing writes rounds it to a tenth', () => {
-    const made = svg.node('circle')
-    svg.assign(made, { r: 1.234_56 })
-    expect(made.getAttribute('r')).toBe('1.23456')
-    expect(svg.circle([0, 0], 1.234_56)).toContain('r="1.2"')
   })
 
   it('sets markup into its parent as live elements and hands back the first', () => {

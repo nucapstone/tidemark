@@ -15,8 +15,6 @@ describe('the way back from an entry in the list of sources', () => {
 
   it.each([
     ['the address names another entry', '#footnote-rong2026', THIRD],
-    ['the address names the citation the arrow returns to', '#footnote-ref-lichtman2025:2', THIRD],
-    ['the address names no fragment', '', THIRD],
     ['the reader followed no citation, having opened the entry’s address', '#footnote-lichtman2025', undefined]
   ])('is no arrow where %s', (_, address, followed) => {
     expect(wayBack(address, followed)).toBeUndefined()

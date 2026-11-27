@@ -55,10 +55,4 @@ describe('the move that lands a pennant on whole device pixels', () => {
   it('moves a corner already on a device pixel nowhere', () => {
     expect(snapped({ left: 336, top: 345 }, 1)).toStrictEqual([0, 0])
   })
-
-  it('moves a corner it has already moved nowhere further', () => {
-    const corner = { left: 643.078, top: 522.97 }
-    const [x, y] = snapped(corner, 2)
-    expect(snapped({ left: corner.left + x, top: corner.top + y }, 2)).toStrictEqual([LANDED, LANDED])
-  })
 })

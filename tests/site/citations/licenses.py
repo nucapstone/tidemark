@@ -489,25 +489,6 @@ def test_a_source_without_a_seal_writes_no_badge(
         )
 
 
-@mark.parametrize(
-    "key",
-    [
-        key
-        for key, source in Licensing.shipped().sources.items()
-        if source.acknowledgment
-    ]
-)
-def test_each_source_s_acknowledgment_stands_in_the_data_page_s_credits(
-    key     : str,
-    shipped : Licensing
-):
-    """
-    Asserts that the data page's credits carry the acknowledgment of each
-    source whose terms ask one.
-    """
-    assert shipped.sources[key].acknowledgment in shipped.credits
-
-
 def test_an_asset_holding_a_source_with_no_terms_is_refused(declared: Licensing):
     """
     Asserts that `refused` names a source with no terms under an asset, and

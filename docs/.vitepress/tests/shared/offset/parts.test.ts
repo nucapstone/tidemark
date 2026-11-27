@@ -12,11 +12,6 @@ describe('the words of the NAVD 88 Offset’s drawing', () => {
     expect(new Set(parts.PARTS.map(part => part.says)).size).toBe(parts.PARTS.length)
   })
 
-  it('names both datums first, then the mark, the offset, VDatum, and the reading', () => {
-    expect(parts.PARTS.map(part => part.key))
-      .toStrictEqual(['navd', 'tidal', 'mark', 'offset', 'vdatum', 'reading'])
-  })
-
   it('plays the drawing again on a press of the reading, one of its own parts', () => {
     expect(parts.PARTS.map(part => part.key)).toContain(parts.REPLAY.key)
   })

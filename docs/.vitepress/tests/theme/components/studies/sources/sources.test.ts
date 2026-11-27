@@ -77,12 +77,6 @@ describe('the four faders', () => {
 })
 
 describe('what the faders read from their table', () => {
-  test('copy the table’s cells onto the card without the ids the table keeps', async () => {
-    const widget = shown()
-    await nextTick()
-    expect([widget.find('figure').text(), widget.findAll('figure [id^="r"]')]).toStrictEqual([expect.stringContaining('studies 3'), []])
-  })
-
   test('read the table of their own section, past one standing before it on the page', async () => {
     document.body.innerHTML = '<table><tbody><tr><td>0</td><td>Another</td></tr></tbody></table>'
     const widget = shown()

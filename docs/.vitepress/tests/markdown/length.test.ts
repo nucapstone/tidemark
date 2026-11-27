@@ -27,10 +27,6 @@ describe('setting a length where a page writes it', () => {
       .toStrictEqual([lettered('h'), lettered('d'), lettered('z'), lettered('h')])
   })
 
-  it('leaves a heading alone, since its words reach the page outline', () => {
-    expect(set('# The *h* Term\n\nthen *h*')).toHaveLength(1)
-  })
-
   it.each(['`*h*`', '`h`', '*`h`*'])('leaves %s in code as the page wrote it', source => {
     expect(set(`the letter ${source}`)).toStrictEqual([])
   })

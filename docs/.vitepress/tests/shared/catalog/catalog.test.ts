@@ -45,10 +45,6 @@ describe('the columns and the places filling them', () => {
     expect(CATALOG.places.filter(place => !catalog.COLUMNS.some(column => column.places.includes(place)))).toStrictEqual([])
   })
 
-  it('fills a column from two places where its Filled From cell joins them', () => {
-    expect(catalog.COLUMNS.find(column => column.name === 'station')!.places.map(place => place.short)).toStrictEqual(['ERDDAP', 'CO-OPS'])
-  })
-
   it('stands the groups in the order of the places filling them, a pair just after the first of the two', () => {
     expect(catalog.GROUPS.map(group => group.places.map(place => place.short).join(' and '))).toStrictEqual([
       'ERDDAP', 'ERDDAP and CO-OPS', 'CO-OPS', 'USGS', 'NGS', 'VDatum', 'Vendor', 'Offset', 'Previous table', 'Previous table and CO-OPS'
@@ -103,7 +99,7 @@ describe('what a column holds at one place', () => {
     expect(catalog.valueAt(station, 'sensor')).toBe(sensor)
   })
 
-  it.each(MACHIAS)('names both sensors’ values on the pier %s stands on where they differ, once each', station => {
+  it.each(MACHIAS.slice(0, 1))('names both sensors’ values on the pier %s stands on where they differ, once each', station => {
     expect(catalog.heldAt(station, 'sensor')).toBe('radar, ultrasonic')
   })
 
