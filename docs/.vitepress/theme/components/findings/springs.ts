@@ -57,11 +57,11 @@ export class Springs {
    */
   step(ms: number): boolean {
     const span  = Math.min(ms, FRAME.longest)
-    const steps = Math.max(1, Math.ceil(span / FRAME.step))
-    const each  = span / steps / 1000
+    const steps = span > 0 ? Math.ceil(span / FRAME.step) : 0
+    const each  = span / (steps || 1) / 1000
     let moving = false
     for (const one of this.#each.values()) {
-      for (let k = 0; k < steps && each > 0; k += 1) one.level = risen(one.level, one.to, each, { ...RISE, damping: one.damping, hertz: one.hertz })
+      for (let k = 0; k < steps; k += 1) one.level = risen(one.level, one.to, each, { ...RISE, damping: one.damping, hertz: one.hertz })
       if (Math.abs(one.level.y - one.to) < 0.001 && Math.abs(one.level.v) < 0.004) one.level = { a: 0, v: 0, y: one.to }
       else moving = true
     }

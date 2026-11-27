@@ -886,6 +886,21 @@ class Comparison(ComparedTables):
             )
         )
 
+    def statistic_tables(self, catalog: Catalog) -> str:
+        """
+        Writes the two statistics tables the page sets out, the anchors'
+        and the targets', each under the sentence naming its gauges and the
+        units its columns take.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+        """
+        return "\n\n".join(
+            f"The statistics at each {kind}, every difference in centimeters "
+            f"to a tenth.\n\n{self.statistics(anchor, catalog)}"
+            for kind, anchor in (("anchor", True), ("target", False))
+        )
+
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """
         Writes the statistics of each anchor's residuals, or of each
@@ -996,21 +1011,6 @@ class Comparison(ComparedTables):
 
         return "\n\n".join(
             written(entry) for entry in neighbors.neighbors if entry.shifted
-        )
-
-    def tabled(self, catalog: Catalog) -> str:
-        """
-        Writes the two statistics tables the page sets out, the anchors'
-        and the targets', each under the sentence naming its gauges and the
-        units its columns take.
-
-        Args:
-            catalog: The station catalog naming each gauge.
-        """
-        return "\n\n".join(
-            f"The statistics at each {kind}, every difference in centimeters "
-            f"to a tenth.\n\n{self.statistics(anchor, catalog)}"
-            for kind, anchor in (("anchor", True), ("target", False))
         )
 
 

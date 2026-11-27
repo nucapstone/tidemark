@@ -2,7 +2,7 @@ import * as svg from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
 import { FARTHEST, STATES, WIDEST, bare, plain, stateOf, type Ridge } from '../../../lib/shared/findings/ridges.ts'
-import { Chip } from '../reproduce/parts.tsx'
+import { CHIP } from './tidal.tsx'
 import { INK, NEUTRAL, QUIET, STEEL, deeper, paintOf, tint, trackOf } from './ridging.ts'
 
 /**
@@ -60,14 +60,14 @@ const figured = (words: string, value: number, most: number, signed: boolean, wi
   const state = stateOf(size)
   const way   = signed ? value < 0 ? -1 : 1 : 0
   return (
-    <Chip glyph='none' style={{ color: INK, height: '30px', justifyContent: 'center', padding: '0', width: `${wide}px` }}>
+    <span class={CHIP({ tone: 'ink' })} style={{ height: '30px', justifyContent: 'center', padding: '0', width: `${wide}px` }}>
       <span class='grid justify-items-center gap-2 leading-14'>
         <span>{words}</span>
         <span class='flex h-10 items-center'>
           {barOf(wide - 36, way, { from: 0, paint: paintOf(state), to: Math.min(1, size / most) }, trackOf(state))}
         </span>
       </span>
-    </Chip>
+    </span>
   )
 }
 

@@ -86,6 +86,9 @@ describe('the bar over the groups', () => {
     expect(rowOf(widget, FIRST).attributes('aria-pressed')).toBe('false')
   })
 
+})
+
+describe('the pick', () => {
   test('clears the pick on a press outside every row and the bar', async () => {
     const widget = mount(Ridges, { attachTo: document.body })
     await rowOf(widget, FIRST).trigger('click')
@@ -94,6 +97,9 @@ describe('the bar over the groups', () => {
     expect(rowOf(widget, FIRST).attributes('aria-pressed')).toBe('false')
   })
 
+})
+
+describe('the key and the phone column', () => {
   test('opens and closes the key on its press, each mark named in words', async () => {
     const widget = mount(Ridges)
     const press  = widget.get('button[aria-expanded]')

@@ -14,7 +14,7 @@ export interface Ridge extends Summary {
   readonly bias      : number
   readonly deviation : number
   readonly far       : boolean
-  readonly kept      : readonly number[]
+  readonly kept      : number[]
   readonly q1        : number
   readonly q3        : number
   readonly short     : string
@@ -99,7 +99,7 @@ export function densityOf(values: readonly number[], at: readonly number[], widt
  * Silverman's bandwidth for sorted `values` of spread `sd`, held to `least`
  * centimeters or more.
  */
-export function bandwidthOf(values: readonly number[], sd: number, least: number): number {
+export function bandwidthOf(values: number[], sd: number, least: number): number {
   const iqr = quantileSorted(values, 0.75)! - quantileSorted(values, 0.25)!
   return Math.max(least, 0.9 * Math.min(sd, iqr / 1.34) * values.length ** -0.2)
 }
@@ -107,7 +107,7 @@ export function bandwidthOf(values: readonly number[], sd: number, least: number
 function ridgeOf(summary: Summary & { bias: number, deviation: number }): Ridge {
   const kept = TRACES.filter(trace => trace.station === summary.station && !trace.screened)
     .map(trace => trace.residual)
-    .sort((a, b) => a - b)
+    .toSorted((a, b) => a - b)
   return {
     ...summary,
     far   : summary.bias < FAR,

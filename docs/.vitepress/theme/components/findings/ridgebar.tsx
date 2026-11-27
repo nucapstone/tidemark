@@ -1,0 +1,101 @@
+import * as svg      from '@tidemark/kit/drawing'
+import type { VNode } from 'vue'
+
+import * as ridges                    from '../../../lib/shared/findings/ridges.ts'
+import { LOOK }                       from '../../shared/drawn.tsx'
+import { legend }                     from './bars.tsx'
+import { Locator }                    from './locator.tsx'
+import { HINT, PARTS, WASH, plainOf, type Frame } from './ridgeset.ts'
+import { INK }                        from './ridging.ts'
+
+type Ridge = ridges.Ridge
+
+const shown  = (value: number | null): string => value === null ? '—' : ridges.plain(value)
+const signed = (value: number | null): string => value === null ? '—' : ridges.bare(value)
+
+/**
+ * A figure of the pointed gauge in words, its name quiet and its value in ink.
+ */
+const figure = (words: string, value: string): VNode => (
+  <span class='caps whitespace-nowrap text-quiet'>{words} <span class='text-ink tabular-nums'>{value}</span></span>
+)
+
+/**
+ * The pointed gauge's figures, on a grid of two columns on a phone so pointing
+ * never moves its rows, else as one wrapped line.
+ */
+const factsOf = (gauge: Ridge, phone: boolean): VNode => {
+  const words = [
+    figure('Bias', signed(gauge.bias)),
+    figure('SD', `±${shown(gauge.deviation)}`),
+    figure('RMSD', shown(gauge.rmsd)),
+    figure('Median', signed(gauge.median)),
+    figure('Passes', String(gauge.passes)),
+    figure('Screened', String(gauge.screened))
+  ]
+  return phone
+    ? <div class='grid grid-cols-[repeat(2,max-content)] items-start gap-x-14 gap-y-4'>{words}</div>
+    : <div class='flex flex-wrap gap-x-16 gap-y-4'>{words}</div>
+}
+
+/**
+ * One of the bar's two faces, stacked on the other so the bar keeps one
+ * height, fading in after the other fades out.
+ */
+const layer = (frame: Frame, seen: boolean, inner: VNode): VNode => (
+  <div aria-hidden={seen ? undefined : 'true'} class='min-w-0' style={{
+    gridArea: '1 / 1', opacity: seen ? 1 : 0, visibility: seen ? 'visible' : 'hidden',
+    transition: frame.still ? 'none' : seen ? `opacity 180ms ${svg.EASED} 110ms, visibility 0ms linear 110ms` : `opacity 100ms ${svg.EASED}, visibility 0ms linear 100ms`
+  }}>{inner}</div>
+)
+
+/**
+ * The bar's words: the sentence it opens on, and over it the name and figures
+ * of `sized`, the gauge last named, held hidden so the bar keeps one height.
+ */
+const cellOf = (frame: Frame, sized: Ridge): VNode => (
+  <div class='grid min-w-0'>
+    {layer(frame, !frame.on, <p class={PARTS.hint()}>{HINT}</p>)}
+    {layer(frame, Boolean(frame.on), (
+      <div class='grid content-start gap-6'>
+        <p class={[PARTS.title(), frame.is ? 'truncate' : '']} style={{ color: INK }}>{sized.short}</p>
+        {factsOf(sized, frame.is)}
+      </div>
+    ))}
+  </div>
+)
+
+/**
+ * The press that opens and closes the key.
+ */
+const pressOf = (frame: Frame): VNode => (
+  <button aria-expanded={frame.opened} class={[LOOK.press(), 'shrink-0 self-start whitespace-nowrap']} onClick={frame.toggleKey} type='button'>
+    {frame.opened ? 'Hide key' : 'Key'}
+  </button>
+)
+
+/**
+ * The one bar that stays at the top: the small map, the figures of the gauge
+ * reached, the press for the key, and the key where it is open.
+ */
+export const barOf = (frame: Frame): VNode => {
+  const { is, laid, on, told } = frame
+  const hue   = on ? INK : 'var(--tm-link)'
+  const cell  = cellOf(frame, told ?? ridges.RIDGES[0]!)
+  const press = pressOf(frame)
+  return (
+    <div class={PARTS.bar()} data-header='' style={{
+      background: on ? WASH.reached : WASH.bar, borderColor: hue, padding: is ? '8px' : '8px 10px',
+      top: `${frame.top + 8}px`, transition: frame.still ? 'none' : `background-color 220ms ${svg.EASED}, border-color 220ms ${svg.EASED}`
+    }}>
+      <div aria-hidden='true' class='pointer-events-none absolute bg-raised' style={{ bottom: '100%', height: '9px', left: '-17px', right: '-14px' }} />
+      <div class={['flex items-start', is ? 'gap-10' : 'gap-14']}>
+        <Locator among={ridges.RIDGES} dot={gauge => plainOf(gauge).line} height={laid.map[1]} hue={told ? INK : hue} shown={on} still={frame.still} width={laid.map[0]} />
+        {is
+          ? <div class='grid min-w-0 flex-1 content-start gap-8'>{cell}{press}</div>
+          : [<div class='grid min-w-0 flex-1'>{cell}</div>, press]}
+      </div>
+      {frame.opened ? legend(is) : null}
+    </div>
+  )
+}
