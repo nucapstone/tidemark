@@ -14,7 +14,7 @@ from abc                import abstractmethod
 from collections.abc    import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
-from datetime           import UTC, datetime
+from datetime           import UTC, datetime, timedelta
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
@@ -510,7 +510,8 @@ class Site(Manager):
     """
     The packages `docs/package.json` pins for the site, read through `bun
     outdated`, which draws a table naming the latest release of each one
-    that trails it. Each is dated through `bun info` and checked against the
+    that trails it. Each is moved to the newest release the window holds
+    back no further, dated through `bun info`, and checked against the
     advisories `bun audit` reports.
     """
 
@@ -523,17 +524,37 @@ class Site(Manager):
         current : str,
         name    : str,
         newest  : str
-    ) -> Lift:
+    ) -> Lift | None:
         """
-        Builds the lift of the package `name` from `current` to `newest`,
-        dated through `bun info`, with each advisory `audited` names against
-        the package whose range leaves `newest` out.
+        Builds the lift of the package `name` from `current` to the newest
+        stable release no later than `newest` that is older than the window
+        `docs/bunfig.toml` sets, dated through `bun info`, with each advisory
+        `audited` names against the package whose range leaves it out, or
+        nothing where no release inside that bound passes `current`.
         """
-        published = check_output(
-            ["bun", "info", name, "time", "--json"],
-            cwd  = cls.folder,
-            text = True
+        published = from_json(
+            check_output(
+                ["bun", "info", name, "time", "--json"],
+                cwd  = cls.folder,
+                text = True
+            )
         )
+        cutoff = datetime.now(UTC) - timedelta(seconds=cls.window())
+        aged   = {
+            version: released
+            for version, released in (
+                (version, datetime.fromisoformat(released))
+                for version, released in published.items()
+                if version not in ("created", "modified")
+            )
+            if released <= cutoff
+            and not Version(version).is_prerelease
+            and Version(current) < Version(version) <= Version(newest)
+        }
+        if not aged:
+            return None
+
+        newest = max(aged, key=Version)
         return Lift(
             clears = tuple(
                 advisory.id
@@ -544,8 +565,18 @@ class Site(Manager):
             home     = str(cls.folder / "package.json"),
             name     = name,
             newest   = newest,
-            released = from_json(published)[newest]
+            released = aged[newest]
         )
+
+    @classmethod
+    def window(cls) -> int:
+        """
+        Reads the seconds `docs/bunfig.toml` holds a release back for, which
+        Bun's `install.minimumReleaseAge` sets.
+        """
+        return parse(
+            (cls.folder / "bunfig.toml").read_text(encoding="utf-8")
+        )["install"]["minimumReleaseAge"]
 
     @classmethod
     def read(cls) -> Self:

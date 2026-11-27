@@ -273,6 +273,43 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
     assert not any(call.startswith("bun") for call in calls())
 
 
+@mark.parametrize(
+    "file, pattern, replacement, uv, bun",
+    [
+        param(
+            "docs/bunfig.toml", "259200", "86400", "P3D", "86400",
+            id = "a shorter site window"
+        ),
+        param(
+            "pyproject.toml", '"P3D"', '"P1D"', "P1D", "259200",
+            id = "a shorter uv window"
+        )
+    ]
+)
+def test_two_release_windows_that_differ_fail_the_task_naming_both_files(
+    audited     : Copy,
+    bun         : str,
+    file        : str,
+    pattern     : str,
+    replacement : str,
+    uv          : str
+):
+    """
+    Pins that the task fails where the window
+    `pyproject.toml` sets and the one `docs/bunfig.toml` sets differ, naming
+    both files and the two windows.
+    """
+    audited.drift(file, pattern, replacement)
+    ran = checked(audited)
+
+    assert ran.returncode == 1
+    assert ran.stderr == (
+        f"pyproject.toml sets exclude-newer at {uv} and docs/bunfig.toml sets "
+        f"minimumReleaseAge at {bun} seconds, so set both to the same number "
+        "of days\n"
+    )
+
+
 def test_a_drifted_installer_fails_the_task_naming_the_command(
     audited     : Copy,
     calls       : Calls,

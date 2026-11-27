@@ -734,6 +734,40 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
     )
 
 
+def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one_does(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that the site report lifts a package to the newest stable
+    release older than the window `docs/bunfig.toml` sets, passing over a
+    later release inside it, and makes no lift of a package whose only newer
+    release is inside it.
+    """
+    bar    = "\N{BOX DRAWINGS LIGHT VERTICAL}"
+    aged   = (datetime.now(UTC) - timedelta(seconds=Site.window() + 3600)).isoformat()
+    inside = (datetime.now(UTC) - timedelta(seconds=Site.window() - 3600)).isoformat()
+    fp.register(
+        ["bun", "outdated"],
+        stdout = f"{bar} Package {bar} Current {bar} Update {bar} Latest {bar}\n"
+        f"{bar} vite {bar} 8.3.0 {bar} 8.3.3 {bar} 8.3.3 {bar}\n"
+        f"{bar} katex {bar} 0.18.2 {bar} 0.19.0 {bar} 0.19.0 {bar}\n"
+    )
+    fp.register(
+        ["bun", "info", "vite", "time", "--json"],
+        stdout = dumps({"8.3.1": aged, "8.3.2-rc.1": aged, "8.3.3": inside})
+    )
+    fp.register(
+        ["bun", "info", "katex", "time", "--json"],
+        stdout = dumps({"created": aged, "0.19.0": inside})
+    )
+    monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
+
+    assert [(lift.name, lift.newest) for lift in Site.read().lifts] == [
+        ("vite", "8.3.1")
+    ]
+
+
 @mark.parametrize(
     "lifts, pinned, updates",
     [
