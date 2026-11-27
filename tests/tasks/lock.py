@@ -12,12 +12,15 @@ advisory `mise audit` reports against a tool `.mise/config.toml` pins. `bun
 audit` and the tool audit pass over an advisory `AUDIT_IGNORE` lists only
 while no release patches it.
 
-Each case runs the task over the scratch copy the `audited` fixture makes,
-behind stand-ins for `bun`, `gh`, `mise`, and `uv`, which write each call
-they receive to a file, beside the variables `lock:check` sets on a `mise`
-call, and answer as the case sets, so no case touches the checkout's own
-lockfile and only the `network` case, whose `gh` reads GitHub's advisory
-API, reaches the network.
+A relock resolves the release of a package older than the window
+`pyproject.toml` and `docs/bunfig.toml` set, rather than the one inside it,
+through the real `uv` and `bun` against an index and a registry a loopback
+server answers. Each other case runs the task over the scratch copy the
+`audited` fixture makes, behind stand-ins for `bun`, `gh`, `mise`, and
+`uv`, which write each call they receive to a file, beside the variables
+`lock:check` sets on a `mise` call, and answer as the case sets, so no case
+touches the checkout's own lockfile and only the `network` case, whose `gh`
+reads GitHub's advisory API, reaches the network.
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -61,8 +64,6 @@ LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json"
 MINIMUM  = "mise config get --file .mise/config.toml min_version"
 # `NEWEST` audits 3.15.3, the release a case names as the newest Python.
 NEWEST = "MISE_LOG_LEVEL=error mise audit --json -C / python@3.15.3"
-# `RELEASES` gives each release of the package `registry` serves its age in days.
-RELEASES = {"1.0.0": 10, "2.0.0": 1}
 PRUNE  = (
     "which no config declares, so prune it with mise lock, or delete its "
     "section where mise lock keeps it"
@@ -1010,31 +1011,34 @@ def wheel(version: str) -> bytes:
 @fixture
 def registry() -> Iterator[str]:
     """
-    Serves the package `pkg` at each release `RELEASES` lists from a local
-    server, as a PEP 691 JSON index carrying each file's `upload-time` under
-    `/simple/pkg/` and as an npm registry document carrying each release's
-    `time` under `/pkg`, yielding the server's address.
+    Serves the package `pkg` at a ten-day-old and a one-day-old release
+    from a local server, as a PEP 691 JSON index carrying each file's
+    `upload-time` under `/simple/pkg/` and as an npm registry document
+    carrying each release's `time` under `/pkg`, yielding the server's
+    address.
     """
-    wheels = {version: wheel(version) for version in RELEASES}
+    ages   = {"1.0.0": 10, "2.0.0": 1}
+    wheels = {version: wheel(version) for version in ages}
     now    = datetime.now(timezone.utc)
     stamps = {
         version: (now - timedelta(days=days)).isoformat()
-        for version, days in RELEASES.items()
+        for version, days in ages.items()
     }
 
     class Handler(BaseHTTPRequestHandler):
+
         def answer(self, *, head: bool):
             address = f"http://127.0.0.1:{self.server.server_port}"
 
             if self.path == "/simple/pkg/":
                 body = dumps(
                     {
-                        "meta"  : {"api-version" : "1.1"},
                         "name"  : "pkg",
+                        "meta"  : {"api-version": "1.1"},
                         "files" : [
                             {
                                 "filename"    : f"pkg-{version}-py3-none-any.whl",
-                                "hashes"      : {"sha256" : sha256(content).hexdigest()},
+                                "hashes"      : {"sha256": sha256(content).hexdigest()},
                                 "upload-time" : stamps[version],
                                 "url"         : f"{address}/files/{version}.whl"
                             }
@@ -1045,14 +1049,14 @@ def registry() -> Iterator[str]:
             elif self.path == "/pkg":
                 body = dumps(
                     {
-                        "dist-tags" : {"latest" : "2.0.0"},
                         "name"      : "pkg",
                         "time"      : stamps,
+                        "dist-tags" : {"latest": "2.0.0"},
                         "versions"  : {
                             version: {
-                                "dist"    : {"tarball" : f"{address}/pkg-{version}.tgz"},
                                 "name"    : "pkg",
-                                "version" : version
+                                "version" : version,
+                                "dist"    : {"tarball": f"{address}/pkg-{version}.tgz"}
                             }
                             for version in wheels
                         }
@@ -1065,6 +1069,11 @@ def registry() -> Iterator[str]:
                 return
 
             self.send_response(200)
+            if self.path == "/simple/pkg/":
+                self.send_header(
+                    "Content-Type",
+                    "application/vnd.pypi.simple.v1+json"
+                )
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             if not head:
@@ -1080,7 +1089,7 @@ def registry() -> Iterator[str]:
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    Thread(target=server.serve_forever, daemon=True).start()
+    Thread(daemon=True, target=server.serve_forever).start()
     try:
         yield f"http://127.0.0.1:{server.server_port}"
     finally:
@@ -1088,6 +1097,7 @@ def registry() -> Iterator[str]:
         server.server_close()
 
 
+@mark.enable_socket
 def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
     monkeypatch : MonkeyPatch,
     registry    : str,
@@ -1096,13 +1106,13 @@ def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
     """
     Pins that the resolvers `relock` runs, given the window `pyproject.toml`
     and `docs/bunfig.toml` set, lock a package served at one release older
-    than the window and one inside it at the older release, in `uv.lock`
-    and in `bun.lock` alike.
+    than the window and one inside it at the older release, in `uv.lock` and
+    in `bun.lock` alike.
     """
     window = loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
         "tool"
     ]["uv"]["exclude-newer"]
-    age    = loads((ROOT / "docs/bunfig.toml").read_text(encoding="utf-8"))[
+    age = loads((ROOT / "docs/bunfig.toml").read_text(encoding="utf-8"))[
         "install"
     ]["minimumReleaseAge"]
     (tmp_path / "uv").mkdir()
@@ -1112,19 +1122,18 @@ def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
         'requires-python = ">=3.10"\ndependencies = ["pkg"]\n'
         f'[tool.uv]\nexclude-newer = "{window}"\n'
         f'index-url = "{registry}/simple"\n',
-        encoding="utf-8"
+        encoding = "utf-8"
     )
     (tmp_path / "bun/package.json").write_text(
         '{"name": "demo", "dependencies": {"pkg": "*"}}',
-        encoding="utf-8"
+        encoding = "utf-8"
     )
     (tmp_path / "bun/bunfig.toml").write_text(
         f'[install]\nminimumReleaseAge = {age}\nregistry = "{registry}/"\n',
-        encoding="utf-8"
+        encoding = "utf-8"
     )
     monkeypatch.setenv("BUN_INSTALL_CACHE_DIR", str(tmp_path / "bun-cache"))
     monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
-    monkeypatch.setenv("UV_NO_CONFIG", "1")
 
     run([which("uv"), "lock", "--no-locked"], check=True, cwd=tmp_path / "uv")
     run(
