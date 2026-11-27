@@ -121,7 +121,10 @@ def test_the_prose_row_syncs_without_installing_the_project():
     assert steps["uv sync --locked --no-install-project"]["run"] == (
         "uv sync --locked --no-install-project"
     )
-    assert "UV_NO_SYNC" in steps["${{ matrix.command }}"]["env"]
+    assert steps["uv sync --locked --no-install-project"]["if"] == "${{ matrix.bare }}"
+    assert steps["${{ matrix.command }}"]["env"]["UV_NO_SYNC"] == (
+        "${{ matrix.bare && 1 || 0 }}"
+    )
 
 
 def test_the_tasks_compare_the_contents_of_their_sources():
@@ -154,6 +157,14 @@ def test_each_row_runs_its_task_to_the_end_and_attaches_the_report(
 
     assert any(
         "run -c --report-file" in step.get("run", "") for step in steps
+    )
+    assert all(
+        row["command"].startswith("mise run ")
+        for row in Tree().jobs[Path(".github/workflows", workflow)][job].matrix
+    )
+    assert all(
+        step["run"] == 'mise run -c --report-file "$REPORT" ${COMMAND#mise run }'
+        for step in steps if "COMMAND" in step.get("env", {})
     )
     assert any(
         step.get("uses", "").startswith("actions/upload-artifact")
