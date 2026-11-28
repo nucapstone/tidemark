@@ -6,7 +6,7 @@ A change in how the Surface Water and Ocean Topography (*SWOT*) passes were proc
 
 Each Level 2 pass names how it was processed in the second letter of its composite release identifier, `crid`, which JPL's user handbook spells `G` for a reprocessed pass and `I` for one processed as it arrived (§5.4.1)[^swot2025]. Each Level 3 pass carries the same split as its `temporality`, `reproc` or `forward`, beside its `product_version`[^aviso2024]. Hay and colleagues found the reprocessed version C of the Level 2 product moved SWOT's mean difference from GNSS buoys by about 10 cm against version B[^hay2025], so a switch from one processing to the next can move the residuals at every gauge together. The table reads each switch from the passes themselves, spanning the days from the last pass of one processing to the first of the next. On Level 3 the last reprocessed pass is pass 35 of cycle 32, on 2025-04-29, and the first forward pass is pass 214 of the same cycle, on 2025-05-05, so the switch comes before the Level 2 processing beneath the files moves from Version C to Version D after pass 223, as [Level 3's Differences](../data/swot.md#level-3-s-differences) sets out. Pass 214 falls on the switch's last day and is left out, so every pass in the window after the switch follows both changes and the Level 3 jump measures them together.
 
-The two sensors at Machias were both raised between 2024-09-27 and 2024-10-02, and the radar was replaced on 2025-10-20, as the gauge's installation history on the Hohonu dashboard records them. `changes.toml` beside the shipped tables declares each, and a sensor change is measured at its own gauge alone.
+The two sensors at Machias were both raised between 2024-09-27 and 2024-10-02, and the radar was replaced on 2025-10-20, as the gauge's installation history on the Hohonu dashboard records them. Town Pier in Jonesport dropped the same day, and no record the project reads gives a cause. `changes.toml` beside the shipped tables declares each, and a sensor change is measured at its own gauge alone.
 
 ## Measuring a Jump
 
@@ -42,11 +42,13 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 <!-- /tidemark-jumps-switches -->
 
-## The Sensor Changes at Machias
+## The Sensor Changes
 
 <!-- tidemark-jumps-raised -->
 
-Raising both sensors at Machias left zero inside each gauge's 95% interval with the crossover correction applied, the radar sensor's residual moving by 2.7 cm and the ultrasonic sensor's residual moving by −9.0 cm over 5 to 7 passes a side, whereas the Level 3 product holds too few passes at Machias to reach `min-passes` on at least one side.
+The change named *Both sensors raised* left zero inside each gauge's 95% interval with the crossover correction applied, the residual at Machias, radar moving by 2.7 cm and the residual at Machias, ultrasonic moving by −9.0 cm over 5 to 7 passes a side, whereas Level 3 Unsmoothed holds too few passes to reach `min-passes` on at least one side.
+
+The change named *Level dropped, cause unknown* moved zero outside its gauge's 95% interval with the crossover correction applied, the residual at Town Pier, Jonesport moving by 40.6 cm and the residual at Town Pier, Jonesport moving by 41.2 cm over 6 to 12 passes a side.
 
 <!-- /tidemark-jumps-raised -->
 
@@ -58,6 +60,8 @@ No jump is measured at the radar's replacement on 2025-10-20, since the radar's 
 |---|---|---|---|---|---|---|---|---|
 | Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | 2.7 (−15.9 to 14.1) | 22.4 (−20.7 to 78.4) |
 | Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −9.0 (−24.0 to 0.5) | 11.9 (−21.5 to 64.3) |
+| Level dropped, cause unknown | Town Pier, Jonesport | Level 3 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 7 and 12 | 41.2 (31.7 to 46.8) | 79.3 (−44.5 to 123.3) |
+| Level dropped, cause unknown | Town Pier, Jonesport | Level 2 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 6 and 10 | 40.6 (35.0 to 46.0) | 69.6 (−23.6 to 121.2) |
 
 <!-- /tidemark-jumps-sensors -->
 
