@@ -126,32 +126,36 @@ describe('the band, its marks and words', () => {
     const widget = mount(ChangeJumps)
     await resize(390)
     await rowAt(widget, OTHER).trigger('click')
-    const sides  = new Set(widget.findAll('text').map(text => text.text()))
-    expect(['← SWOT lower after', 'SWOT higher after →'].map(side => sides.has(side))).toStrictEqual([true, true])
+    const sides  = widget.findAll('text').map(text => text.text())
+    expect([/^← .*lower/u, /higher.* →$/u].map(side => sides.some(text => side.test(text)))).toStrictEqual([true, true])
   })
-
 })
 
-describe('the band, its axis sides and key', () => {
-  test('keeps both sides of the axis inside the band in a narrow column', async () => {
+describe('the band, its axis sides', () => {
+  test.for(jumps.ROWS.map(row => row.station).filter(station => station !== jumps.ALL))('keeps each side of the axis inside the band and on its own side of 0 at %s', async station => {
     const resize = resizing()
     const widget = mount(ChangeJumps)
     await resize(390)
-    await rowAt(widget, 'Hohonu_tide_Port_Clyde_ME').trigger('click')
+    await rowAt(widget, station).trigger('click')
     const width  = Number(widget.find('svg[role=group]').attributes('width'))
-    const lower  = widget.findAll('text').find(text => text.text() === '← SWOT lower after')!
-    const higher = widget.findAll('text').find(text => text.text() === 'SWOT higher after →')!
-    expect(Number(lower.attributes('x')) - wide(lower.text())).toBeGreaterThanOrEqual(0)
-    expect(Number(higher.attributes('x')) + wide(higher.text())).toBeLessThanOrEqual(width)
+    const zero   = Number(widget.findAll('svg text').findLast(text => text.text() === '0')!.attributes('x'))
+    const labels = widget.findAll('text')
+    const lower  = labels.filter(text => text.text().startsWith('←')).map(text => [Number(text.attributes('x')) - wide(text.text()), zero - Number(text.attributes('x'))])
+    const higher = labels.filter(text => text.text().endsWith('→')).map(text => [width - Number(text.attributes('x')) - wide(text.text()), Number(text.attributes('x')) - zero])
+    const spans  = [...lower, ...higher]
+    expect(spans.flat().filter(room => room < 0)).toStrictEqual([])
   })
 
   test('names only the side of the axis its scale holds', async () => {
     const widget = mount(ChangeJumps)
     await rowAt(widget, 'Hohonu_tide_Bath_ME').trigger('click')
-    const sides  = new Set(widget.findAll('text').map(text => text.text()))
-    expect(['← SWOT lower after', 'SWOT higher after →'].map(side => sides.has(side))).toStrictEqual([true, false])
+    const sides  = widget.findAll('text').map(text => text.text())
+    expect([/^← .*lower/u, /higher.* →$/u].map(side => sides.some(text => side.test(text)))).toStrictEqual([true, false])
   })
 
+})
+
+describe('the hills and the key', () => {
   test('keeps the change the key points at at full strength', async () => {
     const widget = mount(ChangeJumps)
     await widget.findAll('[role=listitem]')[1]!.trigger('pointerenter')
@@ -159,6 +163,12 @@ describe('the band, its axis sides and key', () => {
       .map(hill => [hill.attributes('fill')!.includes(HUE.l2), hill.element.parentElement!.getAttribute('style')!.startsWith('opacity: 1;')])
     expect(hills.some(([lit]) => lit)).toBe(true)
     expect(hills.map(([lit, full]) => lit === full)).toStrictEqual(hills.map(() => true))
+  })
+
+  test('fills a hill solid only where its interval stays clear of 0', () => {
+    const rows = mount(ChangeJumps).findAll('[data-part=row]')
+    const solid = rows.map(row => row.findAll('path[fill^="color-mix"]').filter(hill => Number(/ (\d+)%, transparent\)$/u.exec(hill.attributes('fill')!)![1]) > 70).length)
+    expect(solid).toStrictEqual(jumps.ROWS.map(row => jumps.at(row.station).filter(jumps.clear).length))
   })
 
   test('draws a hill in each row for each change it measures', () => {

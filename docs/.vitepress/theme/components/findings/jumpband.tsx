@@ -239,6 +239,12 @@ function laneOf(cell: jumps.Cell, k: number, { edge, fade, lane0, left, marks, r
 }
 
 /**
+ * The words naming each side of the axis, the short form for a side whose
+ * room beside the zero line holds no more.
+ */
+const SIDES = { higher: 'SWOT higher after →', higherShort: 'higher →', lower: '← SWOT lower after', lowerShort: '← lower' } as const
+
+/**
  * The band opening under the row of `station` at `top`, `width` pixels wide:
  * a heading naming the gauge, the unit, and how a size reads, then every
  * change on one centimeter axis across the width, a bar from 0 to its jump
@@ -262,21 +268,22 @@ export function Band({ fade, station, top, width }: { fade: (cell: jumps.Cell) =
   const lane0  = axisY + 18
   const foot   = lane0 + cells.length * lane + (span === 'phone' ? 26 : 18)
   const { sub, title } = headOf(station, room)
-  const lower  = '← SWOT lower after'
-  const higher = 'SWOT higher after →'
-  const split  = scale.low < 0 && scale.high > 0 ? clamp(x(0), left + wide(lower) + 8, right - wide(higher) - 8) : x(0)
+  const lower   = x(0) - 8 - left >= wide(SIDES.lower) ? SIDES.lower : SIDES.lowerShort
+  const higher  = right - x(0) - 8 >= wide(SIDES.higher) ? SIDES.higher : SIDES.higherShort
+  const lowerX  = Math.max(x(0) - 8, left + wide(lower))
+  const higherX = Math.min(x(0) + 8, right - wide(higher))
   return (
     <g>
       {title.map((text, n) => <text style={words(HEAD.size, INK.ink, 700)} x={edge} y={svg.fmt(top + 25 + n * HEAD.lead)}>{text}</text>)}
       {sub.map((text, n) => <text style={words(HEAD.subSize, INK.quiet)} x={edge} y={svg.fmt(top + 25 + title.length * HEAD.lead + 4 + n * HEAD.subLead)}>{text}</text>)}
-      {marks.map(value => (
-        <text style={numerals(11, value ? INK.quiet : INK.ink)} text-anchor={value === 0 ? 'middle' : value === scale.low ? 'start' : value === scale.high ? 'end' : 'middle'} x={svg.fmt(x(value))} y={svg.fmt(axisY + 10)}>
-          {value ? `${tickLabel(value)} cm` : '0'}
-        </text>
-      ))}
+      {marks.map(value => {
+        const text = value ? `${tickLabel(value)} cm` : '0'
+        const half = wide(text, 11, true) / 2
+        return <text style={numerals(11, value ? INK.quiet : INK.ink)} text-anchor='middle' x={svg.fmt(clamp(x(value), edge + half, width - edge - half))} y={svg.fmt(axisY + 10)}>{text}</text>
+      })}
       {cells.map((cell, k) => laneOf(cell, k, { edge, fade, lane0, left, marks, right, sideW, span, width, x }))}
-      {scale.low < 0 ? <text style={words(12, INK.quiet)} text-anchor='end' x={svg.fmt(split - 8)} y={svg.fmt(foot)}>{lower}</text> : null}
-      {scale.high > 0 ? <text style={words(12, INK.quiet)} x={svg.fmt(split + 8)} y={svg.fmt(foot)}>{higher}</text> : null}
+      {scale.low < 0 ? <text style={words(12, INK.quiet)} text-anchor='end' x={svg.fmt(lowerX)} y={svg.fmt(foot)}>{lower}</text> : null}
+      {scale.high > 0 ? <text style={words(12, INK.quiet)} x={svg.fmt(higherX)} y={svg.fmt(foot)}>{higher}</text> : null}
     </g>
   )
 }

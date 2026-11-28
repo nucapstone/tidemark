@@ -130,7 +130,7 @@ function hillOf(cell: jumps.Cell, x: (value: number) => number, y: number, on: b
   return (
     <g style={{ opacity, transform: on ? `translate(0 ${-Math.sign(up) * 2}px) scale(1, 1.18)` : 'none', transformBox: 'fill-box', transformOrigin: up > 0 ? 'bottom' : 'top', transition: eased }}>
       {on || inside ? <path d={shape} fill='none' stroke='var(--tm-raised)' stroke-linejoin='round' stroke-width={on ? 6 : 4} /> : null}
-      <path d={shape} fill={`color-mix(in srgb, ${hue} ${on ? 88 : strong || inside ? 78 : 30}%, transparent)`} stroke={hue} stroke-linejoin='round' stroke-width={on ? 2.4 : strong || inside ? 1.8 : 1.2} />
+      <path d={shape} fill={`color-mix(in srgb, ${hue} ${strong ? (on ? 88 : 78) : (on ? 44 : 30)}%, transparent)`} stroke={hue} stroke-linejoin='round' stroke-width={on ? 2.4 : strong ? 1.8 : 1.2} />
       <path d={svg.plumb(x(a.jump), y, y - up)} stroke={strong || on ? INK.ink : deep(hue)} stroke-width={strong || on ? 2.4 : 1.6} />
       {inside ? <circle cx={svg.fmt(x(a.jump))} cy={svg.fmt(y - up)} fill={hue} r={3.5} stroke='var(--tm-raised)' stroke-width={1.5} /> : null}
     </g>
