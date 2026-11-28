@@ -50,7 +50,7 @@ jobs:
             command : mise run py:cover
             name    : 🤿 Suite
             report  : python-coverage
-            tools   : aqua:jqlang/jq python uv
+            tools   : aqua:jqlang/jq bun python uv
           - command : mise run gha:lint
             name    : 🗝️ Workflows
             tools   : zizmor

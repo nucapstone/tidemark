@@ -287,8 +287,8 @@ DRIFTS = [
             check       = SyncCheck,
             message     = "the drafts:lint task runs uv without --exact --locked",
             path        = ".mise/config.toml",
-            pattern     = r"uv run --exact --locked python -m drafts\.lint",
-            replacement = "uv run python -m drafts.lint"
+            pattern     = r"--exact --locked python -m tidemark",
+            replacement = "python -m tidemark"
         ),
         id = "syncs-inline-task-inexact"
     ),
@@ -367,12 +367,17 @@ DRIFTS = [
     ),
     param(
         Altered(
-            check       = SyncCheck,
-            message     = "the drafts:lint task runs uv without --exact --locked",
-            path        = ".mise/config.toml",
-            pattern     = r'"uv run --exact --locked python -m drafts\.lint"',
-            replacement = '"""\nuv run --exact --locked python -m drafts.lint\n'
-            'uv run pip install x\n"""'
+            check   = SyncCheck,
+            message = "the drafts:lint task runs uv without --exact --locked",
+            path    = ".mise/config.toml",
+            pattern = (
+                r'"uv run --exact --locked python -m '
+                r'tidemark\.tooling\.repo\.drafts"'
+            ),
+            replacement = (
+                '"""\nuv run --exact --locked python -m '
+                'tidemark.tooling.repo.drafts\nuv run pip install x\n"""'
+            )
         ),
         id = "syncs-inline-task-body-inexact"
     ),

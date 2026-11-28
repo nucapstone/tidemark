@@ -58,7 +58,7 @@ jobs:
           - name  : 🎒 Package Kit
             tools : python uv
           - name  : 🎒 Suite Kit
-            tools : aqua:jqlang/jq python uv
+            tools : aqua:jqlang/jq bun python uv
           - name  : 🎒 Site Kit
             tools : aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node
           - name  : 🎒 Workflow Kit
