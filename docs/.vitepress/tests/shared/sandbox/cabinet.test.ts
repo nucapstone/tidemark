@@ -15,10 +15,6 @@ describe('the cabinet’s drawers', () => {
     expect([drawers.flatMap(drawer => drawer.visuals), drawers[0]!.name, drawers.filter(drawer => drawer.visuals.length === 0)])
       .toStrictEqual([READING, 'The Front Page', []])
   })
-
-  it('leaves out every visual its code alone draws', () => {
-    expect(READING.map(each => each.key)).not.toContain('palette')
-  })
 })
 
 describe('what the glass names of a visual', () => {

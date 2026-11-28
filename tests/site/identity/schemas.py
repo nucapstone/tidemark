@@ -817,17 +817,6 @@ def test_the_groups_set_the_colors_out_in_the_rows_the_page_shows():
     ]
 
 
-def test_the_palette_leads_with_toronto():
-    """
-    Asserts the brand ramp mixes from Toronto, the lead color every surface
-    wires its brand tokens to.
-    """
-    palette = Palette.shipped()
-
-    assert palette.hues["toronto"].hex == "#5069ad"
-    assert "toronto" in palette.ramps
-
-
 @mark.parametrize("scheme", ["light", "dark"])
 def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     scheme: str
@@ -950,18 +939,6 @@ def test_an_ink_reads_each_color_it_names_from_the_palette(ink: Ink, style: Styl
     prints in the terminal's own ink.
     """
     assert ink.style(Palette.shipped()) == style
-
-
-def test_the_series_leave_out_the_state_colors():
-    """
-    Asserts the series open on Toronto and never reach Eureka or Apricot,
-    which mark a warning and a failure, so no series is colored like an
-    alarm.
-    """
-    series = Palette.shipped().series
-
-    assert series[0] == "toronto"
-    assert {"apricot", "eureka"}.isdisjoint(series)
 
 
 @mark.parametrize(

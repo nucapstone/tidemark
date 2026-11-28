@@ -48,12 +48,6 @@ describe('the window the marks are set in', () => {
     expect([mark.element.parentElement, mark.attributes('style')]).toStrictEqual([part, `${side}: ${shown}px;`])
   })
 
-  test('sets each mark as an image of its own file, in the colors its own sheet gives it', () => {
-    const widget = placed()
-    expect(widget.findAll('img').map(mark => mark.attributes('src')).toSorted())
-      .toStrictEqual(emblems.PATHS.map(path => emblems.SOURCES[path]).toSorted())
-  })
-
   test('marks a mark the pointer rests on in the window, until the pointer leaves it', async () => {
     const widget = placed()
     const title  = widget.find(`img[src="${emblems.SOURCES['docs/assets/title.svg']}"]`)

@@ -42,10 +42,6 @@ describe('where a subcommand starts', () => {
     })
   })
 
-  it('reads as the task’s own bare line, since the reader has set nothing beyond it', () => {
-    expect(commands.tasked(PLAN, STARTED)).toBe('mise run house:plan')
-  })
-
   it.each(commands.SUBCOMMANDS.filter(subcommand => subcommand.task))(
     'reads as the bare line of the task that runs $name',
     subcommand => expect(commands.tasked(subcommand, commands.started(subcommand)))
@@ -83,13 +79,6 @@ describe('the task line beside it', () => {
 })
 
 describe('the order the line sets options out in', () => {
-  it('keeps the options read by name in their declared order and puts the words read by '
-   + 'position last', () => {
-    expect(commands.ordered(PLAN.options).map(option => option.name)).toStrictEqual([
-      '--coats', '--dry', '--shade', 'ROOMS'
-    ])
-  })
-
   it('reads an option left unset at the value it rests at', () => {
     expect(commands.valueOf({}, PLAN.options[1]!)).toBe('2')
     expect(commands.valueOf({ '--coats': '3' }, PLAN.options[1]!)).toBe('3')

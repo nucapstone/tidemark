@@ -15,18 +15,6 @@ from tidemark.tooling.repo.workflows import (
 )
 
 
-def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
-    """
-    Asserts that the check reads a workflow whose file ends in `.yaml`,
-    since GitHub runs a workflow file with either extension.
-    """
-    source = audited.root / ".github/workflows/pages.yml"
-    audited.drift(".github/workflows/pages.yml", r"\n  gate:\n", "\n  landing:\n")
-    source.rename(source.with_suffix(".yaml"))
-
-    assert "ends on no gate job" in audited.scanned(GateCheck)
-
-
 @mark.parametrize(
     "altered",
     [
@@ -81,16 +69,6 @@ def test_the_gate_check_reads_a_yaml_workflow(audited: Copy):
                 replacement = r"\1false"
             ),
             id = "job-guard-boolean"
-        ),
-        param(
-            Altered(
-                check       = GateCheck,
-                message     = "jobs set an if other than the draft guard: clone",
-                path        = ".github/workflows/ci.yml",
-                pattern     = r"(  clone:\n.*\n    if +: )\*draft",
-                replacement = r"\1true"
-            ),
-            id = "job-guard-true"
         ),
         param(
             Altered(

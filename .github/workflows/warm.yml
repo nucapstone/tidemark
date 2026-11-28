@@ -57,8 +57,10 @@ jobs:
             tools : gh
           - name  : 🎒 Package Kit
             tools : python uv
+          - name  : 🎒 Suite Kit
+            tools : aqua:jqlang/jq python uv
           - name  : 🎒 Site Kit
-            tools : aqua:lycheeverse/lychee bun gh node
+            tools : aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node
           - name  : 🎒 Workflow Kit
             tools : zizmor
 

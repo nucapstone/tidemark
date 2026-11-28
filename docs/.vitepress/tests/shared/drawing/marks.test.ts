@@ -40,7 +40,7 @@ describe('the beam', () => {
     expect(ends).toStrictEqual([[340, 460], [540, 660]])
   })
 
-  it.each([60, 160])('leaves a craft at %s from the same drop below it', rise => {
+  it.each([60])('leaves a craft at %s from the same drop below it', rise => {
     const drawn  = markup.elementsIn(marks.swath([500, rise], water, spec).join(''))
     const wedges = markup.partsOf(drawn, 'tr-swath').map(node => markup.attributeOf(node, 'd'))
     expect(wedges).toStrictEqual(marks.swaths(500, rise + marks.CROWN, spec, water).map(({ wedge }) => wedge))

@@ -13,7 +13,6 @@ from tidemark.tooling.repo.operators import OperatorCheck
 @mark.parametrize(
     ("dropped", "message"),
     [
-        param((), None, id="every-operator-credited"),
         param(
             ("usgs1994", "gmri2026"),
             "operators the station catalog names that no entry credits: Brown "

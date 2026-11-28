@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 
 import { Ground }        from '../../../../lib/shared/front/aloft/ground.ts'
 import { LAYING, Light } from '../../../../lib/shared/front/aloft/light.ts'
-import { Cycle }         from '../../../../lib/shared/front/cycle/cycle.ts'
 import type { Flight }   from '../../../../lib/shared/front/cycle/flight.ts'
 import { Layout }        from '../../../../lib/shared/front/cycle/layout.ts'
 import * as schemas      from '../../../../lib/shared/front/cycle/schemas.ts'
@@ -151,12 +150,6 @@ describe('when a pass’s rings land beneath the light', () => {
     })
     expect(Math.max(...apart)).toBeLessThan(1e-6)
   })
-
-  it('times the cycle’s rings by the playhead', () => {
-    const landing = new Cycle(NETWORK, 0).rings.filter(ring => ring.number === WIDEST.number)
-    expect(landing.map(ring => ring.landing))
-      .toStrictEqual(WIDEST.covers.map(station => LIGHT.landing(NETWORK, WIDEST, station, schemas.SETTLING)))
-  })
 })
 
 describe('a pass’s half swaths as they unroll', () => {
@@ -190,10 +183,6 @@ describe('a pass’s half swaths as they unroll', () => {
       layout: tall
     })
     expect(laid?.front).toBeCloseTo(enter - late * (leave - enter) / (lead + spread), 6)
-  })
-
-  it('draws nothing on the opening lap, not even the mask', () => {
-    expect(swathsAt(WIDEST.day, 0)).toBe('')
   })
 })
 

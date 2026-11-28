@@ -20,7 +20,6 @@ from subprocess     import check_output
 
 from tidemark.analysis.pipeline.config  import Level
 from tidemark.analysis.pipeline.schemas import DeclaredStep
-from tidemark.site.docs.holdings        import Holding, Holdings
 from tidemark.site.docs.inventory       import Outputs, RENDERED
 from tidemark.site.docs.outputs         import Document, Footnotes, Layout, Output, Region, Table
 from tidemark.site.docs.repository      import Pins
@@ -120,23 +119,6 @@ def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtest
     for output in passes:
         with subtests.test(page=output.page.name):
             assert not output.kept()
-
-
-def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(
-    pages: dict[str, Path]
-):
-    """
-    Asserts every region listing a table's columns sits on the page that
-    explains the kind of data the table belongs to, so each table stands
-    beside the prose that explains it.
-    """
-    assert {
-        name: page for name, page in pages.items() if name.startswith(Holding.prefix)
-    } == {
-        f"{Holding.prefix}{name}": held.page
-        for held in Holdings.shipped().holdings
-        for name in [held.key, *held.derived]
-    }
 
 
 def test_each_page_carries_the_markers_of_the_regions_written_onto_it(

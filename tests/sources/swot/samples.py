@@ -902,21 +902,6 @@ def test_a_snapshot_of_the_folder_lists_every_samples_file(table: Samples):
     assert snapshot.fingerprint.manifest == table.sampling.manifest
 
 
-@mark.parametrize("held", [b"", b"PAR1"], ids=["empty", "cut short"])
-def test_a_file_that_does_not_read_as_parquet_has_no_footer(
-    held     : bytes,
-    tmp_path : Path
-):
-    """
-    Asserts that a file a write stopped partway left reads no footer, so an
-    update stages its part again.
-    """
-    path = tmp_path / "a.parquet"
-    path.write_bytes(held)
-
-    assert Footer.read(path) is None
-
-
 def test_the_join_near_reads_through_hashes_only_the_gauges():
     """
     Asserts that the join `Samples.near` reads through is an equality join

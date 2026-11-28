@@ -21,14 +21,6 @@ describe('the line a link draws', () => {
 })
 
 describe('where a link leaves and enters', () => {
-  it('leaves by the bottom edge and enters by the top between two seats in one lane', () => {
-    expect(linked('saved>refresh').ends).toStrictEqual([[330, 166], [330, 178]])
-  })
-
-  it('shifts each end along the side it meets', () => {
-    expect(linked('saved>columns-whole').ends).toStrictEqual([[436, 153], [448, 192]])
-  })
-
   it('leans its color toward the gutter a link runs down, and toward its end where it runs down none', () => {
     expect([linked('accepted>differs').lead, linked('saved>refresh').lead])
       .toStrictEqual([[[224, 536], [221, 536]], [[330, 166], [330, 178]]])

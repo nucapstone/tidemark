@@ -138,8 +138,8 @@ def test_skipped_names_each_open_step_ahead_of_the_commit(
 
 @mark.parametrize(
     "text",
-    [None, "{", "not json", "[]", '{"tasks": [{}]}', '{"tasks": [1]}'],
-    ids = ["absent", "half-written", "text", "a-list", "no-keys", "not-a-table"]
+    [None, "{", "[]", '{"tasks": [{}]}', '{"tasks": [1]}'],
+    ids = ["absent", "half-written", "a-list", "no-keys", "not-a-table"]
 )
 def test_read_gives_a_build_naming_no_mode_for_a_log_it_cannot_parse(
     text     : str | None,

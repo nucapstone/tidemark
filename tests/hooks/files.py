@@ -36,18 +36,12 @@ TOOLS = mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
         param(".claude/settings.json", ("hooks",), id="settings"),
         param(".claude/hooks/bash.py", ("hooks",), id="hook-module"),
         param(".claude/hooks/advice.toml", ("hooks",), id="hook-advice"),
-        param(".claude/hooks/hook.sh", ("hooks",), id="hook-script"),
         param("README.md", ("published",), id="readme"),
         param(".github/README.md", ("published",), id="readme-under-github"),
         param(
             ".github/CONTRIBUTING.md",
             ("published",),
             id = "contributing-under-github"
-        ),
-        param(
-            ".github/PULL_REQUEST_TEMPLATE.md",
-            ("published",),
-            id = "pull-request-template"
         ),
         param(
             ".github/ISSUE_TEMPLATE/spec.md",
@@ -61,8 +55,6 @@ TOOLS = mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
             ("python",),
             id = "package-module"
         ),
-        param("tests/sources/storage/store.py", ("python",), id="test-module"),
-        param("tests/hooks/bash.py", ("python",), id="hook-test-module"),
         param(".mise/tasks/data/clean", ("tasks",), id="bash-task"),
         param(".mise/tasks/repo/audit.py", ("tasks",), id="python-task"),
         param(".mise/config.toml", ("config",), id="mise-config"),

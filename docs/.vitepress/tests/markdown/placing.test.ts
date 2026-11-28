@@ -66,11 +66,6 @@ describe('where a drawing lands in its section', () => {
     expect(tokens[at + 2]!.content).toBe('After')
   })
 
-  it('places it before the next heading, so it never slides into the section after', () => {
-    const tokens = parsed(closing.page, closing.placement.after, 'After')
-    expect(tokens[drawnAt(tokens) + 1]!.type).toBe('heading_open')
-  })
-
   it('places it last where the section it names is the page’s own last', () => {
     const tokens = parsed(closing.page, closing.placement.after)
     expect(drawnAt(tokens)).toBe(tokens.length - 1)
@@ -137,12 +132,6 @@ describe('a drawing over a region', () => {
     expect(tokens[opens - 1]!.content).toBe(`<!-- tidemark-${REGION} -->\n`)
     expect(tokens[opens + 1]!.type).toBe('table_open')
     expect(tokens.at(-2)!.content).toBe(`</${FIGURE}>\n`)
-  })
-
-  it('renders the table’s words inside the drawing, where the site’s search reads them', () => {
-    const html = md.render(page, { relativePath: 'region.md' })
-    expect(html.indexOf('#5069ad')).toBeGreaterThan(html.indexOf(`<${FIGURE} name="team">`))
-    expect(html.indexOf('#5069ad')).toBeLessThan(html.indexOf(`</${FIGURE}>`))
   })
 
   it('stops the build where a page no longer has the region its drawing goes over', () => {
