@@ -34,12 +34,19 @@ const PARTS = tv({
   variants: {
     expanded : {
       false : { frame: 'relative' },
-      true  : { frame: 'fixed inset-0 z-100 flex flex-col', scroll: 'min-h-0 flex-1 overflow-auto' }
+      true  : { frame: 'fixed inset-0 flex flex-col', scroll: 'min-h-0 flex-1 overflow-auto' }
     },
     ringed   : { false: { dot: 'size-11 bg-hue' }, true: { dot: 'size-13 border-3 border-hue bg-page' } },
     windowed : { false: {}, true: { frame: 'mx-auto max-w-368' } }
   }
 })
+
+/**
+ * The stacking order the expanded frame stands at, one step above the theme's
+ * backdrop, so the frame covers every layer the theme lays over a page while
+ * its menus are closed.
+ */
+const RAISED = { zIndex: 'calc(var(--vp-z-index-backdrop) + var(--tm-stack-1))' }
 
 const SAID: Readonly<Record<analysis.Mark, string>> = {
   entry  : 'an entry',
@@ -254,7 +261,7 @@ export const AnalysisGraph = defineComponent({
     addressed(command)
 
     return () => (
-      <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).frame()}>
+      <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).frame()} style={arranged.expanded.value ? RAISED : undefined}>
         {command.drawn(run.bands(), run.open.value)}
         <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).scroll()}>
           <div

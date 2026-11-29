@@ -207,6 +207,7 @@ describe('expanding the graph over the window', () => {
     expect(told(drawn, 'heights')).toBe('')
     await controls(drawn, 'Expand')[0]!.trigger('click')
     expect(expanded(drawn)).toBe(true)
+    expect(drawn.attributes('style')).toContain('z-index: calc(var(--vp-z-index-backdrop) + var(--tm-stack-1))')
     expect(controls(drawn, 'Minimize')[0]!.attributes('aria-expanded')).toBe('true')
     expect(told(drawn, 'heights')).toBe(SUMMARY)
     await after(0)

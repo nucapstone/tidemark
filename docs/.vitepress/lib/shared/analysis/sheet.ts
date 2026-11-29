@@ -6,7 +6,7 @@ import { type Mark, of } from '../drawing/paint.ts'
 /**
  * One branch of a `Split`, its name over the operations it runs in order.
  */
-export interface Branch {
+interface Branch {
   name       : string
   operations : readonly Operation[]
 }
