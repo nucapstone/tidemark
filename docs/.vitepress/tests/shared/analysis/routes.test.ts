@@ -11,14 +11,18 @@ const opening = analysis.STEPS.filter(step => step.process).map(step => step.nam
 
 /**
  * The package's graph with no step open, with `heights` open, with every step
- * open, and with `heights` open and moved down its column.
+ * open, and with `heights` open and moved down its column, each again in the
+ * expanded view, where every closed box tells its summary.
  */
-const PACKAGE: readonly [string, analysis.Laid][] = [
-  ['the package with every step closed', analysis.laid()],
-  ['the package with heights open', analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']) })],
-  ['the package with every step open', analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(opening) })],
-  ['the package with heights open and moved', analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']), pins: new Map([['heights', 900]]) })]
-]
+const PACKAGE: readonly [string, analysis.Laid][] = ([
+  ['the package with every step closed', {}],
+  ['the package with heights open', { opened: new Set(['heights']) }],
+  ['the package with every step open', { opened: new Set(opening) }],
+  ['the package with heights open and moved', { opened: new Set(['heights']), pins: new Map([['heights', 900]]) }]
+] as const satisfies readonly (readonly [string, analysis.Seen])[]).flatMap(([name, seen]): [string, analysis.Laid][] => [
+  [name, analysis.laid(analysis.STEPS, GRAPH, seen)],
+  [`${name}, expanded`, analysis.laid(analysis.STEPS, GRAPH, { ...seen, told: true })]
+])
 const PLANS: readonly [string, analysis.Laid][] = [
   ...graphs.GRAPHS.map(([name, steps]): [string, analysis.Laid] => [name, analysis.laid(steps)]),
   ...PACKAGE

@@ -299,11 +299,12 @@
 }
 
 /* The analysis graph, whose steps a reader lights and a run stages through the attributes the
-   drawing carries. A lit drawing sets back every step and edge the held step does not touch and
-   runs each edge it does touch in dashes that travel while the site's drawings play. A run sets
-   back every step it leaves out, rules each it has yet to reach in dashes, rings the step computing
-   as a shadow in that step's own hue lifts it, and fills each it has computed, every edge into a
-   step it has reached coming up at full strength. */
+   drawing carries, each step's open control setting back with its step. A lit drawing sets back
+   every step and edge the held step does not touch and runs each edge it does touch in dashes
+   that travel while the site's drawings play. A run sets back every step it leaves out, rules each
+   it has yet to reach in dashes, rings the step computing as a shadow in that step's own hue lifts
+   it, and fills each it has computed, every edge into a step it has reached coming up at full
+   strength. */
 @utility tr-dag {
   & .tr-dag-step:is([data-on='1'], :focus-visible) .tr-dag-box { stroke-width: var(--tm-stroke-2); }
 
@@ -312,7 +313,7 @@
   & .tr-dag-step:focus-visible .tr-dag-box { stroke: var(--tm-link); }
 
   &[data-lit='1'] {
-    & .tr-dag-step[data-near='0'] { opacity: var(--tm-opacity-20); }
+    & :is(.tr-dag-step[data-near='0'], .tr-dag-step[data-near='0'] + .tr-dag-toggle) { opacity: var(--tm-opacity-20); }
 
     & :is(.tr-dag-edge, .tr-dag-feed, .tr-dag-sill)[data-near='0'] { opacity: var(--tm-opacity-7); }
 
@@ -331,7 +332,7 @@
 
     & .tr-dag-edge[data-run='lit'] { opacity: var(--tm-opacity-100); }
 
-    & .tr-dag-step[data-run='out'] { opacity: var(--tm-opacity-20); }
+    & :is(.tr-dag-step[data-run='out'], .tr-dag-step[data-run='out'] + .tr-dag-toggle) { opacity: var(--tm-opacity-20); }
 
     & .tr-dag-box { transition: fill var(--tm-time-fade) var(--tm-glide), stroke var(--tm-time-fade) var(--tm-glide); }
 
@@ -518,9 +519,10 @@
 /* The control opening a step into its process, a disc on the sunken ground under a plus that
    loses its upright once the step stands open, ringed in the link's hue on the keyboard's focus. */
 @utility tr-dag-toggle {
-  cursor : pointer;
-  fill   : var(--tm-sunken);
-  stroke : var(--tm-rule);
+  cursor     : pointer;
+  fill       : var(--tm-sunken);
+  stroke     : var(--tm-rule);
+  transition : opacity var(--tm-time-fade) var(--tm-glide);
 
   &:focus-visible {
     outline : none;

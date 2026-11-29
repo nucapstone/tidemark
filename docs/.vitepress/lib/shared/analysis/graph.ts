@@ -1,6 +1,6 @@
 import { depths, laned, placed, seated, sized, threaded } from './place.ts'
 import { GRAPH, type Graph }                  from './schemas.ts'
-import { type Piece, type Process, sheetOf }  from './sheet.ts'
+import { type Piece, type Process, piecesOf, sheetOf, summaryOf } from './sheet.ts'
 import { closure }                            from '../common/closure.ts'
 import source                                 from '../../rendered/graph.json' with { type: 'json' }
 import { type Slot, token }                   from '../drawing/paint.ts'
@@ -24,8 +24,9 @@ export interface Fetch {
  * The graph once laid out. `columns` holds the steps of each column from
  * left to right, each from the top down, `at` the seat of every step and
  * every fetch, `feeds` an edge from each fetch to each step it feeds,
- * `sheets` the process each open step draws beneath its head, and `ways` the
- * lane each edge spanning several columns takes through each column it
+ * `sheets` the process each open step draws beneath its head, `told` the
+ * summary each step sets beneath its name in the expanded view, and `ways`
+ * the lane each edge spanning several columns takes through each column it
  * crosses, from left to right.
  */
 export interface Laid {
@@ -39,6 +40,7 @@ export interface Laid {
   lift    : number
   sheets  : ReadonlyMap<string, Piece>
   steps   : readonly Step[]
+  told    : ReadonlyMap<string, Piece>
   ways    : ReadonlyMap<Edge, readonly Seat[]>
   width   : number
 }
@@ -73,12 +75,13 @@ export interface Seat {
 
 /**
  * Where a reader has set the graph, meaning the steps open into their
- * process and each step moved up or down its column, held at the top it was
- * moved to before the plate is lifted onto its margin.
+ * process, each step moved up or down its column to the top it holds before
+ * the plate is lifted onto its margin, and whether the graph stands expanded.
  */
 export interface Seen {
   opened? : ReadonlySet<string>
   pins?   : ReadonlyMap<string, number>
+  told?   : boolean
 }
 
 export interface Step {
@@ -211,17 +214,15 @@ export const label = (plan: Laid): string =>
  *   steps : The steps to lay out, which default to the ones the package
  *     declares.
  *   graph : How much room the boxes, the columns, and the edges are given.
- *   seen  : The steps a reader has opened and the ones moved by hand.
+ *   seen  : The steps opened and moved, and whether the graph is expanded.
  */
 export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen: Seen = {}): Laid {
   const { box, plate, route } = graph
-  const opened  = seen.opened ?? new Set<string>()
   const fetched = fetches(steps)
   const deep    = depths(steps)
-  const sheets  = new Map(steps
-    .filter(step => step.process && opened.has(step.name))
-    .map(step => [step.name, sheetOf(step.process!, graph.open.width, graph)] as const))
-  const size    = sized(steps, fetched, sheets, graph)
+  const sheets  = piecesOf(steps.filter(step => seen.opened?.has(step.name)), sheetOf, graph.open.width, graph)
+  const told    = piecesOf(seen.told ? steps : [], summaryOf, graph.told.width, graph)
+  const size    = sized(steps, fetched, sheets, told, graph)
   const columns = [...Map.groupBy(steps, step => deep.get(step.name)!)]
     .toSorted(([one], [two]) => one - two)
     .map(([, column]) => column)
@@ -256,6 +257,7 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen:
     lift    : lift,
     sheets  : sheets,
     steps   : steps,
+    told    : told,
     ways    : ways,
     width   : stood.width
   }

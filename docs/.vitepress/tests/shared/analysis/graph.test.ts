@@ -117,6 +117,29 @@ describe('where each box stands in its column', () => {
   })
 })
 
+describe('each box of the expanded view', () => {
+  it('sets each closed box of the expanded view at its width and the height of its summary, keeping the boxes clear', () => {
+    const plan = analysis.laid(analysis.STEPS, GRAPH, { told: true })
+    expect(plan.told.size).toBe(analysis.STEPS.length)
+    expect(plan.steps.map(step => plan.at.get(step.name)!.w)).toStrictEqual(plan.steps.map(() => GRAPH.told.width))
+    expect(plan.steps.map(step => plan.at.get(step.name)!.h))
+      .toStrictEqual(plan.steps.map(step => GRAPH.box.height + plan.told.get(step.name)!.height))
+    expect(graphs.crowded(plan)).toStrictEqual([])
+  })
+
+  it('opens a step of the expanded view to its process, leaving the rest telling their summaries', () => {
+    const plan = analysis.laid(graphs.FETCHED, GRAPH, { opened: new Set(['heights']), told: true })
+    expect(plan.at.get('heights')!.w).toBe(GRAPH.open.width)
+    expect(plan.at.get('heights')!.h).toBe(GRAPH.box.height + plan.sheets.get('heights')!.height)
+    expect(plan.at.get('parts')!.h).toBe(GRAPH.box.height + plan.told.get('parts')!.height)
+  })
+
+  it('tells no summary for a step declaring no process, nor outside the expanded view', () => {
+    expect(analysis.laid(graphs.CHAIN, GRAPH, { told: true }).told.size).toBe(0)
+    expect(analysis.laid(graphs.FETCHED).told.size).toBe(0)
+  })
+})
+
 describe('the plate the steps are laid on', () => {
   it('makes a box wide enough for the longest identifier the graph declares', () => {
     const long = analysis.laid(graphs.lone('a_very_long_step_name'))

@@ -16,7 +16,8 @@
  * at `sheet.size` with `sheet.advance` for the body face and its code at
  * `sheet.code` with `sheet.mono` for the numerals' face, two operations
  * joined by a line `sheet.flow` long whose head reaches `sheet.head` either
- * side of it. A lit
+ * side of it. In the expanded view a closed step's box is at least
+ * `told.width` wide and sets the step's summary beneath its name. A lit
  * step's tint stands `lit.halo` clear of its box with corners rounded by
  * `lit.tint`, and the waterline reaches `lit.past` beyond the plate's edge on
  * either side. A key moves a step `drag.step` at a time, and a pointer drags
@@ -58,6 +59,7 @@ export interface Graph {
     pad     : number
     size    : number
   }
+  told    : { width: number }
 }
 
 export const GRAPH: Graph = {
@@ -68,5 +70,6 @@ export const GRAPH: Graph = {
   open    : { width: 300 },
   plate   : { edge: 10, top: 16 },
   route   : { blend: [0.6, 0.9], bow: 0.45, inset: 6, lane: 4, least: 28, port: 96, sill: 9 },
-  sheet   : { advance: 0.56, code: 9.5, flow: 12, gap: 6, head: 3, lead: 1.4, mono: 0.62, pad: 8, size: 10.5 }
+  sheet   : { advance: 0.56, code: 9.5, flow: 12, gap: 6, head: 3, lead: 1.4, mono: 0.62, pad: 8, size: 10.5 },
+  told    : { width: 210 }
 }

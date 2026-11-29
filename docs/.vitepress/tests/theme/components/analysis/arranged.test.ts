@@ -3,6 +3,7 @@ import { DURATIONS }    from '@tidemark/kit/drawing'
 import { mount }        from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
+import * as analysis     from '../../../../lib/shared/analysis/graph.ts'
 import { AnalysisGraph } from '../../../../theme/components/analysis/graph.tsx'
 import { after, test }   from '../../../common/harness/mounting.ts'
 
@@ -11,6 +12,25 @@ import { after, test }   from '../../../common/harness/mounting.ts'
  */
 const topOf = (drawn: ReturnType<typeof mount>, name: string): number =>
   Number(drawn.find(`[data-step="${name}"] .tr-dag-box`).attributes('y'))
+
+/**
+ * The controls in a mounted graph's lower left whose words open on `words`.
+ */
+const controls = (drawn: ReturnType<typeof mount>, words: string): ReturnType<typeof drawn.findAll> =>
+  drawn.findAll('button').filter(button => button.text().startsWith(words))
+
+/**
+ * Whether a mounted graph stands expanded over the window.
+ */
+const expanded = (drawn: ReturnType<typeof mount>): boolean => drawn.classes().includes('fixed')
+
+/**
+ * The summary lines a step's box draws, read off a mounted graph.
+ */
+const told = (drawn: ReturnType<typeof mount>, name: string): string =>
+  drawn.find(`[data-step="${name}"]`).findAll('.tr-dag-says').map(line => line.text()).join(' ')
+
+const SUMMARY = analysis.by(analysis.STEPS, 'heights')!.process!.summary
 
 describe('opening a step into its process', () => {
   test('opens a step a reader presses the control of, and closes it on a second press', async () => {
@@ -46,12 +66,12 @@ describe('moving a step up or down its column from the keyboard', () => {
   test('moves a step down its column under Alt and the down arrow, and the reset sets it back', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     const was   = topOf(drawn, 'ratings')
-    expect(drawn.find('button.tm-button').exists()).toBe(false)
+    expect(controls(drawn, 'Reset')).toHaveLength(0)
     await drawn.find('[data-step="ratings"]').trigger('keydown', { altKey: true, key: 'ArrowDown' })
     expect(topOf(drawn, 'ratings')).not.toBe(was)
-    await drawn.find('button.tm-button').trigger('click')
+    await controls(drawn, 'Reset')[0]!.trigger('click')
     expect(topOf(drawn, 'ratings')).toBe(was)
-    expect(drawn.find('button.tm-button').exists()).toBe(false)
+    expect(controls(drawn, 'Reset')).toHaveLength(0)
   })
 
   test.for([['ArrowDown', 1], ['ArrowUp', -1]] as const)('moves a step under Alt and %s that way, the focus staying on it', async ([key, sign]) => {
@@ -102,5 +122,52 @@ describe('dragging a step up or down its column', () => {
     await step.trigger('click')
     expect(topOf(drawn, 'ratings')).toBe(was)
     expect(drawn.emitted('pressed')).toStrictEqual([['ratings']])
+  })
+})
+
+describe('expanding the graph over the window', () => {
+  test('expands the graph, each step telling its summary, holds the page still, and minimizes it back', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    expect(told(drawn, 'heights')).toBe('')
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    expect(expanded(drawn)).toBe(true)
+    expect(controls(drawn, 'Minimize')[0]!.attributes('aria-expanded')).toBe('true')
+    expect(told(drawn, 'heights')).toBe(SUMMARY)
+    await after(0)
+    expect(document.body.style.overflow).toBe('hidden')
+    await controls(drawn, 'Minimize')[0]!.trigger('click')
+    expect(expanded(drawn)).toBe(false)
+    expect(told(drawn, 'heights')).toBe('')
+    await after(0)
+    expect(document.body.style.overflow).not.toBe('hidden')
+  })
+
+  test('minimizes the expanded graph on Escape', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await after(0)
+    expect(expanded(drawn)).toBe(false)
+  })
+
+  test('opens a step into its process in the expanded view, its summary drawn once', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    await drawn.find('[data-toggle="heights"]').trigger('click')
+    expect(drawn.find('[data-step="heights"]').findAll('.tr-dag-card').length).toBeGreaterThan(0)
+    expect(told(drawn, 'heights')).toBe(SUMMARY)
+  })
+
+  test('moves a step under Alt and the down arrow in the expanded view', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    const was = topOf(drawn, 'ratings')
+    await drawn.find('[data-step="ratings"]').trigger('keydown', { altKey: true, key: 'ArrowDown' })
+    expect(topOf(drawn, 'ratings')).toBeGreaterThan(was)
+  })
+
+  test('draws no control expanding a graph standing in a window that draws its own frame', () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body, props: { windowed: true } })
+    expect(controls(drawn, 'Expand')).toHaveLength(0)
   })
 })

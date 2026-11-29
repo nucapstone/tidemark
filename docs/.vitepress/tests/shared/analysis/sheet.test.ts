@@ -42,6 +42,14 @@ describe('how a setting reads', () => {
   })
 })
 
+describe('a step’s summary as its box tells it in the expanded view', () => {
+  it('stands as tall as the lines its summary wraps to inside the pad', () => {
+    const lines = sheet.wrapped(heights.summary, GRAPH.told.width - GRAPH.sheet.pad * 2, GRAPH.sheet.size, GRAPH.sheet.advance)
+    expect(sheet.summaryOf(heights, GRAPH.told.width, GRAPH).height)
+      .toBeCloseTo(lines.length * GRAPH.sheet.size * GRAPH.sheet.lead + GRAPH.sheet.pad * 2)
+  })
+})
+
 describe('a step’s process as its open box lays it out', () => {
   it('stands as tall as everything it draws, its summary and every card inside it', () => {
     const laid  = sheet.sheetOf(heights, GRAPH.open.width, GRAPH)

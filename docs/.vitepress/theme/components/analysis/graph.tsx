@@ -14,22 +14,30 @@ import { Run }       from './run.tsx'
  * The graph's parts, a frame on the sunken ground holding the drawing, its
  * key standing in the lower right corner clear of the frame's edge, each dot
  * of the key in its mark's hue, and a ring where the mark stands for a side
- * of the tide, beside the control setting every moved step back in the lower
- * left. On a page the drawing stands at its own size in a strip that scrolls
- * sideways, whereas inside a window that draws its own frame, the graph drops
- * its edge and scales the drawing to stand centered at a narrower width.
+ * of the tide, beside the controls in the lower left that expand the graph and
+ * set every moved step back. On a page the drawing stands at its own size in
+ * a strip that scrolls sideways, and expanded, the frame lays over the whole
+ * window with the drawing scrolling beneath the command line, whereas inside
+ * a window that draws its own frame, the graph drops its edge and scales the
+ * drawing to stand centered at a narrower width.
  */
 const PARTS = tv({
+  compoundVariants: [{ class: { frame: 'rounded-8 border border-rule', scroll: 'overflow-x-auto' }, expanded: false, windowed: false }],
   slots: {
-    dot    : 'shrink-0 rounded-pill',
-    frame  : 'tr @container relative box-border w-full bg-sunken py-14.4 pr-35.2 pl-12.8',
-    plate  : 'wide-children',
-    reset  : 'tm-button tm-button-compact absolute bottom-12.8 left-12.8',
-    scroll : 'overflow-x-auto'
+    button   : 'tm-button tm-button-compact',
+    controls : 'absolute bottom-12.8 left-12.8 flex gap-6',
+    dot      : 'shrink-0 rounded-pill',
+    frame    : 'tr @container box-border w-full bg-sunken py-14.4 pr-35.2 pl-12.8',
+    plate    : 'wide-children',
+    scroll   : ''
   },
   variants: {
+    expanded : {
+      false : { frame: 'relative' },
+      true  : { frame: 'fixed inset-0 z-100 flex flex-col', scroll: 'min-h-0 flex-1 overflow-auto' }
+    },
     ringed   : { false: { dot: 'size-11 bg-hue' }, true: { dot: 'size-13 border-3 border-hue bg-page' } },
-    windowed : { false: { frame: 'rounded-8 border border-rule' }, true: { frame: 'mx-auto max-w-368' } }
+    windowed : { false: {}, true: { frame: 'mx-auto max-w-368' } }
   }
 })
 
@@ -80,12 +88,26 @@ const used = (plan: analysis.Laid): analysis.Mark[] =>
   [...analysis.kinds(plan.steps), ...plan.fetches.length > 0 ? ['fetch' as const] : [], ...analysis.TIDES]
 
 /**
- * The control in the frame's lower left that sets every moved step back,
+ * The controls in the frame's lower left, the one expanding the graph over
+ * the window and minimizing it back, which a graph standing in a window that
+ * draws its own frame leaves out, and the one setting every moved step back,
  * shown only while a reader has moved one.
  */
-const resetting = (arranged: Arranged): VNode | null => arranged.pins.value.size > 0
-  ? <button class={PARTS().reset()} onClick={arranged.reset} type='button'>Reset positions</button>
-  : null
+const controls = (arranged: Arranged, windowed: boolean): VNode => {
+  const expanded = arranged.expanded.value
+  return (
+    <div class={PARTS().controls()}>
+      {windowed ? null : (
+        <button aria-expanded={expanded} class={PARTS().button()} onClick={arranged.expand} type='button'>
+          {expanded ? 'Minimize the graph' : 'Expand the graph'}
+        </button>
+      )}
+      {arranged.pins.value.size > 0
+        ? <button class={PARTS().button()} onClick={arranged.reset} type='button'>Reset positions</button>
+        : null}
+    </div>
+  )
+}
 
 const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
 
@@ -189,7 +211,10 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
  * a step's right end opens the step into its process and closes it, and the
  * other boxes move clear. Dragging a step, or holding Alt with the up or down
  * arrow on one, moves it up or down its column, the other steps there moving
- * clear, and the control in the lower left sets every moved step back. A page
+ * clear, and a control in the lower left sets every moved step back. The
+ * control beside it expands the graph over the whole window, each step
+ * telling its summary beneath its name, and minimizes it back, as Escape
+ * does. A page
  * opened with a step named under `step` in its address opens with that step
  * typed onto the line. Where `windowed` holds, the graph stands in a window
  * that draws its own frame, as First Soundings sets it. Nothing here is
@@ -227,9 +252,9 @@ export const AnalysisGraph = defineComponent({
     addressed(command)
 
     return () => (
-      <div class={PARTS({ windowed: props.windowed }).frame()}>
+      <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).frame()}>
         {command.drawn(run.bands(), run.open.value)}
-        <div class={props.windowed ? undefined : PARTS().scroll()}>
+        <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).scroll()}>
           <div
             class={PARTS().plate()}
             innerHTML={plate.analysisGraph(plan.value)}
@@ -245,7 +270,7 @@ export const AnalysisGraph = defineComponent({
           />
         </div>
         {key(used(plan.value))}
-        {resetting(arranged)}
+        {controls(arranged, props.windowed)}
         {props.cards ? card.shown(step => stepCard(step, plan.value, card)) : null}
       </div>
     )

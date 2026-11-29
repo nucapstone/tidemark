@@ -181,18 +181,51 @@ export function shown(value: unknown): string {
  *   width   : The width of the open box.
  *   graph   : The sizes the sheet reads.
  */
-export function sheetOf(process: Process, width: number, graph: Graph): Piece {
-  const { advance, gap, pad, size } = graph.sheet
-  const inner                       = width - pad * 2
-  const body                        = stacked([
-    lines(wrapped(process.summary, inner, size, advance), 'dag-says', size, graph),
-    flow(process.operations, inner, graph)
-  ], gap * 2)
+export const sheetOf = (process: Process, width: number, graph: Graph): Piece =>
+  padded(inner => stacked([summed(process, inner, graph), flow(process.operations, inner, graph)], graph.sheet.gap * 2), width, graph)
+
+/**
+ * A piece laid `sheet.pad` inside each side of `width`, from what `inner`
+ * lays at the width left inside.
+ */
+function padded(inner: (width: number) => Piece, width: number, graph: Graph): Piece {
+  const { pad } = graph.sheet
+  const body    = inner(width - pad * 2)
   return {
     height : body.height + pad * 2,
     marks  : (x, y) => body.marks(x + pad, y + pad)
   }
 }
+
+/**
+ * A step's summary as the lines it wraps to at `width`.
+ */
+const summed = (process: Process, width: number, graph: Graph): Piece =>
+  lines(wrapped(process.summary, width, graph.sheet.size, graph.sheet.advance), 'dag-says', graph.sheet.size, graph)
+
+/**
+ * The piece `lay` draws at `width` for each of `steps` declaring a process,
+ * by the step's name.
+ */
+export const piecesOf = (
+  steps : readonly { name: string, process?: Process | null }[],
+  lay   : (process: Process, width: number, graph: Graph) => Piece,
+  width : number,
+  graph : Graph
+): Map<string, Piece> =>
+  new Map(steps.flatMap(step => step.process ? [[step.name, lay(step.process, width, graph)] as const] : []))
+
+/**
+ * A step's summary as a closed box in the expanded view sets it beneath the
+ * box's name, laid at `width`.
+ *
+ * Args:
+ *   process : The process the step declares.
+ *   width   : The width of the box.
+ *   graph   : The sizes the summary reads.
+ */
+export const summaryOf = (process: Process, width: number, graph: Graph): Piece =>
+  padded(inner => summed(process, inner, graph), width, graph)
 
 /**
  * The operations a step runs side by side, under a dashed rule naming what

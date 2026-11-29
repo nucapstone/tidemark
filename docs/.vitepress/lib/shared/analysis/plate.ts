@@ -76,19 +76,22 @@ const drawFetches = (plan: analysis.Laid): string[] =>
 
 /**
  * Every step drawn, as the ring a run lays round it, its box, its name
- * centered in the room its control leaves, the process an open step draws
- * beneath a rule under its name, and the area a reader may reach for, the
- * step's name standing as its accessible name and its mark's hue set on it for
- * the ring and the run to read. The box takes the focus, so a reader holding a
- * step with the keyboard lights it the way a pointer does, and the steps are
- * drawn column by column and from the top down within each, each beside the
- * control that opens it, which is the order the keyboard reaches them in.
+ * centered in the room its control leaves, or set from the box's left in the
+ * expanded view over the summary a closed step tells there, the process an
+ * open step draws beneath a rule under its name, and the area a reader may
+ * reach for, the step's name standing as its accessible name and its mark's
+ * hue set on it for the ring and the run to read. The box takes the focus,
+ * so a reader holding a step with the keyboard lights it the way a pointer
+ * does, and the steps are drawn column by column and from the top down
+ * within each, each beside the control that opens it, which is the order the
+ * keyboard reaches them in.
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
   plan.columns.flat().map(step => {
     const seat    = plan.at.get(step.name)!
     const { box } = plan.graph
     const sheet   = plan.sheets.get(step.name)
+    const told    = plan.told.get(step.name)
     const head    = seat.y + box.height
     const drawn   = svg.el('g', {
       'aria-label' : sheet ? `${step.name}, open` : step.name,
@@ -116,10 +119,13 @@ const drawSteps = (plan: analysis.Laid): string[] =>
       svg.words(step.name, {
         class       : of('dag-name'),
         'font-size' : box.text,
-        x           : svg.fmt(seat.left + (seat.w - box.toggle) / 2),
-        y           : svg.fmt(seat.y + box.height / 2)
+        x           : svg.fmt(told ? seat.left + plan.graph.sheet.pad : seat.left + (seat.w - box.toggle) / 2),
+        y           : svg.fmt(seat.y + box.height / 2),
+        ...told ? { style: 'text-anchor: start' } : {}
       }),
-      ...sheet ? [svg.el('path', { class: of('dag-flow'), d: svg.level(head, seat.left, seat.right) }), ...sheet.marks(seat.left, head)] : [],
+      ...sheet
+        ? [svg.el('path', { class: of('dag-flow'), d: svg.level(head, seat.left, seat.right) }), ...sheet.marks(seat.left, head)]
+        : told?.marks(seat.left, head) ?? [],
       svg.el('rect', { class: of('dag-reach'), ...around(seat, plan.graph.lit.halo) })
     ])
     return step.process ? svg.el('g', {}, [drawn, toggled(plan, step)]) : drawn

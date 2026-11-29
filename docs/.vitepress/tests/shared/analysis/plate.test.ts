@@ -104,6 +104,25 @@ describe('a step opened into its process', () => {
   })
 })
 
+describe('a step telling its summary in the expanded view', () => {
+  it('sets each closed step’s name from its box’s left over its summary, and an open step’s summary once', () => {
+    const plan   = analysis.laid(graphs.FETCHED, GRAPH, { opened: new Set(['heights']), told: true })
+    const held   = markup.elementsIn(plate.analysisGraph(plan))
+    const within = (name: string, mark: string): markup.Held[] => markup.marked(held, mark)
+      .filter(one => one.above.some(above => markup.attributeOf(above, 'data-step') === name))
+    const says   = (name: string): string => within(name, 'tr-dag-says').map(one => markup.textOf(one.node)).join(' ')
+    const name   = within('parts', 'tr-dag-name')[0]!.node
+    expect(says('parts')).toBe(graphs.FETCHED.find(one => one.name === 'parts')!.process!.summary)
+    expect(says('heights')).toBe(graphs.FETCHED.find(one => one.name === 'heights')!.process!.summary)
+    expect(Number(markup.attributeOf(name, 'x'))).toBe(plan.at.get('parts')!.left + GRAPH.sheet.pad)
+    expect(markup.attributeOf(name, 'style')).toBe('text-anchor: start')
+  })
+
+  it('tells every step of the package without a length it could not measure', () => {
+    expect(plate.analysisGraph(analysis.laid(analysis.STEPS, GRAPH, { told: true }))).not.toContain('NaN')
+  })
+})
+
 describe('the color an edge is drawn in', () => {
   it('holds the leaving color until the edge is nearly in, so the turn falls at the arrival', () => {
     const stops = markup.elementsIn(plate.analysisGraph(analysis.laid(graphs.CHAIN)))

@@ -1,7 +1,7 @@
 import { reaching }                   from '@tidemark/kit/chrome'
 import { DURATIONS, EASED }           from '@tidemark/kit/drawing'
 import { useMotion }                  from '@tidemark/kit/motion'
-import { useEventListener }           from '@vueuse/core'
+import { onKeyStroke, useEventListener, useScrollLock } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
@@ -50,28 +50,44 @@ function glided(drawn: SVGSVGElement, before: analysis.Laid, now: analysis.Laid)
 
 /**
  * The steps a reader has opened into their process and moved up or down their
- * column, beside the graph laid out with them. The control at a step's right
- * end opens the step and closes it, a drag or Alt with the up or down arrow
- * moves it, and `reset` sets every moved step back. Each time the plate is
- * drawn again, the focus returns to the control or the step that held it, and
- * each box glides from where it stood unless the site's drawings hold or a
- * drag is moving it. `frame` holds the element the drawing is set into.
+ * column, and whether the graph stands expanded over the window, beside the
+ * graph laid out with them. The control at a step's right end opens the step
+ * and closes it, a drag or Alt with the up or down arrow moves it, and `reset`
+ * sets every moved step back. `expand` lays the graph over the whole window,
+ * each step telling its summary beneath its name, scrolled down to the
+ * highest box in view past the lanes standing above the boxes, and holds the
+ * page still behind it, until `expand` again or Escape minimizes it. Each
+ * time the plate is drawn again, the focus returns to the control or the step that held it,
+ * and each box glides from where it stood unless the site's drawings hold, a
+ * drag is moving it, or the graph has just expanded or minimized. `frame`
+ * holds the element the drawing is set into.
  */
 export class Arranged {
-  readonly frame  = ref<HTMLElement>()
-  readonly opened = shallowRef<ReadonlySet<string>>(new Set())
-  readonly pins   = shallowRef<ReadonlyMap<string, number>>(new Map())
-  readonly plan   = computed(() =>
-    analysis.laid(analysis.STEPS, undefined, { opened: this.opened.value, pins: this.pins.value }))
+  readonly expanded = ref(false)
+  readonly frame    = ref<HTMLElement>()
+  readonly opened   = shallowRef<ReadonlySet<string>>(new Set())
+  readonly pins     = shallowRef<ReadonlyMap<string, number>>(new Map())
+  readonly plan     = computed(() => analysis.laid(
+    analysis.STEPS,
+    undefined,
+    { opened: this.opened.value, pins: this.pins.value, told: this.expanded.value }
+  ))
 
   #drag: Drag | null = null
   #dragged           = false
 
   constructor() {
+    const locked = useScrollLock(typeof document === 'undefined' ? null : document.body)
     useEventListener(['pointercancel', 'pointerup'], () => {
       this.#dragged = this.#drag?.moved ?? false
       this.#drag    = null
     })
+    onKeyStroke('Escape', () => { this.expanded.value = false })
+    watch(this.expanded, held => {
+      locked.value = held
+      const scroll = this.frame.value?.parentElement
+      if (held && scroll) scroll.scrollTo({ left: 0, top: this.#first(scroll.clientWidth) })
+    }, { flush: 'post' })
   }
 
   /**
@@ -135,6 +151,10 @@ export class Arranged {
     this.#pin(drag.name, drag.top + (event.clientY - drag.from) * drag.scale)
   }
 
+  readonly expand = (): void => {
+    this.expanded.value = !this.expanded.value
+  }
+
   readonly reset = (): void => {
     this.pins.value = new Map()
   }
@@ -163,8 +183,18 @@ export class Arranged {
       if (!svg) return
       if (again) svg.querySelector<SVGElement>(again)?.focus({ preventScroll: true })
       redrawn(svg)
-      if (!motion.paused.value && !this.#drag?.moved) glided(svg, before, now)
+      if (!motion.paused.value && !this.#drag?.moved && now.told.size === before.told.size) glided(svg, before, now)
     }, { flush: 'post' })
+  }
+
+  /**
+   * The top the expanded graph scrolls to, `plate.top` above the highest box
+   * standing within `wide` of the plate's left, or of any box where none does.
+   */
+  readonly #first = (wide: number): number => {
+    const seats = [...this.plan.value.at.values()]
+    const shown = seats.filter(seat => seat.left < wide)
+    return Math.min(...(shown.length > 0 ? shown : seats).map(seat => seat.y)) - this.plan.value.graph.plate.top
   }
 
   readonly #drawn = (): SVGSVGElement | null => this.frame.value?.querySelector('svg') ?? null
