@@ -113,7 +113,8 @@ def harmonics() -> Harmonics:
             does = (
                 "Take each kept low-cost gauge's record length as the days its "
                 "readings span between its first pass and its last"
-            )
+            ),
+            runs = ("checks",)
         ),
         Operation(
             does = (

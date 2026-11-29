@@ -33,7 +33,7 @@ from tidemark.sources.swot.frames           import LookSchema, PassHeightFrame, 
 from tidemark.sources.swot.frames           import SampleSchema, SelectionFrame, SelectionSchema, TrackFrame
 from tidemark.sources.swot.heights          import Gathered
 from tidemark.sources.swot.samples          import Samples
-from tidemark.sources.swot.schemas          import Reach, Subset
+from tidemark.sources.swot.schemas          import Parts, Reach, Subset
 
 
 @Process(
@@ -123,7 +123,8 @@ def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
                 "Measure the repeat period as the median time between two cycles of "
                 "the same pass number (the ID of a ground path that repeats every "
                 "cycle)"
-            )
+            ),
+            runs = ("cycles",)
         ),
         Operation(
             does = (
@@ -341,13 +342,15 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     operations = (
         Operation(runs=(Samples.near,), settings=("radius_m",)),
         Operation(
-            does = "The median of the OpenStreetMap distance minus the SWOT distance"
+            does = "The median of the OpenStreetMap distance minus the SWOT distance",
+            runs = ("coasts",)
         ),
         Operation(
             does = (
                 "The 90th percentile of the absolute difference between the two "
                 "distances, so 90% of the pixels disagree by less than this"
-            )
+            ),
+            runs = ("coasts",)
         ),
         Operation(
             does = (
@@ -411,9 +414,9 @@ def coasts(
         Operation(
             does = (
                 "Flag a gauge that only one pass number covers. That pass always sees "
-                "the gauge from the same distance to the side, so any SWOT error that "
-                "depends on that distance is the same every time and can't be "
-                "separated from the gauge's height"
+                "the gauge from the same distance to the side, so the gauge's own "
+                "passes can't separate a SWOT error that varies with that distance "
+                "from the gauge's height"
             ),
             runs = (CrossingSchema.covering,)
         ),
@@ -505,9 +508,10 @@ def gnss() -> Snapshot[MidasTable]:
 
 @Process(
     summary = (
-        "Works out one SWOT water height per pass at each gauge, on NAVD 88 and "
-        "corrected for land motion to 2010.0, with its uncertainty. 2010.0 means the "
-        "start of 2010, the reference date of the NAD83(2011) coordinate frame."
+        "Works out one SWOT water height per pass at each gauge, on the reference the "
+        "settings name and corrected for land motion to 2010.0, with its uncertainty. "
+        "2010.0 means the start of 2010, the reference date of the NAD83(2011) "
+        "coordinate frame."
     ),
     operations = (
         Operation(
@@ -526,7 +530,8 @@ def gnss() -> Snapshot[MidasTable]:
                                 "Pass the quality flag",
                                 (
                                     "Lie over open ocean or continental water on "
-                                    "SWOT's own land and water map"
+                                    "the MODIS and GlobCover surface map the SWOT "
+                                    "file carries"
                                 ),
                                 (
                                     "Sit at least the set distance out to sea from "
@@ -535,7 +540,8 @@ def gnss() -> Snapshot[MidasTable]:
                             ),
                             runs     = (SampleSchema.selected, PipelineConfig.seaward),
                             settings = (
-                                "quality_flag", "surfaces", "min_coast_distance_m"
+                                "height", "quality_flag",
+                                "surfaces", "min_coast_distance_m"
                             )
                         ),
                     )
@@ -563,10 +569,14 @@ def gnss() -> Snapshot[MidasTable]:
         Operation(
             does =
                 "Use Level 3 where enough pixels remain, else Level 2, else no height",
+            runs     = ("heights",),
             settings = ("min_samples",)
         ),
         Operation(
-            does     = "Convert each pixel to NAVD 88 and take the median",
+            does = (
+                "Move each pixel onto the reference, through NAD83(2011) and GEOID18 "
+                "for NAVD 88, and take the median"
+            ),
             runs     = (FrameChange.to_nad83, GeoidGrid.to_navd88, Gathered.reduced),
             settings = ("reference", "reduction")
         ),
@@ -737,7 +747,8 @@ def heights(
         Operation(
             runs     = (Subset.over, Snapshot.of),
             settings = (
-                "collection_short_name", "collection_version", "collection_variant"
+                "collection_short_name", "collection_version",
+                "collection_variant", "reach_m"
             )
         ),
     )
@@ -764,15 +775,27 @@ def parts(catalog: Catalog, config: PipelineConfig) -> Snapshot[Subset]:
     ),
     operations = (
         Operation(
-            does = "Rebuild from scratch when an input or the code changes",
+            does     = "Rebuild from scratch when an input or the code changes",
+            runs     = (Samples.over, Samples.update),
+            settings = (
+                "collection_short_name", "collection_version",
+                "reach_m", "unsmoothed_reach_m"
+            )
+        ),
+        Operation(
+            does = "Add new passes and remove deleted ones",
             runs = (Samples.update,)
         ),
-        Operation(does="Add new passes and remove deleted ones"),
         Split(
             branches = (
                 Branch(
                     name       = "Level 2 Expert",
-                    operations = (Operation(does="Read each new or changed pass"),)
+                    operations = (
+                        Operation(
+                            does = "Read each new or changed pass",
+                            runs = (Parts.staged,)
+                        ),
+                    )
                 ),
                 Branch(
                     name       = "Level 2 Unsmoothed",
@@ -781,13 +804,19 @@ def parts(catalog: Catalog, config: PipelineConfig) -> Snapshot[Subset]:
                             does = (
                                 "Read each new or changed pass, taking its correction "
                                 "terms from the Expert file of the same pass"
-                            )
+                            ),
+                            runs = (Parts.staged,)
                         ),
                     )
                 ),
                 Branch(
                     name       = "Level 3",
-                    operations = (Operation(does="Read each new or changed pass"),)
+                    operations = (
+                        Operation(
+                            does = "Read each new or changed pass",
+                            runs = (Parts.staged,)
+                        ),
+                    )
                 )
             ),
             over = "by file, on every processor core at once"
@@ -827,15 +856,16 @@ def samples(catalog: Catalog, config: PipelineConfig) -> Snapshot[Samples]:
 
 @Process(
     summary = (
-        "Counts how many pixels each filter in the heights step removed, per gauge "
-        "and SWOT level (Level 2 or Level 3)."
+        "Reports the share of pixels each filter in the heights step removes, beside "
+        "the passes and pixels it keeps, per gauge and SWOT level (Level 2 or Level "
+        "3)."
     ),
     operations = (
         Operation(
             runs     = (Samples.nearby,),
             settings = (
-                "radius_m", "quality_flag", "surfaces",
-                "min_coast_distance_m", "min_samples"
+                "radius_m", "height", "quality_flag",
+                "surfaces", "min_coast_distance_m", "min_samples"
             )
         ),
     )

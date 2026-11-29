@@ -66,7 +66,7 @@ export class Arranged {
   #dragged           = false
 
   constructor() {
-    useEventListener('pointerup', () => {
+    useEventListener(['pointercancel', 'pointerup'], () => {
       this.#dragged = this.#drag?.moved ?? false
       this.#drag    = null
     })
@@ -89,7 +89,8 @@ export class Arranged {
 
   /**
    * Starts a drag where the main button presses a step, which a press on a
-   * step's control never reaches, since the controls stand in a layer apart.
+   * step's control never reaches, since the control stands beside the step
+   * rather than inside it.
    */
   readonly held = (event: PointerEvent): void => {
     const at  = reaching(event.target, 'step')

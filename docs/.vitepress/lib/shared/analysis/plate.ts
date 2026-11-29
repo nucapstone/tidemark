@@ -28,23 +28,23 @@ export const boxesIn = (drawn: SVGSVGElement): [SVGElement, string][] =>
   [...drawn.querySelectorAll<SVGElement>('[data-step], [data-fetch]')].map(box => [box, box.dataset.step ?? box.dataset.fetch!])
 
 /**
- * Every edge drawn as a curve between its two ports, an edge between two
+ * Every edge drawn as a path of cubics between its two ports, an edge between two
  * steps blending from the hue of the step it leaves into the hue of the step
  * it reaches and a feed from a fetch dashed in the fetch's own, each laying a
  * sill across the side of the box at either end.
  */
 function drawEdges(drawn: readonly Route[], mark: (name: string) => analysis.Mark, graph: Graph): string[] {
   return drawn.flatMap((route, index) => {
-    const at           = { 'data-from': route.from, 'data-to': route.to }
-    const [a, b, c, d] = route.points
+    const at            = { 'data-from': route.from, 'data-to': route.to }
+    const [head, ...on] = route.points
     return [
       svg.el('path', {
         ...at,
         class : of(route.feed ? 'dag-feed' : 'dag-edge'),
-        d     : `M${svg.xy(a)} C${svg.xy(b)} ${svg.xy(c)} ${svg.xy(d)}`,
+        d     : `M${svg.xy(head!)} C${on.map(svg.xy).join(' ')}`,
         ...route.feed ? {} : { stroke: `url(#${gradientOf(index)})` }
       }),
-      ...[a, d].map((end, side) => sill(at, end, mark(side === 0 ? route.from : route.to), graph))
+      ...ends(route).map((end, side) => sill(at, end, mark(side === 0 ? route.from : route.to), graph))
     ]
   })
 }
@@ -81,8 +81,8 @@ const drawFetches = (plan: analysis.Laid): string[] =>
  * step's name standing as its accessible name and its mark's hue set on it for
  * the ring and the run to read. The box takes the focus, so a reader holding a
  * step with the keyboard lights it the way a pointer does, and the steps are
- * drawn column by column and from the top down within each, which is the order
- * the keyboard reaches them in.
+ * drawn column by column and from the top down within each, each beside the
+ * control that opens it, which is the order the keyboard reaches them in.
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
   plan.columns.flat().map(step => {
@@ -90,7 +90,7 @@ const drawSteps = (plan: analysis.Laid): string[] =>
     const { box } = plan.graph
     const sheet   = plan.sheets.get(step.name)
     const head    = seat.y + box.height
-    return svg.el('g', {
+    const drawn   = svg.el('g', {
       'aria-label' : sheet ? `${step.name}, open` : step.name,
       class        : of('dag-step'),
       'data-near'  : '1',
@@ -122,38 +122,38 @@ const drawSteps = (plan: analysis.Laid): string[] =>
       ...sheet ? [svg.el('path', { class: of('dag-flow'), d: svg.level(head, seat.left, seat.right) }), ...sheet.marks(seat.left, head)] : [],
       svg.el('rect', { class: of('dag-reach'), ...around(seat, plan.graph.lit.halo) })
     ])
+    return step.process ? svg.el('g', {}, [drawn, toggled(plan, step)]) : drawn
   })
 
 /**
- * The control at the right end of each step's head that opens the step into
- * its process or closes it, drawn above the steps so a press reaches it
- * rather than the step, named for what a press does and saying whether the
- * step is open. A step declaring no process draws none.
+ * The control at the right end of a step's head that opens the step into its
+ * process or closes it, drawn after the step so a press reaches it rather
+ * than the step, named for what a press does and saying whether the step is
+ * open.
  */
-const drawToggles = (plan: analysis.Laid): string[] =>
-  plan.columns.flat().filter(step => step.process).map(step => {
-    const seat     = plan.at.get(step.name)!
-    const { box }  = plan.graph
-    const open     = plan.sheets.has(step.name)
-    const [cx, cy] = [seat.right - box.toggle / 2, seat.y + box.height / 2]
-    const arm      = box.toggle / 6
-    return svg.el('g', {
-      'aria-expanded' : String(open),
-      'aria-label'    : `${open ? 'Close' : 'Open'} what ${step.name} runs`,
-      class           : of('dag-toggle'),
-      'data-toggle'   : step.name,
-      role            : 'button',
-      tabindex        : 0
-    }, [
-      svg.el('circle', { cx: svg.fmt(cx), cy: svg.fmt(cy), r: svg.fmt(box.toggle / 3) }),
-      svg.el('path', {
-        class : of('dag-sign'),
-        d     : [svg.level(cy, cx - arm, cx + arm), ...open ? [] : [svg.plumb(cx, cy - arm, cy + arm)]].join(' ')
-      })
-    ])
-  })
+function toggled(plan: analysis.Laid, step: analysis.Step): string {
+  const seat     = plan.at.get(step.name)!
+  const { box }  = plan.graph
+  const open     = plan.sheets.has(step.name)
+  const [cx, cy] = [seat.right - box.toggle / 2, seat.y + box.height / 2]
+  const arm      = box.toggle / 6
+  return svg.el('g', {
+    'aria-expanded' : String(open),
+    'aria-label'    : `${open ? 'Close' : 'Open'} what ${step.name} runs`,
+    class           : of('dag-toggle'),
+    'data-toggle'   : step.name,
+    role            : 'button',
+    tabindex        : 0
+  }, [
+    svg.el('circle', { cx: svg.fmt(cx), cy: svg.fmt(cy), r: svg.fmt(box.toggle / 3) }),
+    svg.el('path', {
+      class : of('dag-sign'),
+      d     : [svg.level(cy, cx - arm, cx + arm), ...open ? [] : [svg.plumb(cx, cy - arm, cy + arm)]].join(' ')
+    })
+  ])
+}
 
-const ends = (route: Route): readonly [svg.Point, svg.Point] => [route.points[0], route.points[3]]
+const ends = (route: Route): readonly [svg.Point, svg.Point] => [route.points[0]!, route.points.at(-1)!]
 
 /**
  * An edge's gradient, laid along the straight line between its two ends, so the
@@ -212,7 +212,6 @@ export function analysisGraph(plan: analysis.Laid = analysis.laid()): string {
     svg.el('g', { 'data-tide': WASH }),
     svg.el('g', {}, drawEdges(drawn, mark, plan.graph)),
     svg.el('g', {}, [...drawFetches(plan), ...drawSteps(plan)]),
-    svg.el('g', {}, drawToggles(plan)),
     svg.el('g', { 'data-tide': OVER })
   ], { mark: of('dag'), spec: plan })
 }

@@ -194,12 +194,17 @@ def measurements(
 @Process(
     summary = (
         "Lines up the hourly level of each gauge the neighbors step lists with its "
-        "neighbor's hourly level, over the days SWOT passed. This check reads no "
-        "SWOT data. When a gauge disagrees with SWOT, this comparison shows whether "
+        "neighbor's hourly level, over the days SWOT passed. This check compares no "
+        "SWOT height. When a gauge disagrees with SWOT, this comparison shows whether "
         "the gauge's own level is off. It is a table with one row per hour at each "
         "gauge."
     ),
-    operations = (Operation(runs=(Neighbor.leveled, Pairing.screened)),)
+    operations = (
+        Operation(
+            runs     = (Neighbor.leveled, Pairing.screened),
+            settings = ("window_minutes",)
+        ),
+    )
 )
 @checked
 def hourly(
@@ -313,9 +318,13 @@ def pairs(pairings: Matched) -> PairFrame:
                 ),
                 "The GNSS station used and its rate",
                 "The gauge's distance to the side of the pass and its half swath"
-            )
+            ),
+            runs = ("traces",)
         ),
-        Operation(does="Add the direction the satellite flew, north or south")
+        Operation(
+            does = "Add the direction the satellite flew, north or south",
+            runs = ("traces",)
+        )
     )
 )
 @checked
@@ -382,7 +391,8 @@ def traces(
                 "Flag anchors whose NAVD 88 offset is less certain than the spread "
                 "of their residuals, since that offset is too uncertain to test SWOT "
                 "against"
-            )
+            ),
+            runs = ("residuals",)
         )
     )
 )
@@ -693,8 +703,8 @@ def jumps(measurements: Measured) -> JumpFrame:
 
 @Process(
     summary = (
-        "Pools the same scatter over all gauges and bins it by each of these "
-        "conditions in turn:"
+        "Pools the good-band pixels of every gauge once whole and then binned by "
+        "each of these conditions in turn:"
     ),
     operations = (
         Operation(

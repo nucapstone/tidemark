@@ -40,8 +40,8 @@ def catalog() -> Catalog:
 
 @Process(
     summary = (
-        "Holds the NOAA and USGS gauges, whose offsets to NAVD 88 an agency has "
-        "already surveyed. Comparing SWOT with these gauges shows how close SWOT "
+        "Holds the NOAA and USGS gauges, whose vertical reference an agency has "
+        "already established. Comparing SWOT with these gauges shows how close SWOT "
         "comes to a surveyed answer."
     ),
     operations = (Operation(runs=(Catalog.anchors,)),)
@@ -126,8 +126,9 @@ def stations(catalog: Catalog) -> StationFrame:
 
 @Process(
     summary = (
-        "Holds the low-cost gauges, whose sensor height is unknown. Tidemark "
-        "evaluates whether SWOT can supply that height in place of a field survey."
+        "Holds the low-cost gauges, whose vertical reference no agency has "
+        "established. Tidemark evaluates whether SWOT can supply that reference in "
+        "place of a field survey."
     ),
     operations = (Operation(runs=(Catalog.low_cost,)),)
 )

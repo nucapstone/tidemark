@@ -100,6 +100,18 @@ export const GRAPHS: readonly [string, analysis.Step[]][] = [
 ]
 
 /**
+ * Each pair of boxes sharing a column that stand closer than the gap the
+ * plate keeps between them, which a sound layout never leaves.
+ */
+export const crowded = (plan: analysis.Laid): string[][] =>
+  plan.columns.flatMap(column => column.slice(1).flatMap((step, index) => {
+    const above = plan.at.get(column[index]!.name)!
+    return plan.at.get(step.name)!.y - (above.y + above.h) < plan.graph.box.gap - 1e-9
+      ? [[column[index]!.name, step.name]]
+      : []
+  }))
+
+/**
  * A graph of one step named `name` that reads nothing and says nothing.
  */
 export const lone = (name: string): analysis.Step[] => [{ kind: 'object', name, reads: [], says: '' }]

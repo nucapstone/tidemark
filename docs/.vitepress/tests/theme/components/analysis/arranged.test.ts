@@ -42,7 +42,7 @@ describe('opening a step into its process', () => {
   })
 })
 
-describe('moving a step up or down its column', () => {
+describe('moving a step up or down its column from the keyboard', () => {
   test('moves a step down its column under Alt and the down arrow, and the reset sets it back', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     const was   = topOf(drawn, 'ratings')
@@ -52,6 +52,31 @@ describe('moving a step up or down its column', () => {
     await drawn.find('button.tm-button').trigger('click')
     expect(topOf(drawn, 'ratings')).toBe(was)
     expect(drawn.find('button.tm-button').exists()).toBe(false)
+  })
+
+  test.for([['ArrowDown', 1], ['ArrowUp', -1]] as const)('moves a step under Alt and %s that way, the focus staying on it', async ([key, sign]) => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const step  = drawn.find<SVGElement>('[data-step="ratings"]')
+    const was   = topOf(drawn, 'ratings')
+    step.element.focus()
+    await step.trigger('keydown', { altKey: true, key })
+    await after(0)
+    expect(Math.sign(topOf(drawn, 'ratings') - was)).toBe(sign)
+    expect((document.activeElement as SVGElement | null)?.dataset.step).toBe('ratings')
+  })
+
+})
+
+describe('dragging a step up or down its column', () => {
+  test('ends a drag the browser cancels, so a later move drags nothing', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const step  = drawn.find('[data-step="ratings"] .tr-dag-reach')
+    await step.trigger('pointerdown', { button: 0, clientY: 0 })
+    await step.trigger('pointermove', { clientY: 200 })
+    window.dispatchEvent(new Event('pointercancel'))
+    const held = topOf(drawn, 'ratings')
+    await drawn.find('[data-step="ratings"] .tr-dag-reach').trigger('pointermove', { clientY: 400 })
+    expect(topOf(drawn, 'ratings')).toBe(held)
   })
 
   test('drags a step a pointer holds once it moves past the slack, typing nothing for the press', async () => {

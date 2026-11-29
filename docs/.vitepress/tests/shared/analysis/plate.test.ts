@@ -76,6 +76,14 @@ describe('a step opened into its process', () => {
     expect(read(controls, 'tabindex')).toStrictEqual(['0', '0', '0'])
   })
 
+  it('sets each control right after its step, so Tab reaches a step and then its control', () => {
+    const drawn = plate.analysisGraph(analysis.laid(graphs.FETCHED))
+    const order = markup.elementsIn(drawn)
+      .filter(one => markup.attributeOf(one.node, 'tabindex') === '0')
+      .map(one => read([one], 'data-step').concat(read([one], 'data-toggle')))
+    expect(order).toStrictEqual(['parts', 'samples', 'heights'].flatMap(name => [[name, undefined], [undefined, name]]))
+  })
+
   it('draws no control on a step declaring no process', () => {
     expect(marked(plate.analysisGraph(analysis.laid(graphs.CHAIN)), 'tr-dag-toggle')).toStrictEqual([])
   })

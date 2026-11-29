@@ -18,7 +18,7 @@ from typing                import get_args, get_type_hints
 
 from tidemark.analysis.pipeline.config  import PipelineConfig
 from tidemark.analysis.pipeline.graph   import Graph
-from tidemark.analysis.pipeline.schemas import CachedStep, DeclaredStep, Operation, Process, Setting
+from tidemark.analysis.pipeline.schemas import CachedStep, DeclaredStep, Operation, Process, Setting, Split
 from tidemark.sources.gauges.frames     import StationSchema
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.tooling.cli               import app
@@ -278,6 +278,37 @@ def test_each_snapshot_step_names_the_fetch_writing_what_it_reads():
 
         assert bool(step.process.fetched) == snapshot, step.name
         assert set(step.process.fetched) <= fetches, step.name
+
+
+def test_every_operation_names_the_function_running_it():
+    """
+    Asserts every operation of every step the package ships, inside a split
+    as well as outside one, names at least one function it runs.
+    """
+
+    def flat(operations: tuple[Operation | Split, ...]) -> list[Operation]:
+        return [
+            each
+            for operation in operations
+            for each in (
+                [
+                    inner
+                    for branch in operation.branches
+                    for inner in flat(branch.operations)
+                ]
+                if isinstance(operation, Split) else [operation]
+            )
+        ]
+
+    unnamed = [
+        (step.name, operation.does)
+        for step in Graph.over().shape
+        if step.process
+        for operation in flat(step.process.operations)
+        if not operation.runs
+    ]
+
+    assert unnamed == []
 
 
 def test_every_step_the_package_ships_declares_its_process():

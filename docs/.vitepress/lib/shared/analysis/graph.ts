@@ -1,4 +1,4 @@
-import { depths, placed, sized }              from './place.ts'
+import { depths, laned, placed, seated, sized, threaded } from './place.ts'
 import { GRAPH, type Graph }                  from './schemas.ts'
 import { type Piece, type Process, sheetOf }  from './sheet.ts'
 import { closure }                            from '../common/closure.ts'
@@ -23,8 +23,10 @@ export interface Fetch {
 /**
  * The graph once laid out. `columns` holds the steps of each column from
  * left to right, each from the top down, `at` the seat of every step and
- * every fetch, `feeds` an edge from each fetch to each step it feeds, and
- * `sheets` the process each open step draws beneath its head.
+ * every fetch, `feeds` an edge from each fetch to each step it feeds,
+ * `sheets` the process each open step draws beneath its head, and `ways` the
+ * lane each edge spanning several columns takes through each column it
+ * crosses, from left to right.
  */
 export interface Laid {
   at      : Map<string, Seat>
@@ -37,6 +39,7 @@ export interface Laid {
   lift    : number
   sheets  : ReadonlyMap<string, Piece>
   steps   : readonly Step[]
+  ways    : ReadonlyMap<Edge, readonly Seat[]>
   width   : number
 }
 
@@ -196,10 +199,13 @@ export const label = (plan: Laid): string =>
  *
  * Each step stands in the column of its depth, behind a column of the fetches
  * where any step names one, each box as wide and tall as `sized` finds it.
- * Each box stands
- * at the height `placed` finds for it, and the plate holds every box with
- * `plate.edge` beside its outer columns and `plate.top` above and below them,
- * the boxes lifted onto that margin.
+ * An edge spanning several columns takes a lane `route.lane` tall in each
+ * column it crosses, which `placed` settles beside the boxes of that column,
+ * so the edge passes between the boxes rather than under one. Two lanes stand
+ * `route.lane` apart, and a lane stands `box.gap` clear of a box. Each box and
+ * each lane stands at the height `placed` finds for it, and the plate holds
+ * every box with `plate.edge` beside its outer columns and `plate.top` above
+ * and below them, the boxes lifted onto that margin.
  *
  * Args:
  *   steps : The steps to lay out, which default to the ones the package
@@ -208,7 +214,7 @@ export const label = (plan: Laid): string =>
  *   seen  : The steps a reader has opened and the ones moved by hand.
  */
 export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen: Seen = {}): Laid {
-  const { box, columns: { gap }, plate } = graph
+  const { box, plate, route } = graph
   const opened  = seen.opened ?? new Set<string>()
   const fetched = fetches(steps)
   const deep    = depths(steps)
@@ -222,25 +228,22 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen:
   const named    = [fetched.map(fetch => fetch.name), ...columns.map(column => column.map(step => step.name))]
   const declared = edges(steps)
   const feeds    = fetched.flatMap(fetch => fetch.feeds.map(to => ({ from: fetch.name, to })))
+  const lanes    = laned([...feeds, ...declared], named)
+  const threads  = threaded(named, lanes)
   const tops     = placed(
-    named.filter(names => names.length > 0),
-    [...feeds, ...declared],
-    name => size.get(name)!.h,
+    threads.columns,
+    threads.links,
+    name => size.get(name)?.h ?? route.lane,
     seen.pins ?? new Map(),
-    box.gap
+    (upper, lower) => size.has(upper) || size.has(lower) ? box.gap : route.lane
   )
-  const lift = plate.top - (tops.size > 0 ? Math.min(...tops.values()) : 0)
-  const at   = new Map<string, Seat>()
-  let left   = plate.edge
-
-  named.forEach((names, index) => {
-    if (names.length === 0) return
-    names.forEach(name => {
-      const { h, w } = size.get(name)!
-      at.set(name, { depth: index - 1, h, left, right: left + w, w, x: left + w / 2, y: tops.get(name)! + lift })
-    })
-    left += Math.max(...names.map(name => size.get(name)!.w)) + gap
-  })
+  const lift  = plate.top - (tops.size > 0 ? Math.min(...tops.values()) : 0)
+  const top   = (name: string): number => tops.get(name)! + lift
+  const stood = seated(named, size, top, graph)
+  const ways  = new Map([...lanes].map(([edge, list]) =>
+    [edge, list.map(lane => stood.lane(lane, top(lane.name)))] as const))
+  const at    = stood.at
+  const seats = [...at.values(), ...[...ways.values()].flat()]
 
   return {
     at      : at,
@@ -249,11 +252,12 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen:
     feeds   : feeds,
     fetches : fetched,
     graph   : graph,
-    height  : Math.max(box.height, ...[...at.values()].map(seat => seat.y + seat.h)) + plate.top,
+    height  : Math.max(box.height, ...seats.map(seat => seat.y + seat.h)) + plate.top,
     lift    : lift,
     sheets  : sheets,
     steps   : steps,
-    width   : Math.max(plate.edge, left - gap) + plate.edge
+    ways    : ways,
+    width   : stood.width
   }
 }
 

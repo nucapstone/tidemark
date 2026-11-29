@@ -8,13 +8,15 @@
  * `columns.gap`, and the plate keeps `plate.edge` beside its outer columns and
  * `plate.top` above and below its boxes. An edge leaves and reaches a box
  * within `route.port` of its top and `route.inset` clear of either corner,
- * bowing out a share `route.bow` of the span between its two ends and never
- * less than `route.least`, its gradient holding the hue it leaves for the first
- * share of `route.blend` and the hue it reaches past the second. An open box is
- * `open.width` wide, and its process sets its words at `sheet.size` with
- * `sheet.advance` for the body face and its code at `sheet.code` with
- * `sheet.mono` for the numerals' face, two operations joined by a line
- * `sheet.flow` long whose head reaches `sheet.head` either side of it. A lit
+ * crossing each column between its ends in a lane `route.lane` tall and
+ * bowing across each gap between two columns a share `route.bow` of that gap
+ * and never less than `route.least`, its gradient holding the hue it leaves
+ * for the first share of `route.blend` and the hue it reaches past the
+ * second. An open box is `open.width` wide, and its process sets its words
+ * at `sheet.size` with `sheet.advance` for the body face and its code at
+ * `sheet.code` with `sheet.mono` for the numerals' face, two operations
+ * joined by a line `sheet.flow` long whose head reaches `sheet.head` either
+ * side of it. A lit
  * step's tint stands `lit.halo` clear of its box with corners rounded by
  * `lit.tint`, and the waterline reaches `lit.past` beyond the plate's edge on
  * either side. A key moves a step `drag.step` at a time, and a pointer drags
@@ -40,6 +42,7 @@ export interface Graph {
     blend : readonly [number, number]
     bow   : number
     inset : number
+    lane  : number
     least : number
     port  : number
     sill  : number
@@ -64,6 +67,6 @@ export const GRAPH: Graph = {
   lit     : { halo: 7, margin: 11, past: 4, tint: 8 },
   open    : { width: 300 },
   plate   : { edge: 10, top: 16 },
-  route   : { blend: [0.6, 0.9], bow: 0.45, inset: 6, least: 28, port: 96, sill: 9 },
+  route   : { blend: [0.6, 0.9], bow: 0.45, inset: 6, lane: 4, least: 28, port: 96, sill: 9 },
   sheet   : { advance: 0.56, code: 9.5, flow: 12, gap: 6, head: 3, lead: 1.4, mono: 0.62, pad: 8, size: 10.5 }
 }

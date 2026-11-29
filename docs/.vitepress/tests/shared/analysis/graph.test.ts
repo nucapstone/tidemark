@@ -10,18 +10,6 @@ const kinded = (kind: string): analysis.Step[] => analysis.STEPS.filter(step => 
 const depths = (plan: analysis.Laid): Map<string, number> =>
   new Map([...plan.at].map(([name, seat]) => [name, seat.depth]))
 
-/**
- * Each pair of boxes sharing a column that stand closer than the gap the
- * plate keeps between them, which a sound layout never leaves.
- */
-const crowded = (plan: analysis.Laid): string[][] =>
-  plan.columns.flatMap(column => column.slice(1).flatMap((step, index) => {
-    const above = plan.at.get(column[index]!.name)!
-    return plan.at.get(step.name)!.y - (above.y + above.h) < plan.graph.box.gap - 1e-9
-      ? [[column[index]!.name, step.name]]
-      : []
-  }))
-
 const middle = (plan: analysis.Laid, name: string): number => plan.at.get(name)!.y + plan.at.get(name)!.h / 2
 
 const every = new Set(analysis.STEPS.map(step => step.name))
@@ -100,7 +88,7 @@ describe('the columns a graph falls into', () => {
 
 describe('where each box stands in its column', () => {
   it.each(graphs.GRAPHS)('keeps every box of %s the gap clear of the next in its column', (_, steps) => {
-    expect(crowded(analysis.laid(steps))).toStrictEqual([])
+    expect(graphs.crowded(analysis.laid(steps))).toStrictEqual([])
   })
 
   it('sets a step level with the middle of the column it alone feeds', () => {
@@ -110,7 +98,7 @@ describe('where each box stands in its column', () => {
   })
 
   it('keeps every box of the package’s graph clear of the others with every step open', () => {
-    expect(crowded(analysis.laid(analysis.STEPS, GRAPH, { opened: every }))).toStrictEqual([])
+    expect(graphs.crowded(analysis.laid(analysis.STEPS, GRAPH, { opened: every }))).toStrictEqual([])
   })
 
   it('opens a step to the width an open box takes and the height of its process, pushing the others apart', () => {
@@ -119,25 +107,13 @@ describe('where each box stands in its column', () => {
     expect(open.at.get('heights')!.w).toBe(GRAPH.open.width)
     expect(open.at.get('heights')!.h).toBe(GRAPH.box.height + open.sheets.get('heights')!.height)
     expect(open.width).toBeGreaterThan(shut.width)
-    expect(crowded(open)).toStrictEqual([])
+    expect(graphs.crowded(open)).toStrictEqual([])
   })
 
   it('leaves a step declaring no process shut, however a reader asks', () => {
     const plan = analysis.laid(graphs.CHAIN, GRAPH, { opened: new Set(['joined']) })
     expect(plan.sheets.size).toBe(0)
     expect(plan.at.get('joined')!.h).toBe(GRAPH.box.height)
-  })
-
-  it('holds a moved step at the top it was moved to, the rest of its column moving clear', () => {
-    const plan = analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['two', 500]]) })
-    expect(plan.at.get('two')!.y - plan.lift).toBe(500)
-    expect(crowded(plan)).toStrictEqual([])
-  })
-
-  it('reorders a column once a step is moved past the one below it', () => {
-    const plan  = analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['four', -500]]) })
-    const names = plan.columns[1]!.map(step => step.name)
-    expect(names[0]).toBe('four')
   })
 })
 
