@@ -1,14 +1,19 @@
 // @vitest-environment happy-dom
-import { Card }             from '@tidemark/kit/chrome'
-import { PAUSES }           from '@tidemark/kit/drawing'
-import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
+import { Card }                 from '@tidemark/kit/chrome'
+import { PAUSES }               from '@tidemark/kit/drawing'
+import { mount }                from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
 
 import * as analysis     from '../../../../lib/shared/analysis/graph.ts'
 import * as sheet        from '../../../../lib/shared/analysis/sheet.ts'
 import { stepCard }      from '../../../../theme/components/analysis/card.tsx'
 import { AnalysisGraph } from '../../../../theme/components/analysis/graph.tsx'
 import { after, test }   from '../../../common/harness/mounting.ts'
+
+vi.mock(import('@tidemark/kit/chrome'), async original => ({
+  ...await original(),
+  SEATING: { edge: 20, gap: 8 }
+}))
 
 const SHUT = PAUSES.step
 
@@ -115,9 +120,9 @@ describe('the process the card sets out', () => {
       .toStrictEqual(sides.branches.map(branch => branch.name))
   })
 
-  test('holds the card inside the window, scrolling within it where it runs taller', async () => {
+  test('holds the card one seating edge inside the window, scrolling within it where it runs taller', async () => {
     await graph().point('heights')
-    expect(card()!.style.maxHeight).toBe('calc(100dvh - 2 * var(--tm-space-12))')
+    expect(card()!.style.maxHeight).toBe('calc(100dvh - 40px)')
     expect(card()!.className).toContain('overflow-y-auto')
   })
 })

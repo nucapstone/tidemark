@@ -286,7 +286,7 @@ The catalog page, **[The Kit](https://tidemark.fyi/identity/kit)** at `docs/page
 
 | **Piece** | **Entry** | **Exports** | **When to Reach for It** | **In Place Of** |
 |---|---|---|---|---|
-| Card | `@tidemark/kit/chrome` | `Card`, `OPEN` | A reader reaches for a mark, and a card says what it is | A panel placed by hand that a page or a scroll can clip |
+| Card | `@tidemark/kit/chrome` | `Card`, `OPEN`, `SEATING` | A reader reaches for a mark, and a card says what it is | A panel placed by hand that a page or a scroll can clip |
 | Mark Key | `@tidemark/kit/chrome` | `Named`, `drawn`, `markKey` | A chart names its marks in a corner of the drawing | A legend set beside a chart, which takes the room the chart needs |
 | Key Tiles | `@tidemark/kit/chrome` | `Dressing`, `Lighting`, `Tile`, `keyTiles` | A key names a drawing's entries as tiles above what each records | A legend whose rows a drawing lights through classes written for that one drawing |
 | Reach | `@tidemark/kit/chrome` | `Reach`, `reaching`, `touching` | A widget shows the mark a reader points at or focuses ahead of the one they picked | A hovered and a picked value kept apart by hand in each widget, with its own delay and its own test for a finger |

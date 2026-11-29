@@ -1,7 +1,7 @@
-import { type Card, inline } from '@tidemark/kit/chrome'
-import { flag }              from '@tidemark/kit/drawing'
-import { tv }                from 'tailwind-variants/lite'
-import type { VNode }        from 'vue'
+import { type Card, SEATING, inline } from '@tidemark/kit/chrome'
+import { flag }                       from '@tidemark/kit/drawing'
+import { tv }                         from 'tailwind-variants/lite'
+import type { VNode }                 from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import {
@@ -202,7 +202,7 @@ export const hued = (step: analysis.Step): Record<string, string> => ({
 })
 
 // The room `Card` seats a panel in, one window edge inside each side.
-const TALLEST = { maxHeight: 'calc(100dvh - 2 * var(--tm-space-12))' }
+const TALLEST = { maxHeight: `calc(100dvh - ${2 * SEATING.edge}px)` }
 
 /**
  * The card for one step, whose band stands the column staff beside the step
