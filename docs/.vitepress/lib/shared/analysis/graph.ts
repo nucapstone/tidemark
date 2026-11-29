@@ -21,13 +21,14 @@ export interface Fetch {
 }
 
 /**
- * The graph once laid out. `columns` holds the steps of each column from
- * left to right, each from the top down, `at` the seat of every step and
- * every fetch, `feeds` an edge from each fetch to each step it feeds,
- * `sheets` the process each open step draws beneath its head, `told` the
- * summary each step sets beneath its name in the expanded view, and `ways`
- * the lane each edge spanning several columns takes through each column it
- * crosses, from left to right.
+ * The graph once laid out. `columns` holds the steps of each column from left
+ * to right, each from the top down, `at` the seat of every step and every
+ * fetch, `feeds` an edge from each fetch to each step it feeds, `moved` how
+ * far each step stands below its top in the free layout, `sheets` the process
+ * each open step draws beneath its head, `told` the summary each step sets
+ * beneath its name in the expanded view, and `ways` the lane each edge
+ * spanning several columns takes through each column it crosses, from left
+ * to right.
  */
 export interface Laid {
   at      : Map<string, Seat>
@@ -37,7 +38,7 @@ export interface Laid {
   fetches : readonly Fetch[]
   graph   : Graph
   height  : number
-  lift    : number
+  moved   : ReadonlyMap<string, number>
   sheets  : ReadonlyMap<string, Piece>
   steps   : readonly Step[]
   told    : ReadonlyMap<string, Piece>
@@ -74,9 +75,9 @@ export interface Seat {
 }
 
 /**
- * Where a reader has set the graph, meaning the steps open into their
- * process, each step moved up or down its column to the top it holds before
- * the plate is lifted onto its margin, and whether the graph stands expanded.
+ * Where a reader has set the graph, meaning the steps open into their process,
+ * how far each step moved up or down its column stands below its top in the
+ * free layout, and whether the graph stands expanded.
  */
 export interface Seen {
   opened? : ReadonlySet<string>
@@ -146,10 +147,9 @@ export const by = (steps: readonly Step[], name: string): Step | undefined =>
   steps.find(step => step.name === name)
 
 /**
- * Every edge the graph declares, as a pair of step names.
- *
- * A read naming a step the graph does not declare draws no edge, since the
- * plate holds nowhere to draw it from.
+ * Every edge the graph declares, as a pair of step names, where a read naming
+ * a step the graph does not declare draws no edge, since the plate holds
+ * nowhere to draw it from.
  */
 export const edges = (steps: readonly Step[] = STEPS): Edge[] =>
   steps.flatMap(step => step.reads
@@ -206,9 +206,9 @@ export const label = (plan: Laid): string =>
  * column it crosses, which `placed` settles beside the boxes of that column,
  * so the edge passes between the boxes rather than under one. Two lanes stand
  * `route.lane` apart, and a lane stands `box.gap` clear of a box. Each box and
- * each lane stands at the height `placed` finds for it, and the plate holds
- * every box with `plate.edge` beside its outer columns and `plate.top` above
- * and below them, the boxes lifted onto that margin.
+ * lane stands where `placed` finds, the plate holding every box with
+ * `plate.edge` beside its outer columns and `plate.top` above and below, lifted
+ * from the free layout's highest top so a moved step shifts no other column.
  *
  * Args:
  *   steps : The steps to lay out, which default to the ones the package
@@ -238,8 +238,8 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen:
     seen.pins ?? new Map(),
     (upper, lower) => size.has(upper) || size.has(lower) ? box.gap : route.lane
   )
-  const lift  = plate.top - (tops.size > 0 ? Math.min(...tops.values()) : 0)
-  const top   = (name: string): number => tops.get(name)! + lift
+  const lift  = plate.top - (tops.free.size > 0 ? Math.min(...tops.free.values()) : 0)
+  const top   = (name: string): number => tops.top.get(name)! + lift
   const stood = seated(named, size, top, graph)
   const ways  = new Map([...lanes].map(([edge, list]) =>
     [edge, list.map(lane => stood.lane(lane, top(lane.name)))] as const))
@@ -254,7 +254,7 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen:
     fetches : fetched,
     graph   : graph,
     height  : Math.max(box.height, ...seats.map(seat => seat.y + seat.h)) + plate.top,
-    lift    : lift,
+    moved   : new Map(steps.map(step => [step.name, tops.top.get(step.name)! - tops.free.get(step.name)!] as const)),
     sheets  : sheets,
     steps   : steps,
     told    : told,

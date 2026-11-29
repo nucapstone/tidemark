@@ -63,16 +63,16 @@ const BULLET = '• '
 
 /**
  * The lines of `texts` stacked from the top down, each in `mark` at `size`,
- * one leading apart.
+ * one leading apart, every line after the first standing `hang` further in.
  */
-function lines(texts: readonly string[], mark: Mark, size: number, graph: Graph): Piece {
+function lines(texts: readonly string[], mark: Mark, size: number, graph: Graph, hang = 0): Piece {
   const step = size * graph.sheet.lead
   return {
     height : texts.length * step,
     marks  : (x, y) => texts.map((text, index) => svg.words(text, {
       class       : of(mark),
       'font-size' : size,
-      x           : svg.fmt(x),
+      x           : svg.fmt(index > 0 ? x + hang : x),
       y           : svg.fmt(y + index * step)
     }))
   }
@@ -106,11 +106,17 @@ function card(operation: Operation, width: number, graph: Graph): Piece {
   const { advance, code, mono, pad, size } = graph.sheet
   const inner = width - pad * 2
   const body  = (text: string, room: number): string[] => wrapped(text, room, size, advance)
-  const items = operation.items.flatMap(item => body(item, inner - indent(size, graph))
-    .map((line, index) => (index === 0 ? BULLET : ' ') + line))
+  const hang  = indent(size, graph)
+  const items = operation.items.map(item => lines(
+    body(item, inner - hang).map((line, index) => index === 0 ? BULLET + line : line),
+    'dag-words',
+    size,
+    graph,
+    hang
+  ))
   const content = stacked([
     lines(operation.does ? body(operation.does, inner) : [], 'dag-words', size, graph),
-    lines(items, 'dag-words', size, graph),
+    stacked(items, 0),
     lines(operation.settings.flatMap(one => wrapped(said(one), inner, code, mono)), 'dag-setting', code, graph),
     lines(operation.runs.flatMap(name => wrapped(name, inner, code, mono)), 'dag-runs', code, graph)
   ], graph.sheet.gap / 2)

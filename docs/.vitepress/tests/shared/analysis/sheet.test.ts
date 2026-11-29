@@ -75,6 +75,18 @@ describe('a step’s process as its open box lays it out', () => {
     expect(sheet.sheetOf(heights, 200, GRAPH).height).toBeGreaterThan(sheet.sheetOf(heights, 400, GRAPH).height)
   })
 
+  it('hangs every wrapped line of a point under the words after its bullet', () => {
+    const long  = 'Pass the flag that marks a sample as usable on both sides of the swath'
+    const point = { fetched: [], operations: [{ does: '', items: [long], runs: [], settings: [] }], summary: 'Holds.' }
+    const words = markup.marked(drawn(point, 200), 'tr-dag-words')
+    const xs    = words.map(one => Number(markup.attributeOf(one.node, 'x')))
+    expect(words.length).toBeGreaterThan(1)
+    expect(markup.textOf(words[0]!.node).startsWith('•')).toBe(true)
+    xs.slice(1).forEach(x => { expect(x).toBeCloseTo(xs[0]! + GRAPH.sheet.size * GRAPH.sheet.advance * 2, 1) })
+    const after = words.slice(1).map(one => markup.textOf(one.node))
+    expect(after).toStrictEqual(after.map(text => text.trimStart()))
+  })
+
   it('lays a process of one summary and no operation as that summary alone', () => {
     const lone = { fetched: [], operations: [], summary: 'Holds the gauges.' }
     expect(sheet.sheetOf(lone, GRAPH.open.width, GRAPH).height)

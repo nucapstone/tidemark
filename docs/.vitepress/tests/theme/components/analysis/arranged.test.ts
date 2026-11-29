@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { DURATIONS }    from '@tidemark/kit/drawing'
 import { mount }        from '@vue/test-utils'
-import { describe, expect } from 'vitest'
+import { describe, expect, vi } from 'vitest'
 
+import { GRAPH }         from '../../../../lib/shared/analysis/schemas.ts'
 import * as analysis     from '../../../../lib/shared/analysis/graph.ts'
 import { AnalysisGraph } from '../../../../theme/components/analysis/graph.tsx'
 import { after, test }   from '../../../common/harness/mounting.ts'
@@ -85,6 +86,41 @@ describe('moving a step up or down its column from the keyboard', () => {
     expect((document.activeElement as SVGElement | null)?.dataset.step).toBe('ratings')
   })
 
+  test('keeps a moved step a step below where it would stand once another step opens', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await drawn.find('[data-step="ratings"]').trigger('keydown', { altKey: true, key: 'ArrowDown' })
+    await drawn.find('[data-toggle="heights"]').trigger('click')
+    const free = analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']) })
+    expect(topOf(drawn, 'ratings') - free.at.get('ratings')!.y).toBeCloseTo(GRAPH.drag.step, 1)
+  })
+
+  test('drags the topmost step up past the top of the plate while every other column holds still', async () => {
+    const drawn   = mount(AnalysisGraph, { attachTo: document.body })
+    const plan    = analysis.laid()
+    const topmost = plan.steps.toSorted((one, two) => plan.at.get(one.name)!.y - plan.at.get(two.name)!.y)[0]!.name
+    const others  = plan.steps.filter(step => plan.at.get(step.name)!.depth !== plan.at.get(topmost)!.depth)
+    const held    = others.map(step => topOf(drawn, step.name))
+    const step    = drawn.find(`[data-step="${topmost}"] .tr-dag-reach`)
+    await step.trigger('pointerdown', { button: 0, clientY: 0 })
+    await step.trigger('pointermove', { clientY: -plan.height })
+    window.dispatchEvent(new Event('pointerup'))
+    expect(topOf(drawn, topmost)).toBeLessThan(plan.at.get(topmost)!.y + 1)
+    expect(others.map(one => topOf(drawn, one.name))).toStrictEqual(held)
+  })
+})
+
+describe('gliding the boxes as they move', () => {
+  test('glides a step’s open control by how far the right end of its box moved', async () => {
+    const glided = vi.spyOn(Element.prototype, 'animate').mockReturnValue(new EventTarget() as Animation)
+    const drawn  = mount(AnalysisGraph, { attachTo: document.body })
+    await drawn.find('[data-toggle="heights"]').trigger('click')
+    await after(0)
+    const before = analysis.laid().at.get('heights')!
+    const now    = analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']) }).at.get('heights')!
+    const at     = glided.mock.contexts.findIndex(one => (one as SVGElement).dataset.toggle === 'heights')
+    const frames = glided.mock.calls[at]![0] as Keyframe[]
+    expect(frames[0]!.transform).toBe(`translate(${before.right - now.right}px, ${before.y - now.y}px)`)
+  })
 })
 
 describe('dragging a step up or down its column', () => {
@@ -110,6 +146,16 @@ describe('dragging a step up or down its column', () => {
     expect(topOf(drawn, 'ratings')).toBeGreaterThan(was)
     await after(DURATIONS.type * 20)
     expect(drawn.find<HTMLInputElement>('input').element.value).toBe('')
+  })
+
+  test('presses the step on the click after a drag the browser cancels', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const step  = drawn.find('[data-step="ratings"] .tr-dag-reach')
+    await step.trigger('pointerdown', { button: 0, clientY: 0 })
+    await step.trigger('pointermove', { clientY: 200 })
+    window.dispatchEvent(new Event('pointercancel'))
+    await drawn.find('[data-step="ratings"] .tr-dag-reach').trigger('click')
+    expect(drawn.emitted('pressed')).toStrictEqual([['ratings']])
   })
 
   test('drags nothing for a pointer that moves less than the slack, which presses the step', async () => {

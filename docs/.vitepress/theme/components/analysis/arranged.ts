@@ -9,22 +9,23 @@ import * as analysis from '../../../lib/shared/analysis/graph.ts'
 
 /**
  * A press held on a step, which drags the step up or down its column once
- * the pointer has moved `drag.slack`, from the top the step held as it was
- * pressed and at the scale the drawing stands at on the page.
+ * the pointer has moved `drag.slack`, from how far the step stood moved as it
+ * was pressed and at the scale the drawing stands at on the page.
  */
 interface Drag {
+  by    : number
   from  : number
   moved : boolean
   name  : string
   scale : number
-  top   : number
 }
 
 const OPENING = new Set(['Enter', ' '])
 
 /**
- * Glides each box and each step's open control from where the plate drew it
- * last to where it stands now, and fades the edges in behind them.
+ * Glides each box from where the plate drew it last to where it stands now,
+ * and each step's open control with the right end of its box, which moves
+ * apart from the left as the box opens, then fades the edges in behind them.
  *
  * Args:
  *   drawn  : The element holding the drawing.
@@ -32,14 +33,14 @@ const OPENING = new Set(['Enter', ' '])
  *   now    : The plan it draws now.
  */
 function glided(drawn: SVGSVGElement, before: analysis.Laid, now: analysis.Laid): void {
-  const toggles = [...drawn.querySelectorAll<SVGElement>('[data-toggle]')].map(toggle => [toggle, toggle.dataset.toggle!] as const)
-  const moving  = [...plate.boxesIn(drawn), ...toggles]
-  moving.forEach(([box, name]) => {
+  const toggles = [...drawn.querySelectorAll<SVGElement>('[data-toggle]')].map(toggle => [toggle, toggle.dataset.toggle!, 'right'] as const)
+  const moving  = [...plate.boxesIn(drawn).map(([box, name]) => [box, name, 'left'] as const), ...toggles]
+  moving.forEach(([box, name, side]) => {
     const was = before.at.get(name)
     const is  = now.at.get(name)!
-    if (!was || (was.left === is.left && was.y === is.y)) return
+    if (!was || (was[side] === is[side] && was.y === is.y)) return
     box.animate(
-      [{ transform: `translate(${was.left - is.left}px, ${was.y - is.y}px)` }, { transform: 'none' }],
+      [{ transform: `translate(${was[side] - is[side]}px, ${was.y - is.y}px)` }, { transform: 'none' }],
       { duration: DURATIONS.move, easing: EASED }
     )
   })
@@ -78,8 +79,12 @@ export class Arranged {
 
   constructor() {
     const locked = useScrollLock(typeof document === 'undefined' ? null : document.body)
-    useEventListener(['pointercancel', 'pointerup'], () => {
+    useEventListener('pointerup', () => {
       this.#dragged = this.#drag?.moved ?? false
+      this.#drag    = null
+    })
+    useEventListener('pointercancel', () => {
+      this.#dragged = false
       this.#drag    = null
     })
     onKeyStroke('Escape', () => { this.expanded.value = false })
@@ -116,7 +121,7 @@ export class Arranged {
     if (!at || !svg || event.button !== 0) return
     const name  = at.dataset.step!
     const width = this.plan.value.width
-    this.#drag  = { from: event.clientY, moved: false, name, scale: width / (svg.getBoundingClientRect().width || width), top: this.#top(name) }
+    this.#drag  = { by: this.#moved(name), from: event.clientY, moved: false, name, scale: width / (svg.getBoundingClientRect().width || width) }
   }
 
   /**
@@ -132,7 +137,7 @@ export class Arranged {
     if (switched && OPENING.has(event.key)) this.toggle(switched.dataset.toggle!)
     else if (at && event.altKey && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
       const name = at.dataset.step!
-      this.#pin(name, this.#top(name) + (event.key === 'ArrowUp' ? -1 : 1) * this.plan.value.graph.drag.step)
+      this.#pin(name, this.#moved(name) + (event.key === 'ArrowUp' ? -1 : 1) * this.plan.value.graph.drag.step)
     } else return false
     event.preventDefault()
     return true
@@ -148,7 +153,7 @@ export class Arranged {
     if (!drag.moved) this.frame.value?.setPointerCapture(event.pointerId)
     drag.moved = true
     event.preventDefault()
-    this.#pin(drag.name, drag.top + (event.clientY - drag.from) * drag.scale)
+    this.#pin(drag.name, drag.by + (event.clientY - drag.from) * drag.scale)
   }
 
   readonly expand = (): void => {
@@ -199,9 +204,9 @@ export class Arranged {
 
   readonly #drawn = (): SVGSVGElement | null => this.frame.value?.querySelector('svg') ?? null
 
-  readonly #pin = (name: string, top: number): void => {
-    this.pins.value = new Map(this.pins.value).set(name, top)
-  }
+  readonly #moved = (name: string): number => this.plan.value.moved.get(name)!
 
-  readonly #top = (name: string): number => this.plan.value.at.get(name)!.y - this.plan.value.lift
+  readonly #pin = (name: string, by: number): void => {
+    this.pins.value = new Map(this.pins.value).set(name, by)
+  }
 }

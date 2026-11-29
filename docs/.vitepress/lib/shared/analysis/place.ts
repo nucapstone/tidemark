@@ -22,10 +22,11 @@ interface Link {
 }
 
 /**
- * A box by the name it is drawn under.
+ * A box by the name it is drawn under, and the process a step declares.
  */
 interface Named {
-  name: string
+  name     : string
+  process? : unknown
 }
 
 /**
@@ -60,7 +61,11 @@ export function depths(steps: readonly Reading[]): Map<string, number> {
  * Finds the top of every box in its column, near the boxes it reads and the
  * boxes reading it, through the barycenter method Sugiyama, Tagawa, and Toda
  * set out for a layered drawing, which no layout package the site carries
- * runs with a box held where a reader moved it.
+ * runs with a box held where a reader moved it. ELK's layered layout reads a
+ * moved box only as its order in its layer, through `semiInteractive` or
+ * `positionChoiceConstraint` crossing minimization, as its option reference at
+ * https://eclipse.dev/elk/reference/options.html describes them, so the box
+ * would keep its rank among its column's boxes rather than its height.
  *
  * Each box starts stacked in its column in the order given, then three sweeps
  * run, left to right, right to left, and left to right again, each giving
@@ -68,20 +73,23 @@ export function depths(steps: readonly Reading[]): Map<string, number> {
  * or of the boxes reading it on the way left, or its own middle where it has
  * none, and settling each column on those targets, as `settled` sets out.
  * Each column holding a box moved by hand then settles once more, the moved
- * box on its pin and every other box on the middle the sweeps gave it, so a
- * move shifts only its own column and leaves the rest of the drawing where it
- * stood.
+ * box its pin below the top the sweeps gave it and every other box on the
+ * middle the sweeps gave it, no box rising above the highest top the sweeps
+ * set, so a move shifts only its own column, follows its box as the boxes
+ * around it open and close, and leaves the rest of the drawing where it stood.
  *
  * Args:
  *   columns : The boxes of each column, each in the order to start from.
  *   links   : Every edge between two boxes.
  *   height  : How tall each box stands.
- *   pins    : The top each box moved by hand holds.
+ *   pins    : How far below the top the sweeps give it each box moved by
+ *     hand stands, upward where negative.
  *   gap     : The room between two boxes in one column, by the names of
  *     the upper and the lower.
  *
  * Returns:
- *   The top of every box, which a plate lifts onto its margin.
+ *   The top of every box, beside the top the sweeps gave it before any pin,
+ *   which a plate lifts onto its margin.
  */
 export function placed(
   columns : readonly (readonly string[])[],
@@ -89,7 +97,7 @@ export function placed(
   height  : (name: string) => number,
   pins    : ReadonlyMap<string, number>,
   gap     : (upper: string, lower: string) => number
-): Map<string, number> {
+): { free: Map<string, number>, top: Map<string, number> } {
   const top    = new Map<string, number>()
   const middle = (name: string): number => top.get(name)! + height(name) / 2
   const order  = new Map(columns.flatMap(column => column.map((name, index) => [name, index] as const)))
@@ -106,18 +114,20 @@ export function placed(
           .map(link => rightward ? link.from : link.to)
         return [name, near.length > 0 ? near.reduce((sum, one) => sum + middle(one), 0) / near.length : middle(name)] as const
       }))
-      settled(column, { gap, height, order, pins: new Map(), targets, top })
+      settled(column, { floor: -Infinity, gap, height, order, pins: new Map(), targets, top })
     })
   }
 
   sweep(true)
   sweep(false)
   sweep(true)
+  const free  = new Map(top)
+  const floor = Math.min(...free.values())
   columns.filter(column => column.some(name => pins.has(name))).forEach(column => {
-    const targets = new Map(column.map(name => [name, (pins.get(name) ?? top.get(name)!) + height(name) / 2] as const))
-    settled(column, { gap, height, order, pins, targets, top })
+    const targets = new Map(column.map(name => [name, free.get(name)! + (pins.get(name) ?? 0) + height(name) / 2] as const))
+    settled(column, { floor, gap, height, order, pins, targets, top })
   })
-  return top
+  return { free, top }
 }
 
 /**
@@ -126,9 +136,11 @@ export function placed(
  * box's target, packs each below the last at least `gap` apart, and shifts
  * the whole column by the mean of how far each box missed, so the column stays
  * centered on its targets. A pinned box holds the top its target sets, the
- * boxes below it pushed down and those above lifted clear.
+ * boxes below it pushed down and those above lifted clear, and the column
+ * then pushed down wherever a box stands above `floor`.
  */
 function settled(column: readonly string[], {
+  floor,
   gap,
   height,
   order,
@@ -136,6 +148,7 @@ function settled(column: readonly string[], {
   targets,
   top
 }: {
+  floor   : number
   gap     : (upper: string, lower: string) => number
   height  : (name: string) => number
   order   : ReadonlyMap<string, number>
@@ -147,10 +160,10 @@ function settled(column: readonly string[], {
   const goal   = (name: string): number => targets.get(name)! - height(name) / 2
   const pinned = column.some(name => pins.has(name))
 
-  sorted.reduce((floor, name, index) => {
-    const least = index > 0 ? floor + gap(sorted[index - 1]!, name) : -Infinity
+  sorted.reduce((bottom, name, index) => {
+    const least = index > 0 ? bottom + gap(sorted[index - 1]!, name) : -Infinity
     top.set(name, pinned && pins.has(name) ? goal(name) : Math.max(goal(name), least))
-    return Math.max(floor, top.get(name)! + height(name))
+    return Math.max(bottom, top.get(name)! + height(name))
   }, -Infinity)
 
   if (!pinned) {
@@ -164,15 +177,19 @@ function settled(column: readonly string[], {
     top.set(name, Math.min(top.get(name)!, most - height(name)))
     return top.get(name)!
   }, Infinity)
+  sorted.reduce((bottom, name, index) => {
+    top.set(name, Math.max(top.get(name)!, index > 0 ? bottom + gap(sorted[index - 1]!, name) : floor))
+    return top.get(name)! + height(name)
+  }, floor)
 }
 
 /**
  * How wide and how tall each fetch and each step stands. A closed box is as
  * wide as the longest name its column kind holds, rounded up to an even width
- * so its middle lands on a whole unit, beside the room its control takes, and
- * where it tells its summary, at least `told.width` wide and as tall as its
- * head and that summary, whereas an open box is `open.width` wide and as tall
- * as its head and its process.
+ * so its middle lands on a whole unit, beside the room its control takes where
+ * the step declares a process, and where it tells its summary, at least
+ * `told.width` wide and as tall as its head and that summary, whereas an open
+ * box is `open.width` wide and as tall as its head and its process.
  */
 export function sized(
   steps   : readonly Named[],
@@ -184,17 +201,18 @@ export function sized(
   const { box } = graph
   const widest  = (names: readonly string[]): number =>
     2 * Math.ceil(Math.max(1, ...names.map(name => name.length)) * box.text * box.advance / 2) + box.pad * 2
-  const closed  = widest(steps.map(step => step.name)) + box.toggle
+  const named   = widest(steps.map(step => step.name))
   const fetch   = widest(fetched.map(one => one.name))
-  const step    = (name: string): { h: number, w: number } => {
-    const sheet = sheets.get(name)
-    const said  = told.get(name)
+  const step    = ({ name, process }: Named): { h: number, w: number } => {
+    const sheet  = sheets.get(name)
+    const said   = told.get(name)
+    const closed = named + (process ? box.toggle : 0)
     if (sheet) return { h: box.height + sheet.height, w: graph.open.width }
     return said ? { h: box.height + said.height, w: Math.max(closed, graph.told.width) } : { h: box.height, w: closed }
   }
   return new Map([
     ...fetched.map(one => [one.name, { h: box.height, w: fetch }] as const),
-    ...steps.map(one => [one.name, step(one.name)] as const)
+    ...steps.map(one => [one.name, step(one)] as const)
   ])
 }
 

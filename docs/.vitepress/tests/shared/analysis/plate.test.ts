@@ -88,6 +88,15 @@ describe('a step opened into its process', () => {
     expect(marked(plate.analysisGraph(analysis.laid(graphs.CHAIN)), 'tr-dag-toggle')).toStrictEqual([])
   })
 
+  it('leaves no room for a control in a step declaring no process, its name at the middle of its box', () => {
+    const steps = [...graphs.FETCHED, { kind: 'table', name: 'bare', reads: ['heights'], says: 'Returns the bare' } as const]
+    const plan  = analysis.laid(steps)
+    const [bare, heights] = [plan.at.get('bare')!, plan.at.get('heights')!]
+    expect(heights.w - bare.w).toBe(GRAPH.box.toggle)
+    const name = marked(plate.analysisGraph(plan), 'tr-dag-name').find(one => markup.textOf(one.node) === 'bare')!
+    expect(Number(markup.attributeOf(name.node, 'x'))).toBeCloseTo(bare.x, 1)
+  })
+
   it('draws a card for each operation, a dashed rule round each split, and the settings and functions it names', () => {
     const drawn = plate.analysisGraph(opened(graphs.FETCHED, 'heights'))
     const words = (mark: string): string[] => marked(drawn, mark).map(one => markup.textOf(one.node))
