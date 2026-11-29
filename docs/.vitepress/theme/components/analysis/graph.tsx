@@ -114,8 +114,8 @@ const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tid
 /**
  * How the plate answers a reader reaching for a step, beside the element the
  * drawing is set into. Reaching holds the step and every step it touches,
- * raises the tide behind it, and opens its card where the graph opens cards,
- * once per step rather than once per pointer move, while a playing run sets the
+ * raises the tide behind it, and opens its card while `cards` holds, once per
+ * step rather than once per pointer move, while a playing run sets the
  * lighting aside and stages the drawing in its place until it rests.
  *
  * Args:
@@ -123,9 +123,9 @@ const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tid
  *   plan  : The laid-out graph, read again each time it moves.
  *   card  : The card each step opens in.
  *   run   : The run the command line plays on the drawing.
- *   cards : Whether reaching for a step opens its card.
+ *   cards : Whether reaching for a step opens its card, read each time.
  */
-function useReach(frame: Ref<HTMLElement | undefined>, plan: Ref<analysis.Laid>, card: Card<analysis.Step>, run: Run, cards: boolean): {
+function useReach(frame: Ref<HTMLElement | undefined>, plan: Ref<analysis.Laid>, card: Card<analysis.Step>, run: Run, cards: () => boolean): {
   leave   : () => void
   reach   : (event: Event) => void
   redrawn : (drawn: SVGSVGElement) => void
@@ -140,7 +140,7 @@ function useReach(frame: Ref<HTMLElement | undefined>, plan: Ref<analysis.Laid>,
     light(svg, name, plan.value)
   }
 
-  if (cards) card.marking()
+  card.marking()
   watch([run.at, run.order], () => {
     const svg = drawn()
     if (!svg) return
@@ -160,7 +160,7 @@ function useReach(frame: Ref<HTMLElement | undefined>, plan: Ref<analysis.Laid>,
       const at   = reaching(event.target, 'step')
       const step = at ? analysis.by(plan.value.steps, at.dataset.step!) : undefined
       hold(step?.name ?? null)
-      if (!at || !step || !cards) return
+      if (!at || !step || !cards()) return
       card.hold()
       if (at !== card.mark.value) card.open(step, at)
     },
@@ -212,11 +212,11 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
  * other boxes move clear. Dragging a step, or holding Alt with the up or down
  * arrow on one, moves it up or down its column, the other steps there moving
  * clear, and a control in the lower left sets every moved step back. The
- * control beside it expands the graph over the whole window, each step
- * telling its summary beneath its name, and minimizes it back, as Escape
- * does. A page
- * opened with a step named under `step` in its address opens with that step
- * typed onto the line. Where `windowed` holds, the graph stands in a window
+ * control beside it expands the graph over the whole window, closing any
+ * card left open, where each step tells its summary beneath its name and
+ * opens no card, and minimizes it back, as Escape does. A page opened with
+ * a step named under `step` in its address opens with that step typed onto
+ * the line. Where `windowed` holds, the graph stands in a window
  * that draws its own frame, as First Soundings sets it. Nothing here is
  * written down about the graph, which is read from `graph.json` as the
  * `docs:render` task wrote it out of the package.
@@ -232,7 +232,8 @@ export const AnalysisGraph = defineComponent({
     const card     = new Card<analysis.Step>(PAUSES.step)
     const run      = new Run(() => plan.value)
     const command  = new Command(plan.value.steps.map(step => step.name), run.start)
-    const { leave, reach, redrawn } = useReach(frame, plan, card, run, props.cards)
+    const cards    = (): boolean => props.cards && !arranged.expanded.value
+    const { leave, reach, redrawn } = useReach(frame, plan, card, run, cards)
     const press = (event: Event): void => {
       const at = reaching(event.target, 'step')
       if (!at) return
@@ -271,7 +272,7 @@ export const AnalysisGraph = defineComponent({
         </div>
         {key(used(plan.value))}
         {controls(arranged, props.windowed)}
-        {props.cards ? card.shown(step => stepCard(step, plan.value, card)) : null}
+        {cards() ? card.shown(step => stepCard(step, plan.value, card)) : null}
       </div>
     )
   }

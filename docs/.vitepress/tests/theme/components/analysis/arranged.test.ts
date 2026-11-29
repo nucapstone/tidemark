@@ -217,3 +217,29 @@ describe('expanding the graph over the window', () => {
     expect(controls(drawn, 'Expand')).toHaveLength(0)
   })
 })
+
+describe('reaching for a step in the expanded view', () => {
+  test.each(['pointermove', 'focusin'])('opens no card on a step a reader reaches by %s, still lighting it', async reached => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    await drawn.find('[data-step="heights"]').trigger(reached)
+    expect(drawn.find('svg.tr-dag').attributes('data-lit')).toBe('1')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    expect(drawn.find('[data-step="heights"]').attributes('aria-describedby')).toBeUndefined()
+  })
+
+  test('closes the card a step holds open as the graph expands', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await drawn.find('[data-step="heights"]').trigger('pointermove')
+    expect(document.querySelector('[role="tooltip"]')).not.toBeNull()
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+  })
+
+  test('types a step a reader presses onto the command line', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    await drawn.find('[data-step="heights"] .tr-dag-reach').trigger('click')
+    expect(drawn.emitted('pressed')).toStrictEqual([['heights']])
+  })
+})
