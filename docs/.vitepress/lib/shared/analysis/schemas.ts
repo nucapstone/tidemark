@@ -2,9 +2,9 @@
  * How the analysis graph lays out its steps, routes the edges between them,
  * opens a step into its process, and lights the step a reader reaches.
  * `box.advance` sits just above the 0.6 em advance of every monospace face a
- * step's name can be set in, a box keeps `box.toggle` at its right end for the
- * control that opens it, and a run's ring stands `box.ring` clear of the box it
- * runs round. Two boxes in one column stand `box.gap` apart and two columns
+ * step's name can be set in, a box in the expanded view keeps `box.toggle` at
+ * its right end for the control that opens it, and a run's ring stands
+ * `box.ring` clear of the box it runs round. Two boxes in one column stand `box.gap` apart and two columns
  * `columns.gap`, and the plate keeps `plate.edge` beside its outer columns and
  * `plate.top` above and below its boxes. An edge leaves and reaches a box
  * within `route.port` of its top and `route.inset` clear of either corner,

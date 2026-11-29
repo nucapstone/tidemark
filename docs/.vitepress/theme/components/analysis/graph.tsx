@@ -207,17 +207,18 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
  *
  * Reaching for a step lights it and, where `cards` holds, opens its card,
  * pressing one types its name onto the command line and says which step it
- * pressed, and running the line plays the run on the drawing. The control at
- * a step's right end opens the step into its process and closes it, and the
- * other boxes move clear. Dragging a step, or holding Alt with the up or down
- * arrow on one, moves it up or down its column, the other steps there moving
- * clear, and a control in the lower left sets every moved step back. The
- * control beside it expands the graph over the whole window, closing any
- * card left open, where each step tells its summary beneath its name and
- * opens no card, and minimizes it back, as Escape does. A page opened with
- * a step named under `step` in its address opens with that step typed onto
- * the line. Where `windowed` holds, the graph stands in a window
- * that draws its own frame, as First Soundings sets it. Nothing here is
+ * pressed, and running the line plays the run on the drawing. Dragging a
+ * step, or holding Alt with the up or down arrow on one, moves it up or down
+ * its column, the other steps there moving clear, and a control in the lower
+ * left sets every moved step back. The control beside it expands the graph
+ * over the whole window, closing any card left open, where each step tells
+ * its summary beneath its name, opens no card, and carries a control at its
+ * right end that opens the step into its process and closes it, the other
+ * boxes moving clear, and minimizes it back, as Escape does, closing every
+ * open step. A page opened with a step named under `step` in its address
+ * opens with that step typed onto the line. Where `windowed` holds, the
+ * graph stands in a window that draws its own frame, as First Soundings sets
+ * it. Nothing here is
  * written down about the graph, which is read from `graph.json` as the
  * `docs:render` task wrote it out of the package.
  */

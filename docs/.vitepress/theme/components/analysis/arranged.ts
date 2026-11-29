@@ -52,16 +52,17 @@ function glided(drawn: SVGSVGElement, before: analysis.Laid, now: analysis.Laid)
 /**
  * The steps a reader has opened into their process and moved up or down their
  * column, and whether the graph stands expanded over the window, beside the
- * graph laid out with them. The control at a step's right end opens the step
- * and closes it, a drag or Alt with the up or down arrow moves it, and `reset`
- * sets every moved step back. `expand` lays the graph over the whole window,
- * each step telling its summary beneath its name, scrolled down to the
- * highest box in view past the lanes standing above the boxes, and holds the
- * page still behind it, until `expand` again or Escape minimizes it. Each
- * time the plate is drawn again, the focus returns to the control or the step that held it,
- * and each box glides from where it stood unless the site's drawings hold, a
- * drag is moving it, or the graph has just expanded or minimized. `frame`
- * holds the element the drawing is set into.
+ * graph laid out with them. A drag or Alt with the up or down arrow moves a
+ * step, and `reset` sets every moved step back. `expand` lays the graph over
+ * the whole window, each step telling its summary beneath its name beside the
+ * control at its right end that opens the step and closes it, scrolled down
+ * to the highest box in view past the lanes standing above the boxes, and
+ * holds the page still behind it, until `expand` again or Escape minimizes
+ * it, closing every open step. Each time the plate is drawn again, the focus
+ * returns to the control or the step that held it, and each box glides from
+ * where it stood unless the site's drawings hold, a drag is moving it, or the
+ * graph has just expanded or minimized. `frame` holds the element the drawing
+ * is set into.
  */
 export class Arranged {
   readonly expanded = ref(false)
@@ -87,7 +88,7 @@ export class Arranged {
       this.#dragged = false
       this.#drag    = null
     })
-    onKeyStroke('Escape', () => { this.expanded.value = false })
+    onKeyStroke('Escape', () => { this.#show(false) })
     watch(this.expanded, held => {
       locked.value = held
       const scroll = this.frame.value?.parentElement
@@ -157,7 +158,7 @@ export class Arranged {
   }
 
   readonly expand = (): void => {
-    this.expanded.value = !this.expanded.value
+    this.#show(!this.expanded.value)
   }
 
   readonly reset = (): void => {
@@ -208,5 +209,14 @@ export class Arranged {
 
   readonly #pin = (name: string, by: number): void => {
     this.pins.value = new Map(this.pins.value).set(name, by)
+  }
+
+  /**
+   * Expands the graph or minimizes it, closing every open step on the way
+   * back to the page, which opens none.
+   */
+  readonly #show = (held: boolean): void => {
+    this.expanded.value = held
+    if (!held) this.opened.value = new Set()
   }
 }

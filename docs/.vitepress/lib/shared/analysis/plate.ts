@@ -76,15 +76,15 @@ const drawFetches = (plan: analysis.Laid): string[] =>
 
 /**
  * Every step drawn, as the ring a run lays round it, its box, its name
- * centered in the room its control leaves where it declares a process, or set
- * from the box's left in the expanded view over the summary a closed step
- * tells there, the process an open step draws beneath a rule under its name,
- * and the area a reader may reach for, the step's name standing as its
- * accessible name and its mark's hue set on it for the ring and the run to
- * read. The box takes the focus, so a reader holding a step with the keyboard
- * lights it the way a pointer does, and the steps are drawn column by column
- * and from the top down within each, each beside the control that opens it,
- * which is the order the keyboard reaches them in.
+ * centered in its box, or set from the box's left in the expanded view over
+ * the summary a closed step tells there, the process an open step draws
+ * beneath a rule under its name, and the area a reader may reach for, the
+ * step's name standing as its accessible name and its mark's hue set on it
+ * for the ring and the run to read. The box takes the focus, so a reader
+ * holding a step with the keyboard lights it the way a pointer does, and the
+ * steps are drawn column by column and from the top down within each, each
+ * step telling its summary in the expanded view beside the control that
+ * opens it, which is the order the keyboard reaches them in.
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
   plan.columns.flat().map(step => {
@@ -119,7 +119,7 @@ const drawSteps = (plan: analysis.Laid): string[] =>
       svg.words(step.name, {
         class       : of('dag-name'),
         'font-size' : box.text,
-        x           : svg.fmt(told ? seat.left + plan.graph.sheet.pad : seat.left + (seat.w - (step.process ? box.toggle : 0)) / 2),
+        x           : svg.fmt(told ? seat.left + plan.graph.sheet.pad : seat.x),
         y           : svg.fmt(seat.y + box.height / 2),
         ...told ? { style: 'text-anchor: start' } : {}
       }),
@@ -128,7 +128,7 @@ const drawSteps = (plan: analysis.Laid): string[] =>
         : told?.marks(seat.left, head) ?? [],
       svg.el('rect', { class: of('dag-reach'), ...around(seat, plan.graph.lit.halo) })
     ])
-    return step.process ? svg.el('g', {}, [drawn, toggled(plan, step)]) : drawn
+    return told ? svg.el('g', {}, [drawn, toggled(plan, step)]) : drawn
   })
 
 /**

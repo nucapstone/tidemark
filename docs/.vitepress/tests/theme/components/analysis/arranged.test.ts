@@ -31,11 +31,25 @@ const expanded = (drawn: ReturnType<typeof mount>): boolean => drawn.classes().i
 const told = (drawn: ReturnType<typeof mount>, name: string): string =>
   drawn.find(`[data-step="${name}"]`).findAll('.tr-dag-says').map(line => line.text()).join(' ')
 
+/**
+ * A graph mounted and expanded over the window, where each step carries the
+ * control that opens it.
+ */
+async function opening(): Promise<ReturnType<typeof mount>> {
+  const drawn = mount(AnalysisGraph, { attachTo: document.body })
+  await controls(drawn, 'Expand')[0]!.trigger('click')
+  return drawn
+}
+
 const SUMMARY = analysis.by(analysis.STEPS, 'heights')!.process!.summary
 
 describe('opening a step into its process', () => {
+  test('draws no control opening a step on the page', () => {
+    expect(mount(AnalysisGraph, { attachTo: document.body }).findAll('[data-toggle]')).toHaveLength(0)
+  })
+
   test('opens a step a reader presses the control of, and closes it on a second press', async () => {
-    const drawn  = mount(AnalysisGraph, { attachTo: document.body })
+    const drawn  = await opening()
     const toggle = (): ReturnType<typeof drawn.find> => drawn.find('[data-toggle="heights"]')
     await toggle().trigger('click')
     expect(toggle().attributes('aria-expanded')).toBe('true')
@@ -46,7 +60,7 @@ describe('opening a step into its process', () => {
   })
 
   test('opens a step from the keyboard and hands the focus back to its control once redrawn', async () => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const drawn = await opening()
     const first = drawn.find<SVGElement>('[data-toggle="heights"]')
     first.element.focus()
     await first.trigger('keydown', { key: 'Enter' })
@@ -56,7 +70,7 @@ describe('opening a step into its process', () => {
   })
 
   test('types nothing onto the line for a press on a step’s control', async () => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const drawn = await opening()
     await drawn.find('[data-toggle="heights"]').trigger('click')
     await after(DURATIONS.type * 20)
     expect(drawn.find<HTMLInputElement>('input').element.value).toBe('')
@@ -87,10 +101,10 @@ describe('moving a step up or down its column from the keyboard', () => {
   })
 
   test('keeps a moved step a step below where it would stand once another step opens', async () => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const drawn = await opening()
     await drawn.find('[data-step="ratings"]').trigger('keydown', { altKey: true, key: 'ArrowDown' })
     await drawn.find('[data-toggle="heights"]').trigger('click')
-    const free = analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']) })
+    const free = analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']), told: true })
     expect(topOf(drawn, 'ratings') - free.at.get('ratings')!.y).toBeCloseTo(GRAPH.drag.step, 1)
   })
 
@@ -112,11 +126,11 @@ describe('moving a step up or down its column from the keyboard', () => {
 describe('gliding the boxes as they move', () => {
   test('glides a step’s open control by how far the right end of its box moved', async () => {
     const glided = vi.spyOn(Element.prototype, 'animate').mockReturnValue(new EventTarget() as Animation)
-    const drawn  = mount(AnalysisGraph, { attachTo: document.body })
+    const drawn  = await opening()
     await drawn.find('[data-toggle="heights"]').trigger('click')
     await after(0)
-    const before = analysis.laid().at.get('heights')!
-    const now    = analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']) }).at.get('heights')!
+    const before = analysis.laid(analysis.STEPS, GRAPH, { told: true }).at.get('heights')!
+    const now    = analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']), told: true }).at.get('heights')!
     const at     = glided.mock.contexts.findIndex(one => (one as SVGElement).dataset.toggle === 'heights')
     const frames = glided.mock.calls[at]![0] as Keyframe[]
     expect(frames[0]!.transform).toBe(`translate(${before.right - now.right}px, ${before.y - now.y}px)`)
@@ -197,8 +211,7 @@ describe('expanding the graph over the window', () => {
   })
 
   test('opens a step into its process in the expanded view, its summary drawn once', async () => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    await controls(drawn, 'Expand')[0]!.trigger('click')
+    const drawn = await opening()
     await drawn.find('[data-toggle="heights"]').trigger('click')
     expect(drawn.find('[data-step="heights"]').findAll('.tr-dag-card').length).toBeGreaterThan(0)
     expect(told(drawn, 'heights')).toBe(SUMMARY)
@@ -215,6 +228,26 @@ describe('expanding the graph over the window', () => {
   test('draws no control expanding a graph standing in a window that draws its own frame', () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body, props: { windowed: true } })
     expect(controls(drawn, 'Expand')).toHaveLength(0)
+  })
+})
+
+/**
+ * Each way back from the expanded view to the page, beside its name.
+ */
+const BACK: readonly (readonly [string, (drawn: ReturnType<typeof mount>) => Promise<unknown> | undefined])[] = [
+  ['the minimize control', drawn => controls(drawn, 'Minimize')[0]!.trigger('click')],
+  ['Escape', () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) }]
+]
+
+describe('leaving the expanded view', () => {
+  test.for(BACK)('closes every open step as %s sets the graph back on the page', async ([, back]) => {
+    const drawn = await opening()
+    await drawn.find('[data-toggle="heights"]').trigger('click')
+    await back(drawn)
+    await after(0)
+    expect(drawn.findAll('.tr-dag-card')).toHaveLength(0)
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    expect(drawn.find('[data-toggle="heights"]').attributes('aria-expanded')).toBe('false')
   })
 })
 

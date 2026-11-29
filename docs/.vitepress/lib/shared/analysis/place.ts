@@ -22,11 +22,10 @@ interface Link {
 }
 
 /**
- * A box by the name it is drawn under, and the process a step declares.
+ * A box by the name it is drawn under.
  */
 interface Named {
-  name     : string
-  process? : unknown
+  name: string
 }
 
 /**
@@ -186,10 +185,10 @@ function settled(column: readonly string[], {
 /**
  * How wide and how tall each fetch and each step stands. A closed box is as
  * wide as the longest name its column kind holds, rounded up to an even width
- * so its middle lands on a whole unit, beside the room its control takes where
- * the step declares a process, and where it tells its summary, at least
- * `told.width` wide and as tall as its head and that summary, whereas an open
- * box is `open.width` wide and as tall as its head and its process.
+ * so its middle lands on a whole unit, and where it tells its summary in the
+ * expanded view, as wide as that name beside the room its control takes and
+ * at least `told.width`, and as tall as its head and that summary, whereas an
+ * open box is `open.width` wide and as tall as its head and its process.
  */
 export function sized(
   steps   : readonly Named[],
@@ -203,12 +202,11 @@ export function sized(
     2 * Math.ceil(Math.max(1, ...names.map(name => name.length)) * box.text * box.advance / 2) + box.pad * 2
   const named   = widest(steps.map(step => step.name))
   const fetch   = widest(fetched.map(one => one.name))
-  const step    = ({ name, process }: Named): { h: number, w: number } => {
-    const sheet  = sheets.get(name)
-    const said   = told.get(name)
-    const closed = named + (process ? box.toggle : 0)
+  const step    = ({ name }: Named): { h: number, w: number } => {
+    const sheet = sheets.get(name)
+    const said  = told.get(name)
     if (sheet) return { h: box.height + sheet.height, w: graph.open.width }
-    return said ? { h: box.height + said.height, w: Math.max(closed, graph.told.width) } : { h: box.height, w: closed }
+    return said ? { h: box.height + said.height, w: Math.max(named + box.toggle, graph.told.width) } : { h: box.height, w: named }
   }
   return new Map([
     ...fetched.map(one => [one.name, { h: box.height, w: fetch }] as const),
