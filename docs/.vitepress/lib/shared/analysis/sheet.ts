@@ -6,7 +6,7 @@ import { type Mark, of } from '../drawing/paint.ts'
 /**
  * One branch of a `Split`, its name over the operations it runs in order.
  */
-interface Branch {
+export interface Branch {
   name       : string
   operations : readonly Operation[]
 }
@@ -15,7 +15,7 @@ interface Branch {
  * One operation of a step's process, as `docs:render` wrote it from the
  * record the step declares.
  */
-interface Operation {
+export interface Operation {
   does     : string
   items    : readonly string[]
   runs     : readonly string[]
@@ -45,7 +45,7 @@ export interface Setting {
  * Operations a step runs side by side, one branch for each level or file it
  * splits by, beside what it splits by.
  */
-interface Split {
+export interface Split {
   branches : readonly Branch[]
   over     : string
 }
@@ -135,7 +135,7 @@ function card(operation: Operation, width: number, graph: Graph): Piece {
  * before, with a line and a head running down between them.
  */
 function flow(operations: readonly (Operation | Split)[], width: number, graph: Graph): Piece {
-  const pieces = operations.map(one => 'branches' in one ? split(one, width, graph) : card(one, width, graph))
+  const pieces = operations.map(one => splits(one) ? split(one, width, graph) : card(one, width, graph))
   const joined = stacked(pieces, graph.sheet.flow)
   return {
     height : joined.height,
@@ -232,6 +232,11 @@ export const piecesOf = (
  */
 export const summaryOf = (process: Process, width: number, graph: Graph): Piece =>
   padded(inner => summed(process, inner, graph), width, graph)
+
+/**
+ * Whether `one` runs side by side as a `Split` rather than as one operation.
+ */
+export const splits = (one: Operation | Split): one is Split => 'branches' in one
 
 /**
  * The operations a step runs side by side, under a dashed rule naming what
