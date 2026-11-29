@@ -16,7 +16,7 @@ const PLAN  = analysis.laid()
  * where each step and edge stands and which bands the command line lays.
  */
 function running() {
-  const run               = new Run(PLAN)
+  const run               = new Run(() => PLAN)
   document.body.innerHTML = plate.analysisGraph(PLAN)
   const drawn             = document.body.querySelector('svg')!
   const bands             = mount(defineComponent({ setup: () => () => run.bands() }))

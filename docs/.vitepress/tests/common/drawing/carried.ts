@@ -8,7 +8,8 @@ import { COMMITTED, ON_PAGES } from './drawn.ts'
 
 /**
  * Every mark anything on the site actually draws, which is each committed
- * figure on its own paper, each drawing a page sets beyond them, the half
+ * figure on its own paper, each drawing a page sets beyond them, the analysis
+ * graph with every step open into its process, the half
  * swath's glyph and its steps the ring map's key and chip set, each swatch
  * the strip's key sets beside its words, and the swatches of the survey's
  * band, its benchmark, and the gauge the cadence starts from, which the
@@ -17,7 +18,7 @@ import { COMMITTED, ON_PAGES } from './drawn.ts'
 export const CARRIED = new Set([
   ...Object.values(COMMITTED).map(({ file }) => file),
   ...ON_PAGES,
-  plate.analysisGraph(),
+  plate.analysisGraph(analysis.laid(analysis.STEPS, undefined, { opened: new Set(analysis.STEPS.map(step => step.name)) })),
   ...Object.values(plate.tide(analysis.laid().steps.at(-1)!.name, analysis.laid())),
   ...READINGS.map(reading => marks.key(reading.mark)),
   network.pairMark(),

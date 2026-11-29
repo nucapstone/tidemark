@@ -10,7 +10,7 @@ type Side = (typeof analysis.TIDES)[number]
 const LABELS: Readonly<Record<Side, string>> = { from: 'Reads', into: 'Read by' }
 /**
  * The card's parts, after the card every gauge opens: a band standing the
- * layer staff beside the step written as its function, the name heavy and the
+ * column staff beside the step written as its function, the name heavy and the
  * steps it reads light, closing on a tag washed in the card's hue, the step's
  * sentence beneath with its code set as code, and a well naming the steps it
  * reads and the steps reading it, each row ringed in its side's hue, its names
@@ -91,12 +91,12 @@ const linked = (side: Side, names: readonly string[]): VNode => (
 )
 
 /**
- * A staff of one tick per layer standing up the band's left edge, the tick of
- * the held step's layer drawn long in its hue.
+ * A staff of one tick per column standing up the band's left edge, the tick
+ * of the held step's column drawn long in its hue.
  */
-const staff = (depth: number, layers: number): VNode => (
-  <span aria-label={`Layer ${depth + 1} of ${layers}`} class={SLOTS.staff()} role='img'>
-    {Array.from({ length: layers }, (_, layer) => <i class={SLOTS.tick()} data-on={flag(layer === depth)} />)}
+const staff = (depth: number, columns: number): VNode => (
+  <span aria-label={`Column ${depth + 1} of ${columns}`} class={SLOTS.staff()} role='img'>
+    {Array.from({ length: columns }, (_, column) => <i class={SLOTS.tick()} data-on={flag(column === depth)} />)}
   </span>
 )
 
@@ -111,7 +111,7 @@ export const hued = (step: analysis.Step): Record<string, string> => ({
 })
 
 /**
- * The card for one step, whose band stands the layer staff beside the step
+ * The card for one step, whose band stands the column staff beside the step
  * written as its function, the name heavy and the steps it reads light, and
  * closes on a tag naming its kind, each in the color the step's words take.
  * The step's own sentence follows with its code set as code, and the well
@@ -120,7 +120,7 @@ export const hued = (step: analysis.Step): Record<string, string> => ({
  *
  * Args:
  *   step : The step the reader holds.
- *   plan : The laid-out graph, which the layers and the readers read.
+ *   plan : The laid-out graph, which the columns and the readers read.
  *   card : The card the step opens in, which seats and names the panel.
  */
 export function stepCard(step: analysis.Step, plan: analysis.Laid, card: Card<analysis.Step>): VNode {
@@ -134,7 +134,7 @@ export function stepCard(step: analysis.Step, plan: analysis.Laid, card: Card<an
   return (
     <div {...card.seated} {...card.kept} class={SLOTS.base()} style={hued(step)}>
       <div class={SLOTS.band()}>
-        {staff(plan.at.get(step.name)!.depth, plan.bands.length)}
+        {staff(plan.at.get(step.name)!.depth, plan.columns.length)}
         <span class={SLOTS.sig()}>
           <b class={SLOTS.name()} style={word}>{step.name}</b>
           <span class={SLOTS.args()}>{`(${step.reads.join(', ')})`}</span>

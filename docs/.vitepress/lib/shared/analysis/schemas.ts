@@ -1,38 +1,69 @@
 /**
- * How the analysis graph lays out its steps, routes the edges between them, and
- * lights the step a reader reaches. `box.advance` sits just above the 0.6 em
- * advance of every monospace face a step's name can be set in, and a run's ring
- * stands `box.ring` clear of the box it runs round. dagre keeps
- * `box.gutter` between two boxes in a layer, `rows.gap` between two layers, and
- * `route.apart` between two columns. A lit step's tint stands `lit.halo` clear
- * of its box with corners rounded by `lit.tint`, and the waterline reaches
- * `lit.past` beyond the plate's edge on either side.
+ * How the analysis graph lays out its steps, routes the edges between them,
+ * opens a step into its process, and lights the step a reader reaches.
+ * `box.advance` sits just above the 0.6 em advance of every monospace face a
+ * step's name can be set in, a box keeps `box.toggle` at its right end for the
+ * control that opens it, and a run's ring stands `box.ring` clear of the box it
+ * runs round. Two boxes in one column stand `box.gap` apart and two columns
+ * `columns.gap`, and the plate keeps `plate.edge` beside its outer columns and
+ * `plate.top` above and below its boxes. An edge leaves and reaches a box
+ * within `route.port` of its top and `route.inset` clear of either corner,
+ * bowing out a share `route.bow` of the span between its two ends and never
+ * less than `route.least`, its gradient holding the hue it leaves for the first
+ * share of `route.blend` and the hue it reaches past the second. An open box is
+ * `open.width` wide, and its process sets its words at `sheet.size` with
+ * `sheet.advance` for the body face and its code at `sheet.code` with
+ * `sheet.mono` for the numerals' face, two operations joined by a line
+ * `sheet.flow` long whose head reaches `sheet.head` either side of it. A lit
+ * step's tint stands `lit.halo` clear of its box with corners rounded by
+ * `lit.tint`, and the waterline reaches `lit.past` beyond the plate's edge on
+ * either side. A key moves a step `drag.step` at a time, and a pointer drags
+ * one once it has moved `drag.slack`.
  */
 export interface Graph {
-  box   : {
+  box     : {
     advance : number
-    gutter  : number
+    gap     : number
     height  : number
     pad     : number
     radius  : number
     ring    : number
     text    : number
+    toggle  : number
   }
-  lit   : { halo: number, margin: number, past: number, tint: number }
-  route : {
-    apart : number
-    bend  : number
+  columns : { gap: number }
+  drag    : { slack: number, step: number }
+  lit     : { halo: number, margin: number, past: number, tint: number }
+  open    : { width: number }
+  plate   : { edge: number, top: number }
+  route   : {
     blend : readonly [number, number]
+    bow   : number
     inset : number
-    level : number
+    least : number
+    port  : number
     sill  : number
   }
-  rows  : { edge: number, gap: number, top: number }
+  sheet   : {
+    advance : number
+    code    : number
+    flow    : number
+    gap     : number
+    head    : number
+    lead    : number
+    mono    : number
+    pad     : number
+    size    : number
+  }
 }
 
 export const GRAPH: Graph = {
-  box   : { advance: 0.62, gutter: 18, height: 28, pad: 10, radius: 3, ring: 3.5, text: 11 },
-  lit   : { halo: 7, margin: 11, past: 4, tint: 8 },
-  route : { apart: 18, bend: 7, blend: [0.6, 0.9], inset: 9, level: 13, sill: 9 },
-  rows  : { edge: 10, gap: 120, top: 16 }
+  box     : { advance: 0.62, gap: 14, height: 28, pad: 10, radius: 3, ring: 3.5, text: 11, toggle: 18 },
+  columns : { gap: 64 },
+  drag    : { slack: 5, step: 24 },
+  lit     : { halo: 7, margin: 11, past: 4, tint: 8 },
+  open    : { width: 300 },
+  plate   : { edge: 10, top: 16 },
+  route   : { blend: [0.6, 0.9], bow: 0.45, inset: 6, least: 28, port: 96, sill: 9 },
+  sheet   : { advance: 0.56, code: 9.5, flow: 12, gap: 6, head: 3, lead: 1.4, mono: 0.62, pad: 8, size: 10.5 }
 }

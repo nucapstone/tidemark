@@ -100,6 +100,26 @@ describe('reaching for a step', () => {
   })
 })
 
+describe('the fetches a held step reads behind', () => {
+  test('lights each fetch feeding a step the held one touches, and sets every other fetch back', () => {
+    const { drawn, hold } = plated()
+    hold('samples')
+    const near = [...drawn.querySelectorAll<SVGElement>('[data-fetch]')]
+      .filter(box => box.dataset.near === '1')
+      .map(box => box.dataset.fetch)
+    expect(near).toStrictEqual(['tidemark fetch coast', 'tidemark fetch swot'])
+  })
+
+  test('lights a feed only where its fetch and its step both stand lit', () => {
+    const { drawn, hold } = plated()
+    hold('geoid')
+    const lit = [...drawn.querySelectorAll<SVGElement>('.tr-dag-feed')]
+      .filter(feed => feed.dataset.near === '1')
+      .map(joined)
+    expect(lit).toStrictEqual(['tidemark fetch geoid>geoid'])
+  })
+})
+
 describe('leaving the drawing', () => {
   test('sets every step and edge back rather than leaving the last one lit', () => {
     const { drawn, edges, hold, steps } = plated()
@@ -120,8 +140,9 @@ describe('leaving the drawing', () => {
 })
 
 describe('the key the drawing carries', () => {
-  test('names every mark the graph uses and the two tides beside them', () => {
-    expect(keyed()).toHaveLength(analysis.kinds().length + analysis.TIDES.length)
+  test('names every mark the graph uses, the fetch, and the two tides beside them', () => {
+    expect(keyed()).toHaveLength(analysis.kinds().length + 1 + analysis.TIDES.length)
+    expect(keyed()).toContain('a fetch')
     expect(keyed()).toContain('came from')
     expect(keyed()).toContain('ends up in')
   })
@@ -190,13 +211,13 @@ describe('a run the command line plays', () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     const face  = drawn.find('div:has(> svg.tr-dag)')
     await drawn.find('button[aria-label="Run the command"]').trigger('click')
-    await face.find(`[data-step="${ROOT}"] .tr-dag-reach`).trigger('pointerdown')
+    await face.find(`[data-step="${ROOT}"] .tr-dag-reach`).trigger('click')
     expect(face.find('svg').attributes('data-run')).toBe('0')
   })
 
   test('types nothing onto the line for a press that lands between the steps', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    await drawn.find('div:has(> svg.tr-dag)').trigger('pointerdown')
+    await drawn.find('div:has(> svg.tr-dag)').trigger('click')
     await after(DURATIONS.type * 20)
     expect(drawn.find<HTMLInputElement>('input').element.value).toBe('')
   })
@@ -214,7 +235,7 @@ describe('a graph standing where no card opens', () => {
 
   test('says which step a reader presses', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body, props: { cards: false } })
-    await drawn.find(`[data-step="${LEAF}"] .tr-dag-reach`).trigger('pointerdown')
+    await drawn.find(`[data-step="${LEAF}"] .tr-dag-reach`).trigger('click')
     expect(drawn.emitted('pressed')).toStrictEqual([[LEAF]])
   })
 })
@@ -229,5 +250,17 @@ describe('a page opened at a step', () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     await after(DURATIONS.type * (LEAF.length + 2))
     expect(drawn.find<HTMLInputElement>('input').element.value).toBe(typed)
+  })
+})
+
+describe('the size the drawing stands at', () => {
+  test('stands at its own size in a strip that scrolls sideways on a page', () => {
+    const face = mount(AnalysisGraph).find('div:has(> svg.tr-dag)')
+    expect(face.attributes('style')).toBe(`width: ${analysis.laid().width}px;`)
+  })
+
+  test('scales to the window that draws its own frame', () => {
+    const face = mount(AnalysisGraph, { props: { windowed: true } }).find('div:has(> svg.tr-dag)')
+    expect(face.attributes('style')).toBeUndefined()
   })
 })

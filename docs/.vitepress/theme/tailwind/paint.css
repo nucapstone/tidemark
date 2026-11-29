@@ -314,7 +314,7 @@
   &[data-lit='1'] {
     & .tr-dag-step[data-near='0'] { opacity: var(--tm-opacity-20); }
 
-    & :is(.tr-dag-edge, .tr-dag-sill)[data-near='0'] { opacity: var(--tm-opacity-7); }
+    & :is(.tr-dag-edge, .tr-dag-feed, .tr-dag-sill)[data-near='0'] { opacity: var(--tm-opacity-7); }
 
     & .tr-dag-edge[data-near='1'] {
       opacity          : var(--tm-opacity-100);
@@ -327,7 +327,7 @@
   }
 
   &[data-run='1'] {
-    & :is(.tr-dag-edge, .tr-dag-sill) { opacity: var(--tm-opacity-10); }
+    & :is(.tr-dag-edge, .tr-dag-feed, .tr-dag-sill) { opacity: var(--tm-opacity-10); }
 
     & .tr-dag-edge[data-run='lit'] { opacity: var(--tm-opacity-100); }
 
@@ -441,6 +441,98 @@
   stroke-width     : var(--tm-stroke-1);
   stroke-dasharray : var(--tm-dash-waterline);
   opacity          : var(--tm-opacity-60);
+}
+
+/* A fetch ahead of the graph, a dashed box on the sunken ground, and the dashed feed it lays into
+   each step taking a snapshot of what it writes. */
+@utility tr-dag-fetch {
+  fill             : var(--tm-sunken);
+  stroke           : var(--tm-quiet);
+  stroke-width     : var(--tm-stroke-1\.2);
+  stroke-dasharray : var(--tm-dash-gap);
+}
+
+@utility tr-dag-feed {
+  fill             : none;
+  stroke           : var(--tm-quiet);
+  stroke-width     : var(--tm-stroke-1\.4);
+  stroke-dasharray : var(--tm-dash-gap);
+  opacity          : var(--tm-opacity-85);
+  transition       : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+/* An open step's process, its summary in the body face, each operation a card on the sunken
+   ground holding its words, the settings it reads in Apricot's words, and the functions it runs
+   in the numerals' face, a split dashed round its branches under their labels, and the rule and
+   the head running down between two operations. */
+@utility tr-dag-says {
+  fill              : var(--tm-quiet);
+  dominant-baseline : hanging;
+}
+
+@utility tr-dag-words {
+  fill              : var(--tm-ink);
+  dominant-baseline : hanging;
+}
+
+@utility tr-dag-setting {
+  @apply font-numerals;
+  fill              : var(--tm-apricot-text);
+  dominant-baseline : hanging;
+}
+
+@utility tr-dag-runs {
+  @apply font-numerals;
+  fill              : var(--tm-deep);
+  dominant-baseline : hanging;
+}
+
+@utility tr-dag-label {
+  @apply font-numerals;
+  fill              : var(--tm-quiet);
+  dominant-baseline : hanging;
+  text-transform    : uppercase;
+}
+
+@utility tr-dag-card {
+  fill         : var(--tm-sunken);
+  stroke       : var(--tm-rule);
+  stroke-width : var(--tm-stroke-1);
+}
+
+@utility tr-dag-split {
+  fill             : none;
+  stroke           : var(--tm-rule);
+  stroke-width     : var(--tm-stroke-1);
+  stroke-dasharray : var(--tm-dash-gap);
+}
+
+@utility tr-dag-flow {
+  fill            : none;
+  stroke          : var(--tm-rule);
+  stroke-width    : var(--tm-stroke-1\.2);
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+}
+
+/* The control opening a step into its process, a disc on the sunken ground under a plus that
+   loses its upright once the step stands open, ringed in the link's hue on the keyboard's focus. */
+@utility tr-dag-toggle {
+  cursor : pointer;
+  fill   : var(--tm-sunken);
+  stroke : var(--tm-rule);
+
+  &:focus-visible {
+    outline : none;
+    stroke  : var(--tm-link);
+  }
+}
+
+@utility tr-dag-sign {
+  fill           : none;
+  stroke         : var(--tm-ink);
+  stroke-width   : var(--tm-stroke-1\.4);
+  stroke-linecap : round;
 }
 
 @utility tr-datum { @apply pen-sand stroke-1.25 dash-datum; }

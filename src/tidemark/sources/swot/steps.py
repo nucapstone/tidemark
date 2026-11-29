@@ -14,12 +14,14 @@ heights keeps.
 from hamilton.function_modifiers import cache
 from polars import DataFrame, Float64, Int64, coalesce, col, int_ranges, lit
 
+from tidemark.analysis.geodesy.coast        import Coastline
 from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.motion       import MidasTable
 from tidemark.analysis.geodesy.realizations import FrameChange
 from tidemark.analysis.geodesy.sphere       import Position
 from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
 from tidemark.analysis.pipeline.graph       import checked
+from tidemark.analysis.pipeline.schemas     import Branch, Operation, Process, Split
 from tidemark.site.identity.logs            import pool
 from tidemark.sources.gauges.catalog        import Catalog
 from tidemark.sources.gauges.frames         import Instant, KEY, StationFrame
@@ -34,6 +36,29 @@ from tidemark.sources.swot.samples          import Samples
 from tidemark.sources.swot.schemas          import Reach, Subset
 
 
+@Process(
+    summary = (
+        "Uses tracks and the gauge list to find how far each gauge sits to the side "
+        "of each pass's nadir track and when the satellite flew by. It is a table "
+        "with one row per pass at each gauge."
+    ),
+    operations = (
+        Operation(
+            does = "Keep each pass whose nadir track passes within 60 km of the gauge",
+            runs = (Position.track_offsets,)
+        ),
+        Operation(
+            does = (
+                "Label the half swath (left or right) that holds the gauge. SWOT "
+                "measures two strips, one on each side of the nadir track, each "
+                "running from 10 to 60 km out. Left and right are judged facing the "
+                "way the satellite flies, and a gauge inside 10 km gets none, since "
+                "it sits in the gap between the strips"
+            ),
+            runs = (Half.of,)
+        )
+    )
+)
 @checked
 def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
     """
@@ -82,6 +107,34 @@ def crossings(stations: StationFrame, tracks: TrackFrame) -> CrossingFrame:
     )
 
 
+@Process(
+    summary = (
+        "Dates the start of each 21-day orbit cycle from the start times of the "
+        "downloaded passes in tracks. It is a table with one row per cycle, holding "
+        "the cycle number and its start time."
+    ),
+    operations = (
+        Operation(
+            does = "Take the start time of each downloaded pass on the 21-day orbit",
+            runs = (PassSchema.nominal,)
+        ),
+        Operation(
+            does = (
+                "Measure the repeat period as the median time between two cycles of "
+                "the same pass number (the ID of a ground path that repeats every "
+                "cycle)"
+            )
+        ),
+        Operation(
+            does = (
+                "Date the first cycle as the median of the first-cycle start times "
+                "implied by each pass, then step forward one repeat period at a "
+                "time, so a cycle with no downloaded pass still gets a date"
+            ),
+            runs = (PassSchema.opening,)
+        )
+    )
+)
 @checked
 def cycles(tracks: TrackFrame) -> CycleFrame:
     """
@@ -149,6 +202,15 @@ def cycles(tracks: TrackFrame) -> CycleFrame:
     return dated
 
 
+@Process(
+    summary = (
+        "Takes the median over cycles of how far each gauge sits to the side of each "
+        "pass, since a pass repeats its path to within about a kilometer each cycle. "
+        "It is a table with one row per gauge and pass number, which the "
+        "ground_tracks step and the site's pass schedule read."
+    ),
+    operations = (Operation(runs=(PassSchema.nominal, Half.of)),)
+)
 @checked
 def distances(crossings: CrossingFrame) -> DistanceFrame:
     """
@@ -172,6 +234,10 @@ def distances(crossings: CrossingFrame) -> DistanceFrame:
     )
 
 
+@Process(
+    summary = "Holds the ground path of each pass near a gauge, for the site's maps.",
+    operations = (Operation(runs=(PassSchema.nominal,)),)
+)
 @checked
 def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFrame:
     """
@@ -207,6 +273,13 @@ def ground_tracks(distances: DistanceFrame, tracks: TrackFrame) -> GroundTrackFr
     )
 
 
+@Process(
+    summary = (
+        "Lists every time SWOT is due over each gauge and marks the ones a "
+        "downloaded pass covers."
+    ),
+    operations = (Operation(runs=(CrossingSchema.covering,)),)
+)
 @checked
 def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     """
@@ -257,6 +330,36 @@ def looks(crossings: CrossingFrame, cycles: CycleFrame) -> LookFrame:
     )
 
 
+@Process(
+    summary = (
+        "Checks the coastline that a later step, heights, uses to drop land pixels. "
+        "For each Level 2 Unsmoothed pixel within the search radius of a gauge, it "
+        "compares the distance to the coast that the SWOT file reports with the "
+        "distance Tidemark calculates from the OpenStreetMap coastline, then "
+        "summarizes the comparison at each gauge as:"
+    ),
+    operations = (
+        Operation(runs=(Samples.near,), settings=("radius_m",)),
+        Operation(
+            does = "The median of the OpenStreetMap distance minus the SWOT distance"
+        ),
+        Operation(
+            does = (
+                "The 90th percentile of the absolute difference between the two "
+                "distances, so 90% of the pixels disagree by less than this"
+            )
+        ),
+        Operation(
+            does = (
+                "The share of pixels where one distance says sea and the other says "
+                "land. The heights step keeps or drops each pixel by the "
+                "OpenStreetMap distance, so for these pixels the SWOT distance would "
+                "have kept a dropped pixel or dropped a kept one"
+            ),
+            runs = (SampleSchema.landward,)
+        )
+    )
+)
 @checked
 def coasts(
     config   : PipelineConfig,
@@ -302,6 +405,20 @@ def coasts(
     )
 
 
+@Process(
+    summary    = "Counts how often SWOT covers each gauge.",
+    operations = (
+        Operation(
+            does = (
+                "Flag a gauge that only one pass number covers. That pass always sees "
+                "the gauge from the same distance to the side, so any SWOT error that "
+                "depends on that distance is the same every time and can't be "
+                "separated from the gauge's height"
+            ),
+            runs = (CrossingSchema.covering,)
+        ),
+    )
+)
 @checked
 def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
     """
@@ -350,6 +467,14 @@ def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
     )
 
 
+@Process(
+    fetched = ("tidemark fetch geoid",),
+    summary = (
+        "Records a checksum of the GEOID18 file, so the steps that read it rerun when "
+        "it changes."
+    ),
+    operations = (Operation(runs=(Snapshot.of,)),)
+)
 @cache(behavior="recompute")
 def geoid() -> Snapshot[GeoidGrid]:
     """
@@ -360,6 +485,14 @@ def geoid() -> Snapshot[GeoidGrid]:
     return Snapshot.of(GeoidGrid())
 
 
+@Process(
+    fetched = ("tidemark fetch gnss",),
+    summary = (
+        "Records a checksum of the land motion table, so the steps that read it "
+        "rerun when it changes."
+    ),
+    operations = (Operation(runs=(Snapshot.of,)),)
+)
 @cache(behavior="recompute")
 def gnss() -> Snapshot[MidasTable]:
     """
@@ -370,6 +503,113 @@ def gnss() -> Snapshot[MidasTable]:
     return Snapshot.of(MidasTable())
 
 
+@Process(
+    summary = (
+        "Works out one SWOT water height per pass at each gauge, on NAVD 88 and "
+        "corrected for land motion to 2010.0, with its uncertainty. 2010.0 means the "
+        "start of 2010, the reference date of the NAD83(2011) coordinate frame."
+    ),
+    operations = (
+        Operation(
+            does     = "Gather the pixels within the search radius of the gauge",
+            runs     = (Samples.nearby,),
+            settings = ("radius_m",)
+        ),
+        Split(
+            branches = (
+                Branch(
+                    name       = "Level 2",
+                    operations = (
+                        Operation(
+                            does  = "Keep the pixels that:",
+                            items = (
+                                "Pass the quality flag",
+                                (
+                                    "Lie over open ocean or continental water on "
+                                    "SWOT's own land and water map"
+                                ),
+                                (
+                                    "Sit at least the set distance out to sea from "
+                                    "the OpenStreetMap coastline"
+                                )
+                            ),
+                            runs     = (SampleSchema.selected, PipelineConfig.seaward),
+                            settings = (
+                                "quality_flag", "surfaces", "min_coast_distance_m"
+                            )
+                        ),
+                    )
+                ),
+                Branch(
+                    name       = "Level 3",
+                    operations = (
+                        Operation(
+                            does  = "Keep the pixels that:",
+                            items = (
+                                "Carry a quality flag of good or eclipse",
+                                (
+                                    "Sit at least the set distance out to sea from "
+                                    "the OpenStreetMap coastline"
+                                )
+                            ),
+                            runs     = (SampleSchema.selected, PipelineConfig.seaward),
+                            settings = ("min_coast_distance_m",)
+                        ),
+                    )
+                )
+            ),
+            over = "by level"
+        ),
+        Operation(
+            does =
+                "Use Level 3 where enough pixels remain, else Level 2, else no height",
+            settings = ("min_samples",)
+        ),
+        Operation(
+            does     = "Convert each pixel to NAVD 88 and take the median",
+            runs     = (FrameChange.to_nad83, GeoidGrid.to_navd88, Gathered.reduced),
+            settings = ("reference", "reduction")
+        ),
+        Operation(
+            does = (
+                "Estimate the uncertainty of the pass height three ways, each as a "
+                "standard error:"
+            ),
+            items = (
+                "Analytic: from the standard deviation of the pixel heights",
+                (
+                    "SWOT: from the median of the error SWOT reports for each pixel "
+                    "(Level 2 only)"
+                ),
+                (
+                    "Bootstrap: resample the pixels, take the median of each "
+                    "resample, and use the spread of those medians"
+                )
+            ),
+            runs     = (Gathered.reduced,),
+            settings = ("uncertainty", "resamples", "seed")
+        ),
+        Operation(
+            does = (
+                "Correct for land motion. The land under a gauge rises or sinks a few "
+                "millimeters a year, so the pass height is moved to its value at "
+                "2010.0, using the rate from one nearby GNSS station:"
+            ),
+            items = (
+                (
+                    "The station with the most precisely measured rate within the "
+                    "GNSS radius, among those with a long enough record"
+                ),
+                (
+                    "The nearest station beyond that radius, where no station within "
+                    "it qualifies"
+                )
+            ),
+            runs     = (MidasTable.chosen, MidasTable.to_reference),
+            settings = ("gnss_radius_m", "gnss_span_years")
+        )
+    )
+)
 @checked
 def heights(
     config    : PipelineConfig,
@@ -487,6 +727,21 @@ def heights(
     return PassHeightSchema.stacked([passes]).sort(KEY, "time")
 
 
+@Process(
+    fetched = ("tidemark fetch swot",),
+    summary = (
+        "Records a checksum of each Level 2 Expert file, so the tracks step and every "
+        "step after it rerun when a pass arrives."
+    ),
+    operations = (
+        Operation(
+            runs     = (Subset.over, Snapshot.of),
+            settings = (
+                "collection_short_name", "collection_version", "collection_variant"
+            )
+        ),
+    )
+)
 @cache(behavior="recompute")
 def parts(catalog: Catalog, config: PipelineConfig) -> Snapshot[Subset]:
     """
@@ -501,6 +756,53 @@ def parts(catalog: Catalog, config: PipelineConfig) -> Snapshot[Subset]:
     return Snapshot.of(Subset.over(catalog, config))
 
 
+@Process(
+    fetched = ("tidemark fetch coast", "tidemark fetch swot"),
+    summary = (
+        "Builds one table of every SWOT pixel near a gauge, from both SWOT levels "
+        "(Level 2 and Level 3), and keeps it current as passes arrive."
+    ),
+    operations = (
+        Operation(
+            does = "Rebuild from scratch when an input or the code changes",
+            runs = (Samples.update,)
+        ),
+        Operation(does="Add new passes and remove deleted ones"),
+        Split(
+            branches = (
+                Branch(
+                    name       = "Level 2 Expert",
+                    operations = (Operation(does="Read each new or changed pass"),)
+                ),
+                Branch(
+                    name       = "Level 2 Unsmoothed",
+                    operations = (
+                        Operation(
+                            does = (
+                                "Read each new or changed pass, taking its correction "
+                                "terms from the Expert file of the same pass"
+                            )
+                        ),
+                    )
+                ),
+                Branch(
+                    name       = "Level 3",
+                    operations = (Operation(does="Read each new or changed pass"),)
+                )
+            ),
+            over = "by file, on every processor core at once"
+        ),
+        Operation(
+            does = (
+                "Measure each pixel's distance along the Earth's surface to the "
+                "nearest point of the OpenStreetMap coastline, positive out to sea "
+                "and negative on the land side, so the heights step can drop pixels "
+                "over land and up rivers"
+            ),
+            runs = (Coastline.measured,)
+        )
+    )
+)
 @cache(behavior="recompute")
 def samples(catalog: Catalog, config: PipelineConfig) -> Snapshot[Samples]:
     """
@@ -523,6 +825,21 @@ def samples(catalog: Catalog, config: PipelineConfig) -> Snapshot[Samples]:
     return Snapshot.of(table)
 
 
+@Process(
+    summary = (
+        "Counts how many pixels each filter in the heights step removed, per gauge "
+        "and SWOT level (Level 2 or Level 3)."
+    ),
+    operations = (
+        Operation(
+            runs     = (Samples.nearby,),
+            settings = (
+                "radius_m", "quality_flag", "surfaces",
+                "min_coast_distance_m", "min_samples"
+            )
+        ),
+    )
+)
 @checked
 def selection(
     config   : PipelineConfig,
@@ -589,6 +906,15 @@ def selection(
     )
 
 
+@Process(
+    summary = (
+        "Reads the nadir track, the path of the point straight below the satellite, "
+        "for every downloaded pass from its Level 2 Expert file. It is a table of "
+        "points, one row per cross-track line of pixels, holding the point's "
+        "latitude and longitude, the time, and the satellite's heading."
+    ),
+    operations = (Operation(runs=(Subset.tracks,)),)
+)
 @checked
 def tracks(parts: Snapshot[Subset]) -> TrackFrame:
     """

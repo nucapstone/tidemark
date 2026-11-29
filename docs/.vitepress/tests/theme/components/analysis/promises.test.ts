@@ -8,7 +8,7 @@ import { TablePromises, promiseCard } from '../../../../theme/components/analysi
 import { pressOn }                    from '../../../common/harness/controls.ts'
 import { test }                       from '../../../common/harness/mounting.ts'
 
-const ORDER = analysis.laid().bands.flat()
+const ORDER = analysis.laid().columns.flat()
   .map(step => step.name)
 
 /**

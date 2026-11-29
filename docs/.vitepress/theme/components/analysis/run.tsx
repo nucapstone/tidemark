@@ -41,18 +41,19 @@ const PARTS = tv({
  * first while it rests.
  *
  * Args:
- *   plan: The laid-out graph the run computes the steps of.
+ *   plan: Reads the laid-out graph the run computes the steps of, as it
+ *     stands once a reader has opened or moved its steps.
  */
 export class Run {
   readonly at    = ref(-1)
   readonly order = shallowRef<readonly string[]>([])
   readonly open  = computed(() => this.at.value >= 0)
 
-  readonly #plan     : analysis.Laid
+  readonly #plan     : () => analysis.Laid
   readonly #settling = useTimeoutFn(() => { this.rest() }, PAUSES.run, { immediate: false })
   readonly #ticking  = useIntervalFn(() => { this.#tick() }, DURATIONS.compute, { immediate: false })
 
-  constructor(plan: analysis.Laid) {
+  constructor(plan: () => analysis.Laid) {
     this.#plan = plan
   }
 
@@ -65,7 +66,7 @@ export class Run {
       {this.order.value.map(name => {
         const stage = this.stage(name)
         return (
-          <i class={PARTS().band()} data-stage={stage} style={{ '--tm-hue': analysis.inkOf(analysis.by(this.#plan.steps, name)!) }}>
+          <i class={PARTS().band()} data-stage={stage} style={{ '--tm-hue': analysis.inkOf(analysis.by(this.#plan().steps, name)!) }}>
             <b class={PARTS({ stage }).fill()} />
           </i>
         )
@@ -86,7 +87,7 @@ export class Run {
    */
   readonly start = (name?: string): void => {
     this.rest()
-    this.order.value = analysis.runOf(this.#plan, name)
+    this.order.value = analysis.runOf(this.#plan(), name)
     this.at.value    = 0
     this.#ticking.resume()
   }

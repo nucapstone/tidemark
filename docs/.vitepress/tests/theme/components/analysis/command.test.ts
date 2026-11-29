@@ -20,7 +20,7 @@ const graph = () => {
     key    : (key: string) => field.trigger('keydown', { key }),
     line   : () => drawn.find('[role="group"]'),
     press  : (name: string) => drawn.find(`.tr-dag [data-step="${name}"] .tr-dag-reach`)
-      .trigger('pointerdown'),
+      .trigger('click'),
     ran    : () => drawn.find('svg.tr-dag').attributes('data-run'),
     reach  : (name: string, key: string) => drawn.find(`.tr-dag [data-step="${name}"]`)
       .trigger('keydown', { key }),

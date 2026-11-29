@@ -36,7 +36,7 @@ export interface Held {
 /**
  * The text `node` holds directly, leaving out what its child elements hold.
  */
-const textOf = (node: ElementNode): string =>
+export const textOf = (node: ElementNode): string =>
   node.children.map(child => child.type === NodeTypes.TEXT ? child.content : '').join('')
 
 const within = (node: { children: ElementNode['children'] }, above: readonly ElementNode[]): Held[] =>

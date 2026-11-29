@@ -63,10 +63,10 @@ describe('the card a step opens', () => {
     expect(analysis.word(mark)).not.toBe(analysis.ink(mark))
   })
 
-  test('stands the step’s layer up the band, the tick of its own layer drawn long', async () => {
+  test('stands the step’s column up the band, the tick of its own column drawn long', async () => {
     await graph().point('looks')
     const staff = card()!.querySelector('[role="img"]')!
-    expect(staff.getAttribute('aria-label')).toBe(`Layer 5 of ${analysis.laid().bands.length}`)
+    expect(staff.getAttribute('aria-label')).toBe(`Column 5 of ${analysis.laid().columns.length}`)
     expect([...staff.children].findIndex(tick => 'on' in (tick as HTMLElement).dataset)).toBe(4)
   })
 

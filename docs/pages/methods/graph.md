@@ -12,6 +12,8 @@ tidemark run targets
 
 Hamilton's own [glossary](https://hamilton.apache.org/concepts/glossary/), like the package's docstrings, calls a step a node, the steps and the order among them a graph, and the object that runs them a driver, which `tidemark run` builds. The drawing below is read from those functions, so it holds exactly the package's steps.
 
+The drawing sets each step in the column of its depth, the longest run of steps between it and a step reading none, behind a column of each `tidemark fetch` whose directory a step takes a snapshot of. The control at the right end of a box opens the step into the process it runs, read from the record the step declares beside itself in the package, meaning a summary of what it computes and each operation in order, side by side where the step splits by level or by file, with every setting the operation reads beside that setting's default and every function that runs it. Drag a step, or hold Alt with the up or down arrow on it, to move it up or down its column, and press Reset positions to set every step back.
+
 ## Anchors and Targets
 
 The [station catalog](../data/stations.md) holds two kinds of gauge, the [anchors and the targets](../data/stations.md#anchors-and-targets), and its `anchor` column says which is which. The graph's first steps read the catalog the package ships, and two of them narrow it to each kind, `anchors` to the anchors and `targets` to the targets. The comparison holds an anchor's vertical reference rather than estimating it, and judges a target that has a Global Navigation Satellite System (*GNSS*) survey against that survey.

@@ -16,6 +16,7 @@ from polars import col
 from tidemark.analysis.matchup.frames   import Matched
 from tidemark.analysis.matchup.pairing  import gathered
 from tidemark.analysis.pipeline.graph   import checked
+from tidemark.analysis.pipeline.schemas import Operation, Process
 from tidemark.analysis.tides.frames     import ConstituentFrame, GapFrame, OutageFrame, ReferenceFrame, ReferenceSchema
 from tidemark.analysis.tides.frames     import Referenced, ShortenedFrame, ShortenedSchema
 from tidemark.analysis.tides.references import ReferenceCheck
@@ -27,6 +28,12 @@ from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame
 
 
+@Process(
+    summary = (
+        "Stores the tidal constituents the pairings step's fit keeps at each gauge, "
+        "as a table with one row per gauge and constituent."
+    )
+)
 @checked
 def constituents(pairings: Matched) -> ConstituentFrame:
     """
@@ -39,6 +46,12 @@ def constituents(pairings: Matched) -> ConstituentFrame:
     return pairings["constituents"]
 
 
+@Process(
+    summary = (
+        "Stores how far the tide's reading misses across gaps of each length at the "
+        "anchors, from the stretches of readings the pairings step hides there."
+    )
+)
 @checked
 def gaps(pairings: Matched) -> GapFrame:
     """
@@ -52,6 +65,13 @@ def gaps(pairings: Matched) -> GapFrame:
     return pairings["gaps"]
 
 
+@Process(
+    summary = (
+        "Stores each pass whose two gauge readings sit further apart than the window, "
+        "beside the SWOT height minus the tide's reading of the gauge, as a table "
+        "with one row per pass at each gauge."
+    )
+)
 @checked
 def outages(pairings: Matched) -> OutageFrame:
     """
@@ -65,6 +85,14 @@ def outages(pairings: Matched) -> OutageFrame:
     return pairings["outages"]
 
 
+@Process(
+    summary = (
+        "Reads the harmonic constants NOAA publishes for each NOAA station from "
+        "constants.parquet on every run, skipping the cache, so a rebuilt table is "
+        "always picked up."
+    ),
+    operations = (Operation(runs=(Harmonics.shipped,)),)
+)
 @cache(behavior="recompute")
 def harmonics() -> Harmonics:
     """
@@ -74,6 +102,35 @@ def harmonics() -> Harmonics:
     return Harmonics.shipped()
 
 
+@Process(
+    summary = (
+        "Checks the tide fit at each NOAA station against the constants NOAA "
+        "publishes for it, over the years NOAA's analysis spans and again over "
+        "stretches as short as each low-cost gauge's record."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Take each kept low-cost gauge's record length as the days its "
+                "readings span between its first pass and its last"
+            )
+        ),
+        Operation(
+            does = (
+                "Fit the tide at each NOAA station over the years NOAA's analysis "
+                "spans and compare each constituent with NOAA's"
+            ),
+            runs = (ReferenceCheck.references,)
+        ),
+        Operation(
+            does = (
+                "Fit the tide again over consecutive stretches as long as each record "
+                "and measure how far those fits depart from NOAA's constants"
+            ),
+            runs = (ReferenceCheck.shortened,)
+        )
+    )
+)
 def checks(
     harmonics : Harmonics,
     heights   : PassHeightFrame,
@@ -144,6 +201,12 @@ def checks(
     }
 
 
+@Process(
+    summary = (
+        "Stores how far the fit at each NOAA station departs from the constants NOAA "
+        "publishes, as a table with one row per station and constituent."
+    )
+)
 @checked
 def references(checks: Referenced) -> ReferenceFrame:
     """
@@ -156,6 +219,13 @@ def references(checks: Referenced) -> ReferenceFrame:
     return checks["references"]
 
 
+@Process(
+    summary = (
+        "Stores how far fits over records as short as the low-cost gauges' depart "
+        "from NOAA's constants, as a table with one row per station, record length, "
+        "gauge, and constituent."
+    )
+)
 @checked
 def shortened(checks: Referenced) -> ShortenedFrame:
     """

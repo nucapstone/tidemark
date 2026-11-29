@@ -36,10 +36,6 @@ scope          = "the code, the site, the tables the package computes, the code 
 text           = ["LICENSE.md"]
 
 [[licenses.MIT.holders]]
-copyrights = ["Copyright (c) 2012-2014 Chris Pettitt"]
-packages   = ["@dagrejs/dagre"]
-
-[[licenses.MIT.holders]]
 copyrights = ["Copyright (c) 2021-present Floating UI contributors"]
 packages   = ["@floating-ui/core", "@floating-ui/dom", "@floating-ui/utils"]
 
