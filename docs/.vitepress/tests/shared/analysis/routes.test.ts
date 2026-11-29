@@ -111,6 +111,14 @@ describe('the path an edge takes', () => {
     expect(buried(plan)).toStrictEqual([])
   })
 
+  it.each(PLANS)('sets every lane at least a box gap clear of each box in its column, on %s', (_, plan) => {
+    const lanes     = [...plan.ways.values()].flat()
+    const clearance = lanes.flatMap(lane => [...plan.at.values()]
+      .filter(seat => seat.depth === lane.depth)
+      .map(seat => Math.max(lane.y - seat.y - seat.h, seat.y - lane.y - lane.h)))
+    expect(Math.min(Infinity, ...clearance)).toBeGreaterThanOrEqual(GRAPH.box.gap - 1e-9)
+  })
+
   it('takes a lane through each column an edge crosses, one cubic for each stretch', () => {
     const plan  = analysis.laid(graphs.DEEP)
     const edge  = plan.edges.find(longest)!

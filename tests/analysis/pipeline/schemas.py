@@ -9,12 +9,14 @@ by its qualified name.
 from common.steps          import MODULE
 from functools             import cached_property
 from hamilton.htypes       import Parallelizable
+from inspect               import getmodule, getsource
 from pandera.typing.polars import DataFrame as Checked
 from pathlib               import Path
 from polars                import DataFrame
 from pytest                import mark, param, raises
-from types                 import SimpleNamespace
-from typing                import get_args, get_type_hints
+from re     import findall
+from types  import SimpleNamespace
+from typing import get_args, get_type_hints
 
 from tidemark.analysis.pipeline.config  import PipelineConfig
 from tidemark.analysis.pipeline.graph   import Graph
@@ -47,6 +49,23 @@ class Holder:
         """
         Does nothing.
         """
+
+
+def flat(operations: tuple[Operation | Split, ...]) -> list[Operation]:
+    """
+    Lists every operation of a process in order, each inside a split's
+    branches as well as outside one.
+    """
+    return [
+        each
+        for operation in operations
+        for each in (
+            [inner for branch in operation.branches for inner in flat(
+                operations = branch.operations
+            )]
+            if isinstance(operation, Split) else [operation]
+        )
+    ]
 
 
 @mark.parametrize(
@@ -280,32 +299,68 @@ def test_each_snapshot_step_names_the_fetch_writing_what_it_reads():
         assert set(step.process.fetched) <= fetches, step.name
 
 
+def test_every_function_an_operation_names_is_its_step_or_its_modules():
+    """
+    Asserts each undotted name an operation runs is its own step or a
+    function the step's module holds, so a misspelled name such as `tracez`
+    fails here rather than reaching the drawing.
+    """
+    graph   = Graph.over()
+    unknown = [
+        (step.name, name)
+        for step in graph.shape
+        if step.process
+        for operation in flat(step.process.operations)
+        for name in operation.runs
+        if "."   not in name
+        and name     != step.name
+        and not hasattr(
+            getmodule(graph.nodes[step.name].originating_functions[0]),
+            name
+        )
+    ]
+
+    assert unknown == []
+
+
 def test_every_operation_names_the_function_running_it():
     """
     Asserts every operation of every step the package ships, inside a split
     as well as outside one, names at least one function it runs.
     """
-
-    def flat(operations: tuple[Operation | Split, ...]) -> list[Operation]:
-        return [
-            each
-            for operation in operations
-            for each in (
-                [
-                    inner
-                    for branch in operation.branches
-                    for inner in flat(branch.operations)
-                ]
-                if isinstance(operation, Split) else [operation]
-            )
-        ]
-
     unnamed = [
         (step.name, operation.does)
         for step in Graph.over().shape
         if step.process
         for operation in flat(step.process.operations)
         if not operation.runs
+    ]
+
+    assert unnamed == []
+
+
+def test_every_setting_a_step_reads_is_named_by_its_process():
+    """
+    Asserts each `PipelineConfig` field a step's own source reads through
+    `config.<field>` is named by one of its operations, so the card never
+    leaves out a setting the step's code reads.
+    """
+    graph   = Graph.over()
+    unnamed = [
+        (step.name, field)
+        for step in graph.shape
+        if step.process
+        for field in set(
+            findall(
+                r"\bconfig\.(\w+)",
+                getsource(graph.nodes[step.name].originating_functions[0])
+            )
+        ) & PipelineConfig.model_fields.keys()
+        if field not in {
+            setting.name
+            for operation in flat(step.process.operations)
+            for setting in operation.settings
+        }
     ]
 
     assert unnamed == []

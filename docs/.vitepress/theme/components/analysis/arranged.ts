@@ -23,8 +23,8 @@ interface Drag {
 const OPENING = new Set(['Enter', ' '])
 
 /**
- * Glides each box from where the plate drew it last to where it stands now,
- * and fades the edges in behind them.
+ * Glides each box and each step's open control from where the plate drew it
+ * last to where it stands now, and fades the edges in behind them.
  *
  * Args:
  *   drawn  : The element holding the drawing.
@@ -32,7 +32,9 @@ const OPENING = new Set(['Enter', ' '])
  *   now    : The plan it draws now.
  */
 function glided(drawn: SVGSVGElement, before: analysis.Laid, now: analysis.Laid): void {
-  plate.boxesIn(drawn).forEach(([box, name]) => {
+  const toggles = [...drawn.querySelectorAll<SVGElement>('[data-toggle]')].map(toggle => [toggle, toggle.dataset.toggle!] as const)
+  const moving  = [...plate.boxesIn(drawn), ...toggles]
+  moving.forEach(([box, name]) => {
     const was = before.at.get(name)
     const is  = now.at.get(name)!
     if (!was || (was.left === is.left && was.y === is.y)) return

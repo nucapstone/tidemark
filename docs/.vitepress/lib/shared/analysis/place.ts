@@ -90,7 +90,6 @@ export function placed(
   pins    : ReadonlyMap<string, number>,
   gap     : (upper: string, lower: string) => number
 ): Map<string, number> {
-  // By hand, since dagre lays every box out again on each change and a moved step holds its column.
   const top    = new Map<string, number>()
   const middle = (name: string): number => top.get(name)! + height(name) / 2
   const order  = new Map(columns.flatMap(column => column.map((name, index) => [name, index] as const)))
