@@ -582,8 +582,8 @@ def gnss() -> Snapshot[MidasTable]:
         ),
         Operation(
             does = (
-                "Estimate the uncertainty of the pass height three ways, each as a "
-                "standard error:"
+                "Estimate the uncertainty of the pass height as a standard error, "
+                "in each of these ways:"
             ),
             items = (
                 "Analytic: from the standard deviation of the pixel heights",

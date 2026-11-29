@@ -312,7 +312,8 @@ def pairs(pairings: Matched) -> PairFrame:
                     "and their mean distance from the gauge"
                 ),
                 (
-                    "The three uncertainties, the median error SWOT reports per pixel, "
+                    "The analytic, SWOT, and bootstrap uncertainties, the median error "
+                    "SWOT reports per pixel, "
                     "and the spread excess (how much the pixels scatter beyond that "
                     "reported error)"
                 ),
@@ -467,8 +468,8 @@ def residuals(
 @Process(
     summary = (
         "Stores how many gauge readings the pairings step dropped under each of its "
-        "three checks (qartod, no_distance, dropped), as a table with one row per "
-        "gauge and check."
+        "checks (qartod, no_distance, dropped), as a table with one row per gauge "
+        "and check."
     )
 )
 @checked
@@ -514,7 +515,7 @@ def departures(measurements: Measured) -> DepartureFrame:
     operations = (
         Operation(
             does = (
-                "Drop the gauge readings that fail one of three checks, and count "
+                "Drop the gauge readings that fail any of these checks, and count "
                 "the dropped readings for each check:"
             ),
             items = (

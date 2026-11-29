@@ -301,7 +301,7 @@
 /* The analysis graph, whose steps a reader lights and a run stages through the attributes the
    drawing carries, each step's open control setting back with its step. A lit drawing sets back
    every step and edge the held step does not touch and runs each edge it does touch in dashes
-   that travel while the site's drawings play. A run sets back every step it leaves out, rules each
+   that travel while the site's drawings play. A run sets back every step it leaves out and every fetch feeding none it takes, rules each
    it has yet to reach in dashes, rings the step computing as a shadow in that step's own hue lifts
    it, and fills each it has computed, every edge into a step it has reached coming up at full
    strength. */

@@ -94,8 +94,9 @@ export class Run {
 
   /**
    * Marks each step and edge of `drawn` with where it stands in the run, or
-   * clears every mark once the run rests. An edge is lit once the step it
-   * reaches has started computing.
+   * clears every mark once the run rests. A fetch stands out of the run with
+   * every step it feeds, and an edge is lit once the step it reaches has
+   * started computing.
    *
    * Args:
    *   drawn: The element holding the drawing.
@@ -105,6 +106,10 @@ export class Run {
     drawn.dataset.run = open ? '1' : '0'
     drawn.querySelectorAll<SVGElement>('[data-step]').forEach(step => {
       step.dataset.run = open ? this.stage(step.dataset.step!) : ''
+    })
+    this.#plan().fetches.forEach(fetch => {
+      const box       = drawn.querySelector<SVGElement>(`[data-fetch="${fetch.name}"]`)!
+      box.dataset.run = open && fetch.feeds.every(step => this.stage(step) === 'out') ? 'out' : ''
     })
     drawn.querySelectorAll<SVGElement>(`.${of('dag-edge')}`).forEach(edge => {
       edge.dataset.run = open && this.#reached(edge.dataset.to!) ? 'lit' : ''

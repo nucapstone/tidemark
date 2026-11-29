@@ -207,16 +207,24 @@ export class Arranged {
 
   readonly #moved = (name: string): number => this.plan.value.moved.get(name)!
 
+  /**
+   * Pins the named step `by` below its top in the free layout, then holds the
+   * pin at the offset the step took, which stops short of `by` where the step
+   * would rise above the highest top the free layout sets.
+   */
   readonly #pin = (name: string, by: number): void => {
     this.pins.value = new Map(this.pins.value).set(name, by)
+    const took      = this.#moved(name)
+    if (took !== by) this.pins.value = new Map(this.pins.value).set(name, took)
   }
 
   /**
    * Expands the graph or minimizes it, closing every open step on the way
-   * back to the page, which opens none.
+   * back to the page, which opens none, and leaving the plan as it stands
+   * where nothing changes, as on Escape over the page.
    */
   readonly #show = (held: boolean): void => {
     this.expanded.value = held
-    if (!held) this.opened.value = new Set()
+    if (!held && this.opened.value.size > 0) this.opened.value = new Set()
   }
 }

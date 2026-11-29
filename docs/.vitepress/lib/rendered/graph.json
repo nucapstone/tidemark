@@ -567,7 +567,7 @@
                 },
                 {
                     "does"     :
-                        "Estimate the uncertainty of the pass height three ways, each as a standard error:",
+                        "Estimate the uncertainty of the pass height as a standard error, in each of these ways:",
                     "items"    : [
                         "Analytic: from the standard deviation of the pixel heights",
                         "SWOT: from the median of the error SWOT reports for each pixel (Level 2 only)",
@@ -894,7 +894,7 @@
             "operations" : [
                 {
                     "does"     :
-                        "Drop the gauge readings that fail one of three checks, and count the dropped readings for each check:",
+                        "Drop the gauge readings that fail any of these checks, and count the dropped readings for each check:",
                     "items"    : [
                         "qartod: the reading failed a QARTOD quality test",
                         "no_distance: the reading sits at the gauge's highest level on more than one day, which marks a sensor that read no distance to the water",
@@ -1213,7 +1213,7 @@
 
         "process": {
             "summary"    :
-                "Stores how many gauge readings the pairings step dropped under each of its three checks (qartod, no_distance, dropped), as a table with one row per gauge and check.",
+                "Stores how many gauge readings the pairings step dropped under each of its checks (qartod, no_distance, dropped), as a table with one row per gauge and check.",
             "fetched"    : [],
             "operations" : []
         },
@@ -1473,7 +1473,7 @@
                     "items"    : [
                         "The height above the ellipsoid, each shift applied to it (frame change, geoid, land motion), and the NAVD 88 height before and after the land-motion shift",
                         "The SWOT level it came from, the pixel count, the pixels' MAD, and their mean distance from the gauge",
-                        "The three uncertainties, the median error SWOT reports per pixel, and the spread excess (how much the pixels scatter beyond that reported error)",
+                        "The analytic, SWOT, and bootstrap uncertainties, the median error SWOT reports per pixel, and the spread excess (how much the pixels scatter beyond that reported error)",
                         "The GNSS station used and its rate",
                         "The gauge's distance to the side of the pass and its half swath"
                     ],

@@ -5,6 +5,8 @@ import { describe, expect, vi } from 'vitest'
 
 import { GRAPH }         from '../../../../lib/shared/analysis/schemas.ts'
 import * as analysis     from '../../../../lib/shared/analysis/graph.ts'
+import * as plate        from '../../../../lib/shared/analysis/plate.ts'
+import { Arranged }      from '../../../../theme/components/analysis/arranged.ts'
 import { AnalysisGraph } from '../../../../theme/components/analysis/graph.tsx'
 import { after, test }   from '../../../common/harness/mounting.ts'
 
@@ -42,6 +44,8 @@ async function opening(): Promise<ReturnType<typeof mount>> {
 }
 
 const SUMMARY = analysis.by(analysis.STEPS, 'heights')!.process!.summary
+const PLAN    = analysis.laid()
+const TOPMOST = PLAN.steps.toSorted((one, two) => PLAN.at.get(one.name)!.y - PLAN.at.get(two.name)!.y)[0]!.name
 
 describe('opening a step into its process', () => {
   test('draws no control opening a step on the page', () => {
@@ -107,19 +111,31 @@ describe('moving a step up or down its column from the keyboard', () => {
     const free = analysis.laid(analysis.STEPS, GRAPH, { opened: new Set(['heights']), told: true })
     expect(topOf(drawn, 'ratings') - free.at.get('ratings')!.y).toBeCloseTo(GRAPH.drag.step, 1)
   })
+})
 
+describe('dragging the topmost step past the top of the plate', () => {
   test('drags the topmost step up past the top of the plate while every other column holds still', async () => {
     const drawn   = mount(AnalysisGraph, { attachTo: document.body })
-    const plan    = analysis.laid()
-    const topmost = plan.steps.toSorted((one, two) => plan.at.get(one.name)!.y - plan.at.get(two.name)!.y)[0]!.name
-    const others  = plan.steps.filter(step => plan.at.get(step.name)!.depth !== plan.at.get(topmost)!.depth)
+    const others  = PLAN.steps.filter(step => PLAN.at.get(step.name)!.depth !== PLAN.at.get(TOPMOST)!.depth)
     const held    = others.map(step => topOf(drawn, step.name))
-    const step    = drawn.find(`[data-step="${topmost}"] .tr-dag-reach`)
+    const step    = drawn.find(`[data-step="${TOPMOST}"] .tr-dag-reach`)
     await step.trigger('pointerdown', { button: 0, clientY: 0 })
-    await step.trigger('pointermove', { clientY: -plan.height })
+    await step.trigger('pointermove', { clientY: -PLAN.height })
     window.dispatchEvent(new Event('pointerup'))
-    expect(topOf(drawn, topmost)).toBeLessThan(plan.at.get(topmost)!.y + 1)
+    expect(topOf(drawn, TOPMOST)).toBeLessThan(PLAN.at.get(TOPMOST)!.y + 1)
     expect(others.map(one => topOf(drawn, one.name))).toStrictEqual(held)
+  })
+
+  test('pins a step dragged past the top at the offset it took, not where the pointer went', () => {
+    const arranged = new Arranged()
+    const frame    = Object.assign(document.createElement('div'), { innerHTML: plate.analysisGraph(PLAN) })
+    arranged.frame.value = frame
+    frame.addEventListener('pointerdown', arranged.held)
+    frame.addEventListener('pointermove', arranged.moved)
+    const step = frame.querySelector(`[data-step="${TOPMOST}"]`)!
+    step.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 0 }))
+    step.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientY: -PLAN.height }))
+    expect(arranged.pins.value.get(TOPMOST)).toBe(arranged.plan.value.moved.get(TOPMOST))
   })
 })
 
@@ -240,12 +256,17 @@ const BACK: readonly (readonly [string, (drawn: ReturnType<typeof mount>) => Pro
 ]
 
 describe('leaving the expanded view', () => {
-  test.for(BACK)('closes every open step as %s sets the graph back on the page', async ([, back]) => {
-    const drawn = await opening()
+  test.for(BACK)('closes every open step as %s sets the graph back, where Escape then lays nothing out', async ([, back]) => {
+    const glided = vi.spyOn(Element.prototype, 'animate').mockReturnValue(new EventTarget() as Animation)
+    const drawn  = await opening()
     await drawn.find('[data-toggle="heights"]').trigger('click')
     await back(drawn)
     await after(0)
     expect(drawn.findAll('.tr-dag-card')).toHaveLength(0)
+    glided.mockClear()
+    await BACK[1]![1](drawn)
+    await after(0)
+    expect(glided).not.toHaveBeenCalled()
     await controls(drawn, 'Expand')[0]!.trigger('click')
     expect(drawn.find('[data-toggle="heights"]').attributes('aria-expanded')).toBe('false')
   })
