@@ -80,6 +80,25 @@
     },
     {
         "kind" : "table",
+        "name" : "correction",
+
+        "says":
+            "Measures the share of a correction recomputing the speed of sound from the air temperature that the ultrasonic gauge's error carries",
+
+        "promises": {
+            "model"     : "CorrectionSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`corrected_rmsd` is 0 or more",
+                "`distance_m` is 0 or more", "`rmsd` is 0 or more",
+                "No column is ever empty",
+                "It carries exactly its 11 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["warming"]
+    },
+    {
+        "kind" : "table",
         "name" : "counts",
 
         "says":
@@ -519,6 +538,27 @@
         "reads": ["heights", "samples", "stations"]
     },
     {
+        "kind" : "table",
+        "name" : "sensitivity",
+
+        "says":
+            "Sets out each term of the fit of the ultrasonic gauge's error against the air temperature, the hour of day, and the season",
+
+        "promises": {
+            "model"     : "SensitivitySchema",
+            "sentences" : [
+                "No two rows share the same `station` and `term`",
+                "`explained` lies between 0 and 1",
+                "`residual_rmsd` is 0 or more",
+                "`term` is `air`, `hour_cosine`, `hour_sine`, `season_cosine`, `season_sine`, or `trend`",
+                "No column is ever empty",
+                "It carries exactly its 9 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["warming"]
+    },
+    {
         "kind"     : "object",
         "name"     : "series",
         "promises" : null,
@@ -549,6 +589,30 @@
         },
 
         "reads": ["checks"]
+    },
+    {
+        "kind" : "table",
+        "name" : "sizes",
+
+        "says":
+            "Measures the daily and the seasonal size of the ultrasonic gauge's error across every reading and at the instants SWOT passes over it",
+
+        "promises": {
+            "model"     : "SizeSchema",
+            "sentences" : [
+                "No two rows share the same `station` and `sampled`",
+                "`daily` is 0 or more",
+                "`readings` is 0 or more",
+                "`rmsd` is 0 or more",
+                "`sampled` is `passes` or `readings`",
+                "`screened` is 0 or more",
+                "`seasonal`, where filled, is 0 or more",
+                "Only `seasonal` may be empty",
+                "It carries exactly its 9 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["warming"]
     },
     {
         "kind" : "table",
@@ -676,5 +740,13 @@
         },
 
         "reads": ["parts"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "warming",
+        "promises" : null,
+        "says"     :
+            "Differences the Machias ultrasonic series against the radar series beside it, which reads the distance to the water without sound, over the days the ultrasonic series holds, and reads that difference beside the air temperature at Cutler Farris Wharf, the nearest NOAA station. Where the fetch kept either Machias series, Cutler's water levels, or Cutler's air temperature not at all, each table is empty",
+        "reads"    : ["heights", "series"]
     }
 ]

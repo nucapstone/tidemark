@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime        import date, datetime, time, timedelta
 from functools       import cached_property, partial
 from hashlib         import sha256
+from io              import StringIO
 from pathlib         import Path
 from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, arg_where, col, concat
 from polars          import datetime as instant_from, exclude, int_range, lit, read_csv, read_parquet, struct, when
@@ -26,13 +27,14 @@ from tidemark.analysis.pipeline.runs    import Revision
 from tidemark.site.identity.terminal    import Item, Notice, Status
 from tidemark.sources.gauges.exceptions import Unreferenced
 from tidemark.sources.gauges.frames     import AirFrame, AirSchema, Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
+from tidemark.sources.gauges.frames     import TableSchema
 from tidemark.sources.gauges.ranges     import AirRanges, ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
 from tidemark.sources.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
 from tidemark.sources.gauges.schemas    import FOOT, UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.sources.services.schemas  import Fetched
 from tidemark.sources.storage.releases  import Credit, Pack
-from tidemark.sources.storage.store     import Evidence, Fingerprint, Pinned, PinnedFiles, Replacements, Request, Source
-from tidemark.sources.storage.store     import Store
+from tidemark.sources.storage.store     import Evidence, Fingerprint, Pinned, PinnedFiles, Replacements, Request
+from tidemark.sources.storage.store     import Snapshot, Source, Store
 
 type GaugeSeries = CoopsSeries | ErddapSeries | UsgsSeries
 
@@ -55,6 +57,12 @@ class CoopsRequest(Request):
     product: ClassVar[str] = "water_level"
     """
     The Data API product every month is asked for.
+    """
+
+    schema: ClassVar[type[TableSchema]] = SeriesSchema
+    """
+    The table each month's readings are written as, whose empty frame
+    stands in for a month no reading matches.
     """
 
     station: Identifier
@@ -126,6 +134,18 @@ class CoopsRequest(Request):
             )
         )
 
+    def parsed(self, empty: DataFrame, table: StringIO) -> DataFrame:
+        """
+        Reads the Data API's CSV `table` under `columns` as `empty` types
+        them, each reading's quality level read as whether NOAA has verified
+        it.
+        """
+        return read_csv(
+            table,
+            new_columns = self.columns,
+            schema      = empty.schema | {"verified": String}
+        ).with_columns(col("verified") == "v")
+
     def query(self, covered: Range) -> dict[str, str]:
         """
         Writes the query asking the Data API for every reading taken inside
@@ -155,19 +175,14 @@ class CoopsRequest(Request):
             HTTPError: When the Data API refuses the query, as
                        `CoopsLevels.table` sets out.
         """
-        query    = self.query(covered)
-        table    = CoopsLevels.table("Date Time", **query)
-        empty    = SeriesSchema.empty().select(self.columns)
-        readings = empty if table is None else read_csv(
-            table,
-            new_columns = self.columns,
-            schema      = empty.schema | {"verified": String}
-        ).with_columns(col("verified") == "v")
+        query = self.query(covered)
+        table = CoopsLevels.table("Date Time", **query)
+        empty = self.schema.empty().select(self.columns)
         stored(
             path       = path,
             provenance = provenance,
             query      = query,
-            readings   = readings
+            readings   = empty if table is None else self.parsed(empty, table)
         )
 
 
@@ -350,9 +365,10 @@ class Fetch(BaseModel, extra="forbid", frozen=True):
 class Month(BaseModel, extra="forbid", frozen=True):
     """
     One calendar month a fetch asks NOAA's CO-OPS Data API for, beside
-    whether it asks for the station's air temperature rather than its water
-    levels, whether the station held a range of it, and what showed NOAA
-    revised the readings held there, as `CoopsSeries.months` decides them.
+    whether it is a month of the station's air temperature rather than its
+    water levels, whether the station held a range of it, and what showed
+    NOAA revised the readings held there, as `CoopsSeries.months` decides
+    them.
     """
 
     covered  : Range
@@ -547,7 +563,8 @@ class CoopsAirRequest(CoopsRequest):
     exceeded.
     """
 
-    product: ClassVar[str] = "air_temperature"
+    product : ClassVar[str]               = "air_temperature"
+    schema  : ClassVar[type[TableSchema]] = AirSchema
 
     columns: list[Identifier] = Field(
         default_factory = lambda: [
@@ -556,29 +573,12 @@ class CoopsAirRequest(CoopsRequest):
         ]
     )
 
-    def save(self, covered: Range, path: Path, provenance: Mapping[str, object]):
+    def parsed(self, empty: DataFrame, table: StringIO) -> DataFrame:
         """
-        Asks the Data API for every air temperature taken inside `covered`
-        and writes them to `path` as Parquet, an empty month carrying the
-        same columns where no reading matches, as `stored` writes a range.
-
-        Raises:
-            HTTPError: When the Data API refuses the query, as
-                       `CoopsLevels.table` sets out.
+        Reads the Data API's CSV `table` under `columns` as `empty` types
+        them.
         """
-        query = self.query(covered)
-        table = CoopsLevels.table("Date Time", **query)
-        empty = AirSchema.empty().select(self.columns)
-        stored(
-            path       = path,
-            provenance = provenance,
-            query      = query,
-            readings   = empty if table is None else read_csv(
-                table,
-                new_columns = self.columns,
-                schema      = empty.schema
-            )
-        )
+        return read_csv(table, new_columns=self.columns, schema=empty.schema)
 
 
 class Series(BaseModel, extra="forbid", frozen=True):
@@ -845,6 +845,14 @@ class CoopsAir(BaseModel, extra="forbid", frozen=True):
         """
         return [*Store.records(self.directory), *self.ranges.files]
 
+    @property
+    def matched(self) -> bool:
+        """
+        Reads whether the directory's `manifest.json` records the request
+        the air temperature is fetched with.
+        """
+        return Store.matches(self.directory, self.request)
+
     @cached_property
     def ranges(self) -> AirRanges:
         """
@@ -897,7 +905,7 @@ class CoopsAir(BaseModel, extra="forbid", frozen=True):
             order.
         """
         held  = set(self.ranges.starts)
-        fresh = refresh or not Store.matches(self.directory, self.request)
+        fresh = refresh or not self.matched
         asked = set(inventory.months(None, air=True))
 
         if not fresh:
@@ -1178,6 +1186,14 @@ class RequestedSeries(Series):
 
     navd88_offset_m: float | None = None
 
+    @property
+    def matched(self) -> bool:
+        """
+        Reads whether the directory's `manifest.json` records the request
+        the series is fetched with.
+        """
+        return Store.matches(self.directory, self.request)
+
     @cached_property
     def provenance(self) -> dict[str, object]:
         """
@@ -1203,7 +1219,7 @@ class RequestedSeries(Series):
         """
         return (
             (last := self.ranges.extent.last) is None
-            or not Store.matches(self.directory, self.request)
+            or not self.matched
             or self.behind(instant, last)
         )
 
@@ -1256,6 +1272,12 @@ class CoopsSeries(RequestedSeries):
     NAVD 88 tie.
     """
 
+    air_name: ClassVar[str] = "air"
+    """
+    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
+    under the tar's name.
+    """
+
     credit: ClassVar[Credit] = Credit(
         cut = (
             "This tar holds the water levels Tidemark's fetch kept for each NOAA "
@@ -1265,8 +1287,8 @@ class CoopsSeries(RequestedSeries):
         )
     )
     """
-    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
-    under the tar's name.
+    The name of the directory in the station's directory that holds its
+    air temperature.
     """
 
     means_name: ClassVar[str] = "means.parquet"
@@ -1293,7 +1315,7 @@ class CoopsSeries(RequestedSeries):
         """
         return CoopsAir(
             coops_id  = self.coops_id,
-            directory = self.directory / "air",
+            directory = self.directory / self.air_name,
             station   = self.station
         )
 
@@ -1422,17 +1444,17 @@ class CoopsSeries(RequestedSeries):
     def asked(self, month: Month, provenance: Mapping[str, object]) -> Month:
         """
         Writes the Data API's answer to `month` under the name
-        `Ranges.unfinished` gives it, its footer recording `provenance`, as
-        `CoopsRequest.save` sets out, in the `air` directory where `month`
-        asks for air temperature.
+        `Ranges.unfinished` gives it, its footer recording `provenance`,
+        as `CoopsRequest.save` sets out, in the directory `holding` picks
+        for `month`.
 
         Returns:
             `month`, once its answer is written, which `save` keeps.
         """
-        target = self.air if month.air else self
-        target.request.save(
+        holder = self.holding(month)
+        holder.request.save(
             month.covered,
-            target.ranges.unfinished(month.covered),
+            holder.ranges.unfinished(month.covered),
             provenance
         )
 
@@ -1446,16 +1468,21 @@ class CoopsSeries(RequestedSeries):
         """
         return self.operating and last < instant
 
+    def holding(self, month: Month) -> Self | CoopsAir:
+        """
+        Picks what holds `month`, the station's `air` temperature where
+        `month.air` marks it a month of air temperature and the station's
+        water levels otherwise.
+        """
+        return self.air if month.air else self
+
     def lags(self, instant: datetime) -> bool:
         """
         Reads whether the station lags a release published at `instant`,
         as `RequestedSeries.lags` sets out, or its `air` directory records
         another request than the air temperature is fetched with, or none.
         """
-        return super().lags(instant) or not Store.matches(
-            self.air.directory,
-            self.air.request
-        )
+        return super().lags(instant) or not self.air.matched
 
     def levels(self, *, refresh: bool = False) -> list[Month]:
         """
@@ -1498,7 +1525,7 @@ class CoopsSeries(RequestedSeries):
         listed    = inventory.months(None)
         last      = col("time").dt.offset_by("1mo") - CoopsStretch.step
 
-        if not Store.matches(self.directory, self.request):
+        if not self.matched:
             return [
                 Month(covered=covered) for covered in Range.monthly(
                     listed,
@@ -1564,7 +1591,7 @@ class CoopsSeries(RequestedSeries):
             *self.levels(refresh=refresh),
             *self.air.months(
                 self.inventory,
-                refresh = refresh or not Store.matches(self.directory, self.request)
+                refresh = refresh or not self.matched
             )
         ]
 
@@ -1624,9 +1651,7 @@ class CoopsSeries(RequestedSeries):
                 partial(self.asked, provenance=self.provenance),
                 track
             ):
-                held = self.air.ranges if month.air else self.ranges
-
-                if extent := held.keep(month.covered):
+                if extent := self.holding(month).ranges.keep(month.covered):
                     kept.append((month, extent))
         finally:
             fetched  = Range.now()
@@ -1794,7 +1819,7 @@ class UsgsSeries(RequestedSeries):
                           on a datum other than NAVD 88.
         """
         now     = Range.now()
-        matched = Store.matches(self.directory, self.request)
+        matched = self.matched
         last    = self.ranges.extent.last if matched else None
         newest  = self.ranges.newest(col("last_modified")) if matched else None
         self.ranges.prepare(self.request)
@@ -1921,6 +1946,18 @@ class UsgsSeries(RequestedSeries):
         )
 
 
+def fetched(series: Iterable[Snapshot[GaugeSeries]]) -> dict[str, GaugeSeries]:
+    """
+    Keys the series of each gauge whose snapshot holds any file by the
+    gauge's station key, leaving out a gauge no fetch has filled.
+    """
+    return {
+        snapshot.record.station: snapshot.record
+        for snapshot in series
+        if snapshot.paths
+    }
+
+
 def stored(
     path       : Path,
     provenance : Mapping[str, object],
@@ -1947,4 +1984,3 @@ def stored(
         compression_level = 19,
         use_dictionary    = False
     )
-

@@ -4,8 +4,8 @@ writes under `data/runs/` and `tidemark compare` ships. `SensitivitySchema`
 holds each term of the fit of an ultrasonic gauge's error against the air
 temperature, the hour of day, and the season, `SizeSchema` the daily and the
 seasonal size of that error across every reading and at the instants SWOT
-passes, and `CorrectionSchema` how much of it a correction recomputing the
-speed of sound from the air temperature removes.
+passes, and `CorrectionSchema` the share of a correction recomputing the
+speed of sound from the air temperature that error carries.
 """
 
 from pandera.polars        import Field
@@ -44,8 +44,9 @@ class SensitivitySchema(TableSchema):
     """
     The sensitivity table, one row for each term at each ultrasonic gauge,
     fitting the gauge's readings less the reference's against the air
-    temperature at a NOAA station, the hour of day, and the season by least
-    squares, with an interval from resampling whole days.
+    temperature at a NOAA station, the hour of day, the season, and a step
+    at each sensor change by least squares, with an interval from resampling
+    whole days.
     """
 
     air_station: str = Field(
@@ -61,16 +62,24 @@ class SensitivitySchema(TableSchema):
             "half of a harmonic"
         )
     )
-    coefficient_ci: float = Field(
+    coefficient_high: float = Field(
         description = (
-            "The half width of the 95% interval of the coefficient that "
+            "The high end of the 95% interval of the coefficient that "
             "resampling whole days gives, in the coefficient's unit"
-        ),
-        ge = 0
+        )
+    )
+    coefficient_low: float = Field(
+        description = (
+            "The low end of the 95% interval of the coefficient that "
+            "resampling whole days gives, in the coefficient's unit"
+        )
     )
     explained: float = Field(
-        description = "The share of the difference's variance the whole fit explains",
-        in_range    = {"max_value": 1, "min_value": 0}
+        description = (
+            "The share of the variance of the difference, with the step at each "
+            "sensor change taken out, that the whole fit explains"
+        ),
+        in_range = {"max_value": 1, "min_value": 0}
     )
     reference     : str   = reference_key()
     residual_rmsd : float = Field(
@@ -90,10 +99,11 @@ class SensitivitySchema(TableSchema):
 
 class SizeSchema(TableSchema):
     """
-    The sizes table, one row for each ultrasonic gauge and the instants its
-    error is measured at, every paired reading or the readings nearest each
-    pass, so the share of the error that averaging over passes removes is
-    read off the two rows.
+    The sizes table, one row for each ultrasonic gauge and the instants
+    its error is measured at, every paired reading or the readings nearest
+    each pass, so the share of the error that averaging over passes removes
+    is read off the two rows, each on the difference with the step at each
+    sensor change taken out.
     """
 
     daily: float = Field(
@@ -126,14 +136,16 @@ class SizeSchema(TableSchema):
     screened : int = Field(
         description = (
             "The paired readings the screen dropped as further from the median "
-            "difference than ten scaled median absolute deviations"
+            "difference than the scaled median absolute deviations "
+            "`screen_deviations` names"
         ),
         ge = 0
     )
     seasonal: float = Field(
         description = (
             "The highest monthly mean of the difference less the lowest, in "
-            "meters, over the months these instants reach"
+            "meters, over the months these instants reach, empty where they "
+            "reach one month alone"
         ),
         ge       = 0,
         nullable = True
@@ -159,7 +171,8 @@ class CorrectionSchema(TableSchema):
     corrected_rmsd: float = Field(
         description = (
             "The root-mean-square departure in meters of the difference from "
-            "its mean once the full correction is taken out"
+            "its mean once the step at each sensor change and the full "
+            "correction are taken out"
         ),
         ge = 0
     )
@@ -180,29 +193,38 @@ class CorrectionSchema(TableSchema):
     rmsd      : float = Field(
         description = (
             "The root-mean-square departure in meters of the difference from "
-            "its mean before the correction"
+            "its mean once the step at each sensor change is taken out, before "
+            "the correction"
         ),
         ge = 0
     )
     sensor_navd88: float = Field(
         description = (
             "The sensor's elevation in meters above NAVD 88, the level the gauge "
-            "reports where its sensor measures no distance"
+            "reports where its sensor measures no distance, read from the "
+            "gauge's published series rather than a survey"
         )
     )
     share: float = Field(
         description = (
             "The least-squares slope of the difference on the full correction, "
             "the share of the uncorrected speed of sound's error the gauge's "
-            "readings carry"
+            "readings carry, which reads 0 where the sensor's own correction "
+            "removes the whole effect, 1 where it removes none, and below 0 "
+            "where it overcorrects"
         )
     )
-    share_ci: float = Field(
+    share_high: float = Field(
         description = (
-            "The half width of the 95% interval of the share that resampling "
+            "The high end of the 95% interval of the share that resampling "
             "whole days gives"
-        ),
-        ge = 0
+        )
+    )
+    share_low: float = Field(
+        description = (
+            "The low end of the 95% interval of the share that resampling "
+            "whole days gives"
+        )
     )
     slope_m_per_celsius: float = Field(
         description = (
@@ -234,7 +256,7 @@ class Warmed(TypedDict):
 
     correction: CorrectionFrame
     """
-    How much of the error the full speed of sound correction removes.
+    The share of the full speed of sound correction the error carries.
     """
 
     sensitivity: SensitivityFrame

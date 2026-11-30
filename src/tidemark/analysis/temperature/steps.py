@@ -4,19 +4,20 @@ analysis graph, which `tidemark run` computes and `tidemark compare` ships,
 each split out of one read of the Machias ultrasonic and radar series beside
 the air temperature at Cutler Farris Wharf: the fit of their difference
 against the air temperature, the hour, and the season, the size of that
-difference across every reading and at the passes, and the share of it a
-correction recomputing the speed of sound removes.
+difference across every reading and at the passes, and the share of a
+correction recomputing the speed of sound that difference carries.
 """
 
 from polars import col
 
+from tidemark.analysis.matchup.changes    import Changes
 from tidemark.analysis.pipeline.config    import PipelineConfig, Span
 from tidemark.analysis.pipeline.graph     import checked
 from tidemark.analysis.temperature.fits   import Warming
 from tidemark.analysis.temperature.frames import CorrectionFrame, CorrectionSchema, SensitivityFrame, SensitivitySchema
 from tidemark.analysis.temperature.frames import SizeFrame, SizeSchema, Warmed
 from tidemark.sources.gauges.frames       import KEY
-from tidemark.sources.gauges.series       import CoopsSeries, GaugeSeries
+from tidemark.sources.gauges.series       import CoopsSeries, GaugeSeries, fetched
 from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.swot.frames         import PassHeightFrame
 
@@ -43,25 +44,24 @@ def warming(
     Raises:
         TypeError: When the series filed under Cutler's key is not a NOAA
                    station's.
+        ValueError: When the ultrasonic series reports no sensor elevation,
+                    or the Machias series share no instant beside Cutler's
+                    air temperature, as `Warming.paired_from` sets out.
     """
     empty: Warmed = {
         "correction"  : CorrectionSchema.empty(),
         "sensitivity" : SensitivitySchema.empty(),
         "sizes"       : SizeSchema.empty()
     }
-    fetched = {
-        snapshot.record.station: snapshot.record
-        for snapshot in series
-        if snapshot.paths
-    }
+    held  = fetched(series)
     named = (
         "Hohonu_tide_Machias_ultrasonic", "Hohonu_tide_Machias_radar", "NWLON_8411060"
     )
 
-    if any(station not in fetched for station in named):
+    if any(station not in held for station in named):
         return empty
 
-    ultrasonic, radar, cutler = (fetched[station] for station in named)
+    ultrasonic, radar, cutler = (held[station] for station in named)
 
     if not isinstance(cutler, CoopsSeries):
         raise TypeError(
@@ -73,9 +73,11 @@ def warming(
     extent = ultrasonic.ranges.extent
     span   = Span(extent.first.date(), extent.last.date())
     warmed = Warming.paired_from(
-        ultrasonic = ultrasonic.frame(span),
+        air        = cutler.air.frame(),
+        changes    = Changes.shipped().touching(*named[:2]),
+        config     = config,
         reference  = radar.frame(span),
-        air        = cutler.air.frame()
+        ultrasonic = ultrasonic.frame(span)
     )
 
     return {
@@ -90,8 +92,8 @@ def warming(
 @checked
 def correction(warming: Warmed) -> CorrectionFrame:
     """
-    Measures how much of the ultrasonic gauge's error a correction
-    recomputing the speed of sound from the air temperature removes.
+    Measures the share of a correction recomputing the speed of sound from
+    the air temperature that the ultrasonic gauge's error carries.
 
     Args:
         warming: The sensitivity, the sizes, and the correction one read of

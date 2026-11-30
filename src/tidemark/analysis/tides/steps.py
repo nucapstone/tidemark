@@ -22,7 +22,7 @@ from tidemark.analysis.tides.references import ReferenceCheck
 from tidemark.sources.gauges.frames     import KEY, Placement, StationFrame
 from tidemark.sources.gauges.harmonics  import Harmonics
 from tidemark.sources.gauges.ratings    import Ratings
-from tidemark.sources.gauges.series     import CoopsSeries, GaugeSeries
+from tidemark.sources.gauges.series     import CoopsSeries, GaugeSeries, fetched
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame
 
@@ -99,11 +99,7 @@ def checks(
         stations: Every gauge the catalog holds, its latitude and whether it
                   is an anchor.
     """
-    fetched = {
-        snapshot.record.station: snapshot.record
-        for snapshot in series
-        if snapshot.paths
-    }
+    held   = fetched(series)
     placed = Placement.placed(stations)
     spans  = heights.group_by(KEY).agg(
         first = col("time").min().dt.date(),
@@ -112,9 +108,9 @@ def checks(
     lengths = {
         station: days
         for station, first, last in spans.iter_rows()
-        if station in fetched and not placed[station].anchor
+        if station in held and not placed[station].anchor
         and station not in ratings.dropped
-        and (extent := fetched[station].ranges.extent).first is not None
+        and (extent := held[station].ranges.extent).first is not None
         and (days := (min(last, extent.last.date()) - max(
             first,
             extent.first.date()
@@ -129,7 +125,7 @@ def checks(
                 series    = record,
                 years     = years
             )
-            for station, record in fetched.items()
+            for station, record in held.items()
             if isinstance(record, CoopsSeries) and (years := harmonics.years(station))
         ]
     )

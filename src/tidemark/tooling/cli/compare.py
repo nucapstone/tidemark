@@ -67,8 +67,8 @@ def compare(
     temperature fit as well, meaning each term of the fit of an ultrasonic
     gauge's error against the air temperature, the hour, and the season,
     the daily and the seasonal size of that error across every reading and
-    at the passes, and the share of it the full speed of sound correction
-    removes.
+    at the passes, and the share of the full speed of sound correction that
+    error carries.
 
     A table is read back from the analysis graph's cache wherever its code,
     the data it reads, and the settings read as they did when a run computed

@@ -459,7 +459,7 @@ def heights(
         }
         | Gathered.read(part, config.reference).reduced(
             config,
-            config.drawn(cycle, number, station)
+            config.drawn(cycle, number, station=station)
         )
         for (station, cycle, number, product), part in taken.partition_by(
             *keys,

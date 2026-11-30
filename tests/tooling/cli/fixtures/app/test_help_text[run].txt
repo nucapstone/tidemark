@@ -165,13 +165,22 @@ anything.
 │ --resamples INT              The resamples the bootstrap draws of each       │
 │                              pass's samples, and of the whole passes on      │
 │                              either side of a known change for a jump's      │
-│                              interval, 1,000 by default and at least 2,      │
-│                              since the standard error of one resample is     │
-│                              undefined. [default: 1000]                      │
+│                              interval, and of whole days for each term of    │
+│                              the air temperature fit, 1,000 by default and   │
+│                              at least 2, since the standard error of one     │
+│                              resample is undefined. [default: 1000]          │
+│ --screen-deviations FLOAT    The most standard deviations the difference     │
+│                              between an ultrasonic gauge and its reference   │
+│                              at one instant may sit from the median of every │
+│                              such difference for the air temperature fit to  │
+│                              keep the instant, 10 by default, each standard  │
+│                              deviation read as Reduction.deviation reads     │
+│                              one. [default: 10.0]                            │
 │ --seed INT                   The seed the random draws of the bootstrap, of  │
-│                              each jump's resamples, and of the stretches the │
-│                              anchors hide start from, so a run draws the     │
-│                              same resamples every time. [default: 0]         │
+│                              each jump's resamples, of the stretches the     │
+│                              anchors hide, and of the air temperature fit's  │
+│                              days start from, so a run draws the same        │
+│                              resamples every time. [default: 0]              │
 │ --surfaces CHOICE...         The surface types a selection keeps a Level 2   │
 │                              sample over, by default open ocean and          │
 │                              continental water. [choices:                    │

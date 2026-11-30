@@ -10,6 +10,7 @@ from polars        import DataFrame
 from pytest        import MonkeyPatch, mark, param, raises
 from types         import SimpleNamespace
 
+from tidemark.analysis.matchup.changes  import Changes
 from tidemark.analysis.pipeline.config  import PipelineConfig, Span
 from tidemark.analysis.temperature      import steps
 from tidemark.analysis.temperature.fits import Warming
@@ -139,7 +140,15 @@ def test_the_step_differences_machias_over_its_days_beside_cutler_and_its_passes
         [(CUTLER, "air"), (RADAR, span), (ULTRASONIC, span)],
         key = str
     )
-    assert paired == [{"air": CUTLER, "reference": RADAR, "ultrasonic": ULTRASONIC}]
+    assert paired == [
+        {
+            "air"        : CUTLER,
+            "changes"    : Changes.shipped().touching(ULTRASONIC, RADAR),
+            "config"     : PipelineConfig(),
+            "reference"  : RADAR,
+            "ultrasonic" : ULTRASONIC
+        }
+    ]
     assert sampled == [[utc(2025, 6, 2), utc(2025, 6, 4)]]
     assert warmed == {
         "correction"  : "correction",
