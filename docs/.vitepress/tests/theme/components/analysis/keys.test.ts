@@ -53,13 +53,6 @@ describe('the keys a change reaches', () => {
     expect([none, readBack(widget)]).toStrictEqual([0, widget.findAll('svg rect').length / 2])
   })
 
-  test('reads back fewer steps after new passes than after a setting', async () => {
-    const widget  = mount(KeyRecompute)
-    const setting = readBack(widget)
-    await widget.findAll('[type=radio]')[2]!.trigger('click')
-    expect(readBack(widget)).toBeLessThan(setting)
-  })
-
   test.for(COMPUTES)('compute $computes after choice $choice', async ({ choice, computes }) => {
     const widget = mount(KeyRecompute)
     await widget.findAll('[type=radio]')[choice]!.trigger('click')

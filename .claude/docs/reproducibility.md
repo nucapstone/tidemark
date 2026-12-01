@@ -7,9 +7,8 @@ The repository is graded on whether a peer can reproduce its results from the co
 ```
 tidemark/
 ├── .claude/            The project instructions, the agent references under docs/, the
-│                       skills, the draft lint and the prose rules it reads, the hook
-│                       modules each editing tool call runs through, and the advisory
-│                       table and grammar query they read
+│                       skills, the hook modules each editing tool call runs through, and
+│                       the advisory table and grammar query they read
 ├── .github/            Workflows, the action manifest, the label registry, the release-notes
 │   │                   categories, the rulesets, the code owners, and the issue and
 │   │                   pull request templates a teammate filing in the browser starts from
@@ -54,8 +53,8 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[tool.coverage.html]` | The directory under `.cache/coverage/` the HTML report takes, the stylesheet `docs:render` writes from the palette, and a title naming the commit `COMMIT` carries |
 | `[tool.coverage.json]` | The JSON summary beside the HTML report, which `repo:tally` pools with the site's |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:cover` enforces, `include_namespace_packages` so a module no test imports counts against it, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
-| `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
-| `[tool.hatch.build]` | `dev-mode-dirs` naming `.claude` and `.mise/tasks/gha` beside `src`, so the editable install also puts `hooks` and `drafts` on the path of every interpreter of the environment, and `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests, for every task that does not sit beside it, and for the audit's `TemplateCheck`, which is why `tidemark.tooling.repo.workflows` imports only inside a checkout. The wheel target reads it from this table, which is where the hatch schema on SchemaStore declares it |
+| `[tool.coverage.run]` | Branch coverage over `.claude/hooks` and `src/tidemark`, with the data file under `.cache/coverage/` |
+| `[tool.hatch.build]` | `dev-mode-dirs` naming `.claude` and `.mise/tasks/gha` beside `src`, so the editable install also puts `hooks` on the path of every interpreter of the environment, and `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests, for every task that does not sit beside it, and for the audit's `TemplateCheck`, which is why `tidemark.tooling.repo.workflows` imports only inside a checkout. The wheel target reads it from this table, which is where the hatch schema on SchemaStore declares it |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
 | `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package |
 | `[tool.hatch.build.targets.wheel.force-include]` | `.cache/hatch/tidemark.start` mapped to `tidemark.start` at the root of the wheel, which installs it in `site-packages`, the editable install's wheel and the standard one alike, where `site` calls the entry point it names in every interpreter of the environment |

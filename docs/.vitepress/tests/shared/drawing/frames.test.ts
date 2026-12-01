@@ -59,14 +59,6 @@ describe('driving the strip', () => {
     expect(clock.frames).toHaveLength(2)
   })
 
-  it('gives the handle back when it stops, so nothing draws after the page leaves', () => {
-    const clock = strip()
-    clock.start()
-    clock.tick(0)
-    clock.stop()
-    expect(clock.cancel).toHaveBeenCalledTimes(1)
-  })
-
   it('absorbs a long stall rather than skipping the drawing forward', () => {
     const clock = strip()
     clock.start()

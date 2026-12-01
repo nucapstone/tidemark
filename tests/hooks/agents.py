@@ -81,11 +81,11 @@ def test_a_mechanical_definition_loads_no_project_instructions(name: str):
 
 @mark.parametrize(
     ("name", "tool"),
-    [("mover", "Write"), ("builder", "NotebookEdit"), ("graybeard", "SendMessage")]
+    [("mover", "Write"), ("builder", "NotebookEdit")]
 )
 def test_each_definition_withholds_the_tool_its_work_never_calls(name: str, tool: str):
     """
-    Pins one tool each of the mover, the builder, and the graybeard leaves
-    out, so dropping it from any one list changes a verdict.
+    Pins one tool each of the mover and the builder leaves out, so dropping
+    it from either list changes a verdict.
     """
     assert tool in withheld(name)

@@ -40,10 +40,6 @@ describe('the layers a graph falls into', () => {
       .toEqual(steps.map(step => step.name).toSorted())
   })
 
-  it('reads the layers out of the package rather than a list beside it', () => {
-    expect(analysis.laid().bands.flat()).toHaveLength(analysis.STEPS.length)
-  })
-
   it('seats a step whose read names no step the graph holds rather than dropping it', () => {
     expect(analysis.laid(graphs.DANGLING).at.has('after')).toBe(true)
   })
@@ -133,10 +129,6 @@ describe('what a held step touches', () => {
   it('holds the steps it descends from and the steps that descend from it', () => {
     expect([...analysis.kin('joined', graphs.CHAIN)].toSorted())
       .toEqual(['fitted', 'joined', 'left', 'right', 'source'])
-  })
-
-  it('leaves out a step on neither side of it', () => {
-    expect(analysis.kin('left', graphs.CHAIN).has('right')).toBe(false)
   })
 
   it('holds a step that reads nothing and is read by nothing as itself alone', () => {

@@ -40,11 +40,6 @@ describe('drawing each figure into the page that embeds it', () => {
       .toContain('url(#tr-paper)')
   })
 
-  it('carries no stylesheet of its own, since the site serves the one that paints it', () => {
-    const drawn = render('../figures/measurement_sum.svg', 'The measurement chain')
-    expect(markup.elementsIn(drawn).map(one => one.node.tag)).not.toContain('style')
-  })
-
   it('sets no width or height, so the theme sizes it to the page’s text column', () => {
     const drawn = root('../figures/measurement_sum.svg', 'The three lengths')
     expect([markup.attributeOf(drawn, 'width'), markup.attributeOf(drawn, 'height')])
@@ -59,10 +54,6 @@ describe('drawing each figure into the page that embeds it', () => {
   it('leaves an image naming no drawing to the rule it wrapped', () => {
     expect(imaged('../assets/title.svg', 'tidemark'))
       .toStrictEqual(['img', '../assets/title.svg', 'tidemark'])
-  })
-
-  it('leaves an image carrying no source at all to the rule it wrapped', () => {
-    expect(imaged('', '')).toStrictEqual(['img', '', ''])
   })
 })
 

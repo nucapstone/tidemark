@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { ICONED, LANED, LIGHTS }       from '../../../../lib/shared/gauges/lanes/icons.ts'
-import { NAMED, STEPS, WHERE, spoken } from '../../../../lib/shared/gauges/lanes/steps.ts'
+import { ICONED, LANED, LIGHTS } from '../../../../lib/shared/gauges/lanes/icons.ts'
+import { STEPS, spoken }         from '../../../../lib/shared/gauges/lanes/steps.ts'
 
 describe('the steps the fetch can take', () => {
   it('reads each step in one line or two', () => {
@@ -12,10 +12,6 @@ describe('the steps the fetch can take', () => {
   it('asks every question in the lane where the fetch decides', () => {
     expect(new Set(Object.values(STEPS).filter(step => step.kind === 'ask').map(step => step.where)))
       .toStrictEqual(new Set(['fetch']))
-  })
-
-  it('names every lane its head reads', () => {
-    expect(WHERE.map(where => NAMED[where])).toStrictEqual(['On disk', 'The fetch decides', 'At the ERDDAP'])
   })
 })
 

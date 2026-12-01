@@ -15,9 +15,9 @@ from re              import Pattern, compile
 from typing          import ClassVar, Self
 from urllib.parse    import urlsplit
 
-from drafts.lint   import Spec
 from hooks.options import Usage, program
 from hooks.paths   import Checkout
+from tidemark.tooling.repo.drafts import Spec
 
 
 @dataclass(frozen=True, kw_only=True)

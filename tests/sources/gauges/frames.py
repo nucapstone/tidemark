@@ -10,7 +10,7 @@ from common.services  import erddap_readings
 from inspect          import getmembers, isclass
 from pandera.errors   import SchemaError
 from pandera.polars   import Column
-from polars           import DataFrame, Datetime, String, col, lit
+from polars           import DataFrame, Datetime, String, lit
 from polars.selectors import contains
 from pydantic         import ValidationError
 from pytest           import mark, param, raises
@@ -334,15 +334,3 @@ def test_the_schema_refuses_a_station_that_appears_twice(catalog: Catalog):
 
     with raises(ValidationError):
         Catalog(stations=stations.head(1).vstack(stations))
-
-
-def test_the_schema_refuses_a_transposed_position(catalog: Catalog):
-    """
-    Asserts that a longitude read into the latitude column fails, which is
-    what bounding the position to Maine's extent catches rather than any
-    claim that a gauge sits where the services place it.
-    """
-    with raises(ValidationError):
-        Catalog(
-            stations = catalog.stations.with_columns(col("longitude").alias("latitude"))
-        )

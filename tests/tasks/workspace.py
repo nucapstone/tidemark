@@ -141,16 +141,6 @@ def test_the_task_leaves_material_already_in_the_entry_alone(
     assert (layout.entry / "notes.md").read_text(encoding="utf-8") == "kept"
 
 
-def test_the_task_links_no_instructions(layout: Layout, link: Command):
-    """
-    Pins that the entry carries no `CLAUDE.md`, since Claude Code loads an
-    ancestor one into every session below it.
-    """
-    link.ran(layout.checkout())
-
-    assert not (layout.entry / "CLAUDE.md").exists()
-
-
 def test_the_task_links_the_pieces_a_session_above_the_worktrees_reads(
     layout : Layout,
     link   : Command

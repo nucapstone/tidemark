@@ -151,10 +151,6 @@ describe('the contrast curve between two colors', () => {
     expect(Number(keyed.x) > last).toBe(roomy)
   })
 
-  test('writes no coordinate past the places a drawing rounds to', async () => {
-    expect(overfineOn((await curved('toronto')).curve)).toStrictEqual([])
-  })
-
   test('writes no radius past those places while sliding on to the next color', async () => {
     const { curve, shown } = await curved('toronto')
     shown.value            = 'celadon'

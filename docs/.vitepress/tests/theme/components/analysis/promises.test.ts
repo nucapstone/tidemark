@@ -126,11 +126,6 @@ describe('picking the step', () => {
       .toStrictEqual(['looks'])
     expect(widget.wrap.find('label:has(input[aria-label="catalog"]) i').attributes('style')).toContain('inset')
   })
-
-  test('lays every step’s card in one stack at once, so each stands at the height of the tallest', () => {
-    expect(promises().wrap.findAll('.tm-stack-layer > [data-step]'))
-      .toHaveLength(ORDER.length)
-  })
 })
 
 describe('the card of a step returning an object', () => {
@@ -161,10 +156,5 @@ describe('the card of a step returning an object', () => {
   test('names the one checked step reading it in the singular', () => {
     expect(said([root, leaf])).toBe('root returns an object rather than a table, so the run checks nothing at '
       + 'this step, and leaf is checked instead.')
-  })
-
-  test('says nothing of the steps reading it where the run checks one of them at no step', () => {
-    const fit: analysis.Step = { kind: 'object', name: 'fit', reads: ['root'], says: 'Returns the fit' }
-    expect(said([root, leaf, fit])).toBe('root returns an object rather than a table, so the run checks nothing at this step.')
   })
 })

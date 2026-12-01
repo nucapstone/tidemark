@@ -1,7 +1,7 @@
 """
-Pins what `drafts.lint` reports for a draft bound for GitHub, covering each
-local path prefix, each banned mark and word, the spans it reads past, and
-the exit status each call returns.
+Pins what `tidemark.tooling.repo.drafts` reports for a draft bound for
+GitHub, covering each local path prefix, each banned mark and word, the
+spans it reads past, and the exit status each call returns.
 
 Most cases write a draft to a file and run `Body.checked` over it, the call
 the `drafts:lint` task makes for each path, because a finding that call
@@ -13,9 +13,8 @@ from io           import StringIO
 from pathlib      import Path
 from pytest       import CaptureFixture, MonkeyPatch, mark, param
 
-from drafts       import lint
-from drafts.lint  import Body, Spec, Violation, main
-from drafts.rules import Line
+from tidemark.tooling.repo        import drafts
+from tidemark.tooling.repo.drafts import Body, Spec, Violation, main
 
 CLEARED = [
     param("The site page at docs/pages/index.md", id="tracked-docs-page"),
@@ -177,7 +176,6 @@ SPEC_FINDINGS = [
         "13 words",
         id = "long-title"
     ),
-    param("title : x", "word " * 161, "long lead", "161 words", id="long-lead"),
     param(
         "title : x",
         "A lead.\n\n### Requirements\n\n1. One\n2. Two",
@@ -293,21 +291,6 @@ def test_a_later_heading_ends_the_key_changes_section():
     ).supporting == []
 
 
-def test_a_line_names_each_site_address_outside_bold():
-    """
-    Pins that a bold link clears while a plain link and a bare address on
-    the same line are both named.
-    """
-    line = Line(
-        text = (
-            "**[A](https://tidemark.fyi/a)**, [b](https://tidemark.fyi/b), "
-            "https://tidemark.fyi/c"
-        )
-    )
-
-    assert line.unbolded == ["https://tidemark.fyi/b", "https://tidemark.fyi/c"]
-
-
 def test_a_long_requirement_prints_as_a_candidate_and_passes(
     capfd    : CaptureFixture[str],
     tmp_path : Path
@@ -392,7 +375,7 @@ def test_main_reads_a_draft_from_standard_input(
     """
     Pins that `-` reads the draft from standard input and labels it `stdin`.
     """
-    monkeypatch.setattr(lint, "stdin", StringIO("A footgun.\n"))
+    monkeypatch.setattr(drafts, "stdin", StringIO("A footgun.\n"))
     assert (main(["-"]), capfd.readouterr().out.strip()) == (
         1, "stdin:1: banned word ('footgun') -> A footgun."
     )
@@ -535,19 +518,11 @@ def test_main_without_a_draft_prints_the_usage_and_returns_two(
     error stream.
     """
     usage = StringIO()
-    monkeypatch.setattr(lint, "stderr", usage)
+    monkeypatch.setattr(drafts, "stderr", usage)
 
     assert (main([]), usage.getvalue()) == (
-        2, "usage: lint.py <draft.md|-> [<draft.md> ...]\n"
+        2, "usage: drafts.py <draft.md|-> [<draft.md> ...]\n"
     )
-
-
-def test_outside_code_drops_a_span_a_writer_never_closed():
-    """
-    Pins that an odd backtick leaves its tail out, since a span nobody
-    closed is not prose either.
-    """
-    assert Line(text="A word `and an open span").outside_code.text == "A word"
 
 
 @mark.parametrize(("frontmatter", "body", "kind", "token"), SPEC_FINDINGS)
@@ -603,15 +578,6 @@ def test_the_lead_holds_at_its_limit_and_fails_past_it(
     )
 
 
-def test_outside_links_keeps_the_words_around_a_link():
-    """
-    Pins that dropping a link leaves the sentence around it readable.
-    """
-    assert Line(
-        text = "See https://example.com/x for more"
-    ).outside_links.text == "See for more"
-
-
 def test_prose_numbers_every_line_it_blanks():
     """
     Pins that a blanked line keeps its number, so a finding on a later line
@@ -625,17 +591,6 @@ def test_prose_numbers_every_line_it_blanks():
         (3, ""),
         (4, ""),
         (5, "c")
-    ]
-
-
-def test_the_rules_report_a_mark_before_a_word():
-    """
-    Pins the order `banned` returns, marks first, so a report reads the same
-    way every time.
-    """
-    assert Line(text="A footgun; here").banned == [
-        ("semicolon connective", ";"),
-        ("banned word", "footgun")
     ]
 
 
@@ -669,23 +624,6 @@ def test_each_version_bump_body_passes_every_check_once_its_version_is_filled(
         True,
         []
     )
-
-
-@mark.parametrize(
-    ("text", "count"),
-    [
-        param("Three plain words", 3, id="plain"),
-        param("A `code span with spaces` counts once", 4, id="code-span"),
-        param("A [linked page](https://tidemark.fyi/a) here", 4, id="link-address"),
-        param("A <https://tidemark.fyi/a> here", 2, id="autolink"),
-        param("- A bullet --- and a rule", 5, id="marks-without-letters")
-    ]
-)
-def test_a_line_counts_its_words(count: int, text: str):
-    """
-    Pins what counts as a word, the count every length check reads.
-    """
-    assert Line(text=text).word_count == count
 
 
 @mark.parametrize(

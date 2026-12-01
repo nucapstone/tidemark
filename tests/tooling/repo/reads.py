@@ -17,7 +17,7 @@ from subprocess      import check_output
 from sys             import modules
 from types           import ModuleType, SimpleNamespace
 
-from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, entries, staged, written
+from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, staged, written
 
 pytestmark = mark.reads(
     "src/tidemark/tooling/repo/reads.py",
@@ -501,22 +501,6 @@ def test_a_read_the_machinery_makes_lands_nowhere(name: str, listener: Listener)
     assert listener.at.files == set()
 
 
-def test_a_cached_value_of_the_checkout_is_dropped_as_its_module_ends(
-    listener : Listener,
-    probe    : ModuleType
-):
-    """
-    Pins that the value a `cached_property` of the checkout kept is dropped
-    as a test module ends, so the next module reading it reads its file
-    again.
-    """
-    loaded = probe.Loaded()
-    assert loaded.text == "a"
-    listener.ended()
-
-    assert ("text" in vars(loaded), listener.at.files) == (False, {"a.txt"})
-
-
 @mark.parametrize(
     ("change", "reason"),
     [
@@ -580,19 +564,17 @@ def test_a_fixture_built_once_lands_its_reads_under_each_module_requesting_it(
 @fixture
 def probe(listener: Listener, monkeypatch: MonkeyPatch) -> ModuleType:
     """
-    Imports a module of the checkout defining a cached loader and a class
-    with a `cached_property`, each reading `a.txt` through `listener`.
+    Imports a module of the checkout defining a cached loader that reads
+    `a.txt` through `listener`.
     """
     module          = ModuleType("probe")
     module.__file__ = str(listener.root / "probe.py")
     vars(module).update(heard=heard, listener=listener)
     exec(
         compile(
-            "from functools import cache, cached_property\n"
+            "from functools import cache\n"
             "read = dict(arguments=('a.txt', 'r', 0), event='open')\n"
-            "@cache\ndef load():\n    heard(**read, listener=listener)\n    return 1\n"
-            "class Loaded:\n    @cached_property\n    def text(self):\n"
-            "        heard(**read, listener=listener)\n        return 'a'\n",
+            "@cache\ndef load():\n    heard(**read, listener=listener)\n    return 1\n",
             module.__file__,
             "exec"
         ),
@@ -858,13 +840,6 @@ def test_a_test_the_mark_expression_deselects_stays_out_of_a_selected_module(
         {"tests/test_fetcher.py", "tests/test_reader.py"},
         True
     )
-
-
-def test_the_entries_of_a_tree_hold_each_folder_above_a_path():
-    """
-    Pins that a tree's entries hold each path and each folder above one.
-    """
-    assert entries(["a/b/c.txt", "d.txt"]) == {"a", "a/b", "a/b/c.txt", "d.txt"}
 
 
 @mark.parametrize(

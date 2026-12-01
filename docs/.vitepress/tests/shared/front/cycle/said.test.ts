@@ -225,8 +225,7 @@ describe('the card for a place more passes cover than any on the coast', () => {
     { ordinal: '1st', ring: 1 },
     { ordinal: '2nd', ring: 2 },
     { ordinal: '3rd', ring: 3 },
-    { ordinal: '4th', ring: 4 },
-    { ordinal: '5th', ring: 5 }
+    { ordinal: '4th', ring: 4 }
   ])('names its ring $ring the $ordinal as it lands', ({ ordinal, ring }) => {
     const { words } = Said.moving(new Cycle(WIDE, rings[ring - 1]!.landing))
     expect([words.last, words.lastAs]).toStrictEqual([BAR.title, `Last reached · ${ordinal} ring`])

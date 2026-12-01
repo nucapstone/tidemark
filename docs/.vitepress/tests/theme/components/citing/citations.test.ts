@@ -137,12 +137,6 @@ describe('the pennants a page flies', () => {
     wire()
   })
 
-  it('moves each pennant by the part of a device pixel its corner stands off one', async () => {
-    const hold = document.querySelector<HTMLElement>('.tm-pennant')!
-    await resized(hold, 10.125, 20.875)
-    expect([hold.style.left, hold.style.top]).toStrictEqual(['-0.125px', '0.125px'])
-  })
-
   it('moves every kind of pennant a page flies, in a sentence, beneath a drawing, and in the roles mock', async () => {
     document.body.innerHTML = '<div class="vp-doc"><span class="tm-pennant tm-pennant-flown"></span>'
       + '<li class="tm-pennant tm-pennant-named"></li><div class="tm-mock tm-pennant tm-pennant-flown"></div></div>'

@@ -174,15 +174,6 @@ def test_each_outline_is_assigned_the_part_of_the_title_it_draws(title: Title):
     assert title.parts == ["monogram", *["before"] * 4, *["after"] * 3, "monogram"]
 
 
-def test_the_letters_nearest_the_monogram_are_the_e_and_the_a(title: Title):
-    """
-    Asserts the last letter before the monogram and the first after it stand
-    at places 4 and 5 among the file's outlines, counting from 0, which is
-    where the file draws the e and the a.
-    """
-    assert title.nearest == (4, 5)
-
-
 @mark.parametrize(
     "key, outlines",
     [

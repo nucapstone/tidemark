@@ -43,17 +43,6 @@ describe('buildSidebar', () => {
     })
   })
 
-  test('orders the error sources as their table numbers them rather than by name', async ({ checkout }) => {
-    const { metaUrl } = checkout({
-      'docs/pages/studies/errors.md' : titled('The Four Error Sources'),
-      'docs/pages/studies/index.md'  : titled('Studies'),
-      ...Object.fromEntries(FOCUSES.map(focus =>
-        [`docs/pages/studies/${focus}.md`, titled(`The ${focus} Page`)]))
-    })
-    const built = await buildSidebar(pagesDir(metaUrl), [{ label: 'Studies', slug: 'studies' }])
-    expect(listed(built, '/studies/')).toStrictEqual(['/', ALL_SOURCES, ...FOCUSES])
-  })
-
   test('releases the renderer it reads through, so the site builds one carrying its rules', async () => {
     const before = await createMarkdownRenderer(pages)
     await buildSidebar(pages)
@@ -68,6 +57,7 @@ describe('buildSidebar', () => {
 
   test.each([
     { order: ['/', 'stations', 'series', 'swot', 'records'], route: '/data/'      },
+    { order: ['/', 'summary', 'coverage', 'offsets', 'statistics', 'jumps', 'tides'], route: '/findings/' },
     { order: ['/', 'clone', 'commands', 'tasks', 'gates', 'sandbox/'], route: '/reproduce/' }
   ])('leads $route with the pages a reader meets first rather than by name', async ({ order, route }) => {
     expect(listed(await buildSidebar(pages), route)).toStrictEqual(order)

@@ -10,6 +10,10 @@ Installing a new tide gauge on the Maine coast waits on a survey. The gauge itse
 
 The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite measures sea level near the coast from orbit. It measures a given stretch of shore only when it passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. ***Tidemark*** compares those readings across Maine's gauge network to find out whether enough passes can establish a sensor's elevation as well as a survey does.
 
+## The Question
+
+[Background](background/index.md#the-question) states the bar the comparison has to clear, and [Summary](findings/summary.md) answers it from the tables the package ships and names what the answer cannot show.
+
 ## The Network
 
 Each gauge the [station catalog](data/stations.md) carries on the Maine coast takes a ring for every pass whose swath covers it, as the passes come over one at a time through the 21-day cycle. That holds for every [anchor and target](data/stations.md#anchors-and-targets), and for Wells, which NOAA has [retired](data/stations.md#the-noaa-stations). A gauge that sits in the gap of every pass takes a dashed halo instead. Beneath them, the water and the land take close tints of one blue, stepping down with depth and up with height. [`mise draw`](reproduce/tasks.md#site) redraws the map from the pass schedule, and [the schedule's map](methods/schedule.md#the-coverage-map) zooms in on any one gauge.

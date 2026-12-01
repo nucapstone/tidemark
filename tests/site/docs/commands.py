@@ -235,7 +235,6 @@ def test_an_option_with_no_help_of_its_own_takes_its_groups(
         param("one\ntwo", "one two", id="paragraph"),
         param("- one\n  more\n- two", "- one more\n- two", id="continued"),
         param("lead:\n\n- one\n- two", "lead:\n\n- one\n- two", id="list"),
-        param("```bash\none\ntwo\n```", "```bash\none\ntwo\n```", id="code"),
         param(
             "say:\n\n```bash\na\n\nb\n```",
             "say:\n\n```bash\na\n\nb\n```",

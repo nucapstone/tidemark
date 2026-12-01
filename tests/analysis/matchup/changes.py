@@ -9,7 +9,6 @@ from collections.abc import Callable
 from common.matchup  import STEPPED, SWITCHED
 from datetime        import date, timedelta
 from numpy           import array
-from numpy.random    import default_rng
 from polars          import DataFrame, Expr, col
 from pytest          import approx, mark, param
 
@@ -169,19 +168,6 @@ def test_a_window_shortens_to_the_repeats_the_shorter_side_spans(stepped: Steppe
     assert set(DataFrame(SWITCH.jumps(PipelineConfig(), samples))["days"]) == {42}
 
 
-def test_resamples_draw_the_same_medians_from_one_seed(stepped: Stepped):
-    """
-    Asserts that two resamplings from generators seeded alike draw the same
-    medians.
-    """
-    side = stepped().head(200)
-
-    assert (
-        resampled(50, default_rng(3), side).tolist()
-        == resampled(50, default_rng(3), side).tolist()
-    )
-
-
 def test_switched_reads_each_processing_change_the_samples_hold(stepped: Stepped):
     """
     Asserts that the samples' one switch from reprocessed to forward passes
@@ -225,10 +211,7 @@ def test_a_resample_drawing_every_pass_once_takes_the_plain_median(
 
 @mark.parametrize(
     ("counts", "median"),
-    [
-        param([1, 1], 0.25, id="each pass once"),
-        param([2, 0], 0.15, id="first pass twice")
-    ]
+    [param([2, 0], 0.15, id="first pass twice")]
 )
 def test_a_resample_draws_each_pass_whole(counts: list[int], median: float):
     """

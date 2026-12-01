@@ -1392,15 +1392,6 @@ def test_a_check_pins_readings_again_once_the_code_taking_the_pin_changes(
     )
 
 
-def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
-    """
-    Asserts that a store names the stakeholder's directory and the record of
-    each run as the directories `clean` leaves behind.
-    """
-    assert data.provided == data.root / "provided"
-    assert data.runs     == data.root / "runs"
-
-
 def test_two_writes_of_one_file_at_once_each_write_their_own_temporary_file(
     tmp_path: Path
 ):

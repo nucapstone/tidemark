@@ -144,7 +144,8 @@ def test_the_row_step_hands_each_tool_the_workflow_token(command: str, variable:
     """
     check = Tree().jobs[Path(".github/workflows/ci.yml")]["check"]
     step  = next(
-        step for step in check.steps if step.get("run") == "${{ matrix.command }}"
+        step for step in check.steps
+        if step.get("env", {}).get("COMMAND") == "${{ matrix.command }}"
     )
 
     assert command in {row["command"] for row in check.matrix}

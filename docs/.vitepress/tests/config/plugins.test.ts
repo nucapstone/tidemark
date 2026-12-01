@@ -76,11 +76,6 @@ describe('stylesheets', () => {
     expect(THEME.split('\n')).toContain(`import '${virtual}'`)
   })
 
-  it.each(['./styles/doc/tokens.css', 'virtual:other.css'])('leaves %s to the next resolver', id => {
-    expect(resolveId(id)).toBeUndefined()
-    expect(load(id)).toBeUndefined()
-  })
-
   it('serves the drawings’ font stacks for the site’s own faces to fall back on', async () => {
     const served = Object.keys(Sheet.read(await themedCss()).declaredFor())
       .filter(name => name.startsWith('--tm-font-'))

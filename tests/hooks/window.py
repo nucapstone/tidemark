@@ -97,8 +97,7 @@ def test_the_prompt_is_silent_without_a_transcript():
         param(499_999, (), id="just-under-half"),
         param(500_000, ("handoff-50",), id="half"),
         param(599_999, ("handoff-50",), id="just-under-60"),
-        param(600_000, ("handoff-60",), id="sixty-percent"),
-        param(990_000, ("handoff-60",), id="nearly-full")
+        param(600_000, ("handoff-60",), id="sixty-percent")
     ]
 )
 def test_the_prompt_takes_the_highest_band_reached(

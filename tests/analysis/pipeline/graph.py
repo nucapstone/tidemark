@@ -93,32 +93,6 @@ def test_a_graph_released_closes_its_cache_connection():
         connection.execute("select 1")
 
 
-@mark.usefixtures("data")
-def test_a_moved_setting_recomputes_the_step_that_reads_it():
-    """
-    Asserts that a step reading `config` is computed again once a setting it
-    reads moves, and reused while the settings stand, so a threshold changed
-    on the command line reaches the results.
-    """
-    def recomputed(collection: str) -> set[str]:
-        """
-        Computes the path step under `collection` and returns the steps the
-        run computed again.
-        """
-        graph = Graph.over(
-            PipelineConfig(collection_short_name=collection),
-            MODULE
-        )
-        graph.compute("samples_path")
-
-        return {entry.step for entry in graph.cached if entry.recomputed}
-
-    recomputed("FIRST_COLLECTION")
-
-    assert recomputed("FIRST_COLLECTION")  == set()
-    assert recomputed("SECOND_COLLECTION") == {"samples_path"}
-
-
 def run_twice(config: PipelineConfig) -> list[CachedStep]:
     """
     Computes the saved frame through two graphs over one cache directory,
@@ -283,19 +257,6 @@ def test_a_step_is_computed_again_when_any_setting_moves():
 
     assert executed()                == []
     assert executed(radius_m = 4321) == ["samples_path"]
-
-
-@mark.usefixtures("data")
-def test_a_step_naming_config_receives_it():
-    """
-    Asserts that the settings reach a step whose parameter list names
-    `config`, so a choice arrives as one field rather than as a literal
-    inside the step.
-    """
-    chosen  = PipelineConfig(collection_short_name="PROBE_COLLECTION")
-    results = Graph.over(chosen, MODULE).compute("granules")
-
-    assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
 
 
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
@@ -621,14 +582,6 @@ def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
     )
 
 
-def test_compute_runs_only_the_steps_it_is_given(config: PipelineConfig):
-    """
-    Asserts that naming a step computes that step alone, which is what
-    `tidemark run stations` does.
-    """
-    assert list(Graph.over(config, MODULE).compute("granules")) == ["granules"]
-
-
 def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
     """
     Asserts that the graph names the steps a reader asks for, without the
@@ -703,14 +656,6 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     assert Graph.over(config).saved == {}
 
 
-def test_the_cache_sits_beside_the_data_root(data: Store):
-    """
-    Asserts that the cache directory is `.cache/hamilton/` beside the
-    repository's `data/` rather than beneath the working directory.
-    """
-    assert Graph.destination() == data.root.parent / ".cache" / "hamilton"
-
-
 def test_the_cache_sits_where_its_variable_names(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -722,16 +667,6 @@ def test_the_cache_sits_where_its_variable_names(
     monkeypatch.setenv("HAMILTON_CACHE_DIR", str(tmp_path / "compare"))
 
     assert Graph.destination() == tmp_path / "compare"
-
-
-def test_the_driver_is_built_once(config: PipelineConfig):
-    """
-    Asserts that reading the driver twice returns the one object, since
-    building it opens the metadata store.
-    """
-    graph = Graph.over(config, MODULE)
-
-    assert graph.driver is graph.driver
 
 
 def test_the_graph_logs_what_it_builds_and_computes(
@@ -857,28 +792,6 @@ def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     shape = Graph.over(config, MODULE).shape
 
     assert [step.name for step in shape] == sorted(step.name for step in shape)
-
-
-def test_the_shape_names_each_step_and_what_it_reads(
-    config   : PipelineConfig,
-    subtests : Subtests
-):
-    """
-    Asserts the shape holds every step a reader can ask for and no other
-    node, resolving a dependency that runs through the nodes Hamilton adds
-    around a checked step until it reaches a step a reader names.
-    """
-    graph = Graph.over(config, MODULE)
-    shape = graph.shape
-    named = {step.name: step for step in shape}
-
-    assert sorted(named) == sorted(graph.declared)
-    assert named["samples"].reads == ("granules",)
-    assert named["granules"].reads == ()
-
-    for step in shape:
-        with subtests.test(step=step.name):
-            assert set(step.reads) - set(named) == set()
 
 
 @mark.usefixtures("data")

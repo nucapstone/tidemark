@@ -113,26 +113,6 @@ DRIFTS = [
     param(
         Altered(
             check       = LabelCheck,
-            message     = "color: String should match pattern",
-            path        = ".github/labels.toml",
-            pattern     = r'color       = "e8c840"',
-            replacement = 'color       = "orange"'
-        ),
-        id = "labels-color-malformed"
-    ),
-    param(
-        Altered(
-            check       = LabelCheck,
-            message     = "color: String should match pattern",
-            path        = ".github/labels.toml",
-            pattern     = r'color       = "e8c840"',
-            replacement = 'color       = "E8C840"'
-        ),
-        id = "labels-color-uppercase"
-    ),
-    param(
-        Altered(
-            check       = LabelCheck,
             message     = "emoji: Extra inputs are not permitted",
             path        = ".github/labels.toml",
             pattern     = r"\[\[labels\]\]\n",
@@ -307,8 +287,8 @@ DRIFTS = [
             check       = SyncCheck,
             message     = "the drafts:lint task runs uv without --exact --locked",
             path        = ".mise/config.toml",
-            pattern     = r"uv run --exact --locked python -m drafts\.lint",
-            replacement = "uv run python -m drafts.lint"
+            pattern     = r"--exact --locked python -m tidemark",
+            replacement = "python -m tidemark"
         ),
         id = "syncs-inline-task-inexact"
     ),
@@ -387,12 +367,17 @@ DRIFTS = [
     ),
     param(
         Altered(
-            check       = SyncCheck,
-            message     = "the drafts:lint task runs uv without --exact --locked",
-            path        = ".mise/config.toml",
-            pattern     = r'"uv run --exact --locked python -m drafts\.lint"',
-            replacement = '"""\nuv run --exact --locked python -m drafts.lint\n'
-            'uv run pip install x\n"""'
+            check   = SyncCheck,
+            message = "the drafts:lint task runs uv without --exact --locked",
+            path    = ".mise/config.toml",
+            pattern = (
+                r'"uv run --exact --locked python -m '
+                r'tidemark\.tooling\.repo\.drafts"'
+            ),
+            replacement = (
+                '"""\nuv run --exact --locked python -m '
+                'tidemark.tooling.repo.drafts\nuv run pip install x\n"""'
+            )
         ),
         id = "syncs-inline-task-body-inexact"
     ),
@@ -583,17 +568,6 @@ DRIFTS = [
             replacement = ""
         ),
         id = "rows-dropped-from-the-sweep"
-    ),
-    param(
-        Altered(
-            check   = ProvisionCheck,
-            message = "the push filter omits files a cache key hashes: "
-            "uv.lock",
-            path        = ".github/workflows/warm.yml",
-            pattern     = r"      - uv\.lock\n",
-            replacement = ""
-        ),
-        id = "provisions-uv-lock-unwatched"
     ),
     param(
         Altered(

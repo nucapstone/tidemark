@@ -41,7 +41,8 @@ jobs:
             command : mise run repo:audit
             name    : 🦈 Audit
             tools   : &package-tools python uv
-          - caches  : *wheels
+          - bare    : true
+            caches  : *wheels
             command : mise run py:lint
             name    : 🪻 Prose
             tools   : *package-tools
@@ -49,7 +50,7 @@ jobs:
             command : mise run py:cover
             name    : 🤿 Suite
             report  : python-coverage
-            tools   : *package-tools
+            tools   : aqua:jqlang/jq bun python uv
           - command : mise run gha:lint
             name    : 🗝️ Workflows
             tools   : zizmor
@@ -64,13 +65,23 @@ jobs:
         uses : $/.github/actions/provision
         with : { caches: "${{ env.CACHES }}", tools: "${{ env.TOOLS }}" }
 
+      - name : uv sync --locked --no-install-project
+        if   : ${{ matrix.bare }}
+        run  : uv sync --locked --no-install-project
+
       - name : ${{ matrix.command }}
-        env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}", ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
-        run  : ${{ matrix.command }}
+        env  : { COMMAND: "${{ matrix.command }}", GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}", REPORT: "${{ runner.temp }}/report.json", UV_NO_SYNC: "${{ matrix.bare && 1 || 0 }}", ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
+        run  : mise run -c --report-file "$REPORT" ${COMMAND#mise run }
 
       - name : mise run data:pack -- --check
         if   : ${{ !cancelled() && matrix.name == '🤿 Suite' }}
         run  : mise run data:pack -- --check
+
+      - &report
+        name : Attach the task report
+        if   : ${{ !cancelled() }}
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with : { name: "report-${{ github.job }}-${{ strategy.job-index }}", path: "${{ runner.temp }}/report.json", retention-days: 14 }
 
       - name : Attach the coverage report
         id   : attach
@@ -88,7 +99,7 @@ jobs:
       - *checkout
 
       - name : Run the checkout's setup script on the checkout, from the files the checkout serves, then its tests
-        env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}" }
+        env  : { GH_TOKEN: "${{ github.token }}", MISE_GITHUB_TOKEN: "${{ github.token }}", REPORT: "${{ runner.temp }}/report.json" }
         run  : |
           cat /etc/os-release
           if command -v mise || [ -e "$HOME/.local/bin/mise" ]; then
@@ -98,7 +109,9 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ln -s "$GITHUB_WORKSPACE" "$HOME/tidemark"
           TIDEMARK_SITE="file://$GITHUB_WORKSPACE/docs/public" sh docs/public/start
-          PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" test
+          PATH="$HOME/.local/bin:$PATH" mise -C "$HOME/tidemark" run -c --report-file "$REPORT" test
+
+      - *report
 
   gate:
     name            : ⚓ All Clear
