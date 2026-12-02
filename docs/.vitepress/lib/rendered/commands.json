@@ -567,7 +567,7 @@
                     "flag": false,
 
                     "help":
-                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, which `Pairing.leveled` adds to the gauge's level, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
+                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
 
                     "left":
                         "Default `frozendict({'NWLON_8419870': Head(source=<HeadSource.NOAA: 'noaa'>, fitted=None, station='8423898')})`",

@@ -5,21 +5,23 @@ fitted days a pass may not fall inside, a gauge NOAA does not operate, and
 the stations whose predictions a fetch keeps.
 """
 
-from common.series import utc
-from common.tides  import TIDED, tidal
-from copy          import deepcopy
-from datetime      import date, timedelta
-from numpy         import array, deg2rad, exp, median
-from polars        import DataFrame, LazyFrame, Series
-from pytest        import MonkeyPatch, approx, fixture, raises
-from time_machine  import travel
-from utide         import reconstruct
+from common.series   import saved, utc
+from common.services import FLAGGED, erddap_readings
+from common.tides    import TIDED, tidal
+from copy            import deepcopy
+from datetime        import date, timedelta
+from numpy           import arange, array, deg2rad, exp, median
+from polars          import DataFrame, LazyFrame, Series
+from pytest          import MonkeyPatch, approx, fixture, raises
+from time_machine    import travel
+from utide           import reconstruct
 
 from tidemark.analysis.pipeline.config   import Head, HeadSource, PipelineConfig, Span
 from tidemark.analysis.tides.databases   import Mesh, TidalDatabase
 from tidemark.analysis.tides.heads       import Heads, fitted, predicted
-from tidemark.sources.gauges.frames      import KEY
+from tidemark.sources.gauges.frames      import KEY, QartodFlag
 from tidemark.sources.gauges.predictions import CoopsPredictions
+from tidemark.sources.gauges.ranges      import Range
 
 FITTED = Span(date(2025, 6, 1), date(2025, 7, 15))
 LATER  = utc(2025, 7, 25, 3)
@@ -32,8 +34,13 @@ PLACE  = {
 SEAVEY = "NWLON_8419870"
 TURNED = 2 * exp(1j * deg2rad(30))
 """
-How far the pixels' constants differ from the gauge's, twice the amplitude
-and 30 degrees later.
+How far the pixels' M2 differs from the gauge's, twice the amplitude and 30
+degrees later.
+"""
+RATIOS = {"K1": 0.5 * TURNED, "M2": TURNED}
+"""
+How far the pixels' constant of each constituent differs from the gauge's,
+each its own so that a constituent carried by another's ratio shows.
 """
 
 
@@ -51,10 +58,12 @@ def heads(data: object, monkeypatch: MonkeyPatch) -> Heads:
         TidalDatabase,
         "mesh",
         Mesh(
-            constants = array([*[constant] * 3, *[TURNED * constant] * 3]),
-            corners   = array([[0, 1, 2], [3, 4, 5]]),
-            names     = ("M2", "K1"),
-            points    = array(
+            constants = array(
+                [*[constant] * 3, *[array([RATIOS["M2"], RATIOS["K1"]]) * constant] * 3]
+            ),
+            corners = array([[0, 1, 2], [3, 4, 5]]),
+            names   = ("M2", "K1"),
+            points  = array(
                 [
                     [-70.0, 43.5],
                     [-69.5, 43.5],
@@ -127,8 +136,8 @@ def test_ec2015_carries_the_fitted_tide_to_each_pixel_at_its_own_instant(heads: 
     carried = deepcopy(fit)
     shared  = [name for name in fit.name if name in ("M2", "K1")]
 
-    carried.A = fit.A * abs(TURNED)
-    carried.g = fit.g + 30
+    carried.A = fit.A * array([abs(RATIOS.get(name, 1)) for name in fit.name])
+    carried.g = fit.g + array([30 if name in RATIOS else 0 for name in fit.name])
 
     def tide(coefficients: object, *instants: object) -> list[float]:
         """
@@ -154,6 +163,21 @@ def test_ec2015_carries_the_fitted_tide_to_each_pixel_at_its_own_instant(heads: 
         (1, approx(first - tide(fit, LATER)[0], abs=1e-6), "ec2015"),
         (2, approx(tide(carried, second)[0] - tide(fit, second)[0], abs=1e-6), "ec2015")
     ]
+
+
+def test_ec2015_refuses_a_pass_inside_the_days_it_fits(heads: Heads):
+    """
+    Asserts that a pass falling inside the fitted days raises, naming the
+    gauge.
+    """
+    inside = heads.model_copy(
+        update = {
+            "passes": heads.passes.with_columns(time=Series([utc(2025, 7, 15, 23)] * 2))
+        }
+    )
+
+    with raises(ValueError, match=f"2 passes over {TIDED} fall inside"):
+        inside.frame
 
 
 @travel("2025-08-01")
@@ -201,21 +225,6 @@ def test_noaa_takes_the_named_station_s_tide_less_the_gauge_s(
     ]
 
 
-def test_ec2015_refuses_a_pass_inside_the_days_it_fits(heads: Heads):
-    """
-    Asserts that a pass falling inside the fitted days raises, naming the
-    gauge.
-    """
-    inside = heads.model_copy(
-        update = {
-            "passes": heads.passes.with_columns(time=Series([utc(2025, 7, 15, 23)] * 2))
-        }
-    )
-
-    with raises(ValueError, match=f"2 passes over {TIDED} fall inside"):
-        inside.frame
-
-
 def test_noaa_refuses_a_gauge_noaa_does_not_operate(heads: Heads):
     """
     Asserts that a head read from NOAA at a gauge with no CO-OPS identifier
@@ -231,3 +240,33 @@ def test_noaa_refuses_a_gauge_noaa_does_not_operate(heads: Heads):
 
     with raises(ValueError, match="is no NOAA station"):
         other.frame
+
+
+def test_the_fit_leaves_out_a_reading_a_qartod_test_failed(data: object):
+    """
+    Asserts that a reading far off the tide, which a QARTOD test failed,
+    leaves the fitted M2 amplitude where the readings without it put it.
+    """
+    series, held = tidal(days=60)
+    whole        = fitted(days=FITTED, latitude=43.9, series=series)
+    levels       = held["navd88_meters"].to_list()
+    flags        = [QartodFlag.GOOD] * len(levels)
+
+    levels[1000], flags[1000] = 100.0, QartodFlag.FAIL
+    saved(
+        series,
+        covered   = Range.whole(utc(2025, 7, 31)),
+        variables = FLAGGED,
+        readings  = erddap_readings(
+            levels,
+            arange(0, 60 * 1440, 6).tolist(),
+            qartod_qc_rollup = flags
+        )
+    )
+
+    fit = fitted(days=FITTED, latitude=43.9, series=series)
+
+    assert dict(zip(fit.name, fit.A))["M2"] == approx(
+        dict(zip(whole.name, whole.A))["M2"],
+        abs = 2e-3
+    )

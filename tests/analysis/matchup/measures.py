@@ -24,7 +24,7 @@ from tempfile        import TemporaryDirectory
 from types           import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure, corrections, summarized, surfaced
-from tidemark.analysis.pipeline.config  import Height, Level, PipelineConfig
+from tidemark.analysis.pipeline.config  import Head, HeadSource, Height, Level, PipelineConfig
 from tidemark.sources.gauges.frames     import KEY
 from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
 from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
@@ -254,6 +254,52 @@ def test_a_pass_the_screen_sets_aside_leaves_its_samples_out(
     )
 
     assert sorted(set(near["pass_number"])) == passes
+
+
+def test_a_gauge_the_setting_heads_takes_its_own_heads(rising: GaugeSeries):
+    """
+    Asserts that `over` hands a gauge the heads setting names the heads of
+    its own passes alone, and a gauge the setting leaves out none.
+    """
+    heads = DataFrame(
+        {
+            "cycle_number" : [1, 1],
+            "head"         : [0.05, 9.0],
+            "pass_number"  : [7, 7],
+            KEY            : [BATH, WELLS]
+        }
+    )
+
+    for config, expected in (
+        (
+            PipelineConfig(heads={BATH: Head(source=HeadSource.NOAA, station="1")}),
+            [(1, 0.05, 7)]
+        ),
+        (PipelineConfig(heads={}), None)
+    ):
+        with Measure.over(
+            config  = config,
+            heads   = heads,
+            ratings = Ratings(
+                ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
+            ),
+            samples = SimpleNamespace(
+                paths  = [],
+                record = sampled(
+                    (
+                        DataFrame([TERMS | {"pass_number": 7}])
+                        .lazy()
+                        .with_columns(lit(BATH).alias(KEY))
+                    )
+                )
+            ),
+            screened = UNSCREENED,
+            series   = [Snapshot.of(rising)],
+            stations = DataFrame({KEY: [BATH]})
+        ) as measures:
+            (measure,) = measures
+
+            assert (None if measure.heads is None else measure.heads.rows()) == expected
 
 
 def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeries):

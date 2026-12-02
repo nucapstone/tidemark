@@ -106,22 +106,23 @@ def test_a_point_inside_an_element_reads_between_its_corners(
 ):
     """
     Asserts that the constants at an element's center are the mean of its
-    three corners', and that a point past the mesh's edge reads the nearest
-    node's.
+    three corners', that a point off center weighs each corner by its share,
+    and that a point past the mesh's edge reads the nearest node's.
     """
     body     = tarred()
     database = TidalDatabase(box=BOX, digest=sha256(body).hexdigest())
     served(body, monkeypatch)
     database.fetch()
 
-    mesh         = database.mesh
-    inside, past = mesh.at(
-        latitude  = array([43 + 1 / 3, 43.0]),
-        longitude = array([-70 + 1 / 3, -68.9])
+    mesh                = database.mesh
+    inside, past, aside = mesh.at(
+        latitude  = array([43 + 1 / 3, 43.0, 43.2]),
+        longitude = array([-70 + 1 / 3, -68.9, -69.4])
     )[:, 0]
 
     assert inside == approx(mesh.constants[:3, 0].mean())
     assert past == approx(mesh.constants[1, 0])
+    assert aside == approx(mesh.constants[:3, 0] @ array([0.2, 0.6, 0.2]))
 
 
 def test_a_tar_whose_digest_differs_writes_nothing(

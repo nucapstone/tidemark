@@ -7,7 +7,7 @@ a gauge whose series the fetch has not kept, a gauge the lab drops, and the
 memory pairing the passes over every gauge holds.
 """
 
-from common.matchup import BATH, FAIL, GOOD, Paired
+from common.matchup import BATH, FAIL, GOOD, Paired, flagged
 from common.peaks   import gauged, growth, matched
 from common.series  import utc
 from polars         import DataFrame, Float64, Int64, String
@@ -231,6 +231,42 @@ def test_heads_narrow_to_the_gauge_the_setting_names():
 
     assert headed(config, heads, BATH).rows() == [(1, 0.05, 0)]
     assert headed(config, heads, "other") is None
+
+
+def test_over_pairs_a_gauge_with_the_heads_of_its_own_passes(data: Store):
+    """
+    Asserts that `over` hands a gauge the setting names the heads of its own
+    passes alone, which move the level its passes pair with.
+    """
+    heights = DataFrame(
+        {
+            "cycle_number"       : [1],
+            "height_navd88_2010" : [1.0],
+            "pass_number"        : [0],
+            KEY    : [BATH],
+            "time" : [utc(2025, 6, 1, 0, 2)]
+        }
+    )
+    heads = DataFrame(
+        {
+            "cycle_number" : [1, 1],
+            "head"         : [0.05, 9.0],
+            "pass_number"  : [0, 0],
+            KEY            : [BATH, "other"]
+        }
+    )
+    (pairing,) = Pairing.over(
+        PipelineConfig(heads={BATH: Head(source=HeadSource.NOAA, station="1")}),
+        heads,
+        heights,
+        Ratings(ratings=[]),
+        [Snapshot.of(flagged([GOOD, GOOD], [0.0, 0.6], [0, 6], BATH))]
+    )
+
+    assert pairing.heads.rows() == [(1, 0.05, 0)]
+    assert pairing.pairs.select("gauge_navd88", "level_navd88").rows() == [
+        (approx(0.2), approx(0.25))
+    ]
 
 
 @mark.parametrize(
