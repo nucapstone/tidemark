@@ -21,8 +21,8 @@ from sys         import argv, exit, stderr, stdin
 from typing      import ClassVar, Self
 from yaml        import YAMLError, safe_dump, safe_load
 
-from drafts.rules   import Line
-from drafts.schemas import Frontmatter
+from tidemark.tooling.repo.lines   import Line
+from tidemark.tooling.repo.schemas import Frontmatter
 
 
 class Bullet(BaseModel, extra="forbid", frozen=True):
@@ -621,7 +621,7 @@ def main(arguments: list[str]) -> int:
     cannot settle, and `0` otherwise, printing `clean` where nothing fired.
     """
     if not arguments:
-        print("usage: lint.py <draft.md|-> [<draft.md> ...]", file=stderr)
+        print("usage: drafts.py <draft.md|-> [<draft.md> ...]", file=stderr)
         return 2
 
     found = [

@@ -8,29 +8,30 @@ reaches GitHub, beside a real clone of a tag from each side of the move of
 the shipped files, which a replay finds by name.
 """
 
-from asyncio           import run as awaited
-from collections.abc   import Callable, Mapping
-from common.clones     import tagging
-from common.hooks      import ROOT
-from common.releases   import Releasing, tarred, viewed
-from contextlib        import nullcontext
-from datetime          import UTC, datetime
-from errno             import EACCES, EADDRINUSE
-from io                import BytesIO
-from json              import dumps, loads
-from os                import getpid, strerror
-from pathlib           import Path
-from polars            import DataFrame
-from pytest            import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
-from pytest_subprocess import FakeProcess
-from shlex             import join
-from shutil            import copytree
-from socket            import create_server
-from subprocess        import PIPE, Popen, run
-from sys               import executable
-from tarfile           import ReadError, open as opened
-from tempfile          import TemporaryDirectory
-from unittest.mock     import Mock, call
+from asyncio            import run as awaited
+from collections.abc    import Callable, Mapping
+from common.clones      import tagging
+from common.hooks       import ROOT
+from common.releases    import Releasing, tarred, viewed
+from concurrent.futures import ThreadPoolExecutor
+from contextlib         import ExitStack, nullcontext
+from datetime           import UTC, datetime
+from errno              import EACCES, EADDRINUSE
+from io                 import BytesIO
+from json               import dumps, loads
+from os                 import getpid, strerror
+from pathlib            import Path
+from polars             import DataFrame
+from pytest             import CaptureFixture, MonkeyPatch, Subtests, fixture, mark, param, raises
+from pytest_subprocess  import FakeProcess
+from shlex              import join
+from shutil             import copytree
+from socket             import create_server, socket
+from subprocess         import PIPE, Popen, run
+from sys                import executable
+from tarfile            import ReadError, open as opened
+from tempfile           import TemporaryDirectory
+from unittest.mock      import Mock, call
 
 from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.sources.storage.releases import Pack, Release
@@ -337,6 +338,16 @@ def test_a_check_runs_with_mise_quiet_so_its_lines_hold_only_the_task_s_own(
     assert checked.lines == ["1"]
 
 
+def gathered(count: int, meeting: socket):
+    """
+    Answers every connection once `count` of them have reached `meeting`,
+    each with one byte, so no one leaves before the last has arrived.
+    """
+    with ExitStack() as arrivals:
+        for each in [arrivals.enter_context(meeting.accept()[0]) for _ in range(count)]:
+            each.sendall(b".")
+
+
 @fixture
 def checking(monkeypatch: MonkeyPatch) -> Callable[[str], Replay]:
     """
@@ -422,6 +433,7 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(
     }
 
 
+@mark.enable_socket
 @mark.usefixtures("data")
 def test_a_replay_runs_its_checks_at_once_after_the_update(
     checking: Callable[[str], Replay]
@@ -429,26 +441,32 @@ def test_a_replay_runs_its_checks_at_once_after_the_update(
     """
     Asserts that the update ends before any check starts, passing only where
     it reads no check's mark, and that every check starts before any ends,
-    each marking that it started and passing only once it reads every other
-    check's mark, which checks run one after another never read.
+    each marking that it started and passing only once every other check
+    has joined it at one meeting, which checks run one after another never
+    reach together.
     """
-    # Up to 30 s for the others, against under a second when all start at once.
-    replay = checking(
-        "from pathlib import Path\n"
-        "from sys import argv, exit\n"
-        "from time import monotonic, sleep\n"
-        f"names = {[str(name) for name in Replay.checks]}\n"
-        "marks = [Path(name) for name in names]\n"
-        "Path(argv[1]).touch()\n"
-        "if argv[1] == 'samples':\n"
-        "    exit(any(map(Path.exists, marks)))\n"
-        "deadline = monotonic() + 30\n"
-        "while not all(map(Path.exists, marks)) and monotonic() < deadline:\n"
-        "    sleep(0.01)\n"
-        "exit(not all(map(Path.exists, marks)))\n"
-    )
+    # A check passes once every check has connected to the meeting and the
+    # meeting answers, which it does the moment the last one arrives, and one
+    # that no other joins fails after 30 s.
+    with create_server(("127.0.0.1", 0)) as meeting, ThreadPoolExecutor(1) as pool:
+        meeting.settimeout(30)
+        port = meeting.getsockname()[1]
+        pool.submit(gathered, len(Replay.checks), meeting)
+        replay = checking(
+            "from pathlib import Path\n"
+            "from socket import create_connection\n"
+            "from sys import argv, exit\n"
+            f"names = {[str(name) for name in Replay.checks]}\n"
+            "marks = [Path(name) for name in names]\n"
+            "Path(argv[1]).touch()\n"
+            "if argv[1] == 'samples':\n"
+            "    exit(any(map(Path.exists, marks)))\n"
+            f"with create_connection(('127.0.0.1', {port}), timeout=30) as other:\n"
+            "    exit(other.recv(1) != b'.' or not all(map(Path.exists, marks)))\n"
+        )
+        failed = [name for name, each in replay.check().items() if not each.passed]
 
-    assert [name for name, each in replay.check().items() if not each.passed] == []
+    assert failed == []
 
 
 @mark.usefixtures("data")

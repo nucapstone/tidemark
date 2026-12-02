@@ -66,7 +66,6 @@ from time               import monotonic
 from typing             import Annotated, ClassVar, Self
 from yaml               import safe_load
 
-from drafts.lint import Body
 from tidemark.site.citations.licenses  import Licensing
 from tidemark.site.identity.logs       import pool
 from tidemark.sources.gauges.catalog   import Catalog
@@ -75,6 +74,7 @@ from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.samples     import Restaged, Samples
 from tidemark.tooling.cli.pack         import records
 from tidemark.tooling.repo.clones      import Clone
+from tidemark.tooling.repo.drafts      import Body
 from tidemark.tooling.repo.replays     import Check, Replay
 
 app = App(

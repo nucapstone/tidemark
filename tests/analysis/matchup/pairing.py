@@ -2,19 +2,19 @@
 Pins how `Pairing` pairs each pass with the gauge's level at its instant,
 covering the linear interpolation, the window between the readings on either
 side, the readings a QARTOD test failed, a reading taken at the instant of
-a pass, a reading at the no-distance level, a gauge whose series the fetch
-has not kept, a gauge the lab drops, and the memory pairing the passes over
-every gauge holds.
+a pass, a reading at the no-distance level, the head a pass's level takes,
+a gauge whose series the fetch has not kept, a gauge the lab drops, and the
+memory pairing the passes over every gauge holds.
 """
 
-from common.matchup import BATH, FAIL, GOOD, Paired
+from common.matchup import BATH, FAIL, GOOD, Paired, flagged
 from common.peaks   import gauged, growth, matched
 from common.series  import utc
-from polars         import DataFrame
+from polars         import DataFrame, Float64, Int64, String
 from pytest         import approx, mark, param
 
-from tidemark.analysis.matchup.pairing import Pairing
-from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.matchup.pairing import Pairing, headed
+from tidemark.analysis.pipeline.config import Head, HeadSource, PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, QartodFlag
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import ErddapSeries
@@ -51,6 +51,14 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
     assert not list(
         Pairing.over(
             PipelineConfig(),
+            DataFrame(
+                schema = {
+                    "cycle_number" : Int64,
+                    "head"         : Float64,
+                    "pass_number"  : Int64,
+                    KEY            : String
+                }
+            ),
             heights,
             Ratings(ratings=[]),
             [Snapshot.of(ErddapSeries(station=BATH))]
@@ -166,6 +174,25 @@ def test_a_pass_takes_the_level_between_the_readings_either_side(
     ]
 
 
+def test_a_head_moves_the_level_a_pass_pairs_with(paired: Paired):
+    """
+    Asserts that a gauge with heads pairs each pass with its own level plus
+    the pass's head, keeping the gauge's own level beside it, and that a
+    pass the heads hold none for pairs with no level.
+    """
+    headed = paired([GOOD, GOOD], [0.0, 0.6], [0, 6], [(2, 1.0), (4, 1.0)]).model_copy(
+        update = {
+            "heads": DataFrame(
+                {"cycle_number": [1], "head": [0.05], "pass_number": [0]}
+            )
+        }
+    )
+
+    assert headed.pairs.select("gauge_navd88", "level_navd88", "residual").rows() == [
+        (approx(0.2), approx(0.25), approx(0.75))
+    ]
+
+
 def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
     """
     Asserts that a pass two minutes into a six-minute gap holds its keys and
@@ -177,6 +204,7 @@ def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
     assert pairs.row(0, named=True) | {"time": None} == {
         "cycle_number"       : 1,
         "gap_minutes"        : 6.0,
+        "gauge_navd88"       : approx(0.2),
         "height_navd88_2010" : 1.0,
         "level_navd88"       : approx(0.2),
         "pass_number"        : 0,
@@ -184,6 +212,61 @@ def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
         "station"            : BATH,
         "time"               : None
     }
+
+
+def test_heads_narrow_to_the_gauge_the_setting_names():
+    """
+    Asserts that `headed` keeps only the named gauge's heads, without the
+    gauge's key, and sets none for a gauge the setting does not name.
+    """
+    heads = DataFrame(
+        {
+            "cycle_number" : [1, 1],
+            "head"         : [0.05, 0.9],
+            "pass_number"  : [0, 0],
+            KEY            : [BATH, "other"]
+        }
+    )
+    config = PipelineConfig(heads={BATH: Head(source=HeadSource.NOAA, station="1")})
+
+    assert headed(config, heads, BATH).rows() == [(1, 0.05, 0)]
+    assert headed(config, heads, "other") is None
+
+
+def test_over_pairs_a_gauge_with_the_heads_of_its_own_passes(data: Store):
+    """
+    Asserts that `over` hands a gauge the setting names the heads of its own
+    passes alone, which move the level its passes pair with.
+    """
+    heights = DataFrame(
+        {
+            "cycle_number"       : [1],
+            "height_navd88_2010" : [1.0],
+            "pass_number"        : [0],
+            KEY    : [BATH],
+            "time" : [utc(2025, 6, 1, 0, 2)]
+        }
+    )
+    heads = DataFrame(
+        {
+            "cycle_number" : [1, 1],
+            "head"         : [0.05, 9.0],
+            "pass_number"  : [0, 0],
+            KEY            : [BATH, "other"]
+        }
+    )
+    (pairing,) = Pairing.over(
+        PipelineConfig(heads={BATH: Head(source=HeadSource.NOAA, station="1")}),
+        heads,
+        heights,
+        Ratings(ratings=[]),
+        [Snapshot.of(flagged([GOOD, GOOD], [0.0, 0.6], [0, 6], BATH))]
+    )
+
+    assert pairing.heads.rows() == [(1, 0.05, 0)]
+    assert pairing.pairs.select("gauge_navd88", "level_navd88").rows() == [
+        (approx(0.2), approx(0.25))
+    ]
 
 
 @mark.parametrize(

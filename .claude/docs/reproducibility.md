@@ -7,9 +7,8 @@ The repository is graded on whether a peer can reproduce its results from the co
 ```
 tidemark/
 ├── .claude/            The project instructions, the agent references under docs/, the
-│                       skills, the draft lint and the prose rules it reads, the hook
-│                       modules each editing tool call runs through, and the advisory
-│                       table and grammar query they read
+│                       skills, the hook modules each editing tool call runs through, and
+│                       the advisory table and grammar query they read
 ├── .github/            Workflows, the action manifest, the label registry, the release-notes
 │   │                   categories, the rulesets, the code owners, and the issue and
 │   │                   pull request templates a teammate filing in the browser starts from
@@ -54,8 +53,8 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[tool.coverage.html]` | The directory under `.cache/coverage/` the HTML report takes, the stylesheet `docs:render` writes from the palette, and a title naming the commit `COMMIT` carries |
 | `[tool.coverage.json]` | The JSON summary beside the HTML report, which `repo:tally` pools with the site's |
 | `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:cover` enforces, `include_namespace_packages` so a module no test imports counts against it, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
-| `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
-| `[tool.hatch.build]` | `dev-mode-dirs` naming `.claude` and `.mise/tasks/gha` beside `src`, so the editable install also puts `hooks` and `drafts` on the path of every interpreter of the environment, and `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests, for every task that does not sit beside it, and for the audit's `TemplateCheck`, which is why `tidemark.tooling.repo.workflows` imports only inside a checkout. The wheel target reads it from this table, which is where the hatch schema on SchemaStore declares it |
+| `[tool.coverage.run]` | Branch coverage over `.claude/hooks` and `src/tidemark`, with the data file under `.cache/coverage/` |
+| `[tool.hatch.build]` | `dev-mode-dirs` naming `.claude` and `.mise/tasks/gha` beside `src`, so the editable install also puts `hooks` on the path of every interpreter of the environment, and `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests, for every task that does not sit beside it, and for the audit's `TemplateCheck`, which is why `tidemark.tooling.repo.workflows` imports only inside a checkout. The wheel target reads it from this table, which is where the hatch schema on SchemaStore declares it |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
 | `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package |
 | `[tool.hatch.build.targets.wheel.force-include]` | `.cache/hatch/tidemark.start` mapped to `tidemark.start` at the root of the wheel, which installs it in `site-packages`, the editable install's wheel and the standard one alike, where `site` calls the entry point it names in every interpreter of the environment |
@@ -162,6 +161,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The OpenStreetMap coastline | osmdata's daily coastline split into lines in WGS 84, seeded from the newest release carrying it or downloaded and cut to the box around every gauge by `mise run data:fetch:coast`, which keeps the cut it holds and records the day of the OpenStreetMap data until `-- --refresh` replaces it | *None* | `data/coast/` |
 | The GEOID18 grid | PROJ's CDN, which serves NGS's model as the GeoTIFF PROJ reads, seeded from the newest release carrying it or downloaded by `mise run data:fetch:geoid` and checked against the SHA-256 digest PROJ's catalog records | *None* | `data/geoid/` |
 | The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, seeded from the newest release carrying it or downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
+| The tides each gauge's head reads | The EC2015 tidal database Szpilka and colleagues computed, downloaded once from the Dropbox link the ADCIRC tidal databases page gives, checked against the SHA-256 digest it first gave, and cut to the box around every gauge's reach, beside NOAA's six-minute predicted tide on MSL from the CO-OPS Data API at each harmonic station a head read from NOAA reads, each year from 2022, all through `mise run data:fetch:tides`, which keeps what it holds until `-- --refresh` downloads the database again | *None* | `data/gauges/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/<group>/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
 

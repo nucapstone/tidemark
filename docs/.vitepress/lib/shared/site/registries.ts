@@ -46,9 +46,10 @@ export const SECTIONS = [
     asks  : 'How far SWOT sits from each gauge on NAVD 88, how widely its errors spread, and where the level a gauge publishes sets its residuals far from zero',
     label : 'Findings',
     slug  : 'findings',
-    today : 'Lists the passes covering each gauge, sets every gauge’s offset beside the median anchor offset, '
-          + 'traces one gauge and one pass from the satellite to the residual, measures how widely the '
-          + 'errors spread under each condition, and checks the tide fit against the constants NOAA publishes.'
+    today : 'Answers the project’s question and names what the answer cannot show, lists the passes covering '
+          + 'each gauge, sets every gauge’s offset beside the median anchor offset, traces one gauge and one pass '
+          + 'from the satellite to the residual, measures how widely the errors spread under each condition, and '
+          + 'checks the tide fit against the constants NOAA publishes.'
   },
   {
     asks  : 'How a reader gets from an empty directory to a machine that fetches the data and runs the '

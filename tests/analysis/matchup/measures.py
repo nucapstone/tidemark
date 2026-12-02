@@ -6,11 +6,12 @@ product, the samples the coast setting admits, a gauge holding no sample,
 the good band the spreads pool, the summary `summarized` gives and the
 passes and rows it leaves out, the Expert medians each Level 3 sample takes
 from its pass, the passes the screen sets aside at a gauge, and the memory
-reading every gauge's samples one gauge at a time holds.
+reading every gauge's samples one gauge at a time holds, and the heads of
+its own passes a gauge the heads setting names takes.
 """
 
 from collections.abc import Iterator
-from common.matchup  import BATH, Measuring, TERMS, UNSCREENED, sampled
+from common.matchup  import BATH, HEADLESS, Measuring, TERMS, UNSCREENED, sampled
 from common.peaks    import crowded, growth, held, read
 from common.series   import utc
 from contextlib      import AbstractContextManager
@@ -19,12 +20,12 @@ from functools       import partial
 from numpy.random    import default_rng
 from pathlib         import Path
 from polars          import DataFrame, Float32, lit, read_parquet_schema
-from pytest          import MonkeyPatch, TempPathFactory, approx, mark, param
+from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, param
 from tempfile        import TemporaryDirectory
 from types           import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure, corrections, summarized, surfaced
-from tidemark.analysis.pipeline.config  import Height, Level, PipelineConfig
+from tidemark.analysis.pipeline.config  import Head, HeadSource, Height, Level, PipelineConfig
 from tidemark.sources.gauges.frames     import KEY
 from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
 from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
@@ -65,6 +66,7 @@ def aside(
 
     return Measure.over(
         config  = PipelineConfig(),
+        heads   = HEADLESS,
         ratings = Ratings(ratings=[]),
         samples = SimpleNamespace(
             paths  = [],
@@ -166,6 +168,7 @@ def nearby(
     """
     with Measure.over(
         config  = PipelineConfig(),
+        heads   = HEADLESS,
         ratings = Ratings(
             ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
         ),
@@ -254,6 +257,52 @@ def test_a_pass_the_screen_sets_aside_leaves_its_samples_out(
     assert sorted(set(near["pass_number"])) == passes
 
 
+def test_a_gauge_the_setting_heads_takes_its_own_heads(rising: GaugeSeries):
+    """
+    Asserts that `over` hands a gauge the heads setting names the heads of
+    its own passes alone, and a gauge the setting leaves out none.
+    """
+    heads = DataFrame(
+        {
+            "cycle_number" : [1, 1],
+            "head"         : [0.05, 9.0],
+            "pass_number"  : [7, 7],
+            KEY            : [BATH, WELLS]
+        }
+    )
+
+    for config, expected in (
+        (
+            PipelineConfig(heads={BATH: Head(source=HeadSource.NOAA, station="1")}),
+            [(1, 0.05, 7)]
+        ),
+        (PipelineConfig(heads={}), None)
+    ):
+        with Measure.over(
+            config  = config,
+            heads   = heads,
+            ratings = Ratings(
+                ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
+            ),
+            samples = SimpleNamespace(
+                paths  = [],
+                record = sampled(
+                    (
+                        DataFrame([TERMS | {"pass_number": 7}])
+                        .lazy()
+                        .with_columns(lit(BATH).alias(KEY))
+                    )
+                )
+            ),
+            screened = UNSCREENED,
+            series   = [Snapshot.of(rising)],
+            stations = DataFrame({KEY: [BATH]})
+        ) as measures:
+            (measure,) = measures
+
+            assert (None if measure.heads is None else measure.heads.rows()) == expected
+
+
 def test_a_level_3_sample_takes_the_expert_medians_of_its_pass(rising: GaugeSeries):
     """
     Asserts that each Level 3 sample reads the median `load_tide_fes` and
@@ -300,6 +349,46 @@ def test_differences_take_out_each_products_median(measured: Measuring):
     assert set(differences["station"]) == {BATH}
 
 
+def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
+    """
+    Asserts that `Measure.over` sets beside each gauge the lab keeps only
+    the samples near it, one row for each sample at each level, and sets no
+    gauge the lab drops beside any.
+    """
+    dropped = "NWLON_8418150"
+    gauges  = (BATH, WELLS, dropped)
+
+    with Measure.over(
+        config  = PipelineConfig(),
+        heads   = HEADLESS,
+        ratings = Ratings(
+            ratings = [Rating(reason="A case", station=dropped, tier=Tier.DROPPED)]
+        ),
+        samples = SimpleNamespace(
+            paths  = [],
+            record = sampled(
+                DataFrame(
+                    [TERMS | {
+                        KEY: station
+                    } for station in (BATH, WELLS, WELLS, dropped)]
+                ).lazy()
+            )
+        ),
+        screened = UNSCREENED,
+        series   = [
+            SimpleNamespace(paths=[Path(station)], record=ErddapSeries(station=station))
+            for station in gauges
+        ],
+        stations = DataFrame({KEY: list(gauges)})
+    ) as measures:
+        heights = {
+            measure.series.station: measure.near.collect().height
+            for measure in measures
+        }
+
+    assert heights == {BATH: 1, WELLS: 2}
+
+
 @mark.parametrize(
     ("level", "flag", "kept"),
     [
@@ -331,43 +420,24 @@ def test_summaries_pool_the_good_band_about_its_own_median(
     assert pooled["difference"].to_list() == approx([0.05, -0.05], abs=1e-6)
 
 
-def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
+def test_each_sample_pairs_with_its_pass_s_head(measured: Measuring):
     """
-    Asserts that `Measure.over` sets beside each gauge the lab keeps only
-    the samples near it, one row for each sample at each level, and sets no
-    gauge the lab drops beside any.
+    Asserts that each sample pairs with the gauge's level plus the head of
+    its pass, and that a pass the heads leave out pairs no sample.
     """
-    dropped = "NWLON_8418150"
-    gauges  = (BATH, WELLS, dropped)
-
-    with Measure.over(
-        config  = PipelineConfig(),
-        ratings = Ratings(
-            ratings = [Rating(reason="A case", station=dropped, tier=Tier.DROPPED)]
-        ),
-        samples = SimpleNamespace(
-            paths  = [],
-            record = sampled(
-                DataFrame(
-                    [TERMS | {
-                        KEY: station
-                    } for station in (BATH, WELLS, WELLS, dropped)]
-                ).lazy()
+    times   = [utc(2025, 6, 1) + timedelta(minutes=at) for at in (1, 2)]
+    samples = measured(
+        [{"pass_number": 7, "time": times[0]}, {"pass_number": 8, "time": times[1]}]
+    ).model_copy(
+        update = {
+            "heads": DataFrame(
+                {"cycle_number": [1], "head": [0.05], "pass_number": [7]}
             )
-        ),
-        screened = UNSCREENED,
-        series   = [
-            SimpleNamespace(paths=[Path(station)], record=ErddapSeries(station=station))
-            for station in gauges
-        ],
-        stations = DataFrame({KEY: list(gauges)})
-    ) as measures:
-        heights = {
-            measure.series.station: measure.near.collect().height
-            for measure in measures
         }
+    )
 
-    assert heights == {BATH: 1, WELLS: 2}
+    assert samples.differences["level_navd88"].to_list() == approx([0.15])
+    assert "gauge_navd88" not in samples.differences.columns
 
 
 @mark.parametrize("lazy", [param(False, id="eager"), param(True, id="lazy")])
@@ -475,8 +545,23 @@ def test_the_block_writes_aside_only_the_terms_a_gauge_reads(
         }
 
 
+@fixture(scope="module")
+def many(tmp_path_factory: TempPathFactory) -> tuple[Path, int]:
+    """
+    Writes the samples near 160 gauges through `crowded` once for the
+    module, which each memory test reads without changing it.
+
+    Returns:
+        The file's path beside the bytes Polars estimates its samples to
+        take once read.
+    """
+    return crowded(tmp_path_factory.mktemp("many"), 160)
+
+
 @mark.slow
-def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path):
+def test_reading_the_samples_holds_less_than_holding_them_at_once(
+    many: tuple[Path, int]
+):
     """
     Asserts that `Measure.over` reads the samples near 160 gauges holding
     less than `BOUND` of the memory reading them all at once holds, each
@@ -487,7 +572,7 @@ def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path
     does not cover the measurements step itself reading them in that order
     rather than on a thread pool.
     """
-    samples, size = crowded(tmp_path, 160)
+    samples, size = many
     whole         = growth(held, str(samples))
 
     assert whole > size
@@ -496,7 +581,8 @@ def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path
 
 @mark.slow
 def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
-    tmp_path_factory: TempPathFactory
+    many             : tuple[Path, int],
+    tmp_path_factory : TempPathFactory
 ):
     """
     Asserts that the memory `Measure.over` holds reading the samples near
@@ -504,7 +590,6 @@ def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
     the samples of the 120 added gauges take, so the memory follows the
     largest gauge rather than the whole store.
     """
-    few, small  = crowded(tmp_path_factory.mktemp("few"), 40)
-    many, large = crowded(tmp_path_factory.mktemp("many"), 160)
+    few, small = crowded(tmp_path_factory.mktemp("few"), 40)
 
-    assert growth(read, str(many)) - growth(read, str(few)) < large - small
+    assert growth(read, str(many[0])) - growth(read, str(few)) < many[1] - small

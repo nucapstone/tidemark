@@ -427,4 +427,4 @@ def test_the_hook_loads_the_draft_lint_only_for_a_filing():
     imported = loaded("import hooks.gh; hooks.gh")
 
     assert "hooks.gh" in imported
-    assert {"drafts.lint", "pydantic"}.isdisjoint(imported)
+    assert {"pydantic", "tidemark.tooling.repo.drafts"}.isdisjoint(imported)

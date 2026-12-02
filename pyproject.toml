@@ -108,7 +108,7 @@ show_missing               = true
 [tool.coverage.run]
 branch    = true
 data_file = ".cache/coverage/data"
-source    = [".claude/drafts", ".claude/hooks", "src/tidemark"]
+source    = [".claude/hooks", "src/tidemark"]
 
 [tool.hatch.build]
 dev-mode-dirs = [".claude", ".mise/tasks/gha", "src"]
@@ -140,7 +140,7 @@ template = "tidemark.tooling.startup.imports:start"
 target-version = "3.15"
 
 [tool.prose.imports]
-first-party = ["drafts", "hooks", "tidemark"]
+first-party = ["hooks", "tidemark"]
 
 [tool.prose.rules.align-colons]
 align-docstring-entries = false
@@ -196,6 +196,7 @@ build-constraint-dependencies = [
     "tomlkit==0.15.2",
     "trove-classifiers==2026.9.21.13"
 ]
+exclude-newer                 = "P3D"
 preview-features              = ["audit-command"]
 python-downloads              = "never"
 python-preference             = "only-system"

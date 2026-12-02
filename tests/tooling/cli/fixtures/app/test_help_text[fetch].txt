@@ -20,4 +20,10 @@ Fetches what each source publishes into its directory under data/.
 │         catalog at each level named, keeping the part of each pass within    │
 │         reach, and brings the samples table up to date with every part each  │
 │         file holds.                                                          │
+│ tides   Fetches what each gauge's head reads into data/gauges/, as the heads │
+│         setting names them: the EC2015 tidal database Szpilka and colleagues │
+│         computed, cut to the box around every gauge's reach into             │
+│         data/gauges/ec2015/, and NOAA's six-minute predicted tide on MSL at  │
+│         each harmonic station a head read from NOAA reads, each year from    │
+│         SWOT's launch on into data/gauges/predictions/.                      │
 ╰──────────────────────────────────────────────────────────────────────────────╯

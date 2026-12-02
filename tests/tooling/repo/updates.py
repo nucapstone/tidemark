@@ -571,11 +571,11 @@ REBUILT = [*checked(Rebuild.COMPARE), *PACKED]
             id = "the gauges' fetch failed"
         ),
         param(
-            {"failing": {FETCH[4]}},
+            {"failing": {FETCH[5]}},
             [*FETCH, Rebuild.CATALOG.check, "mise run data:pack"],
             [False],
             Report(
-                failures = (Stop(command=FETCH[4], step="fetch"),),
+                failures = (Stop(command=FETCH[5], step="fetch"),),
                 skipped  = (Rebuild.SCHEDULE, Rebuild.COMPARE, Rebuild.MEASURE)
             ),
             id = "the Level 2 fetch failed"
@@ -1191,10 +1191,10 @@ def test_a_refused_step_after_the_commit_names_the_command_that_retries_it(
 
 def test_each_pooled_fetch_runs_alone_and_the_coastline_once(subtests: Subtests):
     """
-    Asserts that under `refresh`, no wave `Pack.fetch_all` writes holds a
-    fetch of a `pooled` tar beside another command, that each such fetch
-    skips its dependencies, and that the coastline's fetch runs in exactly
-    one command.
+    Asserts that under `refresh`, the first wave refreshes the tidal fetch,
+    no wave `Pack.fetch_all` writes holds a fetch of a `pooled` tar beside
+    another command, that each such fetch skips its dependencies, and that
+    the coastline's fetch runs in exactly one command.
     """
     waves  = Pack.fetch_all(refresh=True)
     pooled = [wave for wave in waves if any(
@@ -1202,6 +1202,7 @@ def test_each_pooled_fetch_runs_alone_and_the_coastline_once(subtests: Subtests)
     )]
 
     assert {len(wave) for wave in pooled} == {1}
+    assert "mise run --output=prefix data:fetch:tides --refresh" in waves[0]
     assert sum(
         "data:fetch:coast" in split(command) for wave in waves for command in wave
     ) == 1
@@ -1438,9 +1439,9 @@ def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
     Asserts that `Pack.fetch_all` runs every fetch but the SWOT ones at
     once, each printing behind its task's name, the coastline among them,
     then each SWOT fetch alone, skipping the coastline it depends on, beside
-    the tars each command fills, the catalog's left to its rebuild, and that
-    each record `Rebuild` names checks and rebuilds through its own task,
-    the catalog first.
+    the tars each command fills, none for the tidal fetch, the catalog's
+    left to its rebuild, and that each record `Rebuild` names checks and
+    rebuilds through its own task, the catalog first.
     """
     assert (
         Pack.fetch_all(),
@@ -1453,7 +1454,8 @@ def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
                     Pack.COOPS, Pack.ERDDAP, Pack.USGS
                 ),
                 "mise run --output=prefix data:fetch:geoid"          : (Pack.GEOID,),
-                "mise run --output=prefix data:fetch:gnss --refresh" : (Pack.GNSS,)
+                "mise run --output=prefix data:fetch:gnss --refresh" : (Pack.GNSS,),
+                "mise run --output=prefix data:fetch:tides"          : ()
             },
             {
                 "mise run --skip-deps data:fetch:swot --yes": (

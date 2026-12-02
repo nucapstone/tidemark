@@ -417,6 +417,36 @@ class Comparison(ComparedTables):
 
         return {"gauges": gauges, "window": PipelineConfig().window_minutes}
 
+    def dropped(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the sentence the jumps page sets beside its sensor changes
+        for each gauge whose level stepped, naming the day and how far the
+        level moved against its neighbor, and that no record the project
+        reads gives a cause.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
+        """
+        sides = self.sides(catalog, neighbors)
+
+        def written(entry: Neighbor) -> str:
+            before, after = sides.filter(col(KEY) == entry.station).to_dicts()
+            drop          = before["gap"] - after["gap"]
+
+            return (
+                f"{before['located']} {'dropped' if drop > 0 else 'rose'} "
+                f"{self.said(abs(drop))} cm against {before['neighbor_place']} on "
+                f"{entry.shifted:%Y-%m-%d}, for a cause no record the project reads "
+                f"gives, as [Levels Published High]"
+                f"(statistics.md#levels-published-high) sets out from its "
+                f"neighbor and its passes."
+            )
+
+        return "\n\n".join(
+            written(entry) for entry in neighbors.neighbors if entry.shifted
+        )
+
     def far(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
         """
         Picks out each target whose bias sits `FAR`, meaning below the

@@ -26,6 +26,7 @@ from tidemark.site.docs.lineage           import Lineage
 from tidemark.site.docs.outputs           import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.site.docs.records           import Identity, Records
 from tidemark.site.docs.repository        import Doctor, Labels, Pins, Tasks
+from tidemark.site.docs.summary           import Summary
 from tidemark.site.docs.talks             import Talk
 from tidemark.site.identity.marks         import Marks
 from tidemark.site.identity.schemas       import Report
@@ -93,6 +94,7 @@ class Outputs(RootModel[list[Output]]):
         neighbors    = cache(Neighbors.shipped)
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
+        summary      = cache(lambda: Summary.read(catalog(), comparison()))
         tides        = cache(Tides.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
@@ -433,6 +435,16 @@ class Outputs(RootModel[list[Output]]):
                 {"outlined": Comparison.outlined}
             ),
             *Region.each(
+                Path("docs/pages/findings/summary.md"),
+                "summary-",
+                {
+                    "anchors"   : lambda: summary().anchors,
+                    "concluded" : lambda: summary().concluded,
+                    "table"     : lambda: summary().table,
+                    "targets"   : lambda: summary().targets
+                }
+            ),
+            *Region.each(
                 Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {
@@ -448,6 +460,7 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",
                 {
+                    "dropped": lambda: comparison().dropped(catalog(), neighbors()),
                     "raised": lambda: findings().raised(comparison().labels(catalog())),
                     "sensors"  : lambda: findings().changed(
                         comparison().labels(catalog()),

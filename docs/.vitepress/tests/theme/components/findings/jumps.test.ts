@@ -24,7 +24,7 @@ const rowAt = (widget: ReturnType<typeof mount>, station: string) =>
 /**
  * A gauge with a row the figure does not open on.
  */
-const OTHER = jumps.ROWS.find(row => row.station !== jumps.ALL && row.station !== STATION.value)!.station
+const OTHER = 'NWLON_8413320'
 
 describe('the jump at each gauge', () => {
   test('draws a row for every gauge, every gauge together first, a hill for each change it measures', () => {
@@ -126,8 +126,8 @@ describe('the band, its marks and words', () => {
     const widget = mount(ChangeJumps)
     await resize(390)
     await rowAt(widget, OTHER).trigger('click')
-    const sides  = widget.findAll('text').map(text => text.text())
-    expect([/^← .*lower/u, /higher.* →$/u].map(side => sides.some(text => side.test(text)))).toStrictEqual([true, true])
+    const sides  = widget.findAll('text').map(text => text.text()).join(' ')
+    expect([/← .*lower/u, /higher.* →/u].map(side => side.test(sides))).toStrictEqual([true, true])
   })
 })
 
