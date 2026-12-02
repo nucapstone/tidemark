@@ -128,7 +128,7 @@ patterns = ["**/*.py"]
 
 [[rules]]
 advice   = "typescript"
-patterns = ["docs/.vitepress/**/*.css", "docs/.vitepress/**/*.ts", "docs/.vitepress/**/*.vue"]
+patterns = ["docs/.vitepress/**/*.css", "docs/.vitepress/**/*.ts", "docs/.vitepress/**/*.vue", "tests/site/**/*.ts"]
 
 [[rules]]
 advice   = "config"

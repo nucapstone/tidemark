@@ -428,6 +428,28 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         return 0 if compared is None else Compared.model_validate(compared).unfed
 
+    @property
+    def vite(self) -> Path:
+        """
+        Locates the `vite` launcher the clone's own `site:install` placed,
+        under the root `node_modules` in a clone holding the root manifest,
+        and under `docs/node_modules` in a clone of a release tagged while
+        the manifest sat in `docs/`.
+        """
+        path = self.clone.path
+
+        return next(
+            (
+                launcher
+                for launcher in (
+                    path / "node_modules" / ".bin" / "vite",
+                    path / "docs" / "node_modules" / ".bin" / "vite"
+                )
+                if launcher.exists()
+            ),
+            path / "node_modules" / ".bin" / "vite"
+        )
+
     def check(self) -> dict[Checked, Check]:
         """
         Brings the samples table up to date inside the clone through
@@ -691,8 +713,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         served    = [
             Popen(
                 [
-                    "../node_modules/.bin/vite", "preview", "--host", self.host,
-                    "--logLevel", "warn", "--outDir",
+                    str(self.vite),
+                    "preview", "--host", self.host, "--logLevel", "warn", "--outDir",
                     str(site),
                     "--port",
                     str(port),

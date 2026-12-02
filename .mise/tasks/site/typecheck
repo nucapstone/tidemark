@@ -15,5 +15,5 @@ node_modules/.bin/tsc \
   --incremental \
   --noEmit \
   --project docs/.vitepress \
-  --tsBuildInfoFile ../.cache/tsc/site.tsbuildinfo \
+  --tsBuildInfoFile .cache/tsc/site.tsbuildinfo \
   "$@"

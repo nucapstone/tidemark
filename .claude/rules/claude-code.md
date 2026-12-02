@@ -52,7 +52,7 @@ Each definition lists the tools it leaves out under `disallowedTools`, and a `mo
 
 ## The Hooks Package
 
-`.claude/hooks/` is a flat Python package that the repository's own manifest and lockfile cover, so it declares no manifest, no lockfile, no mise config, and no virtual environment of its own. `dev-mode-dirs` in `pyproject.toml` puts `.claude` on the path of every interpreter of the environment and `[tool.pytest].pythonpath` puts it ahead of `tests`, which makes `hooks` importable without installing it. `ast-grep-py` sits in the dev group, and the tests live under `tests/py/hooks/` beside the rest of the suite.
+`.claude/hooks/` is a flat Python package that the repository's own manifest and lockfile cover, so it declares no manifest, no lockfile, no mise config, and no virtual environment of its own. `dev-mode-dirs` in `pyproject.toml` puts `.claude` on the path of every interpreter of the environment and `[tool.pytest].pythonpath` puts it ahead of `tests/py`, which makes `hooks` importable without installing it. `ast-grep-py` sits in the dev group, and the tests live under `tests/py/hooks/` beside the rest of the suite.
 
 | **Piece** | **What It Does** |
 |---|---|

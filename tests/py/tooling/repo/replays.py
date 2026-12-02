@@ -1321,6 +1321,27 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
 
 
+@mark.parametrize(
+    "placed",
+    [Path("node_modules"), Path("docs") / "node_modules"],
+    ids = ["root", "docs"]
+)
+@mark.usefixtures("data")
+def test_a_replay_serves_through_the_vite_launcher_the_clone_installed(placed: Path):
+    """
+    Asserts that a replay starts the `vite` launcher in the `node_modules`
+    its clone's install made, at the root for a release holding the root
+    manifest and under `docs/` for one tagged before the manifest moved.
+    """
+    replay   = Replay(tag="1.1.0")
+    launcher = replay.clone.path / placed / ".bin" / "vite"
+
+    launcher.parent.mkdir(parents=True)
+    launcher.touch()
+
+    assert replay.vite == launcher
+
+
 def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():
     """
     Asserts that the snapshot check a replay runs names each test file

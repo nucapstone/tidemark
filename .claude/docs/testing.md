@@ -211,9 +211,9 @@ The native `[tool.pytest]` table in `pyproject.toml` carries the suite's configu
 | `markers` | `afresh`, `data`, `network`, `reads`, `slow` | The registered marks above |
 | `norecursedirs` | `["common", "fixtures"]` | The helpers and the fixtures are never collected as tests |
 | `python_files` | `["*.py"]` | A test module is named for its surface with no `test_` prefix, and pytest still skips `conftest.py` |
-| `pythonpath` | `[".claude", "tests"]` | `common/` imports as a package from any test module, and `hooks` imports from `.claude` ahead of `tests`, whose own `tests/py/hooks/` would otherwise shadow it, since the `.pth` line `dev-mode-dirs` writes places `.claude` after `site-packages` |
+| `pythonpath` | `[".claude", "tests/py"]` | `common/` imports as a package from any test module, and `hooks` imports from `.claude` ahead of `tests/py`, whose own `hooks/` would otherwise shadow it, since the `.pth` line `dev-mode-dirs` writes places `.claude` after `site-packages` |
 | `strict` | `true` | Every strictness option pytest 9 has, so an unknown option, an unregistered mark, an expected failure that passes, and a duplicated parametrize id each fail the run |
-| `testpaths` | `["tests"]` | The suite root |
+| `testpaths` | `["tests/py"]` | The suite root |
 
 Coverage runs through `[tool.coverage.run]` with `branch = true`, `source = [".claude/hooks", "src/tidemark"]`, and the data file at `.cache/coverage/data`. The hooks sit inside the gate rather than beside it, because they decide every editing tool call and a dropped branch there would otherwise pass the `🤿 Suite` row unseen.
 
