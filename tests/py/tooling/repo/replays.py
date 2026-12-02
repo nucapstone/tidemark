@@ -1318,6 +1318,7 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     assert addresses == [f"http://127.0.0.1:{port}/" for port in ports]
     assert [argv[argv.index("--port") + 1] for argv in started] == list(map(str, ports))
     assert {argv[argv.index("--logLevel") + 1] for argv in started} <= {"warn"}
+    assert {argv[0] for argv in started} == {str(replay.vite)}
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
 
 

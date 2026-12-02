@@ -149,6 +149,16 @@ def test_every_repository_advisory_is_reachable(key: str, payload: Payload):
     assert key in payload.verdict().advice
 
 
+def test_the_build_skill_names_a_step_for_the_commit():
+    """
+    Pins the step `Build.skipped` reads up to, so the advisory never reads a
+    whole log as coming ahead of a commit it names nowhere.
+    """
+    assert "short name: Proceed → /commit" in (
+        ROOT / ".claude/skills/build/SKILL.md"
+    ).read_text(encoding="utf-8")
+
+
 @mark.parametrize(("key", "relative"), sorted(ABOVE.items()))
 def test_every_parent_level_advisory_is_reachable(
     key       : str,
@@ -183,14 +193,15 @@ def test_the_entry_advisory_is_reachable():
     assert "entry" in Payload.session().verdict().advice
 
 
-def test_the_build_skill_names_a_step_for_the_commit():
+def test_the_links_advisory_is_reachable(workspace: Path):
     """
-    Pins the step `Build.skipped` reads up to, so the advisory never reads a
-    whole log as coming ahead of a commit it names nowhere.
+    Pins that a line written to the decisions queue naming a number without
+    its link still produces the advisory asking for the link.
     """
-    assert "short name: Proceed → /commit" in (
-        ROOT / ".claude/skills/build/SKILL.md"
-    ).read_text(encoding="utf-8")
+    written = workspace / ".cache" / "decisions" / "pending.md"
+    payload = Payload.tool_call("Write", {"content": "#1", "file_path": str(written)})
+
+    assert "links" in payload.verdict().advice
 
 
 @mark.parametrize(
@@ -216,15 +227,12 @@ def test_every_handoff_advisory_is_reachable(key: str, project: Project):
     assert key in handing(key, project).verdict().advice
 
 
-def test_the_links_advisory_is_reachable(workspace: Path):
+def test_the_skipped_advisory_is_reachable(building: Path):
     """
-    Pins that a line written to the decisions queue naming a number without
-    its link still produces the advisory asking for the link.
+    Pins that a commit in a build with an open step still produces the
+    advisory naming it.
     """
-    written = workspace / ".cache" / "decisions" / "pending.md"
-    payload = Payload.tool_call("Write", {"content": "#1", "file_path": str(written)})
-
-    assert "links" in payload.verdict().advice
+    assert "skipped" in Payload.bash("git commit -m x", building).verdict().advice
 
 
 @mark.parametrize(
@@ -268,9 +276,11 @@ def test_each_guide_lists_no_scope_the_form_lacks(opening: str, relative: str):
     } == set(Advice.declared().form.scopes)
 
 
-def test_the_skipped_advisory_is_reachable(building: Path):
+def test_the_typescript_advisory_reaches_the_site_suite():
     """
-    Pins that a commit in a build with an open step still produces the
-    advisory naming it.
+    Pins that an edit to a test under `tests/site/` still produces the
+    TypeScript advisory.
     """
-    assert "skipped" in Payload.bash("git commit -m x", building).verdict().advice
+    payload = Payload.edit(ROOT / "tests/site/config/bundled.test.ts")
+
+    assert "typescript" in payload.verdict().advice
