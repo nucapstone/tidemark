@@ -27,7 +27,6 @@ from polars          import DataFrame, Float64, List, String, col, concat, datet
 from pydantic        import AliasPath, AwareDatetime, BeforeValidator, Field, field_validator
 from re              import search
 from requests        import HTTPError, RequestException, Response, Session
-from tenacity        import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
 from turbohtml       import parse
 from typing          import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
@@ -471,16 +470,10 @@ class CoopsInventory(CoopsFetched):
         )
 
     @classmethod
-    @retry(
-        reraise = True,
-        retry   = retry_if_exception_type(Unlisted),
-        stop    = stop_after_attempt(3),
-        wait    = wait_fixed(5)
-    )
     def from_station(cls, identifier: str) -> Self:
         """
         Asks the inventory for the station NOAA files under `identifier`,
-        asking again 5 s later, twice at most, where it answers with an
+        asking again as `patience` sets out where it answers with an
         envelope listing no stretch, which the inventory sometimes does for
         a station holding many.
 
@@ -489,9 +482,15 @@ class CoopsInventory(CoopsFetched):
 
         Raises:
             HTTPError: When the answer is not XML, or its envelope still
-                       lists no stretch, as `payload` sets out.
+                       lists no stretch on the last attempt, as `payload`
+                       sets out.
         """
-        return cls.fetched("/response.jsp", format="xml", stationId=identifier)
+        return cls.answered(
+            f"{cls.service}/response.jsp",
+            format    = "xml",
+            read      = lambda response: cls.model_validate(cls.payload(response)),
+            stationId = identifier
+        )
 
     def months(self, after: datetime | None, *, air: bool = False) -> list[datetime]:
         """
@@ -559,6 +558,14 @@ class CoopsInventory(CoopsFetched):
             )
 
         return {"stretches": stretches}
+
+    @classmethod
+    def refused(cls, error: BaseException) -> bool:
+        """
+        Reads whether `error` is a refusal a later attempt may pass, as
+        every CO-OPS record does, or the envelope listing no stretch.
+        """
+        return super().refused(error) or isinstance(error, Unlisted)
 
 
 class CoopsLevels(CoopsFetched):

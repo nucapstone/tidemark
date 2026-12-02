@@ -24,9 +24,11 @@ export const SidebarRule = defineComponent({
     const shown                     = useElementVisibility(element)
     const visibility                = useDocumentVisibility()
     const motion                    = usePreferredReducedMotion()
+    const settled                   = ref(false)
     const wiggling                  = ref(false)
     whenever(() => shown.value && visibility.value === 'visible', () => {
       wiggling.value = motion.value === 'no-preference'
+      settled.value  = true
     }, { once: true })
     onClickOutside(element, () => { if (shown.value) close() }, { ignore: ['.VPSidebar'] })
     watch(isOpen, open => {
@@ -39,7 +41,8 @@ export const SidebarRule = defineComponent({
       return (
         <button
           aria-controls='VPSidebarNav' aria-expanded={isOpen.value} aria-label={name} class='tm-rule'
-          data-wiggling={wiggling.value || undefined} onAnimationend={() => { wiggling.value = false }}
+          data-settled={settled.value || undefined} data-wiggling={wiggling.value || undefined}
+          onAnimationend={() => { wiggling.value = false }}
           onClick={toggle} ref={element} title={name} type='button'
         >
           <span aria-hidden='true' class={isOpen.value ? 'vpi-chevron-left' : 'vpi-chevron-right'} />

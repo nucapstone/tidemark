@@ -333,8 +333,8 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
     "answers, waits, message",
     [
         param(
-            [coops_inventory()] * 3,
-            2,
+            [coops_inventory()] * 10,
+            9,
             "lists no stretch of readings",
             id = "no stretch"
         ),
@@ -354,18 +354,19 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     waits     : int
 ):
     """
-    Asserts that an inventory answer that is not XML raises at once, and
-    one whose envelope still lists no stretch of any kind once asked three
-    times, 5 s apart, raises too, each naming the address, so the station
-    fails with a line of its own rather than reading as one holding nothing
-    to fetch or ending the command before the lines of every other station.
+    Asserts that an inventory answer that is not XML raises at once, and one
+    whose envelope still lists no stretch of any kind on the tenth attempt,
+    each after the host's wait, raises too, each naming the address, so the
+    station fails with a line of its own rather than reading as one holding
+    nothing to fetch or ending the command before the lines of every other
+    station.
     """
     answering(CoopsInventory, *answers)
 
     with raises(HTTPError, match=f"service.test/asked {message}"):
         CoopsInventory.from_station("8419317")
 
-    assert waited == approx([5.0] * waits)
+    assert len(waited) == waits
 
 
 def test_a_coops_inventory_listing_no_stretch_is_asked_again(
@@ -374,7 +375,8 @@ def test_a_coops_inventory_listing_no_stretch_is_asked_again(
 ):
     """
     Asserts that an inventory answering once with an envelope listing no
-    stretch is asked again 5 s later and read from its second answer.
+    stretch is asked again once the host reopens, after a wait drawn from
+    the first second, and read from its second answer.
     """
     answering(
         CoopsInventory,
@@ -383,7 +385,8 @@ def test_a_coops_inventory_listing_no_stretch_is_asked_again(
     )
 
     assert CoopsInventory.from_station("8419317").newest == utc(2025, 3, 31, 23, 54)
-    assert waited == approx([5.0])
+    assert len(waited) == 1
+    assert 0 <= waited[0] <= 1
 
 
 def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Answering):
