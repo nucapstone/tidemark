@@ -275,6 +275,23 @@ def test_the_sensors_paragraph_names_each_sensor_s_jump(
     )
 
 
+def test_the_sensors_paragraph_names_the_product_of_each_jump(
+    findings : Findings,
+    labels   : DataFrame
+):
+    """
+    Asserts that the paragraph above the table of sensor changes names the
+    product each sensor jump measures, once for each jump.
+    """
+    sensors = findings.labeled(labels).filter(col("kind") == "sensor", "corrected")
+    written = findings.raised(labels)
+
+    assert all(
+        written.count(f" on {product} moving by ") == count
+        for product, count in sensors["product"].value_counts().iter_rows()
+    )
+
+
 def test_the_shipped_departures_hold_no_gauge_the_lab_drops(findings: Findings):
     """
     Asserts that no gauge the lab drops has a row in the departures the

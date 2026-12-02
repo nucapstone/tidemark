@@ -288,9 +288,10 @@ class Findings(Tables):
         Writes the paragraphs the jumps page opens its sensor changes on,
         one for each sensor change with a jump measured, naming the change,
         whether each 95% interval holds zero with the correction applied,
-        the jump at each gauge it touches, named by the gauge's label, the
-        fewest and the most passes on either side, and each product another
-        sensor change measures that holds too few passes here.
+        the jump at each gauge and product it touches, named by the gauge's
+        label and the product's name, the fewest and the most passes on
+        either side, and each product another sensor change measures that
+        holds too few passes here.
 
         Args:
             labels: The label the site gives each gauge, under `label`,
@@ -304,25 +305,25 @@ class Findings(Tables):
             fewest, most = frame.select(self.passes()).row(0)
             lacking      = sorted(products - set(frame["product"]))
             each         = (
-                frame.sort("label")
+                frame.sort("label", "product")
                      .select(
                          format(
-                             "the residual at {} moving by {} cm",
+                             "the residual at {} on {} moving by {} cm",
                              "label",
+                             "product",
                              "said_jump"
                          )
                      )
                      .to_series()
-                     .unique(maintain_order=True)
                      .to_list()
             )
 
             return (
                 f"The change named *{change}* "
-                f"{'left zero inside' if held else 'moved zero outside'} "
-                f"{'each' if frame[KEY].n_unique() > 1 else 'its'} gauge's 95% "
-                f"interval with the crossover correction applied, "
-                f"{Promises.listed(each)} over {fewest} to {most} passes a side"
+                    f"{'left zero inside' if held else 'moved zero outside'} "
+                    f"{'each' if frame[KEY].n_unique() > 1 else 'its'} gauge's 95% "
+                    f"interval with the crossover correction applied, "
+                    f"{Promises.listed(each)} over {fewest} to {most} passes a side"
                 + (
                     f", whereas {Promises.listed(lacking)} "
                     f"{'holds' if len(lacking) == 1 else 'hold'} too few passes to "

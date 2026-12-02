@@ -46,9 +46,9 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 <!-- tidemark-jumps-raised -->
 
-The change named *Both sensors raised* left zero inside each gauge's 95% interval with the crossover correction applied, the residual at Machias, radar moving by 2.7 cm and the residual at Machias, ultrasonic moving by −9.0 cm over 5 to 7 passes a side, whereas Level 3 Unsmoothed holds too few passes to reach `min-passes` on at least one side.
+The change named *Both sensors raised* left zero inside each gauge's 95% interval with the crossover correction applied, the residual at Machias, radar on Level 2 Unsmoothed moving by 2.7 cm and the residual at Machias, ultrasonic on Level 2 Unsmoothed moving by −9.0 cm over 5 to 7 passes a side, whereas Level 3 Unsmoothed holds too few passes to reach `min-passes` on at least one side.
 
-The change named *Level dropped, cause unknown* moved zero outside its gauge's 95% interval with the crossover correction applied, the residual at Town Pier, Jonesport moving by 40.6 cm and the residual at Town Pier, Jonesport moving by 41.2 cm over 6 to 12 passes a side.
+The change named *Level dropped, cause unknown* moved zero outside its gauge's 95% interval with the crossover correction applied, the residual at Town Pier, Jonesport on Level 2 Unsmoothed moving by 40.6 cm and the residual at Town Pier, Jonesport on Level 3 Unsmoothed moving by 41.2 cm over 6 to 12 passes a side.
 
 <!-- /tidemark-jumps-raised -->
 
