@@ -119,7 +119,7 @@
             }
         },
         {
-            "files" : ["**/docs/kit/**", "**/tests/kit/**"],
+            "files" : ["**/docs/kit/**", "**/tests/site/kit/**"],
             "rules" : {"no-restricted-imports": "off"}
         }
     ],

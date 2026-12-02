@@ -75,7 +75,7 @@ This deletion proceeds without a fresh approval prompt, because the user already
 
 ### A Removal That Stops Partway
 
-`git worktree remove` removes a worktree's ignored build output, such as `.venv/`, `.cache/`, and `docs/node_modules/`, along with its tracked files. Where it still stops with `error: failed to delete '<path>': Directory not empty`, the failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`. The directory then drops out of `git worktree list` while its `.git` file points at a missing gitdir, so `worktree remove --force` no longer works as a retry.
+`git worktree remove` removes a worktree's ignored build output, such as `.venv/`, `.cache/`, and `node_modules/`, along with its tracked files. Where it still stops with `error: failed to delete '<path>': Directory not empty`, the failure is not atomic, in that the command still strips the worktree's gitdir metadata from `.bare/worktrees/`. The directory then drops out of `git worktree list` while its `.git` file points at a missing gitdir, so `worktree remove --force` no longer works as a retry.
 
 Recovery runs only after Step 3 confirmed `git status --porcelain` is empty, which establishes that what remains is disposable build output rather than work at stake. It moves the de-registered directory into scratch under a name ending in `.junk` rather than removing it, since `hooks.bash` denies an `rm`, and the sweep removes it when the turn ends:
 

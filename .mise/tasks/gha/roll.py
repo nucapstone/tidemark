@@ -127,7 +127,7 @@ class Covered(BaseModel, extra="forbid", frozen=True):
     """
 
     locked: ClassVar[tuple[str, ...]] = (
-        ".mise/mise.lock", "docs/bun.lock", "uv.lock"
+        ".mise/mise.lock", "bun.lock", "uv.lock"
     )
     """
     The lockfiles pinning what the checks run with, below the checkout.

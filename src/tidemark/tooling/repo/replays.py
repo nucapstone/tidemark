@@ -691,7 +691,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         served    = [
             Popen(
                 [
-                    "node_modules/.bin/vite", "preview", "--host", self.host,
+                    "../node_modules/.bin/vite", "preview", "--host", self.host,
                     "--logLevel", "warn", "--outDir",
                     str(site),
                     "--port",

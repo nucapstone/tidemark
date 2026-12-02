@@ -32,8 +32,8 @@ export default defineConfig({
     ...SCHEMES.map(scheme => ({ name: scheme, testMatch: 'axe.spec.ts', use: { colorScheme: scheme } })),
     { name: 'width', testMatch: ['picker.spec.ts', 'width.spec.ts'], use: { colorScheme: 'light' } }
   ],
-  reporter      : '../tests/common/browser/reporter.ts',
-  testDir       : '../tests/browser',
+  reporter      : '../../../tests/site/common/browser/reporter.ts',
+  testDir       : '../../../tests/site/browser',
 
   use: {
     baseURL        : baseURL,
@@ -49,7 +49,7 @@ export default defineConfig({
   },
 
   webServer: {
-    command : `node_modules/.bin/vitepress serve --port ${port}`,
+    command : `../node_modules/.bin/vitepress serve --port ${port}`,
     cwd     : docsDir(import.meta.url),
     timeout : 180_000,
     url     : baseURL

@@ -1,9 +1,9 @@
-import fixture from '../../../tests/common/reproduce/suite.json' with { type: 'json' }
+import fixture from '../../../../../tests/site/common/reproduce/suite.json' with { type: 'json' }
 
 import fs from 'node:fs'
 
 /**
- * How the tests of one module folder under `tests/` ended, how long they ran,
+ * How the tests of one module folder under `tests/py/` ended, how long they ran,
  * and how many tests each of its modules holds, in the order of their paths.
  */
 interface Folder {

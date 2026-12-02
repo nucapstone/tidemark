@@ -48,10 +48,10 @@ const TESTS = new Intl.NumberFormat('en-US')
 const TICK = 34
 /**
  * The tests of each module, in a lane for each folder directly under
- * `tests/`, the lanes and their modules in the order of their paths, as the
+ * `tests/py/`, the lanes and their modules in the order of their paths, as the
  * suite's recorded run counted them.
  */
-const lanes = [...Map.groupBy(data.folders, ({ folder }) => folder.split('/', 2).join('/'))]
+const lanes = [...Map.groupBy(data.folders, ({ folder }) => folder.split('/', 3).join('/'))]
   .map(([folder, held]) => ({ folder, modules: held.flatMap(({ modules }) => modules) }))
 /**
  * The tests each folder holds, all of them together, and the most any one
@@ -85,7 +85,7 @@ function shuffled<Each>(all: readonly Each[]): Each[] {
 }
 
 /**
- * The suite as `mise test` runs it: a lane for each folder under `tests/`,
+ * The suite as `mise test` runs it: a lane for each folder under `tests/py/`,
  * long as the tests it holds, and a block in it for each module, long as the
  * module's tests, each block filling as a worker finishes it, the count of
  * tests passed climbing as they do. The blocks and the totals are the suite's
