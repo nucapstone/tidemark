@@ -356,6 +356,19 @@
     annote    = {Tidemark reads the Expert and Unsmoothed files of PO.DAAC's Level 2 Low Rate product, the sea surface height above the WGS 84 ellipsoid on each pass's KaRIn swath beside the corrections and the quality flags, through PO.DAAC's OPeNDAP service, or from the whole pass its archive serves where the service holds none, keeping the pixels within reach of a gauge on every line crossing the box for an Expert file and on the lines within reach for an Unsmoothed one. The pass schedule's tables and every swath the maps draw are computed from the passes a fetch keeps.}
 }
 
+@article{szpilka2016,
+    author   = {Szpilka, Christine and Dresback, Kendra and Kolar, Randall and Feyen, Jesse and Wang, Jindong},
+    title    = {Improvements for the Western North Atlantic, Caribbean and Gulf of Mexico ADCIRC Tidal Database (EC2015)},
+    journal  = {Journal of Marine Science and Engineering},
+    year     = {2016},
+    volume   = {4},
+    number   = {4},
+    pages    = {72},
+    doi      = {10.3390/jmse4040072},
+    priority = {prio2},
+    annote   = {Szpilka and colleagues describe EC2015, the tidal database the US Army Corps of Engineers publishes for the western North Atlantic, the Caribbean, and the Gulf of Mexico, computed with the ADCIRC circulation model on a mesh of about two million nodes that reaches into the bays and estuaries along the coast, and giving each node's amplitude and phase for 37 constituents. Its constants serve as boundary conditions for local models, and its makers state they are not meant for navigation. Tidemark reads it where a gauge's pixels see other water than the gauge does, carrying the constants fitted to the gauge's own record to each pixel by the ratio of EC2015's constants at the pixel and at the gauge, so the tide's difference across the few kilometers between them comes out of the pass's residual.}
+}
+
 @article{theodoro2023,
     author   = {Theodoro, Fagner Lopes and Sanches, Arthur Carniato and Cruz, Thiago Alberto Cabral da and Santos, Rodrigo Couto and Flumignan, Danilton Luiz and Jesus, Fernanda Lamede Ferreira de},
     title    = {Low-Cost Ultrasonic Sensors for In-Field Experimentation Data Collection},

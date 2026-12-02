@@ -23,7 +23,7 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 | [Eastport](offsets.md?gauge=NWLON_8410140) | 113 | 2 | 0.6 | 5.5 | 5.5 | 4.5 | 1.4 | 3.5 | 1.000 |
 | [Portland](offsets.md?gauge=NWLON_8418150) | 163 | 2 | 6.2 | 4.2 | 7.4 | 6.4 | 5.9 | 2.6 | 0.999 |
 | [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 160 | 6 | 4.1 | 5.2 | 6.6 | 5.2 | 3.3 | 3.2 | 0.999 |
-| [Seavey Island](offsets.md?gauge=NWLON_8419870) | 113 | 0 | 2.8 | 13.6 | 13.9 | 11.8 | 3.2 | 10.4 | 0.992 |
+| [Seavey Island](offsets.md?gauge=NWLON_8419870) | 110 | 3 | 2.9 | 5.2 | 5.9 | 4.7 | 2.9 | 3.2 | 0.999 |
 
 <!-- /tidemark-statistics-anchors -->
 
@@ -75,7 +75,7 @@ The figure below sets each gauge's mean height above its neighbor beside its med
 
 <!-- tidemark-statistics-published -->
 
-Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.7 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at each gauge spread no wider than at the anchors, so each residual there is almost all the gauge's own share of [the residual's parts](../methods/comparison.md#the-residual-and-its-parts), $\epsilon_d - \epsilon_z$, the same at every pass.
+Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.7 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at each gauge spread wider than at some anchor.
 
 <!-- /tidemark-statistics-published -->
 

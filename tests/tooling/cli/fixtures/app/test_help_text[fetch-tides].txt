@@ -1,0 +1,21 @@
+Usage: tidemark fetch tides [OPTIONS]
+
+Fetches what each gauge's head reads into data/gauges/, as the heads setting    
+names them: the EC2015 tidal database Szpilka and colleagues computed, cut to   
+the box around every gauge's reach into data/gauges/ec2015/, and NOAA's         
+six-minute predicted tide on MSL at each harmonic station a head read from NOAA 
+reads, each year from SWOT's launch on into data/gauges/predictions/.           
+
+The database downloads where the directory does not hold its cut yet, or under  
+--refresh in any case, and is kept only once its SHA-256 digest matches the one 
+it first gave. Each station's predictions download for each year its directory  
+does not hold.                                                                  
+
+Closes on Fetched or Kept beside data/gauges/, over a ledger naming the cut's   
+nodes and each station's years, and exits 1 when a server refuses a request or  
+the database answers with bytes whose digest differs.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --refresh  Download the database again, replacing the cut held. [default:    │
+│            False]                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯

@@ -18,7 +18,7 @@ from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.motion       import MidasTable
 from tidemark.analysis.geodesy.realizations import FrameChange
 from tidemark.analysis.geodesy.sphere       import Position
-from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.analysis.pipeline.config      import PipelineConfig, Reference
 from tidemark.analysis.pipeline.graph       import checked
 from tidemark.site.identity.logs            import pool
 from tidemark.sources.gauges.catalog        import Catalog
@@ -394,8 +394,8 @@ def heights(
     height to `GeoidGrid.EPOCH` by the land's motion beneath its gauge. On
     the ellipsoid, every column those steps add stays empty.
 
-    The samples are those `Samples.nearby` gathers from the files the
-    snapshot of the samples table lists. Each pass's samples reduce through
+    The samples are those `Samples.taken` keeps of the files the snapshot
+    of the samples table lists. Each pass's samples reduce through
     `Gathered.reduced` in the order of their instants and, among the samples
     of one line, which share its instant, of their positions, and the
     bootstrap of each draws from the generator that `PipelineConfig.drawn`
@@ -421,24 +421,10 @@ def heights(
     """
     keys   = [KEY, "cycle_number", "pass_number"]
     navd88 = config.reference is Reference.NAVD88
-    usable = samples.record.nearby(
-        config,
-        stations,
-        samples.paths,
-        usable = True
-    ).filter("usable")
-    chosen = (
-        usable.group_by(*keys, "product")
-              .len()
-              .filter(col("len") >= config.min_samples)
-              .sort(col("product") == Level.L3, descending=True)
-              .unique(keys, keep="first", maintain_order=True)
-              .select(*keys, "product")
-    )
-    taken = (
-        usable.join(chosen, on=[*keys, "product"])
-              .sort(*keys, "time", "latitude", "longitude")
-              .collect(engine="streaming")
+    taken  = (
+        samples.record.taken(config, stations, samples.paths)
+               .sort(*keys, "time", "latitude", "longitude")
+               .collect(engine="streaming")
     )
     if taken.is_empty():
         return PassHeightSchema.empty().select(PassHeightSchema.columns())

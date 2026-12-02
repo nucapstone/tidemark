@@ -134,6 +134,14 @@
         "year"    : "2026"
     },
     {
+        "authors" : "Szpilka et al.",
+        "journal" : "Journal of Marine Science and Engineering",
+        "key"     : "szpilka2016",
+        "title"   :
+            "Improvements for the Western North Atlantic, Caribbean and Gulf of Mexico ADCIRC Tidal Database (EC2015)",
+        "year"    : "2016"
+    },
+    {
         "authors" : "Theodoro et al.",
         "journal" : "Ciência e Agrotecnologia",
         "key"     : "theodoro2023",
