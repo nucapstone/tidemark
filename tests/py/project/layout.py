@@ -65,9 +65,10 @@ def test_every_file_sits_in_a_subpackage_of_a_group(held: list[Path]):
 
 def test_the_suite_loads_its_conftest_once():
     """
-    Asserts that `tests/py/conftest.py` is loaded only as the `tests.py.conftest`
-    module pytest registers, since importing it as `conftest` under
-    `--import-mode=importlib` would load the file a second time.
+    Asserts that `tests/py/conftest.py` is loaded only as the
+    `tests.py.conftest` module pytest registers, since importing it as
+    `conftest` under `--import-mode=importlib` would load the file a second
+    time.
     """
     assert "conftest" not in modules
 

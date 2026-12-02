@@ -970,15 +970,9 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     assert (made[0], made[-1]) == ("uv audit --locked", INSTALL)
     assert sorted(made) == sorted(
         [
-            "bun audit",
-            "bun install --dry-run --frozen-lockfile",
-            AUDIT,
-            CHECK,
-            GENERATE,
-            INSTALL,
-            LOCK,
-            MINIMUM,
-            "uv audit --locked",
+            "bun audit", "bun install --dry-run --frozen-lockfile", AUDIT,
+            CHECK, GENERATE, INSTALL,
+            LOCK, MINIMUM, "uv audit --locked",
             *(f"uv audit --locked --script {script}" for script in scripts)
         ]
     )

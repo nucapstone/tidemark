@@ -66,20 +66,6 @@ def test_a_build_that_fails_records_no_digest(fp: FakeProcess, talk: Talk):
     assert talk.stale
 
 
-@mark.parametrize("gone", ["index.html", "read.sha256", "slides.json"])
-def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
-    """
-    Asserts that a build whose page, whose recorded digest, or whose beats
-    of each slide have gone needs building again, however current the files
-    it read.
-    """
-    assert not built.stale
-
-    (built.built / gone).unlink()
-
-    assert built.stale
-
-
 def test_a_talk_needs_building_until_a_build_records_what_it_read(
     fp   : FakeProcess,
     talk : Talk
@@ -98,6 +84,43 @@ def test_a_talk_needs_building_until_a_build_records_what_it_read(
     (talk.folder / "index.html").write_text("changed\n", encoding="utf-8")
 
     assert talk.stale
+
+
+@mark.parametrize("gone", ["index.html", "read.sha256", "slides.json"])
+def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
+    """
+    Asserts that a build whose page, whose recorded digest, or whose beats
+    of each slide have gone needs building again, however current the files
+    it read.
+    """
+    assert not built.stale
+
+    (built.built / gone).unlink()
+
+    assert built.stale
+
+
+def test_the_digest_reads_a_file_gone_as_empty(fp: FakeProcess, talk: Talk):
+    """
+    Asserts that a file the last build read and that has gone since counts
+    as empty, so its loss changes the digest as emptying it would, and that
+    a talk no build has listed holds no digest.
+    """
+    building(
+        fp,
+        talk,
+        read = ["docs/classroom/presentations/1.0/index.html", "docs/gone.ts"]
+    )
+    talk.build()
+    gone    = talk.root / "docs" / "gone.ts"
+    digests = [talk.digest]
+
+    for content in (b"", b"export {}\n"):
+        gone.write_bytes(content)
+        digests.append(talk.digest)
+
+    assert digests[0] == digests[1] != digests[2]
+    assert Talk(name="0.9").digest is None
 
 
 @mark.parametrize(
@@ -125,29 +148,6 @@ def test_serving_previews_the_build_and_opens_the_browser(
     assert fp.calls[0][-len(opened) :] == opened
 
 
-def test_the_digest_reads_a_file_gone_as_empty(fp: FakeProcess, talk: Talk):
-    """
-    Asserts that a file the last build read and that has gone since counts
-    as empty, so its loss changes the digest as emptying it would, and that
-    a talk no build has listed holds no digest.
-    """
-    building(
-        fp,
-        talk,
-        read = ["docs/classroom/presentations/1.0/index.html", "docs/gone.ts"]
-    )
-    talk.build()
-    gone    = talk.root / "docs" / "gone.ts"
-    digests = [talk.digest]
-
-    for content in (b"", b"export {}\n"):
-        gone.write_bytes(content)
-        digests.append(talk.digest)
-
-    assert digests[0] == digests[1] != digests[2]
-    assert Talk(name="0.9").digest is None
-
-
 def test_the_package_holds_a_talk_in_each_folder_holding_a_page(talk: Talk):
     """
     Asserts that every folder of the package holding a page is a talk, in
@@ -159,6 +159,14 @@ def test_the_package_holds_a_talk_in_each_folder_holding_a_page(talk: Talk):
         (talk.root / Talk.package / folder / page).touch()
 
     assert [named.name for named in Talk.named()] == ["0.9", "1.0"]
+
+
+def test_the_vite_command_sits_in_the_node_modules_at_the_repository_root(talk: Talk):
+    """
+    Asserts that the Vite command a build runs is the launcher the site's
+    install places under the repository root.
+    """
+    assert talk.vite == talk.root / "node_modules" / ".bin" / "vite"
 
 
 @mark.parametrize(

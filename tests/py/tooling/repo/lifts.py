@@ -3,8 +3,8 @@ Pins what each manager reads out of its own report and writes
 into a checkout, with every command a manager runs answered by
 `pytest-subprocess` but the task listing, which mise reads from the
 scratch checkout, the lockfile `uv pip compile` writes answered through
-the `compiled` fixture, and every audit's advisories posed in memory,
-as `tests/py/tooling/repo/registries.py` reads them through the audits' own
+the `compiled` fixture, and every audit's advisories posed in memory, as
+`tests/py/tooling/repo/registries.py` reads them through the audits' own
 commands, beside the rule a lift crosses a major version by, the order a
 write runs its steps in, and the attempts a trial makes in a scratch clone,
 whose environment `tests/py/tooling/repo/clones.py` pins.

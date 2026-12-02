@@ -29,8 +29,8 @@ def checkout(placed: Placer, tmp_path: Path) -> Path:
     """
     Copies the task into a checkout under `tmp_path` holding the two
     manifests and the lockfile, written an hour back with the task, and
-    stands in for `bun`, which appends each call to the checkout's `calls` and exits 1 on the subcommand `FAILS` names where a
-    case sets it.
+    stands in for `bun`, which appends each call to the checkout's `calls`
+    and exits 1 on the subcommand `FAILS` names where a case sets it.
 
     Returns:
         The scratch checkout's root.
@@ -128,7 +128,9 @@ def test_a_failed_prune_runs_again_on_the_next_run(
     "change, words",
     [param(changing(source), [], id=source) for source in SOURCES] + [
         param(
-            lambda checkout: (checkout / "node_modules").rename(checkout.parent / "moved"),
+            lambda checkout: (checkout / "node_modules").rename(
+                checkout.parent / "moved"
+            ),
             [],
             id = "node_modules missing"
         ),
