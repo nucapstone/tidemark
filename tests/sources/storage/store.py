@@ -21,7 +21,7 @@ from pydantic           import BaseModel, ValidationError
 from pydantic_core      import from_json
 from pytest             import Config, MonkeyPatch, TempPathFactory, mark, param, raises
 from struct             import pack, unpack
-from threading          import Barrier, BrokenBarrierError
+from threading          import Barrier, Event
 from types              import SimpleNamespace
 from unittest.mock      import Mock
 
@@ -860,13 +860,37 @@ def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
     """
     # Both threads pass `arrived` before either takes the lock, within 10 s
     # however late the pool starts the second, and a break fails the test.
-    # With the lock held, the second thread never reaches `met`, so its
-    # 0.5 s bounds the test's run (0.54 s measured); without the lock, both
-    # meet there and each computes the fingerprint.
+    # The first thread computes only once the second has asked for the lock,
+    # within 10 s, and a lock the second never asks for fails the test.
     arrived  = Barrier(2, timeout=10)
-    met      = Barrier(2, timeout=0.5)
+    asked    = Event()
+    asks     = []
     computed = []
     located  = PinnedFiles.path
+    lock     = PinnedFiles.lock
+
+    class Watched:
+        """
+        Stands in for the lock, setting `asked` once a second thread asks
+        for it and otherwise holding it as the lock does.
+        """
+
+        def __enter__(self) -> bool:
+            """
+            Counts the ask, then takes the lock.
+            """
+            asks.append(None)
+
+            if len(asks) == 2:
+                asked.set()
+
+            return lock.__enter__()
+
+        def __exit__(self, *error: object):
+            """
+            Releases the lock.
+            """
+            lock.__exit__(*error)
 
     def path(name: str) -> Path:
         arrived.wait()
@@ -874,15 +898,11 @@ def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
         return located(name)
 
     def code() -> str:
-        computed.append(None)
-
-        try:
-            met.wait()
-        except BrokenBarrierError:
-            pass
+        computed.append(asked.wait(10))
 
         return "0" * 16
 
+    monkeypatch.setattr(PinnedFiles, "lock", Watched())
     monkeypatch.setattr(PinnedFiles, "code", staticmethod(cache(code)))
     monkeypatch.setattr(PinnedFiles, "path", staticmethod(path))
     files = Fingerprint(digests=frozendict(), manifest=None)
@@ -895,7 +915,7 @@ def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
             )
         )
 
-    assert len(computed) == 1
+    assert computed == [True]
 
 
 @mark.parametrize(
