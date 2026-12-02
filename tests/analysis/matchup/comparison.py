@@ -635,6 +635,26 @@ def test_each_paragraph_states_the_shipped_numbers(
     assert getattr(comparison, written)(catalog, neighbors) == snapshot
 
 
+@mark.data
+def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
+    catalog    : Catalog,
+    comparison : Comparison,
+    neighbors  : Neighbors
+):
+    """
+    Asserts that the sentence the jumps page sets beside its sensor changes
+    gives the drop at the gauge whose level stepped as the gap before the
+    step less the gap after it, and the day it stepped.
+    """
+    before, after = comparison.sides(catalog, neighbors).filter(
+        col(KEY) == JONESPORT
+    ).to_dicts()
+    sentence = comparison.dropped(catalog, neighbors)
+
+    assert f"dropped {comparison.said(before['gap'] - after['gap'])} cm" in sentence
+    assert "on 2025-10-20" in sentence
+
+
 @mark.parametrize(
     ("table", "rows", "columns", "written", "said"),
     [

@@ -52,7 +52,15 @@ The change named *Level dropped, cause unknown* left zero outside its gauge's 95
 
 <!-- /tidemark-jumps-raised -->
 
-No jump is measured at the radar's replacement on 2025-10-20, since the radar's series holds no reading from 2025-08-05 until that afternoon, leaving too few passes in the window before it. Town Pier in Jonesport dropped 39.3 cm against Cutler Farris Wharf the same day, for a cause no record the project reads gives, as [Levels Published High](statistics.md#levels-published-high) sets out from its neighbor and its passes, and the switches agree with placing that step in the gauge, since each falls months before it and moves SWOT less the gauge across every gauge by far less than that step, as [The Processing Switches](#the-processing-switches) sets out.
+No jump is measured at the radar's replacement on 2025-10-20, since the radar's series holds no reading from 2025-08-05 until that afternoon, leaving too few passes in the window before it.
+
+<!-- tidemark-jumps-dropped -->
+
+Town Pier in Jonesport dropped 39.3 cm against Cutler Farris Wharf on 2025-10-20, for a cause no record the project reads gives, as [Levels Published High](statistics.md#levels-published-high) sets out from its neighbor and its passes.
+
+<!-- /tidemark-jumps-dropped -->
+
+The switches agree with placing that step in the gauge, since each falls months before it and moves SWOT less the gauge across every gauge by far less than that step, as [The Processing Switches](#the-processing-switches) sets out.
 
 <!-- tidemark-jumps-sensors -->
 
