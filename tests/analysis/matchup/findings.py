@@ -6,13 +6,16 @@ and jumps figures draw from them, the jumps tables the jumps page sets, and
 the samples a rebuild from a record reads.
 """
 
-from common.series import utc
-from contextlib    import nullcontext
-from polars        import DataFrame, col, max_horizontal, min_horizontal
-from pytest        import MonkeyPatch, fixture, mark, param
-from types         import SimpleNamespace
+from common.series       import utc
+from contextlib          import nullcontext
+from importlib.resources import files
+from polars              import DataFrame, col, max_horizontal, min_horizontal
+from pytest              import MonkeyPatch, fixture, mark, param
+from tomllib             import loads
+from types               import SimpleNamespace
 
 from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
+from tidemark.analysis.matchup.changes    import Changes
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.pipeline.config    import PipelineConfig
@@ -201,15 +204,40 @@ def test_each_sensor_change_reads_from_its_own_jumps(
                  .to_series()
                  .max()
         )
-        side  = "inside" if held else "outside"
-        whose = "each" if frame[KEY].n_unique() > 1 else "its"
+        lacking = set(sensors["product"]) - set(frame["product"])
+        side    = "inside" if held else "outside"
+        whose   = "each" if frame[KEY].n_unique() > 1 else "its"
+        verb    = "holds" if len(lacking) == 1 else "hold"
 
         assert f"left zero {side} {whose} gauge" in written[change]
         assert f"over {least} to {most} passes a side" in written[change]
-        assert all(
-            f"{product} hold" in written[change]
-            for product in set(sensors["product"]) - set(frame["product"])
+        assert all(product in written[change] for product in lacking)
+        assert not lacking or f" {verb} too few passes" in written[change]
+
+
+def test_each_shipped_sensor_jump_sits_at_a_change_the_package_declares(
+    findings: Findings
+):
+    """
+    Asserts that each sensor jump the shipped table holds names a sensor
+    change `changes.toml` declares, at a gauge the change touches and over
+    the days it spans, so the table agrees with the changes it was measured
+    from.
+    """
+    path     = files("tidemark.analysis.matchup") / "tables" / "changes.toml"
+    declared = {
+        (change.name, station, change.days.start, change.days.end)
+        for change in Changes.model_validate(loads(path.read_text())).changes
+        for station in change.stations
+    }
+
+    assert set(
+        (
+            findings.jumps.filter(col("kind") == "sensor")
+                    .select("change", KEY, "start", "end")
+                    .iter_rows()
         )
+    ) <= declared
 
 
 def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(

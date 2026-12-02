@@ -52,7 +52,7 @@ The change named *Level dropped, cause unknown* left zero outside its gauge's 95
 
 <!-- /tidemark-jumps-raised -->
 
-No jump is measured at the radar's replacement on 2025-10-20, since the radar's series holds no reading from 2025-08-05 until that afternoon, leaving too few passes in the window before it.
+No jump is measured at the replacement of the radar at Machias on 2025-10-20, since the radar's series holds no reading from 2025-08-05 until that afternoon, leaving too few passes in the window before it.
 
 <!-- tidemark-jumps-dropped -->
 
