@@ -14,7 +14,7 @@ from common.granules      import aviso_path, fetched, kin, ledger, level3, liste
 from common.releases      import Releasing, tarred
 from common.samples       import traced
 from common.services      import Answered, Answering
-from concurrent.futures   import ThreadPoolExecutor
+from concurrent.futures   import Future, ThreadPoolExecutor
 from contextlib           import AbstractContextManager, nullcontext
 from datetime             import UTC, datetime
 from filecmp              import cmp
@@ -1028,31 +1028,45 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
     Asserts that closing a fetch once its first pass lands cancels every
     pass still waiting for a thread, rather than waiting on each in turn.
     """
-    subset  = AvisoSubset(reach=reach)
-    passes  = [AvisoPass.named(aviso_path(52, number)) for number in (7, 270, 313)]
-    started = []
-    release = Event()
+    subset    = AvisoSubset(reach=reach)
+    passes    = [AvisoPass.named(aviso_path(52, number)) for number in (7, 270, 313)]
+    started   = []
+    cancelled = Event()
+    submitted = AvisoSubset.submitted
     subset.directory.mkdir(parents=True)
 
     def built(self: AvisoPass, names: list[str], reach: Reach) -> Dataset:
         """
-        Builds a stand-in part, the second pass's once the case has closed
-        the fetch or a second has passed.
+        Builds a stand-in part, the second pass's once the last pass's
+        request is cancelled, within 10 s.
         """
         started.append(self.pass_number)
 
         if self.pass_number == 270:
-            release.wait(timeout=1)
+            cancelled.wait(timeout=10)
 
         return Dataset()
 
+    def watched(self: AvisoSubset, *args: object) -> dict[Future, AvisoPass]:
+        """
+        Submits the passes as `submitted` does, setting `cancelled` once the
+        last pass's request is cancelled.
+        """
+        requests = submitted(self, *args)
+
+        for request, found in requests.items():
+            if found.pass_number == 313:
+                request.add_done_callback(lambda _: cancelled.set())
+
+        return requests
+
     monkeypatch.setattr(AvisoPass, "subset", built)
+    monkeypatch.setattr(AvisoSubset, "submitted", watched)
     fetching = fetched(cores, subset, passes, threads=1)
 
     assert next(fetching) == (passes[0], None)
 
     fetching.close()
-    release.set()
 
     assert 313 not in started
 

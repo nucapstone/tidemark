@@ -87,7 +87,7 @@ def test_the_tests_mirror_each_group_and_subpackage(held: list[Path]):
 
 def test_the_top_of_the_tests_holds_conftest_alone():
     """
-    Asserts that `conftest.py` is the one module at the top of `tests/`, so
-    a test checking the whole project sits in `tests/project/`.
+    Asserts that `conftest.py` is the one module at the top of `tests/py/`,
+    so a test checking the whole project sits in `tests/py/project/`.
     """
     assert [path.name for path in TESTS.glob("*.py")] == ["conftest.py"]

@@ -11,7 +11,7 @@ growth of that interpreter alone.
 
 from collections.abc     import Callable
 from common.interpreters import started
-from common.matchup      import GOOD, TERMS, UNSCREENED, sampled
+from common.matchup      import GOOD, HEADLESS, TERMS, UNSCREENED, sampled
 from common.series       import saved, utc
 from common.services     import FLAGGED, erddap_readings
 from datetime            import date, timedelta
@@ -141,6 +141,7 @@ def matched(gauges: int, root: str):
 
     pairings(
         config   = PipelineConfig(),
+        heads    = HEADLESS,
         heights  = heights,
         ratings  = Ratings(ratings=[]),
         series   = [Snapshot.of(ErddapSeries(station=station)) for station in stations],
@@ -181,6 +182,7 @@ def read(samples: str):
 
     with Measure.over(
         config  = PipelineConfig(),
+        heads   = HEADLESS,
         ratings = Ratings(ratings=[]),
         samples = SimpleNamespace(
             paths  = [samples],

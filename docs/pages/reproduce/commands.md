@@ -422,6 +422,34 @@ Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
 mise run data:fetch:swot --release 1.1.0
 ```
 
+### `tidemark fetch tides`
+
+Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, and NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`.
+
+The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Each station's predictions download for each year its directory does not hold.
+
+Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger naming the cut's nodes and each station's years, and exits 1 when a server refuses a request or the database answers with bytes whose digest differs.
+
+```console
+tidemark fetch tides [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--refresh` | No value | Off | *Download the database again, replacing the cut held* |
+
+Fetch the tidal database and the predicted tides:
+
+```bash
+mise run data:fetch:tides
+```
+
+Pass `--refresh` after `--` to download the database again:
+
+```bash
+mise run data:fetch:tides -- --refresh
+```
+
 ### `tidemark login aviso`
 
 Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.
@@ -707,6 +735,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--gap-trials` | A whole number | Default `500` | *The stretches of each length in `gap_hours` hidden at each anchor* |
 | `--gnss-radius-m` | A whole number | Default `25000` | *The distance in meters from a gauge within which its land motion is read from the GNSS station whose vertical rate NGL measures with the smallest uncertainty, 25,000 meters by default, among the stations whose series spans `gnss_span_years`. A gauge with no such station inside the distance reads the nearest one beyond it. NGL's long-running stations along the Maine coast agree on one vertical rate within their uncertainties, so the most certain station near a gauge stands for the land beneath it as well as the nearest does* |
 | `--gnss-span-years` | A number | Default `3.0` | *The fewest years a GNSS station's series spans for its vertical rate to be read, 3 by default, the shortest span over which the MIDAS estimator NGL computes each rate with tolerates one step in the series, such as an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552, derive, whereas a step in a shorter series can bias the rate without bound, a figure derived for a series without gaps. MIDAS pairs readings a year apart wherever the series allows, so a signal repeating each year leaves the rate unbiased* |
+| `--heads` | Settings, each under its key | Default `frozendict({'NWLON_8419870': Head(source=<HeadSource.NOAA: 'noaa'>, fitted=None, station='8423898')})` | *The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth* |
 | `--height` | One of `ssh-karin`, `ssh-karin-2` | Default `ssh-karin-2` | *The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast* |
 | `--jump-cycles` | A whole number | Default `4` | *The most repeats of SWOT's 21-day orbit each window around a known change holds when `tidemark measure` measures the jump the change makes, 4 by default and from 1 to 12, so every track is crossed about as often on either side of the change. A window shortens to the whole repeats the samples on the shorter side span* |
 | `--max-deviations` | A number | Default `3.0` | *The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clipped` reduction reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out* |

@@ -20,7 +20,7 @@ from statistics      import NormalDist
 from tempfile        import TemporaryDirectory
 from typing          import Self
 
-from tidemark.analysis.matchup.pairing import Pairing
+from tidemark.analysis.matchup.pairing import Pairing, headed
 from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.gauges.ratings   import Ratings
@@ -63,15 +63,21 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The gauge's series.
     """
 
+    heads: InstanceOf[DataFrame] | None = None
+    """
+    The head of each pass at the gauge, which `Pairing.leveled` adds to the
+    gauge's level, where `PipelineConfig.heads` names one for the gauge.
+    """
+
     @cached_property
     def differences(self) -> DataFrame | None:
         """
         Pairs each sample with the gauge's level at the sample's instant
-        through `Pairing.leveled`, and takes the level from the sample's
-        height above the mean sea surface, then the median of that
-        difference for each product and correction at the gauge, so the
-        gauge's datum and the mean sea surface's offset from it both come
-        out.
+        through `Pairing.leveled`, plus its pass's head where `heads` holds
+        the gauge's, and takes the level from the sample's height above
+        the mean sea surface, then the median of that difference for each
+        product and correction at the gauge, so the gauge's datum and the
+        mean sea surface's offset from it both come out.
 
         Returns:
             One row per sample and correction whose readings on either side
@@ -86,11 +92,13 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         paired = (
             Pairing(
+                heads          = self.heads,
                 passes         = passes,
                 series         = self.series,
                 window_minutes = self.config.window_minutes
             )
-            .leveled.explode("corrected", "above")
+            .leveled.drop("gauge_navd88")
+            .explode("corrected", "above")
             .with_columns(difference=col("above") - col("level_navd88"))
             .drop_nulls("difference")
             .filter(self.config.seaward(col("coast")))
@@ -155,15 +163,17 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         cls,
         config   : PipelineConfig,
         gauge    : GaugeSeries,
+        heads    : DataFrame,
         screened : DataFrame,
         table    : Samples,
         written  : LazyFrame
     ) -> Self:
         """
-        Sets the samples of `written` near `gauge` beside its series, each
-        sample read once at each level, without the level's last correction
-        and with it, as `corrections` reads it, less each pass `screened`
-        sets aside at the gauge.
+        Sets the samples of `written` near `gauge` beside its series and the
+        head `heads` holds for each of its passes, if any, each sample read
+        once at each level, without the level's last correction and with it,
+        as `corrections` reads it, less each pass `screened` sets aside at
+        the gauge.
         """
         near   = written.filter(col(KEY) == gauge.station)
         levels = {
@@ -178,6 +188,7 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return cls(
             config = config,
+            heads  = headed(config, heads, gauge.station),
             near   = concat(
                 [
                     level.select(corrections(config.height, name))
@@ -200,6 +211,7 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def over(
         cls,
         config   : PipelineConfig,
+        heads    : DataFrame,
         ratings  : Ratings,
         samples  : Snapshot[Samples],
         screened : DataFrame,
@@ -221,6 +233,8 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         Args:
             config: The settings naming the radius and the window.
+            heads: The head of each pass at each gauge
+                   `PipelineConfig.heads` names.
             ratings: The lab's rating of each gauge.
             samples: The snapshot of the samples table.
             screened: Each pass the screen sets aside, under its gauge, its
@@ -252,7 +266,10 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             near.drop(near.collect_schema().keys() - terms).sink_parquet(spilled)
             written = scan_parquet(spilled)
 
-            yield (cls.at(config, gauge, screened, table, written) for gauge in kept)
+            yield (
+                cls.at(config, gauge, heads, screened, table, written)
+                for gauge in kept
+            )
 
 
 def corrections(height: Height, level: Level) -> list[Expr]:

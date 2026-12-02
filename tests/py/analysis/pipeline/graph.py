@@ -410,7 +410,7 @@ def test_an_empty_cache_variable_leaves_the_cache_beside_the_data_root(
 @mark.parametrize(
     "named, saved",
     [
-        param((), 22, id="every step"),
+        param((), 23, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -648,8 +648,8 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     """
     assert set(Graph.over(config, recorded=True).saved) == {
         "coasts", "constituents", "counts", "crossings", "cycles", "departures",
-        "distances", "gaps", "ground_tracks", "heights", "hourly", "jumps",
-        "looks", "outages", "pairs", "references", "residuals",
+        "distances", "gaps", "ground_tracks", "heads", "heights", "hourly",
+        "jumps", "looks", "outages", "pairs", "references", "residuals",
         "screens", "selection", "shortened", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
@@ -810,23 +810,28 @@ def test_the_shipped_graph_draws_its_own_steps():
         "cycles"        : ("tracks",),
         "departures"    : ("measurements",),
         "distances"     : ("crossings",),
+        "ec2015"        : ("catalog",),
         "gaps"          : ("pairings",),
         "geoid"         : (),
         "gnss"          : (),
         "ground_tracks" : ("distances", "tracks"),
         "harmonics"     : (),
+        "heads"         : (
+            "ec2015", "heights", "predictions", "samples", "series", "stations"
+        ),
         "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
         "hourly"        : ("neighbors", "pairs", "series"),
         "jumps"         : ("measurements",),
         "looks"         : ("crossings", "cycles"),
         "measurements"  : (
-            "pairs", "ratings", "residuals", "samples", "series", "stations"
+            "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
         ),
         "neighbors"     : (),
         "outages"       : ("pairings",),
-        "pairings"      : ("heights", "ratings", "series", "stations"),
+        "pairings"      : ("heads", "heights", "ratings", "series", "stations"),
         "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
+        "predictions"   : ("stations",),
         "ratings"       : (),
         "references"    : ("checks",),
         "residuals"     : ("pairs", "ratings", "stations"),

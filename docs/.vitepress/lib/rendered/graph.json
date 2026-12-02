@@ -180,6 +180,14 @@
         "reads": ["crossings"]
     },
     {
+        "kind"     : "object",
+        "name"     : "ec2015",
+        "promises" : null,
+        "says"     :
+            "Takes a snapshot of the EC2015 tidal database `tidemark fetch tides` cuts into `data/gauges/ec2015/` around every gauge's reach, on every run",
+        "reads"    : ["catalog"]
+    },
+    {
         "kind" : "table",
         "name" : "gaps",
 
@@ -239,6 +247,24 @@
         "says"     :
             "Reads the harmonic constants NOAA publishes for each NOAA station from the `constants.parquet` the package ships, on every run",
         "reads"    : []
+    },
+    {
+        "kind" : "table",
+        "name" : "heads",
+
+        "says":
+            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.taken` keeps for it, which its height reduces",
+
+        "promises": {
+            "model"     : "HeadSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["ec2015", "heights", "predictions", "samples", "series", "stations"]
     },
     {
         "kind" : "table",
@@ -336,9 +362,13 @@
         "kind"     : "object",
         "name"     : "measurements",
         "promises" : null,
-        "says"     :
-            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, one gauge at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
-        "reads"    : ["pairs", "ratings", "residuals", "samples", "series", "stations"]
+
+        "says":
+            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, plus the head of the sample's pass where `heads` names one for the gauge, one gauge at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
+
+        "reads": [
+            "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
+        ]
     },
     {
         "kind"     : "object",
@@ -373,8 +403,8 @@
         "name"     : "pairings",
         "promises" : null,
         "says"     :
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, reads the gauge there from its fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time",
-        "reads"    : ["heights", "ratings", "series", "stations"]
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, plus the pass's head where `heads` names one for the gauge, reads the gauge there from its own fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time",
+        "reads"    : ["heads", "heights", "ratings", "series", "stations"]
     },
     {
         "kind" : "table",
@@ -390,7 +420,7 @@
                 "`gap_minutes` is 0 or more",
                 "`tide_error`, where filled, is 0 or more",
                 "Only `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
-                "It carries exactly its 12 columns, each of its declared type"
+                "It carries exactly its 13 columns, each of its declared type"
             ]
         },
 
@@ -403,6 +433,14 @@
         "says"     :
             "Takes a snapshot of the parts `tidemark fetch swot` kept of the file the settings name, on every run",
         "reads"    : ["catalog"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "predictions",
+        "promises" : null,
+        "says"     :
+            "Takes a snapshot of the predicted tide `tidemark fetch tides` keeps under `data/gauges/predictions/` for each harmonic station a head read from NOAA reads, the one it names and the gauge's own, on every run",
+        "reads"    : ["stations"]
     },
     {
         "kind"     : "object",
@@ -651,8 +689,8 @@
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`gap_minutes` is 0 or more",
                 "`tide_error`, where filled, is 0 or more",
-                "`cycle_number`, `pass_number`, `height_ellipsoid`, `height_navd88_2010`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, `time_start`, `gap_minutes`, `level_navd88`, `residual`, `northbound`, and `screened` are never empty",
-                "It carries exactly its 35 columns, each of its declared type"
+                "Only `cross_track_distance`, `frame_shift`, `geoid_height`, `gnss_station`, `half_swath`, `height_navd88`, `land_shift`, `rate_up_nad83`, `sample_uncertainty`, `spread_excess`, `uncertainty`, `uncertainty_analytic`, `uncertainty_bootstrap`, `uncertainty_swot`, `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
+                "It carries exactly its 36 columns, each of its declared type"
             ]
         },
 
