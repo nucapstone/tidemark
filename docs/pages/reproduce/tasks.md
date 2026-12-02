@@ -80,7 +80,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, `pyproject.toml` and `docs/bunfig.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
 | `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 

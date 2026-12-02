@@ -14,7 +14,7 @@ from abc                import abstractmethod
 from collections.abc    import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
-from datetime           import UTC, datetime
+from datetime           import UTC, datetime, timedelta
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
@@ -510,7 +510,8 @@ class Site(Manager):
     """
     The packages `docs/package.json` pins for the site, read through `bun
     outdated`, which draws a table naming the latest release of each one
-    that trails it. Each is dated through `bun info` and checked against the
+    that trails it. Each is moved to the newest release the window holds
+    back no further, dated through `bun info`, and checked against the
     advisories `bun audit` reports.
     """
 
@@ -523,17 +524,41 @@ class Site(Manager):
         current : str,
         name    : str,
         newest  : str
-    ) -> Lift:
+    ) -> Lift | None:
         """
-        Builds the lift of the package `name` from `current` to `newest`,
-        dated through `bun info`, with each advisory `audited` names against
-        the package whose range leaves `newest` out.
+        Builds the lift of the package `name` from `current` to the newest
+        stable release no later than `newest` that is older than the
+        window `docs/bunfig.toml` sets, dated through `bun info`, with each
+        advisory `audited` names against the package whose range leaves it
+        out, or nothing where no release inside that bound passes `current`.
+        A version PEP 440 cannot read is passed over, since npm's semver
+        allows one only with a prerelease tag.
         """
-        published = check_output(
-            ["bun", "info", name, "time", "--json"],
-            cwd  = cls.folder,
-            text = True
+        published = from_json(
+            check_output(
+                ["bun", "info", name, "time", "--json"],
+                cwd  = cls.folder,
+                text = True
+            )
         )
+        cutoff = datetime.now(UTC) - timedelta(seconds=cls.window())
+        aged   = {}
+        for version, stamp in published.items():
+            try:
+                parsed = Version(version)
+            except InvalidVersion:
+                continue
+            released = datetime.fromisoformat(stamp)
+            if (
+                released <= cutoff
+                and not parsed.is_prerelease
+                and Version(current) < parsed <= Version(newest)
+            ):
+                aged[version] = released
+        if not aged:
+            return None
+
+        newest = max(aged, key=Version)
         return Lift(
             clears = tuple(
                 advisory.id
@@ -544,34 +569,57 @@ class Site(Manager):
             home     = str(cls.folder / "package.json"),
             name     = name,
             newest   = newest,
-            released = from_json(published)[newest]
+            released = aged[newest]
         )
 
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the rows of the table `bun outdated` draws, its package,
-        its current version, the newest its range admits, and its latest
-        release, beside the advisories `bun audit` reports.
+        Reads the rows of the table `bun outdated` draws, in the ASCII form
+        a pipe receives and the box-drawing form a terminal receives, its
+        package, its current version, the newest its range admits, and its
+        latest release, without the ` *` Bun adds where `minimumReleaseAge`
+        holds the true latest back, beside the advisories `bun audit`
+        reports. Output holding nothing past the version line Bun prints
+        first yields no lift, and output holding more lines yet no row
+        raises an error naming `bun outdated`.
         """
-        drawn   = check_output(["bun", "outdated"], cwd=cls.folder, text=True)
+        drawn = Text.from_ansi(
+            check_output(["bun", "outdated"], cwd=cls.folder, text=True)
+        ).plain.splitlines()
         audited = Advisory.audited(cls.folder)
-        rows    = [
-            cells
-            for line in Text.from_ansi(drawn).plain.splitlines()
-            if line.startswith("│")
-            for cells in [[cell.strip() for cell in line.strip("│").split("│")]]
-            if cells[0] != "Package"
+        tabled  = [
+            [cell.strip() for cell in line.replace("│", "|").split("|")[1:-1]]
+            for line in drawn
+            if line.startswith(("|", "│"))
         ]
+        rows = [
+            cells
+            for cells in tabled
+            if cells[0] != "Package" and set(cells[0]) != {"-"}
+        ]
+        if not rows and any(line.strip() for line in drawn[1:]):
+            raise ValueError("`bun outdated` drew a table with no row to read")
+
         return cls.built(
             items = rows,
             work  = lambda row: cls.lifted(
                 audited = audited,
                 current = row[1],
                 name    = row[0].partition(" ")[0],
-                newest  = row[3]
+                newest  = row[3].removesuffix(" *")
             )
         )
+
+    @classmethod
+    def window(cls) -> int:
+        """
+        Reads the seconds `docs/bunfig.toml` holds a release back for, which
+        Bun's `install.minimumReleaseAge` sets.
+        """
+        return parse(
+            (cls.folder / "bunfig.toml").read_text(encoding="utf-8")
+        )["install"]["minimumReleaseAge"]
 
     def write(self, root: Path):
         """
