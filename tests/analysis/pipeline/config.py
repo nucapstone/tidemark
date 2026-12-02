@@ -8,7 +8,8 @@ over, covering:
 - The bound each distance carries, and the pairs of distances that have to
   sit inside one another
 - The order a box names its edges in
-- What each head's source has to name and leave out
+- What each head's source has to name and leave out, and the gauges each
+  source heads
 - The order a list of names has to hold
 - The kebab-case spelling each field takes in the file
 - The order a span's days have to run in, and the instants that bound it
@@ -77,6 +78,15 @@ def test_a_head_naming_what_its_source_does_not_read_is_refused(
 
     with raises(ValidationError, match=match):
         Head.model_validate(given)
+
+
+def test_a_span_ending_before_it_starts_is_refused():
+    """
+    Asserts that `Days` refuses a span whose last day falls before its
+    first, reporting it against the field that holds the span.
+    """
+    with raises(ValidationError, match="ends on or after the day it starts"):
+        TypeAdapter(Days).validate_python(Span(date(2026, 6, 30), date(2026, 1, 1)))
 
 
 @mark.usefixtures("data")
@@ -189,15 +199,6 @@ def test_a_setting_cannot_move_once_it_is_read():
         PipelineConfig().radius_m = 10
 
 
-def test_a_span_ending_before_it_starts_is_refused():
-    """
-    Asserts that `Days` refuses a span whose last day falls before its
-    first, reporting it against the field that holds the span.
-    """
-    with raises(ValidationError, match="ends on or after the day it starts"):
-        TypeAdapter(Days).validate_python(Span(date(2026, 6, 30), date(2026, 1, 1)))
-
-
 def test_a_span_is_bounded_by_the_midnights_around_its_days():
     """
     Asserts that a span runs from midnight UTC at the start of its first day
@@ -218,6 +219,22 @@ def test_a_span_of_one_day_is_accepted():
     span = Span(date(2026, 3, 9), date(2026, 3, 9))
 
     assert TypeAdapter(Days).validate_python(span) == span
+
+
+def test_the_box_stays_a_tuple_that_names_its_edges():
+    """
+    Asserts that the box unpacks positionally in the west, south, east, and
+    north order `earthaccess.search_data` reads, while naming each edge, so
+    the same value serves a library call and a reader.
+    """
+    box = Box(-71.2, 43.0, -66.8, 45.2)
+
+    assert isinstance(box, tuple)
+    assert tuple(box)  == (-71.2, 43.0, -66.8, 45.2)
+    assert box.west    == -71.2
+    assert box.south   == 43.0
+    assert box.east    == -66.8
+    assert box.north   == 45.2
 
 
 @mark.usefixtures("data")
@@ -275,20 +292,15 @@ def test_refuses_a_key_the_model_does_not_declare(manifest: ManifestWriter):
         PipelineConfig()
 
 
-def test_the_box_stays_a_tuple_that_names_its_edges():
+def test_the_clipped_median_drops_a_height_past_two_deviations():
     """
-    Asserts that the box unpacks positionally in the west, south, east, and
-    north order `earthaccess.search_data` reads, while naming each edge, so
-    the same value serves a library call and a reader.
+    Asserts that the clipped reduction drops the height further than two
+    deviations from the median before taking the median of the rest.
     """
-    box = Box(-71.2, 43.0, -66.8, 45.2)
+    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0])
 
-    assert isinstance(box, tuple)
-    assert tuple(box)  == (-71.2, 43.0, -66.8, 45.2)
-    assert box.west    == -71.2
-    assert box.south   == 43.0
-    assert box.east    == -66.8
-    assert box.north   == 45.2
+    assert Reduction.CLIPPED.kept(heights).tolist() == [True] * 5 + [False]
+    assert Reduction.CLIPPED.center(heights) == approx(0.0)
 
 
 @mark.usefixtures("data")
@@ -309,15 +321,15 @@ def test_the_file_is_read_from_the_install_record(
         assert PipelineConfig().radius_m == 375
 
 
-def test_the_clipped_median_drops_a_height_past_two_deviations():
+def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
     """
-    Asserts that the clipped reduction drops the height further than two
-    deviations from the median before taking the median of the rest.
+    Asserts that the deviation is the median distance of the heights from
+    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
+    it was.
     """
-    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0])
-
-    assert Reduction.CLIPPED.kept(heights).tolist() == [True] * 5 + [False]
-    assert Reduction.CLIPPED.center(heights) == approx(0.0)
+    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
+        1 / ndtri(0.75)
+    )
 
 
 @mark.parametrize(
@@ -345,15 +357,23 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
     assert flag.select(Quality.banded("flag")).item() == band
 
 
-def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
+def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
     """
-    Asserts that the deviation is the median distance of the heights from
-    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
-    it was.
+    Asserts that `headed` lists each gauge whose head reads the source it is
+    given and no gauge another source reads.
     """
-    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
-        1 / ndtri(0.75)
+    config = PipelineConfig(
+        heads = {
+            "NWLON_8419870" : Head(source=HeadSource.NOAA, station="8423898"),
+            "NWLON_8418150" : Head(
+                source = HeadSource.EC2015,
+                fitted = (date(2025, 6, 1), date(2025, 7, 1))
+            )
+        }
     )
+
+    assert config.headed(HeadSource.NOAA) == ["NWLON_8419870"]
+    assert config.headed(HeadSource.EC2015) == ["NWLON_8418150"]
 
 
 @mark.parametrize("variant", list(Variant))

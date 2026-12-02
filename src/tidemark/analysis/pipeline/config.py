@@ -742,6 +742,14 @@ class PipelineConfig(
         """
         return default_rng([self.seed, cycle, number, *station.encode()])
 
+    def headed(self, source: "HeadSource") -> list[str]:
+        """
+        Lists the gauges whose head `heads` reads from `source`.
+        """
+        return [
+            station for station, head in self.heads.items() if head.source is source
+        ]
+
     def seaward(self, distance: Expr) -> Expr:
         """
         Marks each sample whose `distance` to the coastline reaches

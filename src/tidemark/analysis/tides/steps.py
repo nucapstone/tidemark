@@ -220,15 +220,7 @@ def heads(
         passes   = heights.select(KEY, "cycle_number", "pass_number", "time"),
         pixels   = samples.record.taken(
             config,
-            stations.filter(
-                col(KEY).is_in(
-                    [
-                        station
-                        for station, head in config.heads.items()
-                        if head.source is HeadSource.EC2015
-                    ]
-                )
-            ),
+            stations.filter(col(KEY).is_in(config.headed(HeadSource.EC2015))),
             samples.paths
         ),
         predictions = {each.record.station: each.record for each in predictions},

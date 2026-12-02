@@ -10,7 +10,7 @@ constants to each pixel of a pass.
 
 from functools      import cached_property
 from gzip           import open as unzipped
-from hashlib        import sha256
+from hashlib        import file_digest
 from io             import TextIOWrapper
 from itertools      import islice
 from math           import cos, radians
@@ -394,7 +394,7 @@ class TidalDatabase(Download):
             Fetched.answered(self.address, read=written, stream=True)
             download.seek(0)
 
-            if (found := hashed(download)) != self.digest:
+            if (found := file_digest(download, "sha256").hexdigest()) != self.digest:
                 raise Unverified(
                     f"{self.address} answered with bytes whose SHA-256 digest is "
                     f"{found} rather than {self.digest}"
@@ -439,19 +439,6 @@ class TidalDatabase(Download):
                 catalog
             ).box
         )
-
-
-def hashed(stream: IO[bytes]) -> str:
-    """
-    Takes the SHA-256 digest of what remains of `stream`, a mebibyte at
-    a time.
-    """
-    digest = sha256()
-
-    while piece := stream.read(1 << 20):
-        digest.update(piece)
-
-    return digest.hexdigest()
 
 
 def named(name: str) -> str:

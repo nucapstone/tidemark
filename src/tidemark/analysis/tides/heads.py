@@ -258,14 +258,10 @@ def predicted(config: PipelineConfig, stations: StationFrame) -> list[str]:
     Returns:
         Each identifier once, in sorted order.
     """
-    noaa = {
-        station: head
-        for station, head in config.heads.items()
-        if head.source is HeadSource.NOAA
-    }
+    noaa = config.headed(HeadSource.NOAA)
     return sorted(
-        {head.station for head in noaa.values()}
-        | set(stations.filter(col(KEY).is_in(list(noaa)))["coops_id"].drop_nulls())
+        {config.heads[station].station for station in noaa}
+        | set(stations.filter(col(KEY).is_in(noaa))["coops_id"].drop_nulls())
     )
 
 

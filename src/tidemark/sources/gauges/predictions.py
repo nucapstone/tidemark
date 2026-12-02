@@ -57,7 +57,7 @@ class CoopsPredictions(Request):
         """
         return [
             *Store.records(self.directory),
-            *filter(Path.is_file, map(self.path, self.years))
+            *self.written
         ]
 
     @property
@@ -74,11 +74,18 @@ class CoopsPredictions(Request):
         closes on, naming its directory beside the years it holds.
         """
         return Item(
-            count = sum(self.path(year).is_file() for year in self.years),
+            count = len(self.written),
             label = self.station,
             link  = self.directory,
             rest  = ("year", "of NOAA's six-minute predicted tide on MSL")
         )
+
+    @property
+    def written(self) -> list[Path]:
+        """
+        Locates the file of each year a fetch has written.
+        """
+        return [*filter(Path.is_file, map(self.path, self.years))]
 
     @property
     def years(self) -> range:
@@ -112,12 +119,7 @@ class CoopsPredictions(Request):
                 f"`mise run data:fetch:tides` fetches"
             )
 
-        held = concat(
-            [read_parquet(self.path(year)) for year in self.years if (
-                self.path(year)
-                    .is_file()
-            )]
-        ).sort("time")
+        held = concat(map(read_parquet, self.written)).sort("time")
 
         return Series(
             "tide",
