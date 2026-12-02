@@ -25,12 +25,6 @@ const SPLITS = [
   { size: () => 340, track: 0, what: 'words 340 px wide', width: 1280 },
   ...[1281, 1920].map(width => ({ size: (inner: number) => 0.33 * inner, track: 1, what: 'preview at 33%', width }))
 ] as const
-/**
- * How long a reduced-motion test waits for a peek on arrival that must not
- * come, in milliseconds: the peek's wait and motion, `--tm-time-settle` and
- * `--tm-time-travel`, with 400 to spare.
- */
-const PEEK   = 480 + 900 + 400
 
 /**
  * Each page the install terminal stands on, the window width below which its
@@ -281,7 +275,7 @@ for (const width of WIDE) {
     async ({ page }) => {
       await page.addInitScript(recording)
       await opened(page, '/reproduce/', width)
-      await page.waitForTimeout(PEEK)
+      await expect(page.getByRole('button', { name: 'Show sidebar' })).toHaveAttribute('data-settled')
       expect(await seenOn(page)).toStrictEqual([false, 0])
     })
 }
