@@ -61,7 +61,6 @@ from tidemark.sources.credentials         import logins
 from tidemark.sources.credentials.prompts import Entered
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.harmonics    import Harmonics
-from tidemark.sources.gauges.schemas      import CoopsInventory
 from tidemark.sources.services            import pacing
 from tidemark.sources.services.pacing     import Pace
 from tidemark.sources.services.schemas    import Fetched
@@ -897,9 +896,8 @@ def typed(request: FixtureRequest) -> Iterator[MagicMock]:
 def waited(monkeypatch: MonkeyPatch) -> list[float]:
     """
     Records each wait a refused request would sleep through before it is
-    sent again, and each wait before the CO-OPS inventory is asked again,
-    in place of sleeping, on a clock every pace reads that moves on by each
-    wait recorded, so a host reopens once its wait is recorded.
+    sent again in place of sleeping, on a clock every pace reads that moves
+    on by each wait recorded, so a host reopens once its wait is recorded.
 
     Returns:
         The waits in the order they were drawn, in seconds.
@@ -907,7 +905,6 @@ def waited(monkeypatch: MonkeyPatch) -> list[float]:
     waits: list[float] = []
     started            = monotonic()
     monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
-    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
     monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
 
     return waits

@@ -6,13 +6,16 @@ and jumps figures draw from them, the jumps tables the jumps page sets, and
 the samples a rebuild from a record reads.
 """
 
-from common.series import utc
-from contextlib    import nullcontext
-from polars        import DataFrame, col
-from pytest        import MonkeyPatch, fixture, mark, param
-from types         import SimpleNamespace
+from common.series       import utc
+from contextlib          import nullcontext
+from importlib.resources import files
+from polars              import DataFrame, col, max_horizontal, min_horizontal
+from pytest              import MonkeyPatch, fixture, mark, param
+from tomllib             import loads
+from types               import SimpleNamespace
 
 from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
+from tidemark.analysis.matchup.changes    import Changes
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.pipeline.config    import PipelineConfig
@@ -169,6 +172,74 @@ def test_each_product_departs_with_and_without_its_correction(findings: Findings
     )
 
 
+def test_each_sensor_change_reads_from_its_own_jumps(
+    findings : Findings,
+    labels   : DataFrame
+):
+    """
+    Asserts that the paragraph above the table of sensor changes writes one
+    part for each change, stating whether zero sits inside the intervals
+    of its own jumps, the passes on either side of them, whether it touches
+    one gauge or several, and each product another change measures that
+    it lacks.
+    """
+    sensors = findings.labeled(labels).filter(col("kind") == "sensor", "corrected")
+    written = {
+        part.split("*")[1]: part for part in findings.raised(labels).split("\n\n")
+    }
+
+    for (change,), frame in sensors.partition_by("change", as_dict=True).items():
+        held = (
+            frame.select(col("low").le(0) & col("high").ge(0))
+                 .to_series()
+                 .all()
+        )
+        least = (
+            frame.select(min_horizontal("before", "after"))
+                 .to_series()
+                 .min()
+        )
+        most = (
+            frame.select(max_horizontal("before", "after"))
+                 .to_series()
+                 .max()
+        )
+        lacking = set(sensors["product"]) - set(frame["product"])
+        side    = "inside" if held else "outside"
+        whose   = "each" if frame[KEY].n_unique() > 1 else "its"
+        verb    = "holds" if len(lacking) == 1 else "hold"
+
+        assert f"left zero {side} {whose} gauge" in written[change]
+        assert f"over {least} to {most} passes a side" in written[change]
+        assert all(product in written[change] for product in lacking)
+        assert not lacking or f" {verb} too few passes" in written[change]
+
+
+def test_each_shipped_sensor_jump_sits_at_a_change_the_package_declares(
+    findings: Findings
+):
+    """
+    Asserts that each sensor jump the shipped table holds names a sensor
+    change `changes.toml` declares, at a gauge the change touches and over
+    the days it spans, so the table agrees with the changes it was measured
+    from.
+    """
+    path     = files("tidemark.analysis.matchup") / "tables" / "changes.toml"
+    declared = {
+        (change.name, station, change.days.start, change.days.end)
+        for change in Changes.model_validate(loads(path.read_text())).changes
+        for station in change.stations
+    }
+
+    assert set(
+        (
+            findings.jumps.filter(col("kind") == "sensor")
+                    .select("change", KEY, "start", "end")
+                    .iter_rows()
+        )
+    ) <= declared
+
+
 def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(
     findings: Findings
 ):
@@ -187,23 +258,6 @@ def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(
     assert [pooled["mad"], pooled["beyond"]] == [
         round(held["mad"] * 100, 1),
         round(held["beyond"] * 100, 1)
-    ]
-
-
-def test_the_jumps_document_writes_each_jump_in_centimeters(findings: Findings):
-    """
-    Asserts that the jumps figure's document holds every row of the jumps
-    table, each jump and its interval in centimeters to a tenth and the days
-    its change spans as dates.
-    """
-    jumps = findings.jumped["jumps"]
-    first = findings.jumps.row(0, named=True)
-
-    assert len(jumps["jump"]) == findings.jumps.height
-    assert [jumps["jump"][0], jumps["low"][0], jumps["start"][0]] == [
-        round(first["jump"] * 100, 1),
-        round(first["low"] * 100, 1),
-        first["start"].isoformat()
     ]
 
 
@@ -239,6 +293,23 @@ def test_each_jumps_table_holds_one_row_per_change_and_product(
     )
 
 
+def test_the_jumps_document_writes_each_jump_in_centimeters(findings: Findings):
+    """
+    Asserts that the jumps figure's document holds every row of the jumps
+    table, each jump and its interval in centimeters to a tenth and the days
+    its change spans as dates.
+    """
+    jumps = findings.jumped["jumps"]
+    first = findings.jumps.row(0, named=True)
+
+    assert len(jumps["jump"]) == findings.jumps.height
+    assert [jumps["jump"][0], jumps["low"][0], jumps["start"][0]] == [
+        round(first["jump"] * 100, 1),
+        round(first["low"] * 100, 1),
+        first["start"].isoformat()
+    ]
+
+
 def test_the_ledger_counts_each_sample_once_across_both_corrections(findings: Findings):
     """
     Asserts that the ledger names as many samples as the rows without the
@@ -272,6 +343,23 @@ def test_the_sensors_paragraph_names_each_sensor_s_jump(
             col("kind") == "sensor",
             "corrected"
         )["jump"] * 100).round(1)
+    )
+
+
+def test_the_sensors_paragraph_names_the_product_of_each_jump(
+    findings : Findings,
+    labels   : DataFrame
+):
+    """
+    Asserts that the paragraph above the table of sensor changes names the
+    product each sensor jump measures, once for each jump.
+    """
+    sensors = findings.labeled(labels).filter(col("kind") == "sensor", "corrected")
+    written = findings.raised(labels)
+
+    assert all(
+        written.count(f" on {product} moving by ") == count
+        for product, count in sensors["product"].value_counts().iter_rows()
     )
 
 

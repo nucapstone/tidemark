@@ -8,14 +8,16 @@ stand-in for `pytest` or `vitest` that prints what it receives, or behind
 the environment's own `pytest`.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from common.hooks    import ROOT
 from common.reads    import SUITE, passed_modules
 from common.tasks    import IDENTITY, Placer
 from dataclasses     import dataclass
+from functools       import cache
 from os              import environ, pathsep, utime
 from pathlib         import Path
-from pytest          import MonkeyPatch, fixture, mark, param
+from pytest          import MonkeyPatch, TempPathFactory, fixture, mark, param
+from shutil          import copytree
 from subprocess      import CompletedProcess, check_output, run
 
 from tidemark.tooling.repo.tree import Tree
@@ -25,9 +27,9 @@ pytestmark = mark.reads(
     "src/tidemark/tooling/repo/reads.py",
     "src/tidemark/tooling/startup"
 )
-
-PYTHON = ".mise/tasks/py/affected"
-SITE   = ".mise/tasks/site/affected"
+type FirstRuns = Callable[[str], tuple[Path, set[str]]]
+PYTHON         = ".mise/tasks/py/affected"
+SITE           = ".mise/tasks/site/affected"
 
 
 @dataclass(frozen=True)
@@ -99,19 +101,6 @@ class Repository:
                 path.write_text(text, encoding="utf-8")
 
 
-@fixture
-def repository(tmp_path: Path) -> Repository:
-    """
-    Lays out a scratch git repository in `tmp_path` on one commit holding
-    its `.gitignore`.
-    """
-    made = Repository(tmp_path)
-    made.git("init", "--quiet")
-    made.committed({".gitignore": "/.cache/\n"})
-
-    return made
-
-
 def passed(cwd: Path, *args: str) -> set[str]:
     """
     Runs the task from `cwd` with `args`.
@@ -120,6 +109,29 @@ def passed(cwd: Path, *args: str) -> set[str]:
         The test modules whose tests passed.
     """
     return passed_modules(ran(cwd, PYTHON, *args).stdout.splitlines())
+
+
+@fixture
+def repository(tmp_path: Path) -> Repository:
+    """
+    Lays out a scratch git repository in `tmp_path` through `initialized`.
+    """
+    return initialized(tmp_path)
+
+
+def ran(cwd: Path, task: str, *args: str) -> CompletedProcess:
+    """
+    Runs the task file at `task` under `ROOT` from `cwd` with `args`, and
+    with `MISE_PROJECT_ROOT` naming `ROOT` so the task reaches the library
+    it sources.
+    """
+    return run(
+        [ROOT / task, *args],
+        capture_output = True,
+        cwd            = cwd,
+        env            = environ | {"MISE_PROJECT_ROOT": str(ROOT)},
+        text           = True
+    )
 
 
 @fixture
@@ -151,21 +163,6 @@ def tested(
     return repository
 
 
-def ran(cwd: Path, task: str, *args: str) -> CompletedProcess:
-    """
-    Runs the task file at `task` under `ROOT` from `cwd` with `args`, and
-    with `MISE_PROJECT_ROOT` naming `ROOT` so the task reaches the library
-    it sources.
-    """
-    return run(
-        [ROOT / task, *args],
-        capture_output = True,
-        cwd            = cwd,
-        env            = environ | {"MISE_PROJECT_ROOT": str(ROOT)},
-        text           = True
-    )
-
-
 def test_the_check_runs_the_lints_and_the_selected_tests():
     """
     Pins that `repo:check` runs the lints and the type check `repo:verify`
@@ -183,23 +180,67 @@ def test_the_check_runs_the_lints_and_the_selected_tests():
     )
 
 
-@fixture
-def suite(monkeypatch: MonkeyPatch, repository: Repository) -> Repository:
+def initialized(root: Path) -> Repository:
     """
-    Lays out a suite of a reader, a lister, a module starting a process,
-    and a bystander on top of `repository`, keeping the records under its
-    `.cache/` and running the environment's own `pytest`.
+    Lays out a scratch git repository in `root` on one commit holding its
+    `.gitignore`.
     """
-    monkeypatch.setenv("TESTMON_DATAFILE", str(repository.root / ".cache/testmon/data"))
-    monkeypatch.setenv("PATH", str(ROOT / ".venv/bin"), prepend=pathsep)
-    repository.committed(
-        {
-            **SUITE,
-            "pyproject.toml": '[tool.pytest]\naddopts = ["-p", "no:randomly", "-rA"]\n'
-        }
-    )
+    made = Repository(root)
+    made.git("init", "--quiet")
+    made.committed({".gitignore": "/.cache/\n"})
 
-    return repository
+    return made
+
+
+@fixture(scope="module")
+def first_runs(tmp_path_factory: TempPathFactory) -> FirstRuns:
+    """
+    Lays out the suite of `SUITE` once for each worker count a case asks for
+    and runs `py:affected` over it, keeping the record each first run writes
+    under its `.cache/`.
+
+    Returns:
+        The function taking a worker count and returning the scratch
+        repository after its first run, which no case changes, and the test
+        modules that run passed.
+    """
+
+    @cache
+    def built(workers: str) -> tuple[Path, set[str]]:
+        root = tmp_path_factory.mktemp("first")
+        initialized(root).committed(
+            {
+                **SUITE,
+                "pyproject.toml":
+                    '[tool.pytest]\naddopts = ["-p", "no:randomly", "-rA"]\n'
+            }
+        )
+        with MonkeyPatch.context() as patch:
+            patch.setenv("TESTMON_DATAFILE", str(root / ".cache/testmon/data"))
+            patch.setenv("PATH", str(ROOT / ".venv/bin"), prepend=pathsep)
+
+            return root, passed(root, "-n", workers)
+
+    return built
+
+
+@fixture
+def suite(
+    first_runs  : FirstRuns,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path,
+    workers     : str
+) -> Repository:
+    """
+    Copies the repository of a first run with `workers` workers to
+    `tmp_path`, keeping its records under that copy's `.cache/` and running
+    the environment's own `pytest`.
+    """
+    copytree(first_runs(workers)[0], tmp_path, dirs_exist_ok=True, symlinks=True)
+    monkeypatch.setenv("TESTMON_DATAFILE", str(tmp_path / ".cache/testmon/data"))
+    monkeypatch.setenv("PATH", str(ROOT / ".venv/bin"), prepend=pathsep)
+
+    return Repository(tmp_path)
 
 
 def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repository):
@@ -248,10 +289,11 @@ def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repo
 )
 @mark.parametrize("workers", ["0", "1"], ids=["serial", "xdist"])
 def test_a_change_reruns_the_tests_reading_it(
-    change   : Mapping[str, str | None],
-    selected : set[str],
-    suite    : Repository,
-    workers  : str
+    change     : Mapping[str, str | None],
+    first_runs : FirstRuns,
+    selected   : set[str],
+    suite      : Repository,
+    workers    : str
 ):
     """
     Pins that the first run takes every test, and that the next takes, of
@@ -260,7 +302,7 @@ def test_a_change_reruns_the_tests_reading_it(
     process once a path its `reads` mark declares changes, every test once a
     manifest changes, and only the module whose Python changed otherwise.
     """
-    assert passed(suite.root, "-n", workers) == {
+    assert first_runs(workers)[1] == {
         "tests/test_bystander.py", "tests/test_lister.py",
         "tests/test_reader.py", "tests/test_spawner.py"
     }

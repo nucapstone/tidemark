@@ -20,7 +20,7 @@ from functools       import partial
 from numpy.random    import default_rng
 from pathlib         import Path
 from polars          import DataFrame, Float32, lit, read_parquet_schema
-from pytest          import MonkeyPatch, TempPathFactory, approx, mark, param
+from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, param
 from tempfile        import TemporaryDirectory
 from types           import SimpleNamespace
 
@@ -545,8 +545,23 @@ def test_the_block_writes_aside_only_the_terms_a_gauge_reads(
         }
 
 
+@fixture(scope="module")
+def many(tmp_path_factory: TempPathFactory) -> tuple[Path, int]:
+    """
+    Writes the samples near 160 gauges through `crowded` once for the
+    module, which each memory test reads without changing it.
+
+    Returns:
+        The file's path beside the bytes Polars estimates its samples to
+        take once read.
+    """
+    return crowded(tmp_path_factory.mktemp("many"), 160)
+
+
 @mark.slow
-def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path):
+def test_reading_the_samples_holds_less_than_holding_them_at_once(
+    many: tuple[Path, int]
+):
     """
     Asserts that `Measure.over` reads the samples near 160 gauges holding
     less than `BOUND` of the memory reading them all at once holds, each
@@ -557,7 +572,7 @@ def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path
     does not cover the measurements step itself reading them in that order
     rather than on a thread pool.
     """
-    samples, size = crowded(tmp_path, 160)
+    samples, size = many
     whole         = growth(held, str(samples))
 
     assert whole > size
@@ -566,7 +581,8 @@ def test_reading_the_samples_holds_less_than_holding_them_at_once(tmp_path: Path
 
 @mark.slow
 def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
-    tmp_path_factory: TempPathFactory
+    many             : tuple[Path, int],
+    tmp_path_factory : TempPathFactory
 ):
     """
     Asserts that the memory `Measure.over` holds reading the samples near
@@ -574,7 +590,6 @@ def test_reading_the_samples_of_more_gauges_grows_by_less_than_their_samples(
     the samples of the 120 added gauges take, so the memory follows the
     largest gauge rather than the whole store.
     """
-    few, small  = crowded(tmp_path_factory.mktemp("few"), 40)
-    many, large = crowded(tmp_path_factory.mktemp("many"), 160)
+    few, small = crowded(tmp_path_factory.mktemp("few"), 40)
 
-    assert growth(read, str(many)) - growth(read, str(few)) < large - small
+    assert growth(read, str(many[0])) - growth(read, str(few)) < many[1] - small
