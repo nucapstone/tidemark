@@ -132,7 +132,7 @@ export const ChangeJumps = defineComponent({
       const phone = figured.across.value < 600
       return figureOf(figured, 'jumps', [
         <div>{slots.default?.()}</div>,
-        cardOf('The jump at each gauge', 'cm, after less before',
+        cardOf(phone ? 'Jump by gauge' : 'The jump at each gauge', 'cm, after less before',
           <div class='grid gap-12'>
             <p class='m-0 text-13 text-quiet'>
               Each hill peaks at the jump and its foot spans the 95% interval, solid where it stays clear of 0.

@@ -60,6 +60,15 @@ describe('the jump at each gauge', () => {
     expect(STATION.value).toBe(held)
   })
 
+  test('shortens its title in a narrow column, where the whole one is cut off', async () => {
+    const resize = resizing()
+    const widget = mount(ChangeJumps)
+    await resize(390)
+    expect(widget.find('section p').text()).toBe('Jump by gauge')
+    await resize(688)
+    expect(widget.find('section p').text()).toBe('The jump at each gauge')
+  })
+
   test('follows a gauge another figure picks', async () => {
     const widget  = mount(ChangeJumps)
     STATION.value = OTHER
