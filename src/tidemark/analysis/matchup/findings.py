@@ -320,7 +320,7 @@ class Findings(Tables):
 
             return (
                 f"The change named *{change}* "
-                    f"{'left zero inside' if held else 'moved zero outside'} "
+                    f"{'left zero inside' if held else 'left zero outside'} "
                     f"{'each' if frame[KEY].n_unique() > 1 else 'its'} gauge's 95% "
                     f"interval with the crossover correction applied, "
                     f"{Promises.listed(each)} over {fewest} to {most} passes a side"

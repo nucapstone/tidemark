@@ -8,7 +8,7 @@ the samples a rebuild from a record reads.
 
 from common.series import utc
 from contextlib    import nullcontext
-from polars        import DataFrame, col
+from polars        import DataFrame, col, max_horizontal, min_horizontal
 from pytest        import MonkeyPatch, fixture, mark, param
 from types         import SimpleNamespace
 
@@ -169,6 +169,49 @@ def test_each_product_departs_with_and_without_its_correction(findings: Findings
     )
 
 
+def test_each_sensor_change_reads_from_its_own_jumps(
+    findings : Findings,
+    labels   : DataFrame
+):
+    """
+    Asserts that the paragraph above the table of sensor changes writes one
+    part for each change, stating whether zero sits inside the intervals
+    of its own jumps, the passes on either side of them, whether it touches
+    one gauge or several, and each product another change measures that
+    it lacks.
+    """
+    sensors = findings.labeled(labels).filter(col("kind") == "sensor", "corrected")
+    written = {
+        part.split("*")[1]: part for part in findings.raised(labels).split("\n\n")
+    }
+
+    for (change,), frame in sensors.partition_by("change", as_dict=True).items():
+        held = (
+            frame.select(col("low").le(0) & col("high").ge(0))
+                 .to_series()
+                 .all()
+        )
+        least = (
+            frame.select(min_horizontal("before", "after"))
+                 .to_series()
+                 .min()
+        )
+        most = (
+            frame.select(max_horizontal("before", "after"))
+                 .to_series()
+                 .max()
+        )
+        side  = "inside" if held else "outside"
+        whose = "each" if frame[KEY].n_unique() > 1 else "its"
+
+        assert f"left zero {side} {whose} gauge" in written[change]
+        assert f"over {least} to {most} passes a side" in written[change]
+        assert all(
+            f"{product} hold" in written[change]
+            for product in set(sensors["product"]) - set(frame["product"])
+        )
+
+
 def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(
     findings: Findings
 ):
@@ -187,23 +230,6 @@ def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(
     assert [pooled["mad"], pooled["beyond"]] == [
         round(held["mad"] * 100, 1),
         round(held["beyond"] * 100, 1)
-    ]
-
-
-def test_the_jumps_document_writes_each_jump_in_centimeters(findings: Findings):
-    """
-    Asserts that the jumps figure's document holds every row of the jumps
-    table, each jump and its interval in centimeters to a tenth and the days
-    its change spans as dates.
-    """
-    jumps = findings.jumped["jumps"]
-    first = findings.jumps.row(0, named=True)
-
-    assert len(jumps["jump"]) == findings.jumps.height
-    assert [jumps["jump"][0], jumps["low"][0], jumps["start"][0]] == [
-        round(first["jump"] * 100, 1),
-        round(first["low"] * 100, 1),
-        first["start"].isoformat()
     ]
 
 
@@ -237,6 +263,23 @@ def test_each_jumps_table_holds_one_row_per_change_and_product(
     ) == sorted(
         (kept.filter("corrected")["jump"] * 100).round(1)
     )
+
+
+def test_the_jumps_document_writes_each_jump_in_centimeters(findings: Findings):
+    """
+    Asserts that the jumps figure's document holds every row of the jumps
+    table, each jump and its interval in centimeters to a tenth and the days
+    its change spans as dates.
+    """
+    jumps = findings.jumped["jumps"]
+    first = findings.jumps.row(0, named=True)
+
+    assert len(jumps["jump"]) == findings.jumps.height
+    assert [jumps["jump"][0], jumps["low"][0], jumps["start"][0]] == [
+        round(first["jump"] * 100, 1),
+        round(first["low"] * 100, 1),
+        first["start"].isoformat()
+    ]
 
 
 def test_the_ledger_counts_each_sample_once_across_both_corrections(findings: Findings):
