@@ -1191,10 +1191,10 @@ def test_a_refused_step_after_the_commit_names_the_command_that_retries_it(
 
 def test_each_pooled_fetch_runs_alone_and_the_coastline_once(subtests: Subtests):
     """
-    Asserts that under `refresh`, no wave `Pack.fetch_all` writes holds a
-    fetch of a `pooled` tar beside another command, that each such fetch
-    skips its dependencies, and that the coastline's fetch runs in exactly
-    one command.
+    Asserts that under `refresh`, the first wave refreshes the tidal fetch,
+    no wave `Pack.fetch_all` writes holds a fetch of a `pooled` tar beside
+    another command, that each such fetch skips its dependencies, and that
+    the coastline's fetch runs in exactly one command.
     """
     waves  = Pack.fetch_all(refresh=True)
     pooled = [wave for wave in waves if any(
@@ -1202,6 +1202,7 @@ def test_each_pooled_fetch_runs_alone_and_the_coastline_once(subtests: Subtests)
     )]
 
     assert {len(wave) for wave in pooled} == {1}
+    assert "mise run --output=prefix data:fetch:tides --refresh" in waves[0]
     assert sum(
         "data:fetch:coast" in split(command) for wave in waves for command in wave
     ) == 1

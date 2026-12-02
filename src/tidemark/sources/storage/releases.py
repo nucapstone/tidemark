@@ -387,7 +387,9 @@ class Pack(StrEnum):
                 *(("--skip-deps", [command]) for command in apart)
             ]
         ]
-        waves[0]["mise run --output=prefix data:fetch:tides"] = ()
+        waves[0][
+            f"mise run --output=prefix data:fetch:tides{' --refresh' if refresh else ''}"
+        ] = ()
 
         return waves
 
