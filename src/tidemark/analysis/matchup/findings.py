@@ -285,39 +285,60 @@ class Findings(Tables):
 
     def raised(self, labels: DataFrame) -> str:
         """
-        Writes the paragraph the jumps page opens its sensor changes on,
-        whether each 95% interval of a sensor change holds zero with the
-        correction applied, the jump at each sensor, named as its gauge's
-        label names it after the place, and the fewest and the most passes
-        on either side.
+        Writes the paragraphs the jumps page opens its sensor changes on,
+        one for each sensor change with a jump measured, naming the change,
+        whether each 95% interval holds zero with the correction applied,
+        the jump at each gauge and product it touches, named by the gauge's
+        label and the product's name, the fewest and the most passes on
+        either side, and each product another sensor change measures that
+        holds too few passes here.
 
         Args:
             labels: The label the site gives each gauge, under `label`,
                     beside its key.
         """
-        rows = self.labeled(labels).filter(col("kind") == Kind.SENSOR, "corrected")
-        held = rows.select(self.holds().all()).item()
-        each = (
-            rows.sort("label")
-                .select(
-                    format(
-                        "the {} sensor's residual moving by {} cm",
-                        col("label").str.split(", ").list.last(),
-                        "said_jump"
-                    )
-                )
-                .to_series()
-                .to_list()
-        )
-        fewest, most = rows.select(self.passes()).row(0)
+        rows     = self.labeled(labels).filter(col("kind") == Kind.SENSOR, "corrected")
+        products = set(rows["product"])
 
-        return (
-            f"Raising both sensors at Machias "
-            f"{'left zero inside' if held else 'moved zero outside'} each gauge's "
-            f"95% interval with the crossover correction applied, "
-            f"{Promises.listed(each)} over {fewest} to {most} passes a side, whereas "
-            f"the Level 3 product holds too few passes at Machias to reach "
-            f"`min-passes` on at least one side."
+        def written(change: str, frame: DataFrame) -> str:
+            held         = frame.select(self.holds().all()).item()
+            fewest, most = frame.select(self.passes()).row(0)
+            lacking      = sorted(products - set(frame["product"]))
+            each         = (
+                frame.sort("label", "product")
+                     .select(
+                         format(
+                             "the residual at {} on {} moving by {} cm",
+                             "label",
+                             "product",
+                             "said_jump"
+                         )
+                     )
+                     .to_series()
+                     .to_list()
+            )
+
+            return (
+                f"The change named *{change}* "
+                    f"{'left zero inside' if held else 'left zero outside'} "
+                    f"{'each' if frame[KEY].n_unique() > 1 else 'its'} gauge's 95% "
+                    f"interval with the crossover correction applied, "
+                    f"{Promises.listed(each)} over {fewest} to {most} passes a side"
+                + (
+                    f", whereas {Promises.listed(lacking)} "
+                    f"{'holds' if len(lacking) == 1 else 'hold'} too few passes to "
+                    f"reach `min-passes` on at least one side."
+                    if lacking else "."
+                )
+            )
+
+        return "\n\n".join(
+            written(change, frame)
+            for (change,), frame in rows.sort("start", "label").partition_by(
+                "change",
+                as_dict        = True,
+                maintain_order = True
+            ).items()
         )
 
     @staticmethod
