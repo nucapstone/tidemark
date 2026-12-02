@@ -276,6 +276,7 @@ for (const width of WIDE) {
       await page.addInitScript(recording)
       await opened(page, '/reproduce/', width)
       await expect(page.getByRole('button', { name: 'Show sidebar' })).toHaveAttribute('data-settled')
+      await page.evaluate(() => new Promise(requestAnimationFrame))
       expect(await seenOn(page)).toStrictEqual([false, 0])
     })
 }
