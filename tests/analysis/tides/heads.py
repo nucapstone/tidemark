@@ -1,8 +1,9 @@
 """
 Pins the head of each pass, covering the head NOAA's predicted tides give,
 the head EC2015 carries from a gauge's fitted constants to each pixel, the
-fitted days a pass may not fall inside, a gauge NOAA does not operate, and
-the stations whose predictions a fetch keeps.
+fitted days a pass may not fall inside, a gauge NOAA does not operate, the
+readings a QARTOD test failed that the fit leaves out, and the stations
+whose predictions a fetch keeps.
 """
 
 from common.series   import saved, utc
@@ -49,7 +50,7 @@ def heads(data: object, monkeypatch: MonkeyPatch) -> Heads:
     """
     Sets two passes over the gauge `tidal` saves readings of beside an
     EC2015 mesh of two elements, one around the gauge and one around its
-    pixels, whose constants differ by `TURNED`, and the head reading EC2015
+    pixels, whose constants differ by `RATIOS`, and the head reading EC2015
     with the gauge's constants fitted over `FITTED`.
     """
     series, _ = tidal(days=60)
@@ -128,9 +129,9 @@ def test_a_fetch_keeps_the_named_station_and_the_gauge_s_own():
 def test_ec2015_carries_the_fitted_tide_to_each_pixel_at_its_own_instant(heads: Heads):
     """
     Asserts that each pass's head is the median over its pixels of the
-    fitted tide carried by `TURNED`, at each pixel's own instant, less the
-    fitted tide at the gauge at the pass's instant, as `utide.reconstruct`
-    predicts both.
+    fitted tide carried by each constituent's ratio in `RATIOS`, at each
+    pixel's own instant, less the fitted tide at the gauge at the pass's
+    instant, as `utide.reconstruct` predicts both.
     """
     fit     = fitted(days=FITTED, latitude=43.9, series=heads.series[TIDED])
     carried = deepcopy(fit)

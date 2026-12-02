@@ -143,6 +143,9 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015(
     assert result == "frame"
     assert kept == [JORDAN]
     assert given["pixels"] == "pixels"
+    assert given["config"] is config
+    assert given["database"] == "database"
+    assert given["stations"] is stations
     assert given["passes"].columns == ["station", "cycle_number", "pass_number", "time"]
     assert list(given["predictions"]) == ["8423898"]
     assert list(given["series"]) == [JORDAN]

@@ -6,7 +6,8 @@ product, the samples the coast setting admits, a gauge holding no sample,
 the good band the spreads pool, the summary `summarized` gives and the
 passes and rows it leaves out, the Expert medians each Level 3 sample takes
 from its pass, the passes the screen sets aside at a gauge, and the memory
-reading every gauge's samples one gauge at a time holds.
+reading every gauge's samples one gauge at a time holds, and the heads of
+its own passes a gauge the heads setting names takes.
 """
 
 from collections.abc import Iterator
