@@ -620,7 +620,10 @@ def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
 
 
 @mark.data
-@mark.parametrize("written", ["opened", "biased", "published", "stepped", "brook"])
+@mark.parametrize(
+    "written",
+    ["opened", "biased", "published", "stepped", "brook", "dropped"]
+)
 def test_each_paragraph_states_the_shipped_numbers(
     catalog    : Catalog,
     comparison : Comparison,
@@ -629,8 +632,9 @@ def test_each_paragraph_states_the_shipped_numbers(
     written    : str
 ):
     """
-    Pins each paragraph the statistics page writes from the comparison the
-    package ships, with each number and each comparison the page sets out.
+    Pins each paragraph the statistics page writes, and the sentence the
+    jumps page sets beside its sensor changes, from the comparison the
+    package ships, with each number and each comparison each page sets out.
     """
     assert getattr(comparison, written)(catalog, neighbors) == snapshot
 
