@@ -76,20 +76,20 @@ export const interval = (jump: jumps.Jump): string => `${signed(jump.low, true)}
 /**
  * The layouts of a band by its row's width.
  */
-type Span = 'phone' | 'tablet' | 'wide'
+export type Span = 'phone' | 'tablet' | 'wide'
 
-const spanOf = (width: number): Span => width < 600 ? 'phone' : width < 1000 ? 'tablet' : 'wide'
+export const spanOf = (width: number): Span => width < 600 ? 'phone' : width < 1000 ? 'tablet' : 'wide'
 
 /**
  * The size and leading of a band's heading, its title over the line saying
  * how to read it.
  */
-const HEAD = { lead: 18, size: 13, subLead: 17, subSize: 12 }
+export const HEAD = { lead: 18, size: 13, subLead: 17, subSize: 12 }
 
 /**
  * The height of one change's lane, by layout.
  */
-const LANE = { phone: 72, tablet: 58, wide: 58 } as const
+export const LANE = { phone: 72, tablet: 58, wide: 58 } as const
 
 /**
  * `text` broken into lines no wider than `room` pixels at `size`, the body
@@ -106,7 +106,7 @@ const wrapped = (text: string, room: number, size: number): string[] => text.spl
  * The words every band opens on, naming the gauge, the unit, and how a size
  * reads, and the height they take.
  */
-const headOf = (station: string, room: number): { sub: string[], tall: number, title: string[] } => {
+export const headOf = (station: string, room: number): { sub: string[], tall: number, title: string[] } => {
   const days  = jumps.at(station)[0]!.applied.days
   const who   = station === jumps.ALL ? 'every gauge together' : `the gauge at ${jumps.namedOf(station)}`
   const title = wrapped(`How far SWOT moved against ${who}, at each change`, room * 0.9, HEAD.size)
@@ -125,14 +125,14 @@ const ORDER: Readonly<Record<jumps.Key, number>> = { expert: 2, l2: 1, l3: 0, se
 /**
  * The jumps at `station` in that order.
  */
-const lanedAt = (station: string): jumps.Cell[] =>
+export const lanedAt = (station: string): jumps.Cell[] =>
   jumps.at(station).toSorted((a, b) => ORDER[a.cause] - ORDER[b.cause])
 
 /**
  * A scale holding 0 and every interval of `cells`, ending on whole steps,
  * about five steps across.
  */
-const scaleOf = (cells: readonly jumps.Cell[]): { high: number, low: number, step: number } => {
+export const scaleOf = (cells: readonly jumps.Cell[]): { high: number, low: number, step: number } => {
   const low  = Math.min(0, ...cells.map(cell => cell.applied.low))
   const high = Math.max(0, ...cells.map(cell => cell.applied.high))
   const step = [1, 2, 5, 10, 20, 25, 50].find(one => (high - low) / one <= 5) ?? 50
@@ -149,15 +149,6 @@ const readsOf = (cell: jumps.Cell): { head: string, tail: string } => {
     head : jumps.clear(cell) ? `${Math.abs(a.jump).toFixed(1)} cm ${a.jump > 0 ? 'higher' : 'lower'} after` : 'No clear move',
     tail : `Interval ${interval(a)}`
   }
-}
-
-/**
- * The height a band takes under its row at the row's `width`.
- */
-export const bandTall = (station: string, width: number): number => {
-  const span = spanOf(width)
-  const head = headOf(station, width - 2 * (span === 'phone' ? 8 : 14)).tall
-  return 12 + head + 14 + 18 + jumps.at(station).length * LANE[span] + (span === 'phone' ? 52 : 32)
 }
 
 /**
@@ -213,7 +204,7 @@ interface Lanes {
  * One change's lane, number `k`: its words, a bar from 0 to its jump, and a
  * whisker under the bar over its 95% interval.
  */
-function laneOf(cell: jumps.Cell, k: number, { edge, fade, lane0, left, marks, right, sideW, span, width, x }: Lanes): VNode {
+export function laneOf(cell: jumps.Cell, k: number, { edge, fade, lane0, left, marks, right, sideW, span, width, x }: Lanes): VNode {
   const lane = LANE[span]
   const a    = cell.applied
   const t0   = lane0 + k * lane
@@ -234,56 +225,6 @@ function laneOf(cell: jumps.Cell, k: number, { edge, fade, lane0, left, marks, r
       <path d={svg.plumb(x(0), barY - 14, barY + 20)} stroke={INK.ink} stroke-width={1.5} />
       <text style={{ ...numerals(12, INK.ink), 'font-weight': '700' }} text-anchor='middle' x={svg.fmt(at)} y={svg.fmt(span === 'phone' ? t0 + 34 : t0 + 16)}>{text}</text>
       {span === 'wide' ? readsAt(cell, width - edge - sideW, mid - 4, 'start', true) : null}
-    </g>
-  )
-}
-
-/**
- * The words naming each side of the axis, the short form for a side whose
- * room beside the zero line holds no more.
- */
-const SIDES = { higher: 'SWOT higher after →', higherShort: 'higher →', lower: '← SWOT lower after', lowerShort: '← lower' } as const
-
-/**
- * The band opening under the row of `station` at `top`, `width` pixels wide:
- * a heading naming the gauge, the unit, and how a size reads, then every
- * change on one centimeter axis across the width, a bar from 0 to its jump
- * and a whisker under it over its 95% interval, the axis's sides named for
- * which way SWOT moved. `fade` gives each change's opacity.
- */
-export function Band({ fade, station, top, width }: { fade: (cell: jumps.Cell) => Record<string, number | string>, station: string, top: number, width: number }): VNode {
-  const span   = spanOf(width)
-  const edge   = span === 'phone' ? 8 : 14
-  const room   = width - 2 * edge
-  const cells  = lanedAt(station)
-  const scale  = scaleOf(cells)
-  const labelW = { phone: 0, tablet: 180, wide: 240 }[span]
-  const sideW  = span === 'wide' ? 200 : 0
-  const left   = edge + labelW + (span === 'phone' ? 6 : 24)
-  const right  = width - edge - sideW - (span === 'phone' ? 6 : 18)
-  const x      = (value: number): number => svg.lerp(left, right, (value - scale.low) / (scale.high - scale.low || 1))
-  const marks  = svg.range(scale.low, scale.high + scale.step / 2, scale.step)
-  const lane   = LANE[span]
-  const axisY  = top + 12 + headOf(station, room).tall + 14
-  const lane0  = axisY + 18
-  const foot   = lane0 + cells.length * lane + (span === 'phone' ? 26 : 18)
-  const { sub, title } = headOf(station, room)
-  const lower   = x(0) - 8 - left >= wide(SIDES.lower) ? SIDES.lower : SIDES.lowerShort
-  const higher  = right - x(0) - 8 >= wide(SIDES.higher) ? SIDES.higher : SIDES.higherShort
-  const lowerX  = Math.max(x(0) - 8, left + wide(lower))
-  const higherX = Math.min(x(0) + 8, right - wide(higher))
-  return (
-    <g>
-      {title.map((text, n) => <text style={words(HEAD.size, INK.ink, 700)} x={edge} y={svg.fmt(top + 25 + n * HEAD.lead)}>{text}</text>)}
-      {sub.map((text, n) => <text style={words(HEAD.subSize, INK.quiet)} x={edge} y={svg.fmt(top + 25 + title.length * HEAD.lead + 4 + n * HEAD.subLead)}>{text}</text>)}
-      {marks.map(value => {
-        const text = value ? `${tickLabel(value)} cm` : '0'
-        const half = wide(text, 11, true) / 2
-        return <text style={numerals(11, value ? INK.quiet : INK.ink)} text-anchor='middle' x={svg.fmt(clamp(x(value), edge + half, width - edge - half))} y={svg.fmt(axisY + 10)}>{text}</text>
-      })}
-      {cells.map((cell, k) => laneOf(cell, k, { edge, fade, lane0, left, marks, right, sideW, span, width, x }))}
-      {scale.low < 0 ? <text style={words(12, INK.quiet)} text-anchor='end' x={svg.fmt(lowerX)} y={svg.fmt(foot)}>{lower}</text> : null}
-      {scale.high > 0 ? <text style={words(12, INK.quiet)} x={svg.fmt(higherX)} y={svg.fmt(foot)}>{higher}</text> : null}
     </g>
   )
 }

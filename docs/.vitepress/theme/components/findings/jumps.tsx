@@ -108,6 +108,7 @@ export const ChangeJumps = defineComponent({
     const open       = ref(jumps.ROWS.some(row => row.station === STATION.value) ? STATION.value : FIRST)
     const over       = ref<string | null>(null)
     const lit        = ref<jumps.Key | null>(null)
+    const read       = ref<number | null>(null)
     let timer        = 0
     watch(STATION, station => { if (rankOf(station) >= 0) open.value = station })
     onUnmounted(() => { clearTimeout(timer) })
@@ -139,7 +140,7 @@ export const ChangeJumps = defineComponent({
               Point at a change in the key to light it at every gauge.
             </p>
             {keyed(lit)}
-            {rows(width, phone, { lit, mark, open: open.value, over: over.value, still: still.value })}
+            {rows(width, phone, { lit, mark, open: open.value, over: over.value, read, still: still.value })}
           </div>)
       ], table)
     }

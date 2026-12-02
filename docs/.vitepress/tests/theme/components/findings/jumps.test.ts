@@ -155,6 +155,28 @@ describe('the band, its axis sides', () => {
 
 })
 
+describe('the band, reading the axis', () => {
+  test('reads the value and side the pointer stands on, and rests on a hint', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, OTHER).trigger('click')
+    const axis = widget.find('g[aria-label^="The axis at"]')
+    expect(axis.find('text[aria-live=polite]').text()).toMatch(/^Point/u)
+    await axis.trigger('focus')
+    await axis.trigger('keydown', { key: 'End' })
+    expect(axis.find('text[aria-live=polite]').text()).toMatch(/^\+.*: SWOT higher after$/u)
+    await axis.trigger('keydown', { key: 'Home' })
+    expect(axis.find('text[aria-live=polite]').text()).toMatch(/^\u2212.*: SWOT lower after$/u)
+    await axis.trigger('blur')
+    expect(axis.find('text[aria-live=polite]').text()).toMatch(/^Point/u)
+  })
+
+  test('rings the side labels', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, OTHER).trigger('click')
+    expect(widget.findAll('[data-part=ring]')).toHaveLength(1)
+  })
+})
+
 describe('the hills and the key', () => {
   test('keeps the change the key points at at full strength', async () => {
     const widget = mount(ChangeJumps)
@@ -169,6 +191,21 @@ describe('the hills and the key', () => {
     const rows = mount(ChangeJumps).findAll('[data-part=row]')
     const solid = rows.map(row => row.findAll('path[fill^="color-mix"]').filter(hill => Number(/ (\d+)%, transparent\)$/u.exec(hill.attributes('fill')!)![1]) > 70).length)
     expect(solid).toStrictEqual(jumps.ROWS.map(row => jumps.at(row.station).filter(jumps.clear).length))
+  })
+
+  test('keeps a hill pale while its row is pointed at where its interval crosses 0', async () => {
+    const widget = mount(ChangeJumps)
+    const fills  = (): number[] => widget.findAll('[data-part=row] path[fill^="color-mix"]').map(hill => Number(/ (\d+)%, transparent\)$/u.exec(hill.attributes('fill')!)![1]))
+    const before = fills()
+    await rowAt(widget, OTHER).trigger('pointerenter')
+    expect(fills().filter(share => share < 70)).toHaveLength(before.filter(share => share < 70).length)
+  })
+
+  test('says on hover why each Expert dot is pale or solid', () => {
+    const titles = mount(ChangeJumps).findAll('[data-part=row] title').map(title => title.text())
+    const expert = jumps.ROWS.flatMap(row => jumps.at(row.station).filter(cell => cell.cause === 'expert'))
+    expect(titles).toHaveLength(expert.length)
+    expect(titles.map(title => title.includes('crosses 0, so the hill is pale'))).toStrictEqual(expert.map(cell => !jumps.clear(cell)))
   })
 
   test('draws a hill in each row for each change it measures', () => {
