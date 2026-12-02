@@ -29,6 +29,19 @@ export interface Gauge {
 }
 
 /**
+ * One gauge's median residual for one product and stream, in centimeters, and
+ * whether the gauge is an anchor whose NAVD 88 offset the comparison trusts.
+ */
+export interface Pair {
+  readonly anchor    : boolean
+  readonly median    : number
+  readonly product   : string
+  readonly station   : string
+  readonly stream    : string
+  readonly uncertain : boolean
+}
+
+/**
  * The gauges of one section of the figure under the heading it carries.
  */
 export interface Section {
@@ -127,6 +140,10 @@ export const GOAL = 5
  * Each gauge `tidemark compare` summarized.
  */
 export const GAUGES = shipped.gauges as readonly Gauge[]
+/**
+ * Each gauge's median residual for each product and stream it holds.
+ */
+export const PAIRS = shipped.pairs as readonly Pair[]
 /**
  * The numbers both layouts share.
  */

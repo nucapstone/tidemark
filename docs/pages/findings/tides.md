@@ -167,16 +167,16 @@ The height a pass gives keeps the ocean tide, so setting it against the gauge ne
 | Chebeague Island | 109 | 6.3 | 68.1 |
 | Cutler Farris Wharf | 137 | 3.8 | 109.8 |
 | Damariscotta River, East Boothbay | 37 | −4.4 | 75.5 |
-| Department of Marine Resources, Boothbay Harbor | 111 | 4.2 | 53.4 |
+| Department of Marine Resources, Boothbay Harbor | 111 | 4.3 | 53.4 |
 | Eastport | 115 | 7.3 | 117.7 |
-| Fore River, Portland | 146 | 10.6 | 646.7 |
-| Fort Popham, Phippsburg | 24 | 8.1 | 95.6 |
-| Jordan's Pier, Milbridge | 88 | 76.4 | 122.7 |
+| Fore River, Portland | 145 | 10.8 | 210.8 |
+| Fort Popham, Phippsburg | 24 | 8.1 | 95.7 |
+| Jordan's Pier, Milbridge | 88 | 77.4 | 71.1 |
 | Kennebunkport | 71 | 5.1 | 56.7 |
-| Lindsey Brook, Rockland | 11 | 296.0 | 811.3 |
-| Machias, radar | 85 | 7.7 | 930.8 |
-| Machias, ultrasonic | 91 | 5.2 | 942.0 |
-| Maine Maritime Museum, Bath | 83 | 10.7 | 631.8 |
+| Lindsey Brook, Rockland | 11 | 296.0 | 811.4 |
+| Machias, radar | 84 | 7.0 | 139.7 |
+| Machias, ultrasonic | 90 | 5.3 | 138.8 |
+| Maine Maritime Museum, Bath | 72 | 16.7 | 495.4 |
 | Port Clyde, St. George | 191 | 4.1 | 55.9 |
 | Portland | 165 | 2.0 | 58.0 |
 | Rockland Public Landing, Rockland | 12 | 9.2 | 41.5 |
@@ -187,7 +187,7 @@ The height a pass gives keeps the ocean tide, so setting it against the gauge ne
 
 <!-- /tidemark-tides-modeled -->
 
-The standard deviation stays near the Bass Strait range at most gauges on open water, and reaches several decimeters where the gauge's tide departs from the tide at the samples a few kilometers away, at the gauges up the Kennebec and Machias rivers, and at Lindsey Brook, whose fit reads almost no tide. Fore River reaches 646.7 mm a few kilometers from Portland's 58.0 mm, a difference neither the river nor the fit yet accounts for.
+The standard deviation stays near the Bass Strait range at most gauges on open water, and reaches several decimeters where the gauge's tide departs from the tide at the samples a few kilometers away, at the gauges up the Kennebec and Machias rivers, and at Lindsey Brook, whose fit reads almost no tide. Fore River reaches 210.8 mm a few kilometers from Portland's 58.0 mm, a difference neither the river nor the fit yet accounts for.
 
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
 

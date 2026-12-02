@@ -15,7 +15,7 @@
         "steps": [
             "catalog", "crossings", "departures", "geoid", "gnss", "heights",
             "jumps", "measurements", "pairings", "pairs", "parts", "ratings",
-            "residuals", "samples", "series", "spreads", "stations", "tracks"
+            "samples", "series", "spreads", "stations", "tracks"
         ],
 
         "tables": [
@@ -292,7 +292,7 @@
         "steps": [
             "catalog", "crossings", "departures", "geoid", "gnss", "heights",
             "jumps", "measurements", "pairings", "pairs", "parts", "ratings",
-            "residuals", "samples", "series", "spreads", "stations", "tracks"
+            "samples", "series", "spreads", "stations", "tracks"
         ],
 
         "tables": [

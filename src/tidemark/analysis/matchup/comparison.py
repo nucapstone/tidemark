@@ -550,15 +550,16 @@ class Comparison(ComparedTables):
 
     def named(self, catalog: Catalog, *, every: bool = False) -> DataFrame:
         """
-        Sets each gauge's summary, or under `every` its summary of each
-        product and stream the residuals hold, every difference in centimeters,
-        beside the uncertainty of its NAVD 88 offset in centimeters, under
-        `offset`, and the label the site gives it, under `label`, ordered by
-        the gauge's key. The label is the place the catalog names the gauge
-        by without its state, beside its sensor where another gauge the
-        residuals summarize shares the place. A sentence names the gauge by
-        that place's first part, under `place`, or by the whole place with
-        its town set after an "in", under `located`.
+        Sets each gauge's summary, or under `every` its summary of
+        each product and stream the residuals hold, every difference
+        in centimeters, beside the uncertainty of its NAVD 88 offset in
+        centimeters, under `offset`, and the label the site gives it, under
+        `label`, ordered by the gauge's key. The label is the place the
+        catalog names the gauge by without its state, beside its sensor
+        where another gauge the residuals summarize shares the place. A
+        sentence names the gauge by that place's first part, under `place`,
+        or by the whole place with its town set after an "in", under
+        `located`.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -964,14 +965,14 @@ class Comparison(ComparedTables):
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """
         Writes the statistics of each anchor's residuals, or of each
-        target's, as a table of one row for each product and stream at each
-        gauge, Level 3 before Level 2, the reprocessed stream before the
-        forward one, then in the order of the gauge's label, the label
-        linking to the offsets page opened on the gauge,
-        the passes the screen keeps and those it screens out beside every
-        difference in centimeters to a tenth and the correlation to a
-        thousandth, each with a true minus sign, a cell left empty where the
-        statistic is undefined.
+        target's, as a table of one row for each product and stream at
+        each gauge, Level 3 before Level 2, the reprocessed stream before
+        the forward one, then in the order of the gauge's label, the label
+        linking to the offsets page opened on the gauge, the passes the
+        screen keeps and those it screens out beside every difference in
+        centimeters to a tenth and the correlation to a thousandth, each
+        with a true minus sign, a cell left empty where the statistic is
+        undefined.
 
         Args:
             anchor: Whether the table covers the anchors or the targets.
@@ -986,8 +987,8 @@ class Comparison(ComparedTables):
             ("MAD", "mad", 1),
             ("Correlation", "correlation", 3)
         ]
-        products = {Level.L3: "Level 3", Level.L2: "Level 2"}
-        streams  = {Temporality.REPROC: "Reprocessed", Temporality.FORWARD: "Forward"}
+        products = {Level.L2: "Level 2", Level.L3: "Level 3"}
+        streams  = {Temporality.FORWARD: "Forward", Temporality.REPROC: "Reprocessed"}
         gauges   = (
             self.named(catalog, every=True)
                 .filter(col("anchor") == anchor)

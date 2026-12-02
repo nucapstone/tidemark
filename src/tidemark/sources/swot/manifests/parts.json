@@ -14675,131 +14675,197 @@
     },
     "velocities" : {
         "compare" : {
-            "BARH" : {"rate_up": 0.000511, "gauges": ["NWLON_8413320"]},
+            "BARH" : {
+                "rate_up"       : 0.000511,
+                "rate_up_sigma" : 0.000378,
+                "gauges"        : ["NWLON_8413320"]
+            },
             "BRU6" : {
-                "rate_up" : 0.000209,
-                "gauges"  : [
+                "rate_up"       : 0.000209,
+                "rate_up_sigma" : 0.000609,
+                "gauges"        : [
                     "Greenstream_tide_ME_BRB", "Greenstream_tide_ME_BWD",
                     "Greenstream_tide_ME_FPP", "Hohonu_tide_Bath_ME"
                 ]
             },
-            "EPRT" : {"rate_up": 0.000616, "gauges": ["NWLON_8410140"]},
+            "EPRT" : {
+                "rate_up"       : 0.000616,
+                "rate_up_sigma" : 0.000805,
+                "gauges"        : ["NWLON_8410140"]
+            },
             "MEBA" : {
-                "rate_up" : 0.000503,
-                "gauges"  : [
+                "rate_up"       : 0.000503,
+                "rate_up_sigma" : 0.000881,
+                "gauges"        : [
                     "Hohonu_tide_Boothbay_Harbor_ME", "Hohonu_tide_East_Boothbay_ME"
                 ]
             },
-            "MEEL" : {"rate_up": 0.000654, "gauges": ["USGS_tide_Saco_ME"]},
-            "MEGO" : {"rate_up": -0.000765, "gauges": ["Hohonu_tide_Scarborough_ME"]},
+            "MEEL" : {
+                "rate_up"       : 0.000654,
+                "rate_up_sigma" : 0.000601,
+                "gauges"        : ["USGS_tide_Saco_ME"]
+            },
+            "MEGO" : {
+                "rate_up"       : -0.000765,
+                "rate_up_sigma" : 0.000475,
+                "gauges"        : ["Hohonu_tide_Scarborough_ME"]
+            },
             "MEKE" : {
-                "rate_up" : -0.000287,
-                "gauges"  : ["Hohonu_tide_Kennebunkport_ME_KBT"]
+                "rate_up"       : -0.000287,
+                "rate_up_sigma" : 0.000753,
+                "gauges"        : ["Hohonu_tide_Kennebunkport_ME_KBT"]
             },
             "MEMA" : {
-                "rate_up" : -0.000519,
-                "gauges"  : [
+                "rate_up"       : -0.000519,
+                "rate_up_sigma" : 0.000452,
+                "gauges"        : [
                     "Hohonu_tide_ME_JON", "Hohonu_tide_Machias_radar",
                     "Hohonu_tide_Machias_ultrasonic", "NWLON_8411060"
                 ]
             },
             "MEOW" : {
-                "rate_up" : -0.000326,
-                "gauges"  : [
+                "rate_up"       : -0.000326,
+                "rate_up_sigma" : 0.000505,
+                "gauges"        : [
                     "USGS_tide_Augusta_ME", "USGS_tide_Gardiner_ME",
                     "USGS_tide_Hallowell_ME"
                 ]
             },
-            "MEPH" : {"rate_up": -0.000341, "gauges": ["Hohonu_tide_Jordans_Pier_ME"]},
+            "MEPH" : {
+                "rate_up"       : -0.000341,
+                "rate_up_sigma" : 0.000782,
+                "gauges"        : ["Hohonu_tide_Jordans_Pier_ME"]
+            },
             "MERO" : {
-                "rate_up" : -0.000752,
-                "gauges"  : [
+                "rate_up"       : -0.000752,
+                "rate_up_sigma" : 0.00065,
+                "gauges"        : [
                     "Greenstream_tide_ME_RKL", "Hohonu_tide_Port_Clyde_ME",
                     "brown_tide_ME_RLB", "brown_tide_ME_RPL"
                 ]
             },
             "MESB" : {
-                "rate_up" : -0.000288,
-                "gauges"  : ["8419317", "Hohonu_tide_Cape_Neddick_River_York_ME"]
+                "rate_up"       : -0.000288,
+                "rate_up_sigma" : 0.000493,
+                "gauges"        : ["8419317", "Hohonu_tide_Cape_Neddick_River_York_ME"]
             },
             "MEYA" : {
-                "rate_up" : 0.000283,
-                "gauges"  : [
+                "rate_up"       : 0.000283,
+                "rate_up_sigma" : 0.000431,
+                "gauges"        : [
                     "Hohonu_tide_Chebague_Island_ME",
                     "Hohonu_tide_Fore_River_Portland_ME",
                     "Hohonu_tide_GMRI_Pier_Portland_ME",
                     "NWLON_8418150"
                 ]
             },
-            "NHUN" : {"rate_up": 7e-06, "gauges": ["NWLON_8419870"]},
+            "NHUN" : {
+                "rate_up"       : 7e-06,
+                "rate_up_sigma" : 0.000437,
+                "gauges"        : ["NWLON_8419870"]
+            },
             "PNB5" : {
-                "rate_up" : 0.0,
-                "gauges"  : [
+                "rate_up"       : 0.0,
+                "rate_up_sigma" : 0.000433,
+                "gauges"        : [
                     "Greenstream_tide_ME_BKS", "Hohonu_tide_Stonington_Harbor_ME"
                 ]
             }
         },
         "measure" : {
-            "BARH" : {"rate_up": 0.000511, "gauges": ["NWLON_8413320"]},
+            "BARH" : {
+                "rate_up"       : 0.000511,
+                "rate_up_sigma" : 0.000378,
+                "gauges"        : ["NWLON_8413320"]
+            },
             "BRU6" : {
-                "rate_up" : 0.000209,
-                "gauges"  : [
+                "rate_up"       : 0.000209,
+                "rate_up_sigma" : 0.000609,
+                "gauges"        : [
                     "Greenstream_tide_ME_BRB", "Greenstream_tide_ME_BWD",
                     "Greenstream_tide_ME_FPP", "Hohonu_tide_Bath_ME"
                 ]
             },
-            "EPRT" : {"rate_up": 0.000616, "gauges": ["NWLON_8410140"]},
+            "EPRT" : {
+                "rate_up"       : 0.000616,
+                "rate_up_sigma" : 0.000805,
+                "gauges"        : ["NWLON_8410140"]
+            },
             "MEBA" : {
-                "rate_up" : 0.000503,
-                "gauges"  : [
+                "rate_up"       : 0.000503,
+                "rate_up_sigma" : 0.000881,
+                "gauges"        : [
                     "Hohonu_tide_Boothbay_Harbor_ME", "Hohonu_tide_East_Boothbay_ME"
                 ]
             },
-            "MEEL" : {"rate_up": 0.000654, "gauges": ["USGS_tide_Saco_ME"]},
-            "MEGO" : {"rate_up": -0.000765, "gauges": ["Hohonu_tide_Scarborough_ME"]},
+            "MEEL" : {
+                "rate_up"       : 0.000654,
+                "rate_up_sigma" : 0.000601,
+                "gauges"        : ["USGS_tide_Saco_ME"]
+            },
+            "MEGO" : {
+                "rate_up"       : -0.000765,
+                "rate_up_sigma" : 0.000475,
+                "gauges"        : ["Hohonu_tide_Scarborough_ME"]
+            },
             "MEKE" : {
-                "rate_up" : -0.000287,
-                "gauges"  : ["Hohonu_tide_Kennebunkport_ME_KBT"]
+                "rate_up"       : -0.000287,
+                "rate_up_sigma" : 0.000753,
+                "gauges"        : ["Hohonu_tide_Kennebunkport_ME_KBT"]
             },
             "MEMA" : {
-                "rate_up" : -0.000519,
-                "gauges"  : [
+                "rate_up"       : -0.000519,
+                "rate_up_sigma" : 0.000452,
+                "gauges"        : [
                     "Hohonu_tide_ME_JON", "Hohonu_tide_Machias_radar",
                     "Hohonu_tide_Machias_ultrasonic", "NWLON_8411060"
                 ]
             },
             "MEOW" : {
-                "rate_up" : -0.000326,
-                "gauges"  : [
+                "rate_up"       : -0.000326,
+                "rate_up_sigma" : 0.000505,
+                "gauges"        : [
                     "USGS_tide_Augusta_ME", "USGS_tide_Gardiner_ME",
                     "USGS_tide_Hallowell_ME"
                 ]
             },
-            "MEPH" : {"rate_up": -0.000341, "gauges": ["Hohonu_tide_Jordans_Pier_ME"]},
+            "MEPH" : {
+                "rate_up"       : -0.000341,
+                "rate_up_sigma" : 0.000782,
+                "gauges"        : ["Hohonu_tide_Jordans_Pier_ME"]
+            },
             "MERO" : {
-                "rate_up" : -0.000752,
-                "gauges"  : [
+                "rate_up"       : -0.000752,
+                "rate_up_sigma" : 0.00065,
+                "gauges"        : [
                     "Greenstream_tide_ME_RKL", "Hohonu_tide_Port_Clyde_ME",
                     "brown_tide_ME_RLB", "brown_tide_ME_RPL"
                 ]
             },
             "MESB" : {
-                "rate_up" : -0.000288,
-                "gauges"  : ["8419317", "Hohonu_tide_Cape_Neddick_River_York_ME"]
+                "rate_up"       : -0.000288,
+                "rate_up_sigma" : 0.000493,
+                "gauges"        : ["8419317", "Hohonu_tide_Cape_Neddick_River_York_ME"]
             },
             "MEYA" : {
-                "rate_up" : 0.000283,
-                "gauges"  : [
+                "rate_up"       : 0.000283,
+                "rate_up_sigma" : 0.000431,
+                "gauges"        : [
                     "Hohonu_tide_Chebague_Island_ME",
                     "Hohonu_tide_Fore_River_Portland_ME",
                     "Hohonu_tide_GMRI_Pier_Portland_ME",
                     "NWLON_8418150"
                 ]
             },
-            "NHUN" : {"rate_up": 7e-06, "gauges": ["NWLON_8419870"]},
+            "NHUN" : {
+                "rate_up"       : 7e-06,
+                "rate_up_sigma" : 0.000437,
+                "gauges"        : ["NWLON_8419870"]
+            },
             "PNB5" : {
-                "rate_up" : 0.0,
-                "gauges"  : [
+                "rate_up"       : 0.0,
+                "rate_up_sigma" : 0.000433,
+                "gauges"        : [
                     "Greenstream_tide_ME_BKS", "Hohonu_tide_Stonington_Harbor_ME"
                 ]
             }

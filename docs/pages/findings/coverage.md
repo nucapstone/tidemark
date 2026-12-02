@@ -8,7 +8,10 @@ We counted the pass numbers the comparison pairs at each gauge, each place on a 
 
 <!-- tidemark-paired-single -->
 
-The comparison pairs each gauge it holds on two or more pass numbers, so no gauge rests on one pass number alone.
+Each gauge below pairs on one pass number alone:
+
+- Machias, ME, on pass 520
+- Fore River, Portland, ME, on pass 548
 
 <!-- /tidemark-paired-single -->
 
@@ -18,9 +21,7 @@ Each gauge below pairs on 4 pass numbers, the most of any:
 
 - Apprenticeshop, Rockland, ME
 - Jordan's Pier, Milbridge, ME
-- Lindsey Brook, Rockland, Maine
 - Port Clyde, St. George, ME
-- Rockland Public Landing, Rockland, ME
 
 <!-- /tidemark-paired-most -->
 
@@ -58,8 +59,8 @@ The nadir tracks of passes 313 and 548 both run within 10 km of every gauge on t
 
 Heights within 5 km of each gauge below still pair with its level, though no swath covers it:
 
-- Fort Popham, Phippsburg, ME, on passes 313 and 548, 24 passes the screen keeps
-- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, 82 passes the screen keeps
+- Fort Popham, Phippsburg, ME, on passes 313 and 548, 21 passes the screen keeps
+- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, 29 passes the screen keeps
 
 <!-- /tidemark-paired-reached -->
 

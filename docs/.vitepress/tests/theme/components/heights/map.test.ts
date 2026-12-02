@@ -16,8 +16,10 @@ describe('the motion of a change', () => {
       .map(cell => (cell.element as SVGElement).style.transitionDelay).filter(Boolean).map(Number.parseFloat)
     expect(waits()).toStrictEqual([])
     await stepped(widget, 'Radius', 'ArrowLeft')
-    const changed = pass.selected(pass.DEFAULTS).within.length
-      - pass.selected({ ...pass.DEFAULTS, radius: pass.DEFAULTS.radius - HEIGHTS.settings.radius.step }).within.length
+    const before  = pass.selected(pass.DEFAULTS).within
+    const after   = pass.selected({ ...pass.DEFAULTS, radius: pass.DEFAULTS.radius - HEIGHTS.settings.radius.step }).within
+    // The ring starts on a sample at the old radius, so that sample's wait is zero and its cell sets none.
+    const changed = before.length - after.length - before.filter(sample => sample.distance === pass.DEFAULTS.radius).length
     expect(waits()).toHaveLength(changed)
     expect(Math.max(...waits())).toBeLessThanOrEqual(PACE.ring * 1000)
   })

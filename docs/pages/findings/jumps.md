@@ -24,11 +24,10 @@ The figure below sets each jump as a point on its 95% interval, each switch in S
 
 <!-- tidemark-jumps-switched -->
 
-With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.7 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 23.0 cm across the switch, by between 6.2 and 45.8 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 14 to 36, and with the correction applied the jumps below leave zero outside their intervals:
+With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.4 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 22.6 cm across the switch, by between 5.0 and 46.2 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 15 to 36, and with the correction applied the jumps below leave zero outside their intervals:
 
-- 4.8 cm on Level 3 Unsmoothed at Cutler Farris Wharf, over 10 passes before and 11 after
-- −21.0 cm on Level 2 Unsmoothed at Maine Maritime Museum, Bath, over 5 passes before and 5 after
-- −26.6 cm on Level 3 Unsmoothed at Maine Maritime Museum, Bath, over 4 passes before and 4 after
+- 4.5 cm on Level 3 Unsmoothed at Cutler Farris Wharf, over 10 passes before and 11 after
+- −26.7 cm on Level 3 Unsmoothed at Maine Maritime Museum, Bath, over 4 passes before and 4 after
 
 <!-- /tidemark-jumps-switched -->
 
@@ -36,9 +35,9 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 | **Change** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
 |---|---|---|---|---|---|---|---|
-| reproc to forward | Level 3 Unsmoothed | 2025-04-29 | 2025-05-05 | 84 days | 34 and 36 | 1.4 (−0.3 to 3.2) | −6.1 (−21.5 to 11.5) |
-| reproc to forward | Level 2 Unsmoothed | 2025-05-17 | 2025-05-26 | 84 days | 30 and 36 | 0.0 (−2.0 to 1.8) | −23.0 (−45.8 to −6.2) |
-| reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 14 and 19 | 1.7 (−1.4 to 3.6) | −5.3 (−43.2 to 26.7) |
+| reproc to forward | Level 3 Unsmoothed | 2025-04-29 | 2025-05-05 | 84 days | 34 and 36 | 1.4 (−0.5 to 3.2) | −3.7 (−17.0 to 12.5) |
+| reproc to forward | Level 2 Unsmoothed | 2025-05-17 | 2025-05-26 | 84 days | 30 and 35 | 0.0 (−1.9 to 1.8) | −22.6 (−46.2 to −5.0) |
+| reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 15 and 18 | 1.1 (−1.9 to 2.9) | −14.8 (−50.1 to 25.4) |
 
 <!-- /tidemark-jumps-switches -->
 
@@ -46,7 +45,7 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 <!-- tidemark-jumps-raised -->
 
-Raising both sensors at Machias left zero inside each gauge's 95% interval with the crossover correction applied, the radar sensor's residual moving by 2.7 cm and the ultrasonic sensor's residual moving by −9.0 cm over 5 to 7 passes a side, whereas the Level 3 product holds too few passes at Machias to reach `min-passes` on at least one side.
+Raising both sensors at Machias left zero inside each gauge's 95% interval with the crossover correction applied, the radar sensor's residual moving by 5.7 cm and the ultrasonic sensor's residual moving by −8.8 cm over 5 to 7 passes a side, whereas the Level 3 product holds too few passes at Machias to reach `min-passes` on at least one side.
 
 <!-- /tidemark-jumps-raised -->
 
@@ -56,8 +55,8 @@ No jump is measured at the radar's replacement on 2025-10-20, since the radar's 
 
 | **Change** | **Gauge** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
 |---|---|---|---|---|---|---|---|---|
-| Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | 2.7 (−15.9 to 14.1) | 22.4 (−20.7 to 78.4) |
-| Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −9.0 (−24.0 to 0.5) | 11.9 (−21.5 to 64.3) |
+| Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 6 | 5.7 (−14.2 to 18.6) | 30.7 (−8.5 to 93.0) |
+| Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −8.8 (−23.7 to 0.6) | 12.2 (−21.2 to 64.6) |
 
 <!-- /tidemark-jumps-sensors -->
 

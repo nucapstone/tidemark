@@ -15,7 +15,7 @@ from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 
 from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
-from tidemark.analysis.matchup.comparison import ComparedTables, Comparison
+from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbor, Neighbors
 from tidemark.analysis.pipeline.config    import Level, PipelineConfig
 from tidemark.site.docs.outputs           import Bullets, Table
@@ -109,7 +109,9 @@ def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
     assert "Stonington" not in comparison.single(catalog)
     assert alone.single(catalog) == (
         "Each gauge below pairs on one pass number alone:\n\n"
-        "- Stonington Harbor, ME, on pass 242"
+        "- Stonington Harbor, ME, on pass 242\n"
+        "- Machias, ME, on pass 520\n"
+        "- Fore River, Portland, ME, on pass 548"
     )
 
 
@@ -217,7 +219,7 @@ def test_camp_ellis_is_the_one_uncertain_anchor(
     Pins the anchors the comparison the package ships marks uncertain, Camp
     Ellis alone, whose gage datum USGS interpolated from an elevation model.
     """
-    assert "\n".join(comparison.residuals.filter("uncertain")[KEY]) == snapshot
+    assert "\n".join(comparison.residuals.filter("uncertain")[KEY].unique()) == snapshot
 
 
 def test_no_offset_mixes_products_or_streams(comparison: Comparison):
@@ -342,13 +344,12 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
 
     assert table.headers == [
         "Product", "Stream", "Gauge", "Passes", "Screened", "Bias",
-        "Standard Deviation", "RMSD", "Mean Absolute", "Median", "MAD",
-        "Correlation"
+        "Standard Deviation", "RMSD", "Mean Absolute", "Median", "MAD", "Correlation"
     ]
     assert table.rows == [
         [
-            {Level.L3: "Level 3", Level.L2: "Level 2"}[row["product"]],
-            {Temporality.REPROC: "Reprocessed", Temporality.FORWARD: "Forward"}.get(
+            {Level.L2: "Level 2", Level.L3: "Level 3"}[row["product"]],
+            {Temporality.FORWARD: "Forward", Temporality.REPROC: "Reprocessed"}.get(
                 row["stream"],
                 ""
             ),
@@ -356,12 +357,12 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
             str(row["passes"]),
             str(row["screened"]),
             *(
-                Comparison.said(row[column] * 100)
+                "" if row[column] is None else Comparison.said(row[column] * 100)
                 for column in (
                     "bias", "deviation", "rmsd", "mean_absolute", "median", "mad"
                 )
             ),
-            Comparison.said(row["correlation"], 3)
+            "" if row["correlation"] is None else Comparison.said(row["correlation"], 3)
         ]
         for row in rows
     ]
@@ -385,9 +386,9 @@ def test_the_document_holds_every_gauge_in_centimeters(
     centimeters.
     """
     gauges = document["gauges"]
-    first  = comparison.residuals.row(0, named=True)
+    first  = comparison.summaries.sort(KEY).row(0, named=True)
 
-    assert [entry[KEY] for entry in gauges] == sorted(comparison.residuals[KEY])
+    assert [entry[KEY] for entry in gauges] == sorted(comparison.summaries[KEY])
     assert gauges[0]["median"] == round(first["median"] * 100, 1)
     assert gauges[0]["mad"] == round(first["mad"] * 100, 1)
 
@@ -450,7 +451,7 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
         )
         for entry in neighbors.neighbors
     )
-    assert sides["passes"].sum() == comparison.traces.filter(
+    assert sides["passes"].sum() == comparison.passes.filter(
         ~col("screened") & col(KEY).is_in(
             [entry.station for entry in neighbors.neighbors]
         )
@@ -469,7 +470,7 @@ def test_the_reached_list_names_each_uncovered_place_whose_passes_pair(
     numbers and the passes the screen keeps there.
     """
     kept = {
-        station: comparison.traces.filter(col(KEY) == station, ~col("screened")).height
+        station: comparison.passes.filter(col(KEY) == station, ~col("screened")).height
         for station in (BATH, FORT_POPHAM)
     }
 
@@ -660,16 +661,47 @@ def test_the_most_list_names_the_places_paired_on_the_most_pass_numbers(
     )
 
 
+def test_the_single_list_names_each_gauge_paired_on_one_pass_number_alone(
+    catalog    : Catalog,
+    comparison : Comparison,
+    listed     : dict[str, str]
+):
+    """
+    Asserts that the shipped comparison lists each gauge it pairs on one
+    pass number alone beside that pass, in the order of the pass number.
+    """
+    alone = comparison.paired.filter(col("pass_numbers").list.len() == 1)
+    names = [
+        f"{listed[row[KEY]]}, on pass {row['pass_numbers'][0]}"
+        for row in (
+            alone.sort(col("pass_numbers").list.first(), KEY)
+                 .iter_rows(named=True)
+        )
+    ]
+
+    assert names
+    assert comparison.single(catalog) == (
+        "Each gauge below pairs on one pass number alone:\n\n" + str(
+            Bullets(items=names)
+        )
+    )
+
+
 def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
     catalog    : Catalog,
     comparison : Comparison
 ):
     """
-    Asserts that where every gauge the shipped comparison holds pairs on two
-    or more pass numbers the region states it in place of a list.
+    Asserts that where every gauge a comparison holds pairs on two or more
+    pass numbers the region states it in place of a list.
     """
-    assert comparison.paired["pass_numbers"].list.len().min() > 1
-    assert comparison.single(catalog) == (
+    lone = comparison.paired.filter(col("pass_numbers").list.len() == 1)[KEY]
+    rest = comparison.model_copy(
+        update = {"traces": comparison.traces.filter(~col(KEY).is_in(lone.implode()))}
+    )
+
+    assert rest.paired["pass_numbers"].list.len().min() > 1
+    assert rest.single(catalog) == (
         "The comparison pairs each gauge it holds on two or more pass numbers, so "
         "no gauge rests on one pass number alone."
     )
@@ -970,9 +1002,9 @@ def test_the_traced_document_writes_every_pass_by_column_in_centimeters(
     minute.
     """
     passes = comparison.traced["passes"]
-    first  = comparison.traces.sort(KEY, "time").row(0, named=True)
+    first  = comparison.passes.sort(KEY, "time").row(0, named=True)
 
-    assert {len(column) for column in passes.values()} == {comparison.traces.height}
+    assert {len(column) for column in passes.values()} == {comparison.passes.height}
     assert passes["residual"][0] == round(first["residual"] * 100, 1)
     assert passes["time"][0] == first["time"].strftime("%Y-%m-%dT%H:%MZ")
     assert passes["northbound"][0] is first["northbound"]

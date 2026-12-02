@@ -155,18 +155,25 @@ def test_a_rebuild_missing_a_row_drifts_from_the_shipped_findings(findings: Find
     assert [line.split()[0] for line in findings.drift(live)] == ["departures", "1"]
 
 
-def test_each_product_departs_with_and_without_its_correction(findings: Findings):
+def test_each_product_departs_with_its_correction_only_where_it_departs_without_it(
+    findings: Findings
+):
     """
-    Asserts that every gauge, product, and band the departures hold appears
-    once with its last correction and once without it, since both read the
-    same samples.
+    Asserts that every gauge, product, and band the departures hold
+    appears without the product's last correction, and with it wherever the
+    correction's mask leaves a sample of the band, so no band appears with
+    the correction alone.
     """
-    assert (
+    reads = (
         findings.departures.group_by(KEY, "level", "file", "band")
-                .agg(col("corrected").n_unique())
-                .filter(col("corrected") != 2)
-                .is_empty()
+                .agg(
+                    col("corrected").all().alias("only"),
+                    col("corrected").any().alias("some")
+                )
     )
+
+    assert reads.filter(col("only")).is_empty()
+    assert reads.filter(col("some")).height > 0
 
 
 def test_the_document_writes_every_bin_but_the_baseline_in_centimeters(

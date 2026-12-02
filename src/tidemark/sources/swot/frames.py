@@ -23,7 +23,7 @@ from datetime        import timedelta
 from enum            import StrEnum, auto, nonmember
 from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
-from polars                import Boolean, Expr, Float64, Int64, List, String, col, lit, when
+from polars                import Boolean, Expr, Float64, Int64, List, String, any_horizontal, col, lit, when
 from typing                import Any, Self
 
 from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig, Quality, Surface, Variant
@@ -395,7 +395,9 @@ class PartSchema(PassSchema):
 
         return [
             when(
-                col(flag).is_in(columns[name].metadata["admits"])
+                any_horizontal(
+                    col(flag) == admit for admit in columns[name].metadata["admits"]
+                )
             ).then(col(name)).alias(name)
             for name, flag in cls.masks(level, *Held).items()
             if {flag, name} <= {*names}
