@@ -32,6 +32,9 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 <!-- /tidemark-jumps-switched -->
 
+<details>
+<summary>Every value as a table</summary>
+
 <!-- tidemark-jumps-switches -->
 
 | **Change** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
@@ -41,6 +44,8 @@ With each product's last correction applied, no switch from reprocessed to forwa
 | reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 14 and 19 | 1.7 (−1.4 to 3.6) | −5.3 (−43.2 to 26.7) |
 
 <!-- /tidemark-jumps-switches -->
+
+</details>
 
 ## The Sensor Changes at Machias
 
@@ -52,6 +57,9 @@ Raising both sensors at Machias left zero inside each gauge's 95% interval with 
 
 No jump is measured at the radar's replacement on 2025-10-20, since the radar's series holds no reading from 2025-08-05 until that afternoon, leaving too few passes in the window before it. Town Pier in Jonesport stepped down the same day, as [Levels Published High](statistics.md#levels-published-high) sets out from its neighbor and its passes, and the switches agree with placing that step in the gauge, since each falls months before it and moves SWOT less the gauge across every gauge by far less than that step, as [The Processing Switches](#the-processing-switches) sets out.
 
+<details>
+<summary>Every value as a table</summary>
+
 <!-- tidemark-jumps-sensors -->
 
 | **Change** | **Gauge** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
@@ -60,6 +68,8 @@ No jump is measured at the radar's replacement on 2025-10-20, since the radar's 
 | Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −9.0 (−24.0 to 0.5) | 11.9 (−21.5 to 64.3) |
 
 <!-- /tidemark-jumps-sensors -->
+
+</details>
 
 [^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
 
