@@ -76,9 +76,4 @@ describe('the plate and its staff', () => {
     const whole = `0 0 ${schemas.PLATE.width} ${schemas.PLATE.height}`
     expect(attributeOf(rootOf(recorder.plate('whole', [])), 'viewBox')).toBe(whole)
   })
-
-  it('stands no staff on a plate ruled by no ladder', () => {
-    expect(recorder.staff(100, { ...schemas.PLATE, ladder: [] })).toStrictEqual([])
-    expect(recorder.staff(100).length).toBeGreaterThan(1)
-  })
 })

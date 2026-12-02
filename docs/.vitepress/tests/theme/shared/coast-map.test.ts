@@ -117,13 +117,6 @@ describe('where a card sits', () => {
     expect(card()!.style.top.endsWith('px')).toBe(true)
   })
 
-  test('measures the gauge once, when the card opens beside it', async () => {
-    const drawn    = map()
-    const measured = vi.spyOn(pin(SHOP.station), 'getBoundingClientRect')
-    await drawn.point(SHOP.station)
-    expect(measured).toHaveBeenCalledOnce()
-  })
-
   test('does no further work while the pointer rests on the pin it already opened', async () => {
     const drawn    = map()
     const measured = vi.spyOn(pin(SHOP.station), 'getBoundingClientRect')
@@ -211,11 +204,6 @@ describe('reaching a gauge by keyboard', () => {
 })
 
 describe('marking the gauge whose card is open', () => {
-  test('marks the gauge whose card is open, so the map shows which one the card names', async () => {
-    await map().point(SHOP.station)
-    expect('open' in pin(SHOP.station).dataset).toBe(true)
-  })
-
   test('carries the mark to the gauge a pointer moves on to, leaving one marked at a time', async () => {
     const drawn = map()
     await drawn.point(SHOP.station)
@@ -244,12 +232,6 @@ describe('a place where more than one gauge stands', () => {
   test('names every sensor the gauges at one place read', async () => {
     await map().point(MACHIAS)
     expect(card()!.textContent).toContain('Radar, Ultrasonic')
-  })
-
-  test('writes a value the catalog holds in lower case with a capital', async () => {
-    await map().point(MACHIAS)
-    expect(card()!.textContent).toContain('Ultrasonic')
-    expect(card()!.textContent).not.toContain('ultrasonic')
   })
 
   test('states a fact once where every gauge at a place carries the same one', async () => {

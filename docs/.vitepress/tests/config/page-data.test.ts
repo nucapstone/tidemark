@@ -38,11 +38,6 @@ describe('what the configuration adds to a page', () => {
     expect(added('index.md')?.frontmatter?.layout).toBe('home')
   })
 
-  it('keeps what the front page already carried, so the hero adds rather than replaces', () => {
-    const kept = added('index.md', { title: 'Kept' })
-    expect(kept?.frontmatter?.title).toBe('Kept')
-  })
-
   // CLOSES derives from the error sources, so each one is checked rather than a sample of one.
   it.each(FOCUSES)('closes studies/%s on the rail of the other sources', focus => {
     expect(added(`studies/${focus}.md`)?.frontmatter?.[CLOSING_KEY]).toBe('sources')

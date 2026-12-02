@@ -1,8 +1,9 @@
 """
 Holds the runner the command's tests share and the record it returns, beside
-`Drawn`, the type of the printer the `drawn` fixture returns, `Rebuilding`,
-the type of the function the `rebuilding` fixture returns, and `Step`, the
-type of each step the `opened` fixture records.
+`Drawn`, the type of the printer the `drawn` fixture returns, `Rebuilding`
+and `Rebuilt`, the types of the functions the `rebuilding` and `rebuilt`
+fixtures return, and `Step`, the type of each step the `opened` fixture
+records.
 """
 
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from tidemark.tooling.cli            import app, terminal
 
 type Drawn      = Callable[..., str]
 type Rebuilding = Callable[[Tables], list[Origins | None]]
+type Rebuilt    = Callable[..., dict[str, bytes]]
 type Step       = tuple[str, float | None, Unit | None]
 
 

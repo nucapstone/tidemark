@@ -28,6 +28,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release carrying it, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, or every pass again under `-- --refresh`, and bring the samples table up to date* |
+| `mise run data:fetch:tides` | `data:fetch:tides` | *Fetch the EC2015 tidal database, cut to every gauge's reach, and NOAA's predicted tide at each harmonic station a gauge's head reads, into `data/gauges/`, or the database again under `-- --refresh`* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
 | `mise run data:login:usgs` | `data:login:usgs` | *Log in to USGS once, saving a Water Data API key typed at the prompt to `~/.netrc`, which raises the hourly limit on requests* |
@@ -80,7 +81,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, `pyproject.toml` and `docs/bunfig.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
 | `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
@@ -146,7 +147,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise run site:chromium` | `site:chromium` | *Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them* |
-| `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile, skipped while docs/node_modules holds an install newer than both manifests and the lockfile* |
+| `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile, skipped while both manifests and the lockfile hold the contents of the last install* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with `stylelint`, as annotations under GitHub Actions* |
 | `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |

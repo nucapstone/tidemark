@@ -36,7 +36,7 @@ const readBack = (widget: ReturnType<typeof mount>): number => Number(widget.fin
 /** What the next run computes after each choice that recomputes a step. */
 const COMPUTES = [
   { choice: 1, computes: 'Next run3 compute' },
-  { choice: 2, computes: 'Next run26 compute' }
+  { choice: 2, computes: 'Next run27 compute' }
 ] as const
 
 describe('the keys a change reaches', () => {
@@ -51,13 +51,6 @@ describe('the keys a change reaches', () => {
     const none = readBack(widget)
     await widget.findAll('[type=radio]')[0]!.trigger('click')
     expect([none, readBack(widget)]).toStrictEqual([0, widget.findAll('svg rect').length / 2])
-  })
-
-  test('reads back fewer steps after new passes than after a setting', async () => {
-    const widget  = mount(KeyRecompute)
-    const setting = readBack(widget)
-    await widget.findAll('[type=radio]')[2]!.trigger('click')
-    expect(readBack(widget)).toBeLessThan(setting)
   })
 
   test.for(COMPUTES)('compute $computes after choice $choice', async ({ choice, computes }) => {

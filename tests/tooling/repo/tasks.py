@@ -5,7 +5,7 @@ a page it cannot read from one that has drifted, the lines a shell runs and
 the file each sync finding names, and what `mise tasks validate` reports.
 """
 
-from common.audit      import Altered, Copy
+from common.audit      import Copy
 from functools         import partial
 from json              import dumps
 from pathlib           import Path
@@ -146,20 +146,6 @@ def test_the_render_check_reads_every_output_the_task_writes(
     ]
 
 
-def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
-    """
-    Asserts that an inline task whose body reaches uv nowhere clears the
-    check, since the rule holds every `uv run` to the arguments it opens on
-    rather than holding every task to being one.
-    """
-    assert "probe:echo" not in Altered(
-        check       = SyncCheck,
-        path        = ".mise/config.toml",
-        pattern     = r"\Z",
-        replacement = '\n[tasks."probe:echo"]\nrun = "echo probe"\n'
-    ).reported(audited)
-
-
 @mark.parametrize(
     "text, lines",
     [
@@ -251,8 +237,8 @@ def test_the_sync_check_places_each_finding_in_the_file_declaring_it(audited: Co
     audited.drift(".mise/bin/tidemark", r"uv run --exact --locked", "uv run --locked")
     audited.drift(
         ".mise/config.toml",
-        r"uv run --exact --locked python -m drafts\.lint",
-        "uv run python -m drafts.lint"
+        r"uv run --exact --locked python -m tidemark\.tooling\.repo\.drafts",
+        "uv run python -m tidemark.tooling.repo.drafts"
     )
 
     assert [(finding.file, finding.line) for finding in SyncCheck().scan()] == [

@@ -240,6 +240,12 @@ class PairSchema(TideReadSchema):
     interpolated to the pass's instant.
     """
 
+    gauge_navd88: float = Field(
+        description = (
+            "The gauge's water surface elevation in meters above NAVD 88, "
+            "interpolated to the pass's instant"
+        )
+    )
     high_water_minutes: float = Field(
         description = (
             "The minutes from the nearest high water the gauge's fitted tide "
@@ -249,8 +255,8 @@ class PairSchema(TideReadSchema):
     )
     level_navd88: float = Field(
         description = (
-            "The gauge's water surface elevation in meters above NAVD 88, "
-            "interpolated to the pass's instant"
+            "The level the pass is paired with, in meters above NAVD 88, the "
+            "gauge's own plus the head `heads` sets at the pass where it names one"
         )
     )
     residual: float = Field(

@@ -35,7 +35,7 @@ class Doctor(BaseModel, extra="forbid", frozen=True):
     them under `[doctor.checks]`, each by name.
     """
 
-    declared: frozendict[str, frozendict[str, str]]
+    declared: frozendict[str, frozendict[str, str | list[str]]]
 
     @property
     def table(self) -> str:

@@ -213,10 +213,10 @@
         {
             "anchor"    : true,
             "label"     : "Seavey Island",
-            "mad"       : 10.4,
-            "median"    : 3.2,
+            "mad"       : 3.2,
+            "median"    : 2.9,
             "offset"    : null,
-            "passes"    : 113,
+            "passes"    : 110,
             "station"   : "NWLON_8419870",
             "tier"      : "high",
             "uncertain" : false

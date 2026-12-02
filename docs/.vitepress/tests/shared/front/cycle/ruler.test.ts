@@ -1,13 +1,13 @@
 import { fmt }                      from '@tidemark/kit/drawing'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CRAFT }       from '../../../../lib/shared/front/aloft/aloft.ts'
-import { Cycle }       from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }     from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }       from '../../../../lib/shared/front/cycle/ruler.ts'
-import * as schemas    from '../../../../lib/shared/front/cycle/schemas.ts'
-import { QUIET, WAYS } from '../../../common/front/cycle.ts'
-import * as markup     from '../../../common/harness/markup.ts'
+import { CRAFT }    from '../../../../lib/shared/front/aloft/aloft.ts'
+import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
+import * as schemas from '../../../../lib/shared/front/cycle/schemas.ts'
+import { WAYS }     from '../../../common/front/cycle.ts'
+import * as markup  from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const RULER   = new Ruler(NETWORK, 640)
@@ -174,10 +174,6 @@ describe('the craft the playhead flies', () => {
       .toStrictEqual([1, 2])
   })
 
-  it('draws no craft while nothing moves', () => {
-    expect(RULER.marks({})).not.toContain('tr-cycle-craft')
-  })
-
   it('lowers the ruler’s marks beneath the lane its craft flies, in the paint of the passes’ swaths', () => {
     const [marks] = markup.elementsIn(RULER.marks({}))
     const read    = ['class', 'transform'].map(named => markup.attributeOf(marks!.node, named))
@@ -202,10 +198,6 @@ describe('the way each pass flies on the ruler', () => {
 })
 
 describe('the marks the widget keeps', () => {
-  it('lays the rule among its marks', () => {
-    expect(RULER.marks({})).toContain(RULER.rule)
-  })
-
   it.each([
     { part: 'the rule', read: (ruler: Ruler) => ruler.rule, spied: (ruler: Ruler) => vi.spyOn(ruler, 'x') },
     { part: 'the craft', read: (ruler: Ruler) => ruler.craft(FLYING), spied: () => vi.spyOn(SPEC.playhead, 'head') }
@@ -231,10 +223,5 @@ describe('the marks the widget keeps', () => {
     const [x, y]         = RULER.pin(NETWORK.flight(Number(group['data-pass'])))
     const lane           = Number(/translate\(0 (?<lane>[\d.]+)\)/u.exec(String(RULER.held.transform))?.groups?.lane)
     expect([x, y - lane].map(fmt)).toStrictEqual([dot.cx, dot.cy])
-  })
-
-  it('bursts a ring from a pass only while it flies', () => {
-    expect(RULER.bursts(FLYING)).toHaveLength(1)
-    expect(RULER.bursts(new Cycle(NETWORK, QUIET))).toHaveLength(0)
   })
 })

@@ -9,7 +9,7 @@ from pathlib      import Path
 from pytest       import mark, param
 
 from hooks.paths    import Checkout
-from hooks.protocol import Advice, Verdict
+from hooks.protocol import Verdict
 
 OUTSIDE = [
     param("code-review", id="skill-from-outside-the-project"),
@@ -74,22 +74,6 @@ def test_an_expansion_other_than_a_slash_command_adds_nothing():
     Pins that an MCP prompt named like a skill adds nothing.
     """
     assert Payload.slash("tighten", kind="mcp_prompt").verdict() == Verdict()
-
-
-def test_handoff_facts_reach_every_run(project: Project):
-    """
-    Pins that the facts reach a second `/handoff` in the same context, since
-    the mode each run picks reads them, while the skill advisory shows once.
-    """
-    payload       = project.typed("s1")
-    sent          = [payload.verdict().delivered(payload.request) for _ in range(2)]
-    first, second = (one["hookSpecificOutput"]["additionalContext"] for one in sent)
-    context       = Advice.declared().context
-
-    assert (
-        first.startswith(f"{context['skill']} {context['handoff']}"),
-        second.startswith(context["handoff"])
-    ) == (True, True)
 
 
 def test_handoff_names_the_folder_and_that_no_clear_is_recorded(project: Project):

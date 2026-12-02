@@ -7,7 +7,7 @@ neighbor's, and the row each condition of the spreads across the gauges
 ships.
 """
 
-from common.matchup import BATH, FAIL, GOOD, Measuring, Paired, flagged
+from common.matchup import BATH, FAIL, GOOD, HEADLESS, Measuring, Paired, flagged
 from common.series  import utc
 from common.tides   import TIDED, tidal
 from contextlib     import nullcontext
@@ -42,6 +42,7 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
     """
     return {
         "config"   : PipelineConfig(window_minutes=pairing.window_minutes),
+        "heads"    : HEADLESS,
         "heights"  : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
         "ratings"  : rated(tier),
         "series"   : [Snapshot.of(pairing.series)],
@@ -359,6 +360,7 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
     with patch.object(steps.Measure, "over", return_value=nullcontext([measure])):
         spreads = steps.measurements(
             config = config,
+            heads  = HEADLESS,
             pairs  = paired_at([0.0], [0.0]).with_columns(
                 cycle_number = lit(1),
                 pass_number  = lit(7)
@@ -386,6 +388,7 @@ def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: obje
     instants  = [utc(2025, 6, 1, 1), utc(2025, 6, 15, 7, 12), utc(2025, 6, 30, 23)]
     matched   = steps.pairings(
         config  = PipelineConfig(gap_hours=[1], gap_trials=5),
+        heads   = HEADLESS,
         heights = DataFrame(
             {
                 "cycle_number"       : 1,
@@ -422,6 +425,7 @@ def test_traces_set_each_pair_beside_its_height_heading_and_screen():
         | {
             "gap_minutes"        : [6.0] * 3,
             "time"               : ["pair"] * 3,
+            "gauge_navd88"       : [0.4, 0.4, 0.4],
             "height_navd88_2010" : [0.5, 0.6, 240.4],
             "level_navd88"       : [0.4, 0.4, 0.4],
             "residual"           : [0.1, 0.2, 240.0]

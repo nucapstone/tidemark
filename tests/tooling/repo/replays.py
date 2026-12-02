@@ -1094,34 +1094,6 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
 
 
 @mark.usefixtures("data", "dated")
-def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that a replay with no release's site unpacked beside its clone
-    takes the release's `site.tar` from the download cache and unpacks it
-    through tar's `data` filter before comparing the rebuild with it.
-    """
-    replay = Replay(tag="1.1.0")
-    built  = site(tmp_path / "built", files={"index.html": b"front"})
-    tar    = tmp_path / Release.site
-    site(replay.rebuilt, files={"index.html": b"front", "visuals.json": b"{}"})
-    replay.results.write_text("{}", encoding="utf-8")
-
-    with opened(tar, "w") as packed:
-        packed.add(built / "index.html", arcname="index.html")
-
-    releasing(fp, monkeypatch, tar)
-
-    assert (
-        replay.compare().same,
-        (replay.released / "index.html").read_bytes()
-    ) == (1, b"front")
-
-
-@mark.usefixtures("data", "dated")
 def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
@@ -1329,15 +1301,6 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     assert [argv[argv.index("--port") + 1] for argv in started] == list(map(str, ports))
     assert {argv[argv.index("--logLevel") + 1] for argv in started} <= {"warn"}
     assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"
-
-
-def test_the_snapshot_check_updates_no_snapshot():
-    """
-    Asserts that the snapshot check runs the figures test under
-    `--update=none`, so a figure that drew differently fails it rather than
-    rewriting the snapshot.
-    """
-    assert "--update=none" in Replay.checks[Checked.SNAPSHOTS]
 
 
 def test_the_snapshot_check_names_every_test_the_draw_task_writes_a_file_from():

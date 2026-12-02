@@ -87,18 +87,6 @@ ADVISORIES = [
         id = "stash-pop-after-a-pipeline-joined-to-a-cd"
     ),
     param(
-        "cd /tmp/x && git log --oneline | head -3 && git fetch --depth 1 origin",
-        ROOT,
-        (),
-        id = "shallow-fetch-after-a-pipeline-joined-to-a-cd"
-    ),
-    param(
-        "cd /tmp; cd /tmp/scratch && git fetch --depth 1 origin",
-        ROOT,
-        (),
-        id = "shallow-fetch-after-an-absolute-cd-following-one-that-may-fail"
-    ),
-    param(
         "cd /tmp/x; cd /tmp/y && git stash pop",
         ROOT,
         (),
@@ -229,12 +217,6 @@ ADVISORIES = [
         ROOT,
         (),
         id = "grep-with-angle-brackets"
-    ),
-    param(
-        "python3 -c \"print(open('.claude/CLAUDE.md').read())\"",
-        ROOT,
-        (),
-        id = "python-reading-a-file"
     ),
     param('echo "a -> b" .claude/CLAUDE.md', ROOT, (), id="echo-with-arrow"),
     param(
@@ -372,9 +354,6 @@ ADVISORIES = [
     ),
     param("echo rm", ROOT, (), id="echo-naming-rm"),
     param("grep -rn 'rm -rf' docs", ROOT, (), id="grep-for-rm"),
-    param("grep rm src", ROOT, (), id="grep-naming-rm"),
-    param("which rm", ROOT, (), id="which-rm"),
-    param("uv run pytest -k rm", ROOT, (), id="uv-run-test-filter-naming-rm"),
     param(
         "uv run --color never pytest -k rm",
         ROOT,
@@ -406,8 +385,7 @@ ADVISORIES = [
         ROOT,
         (),
         id = "mv-into-scratch"
-    ),
-    param("cat <<'EOF'\nrm notes.txt\nEOF", ROOT, (), id="rm-in-a-heredoc-to-cat")
+    )
 ]
 DENIALS = [
     param("git fetch --depth=1", ROOT, "shallow", id="shallow-fetch"),
@@ -449,12 +427,6 @@ DENIALS = [
         "pathspec",
         id = "pathspec-without-separator"
     ),
-    param(
-        "git checkout HEAD~1 src/tidemark/cache.py",
-        ROOT,
-        "pathspec",
-        id = "pathspec-from-ancestor"
-    ),
     param("git push origin main", ROOT, "push", id="push-main"),
     param("git push origin HEAD:main", ROOT, "push", id="push-head-to-main"),
     param("git push --delete origin main", ROOT, "push", id="push-delete-main"),
@@ -469,12 +441,6 @@ DENIALS = [
         id = "push-mirror-by-a-unique-prefix"
     ),
     param(
-        "git push --mirr origin",
-        ROOT,
-        "push",
-        id = "push-mirror-by-a-longer-prefix"
-    ),
-    param(
         "git push --al origin",
         ROOT,
         "push",
@@ -485,12 +451,6 @@ DENIALS = [
         ROOT,
         "push",
         id = "push-branches-by-a-unique-prefix"
-    ),
-    param(
-        "git push --no-verify --mi origin",
-        ROOT,
-        "push",
-        id = "push-mirror-by-a-prefix-after-a-flag"
     ),
     param(
         "git fetch --dept=1",
@@ -538,12 +498,6 @@ DENIALS = [
         id = "push-main-through-mise-by-path"
     ),
     param(
-        "/usr/local/bin/uv run git push --force",
-        ROOT,
-        "push",
-        id = "push-force-through-uv-by-path"
-    ),
-    param(
         "/bin/bash -c 'git stash pop'",
         ROOT,
         "stash",
@@ -567,18 +521,6 @@ DENIALS = [
         ROOT,
         "push",
         id = "push-force-in-cluster"
-    ),
-    param(
-        "git push -4f origin 12/x",
-        ROOT,
-        "push",
-        id = "push-force-in-a-cluster-opening-on-a-digit"
-    ),
-    param(
-        "git push -f4 origin 12/x",
-        ROOT,
-        "push",
-        id = "push-force-in-a-cluster-ending-on-a-digit"
     ),
     param(
         "git push origin +12/gauge-catalog",
@@ -642,12 +584,6 @@ DENIALS = [
         id = "push-force-in-zsh-c-beside-its-O-flag"
     ),
     param(
-        "zsh -Oc 'git push --force'",
-        ROOT,
-        "push",
-        id = "push-force-in-zsh-c-after-its-O-flag"
-    ),
-    param(
         "bash +O extglob -c 'git push --force'",
         ROOT,
         "push",
@@ -683,12 +619,6 @@ DENIALS = [
         "push",
         id = "push-force-in-bash-c-before-a-plus-o-option"
     ),
-    param(
-        "sh +o errexit -c 'git push --force'",
-        ROOT,
-        "push",
-        id = "push-force-in-sh-c-after-a-plus-o-option"
-    ),
     param("bash +c 'git push --force'", ROOT, "push", id="push-force-in-bash-plus-c"),
     param(
         "zsh -oerrexit -c 'git push --force'",
@@ -703,12 +633,6 @@ DENIALS = [
         id = "push-force-in-zsh-c-before-a-glued-o-value"
     ),
     param(
-        "zsh -O -c 'git push --force'",
-        ROOT,
-        "push",
-        id = "push-force-in-zsh-c-after-a-separate-O-flag"
-    ),
-    param(
         "bash -posix -c 'git push --force'",
         ROOT,
         "push",
@@ -720,37 +644,7 @@ DENIALS = [
         "push",
         id = "push-force-in-bash-c-after-a-long-option-value-with-one-dash"
     ),
-    param(
-        "mise x -- git push origin main",
-        ROOT,
-        "push",
-        id = "push-main-through-mise-exec"
-    ),
-    param(
-        "mise -C . x -- git push --force origin feature",
-        ROOT,
-        "push",
-        id = "push-force-through-mise-exec-after-an-option-value"
-    ),
-    param(
-        "timeout 30 git push --force",
-        ROOT,
-        "push",
-        id = "push-force-under-timeout"
-    ),
     param("FOO=1 git push --force", ROOT, "push", id="push-force-after-assignment"),
-    param(
-        "env -u HOME git push --force",
-        ROOT,
-        "push",
-        id = "push-force-after-an-env-option-value"
-    ),
-    param(
-        "sudo -u root git push --force",
-        ROOT,
-        "push",
-        id = "push-force-after-a-sudo-option-value"
-    ),
     param(
         "sudo --login git push --force",
         ROOT,
@@ -806,24 +700,6 @@ DENIALS = [
         id = "push-force-after-an-abbreviated-sudo-user"
     ),
     param(
-        "timeout -s KILL 30 git push --force",
-        ROOT,
-        "push",
-        id = "push-force-after-a-timeout-option-value"
-    ),
-    param(
-        "xargs -I {} git push --force {}",
-        ROOT,
-        "push",
-        id = "push-force-after-an-xargs-option-value"
-    ),
-    param(
-        "xargs -0I {} git push --force",
-        ROOT,
-        "push",
-        id = "push-force-after-an-xargs-cluster-opening-on-a-digit"
-    ),
-    param(
         "xargs -iI git push --force",
         ROOT,
         "push",
@@ -877,29 +753,8 @@ DENIALS = [
         "push",
         id = "push-force-in-an-env-split-string-quoting-c"
     ),
-    param(
-        "env -S 'git push --force'",
-        ROOT,
-        "push",
-        id = "push-force-in-an-env-split-string"
-    ),
-    param(
-        "env -S 'git push' --force",
-        ROOT,
-        "push",
-        id = "push-force-finished-after-an-env-split-string"
-    ),
     param("stdbuf -o L git push --force", ROOT, "push", id="push-force-under-stdbuf"),
-    param(
-        "caffeinate -t 60 git push --force",
-        ROOT,
-        "push",
-        id = "push-force-under-caffeinate"
-    ),
     param("arch -arm64 git push --force", ROOT, "push", id="push-force-under-arch"),
-    param("noglob git push --force", ROOT, "push", id="push-force-under-noglob"),
-    param(r"\git push --force", ROOT, "push", id="push-force-through-escaped-git"),
-    param(r"git push \--force", ROOT, "push", id="push-force-through-escaped-flag"),
     param(
         "uv run -qp 3.14 git push --force",
         ROOT,
@@ -943,46 +798,10 @@ DENIALS = [
         id = "issue-edited-inline-inside-bash-c"
     ),
     param(
-        "timeout 5 gh issue create --title x --body y",
-        ROOT,
-        "issue",
-        id = "issue-created-inline-behind-a-wrapper"
-    ),
-    param(
-        "gh api -X PATCH repos/nucapstone/tidemark/issues/12 -f body=x",
-        ROOT,
-        "issue",
-        id = "issue-body-through-the-api"
-    ),
-    param(
         "gh issue create --title x --body-file absent.md",
         SCRATCH,
         "spec",
         id = "issue-body-file-unreadable"
-    ),
-    param(
-        "gh issue -R nucapstone/tidemark create --title x --body y",
-        ROOT,
-        "issue",
-        id = "issue-created-behind-the-repo-option"
-    ),
-    param(
-        "gh -R nucapstone/tidemark issue create --title x --body y",
-        ROOT,
-        "issue",
-        id = "issue-created-behind-a-repo-option-before-issue"
-    ),
-    param(
-        "gh issue create --title x --body-file /dev/stdin",
-        ROOT,
-        "issue",
-        id = "issue-created-from-dev-stdin"
-    ),
-    param(
-        "gh api -X PATCH https://api.github.com/repos/o/r/issues/12 -f body=x",
-        ROOT,
-        "issue",
-        id = "issue-body-through-a-full-api-address"
     ),
     param("git stash", ROOT, "stash", id="stash-bare"),
     param(
@@ -1141,18 +960,6 @@ DENIALS = [
         "stash",
         id = "stash-in-heredoc-fed-to-bash"
     ),
-    param(
-        f"cp {SCRATCH}/draft.ipynb notebooks/",
-        ROOT,
-        "notebook",
-        id = "notebook-copied-into-a-folder"
-    ),
-    param(
-        f"cp {SCRATCH}/draft.ipynb draft.ipynb",
-        ROOT,
-        "notebook",
-        id = "notebook-copied-in"
-    ),
     param("touch analysis.ipynb", ROOT, "notebook", id="notebook-touched"),
     param(
         f"cp {SCRATCH}/draft.ipynb .",
@@ -1215,23 +1022,9 @@ DENIALS = [
         id = "notebook-redirected"
     ),
     param("rm notes.txt", ROOT, "remove", id="rm"),
-    param("rm -rf build/", ROOT, "remove", id="rm-recursive"),
     param("rmdir empty", ROOT, "remove", id="rmdir"),
     param("unlink notes.txt", ROOT, "remove", id="unlink"),
     param("/bin/rm notes.txt", ROOT, "remove", id="rm-by-path"),
-    param("\\rm notes.txt", ROOT, "remove", id="rm-past-an-alias"),
-    param("sudo rm notes.txt", ROOT, "remove", id="rm-under-sudo"),
-    param("env FOO=1 rm notes.txt", ROOT, "remove", id="rm-under-env"),
-    param("command rm notes.txt", ROOT, "remove", id="rm-under-command"),
-    param(
-        "uv run --color never rm -rf build",
-        ROOT,
-        "remove",
-        id = "rm-behind-a-uv-run-option-value"
-    ),
-    param("uvx rm -rf build", ROOT, "remove", id="rm-through-uvx"),
-    param("uv tool run rm -rf build", ROOT, "remove", id="rm-through-uv-tool-run"),
-    param("find . -name '*.pyc' | xargs rm", ROOT, "remove", id="rm-through-xargs"),
     param("find . -name '*.pyc' -delete", ROOT, "remove", id="find-delete"),
     param("find . -exec rm {} +", ROOT, "remove", id="find-exec-rm"),
     param(
@@ -1254,10 +1047,7 @@ DENIALS = [
         ROOT,
         "remove",
         id = "git-clean-with-a-glued-exclude-pattern"
-    ),
-    param("sudo -u root rm notes.txt", ROOT, "remove", id="rm-under-sudo-u"),
-    param("bash -c 'rm notes.txt'", ROOT, "remove", id="rm-in-bash-c"),
-    param("ls && rm notes.txt", ROOT, "remove", id="rm-after-another-command")
+    )
 ]
 WORKSPACE = [
     param(

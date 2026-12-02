@@ -13,7 +13,7 @@ from enum              import StrEnum, auto, nonmember
 from numpy             import isfinite, nan, nanmedian, ndarray, where
 from numpy.random      import Generator, default_rng
 from polars            import Expr, String, col, lit
-from pydantic          import AfterValidator, Field, StringConstraints, model_validator
+from pydantic          import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from scipy.stats               import median_abs_deviation
@@ -179,6 +179,67 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
         if self.end < self.start:
             raise ValueError("a span ends on or after the day it starts")
         return self
+
+
+class Head(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The head of one gauge, meaning how far the water its pass's pixels
+    see stands above the water at the gauge at the pass's instant, which
+    `Pairing.leveled` adds to the gauge's level, and the source it is read
+    from.
+    """
+
+    source: HeadSource
+    """
+    The source the head is read from.
+    """
+
+    fitted: Days | None = None
+    """
+    The days of the gauge's own record whose six-minute means `EC2015`
+    fits harmonic constants to, which hold no pass instant, and which
+    `EC2015` alone reads.
+    """
+
+    station: Identifier | None = None
+    """
+    The CO-OPS identifier of the harmonic station whose predicted tide
+    `NOAA` takes the gauge's own from, which `NOAA` alone reads.
+    """
+
+    @model_validator(mode="after")
+    def the_source_names_what_it_reads(self) -> Self:
+        """
+        Raises where `NOAA` names no station or `EC2015` no fitted span, and
+        where a head names what its source does not read.
+        """
+        reads = {HeadSource.EC2015: "fitted", HeadSource.NOAA: "station"}[self.source]
+
+        for name in ("fitted", "station"):
+            if (getattr(self, name) is None) is (name == reads):
+                raise ValueError(
+                    f"a head read from {self.source.name} "
+                    f"{'names' if name == reads else 'leaves out'} `{name}`"
+                )
+
+        return self
+
+
+class HeadSource(StrEnum):
+    """
+    Names where a gauge's head is read from.
+
+    `NOAA` takes the predicted tide NOAA's CO-OPS Data API gives at a named
+    harmonic station less the one it gives at the gauge, both on MSL, at
+    each pass's instant. `EC2015` fits harmonic constants to the gauge's own
+    record, carries each to every pixel of a pass by the ratio of the EC2015
+    constants of Szpilka and colleagues at the pixel and at the gauge, and
+    takes the median of the tide that gives at each pixel's own instant,
+    less the fitted tide at the gauge at the pass's instant.
+    """
+
+    EC2015 = auto()
+    NOAA   = auto()
 
 
 class Height(StrEnum):
@@ -519,6 +580,19 @@ class PipelineConfig(
     bound, a figure derived for a series without gaps. MIDAS pairs readings
     a year apart wherever the series allows, so a signal repeating each year
     leaves the rate unbiased.
+    """
+
+    heads: frozendict[Identifier, Head] = frozendict(
+        NWLON_8419870 = Head(source=HeadSource.NOAA, station="8423898")
+    )
+    """
+    The head of each gauge whose pixels see other water than the gauge
+    does, by its key in the station catalog, which `Pairing.leveled` adds
+    to the gauge's level, every other gauge's level standing as it reads.
+    The default sets Seavey Island, which sits up the Piscataqua from the
+    river mouth its pixels see, on NOAA's predicted tide at Fort Point,
+    8423898, a harmonic station NOAA removed in April 2020 whose constants,
+    a vector average over 2008 to 2016, it still publishes, at the mouth.
     """
 
     height: Height = Height.SSH_KARIN_2

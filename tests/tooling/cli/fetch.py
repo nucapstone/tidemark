@@ -4,8 +4,9 @@ the flags it passes each one, how many it fetches at once, and what it
 prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
-the closing each of the two prints once it fetches or keeps, and the code
-digests the samples record of each case reads.
+the closing each of the two prints once it fetches or keeps, the stations
+`tides` fetches the predictions of, its closing and the refusal it names,
+and the code digests the samples record of each case reads.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -32,25 +33,27 @@ from threading          import Barrier
 from time_machine       import TimeMachineFixture
 from unittest.mock      import MagicMock, Mock, call
 
-from tidemark.analysis.geodesy.coast    import Coastline
-from tidemark.analysis.geodesy.geoid    import GeoidGrid
-from tidemark.analysis.geodesy.motion   import MidasTable
-from tidemark.analysis.pipeline.config  import Variant
-from tidemark.site.identity.terminal    import Notice, Unit
-from tidemark.sources.gauges.catalog    import Catalog
-from tidemark.sources.gauges.exceptions import Unreferenced
-from tidemark.sources.gauges.frames     import Instant, KEY
-from tidemark.sources.gauges.ranges     import Extent, Range
-from tidemark.sources.gauges.schemas    import UsgsLocation
-from tidemark.sources.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
-from tidemark.sources.services.schemas  import Fetched
-from tidemark.sources.storage.releases  import Credit, Pack
-from tidemark.sources.storage.store     import Evidence, Fingerprint, Replacements, Source, Store
-from tidemark.sources.swot.origins      import Origins
-from tidemark.sources.swot.samples      import Sampling
-from tidemark.sources.swot.schemas      import Granule, Listing, Subset
-from tidemark.tooling.cli               import fetch, login
-from tidemark.tooling.cli.fetch         import estimated
+from tidemark.analysis.geodesy.coast     import Coastline
+from tidemark.analysis.geodesy.geoid     import GeoidGrid
+from tidemark.analysis.geodesy.motion    import MidasTable
+from tidemark.analysis.pipeline.config   import Variant
+from tidemark.analysis.tides.databases   import TidalDatabase
+from tidemark.site.identity.terminal     import Notice, Unit
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.exceptions  import Unreferenced
+from tidemark.sources.gauges.frames      import Instant, KEY
+from tidemark.sources.gauges.predictions import CoopsPredictions
+from tidemark.sources.gauges.ranges      import Extent, Range
+from tidemark.sources.gauges.schemas     import UsgsLocation
+from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
+from tidemark.sources.services.schemas   import Fetched
+from tidemark.sources.storage.releases   import Credit, Pack
+from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
+from tidemark.sources.swot.origins       import Origins
+from tidemark.sources.swot.samples       import Sampling
+from tidemark.sources.swot.schemas       import Granule, Listing, Subset
+from tidemark.tooling.cli                import fetch, login
+from tidemark.tooling.cli.fetch          import estimated
 
 pytestmark = [
     mark.reads("pyproject.toml"),
@@ -2264,3 +2267,51 @@ def test_sampling_reads_the_worker_digests_unless_marked_afresh(
     read = Sampling.sourced()
 
     assert (read is digests, read) == (not afresh, digests)
+
+
+@mark.usefixtures("data")
+def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark fetch tides` fetches the tidal database and the
+    predictions of Fort Point and Seavey Island, the stations the default
+    head reads, closing on `Fetched` where either wrote something and on
+    `Kept` where neither did.
+    """
+    asked, wrote = MagicMock(side_effect=[1, 0, 0, 0]), iter([True, False])
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return next(wrote)
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: asked(self.station))
+
+    fetched, kept = invoke("fetch", "tides"), invoke("fetch", "tides")
+
+    assert (fetched.code, kept.code) == (0, 0)
+    assert (fetched.output.split()[0], kept.output.split()[0]) == ("Fetched", "Kept")
+    assert [each.args for each in asked.call_args_list] == [
+        ("8419870",),
+        ("8423898",)
+    ] * 2
+
+
+@mark.usefixtures("data")
+def test_a_tides_fetch_the_server_refuses_names_the_task(monkeypatch: MonkeyPatch):
+    """
+    Asserts that `tidemark fetch tides` exits 1 naming the task to run again
+    where a server refuses the request.
+    """
+    monkeypatch.setattr(
+        TidalDatabase,
+        "fetch",
+        MagicMock(side_effect=HTTPError("503 Server Error"))
+    )
+    refused = invoke("fetch", "tides")
+
+    assert refused.code == 1
+    assert refused.reported.endswith("· mise run data:fetch:tides")

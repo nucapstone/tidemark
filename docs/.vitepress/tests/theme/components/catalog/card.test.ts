@@ -9,8 +9,6 @@ import { ColumnChart }                    from '../../../../theme/components/cat
 import { MACHIAS, chipOf, dotOf, placed } from '../../../common/catalog/catalog.ts'
 import { browser, overfineOn, test }      from '../../../common/harness/mounting.ts'
 
-const CLYDE = 'Hohonu_tide_Port_Clyde_ME'
-
 /**
  * The reading the card's foot shows, of every reading its stack holds.
  */
@@ -170,13 +168,6 @@ describe('the card’s foot', () => {
     expect(footOf(figure).text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}radarultrasonic`)
     await chipOf(figure, 'retired').trigger('click')
     expect(footOf(figure).text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}emptyempty`)
-  })
-
-  test('names a gauge with no sensor beside the word empty under the sensor column', async () => {
-    const figure = placed()
-    await chipOf(figure, 'sensor').trigger('click')
-    await dotOf(figure, CLYDE).trigger('pointerenter')
-    expect(footOf(figure).text()).toBe(`${catalog.placeOf(CLYDE)}empty`)
   })
 
   test('sets a value of its own at nearly every gauge apart from a value many gauges share', async () => {

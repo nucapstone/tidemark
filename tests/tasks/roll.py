@@ -11,8 +11,8 @@ reads as a diff.
 from collections.abc   import Callable, Collection, Iterable, Mapping, Sequence
 from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
-from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, TaskLoader, transcribed
-from contextlib        import AbstractContextManager, nullcontext
+from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Siter, TaskLoader, transcribed
+from contextlib        import nullcontext
 from datetime          import UTC, datetime, timedelta
 from hashlib           import sha256
 from io                import StringIO
@@ -32,10 +32,12 @@ from time_machine      import TimeMachineFixture
 from types             import ModuleType
 from unittest.mock     import MagicMock
 
+from tidemark.site.citations.licenses  import Licensing
 from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar
 from tidemark.sources.storage.store    import Fingerprint, Store
 from tidemark.sources.swot.samples     import Restaged
 from tidemark.tooling.repo.replays     import Check, Checked, Replay
+from tidemark.tooling.repo.tree        import Tree
 
 pytestmark    = mark.reads(".mise")
 type Answerer = Callable[..., list[str]]
@@ -107,10 +109,18 @@ READY = [
     "to the draft differ there, each kept in .cache/releases/",
     f"ready: data/ holds the files of each tar packs.json on {HEAD} pins",
     f"ready: the checkout heads {HEAD} and holds no change",
-    f"ready: the runs on {HEAD}: 🌊 Draft skipped, 🌊 Pages passed, the latest 🌊 CI "
-    "on main passed"
+    "ready: src/tidemark/site/citations/tables/licenses.toml lists the terms of each "
+    "source site.tar holds",
+    f"ready: 🌊 Draft skipped on {HEAD}",
+    f"ready: 🌊 Pages passed on {HEAD}",
+    "ready: the latest 🌊 CI on main passed",
+    f"ready: run 3 of 🌊 Pages on {HEAD} keeps its site"
 ]
-TIDINGS = f"{'#' * 3} 🌊 Tidings"
+DESCRIBED = [
+    "ready: {closing} passes drafts:lint", "ready: {opening} passes drafts:lint"
+]
+PUBLISHABLE = "0.4.0 can publish"
+TIDINGS     = f"{'#' * 3} 🌊 Tidings"
 """
 The header every drafted description sets over its bullets.
 """
@@ -202,7 +212,8 @@ def answered(
     listed      : Lister,
     monkeypatch : MonkeyPatch,
     pinning     : Pinner,
-    roll        : ModuleType
+    roll        : ModuleType,
+    sited       : Siter
 ) -> Answerer:
     """
     Answers every command the rollover sends through `fp`, where the open
@@ -225,8 +236,10 @@ def answered(
         *,
         attached   : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
         attaching  : int               = 0,
+        built      : Sequence[int]     = (3,),
         checked    : bool              = False,
         checkout   : tuple[str, str]   = (HEAD, ""),
+        expired    : Collection[int]   = (),
         failing    : Iterable[Checked] = (),
         heads      : tuple[str, ...]   = (HEAD,) * 5,
         items      : tuple[dict, ...]  = (),
@@ -240,28 +253,33 @@ def answered(
         restaged   : tuple[str, ...]          = (),
         runs       : Sequence[Sequence[dict]] = FINISHED,
         tested     : Sequence[dict]           = TESTED,
+        unlisted   : Sequence[str]            = (),
         unmatched  : Sequence[str]            = ()
     ) -> list[str]:
         """
-        Registers the answer to each read and each write the rollover sends,
-        the open milestones answered alike to the read ahead of `gha:attach`
-        and the read after it, and the releases answered as `releases`
-        gives them to the first, and to the second as `reread` gives them,
-        or alike where it gives none, each release given by whether it is a
-        draft and carrying no file ahead of `gha:attach` and after it each
-        file `attached` names, uploaded with the digest `uploaded` lists for
-        its name or with the digest and the state a case gives it, beside
-        the run of `gha:attach`, exiting with `attaching`, and the commits
-        each read of `main`'s head gives in turn from `heads`. The checkout
-        heads the commit `checkout` names and `git status` lists the changes
-        it gives. The commit each of `pinned_at` names pins `pinned`,
-        each kept in the release cache, or those `kept` names, the tars
-        `unmatched` names were packed from other files than `data/` holds,
-        each read of the runs on `HEAD` lists the next of `runs` beside
-        `tested` as the latest `🌊 CI` on `main`, and, unless `checked`
-        leaves `Matching.read` to run as written, each check it runs passes
-        but those `failing` names, each printing a line naming a gauge, and
-        the parts `restaged` names differ once staged again.
+        Registers the answer to each read and each write the rollover
+        sends, the open milestones answered alike to the read ahead of
+        `gha:attach` and the read after it, and the releases answered as
+        `releases` gives them to the first, and to the second as `reread`
+        gives them, or alike where it gives none, each release given by
+        whether it is a draft and carrying no file ahead of `gha:attach`
+        and after it each file `attached` names, uploaded with the digest
+        `uploaded` lists for its name or with the digest and the state
+        a case gives it, beside the run of `gha:attach`, exiting with
+        `attaching`, and the commits each read of `main`'s head gives in
+        turn from `heads`. The checkout heads the commit `checkout` names
+        and `git status` lists the changes it gives. The commit each of
+        `pinned_at` names pins `pinned`, each kept in the release cache,
+        or those `kept` names, the tars `unmatched` names were packed
+        from other files than `data/` holds, each read of the runs on
+        `HEAD` lists the next of `runs` beside `tested` as the latest
+        `🌊 CI` on `main`, `built` numbers the successful runs of `🌊
+        Pages` there, each keeping its site unless `expired` names it,
+        `src/tidemark/site/citations/tables/licenses.toml` lists no terms
+        for each source `unlisted` names, and, unless `checked` leaves
+        `Matching.read` to run as written, each check it runs passes but
+        those `failing` names, each printing a line naming a gauge, and the
+        parts `restaged` names differ once staged again.
         """
         pinning(*pinned, heads=pinned_at, kept=kept)
         for lock in LOCKS:
@@ -269,6 +287,11 @@ def answered(
             (Store.repository() / lock).write_text(lock, encoding="utf-8")
         monkeypatch.setattr(roll, "records", lambda _: {})
         monkeypatch.setattr(Packs, "unmatched", lambda *_: list(unmatched))
+        monkeypatch.setattr(
+            Licensing,
+            "shipped",
+            lambda: MagicMock(**{"refused.return_value": list(unlisted)})
+        )
         if not checked:
             monkeypatch.setattr(roll.Matching, "read", checks(failing, restaged))
         listed(
@@ -289,6 +312,7 @@ def answered(
         for listing in runs:
             fp.register(LISTED, stdout=dumps(list(listing)))
             fp.register(TESTS, stdout=dumps(list(tested)))
+        sited(built, expired=expired)
         fp.register(WATCH, occurrences=len(runs))
         fp.register(["mise", "run", "--yes", "gha:attach"], returncode=attaching)
         listed(
@@ -672,17 +696,17 @@ def test_a_rollover_without_a_release_or_a_later_milestone_sends_nothing(
 
 
 @mark.parametrize(
-    "state, refused",
+    "state, found, remedy",
     [
         param(
             {"pinned_at": ()},
-            f"{HEAD} pins no release files in packs.json. Run mise run data:pack, "
-            "then merge the packs.json it writes.",
+            f"{HEAD} pins no release files in packs.json",
+            "Run mise run data:pack, then merge the packs.json it writes.",
             id = "no record"
         ),
         param(
             {"kept": PINNED[1:]},
-            f".cache/releases/ lacks {PINNED[0]}, which packs.json on {HEAD} pins. "
+            f".cache/releases/ lacks {PINNED[0]}, which packs.json on {HEAD} pins",
             "Run mise run data:pack from a checkout of that commit on the machine "
             "holding the data it was packed from.",
             id = "uncached"
@@ -690,21 +714,32 @@ def test_a_rollover_without_a_release_or_a_later_milestone_sends_nothing(
         param(
             {"unmatched": ["coops.tar.zst", "gnss.tar.zst"]},
             "data/ holds other files than coops.tar.zst, gnss.tar.zst, which "
-            f"packs.json on {HEAD} pins, were packed from. Run the roll from the "
-            "checkout whose mise run data:pack wrote that packs.json, once it heads "
-            "main.",
+            f"packs.json on {HEAD} pins, were packed from",
+            "Run the roll from the checkout whose mise run data:pack wrote that "
+            "packs.json, once it heads main.",
             id = "unmatched"
         ),
         param(
             {"checkout": (MOVED, "")},
-            f"the checkout heads {MOVED}, not {HEAD}. Run the roll from a checkout of "
-            f"{HEAD} holding no change",
+            f"the checkout heads {MOVED}, not {HEAD}",
+            f"Run the roll from a checkout of {HEAD} holding no change, such as one "
+            "git switch --detach origin/main leaves.",
             id = "another commit"
         ),
         param(
             {"checkout": (HEAD, " M pyproject.toml\n")},
             f"the checkout of {HEAD} holds changes git status lists",
+            f"Run the roll from a checkout of {HEAD} holding no change, such as one "
+            "git switch --detach origin/main leaves.",
             id = "changed"
+        ),
+        param(
+            {"unlisted": ["Unlisted", "Unnamed"]},
+            "site.tar holds Unlisted, Unnamed, whose terms "
+            "src/tidemark/site/citations/tables/licenses.toml does not list",
+            "List the terms in src/tidemark/site/citations/tables/licenses.toml, or "
+            "take the source's data out of the site and its entry out of that file.",
+            id = "no terms"
         ),
         param(
             {
@@ -716,32 +751,51 @@ def test_a_rollover_without_a_release_or_a_later_milestone_sends_nothing(
                             "status"       : "completed",
                             "workflowName" : "🌊 Draft"
                         },
-                        *RUNS
+                        *RUNS[1:]
                     ),
                 )
             },
-            f"the runs on {HEAD}: 🌊 Draft failed, 🌊 Pages in progress, the latest "
-            "🌊 CI on main passed. Run gh run rerun on each run on that commit that "
-            "failed",
+            f"🌊 Draft failed on {HEAD}",
+            "Run gh run rerun 6, or merge a fix to main.",
             id = "failed"
         ),
         param(
-            {"tested": ()},
-            f"the runs on {HEAD}: 🌊 Draft skipped, 🌊 Pages passed, the latest 🌊 CI "
-            "on main not run",
-            id = "no CI"
+            {"runs": (RUNS[2:],)},
+            f"🌊 Draft has not run on {HEAD}",
+            "Run gh workflow run draft.yml --ref main.",
+            id = "not run"
         ),
-        param(
-            {"tested": ({**TESTED[0], "conclusion": "cancelled"},)},
-            f"the runs on {HEAD}: 🌊 Draft skipped, 🌊 Pages passed, the latest 🌊 CI "
-            "on main failed. Run gh run rerun",
-            id = "CI cancelled"
+        *(
+            param(
+                {"tested": tested},
+                found,
+                "Let it pass where it is in progress, or run gh workflow run ci.yml "
+                "--ref main and let that pass.",
+                id = f"CI {tried}"
+            )
+            for tested, found, tried in (
+                ((), "🌊 CI has not run on main", "not run"),
+                (
+                    (TESTED[0] | {"conclusion": "cancelled"},),
+                    "the latest 🌊 CI on main failed", "failed"
+                ),
+                (
+                    (TESTED[0] | {"conclusion": "", "status": "queued"},),
+                    "the latest 🌊 CI on main in progress", "in progress"
+                )
+            )
         ),
-        param(
-            {"tested": ({**TESTED[0], "conclusion": "", "status": "queued"},)},
-            f"the runs on {HEAD}: 🌊 Draft skipped, 🌊 Pages passed, the latest 🌊 CI "
-            "on main in progress. Run gh run rerun",
-            id = "CI in progress"
+        *(
+            param(
+                state,
+                f"no run of 🌊 Pages on {HEAD} kept its site",
+                "Run gh workflow run pages.yml --ref main and let it pass.",
+                id = named
+            )
+            for named, state in {
+                "no site"      : {"built": ()},
+                "site expired" : {"expired": (3,)}
+            }.items()
         )
     ]
 )
@@ -749,8 +803,9 @@ def test_a_rollover_without_a_release_or_a_later_milestone_sends_nothing(
 def test_each_condition_a_later_step_needs_refuses_before_any_wait(
     answered : Answerer,
     capsys   : CaptureFixture[str],
+    found    : str,
     fp       : FakeProcess,
-    refused  : str,
+    remedy   : str,
     rolled   : Roller,
     state    : dict,
     words    : list[str]
@@ -760,21 +815,90 @@ def test_each_condition_a_later_step_needs_refuses_before_any_wait(
     before it waits on anything, a `packs.json` at `main`'s head, each
     file it pins that the draft lacks kept in `.cache/releases/`, a `data/`
     holding the files each tar it pins was packed from, a checkout at that
-    commit holding no change, no run the release waits on failed there, and
-    the latest `🌊 CI` on `main` passed, and that one not holding prints
-    its line with the command that settles it and stops a run and a dry run
-    alike before `gha:attach` runs or GitHub is written.
+    commit holding no change, terms listed for each source the site holds,
+    each run the release waits on started there and not failed, the latest
+    `🌊 CI` on `main` passed, and a run of `🌊 Pages` there keeping its
+    site, and that one not holding prints its line with the command that
+    settles it and stops a run and a dry run alike before `gha:attach` runs
+    or GitHub is written, the dry run closing its plan on what it found.
     """
     answered(**state)
 
-    with raises(SystemExit, match="Each refused line above names a condition"):
+    with raises(SystemExit) as stopped:
         rolled(*words)
 
+    printed = capsys.readouterr().out.splitlines()
+
     assert (
-        f"refused: {refused}" in capsys.readouterr().out,
+        [line for line in printed if line.startswith("refused: ")],
+        str(stopped.value).startswith("Each refused line above names a condition"),
+        f"0.4.0 blocked by: {found}" == printed[-1],
         [command for command in fp.calls if "gha:attach" in command],
         writes(fp.calls)
-    ) == (True, [], [])
+    ) == ([f"refused: {found}. {remedy}"], not words, bool(words), [], [])
+
+
+@mark.parametrize(
+    "state, proved",
+    [
+        param({"pinned_at": ()}, False, id="no record"),
+        param({"unmatched": ["coops.tar.zst"]}, False, id="unmatched"),
+        param({"checkout": (MOVED, "")}, False, id="another commit"),
+        param({"checkout": (HEAD, " M pyproject.toml\n")}, False, id="changed"),
+        param({"kept": PINNED[1:]}, True, id="uncached"),
+        param({"unlisted": ["Unlisted"]}, True, id="no terms"),
+        param({"runs": ((),)}, True, id="not run"),
+        param({"built": ()}, True, id="no site"),
+        param({"tested": ()}, True, id="no CI")
+    ]
+)
+def test_a_refused_dry_run_still_checks_the_checkout_the_release_is_proved_over(
+    answered : Answerer,
+    capsys   : CaptureFixture[str],
+    proved   : bool,
+    rolled   : Roller,
+    state    : dict
+):
+    """
+    Asserts that a dry run whose condition is refused still runs the checks,
+    so a failing one shows in the same run, unless the refused condition
+    is the record, the `data/`, or the checkout the checks read, where it
+    prints that it skips them.
+    """
+    answered(**state)
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    printed = capsys.readouterr().out.splitlines()
+
+    assert (
+        CHECKING in printed,
+        any(line.startswith("skip the checks of 0.4.0") for line in printed)
+    ) == (proved, not proved)
+
+
+def test_a_description_that_is_no_text_is_refused_beside_every_other_refusal(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run refuses a description file that does not read as
+    UTF-8, naming it on its closing line beside the other refusals.
+    """
+    answered(unlisted=["Unlisted"])
+    descriptions["closing"].write_bytes(b"caf\xe9\n")
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "0.4.0 blocked by: site.tar holds Unlisted, whose terms "
+        "src/tidemark/site/citations/tables/licenses.toml does not list; "
+        f"{descriptions['closing']} fails drafts:lint or holds no text"
+    )
 
 
 def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run(
@@ -786,9 +910,10 @@ def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run
 ):
     """
     Asserts that the dry run drafting an opening description of seven
-    bullets prints it beneath the plan, and that the run after it, reading
-    the file unchanged, stops before it writes to GitHub. `fp` keeps each
-    answer past its first read, so the second run reads the same ones.
+    bullets prints it beneath the plan and names the themes a later run
+    takes on the line to review, and that the run after it, reading the file
+    unchanged, stops before it writes to GitHub. `fp` keeps each answer past
+    its first read, so the second run reads the same ones.
     """
     fp.keep_last_process(True)
     answered(
@@ -797,10 +922,205 @@ def test_a_draft_past_six_themes_shows_with_the_plan_and_refuses_on_the_next_run
     descriptions["opening"].unlink()
     rolled("--dry-run")
 
-    with raises(SystemExit, match="7 bullets .*, more than the 6 themes"):
+    with raises(SystemExit):
         rolled("--dry-run")
 
-    assert ("  - Open 75" in capsys.readouterr().out, writes(fp.calls)) == (True, [])
+    printed = capsys.readouterr().out.splitlines()
+
+    assert (
+        "  - Open 75" in printed[: printed.index(PUBLISHABLE)],
+        [line for line in printed if line.startswith("review: ")],
+        "7 bullets under its Tidings header, more than the 6 themes" in printed[-1],
+        writes(fp.calls)
+    ) == (
+        True,
+        [
+            f"review: {descriptions['opening']}, which this run drafted with 7 bullets "
+            "under its Tidings header. Merge its bullets into 5 to 6 themes, since a "
+            "later run refuses fewer or more."
+        ],
+        True,
+        []
+    )
+
+
+@mark.parametrize(
+    "runs, stood",
+    [
+        param((), ["🌊 Draft has not run", "🌊 Pages has not run"], id="never ran"),
+        param(
+            (
+                RUNS[1] | {"conclusion": "", "status": "in_progress"},
+                RUNS[2] | {"conclusion": "failure"}
+            ),
+            ["🌊 Pages failed"],
+            id = "Pages failed while Draft runs"
+        )
+    ]
+)
+def test_a_dry_run_names_each_workflow_that_failed_or_never_ran_beside_no_kept_site(
+    answered : Answerer,
+    capsys   : CaptureFixture[str],
+    rolled   : Roller,
+    runs     : tuple[dict, ...],
+    stood    : list[str]
+):
+    """
+    Asserts that a dry run on a commit with no site refuses the site beside
+    each workflow the publish waits on that failed or never ran there, a run
+    of `🌊 Draft` in progress building none.
+    """
+    answered(built=(), runs=(runs,))
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    assert capsys.readouterr().out.splitlines()[-1] == "0.4.0 blocked by: " + "; ".join(
+        [
+            *(f"{each} on {HEAD}" for each in stood),
+            f"no run of 🌊 Pages on {HEAD} kept its site"
+        ]
+    )
+
+
+def test_a_draft_the_lint_fails_is_refused_rather_than_shown_to_review(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a description this run drafted from a title `drafts:lint`
+    fails is refused, its text still shown beneath the plan, while the one
+    it passes reads as one to review that the closing line leaves out.
+    """
+    answered(items=(opened([70])[0] | {"title": "Load \N{EM DASH} the gauges"},))
+    for path in descriptions.values():
+        path.unlink()
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    printed = capsys.readouterr().out.splitlines()
+
+    assert (
+        [line for line in printed if line.startswith("review: ")],
+        "  - Load \N{EM DASH} the gauges" in printed,
+        printed[-1]
+    ) == (
+        [
+            f"review: {descriptions['closing']}, which this run drafted. Rewrite it "
+            "where it needs it before any run that sends it."
+        ],
+        True,
+        f"0.4.0 blocked by: {descriptions['opening']} fails drafts:lint or holds no "
+        "text"
+    )
+
+
+def test_a_dry_run_names_every_refusal_on_its_closing_line(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run closes on one line naming each condition, each
+    description, and each check it refused, in the order the plan shows
+    them, and exits with the status 1.
+    """
+    answered(built=(), failing=(Checked.COMPARE,), unlisted=["Unlisted"])
+    descriptions["opening"].write_text("\n", encoding="utf-8")
+
+    with raises(SystemExit) as stopped:
+        rolled("--dry-run")
+
+    assert (stopped.value.code, capsys.readouterr().out.splitlines()[-1]) == (
+        1,
+        "0.4.0 blocked by: site.tar holds Unlisted, whose terms "
+        "src/tidemark/site/citations/tables/licenses.toml does not list; "
+        f"no run of 🌊 Pages on {HEAD} kept its site; "
+        f"{descriptions['opening']} fails drafts:lint or holds no text; "
+        f"{join(Replay.checks[Checked.COMPARE])} failed"
+    )
+
+
+@mark.parametrize(
+    "built, site",
+    [
+        param((), f"waiting: the site 🌊 Pages is building on {HEAD}", id="building"),
+        param((3,), f"ready: run 3 of 🌊 Pages on {HEAD} keeps its site", id="kept")
+    ]
+)
+def test_a_dry_run_shows_each_run_the_publish_waits_on_as_waiting(
+    answered : Answerer,
+    built    : tuple[int, ...],
+    capsys   : CaptureFixture[str],
+    rolled   : Roller,
+    site     : str
+):
+    """
+    Asserts that a dry run shows a run in progress on `main`'s head, and
+    the site it is building where no earlier run there kept one, as waiting,
+    refusing neither.
+    """
+    answered(built=built, runs=(RUNS,))
+
+    rolled("--dry-run")
+
+    printed = capsys.readouterr().out.splitlines()
+
+    assert (
+        [line for line in printed if "🌊 Pages in progress" in line],
+        site in printed,
+        printed[-1]
+    ) == ([f"waiting: 🌊 Pages in progress on {HEAD}"], True, PUBLISHABLE)
+
+
+def test_a_dry_run_of_a_published_release_shows_each_draft_to_review(
+    answered     : Answerer,
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run of a release already published that drafts both
+    descriptions shows each as one to review and stops on neither.
+    """
+    answered(**RESUMED)
+    for path in descriptions.values():
+        path.unlink()
+
+    rolled("--dry-run")
+
+    assert (
+        [
+            line.partition(", which")[0]
+            for line in capsys.readouterr().out.splitlines()
+            if line.startswith("review: ")
+        ],
+        writes(fp.calls)
+    ) == ([f"review: {path}" for path in descriptions.values()], [])
+
+
+def test_a_dry_run_of_a_published_release_stops_on_a_refused_description(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    rolled       : Roller
+):
+    """
+    Asserts that a dry run of a release already published stops as the run
+    does where a description the milestones take is refused.
+    """
+    answered(**RESUMED)
+    descriptions["closing"].write_text("\n", encoding="utf-8")
+
+    with raises(SystemExit, match="^Each refused line above names a condition"):
+        rolled("--dry-run")
+
+    assert not writes(fp.calls)
 
 
 @mark.usefixtures("sent")
@@ -818,6 +1138,37 @@ def test_the_next_milestone_takes_its_title_as_one_word(rolled: Roller):
     assert stopped.value.code == 2
 
 
+def test_a_later_proof_adds_its_parts_to_those_recorded(
+    monkeypatch : MonkeyPatch,
+    proved      : Records,
+    roll        : ModuleType,
+    rolled      : Roller
+):
+    """
+    Asserts that a proof is given every part recorded as checked, and that
+    one that passes adds its own to them, the same part under other digests
+    among them.
+    """
+    _, staged = proved
+    earlier   = PART.model_copy(update={"sampling": "9" * 64})
+    given     = []
+    roll.Staged(parts={earlier}).write(staged)
+    passing = checks((), ()).__func__
+    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
+    monkeypatch.setattr(
+        roll.Matching,
+        "read",
+        classmethod(lambda cls, parts: given.append(parts) or passing(cls, parts))
+    )
+
+    rolled("--dry-run")
+
+    assert (given, roll.Staged.recorded(staged).parts) == (
+        [{earlier}],
+        {PART, earlier}
+    )
+
+
 @mark.parametrize("option", ["closing", "opening"])
 @mark.parametrize(
     "text",
@@ -829,6 +1180,7 @@ def test_the_next_milestone_takes_its_title_as_one_word(rolled: Roller):
 )
 @mark.usefixtures("sent")
 def test_a_description_the_lint_fails_or_that_holds_nothing_sends_nothing(
+    capsys       : CaptureFixture[str],
     descriptions : dict[str, Path],
     fp           : FakeProcess,
     option       : str,
@@ -842,37 +1194,45 @@ def test_a_description_the_lint_fails_or_that_holds_nothing_sends_nothing(
     """
     descriptions[option].write_text(text, encoding="utf-8")
 
-    with raises(SystemExit, match="fails drafts:lint or holds no text"):
+    with raises(SystemExit, match="^Each refused line above names a condition"):
         rolled()
 
-    assert not writes(fp.calls)
+    assert (
+        f"refused: {descriptions[option]} fails drafts:lint or holds no text. "
+        "Rewrite it."
+        in capsys.readouterr().out.splitlines(),
+        writes(fp.calls)
+    ) == (True, [])
 
 
 @mark.parametrize(
-    "themes, told, expectation",
+    "themes, told, refusal",
     [
-        param(4, 4, nullcontext(), id="four-of-four"),
+        param(4, 4, "", id="four-of-four"),
         param(
             4,
             5,
-            raises(SystemExit, match="4 bullets .*, fewer than the 5 themes a mile"),
+            "4 bullets under its Tidings header, fewer than the 5 themes a milestone "
+            "of 5 changes that take a tiding takes",
             id = "four-of-five"
         ),
-        param(5, 5, nullcontext(), id="five"),
-        param(6, 5, nullcontext(), id="six"),
+        param(5, 5, "", id="five"),
+        param(6, 5, "", id="six"),
         param(
             7,
             5,
-            raises(SystemExit, match="7 bullets .*, more than the 6 themes"),
+            "7 bullets under its Tidings header, more than the 6 themes a description "
+            "takes",
             id = "seven"
         )
     ]
 )
 def test_a_description_holds_five_or_six_themes_or_fewer_below_five_changes(
     answered     : Answerer,
+    capsys       : CaptureFixture[str],
     descriptions : dict[str, Path],
-    expectation  : AbstractContextManager,
     fp           : FakeProcess,
+    refusal      : str,
     rolled       : Roller,
     themes       : int,
     told         : int
@@ -893,10 +1253,15 @@ def test_a_description_holds_five_or_six_themes_or_fewer_below_five_changes(
         encoding = "utf-8"
     )
 
-    with expectation:
+    with raises(SystemExit) if refusal else nullcontext():
         rolled("--dry-run")
 
-    assert not writes(fp.calls)
+    assert (capsys.readouterr().out.splitlines()[-1], writes(fp.calls)) == (
+        f"0.4.0 blocked by: {descriptions['opening']} carries {refusal}"
+        if refusal
+        else PUBLISHABLE,
+        []
+    )
 
 
 @mark.parametrize(
@@ -951,35 +1316,46 @@ def test_only_the_top_level_bullets_under_the_tidings_header_count_as_themes(
     assert not writes(fp.calls)
 
 
-def test_a_later_proof_adds_its_parts_to_those_recorded(
-    monkeypatch : MonkeyPatch,
-    proved      : Records,
-    roll        : ModuleType,
-    rolled      : Roller
+def test_a_milestone_github_refuses_to_open_moves_nothing(
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller,
+    subtests : Subtests
 ):
     """
-    Asserts that a proof is given every part recorded as checked, and that
-    one that passes adds its own to them, the same part under other digests
-    among them.
+    Asserts that a milestone GitHub refuses to open, as one already opened
+    by hand, stops the rollover before it moves an item or closes the
+    released milestone. The refusal is registered before the defaults, so it
+    is the first answer the task reads.
     """
-    _, staged = proved
-    earlier   = PART.model_copy(update={"sampling": "9" * 64})
-    given     = []
-    roll.Staged(parts={earlier}).write(staged)
-    passing = checks((), ()).__func__
-    monkeypatch.setattr(roll, "records", lambda _: fingerprinted("3" * 64))
-    monkeypatch.setattr(
-        roll.Matching,
-        "read",
-        classmethod(lambda cls, parts: given.append(parts) or passing(cls, parts))
-    )
+    fp.register(GhCall.api("milestones", body={}, method="POST").argv, returncode=1)
+    answered()
 
-    rolled("--dry-run")
+    with raises(CalledProcessError):
+        rolled()
 
-    assert (given, roll.Staged.recorded(staged).parts) == (
-        [{earlier}],
-        {PART, earlier}
-    )
+
+    for command in fp.calls:
+        with subtests.test(command=command):
+            assert "PATCH" not in command
+
+
+def test_a_refused_run_leaves_the_proof_it_would_have_replaced(
+    answered : Answerer,
+    roll     : ModuleType,
+    rolled   : Roller
+):
+    """
+    Asserts that a dry run a condition refuses leaves the record of a proof
+    of another commit as it was.
+    """
+    answered(pinned_at=())
+    proven(MOVED, roll)
+
+    with raises(SystemExit):
+        rolled("--dry-run")
+
+    assert roll.Proof.recorded(recordings()[0]).covered.commit == MOVED
 
 
 @mark.parametrize(
@@ -1037,8 +1413,8 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
     """
     Asserts that a dry run naming no description file drafts both into the
     folder `.cache/roll/` keeps for the released milestone and prints each
-    beneath the line sending it, then still runs the checks of the draft,
-    writing nothing to GitHub.
+    beneath the line sending it and on a line of its own to review, then
+    still runs the checks of the draft, writing nothing to GitHub.
     """
     roll.app(["--dry-run"], result_action="return_value")
     folder  = Store.cache("roll") / "0.4"
@@ -1047,9 +1423,19 @@ def test_a_dry_run_drafts_each_description_under_the_cache(
     assert (
         {name: (folder / f"{name}.md").read_text(encoding="utf-8") for name in DRAFTED},
         "  - Load the gauges" in printed,
+        [line for line in printed if line.startswith("review: ")],
         printed[-1],
         writes(fp.calls)
-    ) == (DRAFTED, True, CHECKING, [])
+    ) == (
+        DRAFTED, True,
+        [
+            f"review: {folder / name}.md, which this run drafted. Rewrite it where it "
+            "needs it before any run that sends it."
+            for name in DRAFTED
+        ],
+        PUBLISHABLE,
+        []
+    )
 
 
 @mark.parametrize(
@@ -1143,7 +1529,8 @@ def test_the_plan_names_each_change_the_rollover_sends(
     run already took, and the milestone `--next` names in place of the next
     minor release's, ordered by version rather than as text, with a patch
     as well or with a patch of zero left out of its title, an earlier run
-    having opened it or not, then the line opening the checks of a draft.
+    having opened it or not, then, for a draft, the line opening its checks,
+    what they found, and the line reading that it can publish.
     """
     answered(**state)
     rolled("--dry-run", *words)
@@ -1151,8 +1538,17 @@ def test_the_plan_names_each_change_the_rollover_sends(
 
     assert capsys.readouterr().out.splitlines() == [
         *(() if published else READY),
-        *(line.format(**descriptions) for line in plan),
-        *(() if published else [CHECKING])
+        *(line.format(**descriptions) for line in [*DESCRIBED, *plan]),
+        *(
+            ()
+            if published
+            else [
+                CHECKING,
+                "ready: every check of site:replay passed over this checkout's data/, "
+                "and each part staged again matches the one it keeps",
+                PUBLISHABLE
+            ]
+        )
     ]
 
 
@@ -1264,28 +1660,27 @@ def test_the_shipment_names_each_file_its_draft_and_the_record_hold_otherwise(
     assert shipment.differing(pinning(*pinned)) == differing
 
 
-def test_a_milestone_github_refuses_to_open_moves_nothing(
-    answered : Answerer,
-    fp       : FakeProcess,
-    rolled   : Roller,
-    subtests : Subtests
+def test_a_refused_run_names_the_descriptions_it_drafted(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    rolled       : Roller
 ):
     """
-    Asserts that a milestone GitHub refuses to open, as one already opened
-    by hand, stops the rollover before it moves an item or closes the
-    released milestone. The refusal is registered before the defaults, so it
-    is the first answer the task reads.
+    Asserts that a run a condition refuses still names each description it
+    drafted, so the run it points at never sends them unread.
     """
-    fp.register(GhCall.api("milestones", body={}, method="POST").argv, returncode=1)
-    answered()
+    answered(pinned_at=())
+    for path in descriptions.values():
+        path.unlink()
 
-    with raises(CalledProcessError):
+    with raises(SystemExit) as refusal:
         rolled()
 
-
-    for command in fp.calls:
-        with subtests.test(command=command):
-            assert "PATCH" not in command
+    assert (
+        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
+            "above, to review before running again."
+        in str(refusal.value)
+    )
 
 
 @mark.parametrize(
@@ -1330,7 +1725,9 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
 
     rolled("--dry-run")
 
-    assert capsys.readouterr().out.splitlines()[len(READY)] == PUBLISHING.replace(
+    assert capsys.readouterr().out.splitlines()[
+        len([*READY, *DESCRIBED])
+    ] == PUBLISHING.replace(
         "0.4.0",
         version
     )
@@ -1408,223 +1805,6 @@ def test_the_rollover_publishes_the_draft_at_the_commit_it_read_in_one_step(
     )
 
 
-def test_a_refused_run_leaves_the_proof_it_would_have_replaced(
-    answered : Answerer,
-    roll     : ModuleType,
-    rolled   : Roller
-):
-    """
-    Asserts that a dry run a condition refuses leaves the record of a proof
-    of another commit as it was.
-    """
-    answered(pinned_at=())
-    proven(MOVED, roll)
-
-    with raises(SystemExit):
-        rolled("--dry-run")
-
-    assert roll.Proof.recorded(recordings()[0]).covered.commit == MOVED
-
-
-@mark.parametrize(
-    "state, refusal",
-    [
-        param(
-            {
-                "runs": (
-                    RUNS[1:],
-                    (
-                        {
-                            "conclusion"   : "cancelled",
-                            "databaseId"   : 6,
-                            "status"       : "completed",
-                            "workflowName" : "🌊 Pages"
-                        },
-                        *RUNS[1:]
-                    )
-                )
-            },
-            f"🌊 Pages failed on {HEAD}",
-            id = "a run failing meanwhile"
-        ),
-        param(
-            {"heads": (HEAD, MOVED)},
-            f"main moved from {HEAD} to {MOVED} while the checks ran, so",
-            id = "main moved while checking"
-        ),
-        param(
-            {"runs": (RUNS[1:], RUNS[2:])},
-            f"🌊 Draft had not finished on {HEAD}, so",
-            id = "a run not started"
-        ),
-        param(
-            {
-                "runs": (
-                    RUNS[1:],
-                    RUNS,
-                    (
-                        {
-                            "conclusion"   : "failure",
-                            "databaseId"   : 6,
-                            "status"       : "completed",
-                            "workflowName" : "🌊 Draft"
-                        },
-                        *RUNS
-                    )
-                )
-            },
-            f"🌊 Draft failed on {HEAD} and 🌊 Pages had not finished on {HEAD}, so",
-            id = "a run failing while another runs"
-        ),
-        param({"attaching": 1}, "mise run gha:attach failed", id="attach failing"),
-        param(
-            {"reread": (False,)},
-            "0.4.0 was published while the files went up",
-            id = "published meanwhile"
-        ),
-        param(
-            {"attached": frozendict.fromkeys(ATTACHED[1:], {})},
-            f"0.4.0 and packs.json on {HEAD} differ in catalog.tar.zst",
-            id = "a tar missing"
-        ),
-        param(
-            {
-                "attached": frozendict.fromkeys(ATTACHED, {}) | {
-                    "coops.tar.zst" : {"state": "starter"},
-                    "gnss.tar.zst"  : {"digest": "sha256:0000"}
-                }
-            },
-            f"0.4.0 and packs.json on {HEAD} differ in coops.tar.zst, gnss.tar.zst",
-            id = "an upload cut short or another digest"
-        ),
-        param(
-            {"attached": frozendict.fromkeys(PINNED, {})},
-            f"0.4.0 and packs.json on {HEAD} differ in {Release.site}",
-            id = "the site missing"
-        ),
-        param(
-            {
-                "attached" : frozendict.fromkeys(
-                    (*PIECED, f"{UNSMOOTHED}.3", Release.site),
-                    {}
-                ),
-                "pinned"   : PIECED
-            },
-            f"0.4.0 and packs.json on {HEAD} differ in {UNSMOOTHED}.3",
-            id = "a piece past a count that shrank"
-        ),
-        param(
-            {"heads": (HEAD, HEAD, MOVED)},
-            f"main moved from {HEAD} to {MOVED} while the files went up",
-            id = "main moved while the files went up"
-        )
-    ]
-)
-def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_file(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    fp           : FakeProcess,
-    refusal      : str,
-    rolled       : Roller,
-    state        : dict
-):
-    """
-    Asserts that the rollover stops before it publishes or writes anything
-    else where a run it watches fails or never started on the commit
-    it read, `main` moves while it checks, or `gha:attach` fails, where
-    the release is published while it runs, or where the draft and the
-    `packs.json` on `main`'s head then differ, as a file missing, one an
-    upload cut short, one listing another digest, the site missing, or a
-    piece past a count that shrank, naming each, or `main` heads another
-    commit after the upload than before it, naming the command to run again.
-    """
-    answered(**state)
-
-    with raises(SystemExit, match=refusal) as stopped:
-        rolled()
-
-    assert (
-        f"Run mise run gha:roll -- --closing={descriptions['closing']} "
-        f"--opening={descriptions['opening']} --next=0.5 again"
-    ) in str(stopped.value)
-    assert not writes(fp.calls)
-
-
-@mark.parametrize(
-    "state, printed",
-    [
-        param(
-            {"failing": (Checked.COMPARE,)},
-            [f"{join(Replay.checks[Checked.COMPARE])} failed:"],
-            id = "compare"
-        ),
-        param(
-            {"failing": (Checked.MEASURE, Checked.SNAPSHOTS)},
-            [
-                f"{join(Replay.checks[Checked.MEASURE])} failed:",
-                f"{join(Replay.checks[Checked.SNAPSHOTS])} failed:"
-            ],
-            id = "measure and snapshots"
-        ),
-        param(
-            {"restaged": ("a.nc", "b.nc")},
-            ["a.nc, b.nc staged again differ from the samples files data/ keeps"],
-            id = "restaged"
-        )
-    ]
-)
-@mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
-def test_a_release_whose_checks_fail_reaches_no_draft(
-    answered : Answerer,
-    fp       : FakeProcess,
-    printed  : list[str],
-    rolled   : Roller,
-    state    : dict,
-    words    : list[str]
-):
-    """
-    Asserts that the rollover and its dry run stop before `gha:attach` puts
-    anything on the draft and before any write to GitHub where a check fails
-    or a part staged again differs, naming each failing check beside each
-    line it printed, and each part.
-    """
-    answered(**state)
-
-    with raises(SystemExit) as stopped:
-        rolled(*words)
-
-    lines = str(stopped.value).split(f"\nThe checks of 0.4.0 at {HEAD} failed")[0]
-
-    assert (
-        [line for line in lines.splitlines() if not line.startswith("  ")],
-        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
-        writes(fp.calls)
-    ) == (printed, False, [])
-
-
-def test_a_refused_run_names_the_descriptions_it_drafted(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    rolled       : Roller
-):
-    """
-    Asserts that a run a condition refuses still names each description it
-    drafted, so the run it points at never sends them unread.
-    """
-    answered(pinned_at=())
-    for path in descriptions.values():
-        path.unlink()
-
-    with raises(SystemExit) as refusal:
-        rolled()
-
-    assert (
-        f"It drafted {descriptions['closing']} and {descriptions['opening']}, shown "
-            "above, to review before running again."
-        in str(refusal.value)
-    )
-
-
 def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
     data : Store,
     roll : ModuleType,
@@ -1645,67 +1825,6 @@ def test_a_run_after_the_dry_run_sends_the_drafts_it_approved(
     assert [
         loads(body)["description"] for body in sent if "description" in loads(body)
     ] == [DRAFTED["opening"], DRAFTED["closing"]]
-
-
-@mark.parametrize(
-    "drafts, stages",
-    [
-        param(
-            (True,),
-            [
-                "reading the milestones, the draft, and the checkout",
-                "the checks of site:replay",
-                "staging parts of the samples table again"
-            ],
-            id = "draft"
-        ),
-        param(
-            (False,),
-            ["reading the milestones, the draft, and the checkout"],
-            id = "published"
-        )
-    ]
-)
-def test_a_dry_run_proves_the_draft_and_prints_each_stage_time_sending_nothing(
-    answered    : Answerer,
-    capsys      : CaptureFixture[str],
-    checking    : Callable[[bool], None],
-    drafts      : tuple[bool, ...],
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
-    roll        : ModuleType,
-    rolled      : Roller,
-    stages      : list[str],
-    tmp_path    : Path
-):
-    """
-    Asserts that a dry run of an unpublished draft runs every check of
-    `Replay.checks` in the checkout and stages the samples table's parts
-    again, printing how long each of its stages took on standard error,
-    while it watches no run, runs no `gha:attach`, and writes nothing to
-    GitHub, and that a dry run of a published release checks nothing.
-    """
-    answered(checked=True, releases=drafts)
-    checking(False)
-    monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
-    monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
-    monkeypatch.setattr(
-        roll.Samples,
-        "over",
-        lambda: MagicMock(**{"restaged.return_value": {}})
-    )
-    printed = StringIO()
-    monkeypatch.setattr(roll, "stderr", printed)
-
-    rolled("--dry-run")
-
-    assert (
-        findall("(?m)^(.+) took ", printed.getvalue()),
-        CHECKING in capsys.readouterr().out,
-        fp.call_count(WATCH),
-        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
-        writes(fp.calls)
-    ) == (stages, drafts == (True,), 0, False, [])
 
 
 def test_a_stage_that_raises_still_prints_its_time(
@@ -1848,7 +1967,7 @@ def test_a_proof_already_held_is_skipped(
         ),
         param(
             {"runs": (RUNS[1:], RUNS[2:])},
-            f"🌊 Draft had not finished on {HEAD}, so",
+            f"🌊 Draft has not run on {HEAD}, so",
             id = "a run not started"
         ),
         param(
@@ -1932,8 +2051,8 @@ def test_a_changed_input_proves_again_and_is_named(
 
     printed = capsys.readouterr().out.splitlines()
     assert (
-        printed[-2].endswith(f", differing from this run in {differing}"),
-        printed[-1],
+        printed[-4].endswith(f", differing from this run in {differing}"),
+        printed[-3],
         roll.Proof.recorded(path).covered
     ) == (
         True, CHECKING,
@@ -1974,10 +2093,207 @@ def test_no_proof_that_reads_runs_the_checks(
 
     proof, staged = (loads(path.read_bytes()) for path in proved)
     assert (
-        capsys.readouterr().out.splitlines()[-1],
+        capsys.readouterr().out.splitlines()[-3],
         proof["covered"]["commit"],
         staged
     ) == (CHECKING, HEAD, {"parts": [PART.model_dump(mode="json")]})
+
+
+@mark.parametrize(
+    "state, refusal",
+    [
+        param(
+            {
+                "runs": (
+                    RUNS[1:],
+                    (
+                        {
+                            "conclusion"   : "cancelled",
+                            "databaseId"   : 6,
+                            "status"       : "completed",
+                            "workflowName" : "🌊 Pages"
+                        },
+                        *RUNS[1:]
+                    )
+                )
+            },
+            f"🌊 Pages failed on {HEAD}",
+            id = "a run failing meanwhile"
+        ),
+        param(
+            {"heads": (HEAD, MOVED)},
+            f"main moved from {HEAD} to {MOVED} while the checks ran, so",
+            id = "main moved while checking"
+        ),
+        param(
+            {"runs": (RUNS[1:], RUNS[2:])},
+            f"🌊 Draft has not run on {HEAD}, so",
+            id = "a run not started"
+        ),
+        param(
+            {
+                "runs": (
+                    RUNS[1:],
+                    RUNS,
+                    (
+                        {
+                            "conclusion"   : "failure",
+                            "databaseId"   : 6,
+                            "status"       : "completed",
+                            "workflowName" : "🌊 Draft"
+                        },
+                        *RUNS
+                    )
+                )
+            },
+            f"🌊 Draft failed on {HEAD} and 🌊 Pages in progress on {HEAD}, so",
+            id = "a run failing while another runs"
+        ),
+        param({"attaching": 1}, "mise run gha:attach failed", id="attach failing"),
+        param(
+            {"reread": (False,)},
+            "0.4.0 was published while the files went up",
+            id = "published meanwhile"
+        ),
+        param(
+            {"attached": frozendict.fromkeys(ATTACHED[1:], {})},
+            f"0.4.0 and packs.json on {HEAD} differ in catalog.tar.zst",
+            id = "a tar missing"
+        ),
+        param(
+            {
+                "attached": frozendict.fromkeys(ATTACHED, {}) | {
+                    "coops.tar.zst" : {"state": "starter"},
+                    "gnss.tar.zst"  : {"digest": "sha256:0000"}
+                }
+            },
+            f"0.4.0 and packs.json on {HEAD} differ in coops.tar.zst, gnss.tar.zst",
+            id = "an upload cut short or another digest"
+        ),
+        param(
+            {"attached": frozendict.fromkeys(PINNED, {})},
+            f"0.4.0 and packs.json on {HEAD} differ in {Release.site}",
+            id = "the site missing"
+        ),
+        param(
+            {
+                "attached" : frozendict.fromkeys(
+                    (*PIECED, f"{UNSMOOTHED}.3", Release.site),
+                    {}
+                ),
+                "pinned"   : PIECED
+            },
+            f"0.4.0 and packs.json on {HEAD} differ in {UNSMOOTHED}.3",
+            id = "a piece past a count that shrank"
+        ),
+        param(
+            {"heads": (HEAD, HEAD, MOVED)},
+            f"main moved from {HEAD} to {MOVED} while the files went up",
+            id = "main moved while the files went up"
+        )
+    ]
+)
+def test_the_rollover_publishes_nothing_until_the_draft_carries_every_pinned_file(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    refusal      : str,
+    rolled       : Roller,
+    state        : dict
+):
+    """
+    Asserts that the rollover stops before it publishes or writes anything
+    else where a run it watches fails or never started on the commit
+    it read, `main` moves while it checks, or `gha:attach` fails, where
+    the release is published while it runs, or where the draft and the
+    `packs.json` on `main`'s head then differ, as a file missing, one an
+    upload cut short, one listing another digest, the site missing, or a
+    piece past a count that shrank, naming each, or `main` heads another
+    commit after the upload than before it, naming the command to run again.
+    """
+    answered(**state)
+
+    with raises(SystemExit, match=refusal) as stopped:
+        rolled()
+
+    assert (
+        f"Run mise run gha:roll -- --closing={descriptions['closing']} "
+        f"--opening={descriptions['opening']} --next=0.5 again"
+    ) in str(stopped.value)
+    assert not writes(fp.calls)
+
+
+@mark.parametrize(
+    "state, failed, found",
+    [
+        param(
+            {"failing": (Checked.COMPARE,)},
+            [Checked.COMPARE],
+            f"{join(Replay.checks[Checked.COMPARE])} failed",
+            id = "compare"
+        ),
+        param(
+            {"failing": (Checked.MEASURE, Checked.SNAPSHOTS)},
+            [Checked.MEASURE, Checked.SNAPSHOTS],
+            f"{join(Replay.checks[Checked.MEASURE])} failed and "
+            f"{join(Replay.checks[Checked.SNAPSHOTS])} failed",
+            id = "measure and snapshots"
+        ),
+        param(
+            {"restaged": ("a.nc", "b.nc")},
+            [],
+            "a.nc, b.nc staged again differ from the samples files data/ keeps",
+            id = "restaged"
+        )
+    ]
+)
+@mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
+def test_a_release_whose_checks_fail_reaches_no_draft(
+    answered : Answerer,
+    capsys   : CaptureFixture[str],
+    failed   : list[Checked],
+    found    : str,
+    fp       : FakeProcess,
+    rolled   : Roller,
+    state    : dict,
+    words    : list[str]
+):
+    """
+    Asserts that the rollover and its dry run stop before `gha:attach` puts
+    anything on the draft and before any write to GitHub where a check fails
+    or a part staged again differs, naming each failing check beside each
+    line it printed, and each part, the dry run on its closing line and on a
+    refused line of its own.
+    """
+    answered(**state)
+
+    with raises(SystemExit) as stopped:
+        rolled(*words)
+
+    printed = capsys.readouterr().out.splitlines()
+
+    assert (
+        [line for line in printed if line.startswith("  Hohonu")],
+        [line for line in printed if line.startswith("refused: ")],
+        str(stopped.value).startswith(
+            f"{found}, so mise run gha:roll published nothing. Run mise run data:update"
+        ),
+        printed[-1] == f"0.4.0 blocked by: {found}",
+        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
+        writes(fp.calls)
+    ) == (
+        [f"  Hohonu_tide_Bath_ME fails {name}" for name in failed],
+        [
+            f"refused: {found}. Run mise run data:update -- --issue <N> from the "
+            "worktree of an open issue where the tables differ, or merge a fix to main."
+        ]
+        if words
+        else [],
+        not words,
+        bool(words),
+        False,
+        []
+    )
 
 
 def test_each_stage_of_a_roll_prints_its_time(
@@ -2045,6 +2361,80 @@ def test_a_proof_that_fails_removes_the_earlier_one_and_records_no_part(
     assert (proof.exists(), roll.Staged.recorded(staged)) == (False, roll.Staged())
 
 
+def test_each_watched_workflow_goes_by_the_name_its_file_declares(roll: ModuleType):
+    """
+    Asserts that each workflow the rollover watches carries the name its
+    file declares, which `gh run list` lists its runs under.
+    """
+    tree = Tree()
+
+    assert {
+        tree.parsed(Path(".github/workflows", file))["name"]: file
+        for file in roll.Runs.watched.values()
+    } == roll.Runs.watched
+
+
+@mark.parametrize(
+    "drafts, stages",
+    [
+        param(
+            (True,),
+            [
+                "reading the milestones, the draft, and the checkout",
+                "the checks of site:replay",
+                "staging parts of the samples table again"
+            ],
+            id = "draft"
+        ),
+        param(
+            (False,),
+            ["reading the milestones, the draft, and the checkout"],
+            id = "published"
+        )
+    ]
+)
+def test_a_dry_run_proves_the_draft_and_prints_each_stage_time_sending_nothing(
+    answered    : Answerer,
+    capsys      : CaptureFixture[str],
+    checking    : Callable[[bool], None],
+    drafts      : tuple[bool, ...],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    roll        : ModuleType,
+    rolled      : Roller,
+    stages      : list[str],
+    tmp_path    : Path
+):
+    """
+    Asserts that a dry run of an unpublished draft runs every check of
+    `Replay.checks` in the checkout and stages the samples table's parts
+    again, printing how long each of its stages took on standard error,
+    while it watches no run, runs no `gha:attach`, and writes nothing to
+    GitHub, and that a dry run of a published release checks nothing.
+    """
+    answered(checked=True, releases=drafts)
+    checking(False)
+    monkeypatch.setattr(roll.Store, "repository", lambda: tmp_path)
+    monkeypatch.setattr(roll, "pool", lambda: nullcontext("cores"))
+    monkeypatch.setattr(
+        roll.Samples,
+        "over",
+        lambda: MagicMock(**{"restaged.return_value": {}})
+    )
+    printed = StringIO()
+    monkeypatch.setattr(roll, "stderr", printed)
+
+    rolled("--dry-run")
+
+    assert (
+        findall("(?m)^(.+) took ", printed.getvalue()),
+        CHECKING in capsys.readouterr().out,
+        fp.call_count(WATCH),
+        ["mise", "run", "--yes", "gha:attach"] in fp.calls,
+        writes(fp.calls)
+    ) == (stages, drafts == (True,), 0, False, [])
+
+
 def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
     checking    : Callable[[bool], None],
     fp          : FakeProcess,
@@ -2100,6 +2490,7 @@ def test_the_checks_run_at_once_in_the_checkout_each_over_an_empty_cache(
 @mark.parametrize("words", [param([], id="run"), param(["--dry-run"], id="dry-run")])
 def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
     answered     : Answerer,
+    capsys       : CaptureFixture[str],
     checking     : Callable[[bool], None],
     descriptions : dict[str, Path],
     fp           : FakeProcess,
@@ -2127,15 +2518,23 @@ def test_a_failed_install_of_the_site_s_packages_reaches_no_draft(
         rolled(*words)
 
     assert (
-        str(stopped.value),
+        capsys.readouterr().out.splitlines()[-2:] if words else [str(stopped.value)],
         ["mise", "run", "--yes", "gha:attach"] in fp.calls,
         writes(fp.calls),
         recordings()[0].exists()
     ) == (
-        "mise run site:install failed in this checkout, so mise run gha:roll "
-        "published nothing. Run it there until it passes, then run mise run "
-        f"gha:roll -- --closing={descriptions['closing']} "
-        f"--opening={descriptions['opening']} --next=0.5 again.",
+        [
+            "refused: mise run site:install failed in this checkout. Run it there "
+            "until it passes.",
+            "0.4.0 blocked by: mise run site:install failed in this checkout"
+        ]
+        if words
+        else [
+            "mise run site:install failed in this checkout, so mise run gha:roll "
+            "published nothing. Run it there until it passes. Then run mise run "
+            f"gha:roll -- --closing={descriptions['closing']} "
+            f"--opening={descriptions['opening']} --next=0.5 again."
+        ],
         False,
         [],
         False
@@ -2244,14 +2643,15 @@ def test_the_rollover_watches_each_run_in_progress_while_it_checks(
     rolled      : Roller
 ):
     """
-    Asserts that the rollover watches a run in progress on `main`'s head
-    through `gh run watch --exit-status` while the checks run, the watch
-    and the checks each waiting until the other starts, reads the runs again
-    once it ends, and starts no run of `🌊 CI`, then runs `gha:attach` and
-    publishes. The wait is bounded at 10 seconds, so a watch run ahead of
-    the checks fails rather than hangs.
+    Asserts that the rollover stops on neither a run in progress on `main`'s
+    head nor the site it is building, and watches the run through `gh run
+    watch --exit-status` while the checks run, the watch and the checks
+    each waiting until the other starts, reads the runs again once it ends,
+    and starts no run of `🌊 CI`, then runs `gha:attach` and publishes. The
+    wait is bounded at 10 seconds, so a watch run ahead of the checks fails
+    rather than hangs.
     """
-    answered(runs=(RUNS[1:], RUNS, RUNS[1:]))
+    answered(built=(), runs=(RUNS, RUNS, RUNS[1:]))
     checked, watching = Event(), Event()
     started, waited   = [], []
     read              = roll.Matching.read

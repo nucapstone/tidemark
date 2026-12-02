@@ -10,7 +10,7 @@ reading every gauge's samples one gauge at a time holds.
 """
 
 from collections.abc import Iterator
-from common.matchup  import BATH, Measuring, TERMS, UNSCREENED, sampled
+from common.matchup  import BATH, HEADLESS, Measuring, TERMS, UNSCREENED, sampled
 from common.peaks    import crowded, growth, held, read
 from common.series   import utc
 from contextlib      import AbstractContextManager
@@ -65,6 +65,7 @@ def aside(
 
     return Measure.over(
         config  = PipelineConfig(),
+        heads   = HEADLESS,
         ratings = Ratings(ratings=[]),
         samples = SimpleNamespace(
             paths  = [],
@@ -166,6 +167,7 @@ def nearby(
     """
     with Measure.over(
         config  = PipelineConfig(),
+        heads   = HEADLESS,
         ratings = Ratings(
             ratings = [Rating(reason="A case", station=BATH, tier=Tier.HIGH)]
         ),
@@ -300,6 +302,46 @@ def test_differences_take_out_each_products_median(measured: Measuring):
     assert set(differences["station"]) == {BATH}
 
 
+def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
+    """
+    Asserts that `Measure.over` sets beside each gauge the lab keeps only
+    the samples near it, one row for each sample at each level, and sets no
+    gauge the lab drops beside any.
+    """
+    dropped = "NWLON_8418150"
+    gauges  = (BATH, WELLS, dropped)
+
+    with Measure.over(
+        config  = PipelineConfig(),
+        heads   = HEADLESS,
+        ratings = Ratings(
+            ratings = [Rating(reason="A case", station=dropped, tier=Tier.DROPPED)]
+        ),
+        samples = SimpleNamespace(
+            paths  = [],
+            record = sampled(
+                DataFrame(
+                    [TERMS | {
+                        KEY: station
+                    } for station in (BATH, WELLS, WELLS, dropped)]
+                ).lazy()
+            )
+        ),
+        screened = UNSCREENED,
+        series   = [
+            SimpleNamespace(paths=[Path(station)], record=ErddapSeries(station=station))
+            for station in gauges
+        ],
+        stations = DataFrame({KEY: list(gauges)})
+    ) as measures:
+        heights = {
+            measure.series.station: measure.near.collect().height
+            for measure in measures
+        }
+
+    assert heights == {BATH: 1, WELLS: 2}
+
+
 @mark.parametrize(
     ("level", "flag", "kept"),
     [
@@ -331,43 +373,24 @@ def test_summaries_pool_the_good_band_about_its_own_median(
     assert pooled["difference"].to_list() == approx([0.05, -0.05], abs=1e-6)
 
 
-def test_each_gauge_reads_its_own_samples_and_a_dropped_gauge_none():
+def test_each_sample_pairs_with_its_pass_s_head(measured: Measuring):
     """
-    Asserts that `Measure.over` sets beside each gauge the lab keeps only
-    the samples near it, one row for each sample at each level, and sets no
-    gauge the lab drops beside any.
+    Asserts that each sample pairs with the gauge's level plus the head of
+    its pass, and that a pass the heads leave out pairs no sample.
     """
-    dropped = "NWLON_8418150"
-    gauges  = (BATH, WELLS, dropped)
-
-    with Measure.over(
-        config  = PipelineConfig(),
-        ratings = Ratings(
-            ratings = [Rating(reason="A case", station=dropped, tier=Tier.DROPPED)]
-        ),
-        samples = SimpleNamespace(
-            paths  = [],
-            record = sampled(
-                DataFrame(
-                    [TERMS | {
-                        KEY: station
-                    } for station in (BATH, WELLS, WELLS, dropped)]
-                ).lazy()
+    times   = [utc(2025, 6, 1) + timedelta(minutes=at) for at in (1, 2)]
+    samples = measured(
+        [{"pass_number": 7, "time": times[0]}, {"pass_number": 8, "time": times[1]}]
+    ).model_copy(
+        update = {
+            "heads": DataFrame(
+                {"cycle_number": [1], "head": [0.05], "pass_number": [7]}
             )
-        ),
-        screened = UNSCREENED,
-        series   = [
-            SimpleNamespace(paths=[Path(station)], record=ErddapSeries(station=station))
-            for station in gauges
-        ],
-        stations = DataFrame({KEY: list(gauges)})
-    ) as measures:
-        heights = {
-            measure.series.station: measure.near.collect().height
-            for measure in measures
         }
+    )
 
-    assert heights == {BATH: 1, WELLS: 2}
+    assert samples.differences["level_navd88"].to_list() == approx([0.15])
+    assert "gauge_navd88" not in samples.differences.columns
 
 
 @mark.parametrize("lazy", [param(False, id="eager"), param(True, id="lazy")])

@@ -87,6 +87,20 @@ anything.
 │                              wherever the series allows, so a signal         │
 │                              repeating each year leaves the rate unbiased.   │
 │                              [default: 3.0]                                  │
+│ --heads FROZENDICT[STR,      The head of each gauge whose pixels see other   │
+│   HEAD]                      water than the gauge does, by its key in the    │
+│                              station catalog, which Pairing.leveled adds to  │
+│                              the gauge's level, every other gauge's level    │
+│                              standing as it reads. The default sets Seavey   │
+│                              Island, which sits up the Piscataqua from the   │
+│                              river mouth its pixels see, on NOAA's predicted │
+│                              tide at Fort Point, 8423898, a harmonic station │
+│                              NOAA removed in April 2020 whose constants, a   │
+│                              vector average over 2008 to 2016, it still      │
+│                              publishes, at the mouth. [default:              │
+│                              frozendict({'NWLON_8419870':                    │
+│                              Head(source=<HeadSource.NOAA: 'noaa'>,          │
+│                              fitted=None, station='8423898')})]              │
 │ --height CHOICE              The sea surface height a selection reads from a │
 │                              Level 2 file, by default ssh_karin_2, whose     │
 │                              weather model leaves no void where the          │

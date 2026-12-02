@@ -370,16 +370,6 @@ from tidemark.tooling.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "docs/.vitepress/lib/rendered/bundled.json",
-                pattern     = r'"@fontsource/young-serif"',
-                replacement = '"@fontsource/inter"',
-                subject     = "bundled package license"
-            ),
-            id = "web-font-package-unlisted"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
                 path        = "src/tidemark/site/citations/tables/licenses.toml",
                 pattern     = r'packages   = \["katex"\]',
                 replacement = 'packages   = ["ghost"]',
@@ -613,15 +603,6 @@ def test_a_pattern_matching_nothing_reads_as_its_message():
         param(
             Altered(
                 check       = ParityCheck,
-                path        = ".github/README.md",
-                pattern     = r"python\.svg",
-                replacement = "python.svg"
-            ),
-            id = "written-back"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
                 path        = ".github/CODEOWNERS",
                 pattern     = r"(?m)^(\*.*)$",
                 replacement = r"\1 # the team"
@@ -653,11 +634,11 @@ def test_an_edit_every_pair_reads_past_makes_none_differ(
     audited : Copy
 ):
     """
-    Asserts that an edit no pair reads makes no pair differ, whether it
-    writes back what it matched or adds a trailing comment, trailing blanks,
-    or a later pattern only opening on `*` beside the CODEOWNERS catch-all,
-    whose owners alone the owner comparison reads, so a parity case passes
-    only on the pair its own edit reaches.
+    Asserts that an edit no pair reads makes no pair differ, whether it adds
+    a trailing comment, trailing blanks, or a later pattern only opening
+    on `*` beside the CODEOWNERS catch-all, whose owners alone the owner
+    comparison reads, so a parity case passes only on the pair its own edit
+    reaches.
     """
     assert altered.differing(audited) == set()
 

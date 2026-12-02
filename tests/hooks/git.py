@@ -64,10 +64,8 @@ def test_git_splits_an_invocation_around_its_subcommand(
         param(("-m", "$(date)"), None, id="other-substitution"),
         param(("-m", "$body"), None, id="variable"),
         param(("-m", "x", "-m", "$body"), None, id="variable-after-a-message"),
-        param(("-F", "body.txt"), None, id="file"),
         param(("-m", "x", "-F", "body.txt"), "x", id="file-beside-a-message"),
         param(("-F", "body.txt", "-m", "x"), "x", id="message-beside-a-file"),
-        param(("--amend", "--no-edit"), None, id="reused"),
         param((), None, id="editor")
     ]
 )

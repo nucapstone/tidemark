@@ -8,6 +8,7 @@ over, covering:
 - The bound each distance carries, and the pairs of distances that have to
   sit inside one another
 - The order a box names its edges in
+- What each head's source has to name and leave out
 - The order a list of names has to hold
 - The kebab-case spelling each field takes in the file
 - The order a span's days have to run in, and the instants that bound it
@@ -27,8 +28,8 @@ from pydantic        import TypeAdapter, ValidationError
 from pytest          import approx, mark, param, raises
 from scipy.special   import ndtri
 
-from tidemark.analysis.pipeline.config import Box, Days, Height, Level, Names, PipelineConfig, Quality, Reduction
-from tidemark.analysis.pipeline.config import Reference, Span, Surface, Uncertainty, Variant, to_kebab
+from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
+from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, to_kebab
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
 
 
@@ -43,6 +44,39 @@ def test_a_coast_distance_reaching_the_radius_is_refused():
 
     with raises(ValidationError, match="no sample can satisfy both"):
         PipelineConfig(min_coast_distance_m=500, radius_m=500)
+
+
+@mark.parametrize(
+    ("given", "match"),
+    [
+        param({"source": HeadSource.NOAA}, "NOAA names `station`", id="noaa"),
+        param({"source": HeadSource.EC2015}, "EC2015 names `fitted`", id="ec2015"),
+        param(
+            {
+                "fitted"  : (date(2025, 6, 1), date(2025, 7, 1)),
+                "source"  : HeadSource.EC2015,
+                "station" : "8423898"
+            },
+            "leaves out `station`",
+            id = "both"
+        )
+    ]
+)
+def test_a_head_naming_what_its_source_does_not_read_is_refused(
+    given : dict[str, object],
+    match : str
+):
+    """
+    Asserts that a head read from NOAA has to name its station, one read
+    from EC2015 its fitted days, and neither the other's, and that the
+    default reads Seavey Island's from Fort Point.
+    """
+    assert PipelineConfig().heads == {
+        "NWLON_8419870": Head(source=HeadSource.NOAA, station="8423898")
+    }
+
+    with raises(ValidationError, match=match):
+        Head.model_validate(given)
 
 
 @mark.usefixtures("data")

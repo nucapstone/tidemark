@@ -83,6 +83,7 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/.vitepress/lib/shared/drawing/schemas.ts",
         "docs/.vitepress/theme/tailwind/paint.css",
         "docs/assets",
+        "docs/bunfig.toml",
         "docs/kit/package.json",
         "docs/package.json",
         "docs/pages/figures/network_map.svg",

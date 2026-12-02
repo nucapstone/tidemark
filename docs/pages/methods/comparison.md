@@ -41,6 +41,23 @@ Every statistic reads only the passes a **robust screen** keeps at each gauge. T
 
 <!-- /tidemark-comparison-outlined -->
 
+## The Water the Pixels See
+
+Every Level 3 Unsmoothed pixel within 5 km of Seavey Island lies 4.4 to 5.0 km from the gauge, in open water past the mouth of the Piscataqua River, while the gauge reads the river 4 to 5 km up a narrow tidal channel. The tide reaches the mouth earlier and higher, so without a correction the residual rises on the flood and falls on the ebb, and Seavey's RMS of 13.61 cm is the largest at the five NOAA anchors, set beside the 5 cm the network's survey protocol is designed to hold[^baranes2026]. The `heads` setting moves the gauge's level to the water its pixels see by adding a head at each pass's instant, the tide at the pixels less the tide at the gauge, read from one of two sources:
+
+- NOAA's source takes the predicted tide the [CO-OPS Data API](https://api.tidesandcurrents.noaa.gov/api/prod/) gives at a harmonic station near the pixels less the one it gives at the gauge, both on mean sea level and in GMT. Seavey Island takes [Fort Point](https://tidesandcurrents.noaa.gov/stationhome.html?id=8423898), a harmonic station with no subordinate offsets 2.55 km from the gauge and 2.34 km from the median of its pixels, so each prediction is the astronomical tide alone, with no weather and no SWOT value in it. NOAA removed the station in April 2020 and still publishes its constants, a vector average over 2008 to 2016.
+- EC2015's source fits harmonic constants to the gauge's own six-minute record over the `fitted` days, which hold no pass instant, carries each fitted constituent to every pixel by the ratio of the EC2015 constants at the pixel and at the gauge, interpolated linearly on EC2015's mesh[^szpilka2016], and takes the median over the pass's pixels of the tide that gives at each pixel's own instant, less the fitted tide at the gauge at the pass's instant. EC2015 is free of charge, carries no warranty, and is not meant for navigation, and its terms name no open license, so `tidemark fetch tides` fetches it and no release carries it.
+
+The `traces` table keeps the gauge's own level beside the moved one, while the tide fit and the hourly levels between neighboring gauges read the gauge's own series. Neither source fits anything from SWOT, so each is scored at Seavey by the pass-counted, track-clustered standard error of its RMS, held out by gauge at the five NOAA anchors with Machias and Bath scored apart, both per pass and as each gauge's datum. Over the 110 passes on tracks 35 and 313 before cycle 060, NOAA's source takes Seavey's RMS from 13.61 to 5.78 cm, a gain of 7.83 cm against a bar of 1.38 cm, and EC2015's takes it to 6.57 cm, a gain of 7.03 cm against 2.44 cm, with both tracks gaining. Under either, no other gauge and neither the anchors' datum nor the lab's gets worse beyond its own standard error, and Seavey takes NOAA's source, which scores better.
+
+The correction holds against the passes from cycle 060 onward if, over those passes at Seavey, the RMS under NOAA's source sits below the RMS against the gauge's own level by at least the pass-counted, track-clustered standard error of that RMS, the bar the earlier passes set at 1.38 cm. This statistic and its bound are stated here before any of those passes is read.
+
+The correction has three limits:
+
+- Seavey's median residual moves the network offset every other gauge is scored against, so a correction at Seavey alone shifts every other gauge's datum. Bar Harbor's datum clears its bar by 0.08 cm under NOAA's source and 0.12 cm under EC2015's, against a standard error of 0.37 cm.
+- NOAA's source needs a harmonic station between a gauge and its pixels, and no other gauge on the network has one within 2 km that stands nearer its pixels than the gauge, since each such station stands at the gauge itself or farther from the pixels than the gauge does. EC2015's source is the route for a gauge without one.
+- EC2015's source needs a model that resolves the water between a gauge and its pixels. At Bath, EC2015 puts the gauge's M2 about 14° later than NOAA's constants for its Bath station do, so Bath needs its own check before it takes a head.
+
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
@@ -52,3 +69,5 @@ Every statistic reads only the passes a **robust screen** keeps at each gauge. T
 [^ubelmann2024]: Ubelmann et al. 2024. "Data-Driven Calibration of SWOT's Systematic Errors: First In-Flight Assessment." *Remote Sensing* 16(19): 3558. <https://doi.org/10.3390/rs16193558>
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
+
+[^szpilka2016]: Szpilka et al. 2016. "Improvements for the Western North Atlantic, Caribbean and Gulf of Mexico ADCIRC Tidal Database (EC2015)." *Journal of Marine Science and Engineering* 4(4): 72. <https://doi.org/10.3390/jmse4040072>

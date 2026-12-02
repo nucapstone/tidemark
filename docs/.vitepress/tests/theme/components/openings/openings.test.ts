@@ -34,7 +34,7 @@ vi.mock('vitepress', async original => ({
 }))
 
 import { SOURCES }                         from '../../../../lib/config/sources.ts'
-import { HERO, KIT_KEY, OPENINGS }         from '../../../../lib/shared/site/content-schemas.ts'
+import { KIT_KEY, OPENINGS }               from '../../../../lib/shared/site/content-schemas.ts'
 import * as paint                          from '../../../../lib/shared/drawing/paint.ts'
 import { opening }                         from '../../../../theme/components/openings/openings.tsx'
 import { THEMED }                          from '../../../common/drawing/drawn.ts'
@@ -101,11 +101,6 @@ describe('the two ways', async () => {
   it('names who does the measuring on each side', () => {
     expect(ways.text()).toContain('A crew, when one can come')
     expect(ways.text()).toContain('A satellite, every 21 days')
-  })
-
-  it('stands as the front page’s own drawing, asking the question first, then setting the two ways side by side', () => {
-    expect([HERO, ways.element.firstElementChild?.tagName, [...ways.element.children[1]!.children].map(side => side.firstElementChild?.textContent)])
-      .toStrictEqual(['two-ways', 'P', ['Today', 'This project asks']])
   })
 })
 

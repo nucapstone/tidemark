@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { Route, joined, toneOf } from '../../../../lib/shared/gauges/lanes/route.ts'
+import { Route, toneOf } from '../../../../lib/shared/gauges/lanes/route.ts'
 
 const ROUTE = new Route([
   { seat: 'look', step: 'look' },
@@ -41,10 +41,6 @@ describe('a route', () => {
 })
 
 describe('a link', () => {
-  it('is keyed by the seat it leaves and the seat it enters', () => {
-    expect(joined('saved', 'refresh')).toBe('saved>refresh')
-  })
-
   it.each([
     { tone: 'yes',   yes: true      },
     { tone: 'no',    yes: false     },

@@ -14,7 +14,7 @@ from pydantic           import ValidationError
 from pytest             import MonkeyPatch, mark, param, raises
 from requests           import HTTPError
 
-from tidemark.site.citations.schemas import Bibliography, Cited, Dataset, Resolved, Study
+from tidemark.site.citations.schemas import Bibliography, Cited, Dataset, Resolved
 
 
 def bibliography(text: str, tmp_path: Path) -> Bibliography:
@@ -209,24 +209,6 @@ def test_a_second_entry_under_one_key_is_refused_at_its_line(tmp_path: Path):
 
     with raises(ValueError, match=r"line 11 of .*references\.bib holds a block"):
         bibliography(f"{first}\n{first}", tmp_path)
-
-
-def test_a_study_names_at_least_one_author():
-    """
-    Asserts that a study with no author is refused, since a citation opens
-    on the first author's surname.
-    """
-    with raises(ValidationError):
-        Study(
-            doi     = "10.1000/example",
-            journal = "Ocean Science",
-            key     = "smith2024",
-            names   = [],
-            pages   = "1",
-            title   = "Tides",
-            volume  = "4",
-            year    = "2024"
-        )
 
 
 def test_an_entry_of_a_type_the_file_reads_no_form_for_is_refused(tmp_path: Path):

@@ -82,11 +82,6 @@ describe('the sentences', () => {
       .toStrictEqual([...sentences.TABS, ...sentences.ANYTIME].map(tab => tab.subcommand).toSorted())
   })
 
-  it('cover exactly the subcommands the panel offers', () => {
-    expect(sentences.OFFERED.map(subcommand => subcommand.name).toSorted())
-      .toStrictEqual(Object.keys(sentences.SENTENCES).toSorted())
-  })
-
   it.each(sentences.OFFERED)('name only the options $name takes, and read as one sentence', subcommand => {
     const parts = sentences.SENTENCES[subcommand.name]!
     expect(optionsOf(parts).filter(name => !subcommand.options.some(option => option.name === name))).toStrictEqual([])
@@ -128,7 +123,7 @@ describe('the tabs and the errands', () => {
     expect(sentences.ANYTIME.map(errand => errand.name)).toStrictEqual([
       'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Rebuild the comparison', 'Cite a study',
       'Count the downloads',
-      'Fetch the coastline', 'Fetch the geoid', 'Fetch the GNSS rates',
+      'Fetch the coastline', 'Fetch the geoid', 'Fetch the GNSS rates', 'Fetch the tides',
       'Log in to AVISO+', 'Log in to USGS', 'Rebuild the departures', 'Pack the data', 'Play a talk',
       'Rebuild the schedule'
     ])

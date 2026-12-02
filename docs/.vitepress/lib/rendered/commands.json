@@ -4,10 +4,10 @@
             "tidemark cache", "tidemark catalog", "tidemark cite",
             "tidemark clean", "tidemark compare", "tidemark downloads",
             "tidemark fetch coast", "tidemark fetch gauges", "tidemark fetch geoid",
-            "tidemark fetch gnss", "tidemark fetch swot", "tidemark login aviso",
-            "tidemark login earthdata", "tidemark login usgs", "tidemark measure",
-            "tidemark pack", "tidemark present", "tidemark run",
-            "tidemark schedule", "tidemark update"
+            "tidemark fetch gnss", "tidemark fetch swot", "tidemark fetch tides",
+            "tidemark login aviso", "tidemark login earthdata", "tidemark login usgs",
+            "tidemark measure", "tidemark pack", "tidemark present",
+            "tidemark run", "tidemark schedule", "tidemark update"
         ],
         "options" : [
             [
@@ -99,7 +99,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "Run one share of `--check` alone, where `parts` hashes the SWOT parts `parts.json` records and computes nothing, and `tables` computes the tables on the digests `parts` kept.",
+                        "Run one share of the rebuild or of `--check` alone, where `parts` hashes the SWOT parts and computes nothing, bringing the samples table up to date first in a rebuild, and `tables` computes the tables on the digests `parts` kept.",
                     "left"       : "Optional",
                     "name"       : "--only",
                     "positional" : false,
@@ -284,6 +284,18 @@
                 "accepts"    : "No value",
                 "default"    : null,
                 "flag"       : true,
+                "help"       : "Download the database again, replacing the cut held.",
+                "left"       : "Off",
+                "name"       : "--refresh",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+            [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
                 "help"       :
                     "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only a Level 3 pass the newest release carrying them lacks needs it. The `aviso` check in `mise doctor project` runs this mode.",
                 "left"       : "Off",
@@ -338,7 +350,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "Run one share of `--check` alone, where `parts` hashes the SWOT parts `parts.json` records and computes nothing, and `tables` computes the tables on the digests `parts` kept.",
+                        "Run one share of the rebuild or of `--check` alone, where `parts` hashes the SWOT parts and computes nothing, bringing the samples table up to date first in a rebuild, and `tables` computes the tables on the digests `parts` kept.",
                     "left"       : "Optional",
                     "name"       : "--only",
                     "positional" : false,
@@ -541,6 +553,26 @@
                         "The fewest years a GNSS station's series spans for its vertical rate to be read, 3 by default, the shortest span over which the MIDAS estimator NGL computes each rate with tolerates one step in the series, such as an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552, derive, whereas a step in a shorter series can bias the rate without bound, a figure derived for a series without gaps. MIDAS pairs readings a year apart wherever the series allows, so a signal repeating each year leaves the rate unbiased.",
                     "left"       : "Default `3.0`",
                     "name"       : "--gnss-span-years",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Settings, each under its key",
+
+                    "default":
+                        "frozendict({'NWLON_8419870': Head(source=<HeadSource.NOAA: 'noaa'>, fitted=None, station='8423898')})",
+
+                    "flag": false,
+
+                    "help":
+                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, which `Pairing.leveled` adds to the gauge's level, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
+
+                    "left":
+                        "Default `frozendict({'NWLON_8419870': Head(source=<HeadSource.NOAA: 'noaa'>, fitted=None, station='8423898')})`",
+
+                    "name"       : "--heads",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -919,6 +951,7 @@
             "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
             "Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.",
             "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.",
+            "Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, and NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`.",
             "Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.",
             "Logs in to NASA Earthdata, or names the source that already supplies a login.",
             "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
@@ -941,6 +974,7 @@
             {"forwards": true, "name": "data:fetch:geoid"},
             {"forwards": true, "name": "data:fetch:gnss"},
             {"forwards": true, "name": "data:fetch:swot"},
+            {"forwards": true, "name": "data:fetch:tides"},
             {"forwards": false, "name": "data:login:aviso"},
             {"forwards": false, "name": "data:login:earthdata"},
             {"forwards": false, "name": "data:login:usgs"},
@@ -960,6 +994,7 @@
             "tidemark fetch geoid [OPTIONS]",
             "tidemark fetch gnss [OPTIONS]",
             "tidemark fetch swot [OPTIONS] [ARGS...]",
+            "tidemark fetch tides [OPTIONS]",
             "tidemark login aviso [OPTIONS]",
             "tidemark login earthdata [OPTIONS]",
             "tidemark login usgs [OPTIONS]",

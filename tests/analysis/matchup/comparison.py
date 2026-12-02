@@ -655,17 +655,9 @@ def test_each_paragraph_states_the_shipped_numbers(
             id = "wider"
         ),
         param(
-            "hourly",
-            col(KEY) == STONINGTON,
-            {"level_navd88": col("level_navd88") + 0.5},
-            "published",
-            "spread no wider than at the anchors.",
-            id = "unowned"
-        ),
-        param(
             "residuals",
             col(KEY) == FORE,
-            {"bias": -0.14},
+            {"bias": -0.08},
             "opened",
             "the 5 targets",
             id = "past the widest anchor"
@@ -673,7 +665,7 @@ def test_each_paragraph_states_the_shipped_numbers(
         param(
             "residuals",
             col(KEY) == FORE,
-            {"bias": -0.10},
+            {"bias": -0.07},
             "opened",
             "the 4 targets",
             id = "within the widest anchor"
@@ -686,20 +678,6 @@ def test_each_paragraph_states_the_shipped_numbers(
             ", whereas no neighbor accounts for the bias at Lindsey Brook in Rockland "
             "and Town Pier in Jonesport.",
             id = "one side untraced"
-        ),
-        param(
-            "hourly",
-            col(KEY) == STONINGTON,
-            {
-                "level_navd88": col("level_navd88") + when(
-                    col("time") < utc(2025, 10, 1)
-                ).then(0.05).when(col("time") > utc(2026, 7, 15)).then(-0.05).otherwise(
-                    0
-                )
-            },
-            "published",
-            "spread no wider than at the anchors.",
-            id = "drifting"
         ),
         param(
             "hourly",
@@ -760,6 +738,53 @@ def test_each_paragraph_changes_where_its_comparison_fails(
     changed = moved(comparison, rows, table, **columns)
 
     assert said in getattr(changed, written)(catalog, neighbors)
+
+
+@mark.parametrize(
+    ("columns", "rows"),
+    [
+        param(
+            {"level_navd88": col("level_navd88") + 0.5},
+            col(KEY) == STONINGTON,
+            id = "unowned"
+        ),
+        param(
+            {
+                "level_navd88": col("level_navd88") + when(
+                    col("time") < utc(2025, 10, 1)
+                ).then(0.05).when(col("time") > utc(2026, 7, 15)).then(-0.05).otherwise(
+                    0
+                )
+            },
+            col(KEY) == STONINGTON,
+            id = "drifting"
+        )
+    ]
+)
+def test_the_paragraph_ends_where_a_gauge_spread_narrow_has_no_owner(
+    catalog    : Catalog,
+    columns    : dict[str, object],
+    comparison : Comparison,
+    neighbors  : Neighbors,
+    rows       : Expr
+):
+    """
+    Asserts that the paragraph on the gauges standing a steady height above
+    their neighbors stops after the spread where an anchor spreads as wide
+    as any gauge and a rebuild moves a gauge's level in a way its neighbor
+    does not own, whereas it goes on to the gauge's own share before.
+    """
+    widened = moved(
+        comparison = comparison,
+        rows       = col("anchor"),
+        table      = "residuals",
+        deviation  = col("deviation") + 0.1
+    )
+    changed = moved(widened, rows, "hourly", **columns)
+    ended   = "spread no wider than at the anchors."
+
+    assert ended not in widened.published(catalog, neighbors)
+    assert ended in changed.published(catalog, neighbors)
 
 
 @mark.parametrize(
