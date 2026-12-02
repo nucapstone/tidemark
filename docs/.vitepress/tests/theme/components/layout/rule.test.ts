@@ -125,6 +125,7 @@ describe('the peek a splash’s sidebar gives on arrival', () => {
     shown.value  = true
     await nextTick()
     expect(rule.attributes('data-wiggling')).toBeUndefined()
+    expect(rule.attributes('data-settled')).toBeUndefined()
     hidden.mockRestore()
     document.dispatchEvent(new Event('visibilitychange'))
     await nextTick()
