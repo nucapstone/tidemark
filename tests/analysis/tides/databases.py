@@ -100,6 +100,15 @@ def test_a_fetch_cuts_the_nodes_elements_and_constants_inside_the_box(
     assert database.item.count == 4
 
 
+def test_a_mesh_read_before_the_fetch_names_the_tides_task(data: object):
+    """
+    Asserts that reading the mesh of a database the fetch has not cut raises
+    naming `data:fetch:tides`, the task that fetches it.
+    """
+    with raises(FileNotFoundError, match="data:fetch:tides"):
+        TidalDatabase(box=BOX).mesh
+
+
 def test_a_point_inside_an_element_reads_between_its_corners(
     data        : object,
     monkeypatch : MonkeyPatch

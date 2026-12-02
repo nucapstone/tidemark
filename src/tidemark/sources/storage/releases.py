@@ -357,9 +357,10 @@ class Pack(StrEnum):
         writes it under `refresh`, into the waves `tidemark update` runs,
         each wave's commands at once and the waves in turn. The first wave
         holds every fetch of a tar `pooled` leaves out, each printing its
-        lines behind its task's name, and each fetch of a `pooled` tar then
-        runs alone, skipping its dependencies, since the coastline each SWOT
-        fetch cuts to runs in the first.
+        lines behind its task's name, beside `data:fetch:tides`, which fills
+        no tar, and each fetch of a `pooled` tar then runs alone, skipping
+        its dependencies, since the coastline each SWOT fetch cuts to runs
+        in the first.
 
         Returns:
             The waves in the order they run, each naming its commands in
@@ -374,7 +375,7 @@ class Pack(StrEnum):
             commands
         )
 
-        return [
+        waves = [
             {
                 join(["mise", "run", option, *split(command)[2:]]): tuple(
                     commands[command]
@@ -386,6 +387,9 @@ class Pack(StrEnum):
                 *(("--skip-deps", [command]) for command in apart)
             ]
         ]
+        waves[0]["mise run --output=prefix data:fetch:tides"] = ()
+
+        return waves
 
     def matching(self, names: Iterable[str]) -> list[str]:
         """

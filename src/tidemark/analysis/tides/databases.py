@@ -424,6 +424,22 @@ class TidalDatabase(Download):
 
         return True
 
+    def held(self) -> Path:
+        """
+        Locates the file of nodes a fetch wrote.
+
+        Raises:
+            FileNotFoundError: When `data/gauges/ec2015/` does not hold the
+                               cut, naming the task that fetches it.
+        """
+        if not self.path.is_file():
+            raise FileNotFoundError(
+                f"{self.path} does not hold {self.holds}, which "
+                "`mise run data:fetch:tides` fetches"
+            )
+
+        return self.path
+
     @classmethod
     def over(cls, catalog: Catalog | None = None, config: PipelineConfig | None = None) -> Self:
         """

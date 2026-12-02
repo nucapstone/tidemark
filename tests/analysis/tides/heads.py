@@ -11,7 +11,7 @@ from common.services import FLAGGED, erddap_readings
 from common.tides    import TIDED, tidal
 from copy            import deepcopy
 from datetime        import date, timedelta
-from numpy           import arange, array, deg2rad, exp, median
+from numpy           import arange, array, deg2rad, exp, mean, median, sqrt
 from polars          import DataFrame, LazyFrame, Series
 from pytest          import MonkeyPatch, approx, fixture, raises
 from time_machine    import travel
@@ -181,6 +181,23 @@ def test_ec2015_refuses_a_pass_inside_the_days_it_fits(heads: Heads):
         inside.frame
 
 
+def test_noaa_refuses_a_gauge_noaa_does_not_operate(heads: Heads):
+    """
+    Asserts that a head read from NOAA at a gauge with no CO-OPS identifier
+    raises.
+    """
+    other = heads.model_copy(
+        update = {
+            "config": PipelineConfig(
+                heads = {TIDED: Head(source=HeadSource.NOAA, station="8423898")}
+            )
+        }
+    )
+
+    with raises(ValueError, match="is no NOAA station"):
+        other.frame
+
+
 @travel("2025-08-01")
 def test_noaa_takes_the_named_station_s_tide_less_the_gauge_s(
     data        : object,
@@ -226,23 +243,6 @@ def test_noaa_takes_the_named_station_s_tide_less_the_gauge_s(
     ]
 
 
-def test_noaa_refuses_a_gauge_noaa_does_not_operate(heads: Heads):
-    """
-    Asserts that a head read from NOAA at a gauge with no CO-OPS identifier
-    raises.
-    """
-    other = heads.model_copy(
-        update = {
-            "config": PipelineConfig(
-                heads = {TIDED: Head(source=HeadSource.NOAA, station="8423898")}
-            )
-        }
-    )
-
-    with raises(ValueError, match="is no NOAA station"):
-        other.frame
-
-
 def test_the_fit_leaves_out_a_reading_a_qartod_test_failed(data: object):
     """
     Asserts that a reading far off the tide, which a QARTOD test failed,
@@ -271,3 +271,17 @@ def test_the_fit_leaves_out_a_reading_a_qartod_test_failed(data: object):
         dict(zip(whole.name, whole.A))["M2"],
         abs = 2e-3
     )
+
+
+def test_the_fit_reads_the_tide_back_at_the_readings_it_fits(data: object):
+    """
+    Asserts that the tide the fit reconstructs at each reading over the
+    fitted days sits within the readings' noise of a centimeter, so a mean
+    set at the wrong minute shows.
+    """
+    series, held = tidal(days=60)
+    fit          = fitted(days=FITTED, latitude=43.9, series=series)
+    window       = held.filter(held["time"].dt.date() < FITTED.end)
+    tide         = reconstruct(window["time"].to_numpy(), fit, verbose=False).h
+
+    assert sqrt(mean((tide - window["navd88_meters"].to_numpy()) ** 2)) < 0.015

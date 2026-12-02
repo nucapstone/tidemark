@@ -523,10 +523,10 @@ def selection(
     selection leaves, beside the passes whose height the heights table reads
     from that level.
 
-    The samples are those `Samples.taken` keeps of the files the snapshot
-    of the samples table lists. A share counts each condition on its own, so
-    a sample two conditions remove counts in both, and it stays empty for a
-    condition the level carries nothing for.
+    The samples are those `Samples.nearby` gathers from the files the
+    snapshot of the samples table lists. A share counts each condition on
+    its own, so a sample two conditions remove counts in both, and it stays
+    empty for a condition the level carries nothing for.
 
     Args:
         config: The settings naming the search radius, every condition a
