@@ -870,8 +870,15 @@ def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
     lock     = PinnedFiles.lock
 
     class Watched:
+        """
+        Stands in for the lock, setting `asked` once a second thread asks
+        for it and otherwise holding it as the lock does.
+        """
 
         def __enter__(self) -> bool:
+            """
+            Counts the ask, then takes the lock.
+            """
             asks.append(None)
 
             if len(asks) == 2:
@@ -880,6 +887,9 @@ def test_checks_pinning_series_at_once_read_the_code_taking_them_once(
             return lock.__enter__()
 
         def __exit__(self, *error: object):
+            """
+            Releases the lock.
+            """
             lock.__exit__(*error)
 
     def path(name: str) -> Path:

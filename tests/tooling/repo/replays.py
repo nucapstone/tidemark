@@ -441,8 +441,9 @@ def test_a_replay_runs_its_checks_at_once_after_the_update(
     """
     Asserts that the update ends before any check starts, passing only where
     it reads no check's mark, and that every check starts before any ends,
-    each marking that it started and passing only once it reads every other
-    check's mark, which checks run one after another never read.
+    each marking that it started and passing only once every other check
+    has joined it at one meeting, which checks run one after another never
+    reach together.
     """
     # A check passes once every check has connected to the meeting and the
     # meeting answers, which it does the moment the last one arrives, and one

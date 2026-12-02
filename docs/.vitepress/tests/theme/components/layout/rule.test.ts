@@ -106,9 +106,11 @@ describe('the peek a splash’s sidebar gives on arrival', () => {
     const rule  = ruled()
     await nextTick()
     expect(rule.attributes('data-wiggling')).toBeUndefined()
+    expect(rule.attributes('data-settled')).toBeUndefined()
     shown.value = true
     await nextTick()
     expect(rule.attributes('data-wiggling')).toBe('true')
+    expect(rule.attributes('data-settled')).toBe('true')
     await rule.trigger('animationend')
     shown.value = false
     await nextTick()
@@ -135,5 +137,6 @@ describe('the peek a splash’s sidebar gives on arrival', () => {
     shown.value = true
     await nextTick()
     expect(rule.attributes('data-wiggling')).toBeUndefined()
+    expect(rule.attributes('data-settled')).toBe('true')
   })
 })
