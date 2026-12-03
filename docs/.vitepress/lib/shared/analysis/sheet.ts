@@ -165,6 +165,12 @@ function flow(operations: readonly (Operation | Split)[], width: number, graph: 
 const indent = (size: number, graph: Graph): number => size * graph.sheet.advance * 2
 
 /**
+ * Whether a step's process holds an operation to open into, which a step
+ * declaring no process or only its summary and fetches does not.
+ */
+export const opens = (process?: Process | null): boolean => (process?.operations.length ?? 0) > 0
+
+/**
  * A setting as the card writes it, its name beside its default.
  */
 export const said = (setting: Setting): string => `${setting.name} = ${shown(setting.default)}`

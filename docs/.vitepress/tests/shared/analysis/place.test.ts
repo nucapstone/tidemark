@@ -13,10 +13,26 @@ const away = (plan: analysis.Laid, depth: number): number[][] =>
 describe('a step moved by hand', () => {
   it('holds a moved step as far below its free top as it was moved, the rest of its column moving clear', () => {
     const free = analysis.laid(graphs.FANNED)
-    const plan = analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['two', 500]]) })
-    expect(plan.at.get('two')!.y - free.at.get('two')!.y).toBe(500)
-    expect(plan.moved.get('two')).toBe(500)
+    const plan = analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['two', 24]]) })
+    expect(plan.at.get('two')!.y - free.at.get('two')!.y).toBe(24)
+    expect(plan.moved.get('two')).toBe(24)
     expect(graphs.crowded(plan)).toStrictEqual([])
+  })
+
+  it('stops a step moved past the foot of its column one gap below the lowest other box', () => {
+    const free   = analysis.laid(graphs.FANNED)
+    const others = ['one', 'three', 'four'].map(name => free.at.get(name)!)
+    const two    = analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['two', 500]]) }).at.get('two')!
+    expect(two.y).toBeCloseTo(Math.max(...others.map(seat => seat.y + seat.h)) + GRAPH.box.gap)
+    expect(analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['two', 1000]]) }).at.get('two')!.y).toBe(two.y)
+  })
+
+  it('stops a step moved past the head of its column one gap above the highest other box, or at the top of the plate', () => {
+    const free   = analysis.laid(graphs.FANNED)
+    const others = ['one', 'three', 'four'].map(name => free.at.get(name)!)
+    const two    = analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['two', -500]]) }).at.get('two')!
+    expect(two.y).toBeCloseTo(Math.max(GRAPH.plate.top, Math.min(...others.map(seat => seat.y)) - GRAPH.box.gap - two.h))
+    expect(analysis.laid(graphs.FANNED, GRAPH, { pins: new Map([['two', -1000]]) }).at.get('two')!.y).toBe(two.y)
   })
 
   it('lifts the boxes above two pins set close together clear of them, crowding none', () => {
@@ -54,10 +70,10 @@ describe('the rest of the drawing around a moved step', () => {
     expect(graphs.crowded(plan)).toStrictEqual([])
   })
 
-  it('keeps a moved step the same way below its free top once another step opens', () => {
+  it('keeps a moved step the same way above its free top once another step opens', () => {
     const opened = { opened: new Set(['heights']) }
     const free   = analysis.laid(analysis.STEPS, GRAPH, opened)
-    const plan   = analysis.laid(analysis.STEPS, GRAPH, { ...opened, pins: new Map([['ratings', 24]]) })
-    expect(plan.at.get('ratings')!.y - free.at.get('ratings')!.y).toBe(24)
+    const plan   = analysis.laid(analysis.STEPS, GRAPH, { ...opened, pins: new Map([['ratings', -24]]) })
+    expect(plan.at.get('ratings')!.y - free.at.get('ratings')!.y).toBe(-24)
   })
 })

@@ -82,7 +82,7 @@
                 },
                 {
                     "does"     :
-                        "Fit the tide at each NOAA station over the years NOAA's analysis spans and compare each constituent with NOAA's",
+                        "Fit the tide at each NOAA station once for each calendar year NOAA's analysis spans, average the yearly fits as vectors, and compare each constituent with NOAA's",
                     "items"    : [],
                     "runs"     : ["ReferenceCheck.references"],
                     "settings" : []
@@ -224,7 +224,7 @@
             "operations" : [
                 {
                     "does"     :
-                        "Keep each pass whose nadir track passes within 60 km of the gauge",
+                        "Keep each pass whose lines reach past the gauge on both sides and whose nadir track runs no farther from it than the outer edge of a half swath",
                     "items"    : [],
                     "runs"     : ["Position.track_offsets"],
                     "settings" : []
@@ -530,18 +530,28 @@
                         },
                         {
                             "name"       : "Level 3",
-                            "operations" : [{
-                                "does"     : "Keep the pixels that:",
-                                "items"    : [
-                                    "Carry a quality flag of good or eclipse",
-                                    "Sit at least the set distance out to sea from the OpenStreetMap coastline"
-                                ],
-                                "runs"     : [
-                                    "SampleSchema.selected", "PipelineConfig.seaward"
-                                ],
-                                "settings" :
-                                    [{"default": 1, "name": "min_coast_distance_m"}]
-                            }]
+                            "operations" : [
+                                {
+                                    "does"     : "Keep the pixels that:",
+                                    "items"    : [
+                                        "Carry a quality flag of good or eclipse",
+                                        "Sit at least the set distance out to sea from the OpenStreetMap coastline"
+                                    ],
+                                    "runs"     : [
+                                        "SampleSchema.selected",
+                                        "PipelineConfig.seaward"
+                                    ],
+                                    "settings" :
+                                        [{"default": 1, "name": "min_coast_distance_m"}]
+                                },
+                                {
+                                    "does"     :
+                                        "Give each pixel the median load tide of the Level 2 Expert pixels of the same pass",
+                                    "items"    : [],
+                                    "runs"     : ["Samples.carrying"],
+                                    "settings" : [{"default": 5000, "name": "radius_m"}]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -569,7 +579,7 @@
                     "does"     :
                         "Estimate the uncertainty of the pass height as a standard error, in each of these ways:",
                     "items"    : [
-                        "Analytic: from the standard deviation of the pixel heights",
+                        "Analytic: from the standard deviation of the pixel heights, estimated from their MAD",
                         "SWOT: from the median of the error SWOT reports for each pixel (Level 2 only)",
                         "Bootstrap: resample the pixels, take the median of each resample, and use the spread of those medians"
                     ],
@@ -628,7 +638,7 @@
 
         "process": {
             "summary"    :
-                "Lines up the hourly level of each gauge the neighbors step lists with its neighbor's hourly level, over the days SWOT passed. This check compares no SWOT height. When a gauge disagrees with SWOT, this comparison shows whether the gauge's own level is off. It is a table with one row per hour at each gauge.",
+                "Lines up the hourly level of each gauge the neighbors step lists with its neighbor's hourly level, over the days from the gauge's first pass to its last. This check compares no SWOT height. When a gauge disagrees with SWOT, this comparison shows whether the gauge's own level is off. It is a table with one row per hour at each gauge.",
             "fetched"    : [],
             "operations" : [{
                 "does"     : "",
@@ -807,7 +817,7 @@
                 },
                 {
                     "does"     :
-                        "Subtract the gauge level, then subtract each gauge's median difference so only the scatter remains",
+                        "Subtract the gauge level, dropping each pixel whose two readings sit further apart than the window or that sits closer to the coast than the set distance, then subtract the median difference of each product and correction at the gauge so only the scatter remains",
                     "items"    : [],
                     "runs"     : ["Pairing.leveled", "PipelineConfig.seaward"],
                     "settings" : [

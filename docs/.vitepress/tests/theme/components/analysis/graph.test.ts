@@ -6,6 +6,7 @@ import { describe, expect }  from 'vitest'
 import * as plate               from '../../../../lib/shared/analysis/plate.ts'
 import * as analysis            from '../../../../lib/shared/analysis/graph.ts'
 import { AnalysisGraph, light } from '../../../../theme/components/analysis/graph.tsx'
+import { controls }             from '../../../common/analysis/mounted.ts'
 import { after, test }          from '../../../common/harness/mounting.ts'
 
 const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
@@ -262,5 +263,31 @@ describe('the size the drawing stands at', () => {
   test('scales to the window that draws its own frame', () => {
     const face = mount(AnalysisGraph, { props: { windowed: true } }).find('div:has(> svg.tr-dag)')
     expect(face.attributes('style')).toBeUndefined()
+  })
+})
+
+describe('reaching for a step in the expanded view', () => {
+  test.each(['pointermove', 'focusin'])('opens no card on a step a reader reaches by %s, still lighting it', async reached => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    await drawn.find('[data-step="heights"]').trigger(reached)
+    expect(drawn.find('svg.tr-dag').attributes('data-lit')).toBe('1')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    expect(drawn.find('[data-step="heights"]').attributes('aria-describedby')).toBeUndefined()
+  })
+
+  test('closes the card a step holds open as the graph expands', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await drawn.find('[data-step="heights"]').trigger('pointermove')
+    expect(document.querySelector('[role="tooltip"]')).not.toBeNull()
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+  })
+
+  test('types a step a reader presses onto the command line', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await controls(drawn, 'Expand')[0]!.trigger('click')
+    await drawn.find('[data-step="heights"] .tr-dag-reach').trigger('click')
+    expect(drawn.emitted('pressed')).toStrictEqual([['heights']])
   })
 })

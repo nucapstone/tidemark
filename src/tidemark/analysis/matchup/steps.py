@@ -85,8 +85,10 @@ from tidemark.sources.swot.samples       import Samples
         ),
         Operation(
             does = (
-                "Subtract the gauge level, then subtract each gauge's median "
-                "difference so only the scatter remains"
+                "Subtract the gauge level, dropping each pixel whose two readings sit "
+                "further apart than the window or that sits closer to the coast than "
+                "the set distance, then subtract the median difference of each product "
+                "and correction at the gauge so only the scatter remains"
             ),
             runs     = (Pairing.leveled, PipelineConfig.seaward),
             settings = ("window_minutes", "min_coast_distance_m")
@@ -194,10 +196,10 @@ def measurements(
 @Process(
     summary = (
         "Lines up the hourly level of each gauge the neighbors step lists with its "
-        "neighbor's hourly level, over the days SWOT passed. This check compares no "
-        "SWOT height. When a gauge disagrees with SWOT, this comparison shows whether "
-        "the gauge's own level is off. It is a table with one row per hour at each "
-        "gauge."
+        "neighbor's hourly level, over the days from the gauge's first pass to its "
+        "last. This check compares no SWOT height. When a gauge disagrees with SWOT, "
+        "this comparison shows whether the gauge's own level is off. It is a table "
+        "with one row per hour at each gauge."
     ),
     operations = (
         Operation(

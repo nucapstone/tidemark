@@ -44,7 +44,11 @@ from tidemark.sources.swot.schemas          import Parts, Reach, Subset
     ),
     operations = (
         Operation(
-            does = "Keep each pass whose nadir track passes within 60 km of the gauge",
+            does = (
+                "Keep each pass whose lines reach past the gauge on both sides and "
+                "whose nadir track runs no farther from it than the outer edge of a "
+                "half swath"
+            ),
             runs = (Position.track_offsets,)
         ),
         Operation(
@@ -561,6 +565,14 @@ def gnss() -> Snapshot[MidasTable]:
                             runs     = (SampleSchema.selected, PipelineConfig.seaward),
                             settings = ("min_coast_distance_m",)
                         ),
+                        Operation(
+                            does = (
+                                "Give each pixel the median load tide of the Level 2 "
+                                "Expert pixels of the same pass"
+                            ),
+                            runs     = (Samples.carrying,),
+                            settings = ("radius_m",)
+                        )
                     )
                 )
             ),
@@ -586,7 +598,10 @@ def gnss() -> Snapshot[MidasTable]:
                 "in each of these ways:"
             ),
             items = (
-                "Analytic: from the standard deviation of the pixel heights",
+                (
+                    "Analytic: from the standard deviation of the pixel heights, "
+                    "estimated from their MAD"
+                ),
                 (
                     "SWOT: from the median of the error SWOT reports for each pixel "
                     "(Level 2 only)"

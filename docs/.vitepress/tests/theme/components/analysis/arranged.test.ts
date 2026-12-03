@@ -8,40 +8,8 @@ import * as analysis     from '../../../../lib/shared/analysis/graph.ts'
 import * as plate        from '../../../../lib/shared/analysis/plate.ts'
 import { Arranged }      from '../../../../theme/components/analysis/arranged.ts'
 import { AnalysisGraph } from '../../../../theme/components/analysis/graph.tsx'
+import { controls, expanded, opening, told, topOf } from '../../../common/analysis/mounted.ts'
 import { after, test }   from '../../../common/harness/mounting.ts'
-
-/**
- * The top a step's box stands at on the drawing a mounted graph holds.
- */
-const topOf = (drawn: ReturnType<typeof mount>, name: string): number =>
-  Number(drawn.find(`[data-step="${name}"] .tr-dag-box`).attributes('y'))
-
-/**
- * The controls in a mounted graph's lower left whose words open on `words`.
- */
-const controls = (drawn: ReturnType<typeof mount>, words: string): ReturnType<typeof drawn.findAll> =>
-  drawn.findAll('button').filter(button => button.text().startsWith(words))
-
-/**
- * Whether a mounted graph stands expanded over the window.
- */
-const expanded = (drawn: ReturnType<typeof mount>): boolean => drawn.classes().includes('fixed')
-
-/**
- * The summary lines a step's box draws, read off a mounted graph.
- */
-const told = (drawn: ReturnType<typeof mount>, name: string): string =>
-  drawn.find(`[data-step="${name}"]`).findAll('.tr-dag-says').map(line => line.text()).join(' ')
-
-/**
- * A graph mounted and expanded over the window, where each step carries the
- * control that opens it.
- */
-async function opening(): Promise<ReturnType<typeof mount>> {
-  const drawn = mount(AnalysisGraph, { attachTo: document.body })
-  await controls(drawn, 'Expand')[0]!.trigger('click')
-  return drawn
-}
 
 const SUMMARY = analysis.by(analysis.STEPS, 'heights')!.process!.summary
 const PLAN    = analysis.laid()
@@ -102,6 +70,20 @@ describe('moving a step up or down its column from the keyboard', () => {
     await after(0)
     expect(Math.sign(topOf(drawn, 'ratings') - was)).toBe(sign)
     expect((document.activeElement as SVGElement | null)?.dataset.step).toBe('ratings')
+  })
+
+  test.for([['ArrowDown', 'foot'], ['ArrowUp', 'head']] as const)('stops a step Alt and %s move at the %s of its column', ([key]) => {
+    const arranged = new Arranged()
+    const frame    = Object.assign(document.createElement('div'), { innerHTML: plate.analysisGraph(PLAN) })
+    frame.addEventListener('keydown', arranged.keyed)
+    const step  = frame.querySelector('[data-step="ratings"]')!
+    const press = (): number => {
+      step.dispatchEvent(new KeyboardEvent('keydown', { altKey: true, bubbles: true, key }))
+      return arranged.plan.value.at.get('ratings')!.y
+    }
+    const tops = Array.from({ length: Math.ceil(PLAN.height / GRAPH.drag.step) + 1 }, press)
+    expect(tops.at(-1)).toBe(tops.at(-2))
+    expect(Math.abs(tops.at(-1)! - PLAN.at.get('ratings')!.y)).toBeLessThan(PLAN.height)
   })
 
   test('keeps a moved step a step below where it would stand once another step opens', async () => {
@@ -178,6 +160,20 @@ describe('dragging a step up or down its column', () => {
     expect(drawn.find<HTMLInputElement>('input').element.value).toBe('')
   })
 
+  test('drags nothing for a pointer that moves less than the slack, which presses the step', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const step  = drawn.find('[data-step="ratings"] .tr-dag-reach')
+    const was   = topOf(drawn, 'ratings')
+    await step.trigger('pointerdown', { button: 0, clientY: 0 })
+    await step.trigger('pointermove', { clientY: 2 })
+    window.dispatchEvent(new Event('pointerup'))
+    await step.trigger('click')
+    expect(topOf(drawn, 'ratings')).toBe(was)
+    expect(drawn.emitted('pressed')).toStrictEqual([['ratings']])
+  })
+})
+
+describe('pressing a step once a drag ends', () => {
   test('presses the step on the click after a drag the browser cancels', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     const step  = drawn.find('[data-step="ratings"] .tr-dag-reach')
@@ -188,15 +184,15 @@ describe('dragging a step up or down its column', () => {
     expect(drawn.emitted('pressed')).toStrictEqual([['ratings']])
   })
 
-  test('drags nothing for a pointer that moves less than the slack, which presses the step', async () => {
+  test('presses the step on the next press after a drag the browser sends no click for', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    const step  = drawn.find('[data-step="ratings"] .tr-dag-reach')
-    const was   = topOf(drawn, 'ratings')
-    await step.trigger('pointerdown', { button: 0, clientY: 0 })
-    await step.trigger('pointermove', { clientY: 2 })
+    const step  = (): ReturnType<typeof drawn.find> => drawn.find('[data-step="ratings"] .tr-dag-reach')
+    await step().trigger('pointerdown', { button: 0, clientY: 0 })
+    await step().trigger('pointermove', { clientY: 200 })
     window.dispatchEvent(new Event('pointerup'))
-    await step.trigger('click')
-    expect(topOf(drawn, 'ratings')).toBe(was)
+    await step().trigger('pointerdown', { button: 0, clientY: 0 })
+    window.dispatchEvent(new Event('pointerup'))
+    await step().trigger('click')
     expect(drawn.emitted('pressed')).toStrictEqual([['ratings']])
   })
 })
@@ -211,12 +207,12 @@ describe('expanding the graph over the window', () => {
     expect(controls(drawn, 'Minimize')[0]!.attributes('aria-expanded')).toBe('true')
     expect(told(drawn, 'heights')).toBe(SUMMARY)
     await after(0)
-    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.documentElement.style.overflow).toBe('hidden')
     await controls(drawn, 'Minimize')[0]!.trigger('click')
     expect(expanded(drawn)).toBe(false)
     expect(told(drawn, 'heights')).toBe('')
     await after(0)
-    expect(document.body.style.overflow).not.toBe('hidden')
+    expect(document.documentElement.style.overflow).not.toBe('hidden')
   })
 
   test('minimizes the expanded graph on Escape', async () => {
@@ -248,6 +244,35 @@ describe('expanding the graph over the window', () => {
   })
 })
 
+describe('holding the page still behind the expanded graph', () => {
+  test('leaves the page scrollable once Escape closes the search and the expanded graph together', async () => {
+    const drawn = await opening()
+    await after(0)
+    const found = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await after(0)
+    document.body.style.overflow = found
+    expect(expanded(drawn)).toBe(false)
+    expect(document.body.style.overflow).not.toBe('hidden')
+    expect(document.documentElement.style.overflow).not.toBe('hidden')
+  })
+})
+
+describe('keeping the focus inside the expanded graph', () => {
+  test('sets the page beside the expanded graph inert, handing the focus back to Expand on minimize', async () => {
+    const link  = Object.assign(document.createElement('a'), { href: '#anchors', textContent: 'Anchors and Targets' })
+    document.body.append(link)
+    const drawn = await opening()
+    await after(0)
+    expect([link.inert, drawn.element.inert]).toStrictEqual([true, false])
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await after(0)
+    expect(link.inert).toBe(false)
+    expect(document.activeElement).toBe(controls(drawn, 'Expand')[0]!.element)
+  })
+})
+
 /**
  * Each way back from the expanded view to the page, beside its name.
  */
@@ -270,31 +295,5 @@ describe('leaving the expanded view', () => {
     expect(glided).not.toHaveBeenCalled()
     await controls(drawn, 'Expand')[0]!.trigger('click')
     expect(drawn.find('[data-toggle="heights"]').attributes('aria-expanded')).toBe('false')
-  })
-})
-
-describe('reaching for a step in the expanded view', () => {
-  test.each(['pointermove', 'focusin'])('opens no card on a step a reader reaches by %s, still lighting it', async reached => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    await controls(drawn, 'Expand')[0]!.trigger('click')
-    await drawn.find('[data-step="heights"]').trigger(reached)
-    expect(drawn.find('svg.tr-dag').attributes('data-lit')).toBe('1')
-    expect(document.querySelector('[role="tooltip"]')).toBeNull()
-    expect(drawn.find('[data-step="heights"]').attributes('aria-describedby')).toBeUndefined()
-  })
-
-  test('closes the card a step holds open as the graph expands', async () => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    await drawn.find('[data-step="heights"]').trigger('pointermove')
-    expect(document.querySelector('[role="tooltip"]')).not.toBeNull()
-    await controls(drawn, 'Expand')[0]!.trigger('click')
-    expect(document.querySelector('[role="tooltip"]')).toBeNull()
-  })
-
-  test('types a step a reader presses onto the command line', async () => {
-    const drawn = mount(AnalysisGraph, { attachTo: document.body })
-    await controls(drawn, 'Expand')[0]!.trigger('click')
-    await drawn.find('[data-step="heights"] .tr-dag-reach').trigger('click')
-    expect(drawn.emitted('pressed')).toStrictEqual([['heights']])
   })
 })

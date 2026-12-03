@@ -1,8 +1,8 @@
 import { reaching }                   from '@tidemark/kit/chrome'
 import { DURATIONS, EASED }           from '@tidemark/kit/drawing'
 import { useMotion }                  from '@tidemark/kit/motion'
-import { onKeyStroke, useEventListener, useScrollLock } from '@vueuse/core'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { noop, onKeyStroke, useEventListener, useScrollLock } from '@vueuse/core'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
@@ -21,6 +21,24 @@ interface Drag {
 }
 
 const OPENING = new Set(['Enter', ' '])
+
+/**
+ * Sets `inert` on every element of the page standing beside the path from the
+ * document down to `overlay`, so Tab and a screen reader reach nothing but
+ * the overlay, as the HTML standard's `inert` attribute removes an element
+ * and everything inside it from the focus order and the accessibility tree.
+ *
+ * Returns:
+ *   The call setting each of those elements back.
+ */
+function inerted(overlay: HTMLElement): () => void {
+  const beside: HTMLElement[] = []
+  for (let at: HTMLElement = overlay; at.parentElement; at = at.parentElement) {
+    beside.push(...[...at.parentElement.children].filter((one): one is HTMLElement => one !== at && one instanceof HTMLElement && !one.inert))
+  }
+  beside.forEach(one => { one.inert = true })
+  return () => beside.forEach(one => { one.inert = false })
+}
 
 /**
  * Glides each box from where the plate drew it last to where it stands now,
@@ -56,17 +74,21 @@ function glided(drawn: SVGSVGElement, before: analysis.Laid, now: analysis.Laid)
  * step, and `reset` sets every moved step back. `expand` lays the graph over
  * the whole window, each step telling its summary beneath its name beside the
  * control at its right end that opens the step and closes it, scrolled down
- * to the highest box in view past the lanes standing above the boxes, and
- * holds the page still behind it, until `expand` again or Escape minimizes
- * it, closing every open step. Each time the plate is drawn again, the focus
+ * to the highest box in view past the lanes standing above the boxes, holds
+ * the page still behind it by locking the scroll on the document's root
+ * element, which the site's search leaves alone as it unlocks its own, and
+ * sets the rest of the page inert, so Tab keeps to the controls inside
+ * `overlay`, until `expand` again or Escape minimizes it, closing every open
+ * step and handing the focus back to the control that expands it. Each time the plate is drawn again, the focus
  * returns to the control or the step that held it, and each box glides from
  * where it stood unless the site's drawings hold, a drag is moving it, or the
  * graph has just expanded or minimized. `frame` holds the element the drawing
- * is set into.
+ * is set into, and `overlay` the element laid over the window.
  */
 export class Arranged {
   readonly expanded = ref(false)
   readonly frame    = ref<HTMLElement>()
+  readonly overlay  = ref<HTMLElement>()
   readonly opened   = shallowRef<ReadonlySet<string>>(new Set())
   readonly pins     = shallowRef<ReadonlyMap<string, number>>(new Map())
   readonly plan     = computed(() => analysis.laid(
@@ -79,7 +101,8 @@ export class Arranged {
   #dragged           = false
 
   constructor() {
-    const locked = useScrollLock(typeof document === 'undefined' ? null : document.body)
+    const locked = useScrollLock(typeof document === 'undefined' ? null : document.documentElement)
+    let release  = noop
     useEventListener('pointerup', () => {
       this.#dragged = this.#drag?.moved ?? false
       this.#drag    = null
@@ -91,9 +114,13 @@ export class Arranged {
     onKeyStroke('Escape', () => { this.#show(false) })
     watch(this.expanded, held => {
       locked.value = held
+      release()
+      release      = held && this.overlay.value ? inerted(this.overlay.value) : noop
       const scroll = this.frame.value?.parentElement
       if (held && scroll) scroll.scrollTo({ left: 0, top: this.#first(scroll.clientWidth) })
+      if (!held) this.overlay.value?.querySelector<HTMLElement>('[data-expand]')?.focus()
     }, { flush: 'post' })
+    onScopeDispose(() => { release() })
   }
 
   /**

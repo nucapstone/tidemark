@@ -118,8 +118,9 @@ def harmonics() -> Harmonics:
         ),
         Operation(
             does = (
-                "Fit the tide at each NOAA station over the years NOAA's analysis "
-                "spans and compare each constituent with NOAA's"
+                "Fit the tide at each NOAA station once for each calendar year NOAA's "
+                "analysis spans, average the yearly fits as vectors, and compare each "
+                "constituent with NOAA's"
             ),
             runs = (ReferenceCheck.references,)
         ),

@@ -2,6 +2,7 @@ import * as svg from '@tidemark/kit/drawing'
 
 import { type Route, routed } from './routes.ts'
 import type { Graph }         from './schemas.ts'
+import { opens }              from './sheet.ts'
 import * as analysis          from './graph.ts'
 import { SUBCOMMANDS }        from '../command/commands.ts'
 import { of }                 from '../drawing/paint.ts'
@@ -84,7 +85,8 @@ const drawFetches = (plan: analysis.Laid): string[] =>
  * holding a step with the keyboard lights it the way a pointer does, and the
  * steps are drawn column by column and from the top down within each, each
  * step telling its summary in the expanded view beside the control that
- * opens it, which is the order the keyboard reaches them in.
+ * opens it where its process `opens`, which is the order the keyboard reaches
+ * them in.
  */
 const drawSteps = (plan: analysis.Laid): string[] =>
   plan.columns.flat().map(step => {
@@ -128,7 +130,7 @@ const drawSteps = (plan: analysis.Laid): string[] =>
         : told?.marks(seat.left, head) ?? [],
       svg.el('rect', { class: of('dag-reach'), ...around(seat, plan.graph.lit.halo) })
     ])
-    return told ? svg.el('g', {}, [drawn, toggled(plan, step)]) : drawn
+    return told && opens(step.process) ? svg.el('g', {}, [drawn, toggled(plan, step)]) : drawn
   })
 
 /**

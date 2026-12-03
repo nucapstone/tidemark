@@ -77,12 +77,12 @@ describe('a step opened into its process', () => {
     expect(marked(plate.analysisGraph(opened(graphs.FETCHED, 'heights')), 'tr-dag-toggle')).toStrictEqual([])
   })
 
-  it('draws a control in the expanded view on each step declaring a process, saying whether the step is open', () => {
+  it('draws a control in the expanded view on each step whose process holds an operation, saying whether the step is open', () => {
     const drawn    = plate.analysisGraph(told(graphs.FETCHED, 'heights'))
     const controls = marked(drawn, 'tr-dag-toggle')
-    expect(read(controls, 'data-toggle')).toStrictEqual(['parts', 'samples', 'heights'])
-    expect(read(controls, 'aria-expanded')).toStrictEqual(['false', 'false', 'true'])
-    expect(read(controls, 'tabindex')).toStrictEqual(['0', '0', '0'])
+    expect(read(controls, 'data-toggle')).toStrictEqual(['heights'])
+    expect(read(controls, 'aria-expanded')).toStrictEqual(['true'])
+    expect(read(controls, 'tabindex')).toStrictEqual(['0'])
   })
 
   it('sets each control right after its step, so Tab reaches a step and then its control', () => {
@@ -90,19 +90,11 @@ describe('a step opened into its process', () => {
     const order = markup.elementsIn(drawn)
       .filter(one => markup.attributeOf(one.node, 'tabindex') === '0')
       .map(one => read([one], 'data-step').concat(read([one], 'data-toggle')))
-    expect(order).toStrictEqual(['parts', 'samples', 'heights'].flatMap(name => [[name, undefined], [undefined, name]]))
+    expect(order).toStrictEqual([['parts', undefined], ['samples', undefined], ['heights', undefined], [undefined, 'heights']])
   })
 
   it('draws no control on a step declaring no process, even in the expanded view', () => {
     expect(marked(plate.analysisGraph(told(graphs.CHAIN)), 'tr-dag-toggle')).toStrictEqual([])
-  })
-
-  it('leaves room for the control in the expanded view beside the widest name, at least the summary’s width', () => {
-    const wide  = 'a'.repeat(40)
-    const steps = [...graphs.FETCHED, { ...graphs.FETCHED.at(-1)!, name: wide }]
-    const [page, expanded] = [analysis.laid(steps).at.get(wide)!, told(steps).at.get(wide)!]
-    expect(expanded.w - page.w).toBe(GRAPH.box.toggle)
-    expect(told(graphs.FETCHED).at.get('heights')!.w).toBe(GRAPH.told.width)
   })
 
   it('draws a card for each operation, a dashed rule round each split, and the settings and functions it names', () => {
@@ -122,6 +114,20 @@ describe('a step opened into its process', () => {
 })
 
 describe('a step telling its summary in the expanded view', () => {
+  it('leaves room for the control in the expanded view beside the widest name, at least the summary’s width', () => {
+    const wide  = 'a'.repeat(40)
+    const steps = [...graphs.FETCHED, { ...graphs.FETCHED.at(-1)!, name: wide }]
+    const [page, expanded] = [analysis.laid(steps).at.get(wide)!, told(steps).at.get(wide)!]
+    expect(expanded.w - page.w).toBe(GRAPH.box.toggle)
+    expect(told(graphs.FETCHED).at.get('heights')!.w).toBe(GRAPH.told.width)
+  })
+
+  it('leaves no room for a control on a step whose process holds no operation', () => {
+    const wide  = 'a'.repeat(40)
+    const steps = [...graphs.FETCHED, { ...graphs.FETCHED[0]!, name: wide }]
+    expect(told(steps).at.get(wide)!.w).toBe(analysis.laid(steps).at.get(wide)!.w)
+  })
+
   it('sets each closed step’s name from its box’s left over its summary, and an open step’s summary once', () => {
     const plan   = analysis.laid(graphs.FETCHED, GRAPH, { opened: new Set(['heights']), told: true })
     const held   = markup.elementsIn(plate.analysisGraph(plan))

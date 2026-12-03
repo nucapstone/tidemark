@@ -105,7 +105,7 @@ const controls = (arranged: Arranged, windowed: boolean): VNode => {
   return (
     <div class={PARTS().controls()}>
       {windowed ? null : (
-        <button aria-expanded={expanded} class={PARTS().button()} onClick={arranged.expand} type='button'>
+        <button aria-expanded={expanded} class={PARTS().button()} data-expand onClick={arranged.expand} type='button'>
           {expanded ? 'Minimize the graph' : 'Expand the graph'}
         </button>
       )}
@@ -219,10 +219,11 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
  * its column, the other steps there moving clear, and a control in the lower
  * left sets every moved step back. The control beside it expands the graph
  * over the whole window, closing any card left open, where each step tells
- * its summary beneath its name, opens no card, and carries a control at its
- * right end that opens the step into its process and closes it, the other
- * boxes moving clear, and minimizes it back, as Escape does, closing every
- * open step. A page opened with a step named under `step` in its address
+ * its summary beneath its name, opens no card, and, where its process holds
+ * an operation, carries a control at its right end that opens the step into
+ * its process and closes it, the other boxes moving clear. Tab stays among
+ * the expanded graph's own controls, and the control minimizes it back, as
+ * Escape does, closing every open step. A page opened with a step named under `step` in its address
  * opens with that step typed onto the line. Where `windowed` holds, the
  * graph stands in a window that draws its own frame, as First Soundings sets
  * it. Nothing here is
@@ -261,7 +262,7 @@ export const AnalysisGraph = defineComponent({
     addressed(command)
 
     return () => (
-      <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).frame()} style={arranged.expanded.value ? RAISED : undefined}>
+      <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).frame()} ref={arranged.overlay} style={arranged.expanded.value ? RAISED : undefined}>
         {command.drawn(run.bands(), run.open.value)}
         <div class={PARTS({ expanded: arranged.expanded.value, windowed: props.windowed }).scroll()}>
           <div
