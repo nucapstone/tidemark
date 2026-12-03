@@ -33,7 +33,6 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],
   [sectionPage('studies', 'water')]      : [{ after: 'Its Measured Size', draw: 'tides' }],
-  [sectionPage('data', 'swot')]          : [{ after: 'Finding the Window', draw: 'window' }, { draw: 'held', region: 'tables-passes' }],
   [sectionPage('reproduce', 'clone')]    : [{ after: 'What the Script Runs', draw: 'install' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reproduce', 'index')]    : [{ after: STARTING, draw: 'walkthrough', wraps: true }],
@@ -49,6 +48,12 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { draw: 'flags', region: 'flags'                         },
     { after: 'The CO-OPS Throttle', draw: 'throttle'           },
     { after: 'The Ranges on Disk', draw: 'lanes', wraps: true }
+  ],
+
+  [sectionPage('data', 'swot')]: [
+    { after: 'Finding the Window', draw: 'window' },
+    { draw: 'passes-kept', region: 'products' },
+    { draw: 'held', region: 'tables-passes' }
   ],
 
   [sectionPage('findings', 'offsets')]: [
@@ -81,6 +86,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
 
   [sectionPage('findings', 'statistics')]: [
     { after: 'Statistics and Biases',         draw: 'filter'       },
+    { draw: 'ridges', region: 'statistics-tabled' },
     { after: 'Screens and Uncertain Anchors', draw: 'spread-rings' },
     { after: 'The Large Target Biases',       draw: 'causes'       },
     { after: 'The Brook Against the Harbor',  draw: 'brook'        }
@@ -99,9 +105,9 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('findings', 'tides')]: [
-    { after: "Against NOAA's Constants", draw: 'tide-check' },
-    { after: 'Short Records',            draw: 'tide-short' },
-    { after: 'Reading Across a Gap',     draw: 'tide-gaps'  }
+    { draw: 'tide-check', region: 'tides-checked' },
+    { draw: 'tide-short', region: 'tides-short' },
+    { after: 'Reading Across a Gap', draw: 'tide-gaps' }
   ],
 
   [sectionPage('methods', 'graph')]: [

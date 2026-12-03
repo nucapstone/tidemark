@@ -105,7 +105,7 @@ def test_the_targets_sentence_counts_the_offsets_and_the_spreads_within_the_goal
     offset, where the offset of exactly the goal counts, and how many of
     those hold their deviation within it too.
     """
-    assert shaped.targets.split("\n\n", 1)[0] == (
+    assert shaped.targets == (
         "Of the 3 targets, 2 sit within 5 cm of the median anchor offset, 1 of "
         "them with a median absolute deviation within 5 cm too, each offset drawn "
         "on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero "
@@ -143,7 +143,7 @@ def test_the_targets_table_lists_each_target_by_label_beside_its_offset_and_spre
     less the median anchor offset and its deviation in centimeters to a
     tenth with a true minus sign, then whether each falls within the goal.
     """
-    table   = Table.read(summary.targets.split("\n\n", 1)[1])
+    table   = Table.read(summary.table)
     shipped = Comparison.shipped().residuals.filter(~col("anchor"))
     figures = {
         station: (median * 100 - summary.middle, mad * 100)

@@ -101,3 +101,9 @@ export const GapMiss = defineAsyncComponent(async () =>
  */
 export const NoaaCheck = defineAsyncComponent(async () =>
   (await import('../findings/check.tsx')).NoaaCheck)
+/**
+ * The statistics figure of every gauge's passes piled into a ridge, loaded
+ * apart from the page holding it, since it carries every pass at every gauge.
+ */
+export const GaugeRidges = defineAsyncComponent(async () =>
+  (await import('../findings/ridges.tsx')).Ridges)

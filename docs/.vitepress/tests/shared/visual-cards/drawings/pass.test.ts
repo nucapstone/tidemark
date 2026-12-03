@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { search, swath } from '../../../../lib/shared/visual-cards/drawings/pass.ts'
-import { contextOf }     from '../../../../lib/shared/visual-cards/frame/kit.ts'
-import { KIT }           from '../../../common/preview/preview.ts'
+import * as data                   from '../../../../lib/shared/data/products.ts'
+import { products, search, swath } from '../../../../lib/shared/visual-cards/drawings/pass.ts'
+import { contextOf }               from '../../../../lib/shared/visual-cards/frame/kit.ts'
+import { KIT }                     from '../../../common/preview/preview.ts'
 
 describe('the swath’s card', () => {
   it('sets the pass most gauges share, and how many read its shape', () => {
@@ -47,5 +48,25 @@ describe('the window’s card', () => {
   it('circles each gauge at 52 km, not at the reach', () => {
     const clip = search([0, 0, 800, 600], contextOf(KIT)).match(/<clipPath.*?<\/clipPath>/u)![0]
     expect(new Set(clip.match(/ r="[\d.]+"/gu))).toStrictEqual(new Set([' r="101.5"']))
+  })
+})
+
+describe('the products’ card', () => {
+  it('names the pass, the product it draws, and the gauge it is drawn about', () => {
+    const context = contextOf(KIT)
+    const words   = vi.spyOn(context.letters, 'words')
+    products([0, 0, 800, 600], context)
+    expect(words.mock.calls.map(([content]) => content)).toStrictEqual(expect.arrayContaining([
+      data.named(data.GAUGE), `Pass ${data.NUMBER} as ${data.OPENS.name} holds it`, '7 km across'
+    ]))
+  })
+
+  it('rings each Level 2 sample holding no Level 3 value, and dots each Level 3 sample in view', () => {
+    const frame  = { km: 7, tall: 500, wide: 800 }
+    const radius = data.radiusOf(data.OPENS.grid, frame)
+    const dots   = data.inFrame(data.OPENS, frame).filter(({ at }) => data.isClear(at, radius, frame))
+    const rings  = data.loneIn(frame)
+    const drawn  = products([0, 0, 800, 600], contextOf(KIT))
+    expect(drawn.match(/<circle/gu)).toHaveLength(dots.length + rings.length + 2)
   })
 })

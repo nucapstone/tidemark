@@ -67,8 +67,9 @@ def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
 ):
     """
     Asserts that over a store holding no sample, the listing draws a pass
-    for each pass file the repository tracks and the talk's, each written
-    from the samples table `tidemark compare` records and kept as it stands.
+    for each pass file the repository tracks, the talk's, and the products',
+    each written from the samples table `tidemark compare` records and kept
+    as it stands.
     """
     passes = [
         output
@@ -80,6 +81,7 @@ def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
         [
             *Output.listed(f"{RENDERED}/pass-*.json"),
             RENDERED / "example.json",
+            RENDERED / "products.json",
             RENDERED / "talk.json"
         ]
     )
@@ -95,7 +97,8 @@ def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtest
     """
     Asserts that over a store holding a pass at one gauge, the listing draws
     that gauge's file and the talk's out of the store rather than keeping
-    the files the repository tracks.
+    the files the repository tracks, and keeps the products', whose pass at
+    Portland the store does not hold.
     """
     kept(
         Level.L2,
@@ -105,20 +108,21 @@ def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtest
             for second in range(5)
         ]
     )
-    passes = [
-        output
+    passes = {
+        output.page: output.kept
         for output in Outputs.shipped()
         if isinstance(output, Document) and output.kept
-    ]
+    }
 
-    assert sorted(output.page for output in passes) == [
+    assert sorted(passes) == [
         RENDERED / "example.json",
+        RENDERED / "products.json",
         RENDERED / "talk.json"
     ]
 
-    for output in passes:
-        with subtests.test(page=output.page.name):
-            assert not output.kept()
+    for page, held in passes.items():
+        with subtests.test(page=page.name):
+            assert held() is (page == RENDERED / "products.json")
 
 
 def test_each_page_carries_the_markers_of_the_regions_written_onto_it(

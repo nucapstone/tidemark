@@ -385,6 +385,40 @@ def test_the_document_carries_the_default_window(document: dict[str, object]):
     assert document["window"] == PipelineConfig().window_minutes
 
 
+def test_the_document_carries_the_statistics_each_table_gives(
+    comparison : Comparison,
+    document   : dict[str, object]
+):
+    """
+    Asserts that each entry of the figure's document holds the passes kept
+    and screened out beside the bias, standard deviation, RMSD, and mean
+    absolute residual in centimeters to a tenth and the correlation to a
+    thousandth, as the statistics table gives them.
+    """
+    held = {
+        row[KEY]: row
+        for row in comparison.residuals.with_columns(
+            col("bias", "deviation", "mean_absolute", "rmsd") * 100
+        ).with_columns(
+            col("bias", "deviation", "mean_absolute", "rmsd").round(1),
+            col("correlation").round(3)
+        ).to_dicts()
+    }
+
+    for entry in document["gauges"]:
+        row = held[entry[KEY]]
+
+        assert (entry["passes"], entry["screened"]) == (
+            row["passes"],
+            row["screened"]
+        )
+        assert entry["correlation"] == row["correlation"]
+        assert [
+            entry[name]
+            for name in ("bias", "deviation", "mean_absolute", "rmsd")
+        ] == [row[name] for name in ("bias", "deviation", "mean_absolute", "rmsd")]
+
+
 def test_the_document_holds_every_gauge_in_centimeters(
     comparison : Comparison,
     document   : dict[str, object]
@@ -493,6 +527,14 @@ def test_the_reached_list_names_each_uncovered_place_whose_passes_pair(
     )
 
 
+def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
+    """
+    Asserts that no gauge the lab drops, the three USGS gauges up the
+    Kennebec among them, has a summary in the comparison the package ships.
+    """
+    assert set(comparison.residuals[KEY]).isdisjoint(Ratings.shipped().dropped)
+
+
 @fixture(scope="module")
 def listed(catalog: Catalog) -> dict[str, str]:
     """
@@ -533,14 +575,6 @@ def test_the_outlined_paragraph_states_each_threshold(stated: str):
     assert stated in Comparison.outlined()
 
 
-def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
-    """
-    Asserts that no gauge the lab drops, the three USGS gauges up the
-    Kennebec among them, has a summary in the comparison the package ships.
-    """
-    assert set(comparison.residuals[KEY]).isdisjoint(Ratings.shipped().dropped)
-
-
 def test_the_sides_keep_each_neighbors_distance_and_quarters(
     catalog    : Catalog,
     comparison : Comparison,
@@ -555,6 +589,21 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 
     assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
     assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 2))[KEY].to_list() == []
+
+
+def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
+    catalog    : Catalog,
+    comparison : Comparison
+):
+    """
+    Asserts that where every gauge the shipped comparison holds pairs on two
+    or more pass numbers the region states it in place of a list.
+    """
+    assert comparison.paired["pass_numbers"].list.len().min() > 1
+    assert comparison.single(catalog) == (
+        "The comparison pairs each gauge it holds on two or more pass numbers, so "
+        "no gauge rests on one pass number alone."
+    )
 
 
 @mark.parametrize(
@@ -604,19 +653,45 @@ def test_the_most_list_names_the_places_paired_on_the_most_pass_numbers(
     )
 
 
-def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
+def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     catalog    : Catalog,
     comparison : Comparison
 ):
     """
-    Asserts that where every gauge the shipped comparison holds pairs on two
-    or more pass numbers the region states it in place of a list.
+    Asserts that a gauge whose standard deviation and correlation are
+    undefined, as at a gauge a single pass pairs, takes an empty cell for
+    each rather than a number.
     """
-    assert comparison.paired["pass_numbers"].list.len().min() > 1
-    assert comparison.single(catalog) == (
-        "The comparison pairs each gauge it holds on two or more pass numbers, so "
-        "no gauge rests on one pass number alone."
+    first   = comparison.residuals[KEY][0]
+    emptied = comparison.model_copy(
+        update = {
+            "residuals": comparison.residuals.with_columns(
+                (
+                    when(col(KEY) == first)
+                    .then(None)
+                    .otherwise(col(name))
+                    .alias(name)
+                )
+                for name in ("correlation", "deviation")
+            )
+        }
     )
+    anchor = comparison.residuals.row(0, named=True)["anchor"]
+    table  = Table.read(emptied.statistics(anchor, catalog))
+    label  = next(
+        entry["label"] for entry in emptied.document(
+            catalog
+        )["gauges"] if entry[KEY] == first
+    )
+    cells = dict(
+        zip(
+            table.headers,
+            next(row for row in table.rows if row[0].startswith(f"[{label}]")),
+            strict = True
+        )
+    )
+
+    assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
 
 
 @mark.data
@@ -913,45 +988,25 @@ def test_the_far_paragraphs_count_none_one_or_many_targets(
     ] == []
 
 
-def test_the_statistics_table_leaves_an_undefined_statistic_empty(
+def test_the_tabled_statistics_set_the_anchors_before_the_targets(
     catalog    : Catalog,
     comparison : Comparison
 ):
     """
-    Asserts that a gauge whose standard deviation and correlation are
-    undefined, as at a gauge a single pass pairs, takes an empty cell for
-    each rather than a number.
+    Asserts that the statistics region holds the anchors' table under
+    its sentence and then the targets' under its own, each table the one
+    `statistics` writes.
     """
-    first   = comparison.residuals[KEY][0]
-    emptied = comparison.model_copy(
-        update = {
-            "residuals": comparison.residuals.with_columns(
-                (
-                    when(col(KEY) == first)
-                    .then(None)
-                    .otherwise(col(name))
-                    .alias(name)
-                )
-                for name in ("correlation", "deviation")
-            )
-        }
-    )
-    anchor = comparison.residuals.row(0, named=True)["anchor"]
-    table  = Table.read(emptied.statistics(anchor, catalog))
-    label  = next(
-        entry["label"] for entry in emptied.document(
-            catalog
-        )["gauges"] if entry[KEY] == first
-    )
-    cells = dict(
-        zip(
-            table.headers,
-            next(row for row in table.rows if row[0].startswith(f"[{label}]")),
-            strict = True
-        )
+    anchors, targets = (
+        comparison.statistics(anchor, catalog) for anchor in (True, False)
     )
 
-    assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
+    assert comparison.statistic_tables(catalog) == (
+        "The statistics at each anchor, every difference in centimeters to "
+        f"a tenth.\n\n{anchors}\n\n"
+        "The statistics at each target, every difference in centimeters to "
+        f"a tenth.\n\n{targets}"
+    )
 
 
 def test_the_traced_document_writes_every_pass_by_column_in_centimeters(

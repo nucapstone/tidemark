@@ -292,6 +292,13 @@ class Region(Output):
 
     rendered: Callable[[], str]
 
+    kept: Callable[[], bool] | None = None
+    """
+    Reads whether the task leaves what the page holds as it stands, as for
+    a file or a table drawn from a store holding nothing to draw it from, or
+    none where the task always writes afresh.
+    """
+
     @property
     def closes(self) -> str:
         """
@@ -386,9 +393,10 @@ class Region(Output):
     def written(self, held: str) -> str:
         """
         Renders the region afresh, whatever the page holds between its
-        markers in `held`.
+        markers in `held`, or leaves `held` as it stands where `kept` reads
+        so.
         """
-        return self.rendered()
+        return held if self.kept and self.kept() else self.rendered()
 
 
 class Document(Region):
@@ -404,13 +412,6 @@ class Document(Region):
     The `tidemark` subcommand writing the tables the document is written
     from, such as `schedule`, or none for a document written from the
     repository's declarations alone.
-    """
-
-    kept: Callable[[], bool] | None = None
-    """
-    Reads whether the task leaves the file as it stands, as for a file drawn
-    from a store holding nothing to draw it from, or none for a file the
-    task always writes afresh.
     """
 
     steps: tuple[str, ...] = ()
@@ -506,7 +507,7 @@ class Document(Region):
         Renders the file afresh, whatever `text` held, or leaves `text` as
         it stands where `kept` reads so.
         """
-        return text if self.kept and self.kept() else self.rendered()
+        return self.written(text)
 
 
 class Noted(Region):

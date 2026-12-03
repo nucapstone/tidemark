@@ -246,6 +246,14 @@
         ]
     },
 
+    "products.json": {
+        "command"   : "compare",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "steps"     : ["catalog", "samples"],
+        "tables"    : ["data/swot/samples"]
+    },
+
     "residuals.json": {
         "command"   : "compare",
         "responses" : 0,

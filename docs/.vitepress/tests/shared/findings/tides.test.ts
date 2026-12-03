@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import * as tides from '../../../lib/shared/findings/tides.ts'
 
 describe('the constituents the tide figures name', () => {
-  it('describes each constituent checked against NOAA, and no other', () => {
-    expect(Object.keys(tides.DESCRIBED).toSorted()).toStrictEqual([...tides.CONSTITUENTS])
+  it('draws each constituent checked against NOAA, and no other', () => {
+    expect(tides.WAVES.toSorted()).toStrictEqual(tides.CONSTITUENTS)
   })
 
   it.each([
@@ -15,6 +15,16 @@ describe('the constituents the tide figures name', () => {
     ['S2', 'The sun twice a day, 12.00 h']
   ] as const)('describes %s as %s', (name, described) => {
     expect(tides.describedOf(name)).toBe(described)
+  })
+})
+
+describe('the timing a phase lag sets a constituent back by', () => {
+  it.each([
+    [360, 'M2', 12.4206 * 60],
+    [30, 'S2', 60],
+    [-30, 'S2', -60]
+  ] as const)('reads %s degrees of %s', (degrees, name, minutes) => {
+    expect(tides.minutesOf(degrees, name)).toBeCloseTo(minutes, 2)
   })
 })
 

@@ -20,6 +20,13 @@ At a target the offset less the median anchor offset is the change SWOT measures
 
 Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
 
+<!-- /tidemark-summary-targets -->
+
+<details>
+<summary>Every value as a table</summary>
+
+<!-- tidemark-summary-table -->
+
 | **Gauge** | **Offset Less Median** | **MAD** | **Offset Within 5 cm** | **MAD Within 5 cm** |
 |---|---|---|---|---|
 | [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 3.9 | 3.6 | Yes | Yes |
@@ -40,7 +47,9 @@ Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them wit
 | [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | −78.5 | 3.7 | No | Yes |
 | [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −49.9 | 8.7 | No | No |
 
-<!-- /tidemark-summary-targets -->
+<!-- /tidemark-summary-table -->
+
+</details>
 
 ## Conclusion
 

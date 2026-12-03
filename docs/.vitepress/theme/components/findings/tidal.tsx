@@ -1,77 +1,82 @@
-import { keyTiles }   from '@tidemark/kit/chrome'
-import * as svg       from '@tidemark/kit/drawing'
-import { tv }         from 'tailwind-variants/lite'
-import { type VNode } from 'vue'
+import * as svg                                             from '@tidemark/kit/drawing'
+import { tv }                                               from 'tailwind-variants/lite'
+import { type ComputedRef, type Ref, type VNode, computed } from 'vue'
 
-import { figure } from '../../../lib/shared/common/lengths.ts'
-import * as tides from '../../../lib/shared/findings/tides.ts'
-import { LOOK }   from '../../shared/drawn.tsx'
-import { PARTS }  from './parts.tsx'
+import { figure }          from '../../../lib/shared/common/lengths.ts'
+import type { Wave }       from '../../../lib/shared/findings/tides.ts'
+import { LOOK, useColumn } from '../../shared/drawn.tsx'
+import { PARTS }           from './parts.tsx'
 
 /**
- * Which departure a reader reads, the amplitude's or the phase's.
+ * The layout a tide figure sets out in its column, a desktop's, a tablet's, or
+ * a phone's.
  */
-export type Part = 'amplitude' | 'phase'
+export type Tier = 'desk' | 'phone' | 'tablet'
 
+/**
+ * A chip of small capitals on the plate's own ground, in the ink or the quiet
+ * ink, its words nearer its edge where it stands in a narrow row.
+ */
+export const CHIP = tv({
+  base: 'inline-flex min-h-24 items-center gap-6 rounded-pill border border-rule bg-raised py-2 caps '
+      + 'leading-1.5 whitespace-nowrap',
+
+  variants: {
+    snug: {
+      false : 'px-8',
+      true  : 'px-4'
+    },
+
+    tone: {
+      ink   : 'text-ink',
+      quiet : 'text-quiet'
+    }
+  },
+
+  defaultVariants: { snug: false }
+})
+/**
+ * The widths a figure takes its layouts from, inside its plate's own padding
+ * and edge, `edges`. The desktop's starts at `desk`, and the tablet's at
+ * `tablet`, the least that holds the short records' target with its five names
+ * beside its words and the check's five dials over their chips, while `least`
+ * is the narrowest a figure sets anything out at.
+ */
+const FITS = { desk: 1100, edges: 30, least: 270, tablet: 576 } as const
 /**
  * Where a plot sits inside its drawing, in pixels from each edge, and its
  * height.
  */
 export const FRAME = { bottom: 46, left: 48, right: 14, tall: 280, top: 30 }
 /**
- * The hue each constituent takes, in the order of the chart series, each the
- * shade that clears the non-text ratio on both schemes, and the color its tile
- * in the key washes in when a reader reaches it.
+ * What a figure's words take to be ringed by their own stroke, drawn beneath
+ * their fill.
  */
-export const HUES: Readonly<Record<string, { color: string, fill: string, pen: string }>> = Object.fromEntries(([
-  ['fill-toronto-shown', 'pen-toronto-shown stroke-1.5', 'var(--color-toronto-shown)'],
-  ['fill-cashmere-shown', 'pen-cashmere-shown stroke-1.5', 'var(--color-cashmere-shown)'],
-  ['fill-celadon-shown', 'pen-celadon-shown stroke-1.5', 'var(--color-celadon-shown)'],
-  ['fill-ube-shown', 'pen-ube-shown stroke-1.5', 'var(--color-ube-shown)'],
-  ['fill-seacaller-shown', 'pen-seacaller-shown stroke-1.5', 'var(--color-seacaller-shown)']
-] as const).map(([fill, pen, color], at) => [tides.CONSTITUENTS[at]!, { color, fill, pen }]))
+export const HALO = { 'paint-order': 'stroke', 'stroke-linejoin': 'round' } as const
 /**
- * The key's parts, a row of tiles no taller than their marks, three across
- * on a wide column and one under the next on a narrow one, each naming its
- * constituent over what raises it and its period.
+ * The hue each constituent takes, the three that rise twice a day in the cool
+ * hues and the two that rise once in the warm, each clearing the non-text ratio
+ * on the plate in both schemes.
  */
-const KEYED = tv({
-  slots: {
-    box   : '@container',
-    drawn : '*:size-24',
-    head  : 'font-text text-15/1.25 font-600 text-ink',
-    tile  : 'flex-row items-center gap-4 p-4',
-    tiles : 'my-0 grid-cols-3 gap-6 @max-600:grid-cols-1',
-    told  : 'm-0 text-13/1.35',
-    well  : 'h-36 w-40',
-    words : 'min-w-0 px-6 py-2'
-  }
-})()
-/**
- * The name of each departure, its unit as a symbol, and its unit in words.
- */
-export const PARTED: Readonly<Record<Part, { title: string, unit: string, word: string }>> = {
-  amplitude : { title: 'Wave height', unit: 'mm', word: 'mm' },
-  phase     : { title: 'Timing', unit: '°', word: 'degrees' }
+const HUES: Readonly<Record<Wave, string>> = {
+  K1 : 'var(--tm-october)',
+  M2 : 'var(--tm-deep)',
+  N2 : 'var(--tm-ube)',
+  O1 : 'var(--tm-cashmere-shown)',
+  S2 : 'var(--tm-seacaller)'
 }
 
 /**
- * The key to the constituents' marks, a tile for each naming the
- * constituent, what raises it, and its period beside a dot on a short run of
- * its line, every tile standing at once.
+ * The class a mark of `wave` takes while a reader reaches another, `lit`, the
+ * figures' own fade unless given another.
  */
-export const constituentKey = (): VNode => (
-  <div class={KEYED.box()}>
-    {keyTiles(tides.CONSTITUENTS.map(name => ({
-      drawn : `<svg viewBox="0 0 20 20" aria-hidden="true"><path class="${HUES[name]!.pen}" d="${svg.level(10, 2, 18)}"/><circle class="${HUES[name]!.fill}" cx="10" cy="10" r="3.5"/></svg>`,
-      entry : name,
-      hue   : HUES[name]!.color,
-      name  : <span>{name}</span>,
-      told  : tides.describedOf(name),
-      class : KEYED.tile()
-    })), undefined, { drawn: KEYED.drawn(), head: KEYED.head(), tiles: KEYED.tiles(), told: KEYED.told(), well: KEYED.well(), words: KEYED.words() })}
-  </div>
-)
+export const fadedBut = (lit: Wave | undefined, wave: Wave, faded = 'opacity-20'): string =>
+  lit && lit !== wave ? faded : ''
+
+/**
+ * The style that hands the marks inside an element the hue of `wave`.
+ */
+export const hued = (wave: Wave): Record<string, string> => ({ '--tm-hue': HUES[wave] })
 
 /**
  * Gridlines across a log axis, each value set at the plot's left edge.
@@ -97,3 +102,19 @@ export const logTicks = (lo: number, hi: number): number[] =>
  */
 export const logged = (lo: number, hi: number, from: number, to: number) => (value: number): number =>
   svg.lerp(from, to, (Math.log(value) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)))
+
+/**
+ * The element a tide figure measures its column by, the width its plate leaves
+ * inside its own padding, and the layout that width takes.
+ */
+export function useTier(): {
+  box   : Ref<HTMLElement | undefined>
+  tier  : ComputedRef<Tier>
+  width : ComputedRef<number>
+} {
+  const { across, box } = useColumn()
+  const width           = computed(() => Math.max(FITS.least, across.value - FITS.edges))
+  const tier            = computed((): Tier =>
+    width.value < FITS.tablet ? 'phone' : width.value < FITS.desk ? 'tablet' : 'desk')
+  return { box, tier, width }
+}
