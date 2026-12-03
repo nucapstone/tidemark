@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
-#MISE description = "Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release docs/package.json pins"
+#MISE description = "Install the headless Chromium Playwright Test runs under .cache/playwright/, at the release package.json pins"
 #MISE dir         = "docs"
 
-node_modules/.bin/playwright install chromium-headless-shell > /dev/null
+../node_modules/.bin/playwright install chromium-headless-shell > /dev/null

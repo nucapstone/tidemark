@@ -6,7 +6,7 @@ This reference holds the steps a teammate takes to stand `.claude/` up in anothe
 
 1. Install [mise](https://mise.jdx.dev), which provisions the interpreter and uv the hooks read
 2. Copy `.claude/` to the root of the receiving project, add `ast-grep-py` to that project's dev group and `pydantic` and `pyyaml` to its dependencies, since the Bash hook reads the draft lint, and point `[tool.pytest].pythonpath` and hatch's `dev-mode-dirs` at `.claude`. Copy `drafts.py` and `lines.py` from `src/tidemark/tooling/repo/` into the receiving package beside a `Frontmatter` rewritten against that project's label registry, then point each import of `tidemark.tooling.repo` in the copied `drafts.py` and in `.claude/hooks/gh.py` at the copied modules
-3. Copy `tests/hooks/` and `tests/common/hooks.py`, point the module names under `tidemark.tooling.repo` in `tests/hooks/advice.py` and `tests/hooks/gh.py` at the copied modules, then run the suite to confirm the hooks resolve their paths against the new location
+3. Copy `tests/py/hooks/` and `tests/py/common/hooks.py`, point the module names under `tidemark.tooling.repo` in `tests/py/hooks/advice.py` and `tests/py/hooks/gh.py` at the copied modules, then run the suite to confirm the hooks resolve their paths against the new location
 4. Rewrite the project-specific material the table below names
 5. Open a session and run `/context` to confirm `CLAUDE.md` appears under Memory files
 

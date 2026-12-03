@@ -1,15 +1,15 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `docs/bunfig.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `bunfig.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
 window=$(
   python -c '
 import re, tomllib
 uv = tomllib.load(open("pyproject.toml", "rb"))["tool"]["uv"].get("exclude-newer")
-bun = tomllib.load(open("docs/bunfig.toml", "rb")).get("install", {}).get("minimumReleaseAge")
+bun = tomllib.load(open("bunfig.toml", "rb")).get("install", {}).get("minimumReleaseAge")
 days = re.fullmatch(r"P(\d+)D", str(uv))
 if not days or int(days[1]) * 86400 != bun:
-    print(f"pyproject.toml sets exclude-newer at {uv} and docs/bunfig.toml sets minimumReleaseAge at {bun} seconds, so set both to the same number of days")
+    print(f"pyproject.toml sets exclude-newer at {uv} and bunfig.toml sets minimumReleaseAge at {bun} seconds, so set both to the same number of days")
 '
 )
 [[ -z "$window" ]] || { echo "$window" >&2; exit 1; }
@@ -47,11 +47,11 @@ loose=$(
         )
       | "\(.file):\(.line) declares \($key) at \($value), so pin one exact version"
     ' \
-    docs/package.json \
+    package.json \
     docs/kit/package.json
 )
 [[ -z "$loose" ]] || { echo "$loose" >&2; exit 1; }
-frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
+frozen=$(bun install --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
 pinned=$(
   python -c '
 import tomllib
@@ -143,7 +143,7 @@ while read -r advisory tool version; do
   }
   set -- "$@" "--ignore=$advisory"
 done <<< "$entries"
-bun audit --cwd docs "$@"
+bun audit "$@"
 minimum=$(mise config get --file .mise/config.toml min_version)
 installer=$(mise generate install-script --version "$minimum")
 diff docs/public/mise <(printf '%s\n' "$installer") >&2 || {

@@ -20,25 +20,25 @@ export default defineConfig({
   test     : {
     expect              : { requireAssertions: true },
     forceRerunTriggers  : [
-      '**/.github/*.md', '**/.mise/**', '**/.vitepress/**/*.{css,snap}', '**/.vitepress/config/**',
+      '**/.github/*.md', '**/.mise/**', '**/.vitepress/**/*.css', '**/.vitepress/config/**',
       '**/.vitepress/lib/config/**', '**/bun.lock', '**/kit/**/*.css', '**/package.json', '**/pages/**/*.md',
-      '**/pyproject.toml', '**/tables/**', '**/{vitest,vite}.config.*'
+      '**/pyproject.toml', '**/tables/**', '**/tests/site/**/*.snap', '**/{vitest,vite}.config.*'
     ],
-    include             : ['.vitepress/tests/**/*.test.ts'],
+    include             : ['tests/site/**/*.test.ts'],
     isolate             : true,
     pool                : 'threads',
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
-    setupFiles          : ['.vitepress/tests/common/harness/matchers.ts'],
+    setupFiles          : ['tests/site/common/harness/matchers.ts'],
     testTimeout         : 60_000,
     unstubEnvs          : true,
     unstubGlobals       : true,
 
     coverage: {
       include          : [
-        '.vitepress/lib/**', '.vitepress/theme/**', 'classroom/presentations/**/*.ts',
-        'kit/{chrome,controls,drawing,motion}/**'
+        'docs/.vitepress/lib/**', 'docs/.vitepress/theme/**', 'docs/classroom/presentations/**/*.ts',
+        'docs/kit/{chrome,controls,drawing,motion}/**'
       ],
       exclude          : ['**/*.data.ts'],
       provider         : 'v8',

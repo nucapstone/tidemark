@@ -4,18 +4,18 @@
 # MISE outputs     = ["repo/docs/.vitepress/dist/index.html"]
 # MISE quiet       = true
 # MISE sources     = [
+# MISE     "repo/bun.lock",
+# MISE     "repo/bunfig.toml",
 # MISE     "repo/docs/.vitepress/config.ts",
 # MISE     "repo/docs/.vitepress/lib/**/*",
 # MISE     "repo/docs/.vitepress/theme/**/*",
 # MISE     "repo/docs/.vitepress/tsconfig.json",
 # MISE     "repo/docs/assets/**/*",
-# MISE     "repo/docs/bun.lock",
-# MISE     "repo/docs/bunfig.toml",
 # MISE     "repo/docs/classroom/presentations/**/*",
 # MISE     "repo/docs/kit/**/*",
-# MISE     "repo/docs/package.json",
 # MISE     "repo/docs/pages/**/*",
 # MISE     "repo/docs/public/**/*",
+# MISE     "repo/package.json",
 # MISE     "repo/pyproject.toml",
 # MISE     "repo/src/tidemark/**/fonts/**/*"
 # MISE ]
