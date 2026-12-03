@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { Springs, useSprung } from '../../../../theme/components/findings/springs.ts'
 
-const frames = vi.hoisted(() => ({ callback: undefined as undefined | ((frame: { delta: number }) => void), pause: vi.fn(), resume: vi.fn() }))
+const frames = vi.hoisted(() => ({ callback: undefined as undefined | ((frame: { delta: number }) => void), pause: vi.fn<() => void>(), resume: vi.fn<() => void>() }))
 
 vi.mock('@vueuse/core', () => ({
   useRafFn: (callback: (frame: { delta: number }) => void) => {
@@ -47,16 +47,15 @@ describe('the springs of one drawing', () => {
     springs.aim('a', 10, 4)
     expect(springs.step(0)).toBe(true)
     expect(springs.at('a')).toBe(0)
-    let moving = true
-    for (let frame = 0; frame < 600 && moving; frame += 1) moving = springs.step(16)
-    expect([moving, springs.at('a')]).toStrictEqual([false, 10])
+    const moving = Array.from({ length: 600 }, () => springs.step(16))
+    expect([moving.at(-1), springs.at('a')]).toStrictEqual([false, 10])
   })
 })
 
 describe('the springs run on frames', () => {
   test('paints every frame and pauses once nothing moves', () => {
-    const paint = vi.fn()
-    const steer = vi.fn()
+    const paint = vi.fn<() => void>()
+    const steer = vi.fn<() => void>()
     const { springs } = useSprung(() => false, paint, steer)
     springs.aim('a', 1, 4)
     springs.aim('a', 2, 4)
@@ -68,7 +67,7 @@ describe('the springs run on frames', () => {
   })
 
   test('resumes the frames where motion is welcome, and lands at once where it is not', () => {
-    const paint = vi.fn()
+    const paint = vi.fn<() => void>()
     const moving = useSprung(() => false, paint)
     frames.resume.mockClear()
     moving.go()

@@ -125,13 +125,13 @@ describe('the key and the phone column', () => {
   })
 })
 
+const partOf = (widget: VueWrapper, gauge: ridges.Ridge, kind: string) =>
+  widget.get<SVGGElement>(`[data-part=${kind}][data-station=${gauge.station}]`)
+
+const OTHER = ridges.RIDGES[1]!
+
 describe('the ridges on their springs', () => {
   test.override({ frame: 'clocked' })
-
-  const partOf = (widget: VueWrapper, gauge: ridges.Ridge, kind: string) =>
-    widget.get<SVGGElement>(`[data-part=${kind}][data-station=${gauge.station}]`)
-
-  const OTHER = ridges.RIDGES[1]!
 
   test('lifts the ridge reached and hides the front of every other as the frames run', async () => {
     const widget = mount(Ridges, { attachTo: document.body })
@@ -155,7 +155,7 @@ describe('the ridges on their springs', () => {
   })
 
   test('rings a row the focus reaches by keyboard, clears it of the bar, and lets it go on blur', async () => {
-    const scroll = vi.fn()
+    const scroll = vi.fn<(x: number, y: number) => void>()
     vi.stubGlobal('scrollBy', scroll)
     const widget = mount(Ridges, { attachTo: document.body })
     const row    = rowOf(widget, FIRST)
@@ -168,6 +168,11 @@ describe('the ridges on their springs', () => {
     await row.trigger('blur')
     expect(row.find('rect[stroke="var(--tm-link)"]').exists()).toBe(false)
   })
+
+})
+
+describe('the rows on their springs', () => {
+  test.override({ frame: 'clocked' })
 
   test('rings no row a pointer focuses, and lets none go that it never rang', async () => {
     const widget = mount(Ridges, { attachTo: document.body })
