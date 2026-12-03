@@ -5,9 +5,10 @@ low-cost gauges', the miss across each gap, and the passes the window leaves
 unpaired.
 """
 
-from math   import sqrt
-from polars import col, lit
-from pytest import Subtests, fixture, mark, param
+from itertools import batched
+from math      import sqrt
+from polars    import col, lit
+from pytest    import Subtests, approx, fixture, mark, param
 
 from tidemark.analysis.tides.fitted  import Tides
 from tidemark.analysis.tides.frames  import CHECKED
@@ -16,6 +17,15 @@ from tidemark.sources.gauges.catalog import Catalog
 from tidemark.sources.gauges.frames  import KEY
 
 MINUS = "\N{MINUS SIGN}"
+
+
+def captioned(text: str) -> dict[str, Table]:
+    """
+    Reads each table in `text` under the caption above it.
+    """
+    return {
+        caption: Table.read(table) for caption, table in batched(text.split("\n\n"), 2)
+    }
 
 
 @fixture(scope="module")
@@ -54,7 +64,8 @@ def test_the_check_lists_each_station_and_constituent_by_label(
     millimeters and each phase lag beside its difference in degrees, under
     the headers the page sets.
     """
-    table  = Table.read(tides.checked(catalog))
+    [(caption, table)] = captioned(tides.checked(catalog)).items()
+
     labels = dict(
         (
             catalog.labeled(tides.references[KEY])
@@ -68,6 +79,7 @@ def test_the_check_lists_each_station_and_constituent_by_label(
              .row(0, named=True)
     )
 
+    assert "amplitude in centimeters and its difference in millimeters" in caption
     assert table.headers == [
         "Station", "Constituent", "Amplitude", "NOAA",
         "Difference", "Phase", "NOAA", "Difference"
@@ -114,28 +126,36 @@ def test_the_match_names_each_station_and_the_largest_difference(
     assert f"within {largest:.1f} mm" in sentence
 
 
-@mark.parametrize("amplitude", [param(True, id="amplitude"), param(False, id="phase")])
+@mark.parametrize(
+    ("at", "column", "scale", "unit"),
+    [
+        param(0, "amplitude_rmsd", 1000, "millimeters", id="amplitude"),
+        param(1, "phase_rmsd", 1, "degrees", id="phase")
+    ]
+)
 def test_the_short_records_pool_each_constituent_across_the_stations(
-    amplitude : bool,
-    catalog   : Catalog,
-    tides     : Tides
+    at      : int,
+    catalog : Catalog,
+    column  : str,
+    scale   : int,
+    tides   : Tides,
+    unit    : str
 ):
     """
-    Asserts that the table of short records holds one row for each gauge
+    Asserts that each table of short records holds one row for each gauge
     in the order of its record's length, each constituent's departure the
     root-mean-square of the stations' departures, in millimeters for the
-    amplitude or in degrees for the phase, beside the fewest stretches any
-    station fits.
+    amplitude and in degrees for the phase as its caption says, beside the
+    fewest stretches any station fits.
     """
-    table  = Table.read(tides.short(amplitude, catalog))
-    column = "amplitude_rmsd" if amplitude else "phase_rmsd"
+    caption, table = list(captioned(tides.short(catalog)).items())[at]
+
     first  = tides.shortened.sort("days").row(0, named=True)
     rows   = tides.shortened.filter(col("gauge") == first["gauge"])
-    pooled = sqrt(
-        rows.filter(col("constituent") == "M2")[column].pow(2).mean()
-    ) * (1000 if amplitude else 1)
-    days = [int(row[1].replace(",", "")) for row in table.rows]
+    pooled = sqrt(rows.filter(col("constituent") == "M2")[column].pow(2).mean()) * scale
+    days   = [int(row[1].replace(",", "")) for row in table.rows]
 
+    assert caption.endswith(f"in {unit}.")
     assert table.headers == ["Gauge", "Days", "Stretches", *CHECKED]
     assert len(table.rows) == tides.shortened["gauge"].n_unique()
     assert days == sorted(days)
@@ -151,13 +171,14 @@ def test_the_drawing_reads_the_numbers_the_tables_set_out(
     """
     Asserts that what the site's tide figures draw holds one entry for each
     station and constituent, each gauge and constituent, and each length of
-    stretch, each value the one the page's tables write for it.
+    stretch, each value the one the page's tables write for it, beside each
+    constituent's period in hours.
     """
-    drawn   = tides.drawn(catalog)
-    checked = Table.read(tides.checked(catalog)).rows
-    short   = Table.read(tides.short(True, catalog)).rows
-    missed  = Table.read(tides.missed).rows
-    first   = {column: values[0] for column, values in drawn["short"].items()}
+    drawn     = tides.drawn(catalog)
+    [checked] = [table.rows for table in captioned(tides.checked(catalog)).values()]
+    short, _  = [table.rows for table in captioned(tides.short(catalog)).values()]
+    missed    = Table.read(tides.missed).rows
+    first     = {column: values[0] for column, values in drawn["short"].items()}
 
     assert len(drawn["checked"]) == len(checked)
     assert len(drawn["short"]["label"]) == len(short) * len(CHECKED)
@@ -166,6 +187,11 @@ def test_the_drawing_reads_the_numbers_the_tables_set_out(
         "-",
         MINUS
     ) == checked[0][4]
+    assert f"{drawn['checked'][0]['noaa_amplitude']:.1f}" == checked[0][3]
+    assert f"{drawn['checked'][0]['noaa_phase']:.1f}" == checked[0][6]
+    assert {row["station"] for row in drawn["checked"]} == set(tides.references[KEY])
+    assert list(drawn["periods"]) == CHECKED
+    assert drawn["periods"]["S2"] == approx(12)
     assert (
         first["label"],
         f"{first['amplitude']:.1f}"

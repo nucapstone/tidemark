@@ -7,15 +7,21 @@ import * as residuals from '../../../../docs/.vitepress/lib/shared/residuals/res
  * unless the fields given say otherwise.
  */
 const gauge = (median: number, mad: number, fields: Partial<residuals.Gauge> = {}): residuals.Gauge => ({
-  anchor    : true,
-  label     : 'Somewhere',
+  anchor        : true,
+  bias          : null,
+  correlation   : null,
+  deviation     : null,
+  label         : 'Somewhere',
   mad,
+  mean_absolute : null,
   median,
-  offset    : null,
-  passes    : 10,
-  station   : `station-${median}`,
-  tier      : 'high',
-  uncertain : false,
+  offset        : null,
+  passes        : 10,
+  rmsd          : null,
+  screened      : 0,
+  station       : `station-${median}`,
+  tier          : 'high',
+  uncertain     : false,
   ...fields
 })
 

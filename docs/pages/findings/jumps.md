@@ -18,7 +18,7 @@ The two sensors at Machias were both raised between 2024-09-27 and 2024-10-02, a
 
 ## The Jump at Each Change
 
-The figure below sets each jump as a point on its 95% interval, each switch in SWOT's processing across every gauge and each change to a sensor at the gauge it touches, and a press on a change lists its jump at each gauge. The row of the gauge the filter at the foot of the window picks stands at full strength beside the others, and a press on a gauge's row picks it there and on every other Findings page.
+The figure below sets a row for each gauge along the coast, each change that measures a jump there drawn as a hill whose foot spans the jump's 95% interval and whose peak stands at the jump. A press on a gauge's row opens a band beneath it that sets every change of that gauge on one centimeter axis, a bar from 0 to each jump with its interval drawn as a whisker under the bar, and picks the gauge on every other Findings page, as the filter at the foot of the window does.
 
 ## The Processing Switches
 
@@ -32,6 +32,9 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 <!-- /tidemark-jumps-switched -->
 
+<details>
+<summary>Every value as a table</summary>
+
 <!-- tidemark-jumps-switches -->
 
 | **Change** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
@@ -41,6 +44,8 @@ With each product's last correction applied, no switch from reprocessed to forwa
 | reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 14 and 19 | 1.7 (−1.4 to 3.6) | −5.3 (−43.2 to 26.7) |
 
 <!-- /tidemark-jumps-switches -->
+
+</details>
 
 ## The Sensor Changes
 
@@ -62,6 +67,9 @@ Town Pier in Jonesport dropped 39.3 cm against Cutler Farris Wharf on 2025-10-20
 
 The switches agree with placing that step in the gauge, since each falls months before it and moves SWOT less the gauge across every gauge by far less than that step, as [The Processing Switches](#the-processing-switches) sets out.
 
+<details>
+<summary>Every value as a table</summary>
+
 <!-- tidemark-jumps-sensors -->
 
 | **Change** | **Gauge** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
@@ -72,6 +80,8 @@ The switches agree with placing that step in the gauge, since each falls months 
 | Level dropped, cause unknown | Town Pier, Jonesport | Level 2 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 6 and 10 | 40.6 (35.0 to 46.0) | 69.6 (−23.6 to 121.2) |
 
 <!-- /tidemark-jumps-sensors -->
+
+</details>
 
 [^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
 

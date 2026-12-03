@@ -1,184 +1,274 @@
 {
     "checked" : [
         {
-            "amplitude"   : 1.8,
-            "constituent" : "K1",
-            "label"       : "Bar Harbor",
-            "phase"       : 0.53
+            "amplitude"      : 1.8,
+            "constituent"    : "K1",
+            "label"          : "Bar Harbor",
+            "noaa_amplitude" : 14.1,
+            "noaa_phase"     : 193.8,
+            "phase"          : 0.53,
+            "station"        : "NWLON_8413320"
         },
         {
-            "amplitude"   : 5.4,
-            "constituent" : "M2",
-            "label"       : "Bar Harbor",
-            "phase"       : 0.1
+            "amplitude"      : 5.4,
+            "constituent"    : "M2",
+            "label"          : "Bar Harbor",
+            "noaa_amplitude" : 157.2,
+            "noaa_phase"     : 91.9,
+            "phase"          : 0.1,
+            "station"        : "NWLON_8413320"
         },
         {
-            "amplitude"   : -1.6,
-            "constituent" : "N2",
-            "label"       : "Bar Harbor",
-            "phase"       : 0.18
+            "amplitude"      : -1.6,
+            "constituent"    : "N2",
+            "label"          : "Bar Harbor",
+            "noaa_amplitude" : 34.6,
+            "noaa_phase"     : 61.4,
+            "phase"          : 0.18,
+            "station"        : "NWLON_8413320"
         },
         {
-            "amplitude"   : 1.1,
-            "constituent" : "O1",
-            "label"       : "Bar Harbor",
-            "phase"       : -0.11
+            "amplitude"      : 1.1,
+            "constituent"    : "O1",
+            "label"          : "Bar Harbor",
+            "noaa_amplitude" : 11.0,
+            "noaa_phase"     : 174.4,
+            "phase"          : -0.11,
+            "station"        : "NWLON_8413320"
         },
         {
-            "amplitude"   : -2.3,
-            "constituent" : "S2",
-            "label"       : "Bar Harbor",
-            "phase"       : -0.08
+            "amplitude"      : -2.3,
+            "constituent"    : "S2",
+            "label"          : "Bar Harbor",
+            "noaa_amplitude" : 23.8,
+            "noaa_phase"     : 128.1,
+            "phase"          : -0.08,
+            "station"        : "NWLON_8413320"
         },
         {
-            "amplitude"   : 1.1,
-            "constituent" : "K1",
-            "label"       : "Cutler Farris Wharf",
-            "phase"       : 0.05
+            "amplitude"      : 1.1,
+            "constituent"    : "K1",
+            "label"          : "Cutler Farris Wharf",
+            "noaa_amplitude" : 14.4,
+            "noaa_phase"     : 192.8,
+            "phase"          : 0.05,
+            "station"        : "NWLON_8411060"
         },
         {
-            "amplitude"   : 1.9,
-            "constituent" : "M2",
-            "label"       : "Cutler Farris Wharf",
-            "phase"       : 0.22
+            "amplitude"      : 1.9,
+            "constituent"    : "M2",
+            "label"          : "Cutler Farris Wharf",
+            "noaa_amplitude" : 203.3,
+            "noaa_phase"     : 94.0,
+            "phase"          : 0.22,
+            "station"        : "NWLON_8411060"
         },
         {
-            "amplitude"   : -2.0,
-            "constituent" : "N2",
-            "label"       : "Cutler Farris Wharf",
-            "phase"       : 0.16
+            "amplitude"      : -2.0,
+            "constituent"    : "N2",
+            "label"          : "Cutler Farris Wharf",
+            "noaa_amplitude" : 43.4,
+            "noaa_phase"     : 64.1,
+            "phase"          : 0.16,
+            "station"        : "NWLON_8411060"
         },
         {
-            "amplitude"   : 0.1,
-            "constituent" : "O1",
-            "label"       : "Cutler Farris Wharf",
-            "phase"       : -0.84
+            "amplitude"      : 0.1,
+            "constituent"    : "O1",
+            "label"          : "Cutler Farris Wharf",
+            "noaa_amplitude" : 11.2,
+            "noaa_phase"     : 175.0,
+            "phase"          : -0.84,
+            "station"        : "NWLON_8411060"
         },
         {
-            "amplitude"   : -5.5,
-            "constituent" : "S2",
-            "label"       : "Cutler Farris Wharf",
-            "phase"       : 0.17
+            "amplitude"      : -5.5,
+            "constituent"    : "S2",
+            "label"          : "Cutler Farris Wharf",
+            "noaa_amplitude" : 31.1,
+            "noaa_phase"     : 131.9,
+            "phase"          : 0.17,
+            "station"        : "NWLON_8411060"
         },
         {
-            "amplitude"   : 0.4,
-            "constituent" : "K1",
-            "label"       : "Eastport",
-            "phase"       : 0.42
+            "amplitude"      : 0.4,
+            "constituent"    : "K1",
+            "label"          : "Eastport",
+            "noaa_amplitude" : 15.5,
+            "noaa_phase"     : 195.5,
+            "phase"          : 0.42,
+            "station"        : "NWLON_8410140"
         },
         {
-            "amplitude"   : 4.9,
-            "constituent" : "M2",
-            "label"       : "Eastport",
-            "phase"       : 0.13
+            "amplitude"      : 4.9,
+            "constituent"    : "M2",
+            "label"          : "Eastport",
+            "noaa_amplitude" : 264.8,
+            "noaa_phase"     : 98.4,
+            "phase"          : 0.13,
+            "station"        : "NWLON_8410140"
         },
         {
-            "amplitude"   : 1.9,
-            "constituent" : "N2",
-            "label"       : "Eastport",
-            "phase"       : 0.32
+            "amplitude"      : 1.9,
+            "constituent"    : "N2",
+            "label"          : "Eastport",
+            "noaa_amplitude" : 54.2,
+            "noaa_phase"     : 67.0,
+            "phase"          : 0.32,
+            "station"        : "NWLON_8410140"
         },
         {
-            "amplitude"   : 0.5,
-            "constituent" : "O1",
-            "label"       : "Eastport",
-            "phase"       : -0.22
+            "amplitude"      : 0.5,
+            "constituent"    : "O1",
+            "label"          : "Eastport",
+            "noaa_amplitude" : 11.8,
+            "noaa_phase"     : 176.3,
+            "phase"          : -0.22,
+            "station"        : "NWLON_8410140"
         },
         {
-            "amplitude"   : -6.5,
-            "constituent" : "S2",
-            "label"       : "Eastport",
-            "phase"       : 0.05
+            "amplitude"      : -6.5,
+            "constituent"    : "S2",
+            "label"          : "Eastport",
+            "noaa_amplitude" : 41.5,
+            "noaa_phase"     : 138.8,
+            "phase"          : 0.05,
+            "station"        : "NWLON_8410140"
         },
         {
-            "amplitude"   : 0.1,
-            "constituent" : "K1",
-            "label"       : "Portland",
-            "phase"       : 1.14
+            "amplitude"      : 0.1,
+            "constituent"    : "K1",
+            "label"          : "Portland",
+            "noaa_amplitude" : 14.4,
+            "noaa_phase"     : 201.4,
+            "phase"          : 1.14,
+            "station"        : "NWLON_8418150"
         },
         {
-            "amplitude"   : 3.8,
-            "constituent" : "M2",
-            "label"       : "Portland",
-            "phase"       : 0.02
+            "amplitude"      : 3.8,
+            "constituent"    : "M2",
+            "label"          : "Portland",
+            "noaa_amplitude" : 137.5,
+            "noaa_phase"     : 102.2,
+            "phase"          : 0.02,
+            "station"        : "NWLON_8418150"
         },
         {
-            "amplitude"   : 1.4,
-            "constituent" : "N2",
-            "label"       : "Portland",
-            "phase"       : 0.21
+            "amplitude"      : 1.4,
+            "constituent"    : "N2",
+            "label"          : "Portland",
+            "noaa_amplitude" : 30.0,
+            "noaa_phase"     : 70.5,
+            "phase"          : 0.21,
+            "station"        : "NWLON_8418150"
         },
         {
-            "amplitude"   : 1.0,
-            "constituent" : "O1",
-            "label"       : "Portland",
-            "phase"       : 0.15
+            "amplitude"      : 1.0,
+            "constituent"    : "O1",
+            "label"          : "Portland",
+            "noaa_amplitude" : 11.3,
+            "noaa_phase"     : 182.0,
+            "phase"          : 0.15,
+            "station"        : "NWLON_8418150"
         },
         {
-            "amplitude"   : -2.8,
-            "constituent" : "S2",
-            "label"       : "Portland",
-            "phase"       : -0.16
+            "amplitude"      : -2.8,
+            "constituent"    : "S2",
+            "label"          : "Portland",
+            "noaa_amplitude" : 20.8,
+            "noaa_phase"     : 139.1,
+            "phase"          : -0.16,
+            "station"        : "NWLON_8418150"
         },
         {
-            "amplitude"   : 0.4,
-            "constituent" : "K1",
-            "label"       : "Seavey Island",
-            "phase"       : -0.34
+            "amplitude"      : 0.4,
+            "constituent"    : "K1",
+            "label"          : "Seavey Island",
+            "noaa_amplitude" : 13.4,
+            "noaa_phase"     : 207.6,
+            "phase"          : -0.34,
+            "station"        : "NWLON_8419870"
         },
         {
-            "amplitude"   : 2.9,
-            "constituent" : "M2",
-            "label"       : "Seavey Island",
-            "phase"       : 0.14
+            "amplitude"      : 2.9,
+            "constituent"    : "M2",
+            "label"          : "Seavey Island",
+            "noaa_amplitude" : 121.4,
+            "noaa_phase"     : 111.2,
+            "phase"          : 0.14,
+            "station"        : "NWLON_8419870"
         },
         {
-            "amplitude"   : -0.6,
-            "constituent" : "N2",
-            "label"       : "Seavey Island",
-            "phase"       : 0.21
+            "amplitude"      : -0.6,
+            "constituent"    : "N2",
+            "label"          : "Seavey Island",
+            "noaa_amplitude" : 26.4,
+            "noaa_phase"     : 79.8,
+            "phase"          : 0.21,
+            "station"        : "NWLON_8419870"
         },
         {
-            "amplitude"   : 0.5,
-            "constituent" : "O1",
-            "label"       : "Seavey Island",
-            "phase"       : -0.63
+            "amplitude"      : 0.5,
+            "constituent"    : "O1",
+            "label"          : "Seavey Island",
+            "noaa_amplitude" : 10.7,
+            "noaa_phase"     : 189.7,
+            "phase"          : -0.63,
+            "station"        : "NWLON_8419870"
         },
         {
-            "amplitude"   : -2.1,
-            "constituent" : "S2",
-            "label"       : "Seavey Island",
-            "phase"       : 0.06
+            "amplitude"      : -2.1,
+            "constituent"    : "S2",
+            "label"          : "Seavey Island",
+            "noaa_amplitude" : 17.8,
+            "noaa_phase"     : 147.8,
+            "phase"          : 0.06,
+            "station"        : "NWLON_8419870"
         },
         {
-            "amplitude"   : 0.4,
-            "constituent" : "K1",
-            "label"       : "Wells",
-            "phase"       : -0.05
+            "amplitude"      : 0.4,
+            "constituent"    : "K1",
+            "label"          : "Wells",
+            "noaa_amplitude" : 14.0,
+            "noaa_phase"     : 202.1,
+            "phase"          : -0.05,
+            "station"        : "8419317"
         },
         {
-            "amplitude"   : 0.6,
-            "constituent" : "M2",
-            "label"       : "Wells",
-            "phase"       : 0.11
+            "amplitude"      : 0.6,
+            "constituent"    : "M2",
+            "label"          : "Wells",
+            "noaa_amplitude" : 131.7,
+            "noaa_phase"     : 104.6,
+            "phase"          : 0.11,
+            "station"        : "8419317"
         },
         {
-            "amplitude"   : 1.5,
-            "constituent" : "N2",
-            "label"       : "Wells",
-            "phase"       : 0.36
+            "amplitude"      : 1.5,
+            "constituent"    : "N2",
+            "label"          : "Wells",
+            "noaa_amplitude" : 29.7,
+            "noaa_phase"     : 72.4,
+            "phase"          : 0.36,
+            "station"        : "8419317"
         },
         {
-            "amplitude"   : 1.7,
-            "constituent" : "O1",
-            "label"       : "Wells",
-            "phase"       : -0.77
+            "amplitude"      : 1.7,
+            "constituent"    : "O1",
+            "label"          : "Wells",
+            "noaa_amplitude" : 11.2,
+            "noaa_phase"     : 185.3,
+            "phase"          : -0.77,
+            "station"        : "8419317"
         },
         {
-            "amplitude"   : -3.4,
-            "constituent" : "S2",
-            "label"       : "Wells",
-            "phase"       : -0.51
+            "amplitude"      : -3.4,
+            "constituent"    : "S2",
+            "label"          : "Wells",
+            "noaa_amplitude" : 19.8,
+            "noaa_phase"     : 141.0,
+            "phase"          : -0.51,
+            "station"        : "8419317"
         }
     ],
     "gaps"    : [
@@ -249,6 +339,13 @@
             "trials" : 3000
         }
     ],
+    "periods" : {
+        "K1" : 23.93447,
+        "M2" : 12.420601,
+        "N2" : 12.658348,
+        "O1" : 25.819342,
+        "S2" : 12.0
+    },
     "short"   : {
         "amplitude": [
             30.7, 21.4, 54.4, 7.9, 49.1, 30.7, 21.4, 54.4,

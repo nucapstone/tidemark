@@ -12,9 +12,11 @@ What the screens remove and how certain the NAVD 88 offsets the catalog measures
 
 The anchors are the NOAA stations and the USGS gauges whose vertical reference an agency established, so each residual there measures SWOT and the mismatch between where the two read the water, whereas each residual at a target also carries the error in the gauge's own sensor elevation and distance to water.
 
-### At the Anchors
+The drawing piles each gauge's kept passes by residual into a ridge, the middle half of them deeper and the bias marked by a tick, every ridge as tall as its own peak so a wide ridge marks a wide spread. The anchors and the targets near zero share one scale, whereas the four targets far below zero take a scale of their own. A press or a tab on a gauge lifts its ridge, flattens the rest, and sets its figures and its place on the coast in the bar above. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the values it draws.
 
-<!-- tidemark-statistics-anchors -->
+<!-- tidemark-statistics-tabled -->
+
+The statistics at each anchor, every difference in centimeters to a tenth.
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
@@ -25,11 +27,7 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 | [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 160 | 6 | 4.1 | 5.2 | 6.6 | 5.2 | 3.3 | 3.2 | 0.999 |
 | [Seavey Island](offsets.md?gauge=NWLON_8419870) | 110 | 3 | 2.9 | 5.2 | 5.9 | 4.7 | 2.9 | 3.2 | 0.999 |
 
-<!-- /tidemark-statistics-anchors -->
-
-### At the Targets
-
-<!-- tidemark-statistics-targets -->
+The statistics at each target, every difference in centimeters to a tenth.
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
@@ -51,7 +49,7 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 | [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 49 | 0 | −75.0 | 5.2 | 75.2 | 75.0 | −75.6 | 3.7 | 0.999 |
 | [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 75 | 7 | −54.3 | 18.9 | 57.4 | 54.3 | −46.9 | 8.7 | 0.988 |
 
-<!-- /tidemark-statistics-targets -->
+<!-- /tidemark-statistics-tabled -->
 
 ## Screens and Uncertain Anchors
 
