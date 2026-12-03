@@ -105,7 +105,7 @@ describe('what a row reads out', () => {
     const gauge = named('Bar Harbor')
     expect(ridges.said(gauge)).toBe(
       'Bar Harbor, anchor: bias +3.4 cm, standard deviation 4.0 cm, RMSD 5.2 cm, mean absolute 4.2 cm, '
-      + 'median +3.0 cm, MAD 2.6 cm, correlation 0.999, 165 passes, 2 screened'
+      + 'median +3.0 cm, MAD 2.6 cm, correlation 0.999, 167 passes, 2 screened'
     )
   })
 

@@ -42,8 +42,8 @@ describe('the short records figure', () => {
   test('opens on the first gauge past 200 days, its worst departures set large', () => {
     const widget = mount(ShortRecords)
     const fort   = records.GAUGES.find(gauge => gauge.place === 'Fort Popham')!
-    expect(widget.get('button[aria-pressed=true]').text()).toBe('Fort Popham246d')
-    expect(widget.text()).toContain('Phippsburg246 days of record')
+    expect(widget.get('button[aria-pressed=true]').text()).toBe('Fort Popham258d')
+    expect(widget.text()).toContain('Phippsburg258 days of record')
     expect(saidIn(widget)).toBe(records.gaugeSaid(fort))
     expect(widget.text()).toContain(`Worst height${fort.worst.height}`)
     expect(widget.text()).toContain(`Worst timing${fort.worst.minutes}`)
@@ -52,8 +52,8 @@ describe('the short records figure', () => {
   test('draws the gauge a reader presses, naming its hits from the highest', async () => {
     const widget = mount(ShortRecords)
     await tileOf(widget, 'Lindsey Brook').trigger('click')
-    expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook58d')
-    expect(saidIn(widget)).toMatch(/^Lindsey Brook, Rockland, 58 days of record, fit 31 times/u)
+    expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook69d')
+    expect(saidIn(widget)).toMatch(/^Lindsey Brook, Rockland, 69 days of record, fit 26 times/u)
     expect(wordsOf(widget, 'name')).toHaveLength(tides.WAVES.length)
   })
 
@@ -144,7 +144,7 @@ describe('the layouts of the short records figure', () => {
     const widget = mount(ShortRecords)
     await resize(390)
     expect(largeIn(widget).findAll('[data-part=name]')).toStrictEqual([])
-    expect(wordsOf(widget, 'name')[0]).toMatch(/^S2/u)
+    expect(wordsOf(widget, 'name')[0]).toMatch(/^M2/u)
     expect(widget.get('ul').attributes('style')).toContain('repeat(3')
     await resize(500)
     expect(widget.get('ul').attributes('style')).toContain('repeat(4')
