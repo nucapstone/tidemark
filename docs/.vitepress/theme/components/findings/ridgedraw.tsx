@@ -32,7 +32,7 @@ interface Plot {
  */
 const ridge = (frame: Frame, plot: Plot, gauge: Ridge, at: number, tones: Tones, pen: number): VNode[] => {
   const { bases, points, x } = plot
-  const eased = frame.still ? 'none' : 'fill 240ms ease, stroke 240ms ease'
+  const eased = frame.still ? 'none' : 'fill var(--tm-time-fade) var(--tm-glide), stroke var(--tm-time-fade) var(--tm-glide)'
   const mark  = svg.plumb(x(gauge.bias), bases[at]!, ridges.heightAt(points[at]!, x(gauge.bias)))
   return [
     <path d={ridges.areaOf(points[at]!, bases[at]!)} style={{ fill: tones.rest, transition: eased }} />,
@@ -103,11 +103,11 @@ const scaleOf = (frame: Frame, each: Group, plot: Plot): VNode[] => {
         <text class={LOOK.label()} text-anchor='middle' x={frame.wide - 37} y={14}>±SD</text>
       ],
     ...each.gauges.map((gauge, at) => (
-      <rect key={`row-${gauge.station}`} fill={WASH.row} height={frame.laid.row - 2} rx={5} style={{ opacity: plot.mine === gauge ? 1 : 0, transition: frame.fade('opacity') }} width={frame.wide + 8} x={-4} y={plot.rowTop(plot.bases[at]!)} />
+      <rect key={`row-${gauge.station}`} fill={WASH.row} height={frame.laid.row - 2} rx={5} style={{ opacity: plot.mine === gauge ? 'var(--tm-opacity-100)' : 0, transition: frame.fade('opacity') }} width={frame.wide + 8} x={-4} y={plot.rowTop(plot.bases[at]!)} />
     )),
     ...each.axis.ticks.flatMap(value => [
       <path d={svg.plumb(x(value), 20, plot.height)} stroke={value === 0 ? QUIET : 'var(--tm-rule)'} stroke-width={1} />,
-      <text class={LOOK.label()} text-anchor='middle' x={x(value)} y={14}>{value > 0 ? `+${value}` : String(value)}</text>
+      <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(value))} y={14}>{value > 0 ? `+${value}` : String(value)}</text>
     ])
   ]
 }
@@ -122,7 +122,7 @@ const backsOf = (frame: Frame, each: Group, plot: Plot): VNode[] =>
       <g data-base={plot.bases[at]!} data-part='back' data-station={gauge.station}>
         {ridge(frame, plot, gauge, at, frame.on && frame.on !== gauge ? HOLLOW : plainOf(gauge), 1.4)}
       </g>
-      <path d={svg.level(plot.bases[at]!, frame.laid.name, plot.right)} stroke={QUIET} stroke-width={1} style={{ opacity: frame.on === gauge ? 0 : 1, transition: frame.fade('opacity') }} />
+      <path d={svg.level(plot.bases[at]!, frame.laid.name, plot.right)} stroke={QUIET} stroke-width={1} style={{ opacity: frame.on === gauge ? 0 : 'var(--tm-opacity-100)', transition: frame.fade('opacity') }} />
     </g>
   ))
 
@@ -136,7 +136,7 @@ const frontsOf = (frame: Frame, each: Group, plot: Plot): VNode[] =>
     const { x } = plot
     return (
       <g aria-hidden='true' key={`front-${gauge.station}`}>
-        <ellipse cx={(x(gauge.q1) + x(gauge.q3)) / 2} cy={base} data-base={base} data-part='shade' data-station={gauge.station} fill={INK} rx={(x(gauge.q3) - x(gauge.q1)) * 0.9 + 10} ry={4} />
+        <ellipse cx={svg.fmt((x(gauge.q1) + x(gauge.q3)) / 2)} cy={base} data-base={base} data-part='shade' data-station={gauge.station} fill={INK} rx={svg.fmt((x(gauge.q3) - x(gauge.q1)) * 0.9 + 10)} ry={4} />
         <g data-base={base} data-part='front' data-station={gauge.station}>
           <path d={svg.trail(plot.points[at]!)} fill='none' stroke='var(--tm-raised)' stroke-linejoin='round' stroke-width={7} style={{ vectorEffect: 'non-scaling-stroke' }} />
           <path d={ridges.areaOf(plot.points[at]!, base)} fill='var(--tm-raised)' />
@@ -174,14 +174,14 @@ const chipsOf = (frame: Frame, each: Group, plot: Plot): VNode[] =>
   each.gauges.flatMap((gauge, at) => {
     const lit: CSSProperties = {
       boxShadow  : frame.on === gauge ? '0 4px 12px rgb(0 0 0 / 0.22)' : '0 0 0 rgb(0 0 0 / 0)',
-      opacity    : frame.on && frame.on !== gauge ? 0.55 : 1,
+      opacity    : frame.on && frame.on !== gauge ? 0.55 : 'var(--tm-opacity-100)',
       transform  : frame.on === gauge && !frame.still ? `translateY(-${Math.min(4, MOVE.raise(frame.is))}px) scale(1.06)` : 'none',
-      transition : frame.still ? 'none' : `transform 360ms ${svg.EASED}, box-shadow 360ms ${svg.EASED}, opacity 220ms ${svg.EASED}`
+      transition : frame.still ? 'none' : 'transform var(--tm-time-settle) var(--tm-glide), box-shadow var(--tm-time-settle) var(--tm-glide), opacity var(--tm-time-fade) var(--tm-glide)'
     }
     const top = `${plot.chipTop(plot.bases[at]!)}px`
     return [
-      <span class='absolute inline-flex rounded-full bg-raised' style={{ right: `${CHIPS.bias}px`, top, ...lit }}>{biasChip(gauge)}</span>,
-      <span class='absolute inline-flex rounded-full bg-raised' style={{ right: `${CHIPS.spread}px`, top, ...lit }}>{spreadChip(gauge)}</span>
+      <span class='absolute inline-flex rounded-pill bg-raised' style={{ right: `${CHIPS.bias}px`, top, ...lit }}>{biasChip(gauge)}</span>,
+      <span class='absolute inline-flex rounded-pill bg-raised' style={{ right: `${CHIPS.spread}px`, top, ...lit }}>{spreadChip(gauge)}</span>
     ]
   })
 
@@ -199,7 +199,7 @@ export const groupOf = (frame: Frame, each: Group): VNode => {
           <defs>
             {each.gauges.map((gauge, at) => (
               <clipPath id={`${frame.id}-${gauge.station}`} key={gauge.station}>
-                <rect height={frame.laid.lift + 4} width={Math.max(0, plot.x(gauge.q3) - plot.x(gauge.q1))} x={plot.x(gauge.q1)} y={plot.bases[at]! - frame.laid.lift - 4} />
+                <rect height={frame.laid.lift + 4} width={svg.fmt(Math.max(0, plot.x(gauge.q3) - plot.x(gauge.q1)))} x={svg.fmt(plot.x(gauge.q1))} y={plot.bases[at]! - frame.laid.lift - 4} />
               </clipPath>
             ))}
           </defs>

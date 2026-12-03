@@ -34,13 +34,13 @@ export const deep = (hue: string): string => `color-mix(in oklab, ${hue} 55%, va
  * Text set in the numerals at `size` pixels.
  */
 export const numerals = (size = 11, fill: string = INK.quiet): Record<string, string> =>
-  ({ 'fill': fill, 'font-family': 'var(--vp-font-family-mono)', 'font-size': `${size}px`, 'font-variant-numeric': 'tabular-nums' })
+  ({ 'fill': fill, 'font-family': 'var(--vp-font-family-mono)', 'font-size': `var(--tm-text-${size})`, 'font-variant-numeric': 'tabular-nums' })
 
 /**
  * Text set in the body face at `size` pixels.
  */
 export const words = (size = 12, fill: string = INK.ink, weight = 400): Record<string, string> =>
-  ({ 'fill': fill, 'font-family': 'var(--vp-font-family-base)', 'font-size': `${size}px`, 'font-weight': String(weight) })
+  ({ 'fill': fill, 'font-family': 'var(--vp-font-family-base)', 'font-size': `var(--tm-text-${size})`, 'font-weight': String(weight) })
 
 /**
  * About how wide `text` sets in the body face at `size` pixels, 0.57 em a

@@ -109,6 +109,11 @@ describe('what a row reads out', () => {
     )
   })
 
+  it('leads with the short name a row writes where the label does not open on it', () => {
+    const gauge = { ...named('Bar Harbor'), short: 'The Harbor' }
+    expect(ridges.said(gauge)).toMatch(/^The Harbor, Bar Harbor/u)
+  })
+
   it('says a statistic undefined where the gauge holds none', () => {
     expect(ridges.said({ ...named('Bar Harbor'), correlation: null, mean_absolute: null, rmsd: null })).toContain(
       'RMSD undefined, mean absolute undefined, median +3.0 cm, MAD 2.6 cm, correlation undefined'

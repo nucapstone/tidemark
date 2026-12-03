@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { PAUSES }                 from '@tidemark/kit/drawing'
 import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
+import { describe, expect, vi }   from 'vitest'
 import { h }                      from 'vue'
 
 import * as ridges  from '../../../../lib/shared/findings/ridges.ts'
@@ -122,5 +122,68 @@ describe('the key and the phone column', () => {
     expect(widget.findAll('[data-group] [aria-hidden=true] span').map(span => span.text())).toContain('±SD')
     await widget.get('button[aria-expanded]').trigger('click')
     expect(widget.get('[aria-label=Key]').classes()).toContain('grid')
+  })
+})
+
+describe('the ridges on their springs', () => {
+  test.override({ frame: 'clocked' })
+
+  const partOf = (widget: VueWrapper, gauge: ridges.Ridge, kind: string) =>
+    widget.get<SVGGElement>(`[data-part=${kind}][data-station=${gauge.station}]`)
+
+  const OTHER = ridges.RIDGES[1]!
+
+  test('lifts the ridge reached and hides the front of every other as the frames run', async () => {
+    const widget = mount(Ridges, { attachTo: document.body })
+    await rowOf(widget, FIRST).trigger('pointerenter', { pointerType: 'mouse' })
+    await after(1000)
+    expect(partOf(widget, FIRST, 'front').element.style.visibility).toBe('visible')
+    expect(partOf(widget, OTHER, 'front').element.style.visibility).toBe('hidden')
+    expect(Number(partOf(widget, FIRST, 'shade').element.style.opacity)).toBeGreaterThan(0.2)
+    await rowOf(widget, FIRST).trigger('pointerleave', { pointerType: 'mouse' })
+    await after(PAUSES.reach)
+    await after(1000)
+    expect(partOf(widget, FIRST, 'front').element.style.visibility).toBe('hidden')
+  })
+
+  test('lands the ridges at once where the reader asks for less motion', async () => {
+    await harness.asking('reduce')
+    const widget = mount(Ridges, { attachTo: document.body })
+    await rowOf(widget, FIRST).trigger('pointerenter', { pointerType: 'mouse' })
+    expect(partOf(widget, FIRST, 'front').element.style.visibility).toBe('visible')
+    expect(partOf(widget, FIRST, 'shade').element.style.opacity).toBe('0.260')
+  })
+
+  test('rings a row the focus reaches by keyboard, clears it of the bar, and lets it go on blur', async () => {
+    const scroll = vi.fn()
+    vi.stubGlobal('scrollBy', scroll)
+    const widget = mount(Ridges, { attachTo: document.body })
+    const row    = rowOf(widget, FIRST)
+    vi.spyOn(barOf(widget).element, 'getBoundingClientRect').mockReturnValue({ bottom: 100 } as DOMRect)
+    vi.spyOn(row.element, 'getBoundingClientRect').mockReturnValue({ top: 40 } as DOMRect)
+    vi.spyOn(row.element, 'matches').mockReturnValue(true)
+    await row.trigger('focus')
+    expect(scroll).toHaveBeenCalledWith(0, -68)
+    expect(row.find('rect[stroke="var(--tm-link)"]').exists()).toBe(true)
+    await row.trigger('blur')
+    expect(row.find('rect[stroke="var(--tm-link)"]').exists()).toBe(false)
+  })
+
+  test('rings no row a pointer focuses, and lets none go that it never rang', async () => {
+    const widget = mount(Ridges, { attachTo: document.body })
+    const row    = rowOf(widget, FIRST)
+    vi.spyOn(row.element, 'matches').mockReturnValue(false)
+    await row.trigger('focus')
+    expect(row.find('rect[stroke="var(--tm-link)"]').exists()).toBe(false)
+    await row.trigger('blur')
+    expect(row.attributes('aria-pressed')).toBe('false')
+  })
+
+  test('leaves a row as it was on a key that is neither Enter nor Space', async () => {
+    const widget = mount(Ridges, { attachTo: document.body })
+    await rowOf(widget, FIRST).trigger('keydown', { key: 'a' })
+    expect(rowOf(widget, FIRST).attributes('aria-pressed')).toBe('false')
+    await rowOf(widget, FIRST).trigger('keydown', { key: ' ' })
+    expect(rowOf(widget, FIRST).attributes('aria-pressed')).toBe('true')
   })
 })

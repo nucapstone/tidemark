@@ -90,7 +90,7 @@ const byBias = (a: Ridge, b: Ridge): number => a.bias - b.bias
  * A gauge's density of residuals across `at`, a Gaussian kernel of bandwidth
  * `width` in centimeters over `values`.
  */
-export function densityOf(values: readonly number[], at: readonly number[], width: number): number[] {
+function densityOf(values: readonly number[], at: readonly number[], width: number): number[] {
   const scale = 1 / (values.length * width * Math.sqrt(2 * Math.PI))
   return at.map(x => values.reduce((sum, value) => sum + Math.exp(-0.5 * ((x - value) / width) ** 2), 0) * scale)
 }
@@ -251,7 +251,8 @@ export const plain = (value: number, places = 1): string => figure(value, { plac
  */
 export const said = (gauge: Ridge): string => {
   const [mean, rmsd, correlation] = [gauge.mean_absolute, gauge.rmsd, gauge.correlation]
-  return `${gauge.label}, ${gauge.anchor ? 'anchor' : 'target'}: bias ${bare(gauge.bias)} cm, `
+  const name = gauge.label.startsWith(gauge.short) ? gauge.label : `${gauge.short}, ${gauge.label}`
+  return `${name}, ${gauge.anchor ? 'anchor' : 'target'}: bias ${bare(gauge.bias)} cm, `
     + `standard deviation ${plain(gauge.deviation)} cm, RMSD ${rmsd === null ? 'undefined' : `${plain(rmsd)} cm`}, `
     + `mean absolute ${mean === null ? 'undefined' : `${plain(mean)} cm`}, median ${bare(gauge.median)} cm, `
     + `MAD ${plain(gauge.mad)} cm, correlation ${correlation === null ? 'undefined' : figure(correlation, { places: 3 })}, `

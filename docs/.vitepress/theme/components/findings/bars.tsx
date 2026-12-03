@@ -34,12 +34,12 @@ type Way = -1 | 0 | 1
  * A bar `wide` across of `run` over a full `track`, from its left end, or from
  * its middle toward the side `way` names with a tick at the middle.
  */
-export const barOf = (wide: number, way: Way, run: Run, track: string): VNode => {
+const barOf = (wide: number, way: Way, run: Run, track: string): VNode => {
   const half = way ? wide / 2 : wide
   const rect = ({ from, paint, to }: Run, side: Way, key: string): VNode => {
     const [a, b] = [half * from, half * to]
     const start  = side === 0 ? a : side > 0 ? half + a : half - b
-    return <rect fill={paint} height={8} key={key} width={Math.max(0, b - a)} x={start} y={1} />
+    return <rect fill={paint} height={8} key={key} width={svg.fmt(Math.max(0, b - a))} x={svg.fmt(start)} y={1} />
   }
   return (
     <svg aria-hidden='true' class='block flex-none' height={10} viewBox={`0 0 ${wide} 10`} width={wide}>

@@ -130,7 +130,7 @@ const alongOf = (station: string): number => {
  * A day as a reader says it, the month's short name and the day, and the year
  * where `year` is set.
  */
-export const dayOf = (iso: string, year = false): string =>
+const dayOf = (iso: string, year = false): string =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC', ...year && { year: 'numeric' } })
 
 /**

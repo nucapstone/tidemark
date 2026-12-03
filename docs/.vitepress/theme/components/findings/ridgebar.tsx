@@ -1,4 +1,3 @@
-import * as svg      from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
 import * as ridges                    from '../../../lib/shared/findings/ridges.ts'
@@ -44,8 +43,8 @@ const factsOf = (gauge: Ridge, phone: boolean): VNode => {
  */
 const layer = (frame: Frame, seen: boolean, inner: VNode): VNode => (
   <div aria-hidden={seen ? undefined : 'true'} class='min-w-0' style={{
-    gridArea: '1 / 1', opacity: seen ? 1 : 0, visibility: seen ? 'visible' : 'hidden',
-    transition: frame.still ? 'none' : seen ? `opacity 180ms ${svg.EASED} 110ms, visibility 0ms linear 110ms` : `opacity 100ms ${svg.EASED}, visibility 0ms linear 100ms`
+    gridArea: '1 / 1', opacity: seen ? 'var(--tm-opacity-100)' : 0, visibility: seen ? 'visible' : 'hidden',
+    transition: frame.still ? 'none' : seen ? 'opacity var(--tm-time-fade) var(--tm-glide) var(--tm-time-lag), visibility 0ms var(--tm-ease-steady) var(--tm-time-lag)' : 'opacity var(--tm-time-hover) var(--tm-glide), visibility 0ms var(--tm-ease-steady) var(--tm-time-hover)'
   }}>{inner}</div>
 )
 
@@ -84,9 +83,9 @@ export const barOf = (frame: Frame): VNode => {
   const cell  = cellOf(frame, told ?? ridges.RIDGES[0]!)
   const press = pressOf(frame)
   return (
-    <div class={PARTS.bar()} data-header='' style={{
-      background: on ? WASH.reached : WASH.bar, borderColor: hue, padding: is ? '8px' : '8px 10px',
-      top: `${frame.top + 8}px`, transition: frame.still ? 'none' : `background-color 220ms ${svg.EASED}, border-color 220ms ${svg.EASED}`
+    <div class={[PARTS.bar(), is ? 'p-8' : 'px-10 py-8']} data-header='' style={{
+      background: on ? WASH.reached : WASH.bar, borderColor: hue,
+      top: `${frame.top + 8}px`, transition: frame.still ? 'none' : 'background-color var(--tm-time-fade) var(--tm-glide), border-color var(--tm-time-fade) var(--tm-glide)'
     }}>
       <div aria-hidden='true' class='pointer-events-none absolute bg-raised' style={{ bottom: '100%', height: '9px', left: '-17px', right: '-14px' }} />
       <div class={['flex items-start', is ? 'gap-10' : 'gap-14']}>

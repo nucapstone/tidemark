@@ -17,7 +17,7 @@ const figured = (frame: Frame, box: Ref<HTMLElement | undefined>, slots: Slots):
   <div class={LOOK.base()} data-visual='ridges' ref={box} style={{ marginTop: '0' }}>
     <section class={[LOOK.chart(), PARTS.plate()]}>
       <div class='flex min-w-0 items-baseline justify-between gap-12'>
-        <p class={PARTS.topic()} style={frame.is ? { fontSize: '15px' } : {}}>Every pass at each gauge, piled by residual</p>
+        <p class={PARTS.topic()} style={frame.is ? { fontSize: 'var(--tm-text-15)' } : {}}>Every pass at each gauge, piled by residual</p>
         <span class={PARTS.cap()}>cm</span>
       </div>
       <p class={PARTS.hint()}>{CAPTION}</p>

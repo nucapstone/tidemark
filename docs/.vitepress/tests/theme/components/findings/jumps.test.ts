@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
+import { describe, expect, vi } from 'vitest'
 import { nextTick }         from 'vue'
 
 import * as jumps               from '../../../../lib/shared/findings/jumps.ts'
 import { HUE, wide }        from '../../../../theme/components/findings/jumpband.tsx'
 import { ChangeJumps }          from '../../../../theme/components/findings/jumps.tsx'
 import { STATION }              from '../../../../theme/shared/picks.ts'
-import { resizing, test }       from '../../../common/harness/mounting.ts'
+import { after, frames, resizing, test } from '../../../common/harness/mounting.ts'
 
 /**
  * The text a band opens on for `station`, naming the gauge it measures.
@@ -33,6 +33,15 @@ describe('the jump at each gauge', () => {
     expect(rows).toHaveLength(jumps.ROWS.length)
     expect(rows[0]!.attributes('data-station')).toBeUndefined()
     expect(rows.map(row => row.findAll('rect[height="20"]').length)).toStrictEqual(jumps.ROWS.map(row => jumps.at(row.station).length))
+  })
+
+  test('names each row by the gauge its row writes and hides the chips and the band from that name', () => {
+    const widget = mount(ChangeJumps)
+    for (const row of jumps.ROWS) {
+      const mark = row.station === jumps.ALL ? widget.findAll('[data-part=row]')[0]! : rowAt(widget, row.station)
+      expect(mark.attributes('aria-label')).toMatch(new RegExp(`^${RegExp.escape(row.name)} [^:]*: `, 'u'))
+      expect(mark.findAll('text').filter(text => text.element.closest('[aria-hidden=true]') === null).map(text => text.text())).toStrictEqual([row.name])
+    }
   })
 
   test('opens the band under the row of the gauge the page holds, and no other', () => {
@@ -164,6 +173,23 @@ describe('the band, its axis sides', () => {
 
 })
 
+describe('the band at each width', () => {
+  test('sets each change’s dates and interval beside its lane only where the column is wide', async () => {
+    const resize = resizing()
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, OTHER).trigger('click')
+    const whens  = jumps.CAUSES.map(cause => cause.when)
+    const shown  = (): string[] => whens.filter(when => widget.findAll('text').some(text => text.text() === when))
+    await resize(688)
+    expect(shown()).toStrictEqual([])
+    await resize(1100)
+    expect(shown().length).toBeGreaterThan(0)
+    expect(widget.findAll('text').some(text => text.text().startsWith('Interval '))).toBe(true)
+    await resize(390)
+    expect(shown()).toStrictEqual([])
+  })
+})
+
 describe('the band, reading the axis', () => {
   test('reads the value and side the pointer stands on, and rests on a hint', async () => {
     const widget = mount(ChangeJumps)
@@ -179,6 +205,41 @@ describe('the band, reading the axis', () => {
     expect(axis.find('text[aria-live=polite]').text()).toMatch(/^Point/u)
   })
 
+  test('steps the reading with the arrow keys and leaves it on any other key', async () => {
+    const widget = mount(ChangeJumps)
+    await rowAt(widget, OTHER).trigger('click')
+    const axis = widget.find('g[aria-label^="The axis at"]')
+    const said = (): string => axis.find('text[aria-live=polite]').text()
+    await axis.trigger('focus')
+    const start = said()
+    await axis.trigger('keydown', { key: 'a' })
+    expect(said()).toBe(start)
+    await axis.trigger('keydown', { key: 'ArrowRight' })
+    const right = said()
+    expect(right).not.toBe(start)
+    await axis.trigger('keydown', { key: 'ArrowLeft' })
+    await axis.trigger('keydown', { key: 'ArrowLeft' })
+    expect(said()).not.toBe(right)
+  })
+
+  test('reads where a mouse points on the axis and lets go when it leaves, a finger holding its reading', async () => {
+    const widget = mount(ChangeJumps, { attachTo: document.body })
+    await rowAt(widget, OTHER).trigger('click')
+    const axis = widget.find('g[aria-label^="The axis at"]')
+    const said = (): string => axis.find('text[aria-live=polite]').text()
+    const box  = { left: 0, width: 400 } as DOMRect
+    vi.spyOn(axis.element.ownerSVGElement!, 'getBoundingClientRect').mockReturnValue(box)
+    await axis.trigger('pointermove', { clientX: 120 })
+    const first = said()
+    expect(first).not.toMatch(/^Point/u)
+    await axis.trigger('pointerdown', { clientX: 300 })
+    expect(said()).not.toBe(first)
+    await axis.trigger('pointerleave', { pointerType: 'touch' })
+    expect(said()).not.toMatch(/^Point/u)
+    await axis.trigger('pointerleave', { pointerType: 'mouse' })
+    expect(said()).toMatch(/^Point/u)
+  })
+
   test('rings the side labels', async () => {
     const widget = mount(ChangeJumps)
     await rowAt(widget, OTHER).trigger('click')
@@ -191,7 +252,7 @@ describe('the hills and the key', () => {
     const widget = mount(ChangeJumps)
     await widget.findAll('[role=listitem]')[1]!.trigger('pointerenter')
     const hills  = widget.findAll('[data-part=row] path[fill^="color-mix"]')
-      .map(hill => [hill.attributes('fill')!.includes(HUE.l2), hill.element.parentElement!.getAttribute('style')!.startsWith('opacity: 1;')])
+      .map(hill => [hill.attributes('fill')!.includes(HUE.l2), hill.element.parentElement!.getAttribute('style')!.startsWith('opacity: var(--tm-opacity-100);')])
     expect(hills.some(([lit]) => lit)).toBe(true)
     expect(hills.map(([lit, full]) => lit === full)).toStrictEqual(hills.map(() => true))
   })
@@ -210,11 +271,13 @@ describe('the hills and the key', () => {
     expect(fills().filter(share => share < 70)).toHaveLength(before.filter(share => share < 70).length)
   })
 
-  test('says on hover why each Expert dot is pale or solid', () => {
-    const titles = mount(ChangeJumps).findAll('[data-part=row] title').map(title => title.text())
+  test('says in each row’s name why each Expert dot is pale or solid', () => {
+    const widget = mount(ChangeJumps)
     const expert = jumps.ROWS.flatMap(row => jumps.at(row.station).filter(cell => cell.cause === 'expert'))
-    expect(titles).toHaveLength(expert.length)
-    expect(titles.map(title => title.includes('crosses 0, so the hill is pale'))).toStrictEqual(expert.map(cell => !jumps.clear(cell)))
+    const labels = widget.findAll('[data-part=row]').map(row => row.attributes('aria-label')!)
+    expect(widget.findAll('title')).toHaveLength(0)
+    expect(labels.join(' ').match(/so the dot is pale/gu) ?? []).toHaveLength(expert.filter(cell => !jumps.clear(cell)).length)
+    expect(labels.join(' ').match(/so the dot is solid/gu) ?? []).toHaveLength(expert.filter(cell => jumps.clear(cell)).length)
   })
 
   test('draws a hill in each row for each change it measures', () => {
@@ -244,5 +307,92 @@ describe('the table', () => {
   test('folds every jump of every product shut', () => {
     const keys = new Set(jumps.JUMPS.map(jump => `${jump.level} ${jump.file} ${jump.change} ${jump.station}`))
     expect(mount(ChangeJumps).findAll('details tbody tr')).toHaveLength(keys.size)
+  })
+})
+
+describe('the pointer and the focus on the rows and the key', () => {
+  const away = (widget: ReturnType<typeof mount>): string => {
+    const open = widget.get('[data-part=row][aria-pressed=true]').attributes('data-station')
+    return jumps.ROWS.find(row => row.station !== jumps.ALL && row.station !== open)!.station
+  }
+
+  test('lights a change while its key entry holds the focus, and lets it go on blur', async () => {
+    const widget = mount(ChangeJumps)
+    const entry  = widget.findAll('[role=listitem]')[1]!
+    await entry.trigger('focus')
+    expect(entry.attributes('data-lit')).toBe('true')
+    await entry.trigger('blur')
+    expect(entry.attributes('data-lit')).toBe('false')
+  })
+
+  test('hovers a row for a mouse a beat after it leaves, and never for a finger', async () => {
+    const widget = mount(ChangeJumps)
+    const rest   = rowAt(widget, away(widget)).html()
+    await rowAt(widget, away(widget)).trigger('pointerenter', { pointerType: 'touch' })
+    expect(rowAt(widget, away(widget)).html()).toBe(rest)
+    await rowAt(widget, away(widget)).trigger('pointerenter', { pointerType: 'mouse' })
+    expect(rowAt(widget, away(widget)).html()).not.toBe(rest)
+    await rowAt(widget, away(widget)).trigger('pointerleave', { pointerType: 'touch' })
+    await after(90)
+    expect(rowAt(widget, away(widget)).html()).not.toBe(rest)
+    await rowAt(widget, away(widget)).trigger('pointerleave', { pointerType: 'mouse' })
+    await after(90)
+    expect(rowAt(widget, away(widget)).html()).toBe(rest)
+  })
+
+  test('hovers the row a keyboard focus reaches, and none a pointer focuses', async () => {
+    const widget = mount(ChangeJumps)
+    const rest   = rowAt(widget, away(widget)).html()
+    const matches = vi.spyOn(rowAt(widget, away(widget)).element, 'matches').mockReturnValue(false)
+    await rowAt(widget, away(widget)).trigger('focus')
+    expect(rowAt(widget, away(widget)).html()).toBe(rest)
+    matches.mockReturnValue(true)
+    await rowAt(widget, away(widget)).trigger('focus')
+    expect(rowAt(widget, away(widget)).html()).not.toBe(rest)
+    await rowAt(widget, away(widget)).trigger('blur')
+    expect(rowAt(widget, away(widget)).html()).toBe(rest)
+  })
+
+  test('opens a first gauge where the page holds none of the rows, and keeps its row where the page picks none of them', async () => {
+    STATION.value = 'not a gauge'
+    const widget = mount(ChangeJumps)
+    const opened = widget.get('[data-part=row][aria-pressed=true]').attributes('data-station')
+    expect(opened).toBeDefined()
+    STATION.value = 'another that is not a gauge'
+    await nextTick()
+    expect(widget.get('[data-part=row][aria-pressed=true]').attributes('data-station')).toBe(opened)
+  })
+
+  test('stops holding a pressed row once its band has settled, once it left the page, or where it never moved', async () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    const widget = mount(ChangeJumps, { attachTo: document.body })
+    await widget.findAll('[data-part=row]')[0]!.trigger('click')
+    const last = widget.findAll('[data-part=row]').at(-1)!
+    vi.spyOn(last.get('rect').element, 'getBoundingClientRect').mockReturnValue({ top: 100 } as DOMRect)
+    await last.trigger('click')
+    frames(0.1)
+    expect(scroll).not.toHaveBeenCalled()
+    await after(500)
+    frames(0.1)
+    const asked = vi.mocked(requestAnimationFrame).mock.calls.length
+    frames(0.1)
+    expect(vi.mocked(requestAnimationFrame).mock.calls.length).toBe(asked)
+    await widget.findAll('[data-part=row]')[0]!.trigger('click')
+    await last.trigger('click')
+    widget.unmount()
+    frames(0.1)
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  test('holds a pressed row under the pointer while the band above it closes', async () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    const widget = mount(ChangeJumps, { attachTo: document.body })
+    await widget.findAll('[data-part=row]')[0]!.trigger('click')
+    const last = widget.findAll('[data-part=row]').at(-1)!
+    let top = 100
+    vi.spyOn(last.get('rect').element, 'getBoundingClientRect').mockImplementation(() => ({ top: top += 40 }) as DOMRect)
+    await last.trigger('click')
+    frames(0.1)
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', top: expect.any(Number) })
   })
 })

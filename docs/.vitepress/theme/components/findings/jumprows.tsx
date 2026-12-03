@@ -27,7 +27,7 @@ export const CELLS = jumps.CAUSES.flatMap(cause => cause.cells)
  * interval is cut, the low end padded past the farthest foot so it never
  * meets the plot's edge.
  */
-export const SCALE = {
+const SCALE = {
   high : Math.ceil(Math.max(...CELLS.map(cell => cell.applied.high)) / 5) * 5,
   low  : Math.floor(Math.min(...CELLS.map(cell => cell.applied.low)) / 10) * 10 - 5
 }
@@ -37,6 +37,7 @@ export const SCALE = {
  */
 const said = (cell: jumps.Cell): string =>
   `${cell.name}, ${jumps.CAUSES.find(cause => cause.key === cell.cause)!.name}: ${signed(cell.applied.jump)} (${interval(cell.applied)})`
+  + (cell.cause === 'expert' ? `, the interval ${jumps.clear(cell) ? 'stays clear of 0, so the dot is solid' : 'crosses 0, so the dot is pale'}` : '')
 
 /**
  * A hill whose foot runs from `low` to `high` and whose peak stands `rise`
@@ -58,6 +59,15 @@ const hueOf = (station: string): string => {
 }
 
 /**
+ * A change's jump for its chip, a zero written with a plus-or-minus sign so
+ * that every chip carries one.
+ */
+const chipText = (cell: jumps.Cell): string => {
+  const text = signed(cell.applied.jump, true)
+  return /^[+−]/u.test(text) ? text : `±${text}`
+}
+
+/**
  * One change's chip at a row, its jump written in a pill in the change's
  * hue, strong where its interval stays clear of 0.
  */
@@ -67,7 +77,7 @@ const chipOf = (cell: jumps.Cell, x: number, y: number, width: number): VNode =>
   return (
     <g>
       <rect fill={tint(hue, strong ? 36 : 12)} height={20} rx={10} stroke={hue} stroke-opacity={strong ? 1 : 0.45} width={width} x={x} y={y} />
-      <text style={{ ...numerals(11.5, strong ? INK.ink : deep(hue)), 'font-weight': strong ? '700' : '500' }} text-anchor='middle' x={svg.fmt(x + width / 2)} y={y + 14}>{signed(cell.applied.jump, true)}</text>
+      <text style={{ ...numerals(11, strong ? INK.ink : deep(hue)), 'font-weight': strong ? '700' : '500' }} text-anchor='middle' x={svg.fmt(x + width / 2)} y={y + 14}>{chipText(cell)}</text>
     </g>
   )
 }
@@ -122,7 +132,7 @@ function layoutOf(width: number, phone: boolean) {
  * on the scale `x`, lifted and heavier where its row is `on`, and drawn at
  * `opacity`.
  */
-function hillOf(cell: jumps.Cell, x: (value: number) => number, y: number, on: boolean, opacity: number, eased: string): VNode {
+function hillOf(cell: jumps.Cell, x: (value: number) => number, y: number, on: boolean, opacity: number | string, eased: string): VNode {
   const a      = cell.applied
   const hue    = HUE[cell.cause]
   const inside = cell.cause === 'expert'
@@ -137,7 +147,6 @@ function hillOf(cell: jumps.Cell, x: (value: number) => number, y: number, on: b
       {inside
         ? (
             <g>
-              <title>{strong ? `${said(cell)}: the interval stays clear of 0, so the hill is solid.` : `${said(cell)}: the interval crosses 0, so the hill is pale.`}</title>
               <circle cx={svg.fmt(x(a.jump))} cy={svg.fmt(y - up)} fill='transparent' r={9} />
               <circle cx={svg.fmt(x(a.jump))} cy={svg.fmt(y - up)} fill={hue} r={3.5} stroke='var(--tm-raised)' stroke-width={1.5} />
             </g>
@@ -155,13 +164,13 @@ export function rows(width: number, phone: boolean, { lit, mark, open, over, rea
   const openAt = jumps.ROWS.findIndex(row => row.station === open)
   const extra  = openAt >= 0 ? bandTall(open, width) : 0
   const tall   = head + pitch * jumps.ROWS.length + extra + 6
-  const eased  = still ? 'none' : `opacity 200ms ${svg.EASED}, fill 220ms ${svg.EASED}, stroke 220ms ${svg.EASED}, transform 260ms ${svg.EASED}`
-  const faded  = (key: jumps.Key): number => lit.value && lit.value !== key ? 0.2 : 1
+  const eased  = still ? 'none' : 'opacity var(--tm-time-fade) var(--tm-glide), fill var(--tm-time-fade) var(--tm-glide), stroke var(--tm-time-fade) var(--tm-glide), transform var(--tm-time-enter) var(--tm-glide)'
+  const faded  = (key: jumps.Key): number | string => lit.value && lit.value !== key ? 0.2 : 'var(--tm-opacity-100)'
   const shown  = over ?? open
   return (
-    <svg aria-label='The jump at each gauge, each a hill on its 95% interval' class='block' height={svg.fmt(tall)} role='group' style={{ transition: still ? 'none' : `height 280ms ${svg.EASED}` }} viewBox={`0 0 ${width} ${svg.fmt(tall)}`} width={width}>
+    <svg aria-label='The jump at each gauge, each a hill on its 95% interval' class='block' height={svg.fmt(tall)} role='group' style={{ transition: still ? 'none' : 'height var(--tm-time-enter) var(--tm-glide)' }} viewBox={`0 0 ${width} ${svg.fmt(tall)}`} width={width}>
       {ticks.map(tick => <text style={numerals(11, tick ? INK.quiet : INK.ink)} text-anchor='middle' x={svg.fmt(x(tick))} y={13}>{tickLabel(tick)}</text>)}
-      {jumps.ROWS.map((row, at) => {
+      {jumps.ROWS.flatMap((row, at) => {
         const cells = jumps.at(row.station)
         const top   = head + at * pitch
         const y     = phone ? top + 28 + RISE : top + pitch / 2
@@ -169,8 +178,17 @@ export function rows(width: number, phone: boolean, { lit, mark, open, over, rea
         const on    = shown === row.station
         const all   = row.station === jumps.ALL
         const moved = openAt >= 0 && at > openAt ? extra : 0
-        return (
-          <g {...mark(row.station, cells.map(said).join('; '))} style={{ transform: `translate(0px, ${moved}px)`, transition: still ? 'none' : `transform 280ms ${svg.EASED}` }}>
+        const chips = cells.map(chipText).join(' ')
+        const band  = open === row.station
+          ? (
+              <g>
+                <rect fill={tint(hueOf(row.station), 8)} height={svg.fmt(extra - 4)} rx={6} width={width} x={0} y={svg.fmt(top + pitch)} />
+                <Band fade={cell => ({ opacity: faded(cell.cause), transition: eased })} read={read} station={row.station} top={top + pitch} width={width} />
+              </g>
+            )
+          : null
+        return [
+          <g {...mark(row.station, `${row.name} ${chips}: ${cells.map(said).join('; ')}`)} style={{ transform: `translate(0px, ${moved}px)`, transition: still ? 'none' : 'transform var(--tm-time-enter) var(--tm-glide)' }}>
             <rect fill={on || open === row.station ? tint(hueOf(row.station), 16) : all ? tint(INK.ink, 4) : 'transparent'} height={pitch} rx={6} style={{ transition: eased }} width={width} x={0} y={svg.fmt(top)} />
             <path d={ticks.filter(Boolean).map(tick => svg.plumb(x(tick), bed, top + pitch)).join(' ')} stroke={INK.rule} stroke-width={1} />
             <path d={svg.level(y, left, right)} stroke={INK.rule} stroke-width={1} />
@@ -178,20 +196,13 @@ export function rows(width: number, phone: boolean, { lit, mark, open, over, rea
             {cells.map(cell => hillOf(cell, x, y, on, faded(cell.cause), eased))}
             <text style={{ ...words(13, on ? deep(hueOf(row.station)) : INK.ink, on || all || cells.some(jumps.clear) ? 700 : 500), transition: eased }} x={phone ? 4 : 8} y={svg.fmt(phone ? top + 17 : y + 4.5)}>{row.name}</text>
             {cells.map(cell => (
-              <g style={{ opacity: faded(cell.cause), transition: eased }}>
+              <g aria-hidden='true' style={{ opacity: faded(cell.cause), transition: eased }}>
                 {chipOf(cell, chipX + COLUMN[cell.cause] * column + (column - pill) / 2, phone ? top + 3 : y - 10, pill)}
               </g>
             ))}
-            {open === row.station
-              ? (
-                  <g>
-                    <rect fill={tint(hueOf(row.station), 8)} height={svg.fmt(extra - 4)} rx={6} width={width} x={0} y={svg.fmt(top + pitch)} />
-                    <Band fade={cell => ({ opacity: faded(cell.cause), transition: eased })} read={read} station={row.station} top={top + pitch} width={width} />
-                  </g>
-                )
-              : null}
-          </g>
-        )
+          </g>,
+          band
+        ]
       })}
     </svg>
   )

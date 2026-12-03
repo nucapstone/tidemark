@@ -18,7 +18,7 @@ type Box   = Ref<HTMLElement | undefined>
  * page's bar the figure's own bar sits under, and the properties that make
  * one row reachable.
  */
-export interface Reached {
+interface Reached {
   readonly navTop    : Ref<number>
   readonly opened    : Ref<boolean>
   readonly reach     : Reach<Ridge | null>
@@ -74,7 +74,7 @@ const marksOf = (box: Box, reach: Reach<Ridge | null>, ringed: ShallowRef<Ridge 
  * Keeps the gauge reached, with the Escape key and a press outside every row
  * and the bar clearing the pick.
  */
-export function useReached(box: Box): Reached {
+function useReached(box: Box): Reached {
   const reach  = new Reach<Ridge | null>(shallowRef(null))
   const ringed = shallowRef<Ridge | null>(null)
   const navTop = ref(0)
@@ -141,7 +141,7 @@ const aimAll = (reach: Reach<Ridge | null>, phone: boolean, springs: Springs): v
  * Carries the ridges to the gauge reached on springs, landing them at once
  * where the layout changes or `still` holds.
  */
-export function useMoves(box: Box, reach: Reach<Ridge | null>, phone: Readonly<Ref<boolean>>, still: Readonly<Ref<boolean>>): void {
+function useMoves(box: Box, reach: Reach<Ridge | null>, phone: Readonly<Ref<boolean>>, still: Readonly<Ref<boolean>>): void {
   const { go, springs } = useSprung(() => still.value, next => { paintParts(box, next) })
   const settle = (): void => {
     aimAll(reach, phone.value, springs)
@@ -178,7 +178,7 @@ export const useFrame = (): { box: Ref<HTMLElement | undefined>, frame: () => Fr
     const on = reach.shown.value
     if (on) lasting = on
     return {
-      fade      : what => still.value ? 'none' : `${what} 220ms ${svg.EASED}`,
+      fade      : what => still.value ? 'none' : `${what} var(--tm-time-fade) var(--tm-glide)`,
       id,
       is        : phone.value,
       laid      : LAYOUTS[phone.value ? 'phone' : 'tablet'],
