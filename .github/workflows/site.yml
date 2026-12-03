@@ -16,8 +16,12 @@ on:
       - .mise/mise.lock
       - .mise/tasks/gha/roll.py
       - .mise/tasks/site/**
+      - bun.lock
+      - bunfig.toml
       - docs/**
+      - package.json
       - src/tidemark/site/identity/fonts/**
+      - tests/site/**
 
   workflow_dispatch:
 

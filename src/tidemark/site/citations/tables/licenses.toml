@@ -296,6 +296,20 @@ redistribution = "Permitted for free, not for legal use, and keeping the disclai
 short          = "NERACOOS"
 terms          = "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html"
 
+[sources.szpilka2016]
+kind           = "Gauges"
+name           = "EC2015 tidal database"
+producer       = "Szpilka and colleagues computed EC2015 with ADCIRC for the US Army Corps of Engineers, and ADCIRC's site serves it."
+provides       = "Gauge water levels"
+quoted         = [
+    "They are made available free of charge for use as boundary conditions for local area circulation models",
+    "The authors and the US Army Corps of Engineers assume no responsibility for their accuracy.",
+    "are not intended for navigational purposes."
+]
+redistribution = "Not stated, since the terms name no license, so no file the project ships or a release carries holds any of the database."
+short          = "EC2015"
+terms          = "https://adcirc.org/products/adcirc-tidal-databases/"
+
 [sources.swot2025]
 assets         = ["site.tar", "swot-expert.tar.zst", "swot-unsmoothed.tar.zst"]
 files          = [

@@ -2,10 +2,10 @@
 #MISE alias       = "relock"
 #MISE description = "Re-resolve every lockfile against its manifest"
 
-bun install --cwd docs --lockfile-only
+bun install --lockfile-only
 mise lock
 uv lock --no-locked
 while IFS= read -r script; do
   uv lock --no-locked --script "$script"
 done < <(grep -lr '^# /// script' .mise/tasks)
-git diff --stat .mise/mise.lock ':(glob).mise/tasks/**/*.lock' docs/bun.lock uv.lock
+git diff --stat .mise/mise.lock ':(glob).mise/tasks/**/*.lock' bun.lock uv.lock

@@ -3,9 +3,10 @@ Fetches each source's files into its directory under `data/`, one
 noun per source. The `data:fetch:coast` task runs `tidemark fetch
 coast`, the `data:fetch:gauges` task runs `tidemark fetch gauges`, the
 `data:fetch:geoid` task runs `tidemark fetch geoid`, the `data:fetch:gnss`
-task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
-`tidemark fetch swot`, which keeps PO.DAAC's Level 2 Expert and Unsmoothed
-passes and, for `l3`, AVISO's Level 3 passes.
+task runs `tidemark fetch gnss`, the `data:fetch:swot` task runs `tidemark
+fetch swot`, which keeps PO.DAAC's Level 2 Expert and Unsmoothed passes
+and, for `l3`, AVISO's Level 3 passes, and the `data:fetch:tides` task runs
+`tidemark fetch tides`.
 """
 
 from collections.abc    import Callable, Collection, Iterator, Sequence
@@ -28,7 +29,9 @@ from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.geodesy.exceptions import Unverified
 from tidemark.analysis.geodesy.geoid      import GeoidGrid
 from tidemark.analysis.geodesy.motion     import MidasTable
-from tidemark.analysis.pipeline.config    import Level, Variant
+from tidemark.analysis.pipeline.config    import Level, PipelineConfig, Variant
+from tidemark.analysis.tides.databases    import TidalDatabase
+from tidemark.analysis.tides.heads        import predicted
 from tidemark.site.identity.logs          import pool
 from tidemark.site.identity.terminal      import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented
 from tidemark.site.identity.terminal      import indented, relative
@@ -36,6 +39,7 @@ from tidemark.sources.credentials.logins  import AvisoLogin, EarthdataLogin
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.exceptions   import Unreferenced
 from tidemark.sources.gauges.frames       import KEY
+from tidemark.sources.gauges.predictions  import CoopsPredictions
 from tidemark.sources.gauges.ranges       import Range
 from tidemark.sources.gauges.series       import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
 from tidemark.sources.services.schemas    import Fetched
@@ -1126,3 +1130,68 @@ def swot(
         shown.errors.print(*failed)
 
     return 1 if refused or failed else 0
+
+
+def tides(*, refresh: bool = False) -> int:
+    """
+    Fetches what each gauge's head reads into `data/gauges/`, as the
+    `heads` setting names them: the EC2015 tidal database Szpilka and
+    colleagues computed, cut to the box around every gauge's reach into
+    `data/gauges/ec2015/`, and NOAA's six-minute predicted tide on MSL at
+    each harmonic station a head read from NOAA reads, each year from SWOT's
+    launch on into `data/gauges/predictions/`.
+
+    The database downloads where the directory does not hold its cut yet, or
+    under `--refresh` in any case, and is kept only once its SHA-256 digest
+    matches the one it first gave. Each station's predictions download for
+    each year its directory does not hold.
+
+    Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger
+    naming the cut's nodes and each station's years, and exits 1 when a
+    server refuses a request or the database answers with bytes whose digest
+    differs.
+
+    Args:
+        refresh: Download the database again, replacing the cut held.
+
+    Examples:
+        Fetch the tidal database and the predicted tides:
+
+        ```bash
+        mise run data:fetch:tides
+        ```
+
+        Pass `--refresh` after `--` to download the database again:
+
+        ```bash
+        mise run data:fetch:tides -- --refresh
+        ```
+    """
+    shown    = screen()
+    database = TidalDatabase.over()
+    stations = [
+        CoopsPredictions(station=station)
+        for station in predicted(PipelineConfig(), Catalog.shipped().stations)
+    ]
+
+    try:
+        fetched = database.fetch(refresh=refresh)
+        years   = sum(station.fetch() for station in stations)
+    except (FileNotFoundError, RequestException, Unverified) as error:
+        shown.errors.print(
+            Failure(
+                item    = database.holds,
+                link    = documented("reproduce/commands#tidemark-fetch-tides"),
+                problem = str(error),
+                remedy  = "mise run data:fetch:tides"
+            )
+        )
+        return 1
+
+    shown.closed(
+        sheet = Sheet.counts([database.item, *(station.item for station in stations)]),
+        where = database.directory.parent,
+        word  = "Fetched" if fetched or years else "Kept"
+    )
+
+    return 0

@@ -367,11 +367,12 @@ class Comparison(ComparedTables):
 
     def document(self, catalog: Catalog) -> dict[str, object]:
         """
-        Writes what the site's residuals and pairing figures draw, one entry
-        for each gauge the residuals summarize, in centimeters, beside the
-        label the site gives it and the uncertainty of its NAVD 88 offset,
-        and the most minutes apart the readings around a pass may sit for
-        the pass to pair.
+        Writes what the site's residuals, statistics, and pairing figures
+        draw, one entry for each gauge the residuals summarize, in
+        centimeters to a tenth and the correlation to a thousandth, beside
+        the label the site gives it and the uncertainty of its NAVD 88
+        offset, and the most minutes apart the readings around a pass may
+        sit for the pass to pair. A statistic undefined at a gauge is none.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -385,19 +386,66 @@ class Comparison(ComparedTables):
                 .select(
                     KEY,
                     "anchor",
-                    "mad",
+                    "bias",
+                    "correlation",
+                    "deviation",
                     "label",
+                    "mad",
+                    "mean_absolute",
                     "median",
                     "offset",
                     "passes",
+                    "rmsd",
+                    "screened",
                     "tier",
                     "uncertain"
                 )
-                .with_columns(col("mad", "median", "offset").round(1))
+                .with_columns(
+                    col(
+                        "bias",
+                        "deviation",
+                        "mad",
+                        "mean_absolute",
+                        "median",
+                        "offset",
+                        "rmsd"
+                    ).round(1),
+                    col("correlation").round(3)
+                )
                 .to_dicts()
         )
 
         return {"gauges": gauges, "window": PipelineConfig().window_minutes}
+
+    def dropped(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the sentence the jumps page sets beside its sensor changes
+        for each gauge whose level stepped, naming the day and how far the
+        level moved against its neighbor, and that no record the project
+        reads gives a cause.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
+        """
+        sides = self.sides(catalog, neighbors)
+
+        def written(entry: Neighbor) -> str:
+            before, after = sides.filter(col(KEY) == entry.station).to_dicts()
+            drop          = before["gap"] - after["gap"]
+
+            return (
+                f"{before['located']} {'dropped' if drop > 0 else 'rose'} "
+                f"{self.said(abs(drop))} cm against {before['neighbor_place']} on "
+                f"{entry.shifted:%Y-%m-%d}, for a cause no record the project reads "
+                f"gives, as [Levels Published High]"
+                f"(statistics.md#levels-published-high) sets out from its "
+                f"neighbor and its passes."
+            )
+
+        return "\n\n".join(
+            written(entry) for entry in neighbors.neighbors if entry.shifted
+        )
 
     def far(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
         """
@@ -866,6 +914,21 @@ class Comparison(ComparedTables):
                           .to_list()
                 )
             )
+        )
+
+    def statistic_tables(self, catalog: Catalog) -> str:
+        """
+        Writes the two statistics tables the page sets out, the anchors'
+        and the targets', each under the sentence naming its gauges and the
+        units its columns take.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+        """
+        return "\n\n".join(
+            f"The statistics at each {kind}, every difference in centimeters "
+            f"to a tenth.\n\n{self.statistics(anchor, catalog)}"
+            for kind, anchor in (("anchor", True), ("target", False))
         )
 
     def statistics(self, anchor: bool, catalog: Catalog) -> str:

@@ -12,9 +12,11 @@ What the screens remove and how certain the NAVD 88 offsets the catalog measures
 
 The anchors are the NOAA stations and the USGS gauges whose vertical reference an agency established, so each residual there measures SWOT and the mismatch between where the two read the water, whereas each residual at a target also carries the error in the gauge's own sensor elevation and distance to water.
 
-### At the Anchors
+The drawing piles each gauge's kept passes by residual into a ridge, the middle half of them deeper and the bias marked by a tick, every ridge as tall as its own peak so a wide ridge marks a wide spread. The anchors and the targets near zero share one scale, whereas the four targets far below zero take a scale of their own. A press or a tab on a gauge lifts its ridge, flattens the rest, and sets its figures and its place on the coast in the bar above. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the values it draws.
 
-<!-- tidemark-statistics-anchors -->
+<!-- tidemark-statistics-tabled -->
+
+The statistics at each anchor, every difference in centimeters to a tenth.
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
@@ -23,13 +25,9 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 | [Eastport](offsets.md?gauge=NWLON_8410140) | 113 | 2 | 0.6 | 5.5 | 5.5 | 4.5 | 1.4 | 3.5 | 1.000 |
 | [Portland](offsets.md?gauge=NWLON_8418150) | 163 | 2 | 6.2 | 4.2 | 7.4 | 6.4 | 5.9 | 2.6 | 0.999 |
 | [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 160 | 6 | 4.1 | 5.2 | 6.6 | 5.2 | 3.3 | 3.2 | 0.999 |
-| [Seavey Island](offsets.md?gauge=NWLON_8419870) | 113 | 0 | 2.8 | 13.6 | 13.9 | 11.8 | 3.2 | 10.4 | 0.992 |
+| [Seavey Island](offsets.md?gauge=NWLON_8419870) | 110 | 3 | 2.9 | 5.2 | 5.9 | 4.7 | 2.9 | 3.2 | 0.999 |
 
-<!-- /tidemark-statistics-anchors -->
-
-### At the Targets
-
-<!-- tidemark-statistics-targets -->
+The statistics at each target, every difference in centimeters to a tenth.
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
@@ -51,7 +49,7 @@ The anchors are the NOAA stations and the USGS gauges whose vertical reference a
 | [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 49 | 0 | −75.0 | 5.2 | 75.2 | 75.0 | −75.6 | 3.7 | 0.999 |
 | [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 75 | 7 | −54.3 | 18.9 | 57.4 | 54.3 | −46.9 | 8.7 | 0.988 |
 
-<!-- /tidemark-statistics-targets -->
+<!-- /tidemark-statistics-tabled -->
 
 ## Screens and Uncertain Anchors
 
@@ -75,7 +73,7 @@ The figure below sets each gauge's mean height above its neighbor beside its med
 
 <!-- tidemark-statistics-published -->
 
-Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.7 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at each gauge spread no wider than at the anchors, so each residual there is almost all the gauge's own share of [the residual's parts](../methods/comparison.md#the-residual-and-its-parts), $\epsilon_d - \epsilon_z$, the same at every pass.
+Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.7 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at each gauge spread wider than at some anchor.
 
 <!-- /tidemark-statistics-published -->
 
@@ -84,6 +82,8 @@ Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`
 Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its level dropped by 39.3 cm. Its hourly level averages 88.8 cm above Cutler Farris Wharf's from its first pass on 2025-04-17 until the step and 49.5 cm after it, and its readings between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests. The passes show the same step, a median residual of −84.2 cm over the 20 passes the screen keeps before it and −43.7 cm over the 55 after it, with a standard deviation of 4.5 and 7.0 cm on either side. The bias the table gives Town Pier therefore averages the residuals on either side of the step, and the step makes up most of its standard deviation.
 
 <!-- /tidemark-statistics-stepped -->
+
+The level after the drop is not one level. Over the sparse winter of 2025-26 it rose about 15 cm, then fell about 20 cm from February to May 2026, so a window of 90 days either side of 2026-04-10 reads a second drop of about 16 cm though the daily means hold flat across that day. The record holds no winter before the drop, so the swing cannot yet be told from a second event, and `changes.toml` records none until a year on either side, or the operator, settles whether the spring decline is one.
 
 ## The Brook Against the Harbor
 

@@ -21,7 +21,7 @@ from tidemark.tooling.cli.cite      import cite
 from tidemark.tooling.cli.clean     import clean
 from tidemark.tooling.cli.compare   import compare
 from tidemark.tooling.cli.downloads import downloads
-from tidemark.tooling.cli.fetch     import coast, gauges, geoid, gnss, swot
+from tidemark.tooling.cli.fetch     import coast, gauges, geoid, gnss, swot, tides
 from tidemark.tooling.cli.login     import aviso, earthdata, usgs
 from tidemark.tooling.cli.measure   import measure
 from tidemark.tooling.cli.pack      import pack
@@ -72,6 +72,7 @@ app["fetch"].command(gauges)
 app["fetch"].command(geoid)
 app["fetch"].command(gnss)
 app["fetch"].command(swot)
+app["fetch"].command(tides)
 app["login"].command(aviso)
 app["login"].command(earthdata)
 app["login"].command(usgs)

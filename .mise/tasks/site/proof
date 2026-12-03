@@ -9,12 +9,12 @@ import { globSync, readFileSync } from "node:fs"
 import { join }                   from "node:path"
 
 import { PLATE_MARK, SLOTS, slotted } from "./.vitepress/lib/shared/drawing/paint.ts"
-import { declaredIn }                 from "./.vitepress/tests/common/sheet/declared.ts"
-import { flatOpacitiesIn }            from "./.vitepress/tests/common/sheet/opacities.ts"
-import { Sheet }                      from "./.vitepress/tests/common/sheet/sheet.ts"
+import { declaredIn }                 from "../tests/site/common/sheet/declared.ts"
+import { flatOpacitiesIn }            from "../tests/site/common/sheet/opacities.ts"
+import { Sheet }                      from "../tests/site/common/sheet/sheet.ts"
 import {
   HIGHLIGHTED, elementsIn, figured, marksIn, nested, overfineIn, styledIn, stylesIn
-} from "./.vitepress/tests/common/harness/markup.ts"
+} from "../tests/site/common/harness/markup.ts"
 
 const under = (suffix) => globSync(`**/*${suffix}`, { cwd: ".vitepress/dist" })
   .map((file) => readFileSync(join(".vitepress/dist", file), "utf8"))

@@ -29,7 +29,7 @@ from tidemark.analysis.matchup.pairing   import Pairing, gathered
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import checked
 from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
-from tidemark.analysis.tides.frames      import READ
+from tidemark.analysis.tides.frames      import HeadFrame, READ
 from tidemark.analysis.tides.pairs       import TidePairs
 from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
 from tidemark.sources.gauges.ratings     import Ratings
@@ -85,13 +85,14 @@ from tidemark.sources.swot.samples       import Samples
         ),
         Operation(
             does = (
-                "Subtract the gauge level, dropping each pixel whose two readings sit "
-                "further apart than the window or that sits closer to the coast than "
-                "the set distance, then subtract the median difference of each product "
-                "and correction at the gauge so only the scatter remains"
+                "Subtract the gauge level, plus the pass's head where the gauge's head "
+                "is set, dropping each pixel whose two readings sit further apart than "
+                "the window or that sits closer to the coast than the set distance, "
+                "then subtract the median difference of each product and correction at "
+                "the gauge so only the scatter remains"
             ),
             runs     = (Pairing.leveled, PipelineConfig.seaward),
-            settings = ("window_minutes", "min_coast_distance_m")
+            settings = ("window_minutes", "heads", "min_coast_distance_m")
         ),
         Operation(
             does = (
@@ -106,6 +107,7 @@ from tidemark.sources.swot.samples       import Samples
 )
 def measurements(
     config    : PipelineConfig,
+    heads     : HeadFrame,
     pairs     : PairFrame,
     ratings   : Ratings,
     residuals : ResidualFrame,
@@ -115,7 +117,8 @@ def measurements(
 ) -> Measured:
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
-    the gauge's level at the sample's instant, one gauge at a time, leaving
+    the gauge's level at the sample's instant, plus the head of the sample's
+    pass where `heads` names one for the gauge, one gauge at a time, leaving
     out each pass the screen sets aside at that gauge, and measures how far
     each product's height above the mean sea surface departs from that level
     once the gauge's median comes out, at each gauge and across the gauges
@@ -130,6 +133,8 @@ def measurements(
         config: The settings naming the radius, the window, how far off the
                 screen keeps a pass, and the fewest samples and passes a row
                 rests on.
+        heads: The head of each pass at each gauge `PipelineConfig.heads`
+               names.
         pairs: Each pass paired with the gauge's level at its instant.
         ratings: The lab's rating of each gauge.
         residuals: Each gauge's summary of its residuals.
@@ -139,6 +144,7 @@ def measurements(
     """
     with Measure.over(
         config   = config,
+        heads    = heads,
         ratings  = ratings,
         samples  = samples,
         screened = pairs.filter(screened(config)).select(
@@ -512,7 +518,8 @@ def departures(measurements: Measured) -> DepartureFrame:
 @Process(
     summary = (
         "Matches each SWOT height to the gauge's water level at the moment of the "
-        "pass, and reads the gauge from its fitted tide at that moment as well."
+        "pass, plus the pass's head where the gauge's head is set, and reads the "
+        "gauge from its fitted tide at that moment as well."
     ),
     operations = (
         Operation(
@@ -535,11 +542,12 @@ def departures(measurements: Measured) -> DepartureFrame:
             does = (
                 "Estimate the gauge level at the moment of the pass by drawing a "
                 "straight line between the reading just before the pass and the "
-                "reading just after it. Skip the pass if those two readings sit "
-                "further apart than the window"
+                "reading just after it, then add the pass's head where the gauge's "
+                "head is set. Skip the pass if those two readings sit further apart "
+                "than the window"
             ),
             runs     = (Pairing.leveled,),
-            settings = ("window_minutes",)
+            settings = ("window_minutes", "heads")
         ),
         Operation(
             does = "Take the residual: the SWOT height minus the gauge level",
@@ -573,17 +581,19 @@ def departures(measurements: Measured) -> DepartureFrame:
 )
 def pairings(
     config   : PipelineConfig,
+    heads    : HeadFrame,
     heights  : PassHeightFrame,
     ratings  : Ratings,
     series   : list[Snapshot[GaugeSeries]],
     stations : StationFrame
 ) -> Matched:
     """
-    Pairs each pass over every gauge the lab keeps with the gauge's level at
-    the pass's instant, reads the gauge there from its fitted tide as well,
-    and counts the readings each screen removes from each gauge's series
-    over the days its passes span, reading each series once for all three
-    and several gauges at a time.
+    Pairs each pass over every gauge the lab keeps with the gauge's level
+    at the pass's instant, plus the pass's head where `heads` names one for
+    the gauge, reads the gauge there from its own fitted tide as well, and
+    counts the readings each screen removes from each gauge's series over
+    the days its passes span, reading each series once for all three and
+    several gauges at a time.
 
     The screens count every reading of a gauge the lab does not trust and,
     at every other gauge, each reading a QARTOD test failed and each other
@@ -595,6 +605,8 @@ def pairings(
         config: The settings naming the window between two readings, the
                 gauges reading a dry bed, and the stretches hidden at each
                 anchor and the seed they are drawn from.
+        heads: The head of each pass at each gauge `PipelineConfig.heads`
+               names.
         heights: The height each pass gives at each gauge.
         ratings: The lab's rating of each gauge.
         series: The snapshot of each gauge's series.
@@ -607,7 +619,7 @@ def pairings(
             pairing.pairs, pairing.removed, pairing.station,
             TidePairs.fitted(config, pairing, placed)
         ),
-        gauges = Pairing.over(config, heights, ratings, series)
+        gauges = Pairing.over(config, heads, heights, ratings, series)
     )
     tides = TidePairs.joined(fit for *_, fit in gauges)
     keys  = [KEY, "cycle_number", "pass_number"]

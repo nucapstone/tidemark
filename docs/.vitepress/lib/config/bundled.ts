@@ -66,10 +66,10 @@ function shipping(bundle: Rolldown.OutputBundle, modules: Iterable<string>): str
  *   bundle  : The client's build, as the bundle's hook reads it.
  *   modules : The id of each module in the client's module graph.
  *   root    : The folder a relative path in `bundle` starts from.
- *   docs    : The folder whose `node_modules` holds each of `COPIED`.
+ *   docs    : The folder holding `.vitepress`, beside which the repository's `node_modules` holds each of `COPIED`.
  */
 export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string>, root: string, docs: string): Record<string, Carried> {
-  const folders = new Map(COPIED.map(name => [name, path.join(docs, 'node_modules', name)]))
+  const folders = new Map(COPIED.map(name => [name, path.join(path.dirname(docs), 'node_modules', name)]))
   for (const file of shipping(bundle, modules)) {
     const [held, folder, name] = INSTALLED.exec(file) ?? []
     if (held && folder && name) folders.set(name, path.resolve(root, file.slice(0, held.length - 1)))
@@ -84,7 +84,7 @@ export function recorded(bundle: Rolldown.OutputBundle, modules: Iterable<string
  * build where the two differ.
  *
  * Args:
- *   docs: The folder holding `.vitepress`, where the record sits, and the `node_modules` holding each of `COPIED`.
+ *   docs: The folder holding `.vitepress`, where the record sits, beside which the repository's `node_modules` holds each of `COPIED`.
  */
 export function bundled(docs: string) {
   const file = path.join(docs, '.vitepress', RENDERED, 'bundled.json')

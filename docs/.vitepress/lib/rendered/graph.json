@@ -363,6 +363,31 @@
         "reads": ["crossings"]
     },
     {
+        "kind"     : "object",
+        "name"     : "ec2015",
+        "promises" : null,
+
+        "says":
+            "Takes a snapshot of the EC2015 tidal database `tidemark fetch tides` cuts into `data/gauges/ec2015/` around every gauge's reach, on every run",
+
+        "process": {
+            "summary"    :
+                "Records a checksum of the EC2015 tidal database, so the heads step reruns when it changes.",
+            "fetched"    : ["tidemark fetch tides"],
+            "operations" : [{
+                "does"     : "",
+                "items"    : [],
+                "runs"     : ["TidalDatabase.over", "Snapshot.of"],
+                "settings" : [
+                    {"default": 50000, "name": "reach_m"},
+                    {"default": 50000, "name": "unsmoothed_reach_m"}
+                ]
+            }]
+        },
+
+        "reads": ["catalog"]
+    },
+    {
         "kind" : "table",
         "name" : "gaps",
 
@@ -486,6 +511,94 @@
     },
     {
         "kind" : "table",
+        "name" : "heads",
+
+        "says":
+            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.taken` keeps for it, which its height reduces",
+
+        "process": {
+            "summary"    :
+                "Reads how far the water each pass's pixels see stands above the water at the gauge at the pass's instant, at each gauge whose head is set, for the pairings and measurements steps to add to the gauge's level.",
+            "fetched"    : [],
+            "operations" : [
+                {
+                    "over"     : "by source",
+                    "branches" : [
+                        {
+                            "name"       : "NOAA",
+                            "operations" : [{
+                                "does"     :
+                                    "Take NOAA's predicted tide at the harmonic station the head names less its predicted tide at the gauge, both at the pass's instant",
+                                "items"    : [],
+                                "runs"     : ["Heads.noaa", "CoopsPredictions.at"],
+                                "settings" : [{
+                                    "name"    : "heads",
+                                    "default" : {
+                                        "NWLON_8419870": {
+                                            "fitted"  : null,
+                                            "source"  : "noaa",
+                                            "station" : "8423898"
+                                        }
+                                    }
+                                }]
+                            }]
+                        },
+                        {
+                            "name"       : "EC2015",
+                            "operations" : [
+                                {
+                                    "does"     :
+                                        "Keep the samples each pass reduces to its height",
+                                    "items"    : [],
+                                    "runs"     : ["Samples.taken"],
+                                    "settings" : [
+                                        {"default": 5000, "name": "radius_m"},
+                                        {"default": 5, "name": "min_samples"}
+                                    ]
+                                },
+                                {
+                                    "does"  :
+                                        "Fit the tide to the gauge's own readings over the days the head names, carry each constituent to every pixel by the ratio of EC2015's constants at the pixel and at the gauge, and take the median tide over the pass's pixels less the fitted tide at the gauge",
+                                    "items" : [],
+                                    "runs"  : ["Heads.ec2015", "fitted", "synthesized"],
+                                    "settings": [{
+                                        "name"    : "heads",
+                                        "default" : {
+                                            "NWLON_8419870": {
+                                                "fitted"  : null,
+                                                "source"  : "noaa",
+                                                "station" : "8423898"
+                                            }
+                                        }
+                                    }]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "does"     :
+                        "Stack the heads of every gauge whose head is set into one table",
+                    "items"    : [],
+                    "runs"     : ["Heads.frame"],
+                    "settings" : []
+                }
+            ]
+        },
+
+        "promises": {
+            "model"     : "HeadSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["ec2015", "heights", "predictions", "samples", "series", "stations"]
+    },
+    {
+        "kind" : "table",
         "name" : "heights",
 
         "says":
@@ -559,7 +672,7 @@
                     "does"     :
                         "Use Level 3 where enough pixels remain, else Level 2, else no height",
                     "items"    : [],
-                    "runs"     : ["heights"],
+                    "runs"     : ["Samples.taken"],
                     "settings" : [{"default": 5, "name": "min_samples"}]
                 },
                 {
@@ -774,7 +887,7 @@
         "promises" : null,
 
         "says":
-            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, one gauge at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
+            "Pairs every sample within `radius_m` of each gauge the lab keeps with the gauge's level at the sample's instant, plus the head of the sample's pass where `heads` names one for the gauge, one gauge at a time, leaving out each pass the screen sets aside at that gauge, and measures how far each product's height above the mean sea surface departs from that level once the gauge's median comes out, at each gauge and across the gauges under each condition",
 
         "process": {
             "summary"    :
@@ -817,11 +930,21 @@
                 },
                 {
                     "does"     :
-                        "Subtract the gauge level, dropping each pixel whose two readings sit further apart than the window or that sits closer to the coast than the set distance, then subtract the median difference of each product and correction at the gauge so only the scatter remains",
+                        "Subtract the gauge level, plus the pass's head where the gauge's head is set, dropping each pixel whose two readings sit further apart than the window or that sits closer to the coast than the set distance, then subtract the median difference of each product and correction at the gauge so only the scatter remains",
                     "items"    : [],
                     "runs"     : ["Pairing.leveled", "PipelineConfig.seaward"],
                     "settings" : [
                         {"default": 30, "name": "window_minutes"},
+                        {
+                            "name"    : "heads",
+                            "default" : {
+                                "NWLON_8419870": {
+                                    "fitted"  : null,
+                                    "source"  : "noaa",
+                                    "station" : "8423898"
+                                }
+                            }
+                        },
                         {"default": 1, "name": "min_coast_distance_m"}
                     ]
                 },
@@ -838,7 +961,9 @@
             ]
         },
 
-        "reads": ["pairs", "ratings", "residuals", "samples", "series", "stations"]
+        "reads": [
+            "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
+        ]
     },
     {
         "kind"     : "object",
@@ -895,11 +1020,11 @@
         "promises" : null,
 
         "says":
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, reads the gauge there from its fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time",
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, plus the pass's head where `heads` names one for the gauge, reads the gauge there from its own fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time",
 
         "process": {
             "summary"    :
-                "Matches each SWOT height to the gauge's water level at the moment of the pass, and reads the gauge from its fitted tide at that moment as well.",
+                "Matches each SWOT height to the gauge's water level at the moment of the pass, plus the pass's head where the gauge's head is set, and reads the gauge from its fitted tide at that moment as well.",
             "fetched"    : [],
             "operations" : [
                 {
@@ -915,10 +1040,22 @@
                 },
                 {
                     "does"     :
-                        "Estimate the gauge level at the moment of the pass by drawing a straight line between the reading just before the pass and the reading just after it. Skip the pass if those two readings sit further apart than the window",
+                        "Estimate the gauge level at the moment of the pass by drawing a straight line between the reading just before the pass and the reading just after it, then add the pass's head where the gauge's head is set. Skip the pass if those two readings sit further apart than the window",
                     "items"    : [],
                     "runs"     : ["Pairing.leveled"],
-                    "settings" : [{"default": 30, "name": "window_minutes"}]
+                    "settings" : [
+                        {"default": 30, "name": "window_minutes"},
+                        {
+                            "name"    : "heads",
+                            "default" : {
+                                "NWLON_8419870": {
+                                    "fitted"  : null,
+                                    "source"  : "noaa",
+                                    "station" : "8423898"
+                                }
+                            }
+                        }
+                    ]
                 },
                 {
                     "does": "Take the residual: the SWOT height minus the gauge level",
@@ -963,7 +1100,7 @@
             ]
         },
 
-        "reads": ["heights", "ratings", "series", "stations"]
+        "reads": ["heads", "heights", "ratings", "series", "stations"]
     },
     {
         "kind" : "table",
@@ -986,7 +1123,7 @@
                 "`gap_minutes` is 0 or more",
                 "`tide_error`, where filled, is 0 or more",
                 "Only `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
-                "It carries exactly its 12 columns, each of its declared type"
+                "It carries exactly its 13 columns, each of its declared type"
             ]
         },
 
@@ -1018,6 +1155,37 @@
         },
 
         "reads": ["catalog"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "predictions",
+        "promises" : null,
+
+        "says":
+            "Takes a snapshot of the predicted tide `tidemark fetch tides` keeps under `data/gauges/predictions/` for each harmonic station a head read from NOAA reads, the one it names and the gauge's own, on every run",
+
+        "process": {
+            "summary"    :
+                "Records a checksum of NOAA's predicted tide at each harmonic station a head reads, so the heads step reruns when new predictions arrive.",
+            "fetched"    : ["tidemark fetch tides"],
+            "operations" : [{
+                "does"     : "",
+                "items"    : [],
+                "runs"     : ["predicted", "Snapshot.of"],
+                "settings" : [{
+                    "name"    : "heads",
+                    "default" : {
+                        "NWLON_8419870": {
+                            "fitted"  : null,
+                            "source"  : "noaa",
+                            "station" : "8423898"
+                        }
+                    }
+                }]
+            }]
+        },
+
+        "reads": ["stations"]
     },
     {
         "kind"     : "object",
@@ -1517,8 +1685,8 @@
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`gap_minutes` is 0 or more",
                 "`tide_error`, where filled, is 0 or more",
-                "`cycle_number`, `pass_number`, `height_ellipsoid`, `height_navd88_2010`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, `time_start`, `gap_minutes`, `level_navd88`, `residual`, `northbound`, and `screened` are never empty",
-                "It carries exactly its 35 columns, each of its declared type"
+                "Only `cross_track_distance`, `frame_shift`, `geoid_height`, `gnss_station`, `half_swath`, `height_navd88`, `land_shift`, `rate_up_nad83`, `sample_uncertainty`, `spread_excess`, `uncertainty`, `uncertainty_analytic`, `uncertainty_bootstrap`, `uncertainty_swot`, `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
+                "It carries exactly its 36 columns, each of its declared type"
             ]
         },
 

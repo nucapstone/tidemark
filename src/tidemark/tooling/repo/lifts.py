@@ -508,14 +508,14 @@ class Requirements(Manager):
 
 class Site(Manager):
     """
-    The packages `docs/package.json` pins for the site, read through `bun
+    The packages `package.json` pins for the site, read through `bun
     outdated`, which draws a table naming the latest release of each one
     that trails it. Each is moved to the newest release the window holds
     back no further, dated through `bun info`, and checked against the
     advisories `bun audit` reports.
     """
 
-    folder: ClassVar[Path] = Path("docs")
+    folder: ClassVar[Path] = Path()
 
     @classmethod
     def lifted(
@@ -527,10 +527,10 @@ class Site(Manager):
     ) -> Lift | None:
         """
         Builds the lift of the package `name` from `current` to the newest
-        stable release no later than `newest` that is older than the
-        window `docs/bunfig.toml` sets, dated through `bun info`, with each
-        advisory `audited` names against the package whose range leaves it
-        out, or nothing where no release inside that bound passes `current`.
+        stable release no later than `newest` that is older than the window
+        `bunfig.toml` sets, dated through `bun info`, with each advisory
+        `audited` names against the package whose range leaves it out,
+        or nothing where no release inside that bound passes `current`.
         A version PEP 440 cannot read is passed over, since npm's semver
         allows one only with a prerelease tag.
         """
@@ -614,7 +614,7 @@ class Site(Manager):
     @classmethod
     def window(cls) -> int:
         """
-        Reads the seconds `docs/bunfig.toml` holds a release back for, which
+        Reads the seconds `bunfig.toml` holds a release back for, which
         Bun's `install.minimumReleaseAge` sets.
         """
         return parse(
@@ -623,12 +623,12 @@ class Site(Manager):
 
     def write(self, root: Path):
         """
-        Writes each latest release into `docs/package.json` as an exact pin,
-        and into the `overrides` entry holding the same package where one
-        does, then refreshes `docs/bun.lock` through `bun update`, which
-        moves each package the lockfile resolves beneath the pins to the
-        newest release its declared range admits. A lift holding no site pin
-        writes neither file.
+        Writes each latest release into `package.json` as an exact pin, and
+        into the `overrides` entry holding the same package where one does,
+        then refreshes `bun.lock` through `bun update`, which moves each
+        package the lockfile resolves beneath the pins to the newest release
+        its declared range admits. A lift holding no site pin writes neither
+        file.
         """
         if not self.lifts:
             return
@@ -914,9 +914,9 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         Writes every lift into the checkout at `root` in the managers'
         order, then locks the tools the lift pins, installs them,
         re-resolves every lockfile through `lock:sync`, and renders each
-        file `docs:render` writes or lays out, `docs/package.json` among
-        them. That render keeps the pin table in `.claude/CLAUDE.md`
-        current, writing the version of each tool the lift moved.
+        file `docs:render` writes or lays out, `package.json` among them.
+        That render keeps the pin table in `.claude/CLAUDE.md` current,
+        writing the version of each tool the lift moved.
         """
         for manager in self.found:
             manager.write(root)
