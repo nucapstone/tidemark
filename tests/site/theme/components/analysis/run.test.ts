@@ -16,7 +16,7 @@ const PLAN  = analysis.laid()
  * where each step and edge stands and which bands the command line lays.
  */
 function running() {
-  const run               = new Run(PLAN)
+  const run               = new Run(() => PLAN)
   document.body.innerHTML = plate.analysisGraph(PLAN)
   const drawn             = document.body.querySelector('svg')!
   const bands             = mount(defineComponent({ setup: () => () => run.bands() }))
@@ -114,5 +114,26 @@ describe('what a run lays on the drawing and the line', () => {
     await after(DURATIONS.compute)
     run.start('catalog')
     expect(staged()).toMatchObject({ catalog: 'now', tracks: 'out' })
+  })
+})
+
+describe('the fetches a run sets back', () => {
+  test('sets back each fetch feeding no step it computes, and clears the mark once it rests', () => {
+    const { run, staged, svg } = running()
+    const fetches              = () => Object.fromEntries([...svg.querySelectorAll<SVGElement>('[data-fetch]')]
+      .map(box => [box.dataset.fetch!, box.dataset.run]))
+    run.start('cycles')
+    staged()
+    expect(fetches()).toStrictEqual({
+      'tidemark fetch coast'  : 'out',
+      'tidemark fetch gauges' : 'out',
+      'tidemark fetch geoid'  : 'out',
+      'tidemark fetch gnss'   : 'out',
+      'tidemark fetch swot'   : '',
+      'tidemark fetch tides'  : 'out'
+    })
+    run.rest()
+    staged()
+    expect(Object.values(fetches())).toStrictEqual(PLAN.fetches.map(() => ''))
   })
 })

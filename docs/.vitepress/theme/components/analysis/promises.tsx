@@ -154,7 +154,7 @@ export const TablePromises = defineComponent({
 
   setup() {
     const plan   = analysis.laid()
-    const order  = plan.bands.flat()
+    const order  = plan.columns.flat()
     const held   = shallowRef(order.find(step => step.promises)!)
     const choice = new Choice(held, order)
 

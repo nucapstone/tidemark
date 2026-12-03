@@ -1,8 +1,8 @@
 import { defineAsyncComponent } from 'vue'
 
 /**
- * The analysis graph, loaded apart from the page holding it, since its layout
- * carries dagre.
+ * The analysis graph, loaded apart from the page holding it, since it lays out
+ * every step and the process each opens into.
  */
 export const AnalysisGraph = defineAsyncComponent(async () =>
   (await import('../analysis/graph.tsx')).AnalysisGraph)

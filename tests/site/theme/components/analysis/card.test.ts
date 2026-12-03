@@ -1,13 +1,19 @@
 // @vitest-environment happy-dom
-import { Card }             from '@tidemark/kit/chrome'
-import { PAUSES }           from '@tidemark/kit/drawing'
-import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
+import { Card }                 from '@tidemark/kit/chrome'
+import { PAUSES }               from '@tidemark/kit/drawing'
+import { mount }                from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
 
 import * as analysis     from '../../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
+import * as sheet        from '../../../../../docs/.vitepress/lib/shared/analysis/sheet.ts'
 import { stepCard }      from '../../../../../docs/.vitepress/theme/components/analysis/card.tsx'
 import { AnalysisGraph } from '../../../../../docs/.vitepress/theme/components/analysis/graph.tsx'
 import { after, test }   from '../../../common/harness/mounting.ts'
+
+vi.mock(import('@tidemark/kit/chrome'), async original => ({
+  ...await original(),
+  SEATING: { edge: 20, gap: 8 }
+}))
 
 const SHUT = PAUSES.step
 
@@ -49,11 +55,17 @@ describe('the card a step opens', () => {
     expect(card()!.querySelector('div > span:last-child')!.textContent).toBe('object')
   })
 
-  test('sets the code in the step’s sentence as code, rather than printing its backticks', async () => {
-    await graph().point('anchors')
-    const said = card()!.querySelector('p')!
-    expect(said.querySelector('code')!.textContent).toBe('Catalog.anchors')
-    expect(said.textContent).not.toContain('`')
+  test('sets the code in the sentence of a step declaring no process as code, rather than printing its backticks', () => {
+    const lone: analysis.Step[] = [{ kind: 'object', name: 'alone', reads: [], says: 'Read by `Catalog.anchors`' }]
+    const plan                  = analysis.laid(lone)
+    const drawn                 = mount({
+      setup: () => {
+        const opened = new Card<analysis.Step>(SHUT)
+        return () => stepCard(lone[0]!, plan, opened)
+      }
+    })
+    expect(drawn.find('p code').text()).toBe('Catalog.anchors')
+    expect(drawn.find('p').text()).not.toContain('`')
   })
 
   test('sets the step’s words in the color its mark takes as text, apart from its band’s hue', async () => {
@@ -63,13 +75,56 @@ describe('the card a step opens', () => {
     expect(analysis.word(mark)).not.toBe(analysis.ink(mark))
   })
 
-  test('stands the step’s layer up the band, the tick of its own layer drawn long', async () => {
+  test('stands the step’s column up the band, the tick of its own column drawn long', async () => {
     await graph().point('looks')
     const staff = card()!.querySelector('[role="img"]')!
-    expect(staff.getAttribute('aria-label')).toBe(`Layer 5 of ${analysis.laid().bands.length}`)
+    expect(staff.getAttribute('aria-label')).toBe(`Column 5 of ${analysis.laid().columns.length}`)
     expect([...staff.children].findIndex(tick => 'on' in (tick as HTMLElement).dataset)).toBe(4)
   })
 
+})
+
+/**
+ * Every setting and function an operation names, in the order `operations`
+ * runs them, a split's branches one after another.
+ */
+const named = (operations: readonly (sheet.Operation | sheet.Split)[]): string[] =>
+  operations.flatMap(one => sheet.splits(one)
+    ? one.branches.flatMap(branch => named(branch.operations))
+    : [...one.settings.map(sheet.said), ...one.runs])
+
+describe('the process the card sets out', () => {
+  const heights = analysis.by(analysis.STEPS, 'heights')!.process!
+
+  test('sets the step’s summary in place of its sentence, as its open box does', async () => {
+    await graph().point('heights')
+    expect(card()!.querySelector('p')!.textContent).toBe(heights.summary)
+    expect(card()!.textContent).not.toContain(analysis.by(analysis.STEPS, 'heights')!.says)
+  })
+
+  test('sets out every operation in order, each setting beside its default and each function it runs', async () => {
+    await graph().point('heights')
+    const flow = card()!.querySelector('ol')!
+    expect(flow.children).toHaveLength(heights.operations.length)
+    expect([...card()!.querySelectorAll('ol span:not(:first-child)')].map(part => part.textContent))
+      .toStrictEqual(named(heights.operations))
+    expect(card()!.textContent).toContain('radius_m = 5000')
+  })
+
+  test('sets a split’s branches side by side under what it splits by, each under its name', async () => {
+    await graph().point('heights')
+    const sides = heights.operations.find(sheet.splits)!
+    const split = card()!.querySelector('ol > li:nth-child(2) > div')!
+    expect(split.querySelector('span')!.textContent).toBe(sides.over)
+    expect([...split.querySelectorAll(':scope > div > div > span:first-child')].map(name => name.textContent))
+      .toStrictEqual(sides.branches.map(branch => branch.name))
+  })
+
+  test('holds the card one seating edge inside the window, scrolling within it where it runs taller', async () => {
+    await graph().point('heights')
+    expect(card()!.style.maxHeight).toBe('calc(100dvh - 40px)')
+    expect(card()!.className).toContain('overflow-y-auto')
+  })
 })
 
 describe('the well of the card', () => {

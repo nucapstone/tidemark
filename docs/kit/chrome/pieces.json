@@ -12,8 +12,8 @@
                 "says" :
                     "The card opens beside the mark a reader reaches for and closes a beat after they leave."
             }],
-            "exports"  : ["Card", "OPEN"],
-            "sources"  : ["card.tsx"]
+            "exports"  : ["Card", "OPEN", "SEATING"],
+            "sources"  : ["card.tsx", "seating.ts"]
         },
         {
             "key"      : "mark-key",

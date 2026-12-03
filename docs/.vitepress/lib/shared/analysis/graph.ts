@@ -1,11 +1,10 @@
-import { type EdgeLabel, type GraphLabel, type NodeLabel, graphlib, layout } from '@dagrejs/dagre'
-import type { Point } from '@tidemark/kit/drawing'
-
-import { GRAPH, type Graph }     from './schemas.ts'
-import { closure }               from '../common/closure.ts'
-import source                    from '../../rendered/graph.json' with { type: 'json' }
-import { type Slot, token }      from '../drawing/paint.ts'
-import { type RoleName, swatch } from '../identity/palette.ts'
+import { depths, laned, placed, seated, sized, threaded } from './place.ts'
+import { GRAPH, type Graph }                  from './schemas.ts'
+import { type Piece, type Process, piecesOf, sheetOf, summaryOf } from './sheet.ts'
+import { closure }                            from '../common/closure.ts'
+import source                                 from '../../rendered/graph.json' with { type: 'json' }
+import { type Slot, token }                   from '../drawing/paint.ts'
+import { type RoleName, swatch }              from '../identity/palette.ts'
 
 export interface Edge {
   from : string
@@ -13,31 +12,41 @@ export interface Edge {
 }
 
 /**
- * The graph once laid out, where `columns` holds the column each edge spanning
- * more than one layer descends, keyed by the edge in `edges` it belongs to.
+ * A `tidemark fetch` subcommand, drawn ahead of the graph, beside the steps
+ * taking a snapshot of a directory it writes.
+ */
+export interface Fetch {
+  feeds : readonly string[]
+  name  : string
+}
+
+/**
+ * The graph once laid out. `columns` holds the steps of each column from left
+ * to right, each from the top down, `at` the seat of every step and every
+ * fetch, `feeds` an edge from each fetch to each step it feeds, `moved` how
+ * far each step stands below its top in the free layout, `sheets` the process
+ * each open step draws beneath its head, `told` the summary each step sets
+ * beneath its name in the expanded view, and `ways` the lane each edge
+ * spanning several columns takes through each column it crosses, from left
+ * to right.
  */
 export interface Laid {
   at      : Map<string, Seat>
-  bands   : Step[][]
-  columns : ReadonlyMap<Edge, number>
+  columns : Step[][]
   edges   : readonly Edge[]
+  feeds   : readonly Edge[]
+  fetches : readonly Fetch[]
   graph   : Graph
   height  : number
+  moved   : ReadonlyMap<string, number>
+  sheets  : ReadonlyMap<string, Piece>
   steps   : readonly Step[]
+  told    : ReadonlyMap<string, Piece>
+  ways    : ReadonlyMap<Edge, readonly Seat[]>
   width   : number
 }
 
 export type Mark = keyof typeof SLOT
-
-/**
- * What dagre hands back, as where each step's box is centered, where each edge
- * spanning more than one layer descends, and how tall the layers stand.
- */
-interface Plot {
-  center : (name: string) => Point
-  column : (edge: Edge) => number
-  height : number
-}
 
 /**
  * What the check on a step's table states to a reader, meaning the schema it
@@ -50,9 +59,10 @@ export interface Promises {
 }
 
 /**
- * Where a step sits once the graph has been laid out. Both edges are set once
- * beside the center, since the routing, the drawing, and the tide each measure
- * from a border.
+ * Where a step or a fetch sits once the graph has been laid out, `depth`
+ * counting the step columns from the first, which a fetch stands ahead of at
+ * -1. Both edges are set once beside the center, since the routing, the
+ * drawing, and the tide each measure from a border.
  */
 export interface Seat {
   readonly depth : number
@@ -64,24 +74,37 @@ export interface Seat {
   readonly y     : number
 }
 
+/**
+ * Where a reader has set the graph, meaning the steps open into their process,
+ * how far each step moved up or down its column stands below its top in the
+ * free layout, and whether the graph stands expanded.
+ */
+export interface Seen {
+  opened? : ReadonlySet<string>
+  pins?   : ReadonlyMap<string, number>
+  told?   : boolean
+}
+
 export interface Step {
   kind      : StepKind
   name      : string
   reads     : readonly string[]
   says      : string
+  process?  : Process | null
   promises? : Promises | null
 }
 
-type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
+type StepKind = Exclude<Mark, 'entry' | 'fetch' | (typeof TIDES)[number]>
 
 /**
  * Which slot of the drawing vocabulary paints each mark. The step kinds the
- * package declares are the members other than the entry and the two tides, and
- * the suite rather than the compiler holds each kind the package adds to a
- * slot.
+ * package declares are the members other than the entry, the fetch, and the
+ * two tides, and the suite rather than the compiler holds each kind the
+ * package adds to a slot.
  */
 export const SLOT = {
   entry  : 'accent',
+  fetch  : 'faint',
   from   : 'sand',
   into   : 'trace',
   object : 'pulse',
@@ -106,45 +129,6 @@ export const WORDS = {
 } as const satisfies Partial<Record<Mark, RoleName>>
 
 /**
- * Lays the steps out through dagre, which sorts them into layers, orders each
- * layer to keep the edges from crossing, and stands each edge spanning more
- * than one layer on a column of its own, clear of every box it passes.
- *
- * Steps sharing a layer, the steps they read, and the steps reading them are
- * laid out alike, so they take their spots in the order the package declares
- * them, whichever order dagre left them in, and their edges trade with them.
- */
-function plotted(steps: readonly Step[], declared: readonly Edge[], w: number, graph: Graph): Plot {
-  const { box, route, rows } = graph
-  const plot                 = new graphlib.Graph<GraphLabel, NodeLabel, EdgeLabel>()
-    .setGraph({ edgesep: route.apart, nodesep: box.gutter, ranksep: rows.gap })
-
-  steps.forEach(step => plot.setNode(step.name, { height: box.height, width: w }))
-  declared.forEach(one => plot.setEdge(one.from, one.to, { labelpos: 'c' }))
-  layout(plot)
-
-  const across = (name: string): number => plot.node(name).x!
-  const twin   = (step: Step): string => JSON.stringify([
-    plot.node(step.name).y,
-    declared.filter(one => one.to === step.name)
-      .map(one => one.from)
-      .toSorted(),
-    declared.filter(one => one.from === step.name).map(one => one.to)
-  ])
-  const spots = new Map([...Map.groupBy(steps, twin).values()].flatMap(group => {
-    const held = group.map(step => step.name).toSorted((one, two) => across(one) - across(two))
-    return group.map((step, index) => [step.name, held[index]!] as const)
-  }))
-  const spot = (name: string): string => spots.get(name)!
-
-  return {
-    center : name => [across(spot(name)), plot.node(spot(name)).y!],
-    column : one => plot.edge(spot(one.from), spot(one.to)).points![1]!.x,
-    height : plot.graph().height!
-  }
-}
-
-/**
  * Every step the named one descends from among `steps`, itself included, where
  * a read naming a step the graph does not declare is left out.
  */
@@ -163,15 +147,28 @@ export const by = (steps: readonly Step[], name: string): Step | undefined =>
   steps.find(step => step.name === name)
 
 /**
- * Every edge the graph declares, as a pair of step names.
- *
- * A read naming a step the graph does not declare draws no edge, since the
- * plate holds nowhere to draw it from.
+ * Every edge the graph declares, as a pair of step names, where a read naming
+ * a step the graph does not declare draws no edge, since the plate holds
+ * nowhere to draw it from.
  */
 export const edges = (steps: readonly Step[] = STEPS): Edge[] =>
   steps.flatMap(step => step.reads
     .filter(read => by(steps, read))
     .map(read => ({ from: read, to: step.name })))
+
+/**
+ * Every `tidemark fetch` subcommand a step names as writing what it reads,
+ * in name order, each beside the steps it feeds in name order.
+ */
+export function fetches(steps: readonly Step[] = STEPS): Fetch[] {
+  const named = Map.groupBy(
+    steps.flatMap(step => (step.process?.fetched ?? []).map(name => ({ name, step: step.name }))),
+    one => one.name
+  )
+  return [...named]
+    .toSorted(([one], [two]) => one.localeCompare(two))
+    .map(([name, list]) => ({ feeds: list.map(one => one.step).toSorted(), name }))
+}
 
 export const ink = (mark: Mark): string => token(SLOT[mark])
 
@@ -196,70 +193,73 @@ export const kinds = (steps: readonly Step[] = STEPS): Mark[] =>
   [...new Set(steps.map(markOf))].toSorted()
 
 export const label = (plan: Laid): string =>
-    `The ${plan.steps.length} steps of the analysis graph in ${plan.bands.length} layers, `
+    `The ${plan.steps.length} steps of the analysis graph in ${plan.columns.length} columns, `
   + `with ${plan.edges.length} edges between them, `
   + 'each drawn from the step it leaves into the step it reaches'
 
 /**
- * Gives every step a seat and every edge spanning more than one layer a column,
- * on a plate sized to hold them.
+ * Gives every step and every fetch a seat, on a plate sized to hold them.
  *
- * Every box is as wide as the longest name the graph declares, rounded up to
- * an even width so every box's middle lands on a whole unit, and the plate
- * holds every box and every column with `rows.edge` and half a gutter to spare
- * on each side, rounded up to a whole unit, and is one box wide for no step.
+ * Each step stands in the column of its depth, behind a column of the fetches
+ * where any step names one, each box as wide and tall as `sized` finds it.
+ * An edge spanning several columns takes a lane `route.lane` tall in each
+ * column it crosses, which `placed` settles beside the boxes of that column,
+ * so the edge passes between the boxes rather than under one. Two lanes stand
+ * `route.lane` apart, and a lane stands `box.gap` clear of a box. Each box and
+ * lane stands where `placed` finds, the plate holding every box with
+ * `plate.edge` beside its outer columns and `plate.top` above and below, lifted
+ * from the free layout's highest top so a moved step shifts no other column.
  *
  * Args:
  *   steps : The steps to lay out, which default to the ones the package
  *     declares.
- *   graph : How much room the boxes, the layers, and the edges are given.
+ *   graph : How much room the boxes, the columns, and the edges are given.
+ *   seen  : The steps opened and moved, and whether the graph is expanded.
  */
-export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH): Laid {
-  const { box, rows } = graph
-  const longest       = Math.max(1, ...steps.map(step => step.name.length))
-  const w             = 2 * Math.ceil(longest * box.text * box.advance / 2) + box.pad * 2
-  const declared      = edges(steps)
-  const plot          = plotted(steps, declared, w, graph)
-  const bands         = [...Map.groupBy(steps, step => plot.center(step.name)[1])]
+export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH, seen: Seen = {}): Laid {
+  const { box, plate, route } = graph
+  const fetched = fetches(steps)
+  const deep    = depths(steps)
+  const sheets  = piecesOf(steps.filter(step => seen.opened?.has(step.name)), sheetOf, graph.open.width, graph)
+  const told    = piecesOf(seen.told ? steps : [], summaryOf, graph.told.width, graph)
+  const size    = sized(steps, fetched, sheets, told, graph)
+  const columns = [...Map.groupBy(steps, step => deep.get(step.name)!)]
     .toSorted(([one], [two]) => one - two)
-    .map(([, band]) => band.toSorted((one, two) =>
-      plot.center(one.name)[0] - plot.center(two.name)[0]))
-  const depth = new Map(bands.flatMap((band, index) =>
-    band.map(step => [step.name, index] as const)))
-  const down = new Map(declared
-    .filter(one => depth.get(one.to)! > depth.get(one.from)! + 1)
-    .map(one => [one, plot.column(one)]))
-  const xs     = steps.map(step => Math.round(plot.center(step.name)[0]))
-  const reach  = rows.edge + box.gutter / 2
-  const first  = Math.min(0, ...xs.map(x => x - w / 2))
-  const last   = Math.max(w, ...xs.map(x => x + w / 2))
-  const room   = Math.ceil(reach + Math.max(0, ...[...down.values()].map(x => Math.max(first - x, x - last))))
-  const lo     = first - room
-  const at     = new Map<string, Seat>()
-
-  bands.forEach((band, index) => band.forEach(step => {
-    const [x, y] = plot.center(step.name)
-    const middle = Math.round(x) - lo
-    at.set(step.name, {
-      depth : index,
-      h     : box.height,
-      left  : middle - w / 2,
-      right : middle + w / 2,
-      w     : w,
-      x     : middle,
-      y     : rows.top + y - box.height / 2
-    })
-  }))
+    .map(([, column]) => column)
+  const named    = [fetched.map(fetch => fetch.name), ...columns.map(column => column.map(step => step.name))]
+  const declared = edges(steps)
+  const feeds    = fetched.flatMap(fetch => fetch.feeds.map(to => ({ from: fetch.name, to })))
+  const lanes    = laned([...feeds, ...declared], named)
+  const threads  = threaded(named, lanes)
+  const tops     = placed(
+    threads.columns,
+    threads.links,
+    name => size.get(name)?.h ?? route.lane,
+    seen.pins ?? new Map(),
+    (upper, lower) => size.has(upper) || size.has(lower) ? box.gap : route.lane
+  )
+  const lift  = plate.top - (tops.free.size > 0 ? Math.min(...tops.free.values()) : 0)
+  const top   = (name: string): number => tops.top.get(name)! + lift
+  const stood = seated(named, size, top, graph)
+  const ways  = new Map([...lanes].map(([edge, list]) =>
+    [edge, list.map(lane => stood.lane(lane, top(lane.name)))] as const))
+  const at    = stood.at
+  const seats = [...at.values(), ...[...ways.values()].flat()]
 
   return {
     at      : at,
-    bands   : bands,
-    columns : new Map([...down].map(([one, x]) => [one, Math.round(x - lo)])),
+    columns : columns.map(column => column.toSorted((one, two) => at.get(one.name)!.y - at.get(two.name)!.y)),
     edges   : declared,
+    feeds   : feeds,
+    fetches : fetched,
     graph   : graph,
-    height  : rows.top * 2 + Math.max(box.height, plot.height),
+    height  : Math.max(box.height, ...seats.map(seat => seat.y + seat.h)) + plate.top,
+    moved   : new Map(steps.map(step => [step.name, tops.top.get(step.name)! - tops.free.get(step.name)!] as const)),
+    sheets  : sheets,
     steps   : steps,
-    width   : last + room - lo
+    told    : told,
+    ways    : ways,
+    width   : stood.width
   }
 }
 
@@ -277,9 +277,9 @@ export const readers = (name: string, steps: readonly Step[] = STEPS): string[] 
 
 /**
  * The steps a run of the named one computes, meaning that step and every step
- * it descends from, in the order the plate draws them, layer by layer and left
- * to right, so each comes after every step it reads. Naming no step runs every
- * step the plate holds.
+ * it descends from, in the order the plate draws them, column by column and
+ * from the top down, so each comes after every step it reads. Naming no step
+ * runs every step the plate holds.
  *
  * Args:
  *   plan : The laid-out graph.
@@ -287,7 +287,7 @@ export const readers = (name: string, steps: readonly Step[] = STEPS): string[] 
  */
 export function runOf(plan: Laid, name?: string): string[] {
   const wanted = name === undefined ? null : above(name, plan.steps)
-  return plan.bands.flat()
+  return plan.columns.flat()
     .map(step => step.name)
     .filter(one => wanted?.has(one) ?? true)
 }

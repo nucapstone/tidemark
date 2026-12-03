@@ -8,7 +8,7 @@ export const CHAIN: analysis.Step[] = [
   { kind: 'table',  name: 'joined', reads: ['left', 'right'],    says: 'Returns the join' },
   { kind: 'object', name: 'fitted', reads: ['joined', 'source'], says: 'Returns the fit' }
 ]
-export const CROWDED: analysis.Step[] = [
+const CROWDED: analysis.Step[] = [
   { kind: 'object', name: 'top', reads: [], says: 'Returns the rows' },
   ...['one', 'two', 'three', 'four', 'five'].map((name): analysis.Step =>
     ({ kind: 'table', name, reads: ['top'], says: `Returns the ${name}` })),
@@ -41,6 +41,47 @@ export const FANNED: analysis.Step[] = [
   ...['one', 'two', 'three', 'four'].map((name): analysis.Step =>
     ({ kind: 'table', name, reads: ['root'], says: `Returns the ${name}` }))
 ]
+/**
+ * A graph whose two entries each take a snapshot of what a fetch writes, one
+ * fetch feeding both, and whose last step opens into a process split two ways.
+ */
+export const FETCHED: analysis.Step[] = [
+  {
+    kind    : 'object',
+    name    : 'parts',
+    process : { fetched: ['tidemark fetch swot'], operations: [], summary: 'Records the parts.' },
+    reads   : [],
+    says    : 'Returns the parts'
+  },
+  {
+    kind    : 'object',
+    name    : 'samples',
+    process : { fetched: ['tidemark fetch coast', 'tidemark fetch swot'], operations: [], summary: 'Builds the samples.' },
+    reads   : [],
+    says    : 'Returns the samples'
+  },
+  {
+    kind    : 'table',
+    name    : 'heights',
+    process : {
+      fetched    : [],
+      operations : [
+        { does: 'Gather the samples near each gauge', items: [], runs: ['Samples.nearby'], settings: [{ default: 5000, name: 'radius_m' }] },
+        {
+          branches : [
+            { name: 'Level 2', operations: [{ does: 'Keep the usable samples', items: ['Pass the flag'], runs: [], settings: [] }] },
+            { name: 'Level 3', operations: [{ does: 'Keep the usable samples', items: [], runs: [], settings: [] }] }
+          ],
+          over : 'by level'
+        },
+        { does: '', items: [], runs: ['Gathered.reduced'], settings: [{ default: ['median', 'clipped'], name: 'reduction' }] }
+      ],
+      summary : 'Works out one height per pass at each gauge.'
+    },
+    reads : ['parts', 'samples'],
+    says  : 'Returns the heights'
+  }
+]
 const WIDE: analysis.Step[] = [
   { kind: 'object', name: 'one',   reads: [],             says: 'Returns the first' },
   { kind: 'object', name: 'two',   reads: [],             says: 'Returns the second' },
@@ -52,16 +93,23 @@ const WIDE: analysis.Step[] = [
 export const GRAPHS: readonly [string, analysis.Step[]][] = [
   ['a chain', CHAIN],
   ['a deep graph', DEEP],
-  ['a crowded plate', CROWDED],
-  ['a wide layer over a narrow one', WIDE],
-  ['a dangling read', DANGLING]
+  ['a crowded column', CROWDED],
+  ['a wide column beside a narrow one', WIDE],
+  ['a dangling read', DANGLING],
+  ['a graph with fetches ahead of it', FETCHED]
 ]
 
-export const between = (routes: readonly Route[], from: string, to: string): Route =>
-  routes.find(route => route.from === from && route.to === to)!
-
-export const crossedBy = (plan: analysis.Laid, x: number, top: number, foot: number): analysis.Seat[] =>
-  [...plan.at.values()].filter(seat => top < seat.y && seat.y < foot && seat.left < x && x < seat.right)
+/**
+ * Each pair of boxes sharing a column that stand closer than the gap the
+ * plate keeps between them, which a sound layout never leaves.
+ */
+export const crowded = (plan: analysis.Laid): string[][] =>
+  plan.columns.flatMap(column => column.slice(1).flatMap((step, index) => {
+    const above = plan.at.get(column[index]!.name)!
+    return plan.at.get(step.name)!.y - (above.y + above.h) < plan.graph.box.gap - 1e-9
+      ? [[column[index]!.name, step.name]]
+      : []
+  }))
 
 /**
  * A graph of one step named `name` that reads nothing and says nothing.
@@ -72,6 +120,3 @@ export const seats = (steps: analysis.Step[] = CHAIN): { plan: analysis.Laid, ro
   const plan = analysis.laid(steps)
   return { plan, routes: routed(plan) }
 }
-
-export const spanning = (plan: analysis.Laid, routes: readonly Route[]): Route[] =>
-  routes.filter(route => plan.at.get(route.to)!.depth > plan.at.get(route.from)!.depth + 1)
