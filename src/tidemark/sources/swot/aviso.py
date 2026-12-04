@@ -36,7 +36,7 @@ from requests           import Response, Session
 from tarfile            import open as opened
 from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
-from xarray             import Dataset, Variable
+from xarray             import Dataset, Variable, open_dataset
 from xml.etree.ElementTree import fromstring
 
 from tidemark.analysis.geodesy.coast     import Coastline
@@ -48,7 +48,7 @@ from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.releases   import Credit, Joined, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint
 from tidemark.sources.swot.exceptions    import Truncated
-from tidemark.sources.swot.frames        import Held, Orbit, RESTORED, SampleSchema, Temporality
+from tidemark.sources.swot.frames        import Held, Orbit, SampleSchema, Temporality
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Parts, Reach, Window, bracketed
 
@@ -456,17 +456,19 @@ class AvisoSubset(Parts):
         "coastline_distance": (
             "distance to the OpenStreetMap coastline, negative on its land side, "
             "for each sample within reach of a gauge"
-        ),
-        "correction"     : "sum of mss, ocean_tide, dac, and internal_tide",
-        "gauge_distance" : (
-            "great-circle distance to the nearest gauge, for each sample inside "
-            "the box around every gauge's reach"
-        ),
-        "height": "ssha_unfiltered plus correction, ahead of taking out the load tide"
+        )
     }
     """
     The variable each part gains from the pipeline beside the `long_name` it
-    states, each in meters.
+    states, in meters.
+    """
+
+    dropped: ClassVar[frozenset[str]] = frozenset(
+        {"correction", "gauge_distance", "height"}
+    )
+    """
+    The variables an earlier pack added that `derived` removes, since each
+    is worked out again from the variables a part keeps.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -511,8 +513,8 @@ class AvisoSubset(Parts):
 
     def addition(self, coastline: Coastline, path: Path) -> Dataset:
         """
-        Works out each variable `added` names from the part at `path`,
-        as 64-bit floats in meters, beside global attributes stating what
+        Works out the variable `added` names from the part at `path`, as
+        64-bit floats in meters, beside global attributes stating what
         `declared` holds of what changed, the producer, the license, and the
         digest of `coastline`. It carries no time, so the same part and the
         same coastline work out the same values.
@@ -520,10 +522,7 @@ class AvisoSubset(Parts):
         Returns:
             The variables, on the part's lines and pixels.
         """
-        decoded = self.decoded(
-            ["latitude", "longitude", "ssha_unfiltered", *RESTORED],
-            path
-        )
+        decoded = self.decoded(["latitude", "longitude"], path)
         latitude, longitude = decoded["latitude"].values, decoded["longitude"].values
 
         gauges = self.reach.distances(latitude, longitude)
@@ -539,22 +538,13 @@ class AvisoSubset(Parts):
             )
         )["coastline_distance"].to_numpy()
 
-        correction = sum(decoded[name].values for name in RESTORED)
-        values     = {
-            "coastline_distance" : coast,
-            "correction"         : correction,
-            "gauge_distance"     : gauges,
-            "height"             : decoded["ssha_unfiltered"].values + correction
-        }
-
         return Dataset(
             {
-                name: (
+                "coastline_distance": (
                     decoded["latitude"].dims,
-                    data,
-                    {"long_name": self.added[name], "units": "m"}
+                    coast,
+                    {"long_name": self.added["coastline_distance"], "units": "m"}
                 )
-                for name, data in values.items()
             },
             attrs = {
                 "coastline_digest" : Fingerprint.digest(coastline.held()),
@@ -578,7 +568,7 @@ class AvisoSubset(Parts):
     def derive(self, coastline: Coastline, cores: Executor, parts: Iterable[Path]):
         """
         Adds what `added` names to each of `parts` on `cores`, as `derived`
-        adds it.
+        adds it, and removes what `dropped` names.
         """
         list(cores.map(partial(self.derived, coastline), parts, chunksize=16))
 
@@ -586,9 +576,10 @@ class AvisoSubset(Parts):
         """
         Adds to the part at `path` what `addition` works out, as 32-bit
         floats filled with NaN and compressed as `encoded` sets out, leaving
-        every variable already there as the part stores it. It writes a copy
+        every other variable as the part stores it, and removes each variable
+        `dropped` names, which a part packed earlier holds. It writes a copy
         beside the part and then moves the copy over it, so a part never
-        holds some of them alone however the writing ends.
+        holds some of the change alone however the writing ends.
 
         Returns:
             `path`, once the part holds them.
@@ -599,7 +590,7 @@ class AvisoSubset(Parts):
             dir    = path.parent,
             prefix = ".deriving-"
         ) as scratch:
-            copy = path.copy(Path(scratch, path.name))
+            copy = self.trimmed(path, Path(scratch, path.name))
 
             addition.to_netcdf(
                 copy,
@@ -613,6 +604,31 @@ class AvisoSubset(Parts):
             copy.replace(path)
 
         return path
+
+    def trimmed(self, path: Path, copy: Path) -> Path:
+        """
+        Writes the part at `path` to `copy` as it stands, less each variable
+        `dropped` names, with every packed integer and fill value kept as
+        stored, and the compression of each variable as it holds it. A part
+        holding none of them is copied whole.
+
+        Returns:
+            `copy`, once it is written.
+        """
+        with open_dataset(
+            path,
+            decode_cf = False,
+            engine    = "netcdf4"
+        ) as part:
+            if self.dropped.isdisjoint(part.variables):
+                return path.copy(copy)
+
+            part.drop_vars(self.dropped & part.variables.keys()).to_netcdf(
+                copy,
+                engine = "netcdf4"
+            )
+
+        return copy
 
     def downloaded(self, found: AvisoPass, scratch: Path) -> tuple[Dataset, Path]:
         """
@@ -646,10 +662,13 @@ class AvisoSubset(Parts):
     @classmethod
     def plain(cls, part: File) -> bool:
         """
-        Reads whether the open `part` lacks any variable `added` names, as a
-        part reads ahead of `derived`.
+        Reads whether the open `part` lacks a variable `added` names or holds
+        one `dropped` names, as a part reads ahead of `derived`.
         """
-        return not cls.added.keys() <= part.variables.keys()
+        return not (
+            cls.added.keys() <= part.variables.keys()
+            and cls.dropped.isdisjoint(part.variables)
+        )
 
     def settled(self, found: AvisoPass, part: Dataset, path: Path) -> Path:
         """

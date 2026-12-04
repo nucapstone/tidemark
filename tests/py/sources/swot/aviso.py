@@ -351,23 +351,21 @@ def test_the_box_holds_every_sample_within_reach(
     assert len(window.lines) * len(window.pixels[""]) < near.size / 2
 
 
-def test_a_part_holding_some_of_the_additions_reads_as_plain(
+def test_a_part_lacking_the_addition_reads_as_plain(
     derivable : Path,
     reach     : Reach,
     shore     : Coastline
 ):
     """
-    Asserts that a part holding only some of what `added` names reads as
-    plain, and one holding all of them does not.
+    Asserts that a part lacking what `added` names reads as plain, and one
+    holding it does not.
     """
-    with File(derivable, "a") as part:
-        part.createVariable(next(iter(AvisoSubset.added)), "f4")
-
+    with File(derivable) as part:
         assert AvisoSubset.plain(part)
 
-    AvisoSubset(reach=reach).derived(shore, level3(derivable.with_name("whole.nc")))
+    AvisoSubset(reach=reach).derived(shore, derivable)
 
-    with File(derivable.with_name("whole.nc")) as part:
+    with File(derivable) as part:
         assert not AvisoSubset.plain(part)
 
 
@@ -1283,43 +1281,58 @@ def derivable(
     )
 
 
-@mark.parametrize(
-    ("name", "value"),
-    [
-        param("correction", 4 * 0.1234, id="correction"),
-        param("height", 5 * 0.1234, id="height")
-    ]
-)
-def test_a_part_gains_each_sum_of_the_terms_it_holds(
+def test_a_part_packed_earlier_loses_the_variables_dropped_and_keeps_the_rest(
     derivable : Path,
-    name      : str,
     reach     : Reach,
-    shore     : Coastline,
-    value     : float
+    shore     : Coastline
 ):
     """
-    Asserts that `correction` adds the four terms a Level 3 height restores
-    and `height` adds `ssha_unfiltered` to them, in meters.
+    Asserts that `derived` removes each variable `dropped` names from a part
+    an earlier pack gave them, leaving every other variable as stored, its
+    compression included, and the frame `read` returns equal.
     """
-    AvisoSubset(reach=reach).derived(shore, derivable)
+    subset = AvisoSubset(reach=reach)
+
+    with File(derivable, "a") as part:
+        for name in subset.dropped:
+            part.createVariable(name, "f4", part["latitude"].dimensions)
 
     with File(derivable) as part:
-        assert part[name].units == "m"
-        assert part[name][...].filled(nan) == approx(full((3, 3), value), rel=1e-6)
+        assert subset.plain(part)
+
+    with File(derivable) as part:
+        before = {
+            name: (variable[...], variable.filters())
+            for name, variable in part.variables.items()
+            if name not in subset.dropped
+        }
+
+    frame = subset.read(derivable)
+
+    subset.derived(shore, derivable)
+
+    with File(derivable) as part:
+        assert subset.dropped.isdisjoint(part.variables)
+        assert not subset.plain(part)
+
+        for name, (values, filters) in before.items():
+            assert_array_equal(part[name][...], values)
+            assert part[name].filters() == filters
+
+    assert_frame_equal(subset.read(derivable), frame)
 
 
 @mark.usefixtures("unstrided")
-def test_a_part_gains_each_samples_distance_to_the_gauge_and_the_coast(
+def test_a_part_gains_each_samples_distance_to_the_coast(
     reach    : Reach,
     served   : dict[str, DatasetType],
     shore    : Coastline,
     tmp_path : Path
 ):
     """
-    Asserts that `gauge_distance` reads what `Reach.distances` measures and
-    `coastline_distance` what `Coastline.measured` does, each in the shape
-    of the part, and that a corner of the window past the reach holds no
-    coast distance.
+    Asserts that `coastline_distance` reads what `Coastline.measured` does,
+    in the shape of the part, and that a corner of the window past the reach
+    holds no coast distance.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.65, 43.69], pixels=6)
@@ -1330,13 +1343,11 @@ def test_a_part_gains_each_samples_distance_to_the_gauge_and_the_coast(
     subset              = AvisoSubset(reach=reach)
     before              = subset.decoded(["latitude", "longitude"], derivable)
     latitude, longitude = before["latitude"].values, before["longitude"].values
-    gauges              = reach.distances(latitude, longitude)
-    within              = gauges <= reach.meters
+    within              = reach.distances(latitude, longitude) <= reach.meters
 
     subset.derived(shore, derivable)
 
     with File(derivable) as part:
-        added = part["gauge_distance"][...].filled(nan)
         coast = part["coastline_distance"][...].filled(nan)
 
     measured = shore.measured(
@@ -1349,7 +1360,6 @@ def test_a_part_gains_each_samples_distance_to_the_gauge_and_the_coast(
     )["coastline_distance"].to_numpy()
 
     assert set(within.ravel().tolist()) == {False, True}
-    assert added == approx(gauges, nan_ok=True, rel=1e-6)
     assert coast[within] == approx(measured, rel=1e-6)
     assert coast[~within] == approx(full((~within).sum(), nan), nan_ok=True)
 
@@ -1574,14 +1584,6 @@ def test_a_tar_is_read_for_any_part_a_fetch_cut(
 
     assert bool(paths[1:]) is pieces
     assert AvisoSubset.unmodified(paths) == ["swot/a.nc"]
-
-
-def test_the_height_added_states_it_stops_ahead_of_the_load_tide():
-    """
-    Asserts that the `long_name` `added` declares for `height` states it
-    stops ahead of the load tide.
-    """
-    assert "ahead of taking out the load tide" in AvisoSubset.added["height"]
 
 
 def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
