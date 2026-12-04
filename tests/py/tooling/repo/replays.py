@@ -1060,8 +1060,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     """
     Asserts that a replay of the working tree links each entry of the local
     store but its `runs/` into its clone's `data/`, dropping a link to
-    `runs/` the clone already holds and leaving each file the clone tracks
-    there in place, and installs the clone's toolchain and packages with
+    `runs/` the clone already holds, and installs the clone's toolchain and packages with
     neither `mise` nor `uv` held offline, so a clone whose lockfiles pin
     what the caches lack downloads it.
     """
@@ -1069,9 +1068,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     store  = Store()
     (store.root / "swot").mkdir()
     store.runs.mkdir()
-    (store.root / ".gitkeep").write_text("", encoding="utf-8")
     (replay.clone.path / "data").mkdir(parents=True)
-    (replay.clone.path / "data" / ".gitkeep").write_text("kept", encoding="utf-8")
     (replay.clone.path / "data" / "runs").symlink_to(store.runs)
     monkeypatch.setattr(
         Clone,
@@ -1096,12 +1093,11 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     assert (
         linked.is_symlink(),
         linked.resolve(),
-        (replay.clone.path / "data" / "runs").exists(),
-        (replay.clone.path / "data" / ".gitkeep").read_text()
+        (replay.clone.path / "data" / "runs").exists()
     ) == (
         True,
         (store.root / "swot").resolve(),
-        False, "kept"
+        False
     )
     assert [call[:3] for call in fp.calls] == [
         ["mise", "install", "--quiet"],

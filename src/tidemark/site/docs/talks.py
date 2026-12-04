@@ -200,13 +200,12 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         Locates the Vite command `mise run site:install` installs for the
         site.
         """
-        return self.root / "node_modules" / ".bin" / "vite"
+        return self.root / "docs" / "node_modules" / ".bin" / "vite"
 
     def build(self) -> CompletedProcess[str]:
         """
         Builds the talk with Vite under the package's configuration, from
-        `docs/`, with the site's packages installed in the folder above
-        it, and records the digest of every file the build read once it
+        `docs/`, with the site's packages installed there, and records the digest of every file the build read once it
         succeeds.
 
         Returns:

@@ -298,17 +298,27 @@ DRIFTS = [
             message = "installs through bun without --frozen-lockfile or "
             "--lockfile-only",
             path        = ".mise/tasks/site/install",
-            pattern     = r"bun install --frozen-lockfile",
-            replacement = "bun install"
+            pattern     = r" --frozen-lockfile",
+            replacement = ""
         ),
         id = "syncs-bun-unfrozen"
     ),
     param(
         Altered(
             check       = SyncCheck,
+            message     = "resolves through bun without --minimum-release-age",
+            path        = ".mise/tasks/lock/sync",
+            pattern     = r' --minimum-release-age="\$BUN_RELEASE_AGE"',
+            replacement = ""
+        ),
+        id = "syncs-bun-unaged"
+    ),
+    param(
+        Altered(
+            check       = SyncCheck,
             message     = "runs a tool through bunx rather than from node_modules/.bin",
             path        = ".mise/tasks/site/build",
-            pattern     = r"\.\./node_modules/\.bin/vitepress",
+            pattern     = r"node_modules/\.bin/vitepress",
             replacement = "bunx --no-install vitepress"
         ),
         id = "syncs-bunx"
@@ -340,7 +350,7 @@ DRIFTS = [
             message = "installs through bun without --frozen-lockfile or "
             "--lockfile-only",
             path        = ".mise/tasks/site/install",
-            pattern     = r"bun install --frozen-lockfile --ignore-scripts",
+            pattern     = r'bun install --cwd docs --minimum-release-age="\$BUN_RELEASE_AGE" --frozen-lockfile --ignore-scripts',
             replacement = "cd docs && bun install"
         ),
         id = "syncs-bun-chained-after-a-cd"
@@ -542,9 +552,9 @@ DRIFTS = [
         Altered(
             check   = ProvisionCheck,
             message = "the push filter omits files a cache key hashes: "
-            "bun.lock",
+            "docs/bun.lock",
             path        = ".github/workflows/warm.yml",
-            pattern     = r"      - bun\.lock\n",
+            pattern     = r"      - docs/bun\.lock\n",
             replacement = ""
         ),
         id = "provisions-keyed-file-unwatched"

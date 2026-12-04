@@ -120,7 +120,9 @@ class SyncCheck(Check):
         where a bare one would resolve the manifest afresh while installing,
         and only `lock:sync` resolves, writing the lockfile alone. No
         line runs `bunx`, and a task runs a tool from `node_modules/.bin`
-        instead. Where `node_modules` lacks the tool, `bunx` downloads its
+        instead. A `bun add`, `install`, `outdated`, or `update` carries
+        `--minimum-release-age`, which holds a new release back as
+        `exclude-newer` does for uv. Where `node_modules` lacks the tool, `bunx` downloads its
         newest release, and `bunx --no-install` runs the copy an earlier
         download left in bun's temporary directory.
 
@@ -138,6 +140,12 @@ class SyncCheck(Check):
                     "installs through bun without --frozen-lockfile or "
                     "--lockfile-only"
                 )
+            if args[:1] == ("bun",) and args[1:2] in (
+                ("add",), ("install",), ("outdated",), ("update",)
+            ) and not any(
+                arg.startswith("--minimum-release-age=") for arg in args
+            ):
+                return "resolves through bun without --minimum-release-age"
             if args[:1] == ("bunx",):
                 return "runs a tool through bunx rather than from node_modules/.bin"
 
