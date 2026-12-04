@@ -26,7 +26,7 @@ Each gauge below pairs on 4 pass numbers, the most of any:
 
 ## Looks Held
 
-A look is due at a gauge in each cycle of each pass covering it, from the first crossing the fetch kept to the last, and [Looks Held and Missing](../methods/schedule.md#looks-held-and-missing) sets out how the schedule dates each look the fetched passes lack.
+[Looks Held and Missing](../methods/schedule.md#looks-held-and-missing) sets out which looks are due at a gauge and how the schedule dates each one the fetched passes lack.
 
 <!-- tidemark-schedule-held -->
 
@@ -36,7 +36,7 @@ Of the 3,309 looks due at the gauges, which count two sensors at one place apart
 
 ## The Fate of Each Look
 
-We followed each look due at a gauge to what became of it, kept or set aside by the screen where a pass pairs on it, or lost at the gauge or at SWOT. Press a fate's block to list the gauges its looks come from.
+We followed each look due at a gauge to what became of it, kept or set aside by the screen[^lichtman2025] where a pass pairs on it, or lost at the gauge or at SWOT. Press a fate's block to list the gauges its looks come from.
 
 ## The Kennebec Gap
 
@@ -64,3 +64,5 @@ Heights within 5 km of each gauge below still pair with its level, though no swa
 <!-- /tidemark-paired-reached -->
 
 Each gauge whose passes pair there stands in the tables of [Statistics and Biases](statistics.md).
+
+[^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>

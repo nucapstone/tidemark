@@ -366,8 +366,8 @@ class Study(Cited):
     """
 
     doi     : str
-    journal : str
-    volume  : str
+    journal : str | None = None
+    volume  : str | None = None
     number  : str | None = None
     pages   : str | None = None
 
@@ -381,9 +381,24 @@ class Study(Cited):
         """
         issue = f"({self.number})" if self.number else ""
         pages = f": {self.pages}" if self.pages else ""
-        return (
-            f"{self.authors} {self.year}. {self.quoted} *{self.journal}* "
-            f"{self.volume}{issue}{pages}. <https://doi.org/{self.doi}>"
+        where = " ".join(
+            filter(
+                None,
+                [
+                    self.journal and f"*{self.journal}*",
+                    f"{self.volume or ''}{issue}{pages}" or None
+                ]
+            )
+        )
+        return " ".join(
+            filter(
+                None,
+                [
+                    f"{self.authors} {self.year}. {self.quoted}",
+                    where and f"{where}.",
+                    f"<https://doi.org/{self.doi}>"
+                ]
+            )
         )
 
     def compared(self, resolved: Resolved) -> list[tuple[str, object, object]]:

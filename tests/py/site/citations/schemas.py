@@ -102,6 +102,18 @@ def dataset(**fields: str) -> str:
             {"pages": ""},
             '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science* 4. '
             "<https://doi.org/10.1000/example>"
+        ),
+        (
+            "Smith, Anna",
+            {"volume": "", "pages": ""},
+            '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science*. '
+            "<https://doi.org/10.1000/example>"
+        ),
+        (
+            "Smith, Anna",
+            {"journal": "", "volume": "", "pages": ""},
+            '[^smith2024]: Smith 2024. "Tides Along a Coast." '
+            "<https://doi.org/10.1000/example>"
         )
     ],
     ids = [
@@ -109,7 +121,7 @@ def dataset(**fields: str) -> str:
         "three-authors-article-number", "question-mark",
         "exclamation-mark", "surname-particle",
         "braced-and-escaped-title", "latex-accented-surname",
-        "no-pages"
+        "no-pages", "no-volume", "no-journal"
     ]
 )
 def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(
@@ -181,10 +193,9 @@ def test_a_data_product_is_cited_beside_the_studies_but_never_listed(tmp_path: P
     [
         entry("Smith, Anna").replace("smith2024", "Smith2024"),
         entry("Smith, Anna").replace("smith2024", "smith24"),
-        entry("Smith, Anna").replace("    volume = {4},\n", ""),
         entry("Smith, Anna").replace("    author = {Smith, Anna},\n", "")
     ],
-    ids = ["capitalized-key", "two-digit-year", "no-volume", "no-author"]
+    ids = ["capitalized-key", "two-digit-year", "no-author"]
 )
 def test_an_entry_out_of_the_form_a_citation_reads_is_refused(
     text     : str,

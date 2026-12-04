@@ -63,14 +63,13 @@ def compare(
     set against the constants NOAA publishes, over NOAA's years and over
     stretches as long as each low-cost gauge's record.
 
-    A table is read back from the analysis graph's cache wherever its code,
-    the data it reads, and the settings read as they did when a run computed
-    it. A rebuild closes on the folder it wrote beside the time the command
-    took, over a ledger naming each table's file, how many rows it holds,
-    what one row is, and a note read from the table, beneath which it counts
-    the steps it computed and the steps it read back. Where no pass pairs
-    with a gauge's level, it prints a failure line saying so and exits 1
-    without writing anything.
+    A table is read back from the analysis graph's cache as `tidemark run`
+    reads a step back. A rebuild closes on the folder it wrote beside the
+    time the command took, over a ledger naming each table's file, how many
+    rows it holds, what one row is, and a note read from the table, beneath
+    which it counts the steps it computed and the steps it read back. Where
+    no pass pairs with a gauge's level, it prints a failure line saying so
+    and exits 1 without writing anything.
 
     A rebuild also records in the package's `parts.json` every part of each
     SWOT file the samples and the nadir tracks are read from, each by name
@@ -94,14 +93,14 @@ def compare(
     naming `tidemark fetch swot` where the store lacks an Expert pass
     `digests.json` names, and on one where it lacks the `manifest.json` of
     a directory whose parts `digests.json` names, which `parts.json` records
-    beside them.
+    beside them. The two shares write every table bit for bit as one rebuild
+    on the same machine does.
 
     Under `--check`, `--only parts` hashes each SWOT part `parts.json`
     records, prints the failure line `--check` prints for each one
     missing or differing, and keeps the digest of each part it hashed in
     `data/swot/digests.json`. Under `--only tables` it computes the tables
-    from the samples table, the series, and the Expert passes the nadir
-    tracks come from, each of which it hashes, whether or not the store
+    from the same inputs, hashing each Expert pass, whether or not the store
     holds the other parts. It prints the failure lines `--check` prints for
     each such pass, each gauge, and the record itself, then one for each
     directory holding another part `data/swot/digests.json` does not name

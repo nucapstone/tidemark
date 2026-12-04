@@ -42,7 +42,7 @@ A crew coming into unfamiliar water takes its first soundings to find a way thro
 
 ## The Data
 
-The [Data](data/index.md) overview sets out each kind of data the project keeps, the side of the comparison it serves, and how a clone comes to hold it, and a page of its own follows each back to the services that publish it.
+The [Data](data/index.md) overview sets out each kind of data the project keeps, and a page of its own follows each back to the services that publish it.
 
 ## The Team
 

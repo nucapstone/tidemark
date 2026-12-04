@@ -1,10 +1,10 @@
 # Summary
 
-***Tidemark*** asks whether the passes of the Surface Water and Ocean Topography (*SWOT*) satellite over a gauge set its sensor elevation as closely as a field survey does, the question [Background](../background/index.md#the-question) sets out against the five centimeters a survey's protocol is designed to hold the total vertical uncertainty under[^baranes2026]. This page answers it from the tables the package ships, each figure below read from them by [`mise run docs:render`](../reproduce/tasks.md#docs) and linked to the page that sets out the comparison it summarizes.
+This page answers the question [Background](../background/index.md#the-question) sets out from the tables the package ships, each figure below read from them by [`mise run docs:render`](../reproduce/tasks.md#docs) and linked to the page that sets out the comparison it summarizes. The offsets it counts are those [The Residual and Its Parts](../methods/comparison.md#the-residual-and-its-parts) defines.
 
 ## At the Anchors
 
-At an agency anchor the offset measures SWOT itself, so the median over the anchors is the level every target is read against.
+The median over the anchors is the level every target is read against.
 
 <!-- tidemark-summary-anchors -->
 
@@ -14,11 +14,11 @@ SWOT reads 3.0 cm above the gauges at the median anchor offset, the median over 
 
 ## At the Targets
 
-At a target the offset less the median anchor offset is the change SWOT measures in the sensor elevation the gauge's published levels rest on, and the median absolute deviation (*MAD*) is how widely its residuals spread about that offset, each set out for every gauge on [Statistics and Biases](statistics.md#the-statistics-at-each-gauge), the offset there under **Median** before the median anchor offset is taken from it.
+The median absolute deviation (*MAD*) is how widely a target's residuals spread about its offset, each set out for every gauge on [Statistics and Biases](statistics.md#the-statistics-at-each-gauge), the offset there under **Median** before the median anchor offset is taken from it.
 
 <!-- tidemark-summary-targets -->
 
-Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
+Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them with a median absolute deviation within 5 cm too.
 
 <!-- /tidemark-summary-targets -->
 

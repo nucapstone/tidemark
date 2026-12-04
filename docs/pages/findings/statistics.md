@@ -1,6 +1,6 @@
 # Statistics and Biases
 
-Where a Surface Water and Ocean Topography (*SWOT*) pass crosses a gauge, the residual is the pass's height less the gauge's level, both on NAVD 88, and the `residuals` table summarizes each gauge's residuals by the statistics [Each Gauge's Statistics](../methods/comparison.md#each-gauge-s-statistics) sets out, every difference in centimeters over the passes the robust screen keeps. The tables below give those statistics as the comparison the package ships holds them, which [`mise run data:compare`](../reproduce/tasks.md#data) computes again from the passes and the series a fresh clone fetches and `mise run docs:render` writes here. Each gauge's name opens [Offsets and Spreads](offsets.md) on that gauge.
+The `residuals` table summarizes each gauge's residuals, which [The Residual and Its Parts](../methods/comparison.md#the-residual-and-its-parts) defines, by the statistics [Each Gauge's Statistics](../methods/comparison.md#each-gauge-s-statistics) sets out, every difference in centimeters over the passes the robust screen keeps. The tables below give those statistics as the comparison the package ships holds them, which [`mise run data:compare`](../reproduce/tasks.md#data) regenerates for every table and figure on this page, and `mise run docs:render` writes here. Each gauge's name opens [Offsets and Spreads](offsets.md) on that gauge.
 
 <!-- tidemark-statistics-opened -->
 
@@ -12,7 +12,7 @@ What the screens remove and how certain the NAVD 88 offsets the catalog measures
 
 The anchors are the NOAA stations and the USGS gauges whose vertical reference an agency established, so each residual there measures SWOT and the mismatch between where the two read the water, whereas each residual at a target also carries the error in the gauge's own sensor elevation and distance to water.
 
-The drawing piles each gauge's kept passes by residual into a ridge, the middle half of them deeper and the bias marked by a tick, every ridge as tall as its own peak so a wide ridge marks a wide spread. The anchors and the targets near zero share one scale, whereas the four targets far below zero take a scale of their own. A press or a tab on a gauge lifts its ridge, flattens the rest, and sets its figures and its place on the coast in the bar above. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the values it draws.
+The drawing piles each gauge's kept passes by residual into a ridge, the middle half of them deeper and the bias marked by a tick, every ridge as tall as its own peak so a wide ridge marks a wide spread. The anchors and the targets near zero share one scale, whereas the four targets far below zero take a scale of their own. A press or a tab on a gauge lifts its ridge, flattens the rest, and sets its figures and its place on the coast in the bar above.
 
 <!-- tidemark-statistics-tabled -->
 
@@ -53,7 +53,7 @@ The statistics at each target, every difference in centimeters to a tenth.
 
 ## Screens and Uncertain Anchors
 
-Over the days the passes span, every reading at the level the [`no_distance` screen](../methods/residuals.md#screening-the-readings) removes also fails a QARTOD test in the shipped series, so the `screens` table counts no such reading at any gauge. Wells, which NOAA removed on 2022-08-03, shows no row in the two statistics tables above or in [Every Gauge’s Offset](offsets.md#every-gauge-s-offset), since its record ends before SWOT's first pass over it.
+Over the days the passes span, every reading at the level the [`no_distance` screen](../methods/residuals.md#screening-the-readings) removes also fails a QARTOD test[^baranes2026][^bushnell2021] in the shipped series, so the `screens` table counts no such reading at any gauge. Wells, which NOAA removed on 2022-08-03, shows no row in the two statistics tables above or in [Every Gauge’s Offset](offsets.md#every-gauge-s-offset), since its record ends before SWOT's first pass over it.
 
 Camp Ellis is marked as uncertain under [the rule on an anchor's offset](../methods/residuals.md#screening-the-readings), since [its monitoring location](https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items/USGS-432742070225401?f=html) at USGS gives the altitude of its gage datum as 0.0 ft above NAVD 88 within 4.3 ft, or 1.31 m, interpolated from a digital elevation model rather than surveyed, and [Every Gauge’s Offset](offsets.md#every-gauge-s-offset) brackets that offset. At Bar Harbor, the offset from mark `PE0281` differs from VDatum's by far less than the uncertainty VDatum gives its own, as the table of [The NAVD 88 Offset](../data/stations.md#the-navd-88-offset) shows.
 
@@ -67,7 +67,7 @@ The biases far below zero at Stonington Harbor, Jordan's Pier in Milbridge, and 
 
 <!-- /tidemark-statistics-biased -->
 
-The figure below sets each gauge's mean height above its neighbor beside its median height above SWOT, grouped by the cause, and [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the table it draws.
+The figure below sets each gauge's mean height above its neighbor beside its median height above SWOT, grouped by the cause.
 
 ## Levels Published High
 
@@ -95,4 +95,8 @@ Over the hours from its first pass on 2026-09-19, nine of its hourly levels in t
 
 <!-- /tidemark-statistics-brook -->
 
-The figure below sets the brook's level against the landing's hour by hour, beside SWOT's height at each pass, and `mise run data:compare` regenerates the table it draws.
+The figure below sets the brook's level against the landing's hour by hour, beside SWOT's height at each pass.
+
+[^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
+
+[^bushnell2021]: Bushnell & Worthington 2021. "Manual for Real-Time Quality Control of Water Level Data : A Guide to Quality Control and Quality Assurance for Water Level Observations." Version 2.1. <https://doi.org/10.25923/vpsx-dc82>.

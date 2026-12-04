@@ -46,14 +46,9 @@ def schedule(
     km of it, the ground track of each of those passes, and every look due
     at each gauge.
 
-    A table is read back from the analysis graph's cache wherever its code,
-    the data it reads, and the settings read as they did when a run computed
-    it. A rebuild closes on the folder it wrote beside the time the command
-    took, over a ledger naming each table's file, how many rows it holds,
-    what one row is, and a note read from the table, beneath which it counts
-    the steps it computed and the steps it read back. Where the fetch has
-    kept no pass, it prints a failure line saying so and exits 1 without
-    writing anything.
+    As under `tidemark compare`, a table comes back from the cache wherever
+    nothing it reads changed, and a rebuild closes on the same ledger. Where
+    the fetch has kept no pass, it fails the same way, writing nothing.
 
     A rebuild also writes the package's `parts.json`, recording each
     part it read the nadir tracks of by name beside its SHA-256 and the

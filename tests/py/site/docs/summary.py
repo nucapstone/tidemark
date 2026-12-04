@@ -107,9 +107,7 @@ def test_the_targets_sentence_counts_the_offsets_and_the_spreads_within_the_goal
     """
     assert shaped.targets == (
         "Of the 3 targets, 2 sit within 5 cm of the median anchor offset, 1 of "
-        "them with a median absolute deviation within 5 cm too, each offset drawn "
-        "on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero "
-        "rather than against the median anchor offset."
+        "them with a median absolute deviation within 5 cm too."
     )
 
 

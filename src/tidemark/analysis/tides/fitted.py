@@ -320,14 +320,13 @@ class Tides(ComparedTables):
         """
         pooled = self.pooled(catalog)
         return "\n\n".join(
-            self.captioned(
-                "How far a fit over each gauge's record length departs from NOAA's "
-                f"{named}.",
-                self.shortfall(part, pooled)
-            )
-            for part, named in {
-                "amplitude" : "amplitude, the RMS departure in millimeters",
-                "phase"     : "phase lag, the RMS departure in degrees"
+            self.captioned(caption, self.shortfall(part, pooled))
+            for part, caption in {
+                "amplitude": (
+                    "How far a fit over each gauge's record length departs from "
+                    "NOAA's amplitude, the RMS departure in millimeters."
+                ),
+                "phase": "The same departure in NOAA's phase lag, in degrees."
             }.items()
         )
 

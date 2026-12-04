@@ -110,12 +110,11 @@ def coast(*, refresh: bool = False) -> int:
     keeps lies inside it.
 
     osmdata rebuilds the coastline every day, so a fetch keeps the cut
-    `data/coast/` holds and records the day of the OpenStreetMap data it
-    was derived from, downloading the newest only under `--refresh`. A
-    refresh keeps the cut when osmdata's data has not changed since. Where
-    the directory holds no cut and `--refresh` is not set, it first seeds
-    the cut from the newest release the repository has published that
-    carries it, as `tidemark fetch geoid` seeds the grid, and downloads it
+    `data/coast/` holds and records the day of the OpenStreetMap data
+    it was derived from, downloading the newest only under `--refresh`.
+    A refresh keeps the cut when osmdata's data has not changed since.
+    Where the directory holds no cut and `--refresh` is not set, it first
+    seeds the cut as `tidemark fetch geoid` seeds the grid, downloading it
     only where the seed takes none. The download, which osmdata's mirror
     at www.osmdata.org serves, is the whole world's coastline, about a
     gigabyte, of which nothing but the cut is kept.
@@ -601,8 +600,8 @@ def gnss(*, refresh: bool = False) -> int:
     `data/gnss/` holds and records the day NGL wrote it, downloading the
     newest only under `--refresh`. Where the directory holds no table and
     `--refresh` is not set, it first seeds the table from the newest release
-    the repository has published that carries it, as `tidemark fetch geoid`
-    seeds the grid, and downloads it only where the seed takes none.
+    the repository has published that carries it, the way `tidemark fetch
+    coast` seeds the cut, and only where the seed takes none downloads it.
 
     Closes on `Fetched` or `Kept` beside the folder holding the table, over
     a ledger naming the table's file, its stations, and the day NGL wrote
@@ -936,16 +935,15 @@ def swot(
     saved, or through that command's prompt where none is saved.
 
     Where the directory of a Level 2 file lacks a pass that began before
-    the newest release the repository has published that carries the tar of
-    that file's passes, read through `gh`, it first downloads that tar, or
-    each of its pieces, checks each against the SHA-256 digest GitHub lists
-    for it, and moves each part it holds of a pass the directory lacks into
-    place, printing a line naming how many passes it seeded and the release
-    they came from, beside how long ago it was published, or a notice naming
-    why it seeded none. It seeds only a directory holding nothing yet or
-    recording the same fetch, so the seed empties nothing before the answer
-    below, and under `--refresh` it seeds nothing and requests every pass
-    again.
+    the repository's newest release carrying the tar of that file's passes,
+    read through `gh`, it first downloads that tar, or each of its pieces,
+    checks each against the SHA-256 digest GitHub lists for it, and moves
+    each part it holds of a pass the directory lacks into place, printing a
+    line naming the passes it seeded, the release, and its age, or a notice
+    naming why it seeded none. It seeds only a directory holding nothing
+    yet or recording the same fetch, so the seed empties nothing before the
+    answer below, and under `--refresh` it seeds nothing and requests every
+    pass again.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
@@ -1009,10 +1007,9 @@ def swot(
     for each part `parts.json` records that the store still lacks or holds
     under another SHA-256. A tar recording another manifest, as an earlier
     release's does, takes the whole directory under that manifest, at the
-    path this code reads, and no part is checked. Where `gh` cannot read the
-    release, as under a login that cannot, or the name matches no release
-    the repository published, it prints one failure line naming it and exits
-    1 before reading any part.
+    path this code reads, and no part is checked. Where `gh` cannot read
+    the release, or the name matches no release the repository published, it
+    prints one failure line naming it and exits 1 before reading any part.
 
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their

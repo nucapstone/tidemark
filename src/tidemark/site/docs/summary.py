@@ -131,9 +131,7 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         Writes the sentence counting the targets within the goal in offset
         and in spread.
         """
-        counted = self.counted(self.gauges.filter(~col("anchor")), "targets")
-
-        return f"{counted}, {self.drawn}."
+        return f"{self.counted(self.gauges.filter(~col('anchor')), 'targets')}."
 
     def counted(self, gauges: DataFrame, noun: str) -> str:
         """

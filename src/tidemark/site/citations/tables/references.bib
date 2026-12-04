@@ -77,6 +77,16 @@
     annote   = {Blewitt, Hammond, and Kreemer describe how the Nevada Geodetic Laboratory gathers every geodetic GPS record it can find, from more than 17,000 stations across more than 130 archives, and processes them into position series in a global frame aligned with Earth's center of mass, updating the daily positions of some 10,000 stations every week and the station velocities its MIDAS estimator computes routinely. NGL asks that its data products be cited through this article, so it is the citation of the MIDAS table Tidemark reads each gauge's land motion from, whose estimator Blewitt et al. 2016 describe. It compares nothing with a gauge or a satellite and guides the method only as the account of where those rates come from.}
 }
 
+@article{bushnell2021,
+    author   = {Bushnell, Mark and Worthington, Helen},
+    title    = {Manual for Real-Time Quality Control of Water Level Data : A Guide to Quality Control and Quality Assurance for Water Level Observations},
+    journal  = {QARTOD ; Version 2.1},
+    year     = {2021},
+    doi      = {10.25923/vpsx-dc82},
+    priority = {prio2},
+    annote   = {The U.S. Integrated Ocean Observing System's manual sets out the real-time quality tests QARTOD runs on water level observations, in three groups: the required timing and gap, syntax, location, gross range, and climatology tests, the strongly recommended spike, rate of change, and flat line tests, and the suggested multivariate, attenuated signal, and neighbor or forecast tests. Each test gives a pass, suspect, or fail flag against thresholds the operator chooses, and the manual leaves those thresholds to the operator's knowledge of the station. Tidemark reads what each flag on a gauge's published series means from it, since the screens drop a reading that fails a test.}
+}
+
 @dataset{census2024,
     author    = {{U.S. Census Bureau}},
     title     = {2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000},
@@ -96,6 +106,15 @@
     doi      = {10.1109/TGRS.2026.3698772},
     priority = {prio2},
     annote   = {Chen and colleagues at JPL describe the fixed calibration of KaRIn, SWOT's radar interferometer, meaning the antenna pointing, the radar's clock, the delays and phase between its channels, the length of its baseline, and the phase screen, which together leave less than 1 cm of systematic height error beside the slowly varying error the crossover correction removes. The same parameters serve both the daily calibration orbit and the 21-day orbit, from the end of commissioning on 30 March 2023 onward. They track SWOT's instrument errors over more than a year. The tilt across the swath that the crossover correction removes follows the Sun's angle to the orbit, at up to a couple of meters at the swath's edge for some angles, yet it averages near zero with no apparent trend over a year or longer. The radar's clock drifts by -0.007 parts per million a year, which they find negligible for the heights, and the residual phase screen stays stable on monthly and yearly time scales, varying by less than 1 mm across the Sun's angles to the orbit. The crossover correction also sets KaRIn's overall height bias to agree with SWOT's nadir altimeter in every product version, so the absolute level of the heights follows that altimeter and the orbit, which this study does not check against an independent reference over the years. Corner reflectors in Oklahoma and Texas, surveyed by GNSS to about 2 cm, indicated that the 22 cm bias in one swath most likely came from the phase rather than a channel delay, and Version D moved that correction accordingly. The study finds no apparent trend in KaRIn's calibration over a year or more, the kind of drift a fixed offset at a gauge would otherwise absorb, but does not test for a drift of SWOT's heights as a whole.}
+}
+
+@article{codiga2011,
+    author   = {Codiga, Daniel L.},
+    title    = {Unified Tidal Analysis and Prediction Using the UTide Matlab Functions},
+    year     = {2011},
+    doi      = {10.13140/RG.2.1.3761.2008},
+    priority = {prio2},
+    annote   = {Codiga's report sets out the harmonic analysis UTide runs, with a one-dimensional case for sea level, a solution for records with irregularly spaced times, and confidence intervals from Monte Carlo propagation. Among its diagnostics for choosing constituents are the conventional Rayleigh criterion, which resolves two constituents only where the record is at least as long as the reciprocal of their frequency difference, and the percent energy each constituent contributes to the fit. Tidemark's fit of each gauge's tide runs through UTide, so the page on the tide reads its method and these two diagnostics from the report.}
 }
 
 @dataset{coops2026,

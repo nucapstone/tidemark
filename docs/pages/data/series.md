@@ -92,9 +92,9 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 
 Fetching every NOAA station's whole record takes about 12 minutes, including the waits after each refusal of [the CO-OPS throttle](#the-co-ops-throttle), so each release carries every station's months as they stood when the release was cut, and a fetch seeds from the newest one carrying them first, whereas a rerun asks NOAA only for the months a station lacks or NOAA has changed.
 
-- Except under `--refresh`, the fetch reads through `gh` the newest release carrying the stations' tar, and where a station holds no month, records another request, or is still operated with its newest reading from before the release was published, it downloads the release's tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for it, and moves into place each month the station lacks, wherever the release records the request the station is fetched with.
+- Except under `--refresh`, the fetch seeds each month a station lacks from the newest release carrying the stations' tar, wherever the release records the request the station is fetched with, as [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) sets out.
 - [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) names how many months it seeded from which release, or why it seeded none, such as a `gh` holding no login that reads the private repository, then asks NOAA for what is left.
-- Where a station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, the fetch first prints about how long the months it asks NOAA for take.
+- The fetch first prints about how long the months it asks NOAA for take, once the seed leaves any station short or under `--refresh`.
 
 ### The CO-OPS Throttle
 
@@ -105,7 +105,7 @@ CO-OPS limits the requests it accepts from one customer while its services are u
 - Each round of answers lets the host take one more request at once, which beside the halving is the congestion avoidance [RFC 5681](https://www.rfc-editor.org/rfc/rfc5681) sets out for TCP, and the wait is the full jitter [tenacity](https://tenacity.readthedocs.io/) documents for uncoordinated clients contending for a shared resource.
 - A refused request is sent again through tenacity once its host reopens, up to 10 attempts in all, or until the host has answered nothing for 10 minutes, when its last refusal raises. Every refusal beside the throttle's 403 and the inventory's empty answer is a transient error Google Cloud's [retry strategy](https://docs.cloud.google.com/storage/docs/retry-strategy) names, whereas the deadline counts from the host's last answer rather than from the request's first attempt.
 
-Each month in flight holds a thread, a connection, and the file it writes, so the fetch raises its own limit on open files to fit every month, as far as the system's hard limit allows, and keeps each station's months oldest first, whatever order their answers land in. An inventory answer listing no stretch is asked again once the host reopens, as a refused request is, and a month the Data API refuses, or an inventory answer that is not XML or still lists no stretch, fails its station, so the next fetch asks again for every month the station still lacks.
+Each month in flight holds a thread, a connection, and the file it writes, so the fetch lifts its process's limit on open files to the count of months in flight, up to the system's hard limit, and keeps each station's months oldest first, whatever order their answers land in. An inventory answer listing no stretch is asked again once the host reopens, as a refused request is, and a month the Data API refuses, or an inventory answer that is not XML or still lists no stretch, fails its station, so the next fetch asks again for every month the station still lacks.
 
 ### ERDDAP Request Limits
 
