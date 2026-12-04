@@ -547,6 +547,16 @@ def departures(measurements: Measured) -> DepartureFrame:
         ),
         Operation(
             does = (
+                "At each gauge whose published level stepped, add to each reading "
+                "before the step how far the gauge's hourly level moved against its "
+                "neighbor's across it, leaving out the hours between the step and "
+                "the last reading QARTOD fails"
+            ),
+            runs     = (Neighbors.offsets, Pairing.screened),
+            settings = ("window_minutes",)
+        ),
+        Operation(
+            does = (
                 "Estimate the gauge level at the moment of the pass by drawing a "
                 "straight line between the reading just before the pass and the "
                 "reading just after it, then add the pass's head where the gauge's "
@@ -555,16 +565,6 @@ def departures(measurements: Measured) -> DepartureFrame:
             ),
             runs     = (Pairing.leveled,),
             settings = ("window_minutes", "heads")
-        ),
-        Operation(
-            does = (
-                "At each gauge whose published level stepped, add to each reading "
-                "before the step how far the gauge's hourly level moved against its "
-                "neighbor's across it, leaving out the hours between the step and "
-                "the last reading QARTOD fails"
-            ),
-            runs     = (Neighbors.offsets, Pairing.screened),
-            settings = ("window_minutes",)
         ),
         Operation(
             does = "Take the residual: the SWOT height minus the gauge level",
