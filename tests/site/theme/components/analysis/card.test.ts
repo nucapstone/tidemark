@@ -18,6 +18,7 @@ vi.mock(import('@tidemark/kit/chrome'), async original => ({
 
 // A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
 afterAll(() => {
+  vi.doUnmock('@tidemark/kit/chrome')
   vi.resetModules()
 })
 

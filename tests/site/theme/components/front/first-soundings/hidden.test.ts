@@ -39,6 +39,8 @@ import * as staffing         from '../../../../common/front/staff.ts'
 
 Object.assign(site, built())
 
+const { staffed } = staffing
+
 /**
  * Every path the staff draws, once the page has answered.
  */

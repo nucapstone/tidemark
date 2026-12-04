@@ -19,6 +19,7 @@ vi.mock(import('../../docs/.vitepress/lib/config/visuals.ts'), async original =>
 
 // A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
 afterAll(() => {
+  vi.doUnmock('../../docs/.vitepress/lib/config/visuals.ts')
   vi.resetModules()
 })
 
