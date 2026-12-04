@@ -9,6 +9,14 @@ export const headed = (station: string): string =>
   `How far SWOT moved against ${station === jumps.ALL ? 'every gauge together' : `the gauge at ${jumps.namedOf(station)}`}, at each change`
 
 /**
+ * Whether `widget` holds the heading of `station`'s band, which wraps onto
+ * lines of their own in a narrow column, so the lines are compared with their
+ * breaks removed.
+ */
+export const holdsHead = (widget: ReturnType<typeof mount>, station: string): boolean =>
+  widget.text().replaceAll(/\s+/gu, '').includes(headed(station).replaceAll(/\s+/gu, ''))
+
+/**
  * The gauge a row names, which no row of every gauge together does.
  */
 export const rowAt = (widget: ReturnType<typeof mount>, station: string) =>
