@@ -7,8 +7,6 @@ import type { Provenance } from '../../../../../docs/.vitepress/lib/shared/sandb
 
 const site = vi.hoisted(() => ({ provenance: undefined as unknown }))
 
-vi.hoisted(() => vi.resetModules())
-
 // VitePress hands a component where the build stands only inside a running site.
 vi.mock('vitepress', async original => ({ ...await original<object>(), useData: () => ({ theme: { value: site } }) }))
 
@@ -26,11 +24,10 @@ vi.mock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx',
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
 })
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
   vi.doUnmock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx')
-  vi.resetModules()
 })
 
 import { Figure, StampLine }          from '../../../../../docs/.vitepress/theme/components/provenance/stamp.tsx'

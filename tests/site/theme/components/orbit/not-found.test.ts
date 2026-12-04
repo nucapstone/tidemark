@@ -17,18 +17,15 @@ import { PAGES }                from '../../../common/site/pages.ts'
 const ADDED = { asks: 'What a section added later answers', label: 'Later', slug: 'later' }
 const BASE  = vi.hoisted(() => '/under')
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress resolves this against the site's own base only inside a build.
  */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `${BASE}${path}` }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
   vi.doUnmock('../../../../../docs/.vitepress/lib/shared/site/registries.ts')
-  vi.resetModules()
 })
 
 /**

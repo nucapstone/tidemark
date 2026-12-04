@@ -3,8 +3,6 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
 import { defineComponent }      from 'vue'
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress hands the install's terminal the reader's scheme and the releases
  * a replay rebuilds only inside a running site.
@@ -14,10 +12,9 @@ vi.mock('vitepress', async original => ({
   useData: () => ({ isDark: { value: false }, theme: { value: { replayable: [{ tag: '1.3.0' }] } } })
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 import { SOUNDED, type SectionPage, type SoundedSlug } from '../../../../../../docs/.vitepress/lib/shared/front/plate/schemas.ts'

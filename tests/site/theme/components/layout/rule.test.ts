@@ -13,7 +13,6 @@ import { after, asking, test } from '../../../common/harness/mounting.ts'
  */
 const shown = vi.hoisted(() => ({ value: false }))
 
-vi.hoisted(() => vi.resetModules())
 vi.mock('@vueuse/core', async original => {
   const vue = await import('vue')
   const on  = vue.ref(false)
@@ -36,11 +35,10 @@ vi.mock('vitepress/dist/client/theme-default/composables/sidebar.js', async () =
   }
 })
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('@vueuse/core')
   vi.doUnmock('vitepress/dist/client/theme-default/composables/sidebar.js')
-  vi.resetModules()
 })
 
 /**

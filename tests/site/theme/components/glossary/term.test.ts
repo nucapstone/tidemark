@@ -10,17 +10,14 @@ import { after, test }  from '../../../common/harness/mounting.ts'
 const LEAVING = ['pointerleave', 'blur']
 const SHUT    = PAUSES.glossary
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress resolves this against the site's own base only inside a build.
  */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 const opened = async (name: string) => {

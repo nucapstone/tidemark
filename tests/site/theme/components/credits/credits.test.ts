@@ -5,8 +5,6 @@ import { h }                      from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress hands a component the page's data only inside a running site.
  */
@@ -15,10 +13,9 @@ vi.mock('vitepress', async original => ({
   useData: () => ({ frontmatter: { value: site.frontmatter } })
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 import { Credits }            from '../../../../../docs/.vitepress/theme/components/credits/credits.tsx'

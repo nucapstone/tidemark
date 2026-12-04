@@ -5,7 +5,6 @@ import { Springs, useSprung } from '../../../../../docs/.vitepress/theme/compone
 
 const frames = vi.hoisted(() => ({ callback: undefined as undefined | ((frame: { delta: number }) => void), pause: vi.fn<() => void>(), resume: vi.fn<() => void>() }))
 
-vi.hoisted(() => vi.resetModules())
 vi.mock('@vueuse/core', () => ({
   useRafFn: (callback: (frame: { delta: number }) => void) => {
     frames.callback = callback
@@ -13,11 +12,9 @@ vi.mock('@vueuse/core', () => ({
   }
 }))
 
-// A worker shares its modules across files, so the mock, which stands in for the whole package, and each module
-// bound to it go once the file ends.
+// A worker shares its modules across files, so the mock, which stands in for the whole package, goes once the file ends.
 afterAll(() => {
   vi.doUnmock('@vueuse/core')
-  vi.resetModules()
 })
 
 describe('the springs of one drawing', () => {

@@ -3,8 +3,6 @@ import { afterAll, describe, expect, vi } from 'vitest'
 
 const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress resolves this against the site's own base only inside a build, and
  * hands a component the page's data only inside a running site.
@@ -24,11 +22,10 @@ vi.mock('vitepress', async original => ({
 vi.mock('../../../../../../docs/.vitepress/theme/components/front/first-soundings/live.tsx', () =>
   import('../../../../common/front/live.ts'))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
   vi.doUnmock('../../../../../../docs/.vitepress/theme/components/front/first-soundings/live.tsx')
-  vi.resetModules()
 })
 
 import { FRONT_KEY, type Front } from '../../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'

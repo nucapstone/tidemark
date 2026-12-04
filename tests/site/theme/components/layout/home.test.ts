@@ -10,8 +10,6 @@ import { Figure }     from '../../../../../docs/.vitepress/theme/components/prov
 import { Wordmark }   from '../../../../../docs/.vitepress/theme/shared/marks.tsx'
 import { declaredBy } from '../../../common/sheet/declared.ts'
 
-vi.hoisted(() => vi.resetModules())
-
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({
   VPHomeContent : { name: 'VPHomeContent' },
@@ -25,11 +23,10 @@ vi.mock('vitepress', () => ({
   useData  : () => ({ frontmatter: { value: {} }, page: { value: { relativePath: 'index.md' } } })
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress/theme-without-fonts')
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 const classOf = (node: VNode | null | undefined): unknown => node?.props?.class

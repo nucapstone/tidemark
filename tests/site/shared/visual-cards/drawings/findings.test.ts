@@ -6,7 +6,6 @@ import { traced }      from '../../../../../docs/.vitepress/lib/shared/visual-ca
 import { contextOf }   from '../../../../../docs/.vitepress/lib/shared/visual-cards/frame/kit.ts'
 import { KIT }         from '../../../common/preview/preview.ts'
 
-vi.hoisted(() => vi.resetModules())
 vi.mock('../../../../../docs/.vitepress/lib/shared/findings/traces.ts', async original => {
   const traces = await original<typeof import('../../../../../docs/.vitepress/lib/shared/findings/traces.ts')>()
   return {
@@ -19,10 +18,9 @@ vi.mock('../../../../../docs/.vitepress/lib/shared/findings/traces.ts', async or
   }
 })
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('../../../../../docs/.vitepress/lib/shared/findings/traces.ts')
-  vi.resetModules()
 })
 
 describe('the One Gauge, Pass by Pass card', () => {

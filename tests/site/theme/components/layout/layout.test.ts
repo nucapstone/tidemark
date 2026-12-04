@@ -18,8 +18,6 @@ import { test }           from '../../../common/harness/mounting.ts'
  */
 const gates = vi.hoisted(() => ({ inner: Promise.withResolvers<void>(), outer: Promise.withResolvers<void>(), seen: [] as boolean[] }))
 
-vi.hoisted(() => vi.resetModules())
-
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', async () => {
   const vue   = await import('vue')
@@ -52,12 +50,11 @@ vi.mock('vitepress', () => ({
   })
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress/theme-without-fonts')
   vi.doUnmock('../../../../../docs/.vitepress/theme/components/layout/rule.tsx')
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 const slots = (): Record<string, () => VNode> =>

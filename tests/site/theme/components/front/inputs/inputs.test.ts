@@ -3,8 +3,6 @@ import { mount }                from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress resolves an address against the site's own base only inside a
  * build.
@@ -14,10 +12,9 @@ vi.mock('vitepress', async original => ({
   withBase: (path: string) => `/under${path}`
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 import { HOLDINGS }       from '../../../../../../docs/.vitepress/lib/shared/data/holdings.ts'

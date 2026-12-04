@@ -5,8 +5,6 @@ import { h, nextTick }          from 'vue'
 
 const page = vi.hoisted(() => ({ relativePath: '' }))
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress resolves an address against the site's own base only inside a
  * build, and hands a component the page's data only inside a running site.
@@ -16,10 +14,9 @@ vi.mock('vitepress', () => ({
   withBase : (path: string) => `/under${path}`
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 import { TABLES, routeOf } from '../../../../../docs/.vitepress/lib/shared/data/holdings.ts'

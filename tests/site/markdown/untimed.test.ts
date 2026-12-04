@@ -6,16 +6,14 @@ import { rendering } from '../../../docs/.vitepress/lib/config/rendering.ts'
 import { untimed }   from '../../../docs/.vitepress/lib/markdown/untimed.ts'
 import { pagesDir }  from '../../../docs/.vitepress/lib/shared/site/paths.ts'
 
-vi.hoisted(() => vi.resetModules())
 vi.mock(import('../../../docs/.vitepress/lib/config/visuals.ts'), async original => ({
   ...await original(),
   replayable: () => [{ bytes: 5.3e9, published: '2026-11-14T21:38:44Z', tag: '1.3.0' }]
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('../../../docs/.vitepress/lib/config/visuals.ts')
-  vi.resetModules()
 })
 
 /**

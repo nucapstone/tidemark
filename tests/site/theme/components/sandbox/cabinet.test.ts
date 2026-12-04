@@ -5,8 +5,6 @@ import { defineComponent, h, inject }           from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {}, params: {} as Record<string, string>, provenance: undefined as unknown, sidebar: {} }))
 
-vi.hoisted(() => vi.resetModules())
-
 // VitePress hands a component where the build stands and the page's data only inside a running site.
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
@@ -41,12 +39,11 @@ vi.mock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx',
   return { opening: (name: string) => h(Stood, { name }) }
 })
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
   vi.doUnmock('virtual:tidemark-placed.json')
   vi.doUnmock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx')
-  vi.resetModules()
 })
 
 import { DURATIONS } from '@tidemark/kit/drawing'

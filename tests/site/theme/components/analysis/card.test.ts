@@ -10,16 +10,14 @@ import { stepCard }      from '../../../../../docs/.vitepress/theme/components/a
 import { AnalysisGraph } from '../../../../../docs/.vitepress/theme/components/analysis/graph.tsx'
 import { after, test }   from '../../../common/harness/mounting.ts'
 
-vi.hoisted(() => vi.resetModules())
 vi.mock(import('@tidemark/kit/chrome'), async original => ({
   ...await original(),
   SEATING: { edge: 20, gap: 8 }
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('@tidemark/kit/chrome')
-  vi.resetModules()
 })
 
 const SHUT = PAUSES.step

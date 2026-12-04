@@ -20,16 +20,14 @@ const ROOT = path.resolve(import.meta.dirname, '../../../../..')
 const bundlerOf = (name: string): Bundler =>
   (config.plugins as Plugin[]).find(plugin => plugin.name === name)!.generateBundle as unknown as Bundler
 
-vi.hoisted(() => vi.resetModules())
 vi.mock('vite', async original => ({
   ...await original<typeof import('vite')>(),
   runnerImport: vi.fn<typeof runnerImport>()
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vite')
-  vi.resetModules()
 })
 
 describe('the list of what a build read', () => {

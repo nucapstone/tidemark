@@ -9,8 +9,6 @@ const site = vi.hoisted((): Site & { provenance?: typeof provenance } => ({ fron
  */
 const { TABLES } = await import('../../../../../docs/.vitepress/lib/shared/data/holdings.ts')
 
-vi.hoisted(() => vi.resetModules())
-
 /**
  * VitePress resolves this against the site's own base only inside a build, and
  * hands a component the page's data, the scheme, and the releases a replay
@@ -35,10 +33,9 @@ vi.mock('vitepress', async original => ({
   withBase : (path: string) => `/under${path}`
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 import { SOURCES }                         from '../../../../../docs/.vitepress/lib/config/sources.ts'

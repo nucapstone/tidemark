@@ -17,7 +17,6 @@ const unseen = vi.hoisted(() => () => ({
 }))
 const seen   = vi.hoisted(() => unseen())
 
-vi.hoisted(() => vi.resetModules())
 vi.mock('../../../../../docs/classroom/presentations/corner/corner.ts', async original => ({
   ...await original<typeof import('../../../../../docs/classroom/presentations/corner/corner.ts')>(),
   Corner: class {
@@ -49,11 +48,10 @@ vi.mock('../../../../../docs/classroom/presentations/transition/transition.ts', 
   run: vi.fn<typeof run>(async () => {})
 }))
 
-// A worker shares its modules across files, so each mock and each module bound to one go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('../../../../../docs/classroom/presentations/corner/corner.ts')
   vi.doUnmock('../../../../../docs/classroom/presentations/transition/transition.ts')
-  vi.resetModules()
 })
 
 /**

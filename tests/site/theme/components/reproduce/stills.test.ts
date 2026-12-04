@@ -3,8 +3,6 @@ import { mount }                   from '@vue/test-utils'
 import { afterAll, expect, it, vi } from 'vitest'
 import { type VNode, h, nextTick } from 'vue'
 
-vi.hoisted(() => vi.resetModules())
-
 // A still is drawn outside any page, its addresses joined onto the site's root.
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
@@ -12,10 +10,9 @@ vi.mock('vitepress', async original => ({
   withBase : (path: string) => path
 }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 import { PassHeights }    from '../../../../../docs/.vitepress/theme/components/heights/heights.tsx'

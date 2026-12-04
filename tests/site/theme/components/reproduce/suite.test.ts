@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
 import { data }          from '../../../../../docs/.vitepress/theme/components/reproduce/suite.data.ts'
@@ -69,6 +69,10 @@ describe('the suite’s run over a run holding a failed and a skipped test', () 
       }
     }))
     const { SuiteLanes: Lanes } = await import('../../../../../docs/.vitepress/theme/components/reproduce/suite.tsx')
+    onTestFinished(() => {
+      vi.doUnmock('../../../../../docs/.vitepress/theme/components/reproduce/suite.data.ts')
+      vi.resetModules()
+    })
     await holding()
     const shown = mount(Lanes)
     await nextTick()

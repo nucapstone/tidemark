@@ -3,13 +3,11 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import { linked } from '../../../../docs/.vitepress/lib/shared/site/sheets.ts'
 
-vi.hoisted(() => vi.resetModules())
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
-// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+// A worker shares its modules across files, so each mock goes once the file ends.
 afterAll(() => {
   vi.doUnmock('vitepress')
-  vi.resetModules()
 })
 
 const HREF = '/assets/katex/katex.0a4c1606.css'
