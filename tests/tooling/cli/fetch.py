@@ -2301,6 +2301,37 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
 
 
 @mark.usefixtures("data")
+def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a `--heads` given to `tidemark fetch tides` replaces the
+    default head, so the fetch asks for the predictions of the stations the
+    given head reads and none of the default head's.
+    """
+    asked = MagicMock(return_value=0)
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: asked(self.station))
+
+    fetched = invoke(
+        "fetch",
+        "tides",
+        "--heads",
+        '{NWLON_8418150 = {source = "noaa", station = "8418230"}}'
+    )
+
+    assert fetched.code == 0
+    assert [each.args for each in asked.call_args_list] == [("8418150",), ("8418230",)]
+
+
+@mark.usefixtures("data")
 def test_a_tides_fetch_the_server_refuses_names_the_task(monkeypatch: MonkeyPatch):
     """
     Asserts that `tidemark fetch tides` exits 1 naming the task to run again
