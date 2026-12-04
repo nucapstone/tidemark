@@ -586,7 +586,10 @@ class Site(Manager):
         """
         drawn = Text.from_ansi(
             check_output(
-                ["bun", "outdated", f"--minimum-release-age={cls.window()}"],
+                [
+                    "bun", "outdated", "--filter=!@tidemark/kit",
+                    f"--minimum-release-age={cls.window()}"
+                ],
                 cwd  = cls.folder,
                 text = True
             )
