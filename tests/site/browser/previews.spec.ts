@@ -45,14 +45,19 @@ test('step 3 of the Reproduce overview keeps its frame as tall as the clone whil
   await page.locator('[data-visual="walkthrough"] [id$="-head-3"]').click()
   const frames = page.locator('[data-visual="walkthrough"] [id$="-panel-3"] .overflow-hidden:has(> .vp-doc)')
   await expect(frames).toHaveCount(1)
-  const faults = await frames.evaluateAll(async (found, check) => {
-    const stands = new Function(`return (${check})`)() as (frames: Element[]) => boolean
-    let bad = 0
+  const sizes = await frames.evaluateAll(async found => {
+    const taken: number[][] = []
     for (let frame = 0; frame < 180; frame++) {
       await new Promise(requestAnimationFrame)
-      if (!stands(found)) bad++
+      taken.push(found.flatMap(each => {
+        const box   = each.getBoundingClientRect()
+        const shown = each.firstElementChild!.getBoundingClientRect()
+        return [box.width, box.height, shown.width, shown.height]
+      }))
     }
-    return bad
-  }, whole.toString())
-  expect(faults, 'frames drawn with the frame off the clone\'s height during the fill').toBe(0)
+    return taken
+  })
+  const faults = sizes.filter(([width, height, shownWidth, shownHeight]) =>
+    !(shownHeight! > 0 && Math.abs(height! - shownHeight!) <= 1 && Math.abs(width! - shownWidth!) <= 1))
+  expect(faults, 'animation frames drawn with the frame off the clone\'s size during the fill').toEqual([])
 })
