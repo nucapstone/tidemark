@@ -65,9 +65,6 @@
   }
 }
 
-/* A preview fading out over the last part of its height. */
-@utility fade-foot { mask-image: linear-gradient(to bottom, var(--tm-ink) 84%, transparent); }
-
 /* A step's body, folded to no height until its step opens, when it unfolds to its own height over
    the time a turn takes, staying out of reach while folded. Visibility shows at once as the body
    opens and hides only once it has folded, since a transition holds it visible throughout. */

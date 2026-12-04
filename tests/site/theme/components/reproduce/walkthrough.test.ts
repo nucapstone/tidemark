@@ -153,6 +153,20 @@ describe('the split preview', () => {
   })
 })
 
+describe('an open step’s panel', () => {
+  test('sets Next under the words column and the preview across both rows, so the words end where Next does', async () => {
+    const shown = await opened()
+    const [panel] = shown.findAll('[role="region"] > div')
+    const [prose, figure, next] = Array.from(panel!.element.children, child => child.classList)
+    expect([
+      panel!.classes('@min-1000:grid-rows-banded'),
+      prose!.contains('@min-1000:grid-cols-1'),
+      figure!.contains('@min-1000:row-span-2'), figure!.contains('@min-1000:col-2'),
+      next!.contains('@min-1000:col-start-1'), next!.contains('@min-1000:col-span-1')
+    ]).toStrictEqual([true, true, true, true, true, true])
+  })
+})
+
 describe('the replay’s seed', () => {
   test('seeds the replay with every tar the release pins unpacked into the clone, every place filled', async () => {
     const shown = await opened()
