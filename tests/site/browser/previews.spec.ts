@@ -38,3 +38,21 @@ for (const width of WIDTHS) {
       })
   }
 }
+
+test('step 3 of the Reproduce overview keeps its frame as tall as the clone while the clone fills', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await opened(page, '/reproduce/', 1280)
+  await page.locator('[data-visual="walkthrough"] [id$="-head-3"]').click()
+  const frames = page.locator('[data-visual="walkthrough"] [id$="-panel-3"] .overflow-hidden:has(> .vp-doc)')
+  await expect(frames).toHaveCount(1)
+  const faults = await frames.evaluateAll(async (found, check) => {
+    const stands = new Function(`return (${check})`)() as (frames: Element[]) => boolean
+    let bad = 0
+    for (let frame = 0; frame < 180; frame++) {
+      await new Promise(requestAnimationFrame)
+      if (!stands(found)) bad++
+    }
+    return bad
+  }, whole.toString())
+  expect(faults, 'frames drawn with the frame off the clone\'s height during the fill').toBe(0)
+})
