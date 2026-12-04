@@ -143,6 +143,25 @@ for (const width of WIDE) {
     expect((await page.locator('.VPDocFooter').boundingBox())!.width).toBe(688)
   })
 
+  test(`each open step of the Reproduce overview draws its preview to its foot at ${width} px`, async ({ page }) => {
+    await opened(page, '/reproduce/', width)
+    const heads = page.locator('[data-visual="walkthrough"] [id*="-head-"]')
+    for (const [at, head] of (await heads.all()).entries()) {
+      await head.click()
+      const panel = page.locator(`[data-visual="walkthrough"] [id$="-panel-${at}"]`)
+      const frames = panel.locator('figure .overflow-hidden:has(> .vp-doc)')
+      if (!await frames.count()) continue
+      await expect(frames.locator('> .vp-doc > *').first()).toBeVisible()
+      const sizes = await frames.evaluateAll(
+        all => all.map(element => [element.getBoundingClientRect().height, element.firstElementChild!.getBoundingClientRect().height])
+      )
+      for (const [frame, shown] of sizes) {
+        expect(frame, `step ${at}'s frame holds its widget whole`).toBeGreaterThanOrEqual(shown! - 1)
+        expect(frame, `step ${at}'s frame leaves no blank below its widget`).toBeLessThanOrEqual(shown! + 1)
+      }
+    }
+  })
+
   test(`every other page of the section keeps its On This Page column at ${width} px`, async ({ page }) => {
     await opened(page, '/reproduce/clone', width)
     await expect(page.locator('.VPDoc .aside')).toBeVisible()

@@ -1,6 +1,6 @@
-import { useEventListener }                                                        from '@vueuse/core'
+import { useElementSize } from '@vueuse/core'
 import { tv } from 'tailwind-variants/lite'
-import { type Component, type FunctionalComponent, type VNode, defineComponent, onMounted, ref } from 'vue'
+import { type Component, type FunctionalComponent, type VNode, computed, defineComponent, ref } from 'vue'
 
 /**
  * The section of the site a step links, and what its preview draws of it for
@@ -71,29 +71,30 @@ export const Onward: FunctionalComponent = () => (
 )
 /**
  * The widget its default slot holds, drawn at the width `laid`, 640 where not
- * given, and shrunk to the frame's width, `tall` of its width shown, out of
+ * given, and shrunk to the frame's width, shown whole to its foot, out of
  * reach of the pointer, the keyboard, and assistive technology, so the preview
- * is one picture inside the window linking to its page. The scale follows the
- * window's width, measured again on each resize.
+ * is one picture inside the window linking to its page. The frame stands as
+ * tall as the shrunk widget, and both follow each change in the frame's width
+ * and the widget's height, whenever the step holding them opens or the window
+ * resizes.
  */
 export const Shrunk = defineComponent({
   name: 'ReproduceShrunk',
 
   props: {
-    laid : { default: 640, type: Number },
-    tall : { required: true, type: Number }
+    laid: { default: 640, type: Number }
   },
 
   setup(props, { slots }) {
-    const frame   = ref<HTMLElement>()
-    const scale   = ref(0)
-    const measure = (): void => { scale.value = (frame.value?.clientWidth ?? 0) / props.laid }
-    useEventListener('resize', measure, { passive: true })
-    onMounted(measure)
+    const frame      = ref<HTMLElement>()
+    const widget     = ref<HTMLElement>()
+    const { width }  = useElementSize(frame)
+    const { height } = useElementSize(widget)
+    const scale      = computed(() => width.value / props.laid)
     return (): VNode => (
-      <span aria-hidden='true' class='relative block overflow-hidden fade-foot' ref={frame}
-        style={{ aspectRatio: `1 / ${props.tall}` }}>
-        <span class='vp-doc pointer-events-none absolute top-0 left-0 block origin-top-left' inert
+      <span aria-hidden='true' class='relative block overflow-hidden' ref={frame}
+        style={{ height: `${height.value * scale.value}px` }}>
+        <span class='vp-doc pointer-events-none absolute top-0 left-0 block origin-top-left' inert ref={widget}
           style={{ transform: `scale(${scale.value})`, width: `${props.laid}px` }}>
           {slots.default?.()}
         </span>
