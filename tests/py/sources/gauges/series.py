@@ -320,6 +320,41 @@ def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
     ]
 
 
+def test_a_refresh_replaces_every_reading_of_a_day_the_erddap_still_answers(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the first
+    three days of June, whose ERDDAP answers the first day with one reading
+    six minutes later, the second with no reading, and the third as it did,
+    keeps the reading of the second day and none the first day held.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    minutes = [6, 60 * 48]
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        *tallied(erddap_readings([0.25, 0.5], minutes)),
+        erddap_series([0.25, 0.5], minutes)
+    )
+
+    bath.fetch(refresh=True)
+
+    assert (
+        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        .sort()
+        .to_list()
+    ) == [
+        0.25, 0.3, 0.5
+    ]
+
+
 def test_a_fetch_counts_the_days_before_the_newest_ones_reaching_past_it_as_revised(
     answering : Answering,
     bath      : ErddapSeries,
