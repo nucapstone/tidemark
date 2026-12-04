@@ -351,29 +351,21 @@ def test_the_box_holds_every_sample_within_reach(
     assert len(window.lines) * len(window.pixels[""]) < near.size / 2
 
 
-def test_a_part_is_added_to_again_only_for_another_coastline(
-    data     : Store,
-    reach    : Reach,
-    tmp_path : Path
+def test_a_part_holding_a_variable_dropped_reads_as_plain(
+    derivable : Path,
+    reach     : Reach,
+    shore     : Coastline
 ):
     """
-    Asserts that a part lacking what `added` names, or read against another
-    coastline, is listed to add to, and one read against this one is not.
+    Asserts that a part holding what `added` names beside a variable
+    `dropped` names reads as plain, so `unmodified` names it in a tar.
     """
-    subset = AvisoSubset(reach=reach)
-    subset.prepare()
-    level3(subset.directory / "pass.nc")
-    coastline = coasted()
+    AvisoSubset(reach=reach).derived(shore, derivable)
 
-    assert subset.underived(coastline) == [subset.directory / "pass.nc"]
+    with File(derivable, "a") as part:
+        part.createVariable("height", "f4", part["latitude"].dimensions)
 
-    subset.derived(coastline, subset.directory / "pass.nc")
-
-    assert subset.underived(coastline) == []
-
-    other = coasted(((-70.0, 45.0), (-70.0, 44.0)))
-
-    assert subset.underived(other) == [subset.directory / "pass.nc"]
+        assert AvisoSubset.plain(part)
 
 
 @mark.usefixtures("served")
@@ -921,6 +913,31 @@ def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     assert read_parquet(Samples.over().tables).height == 9
 
 
+def test_a_part_is_added_to_again_only_for_another_coastline(
+    data     : Store,
+    reach    : Reach,
+    tmp_path : Path
+):
+    """
+    Asserts that a part lacking what `added` names, or read against another
+    coastline, is listed to add to, and one read against this one is not.
+    """
+    subset = AvisoSubset(reach=reach)
+    subset.prepare()
+    level3(subset.directory / "pass.nc")
+    coastline = coasted()
+
+    assert subset.underived(coastline) == [subset.directory / "pass.nc"]
+
+    subset.derived(coastline, subset.directory / "pass.nc")
+
+    assert subset.underived(coastline) == []
+
+    other = coasted(((-70.0, 45.0), (-70.0, 44.0)))
+
+    assert subset.underived(other) == [subset.directory / "pass.nc"]
+
+
 def test_a_part_keeps_every_term_and_flag_the_comparisons_weigh(reach: Reach):
     """
     Asserts that each part keeps each term a Level 3 height restores, the
@@ -940,24 +957,6 @@ def test_a_part_keeps_every_term_and_flag_the_comparisons_weigh(reach: Reach):
         "ssha_unfiltered"
     } <= {*subset.variables}
     assert {*subset.variables} - {*subset.stored} == {"ssha_unedited"}
-
-
-def test_a_part_lacking_the_addition_reads_as_plain(
-    derivable : Path,
-    reach     : Reach,
-    shore     : Coastline
-):
-    """
-    Asserts that a part lacking what `added` names reads as plain, and one
-    holding it does not.
-    """
-    with File(derivable) as part:
-        assert AvisoSubset.plain(part)
-
-    AvisoSubset(reach=reach).derived(shore, derivable)
-
-    with File(derivable) as part:
-        assert not AvisoSubset.plain(part)
 
 
 @mark.usefixtures("catalogued", "shore")
@@ -1145,6 +1144,24 @@ def test_a_reproc_file_revises_a_part_reading_forward(
     assert found.revises(part) == evidence
 
 
+def test_a_part_lacking_the_addition_reads_as_plain(
+    derivable : Path,
+    reach     : Reach,
+    shore     : Coastline
+):
+    """
+    Asserts that a part lacking what `added` names reads as plain, and one
+    holding it does not.
+    """
+    with File(derivable) as part:
+        assert AvisoSubset.plain(part)
+
+    AvisoSubset(reach=reach).derived(shore, derivable)
+
+    with File(derivable) as part:
+        assert not AvisoSubset.plain(part)
+
+
 def test_a_part_packed_earlier_loses_the_variables_dropped_and_keeps_the_rest(
     derivable : Path,
     reach     : Reach,
@@ -1158,7 +1175,7 @@ def test_a_part_packed_earlier_loses_the_variables_dropped_and_keeps_the_rest(
     subset = AvisoSubset(reach=reach)
 
     with File(derivable, "a") as part:
-        for name in subset.dropped:
+        for name in ("correction", "gauge_distance", "height"):
             part.createVariable(name, "f4", part["latitude"].dimensions)
 
     with File(derivable) as part:
@@ -1168,7 +1185,7 @@ def test_a_part_packed_earlier_loses_the_variables_dropped_and_keeps_the_rest(
         before = {
             name: (variable[...], variable.filters())
             for name, variable in part.variables.items()
-            if name not in subset.dropped
+            if name not in ("correction", "gauge_distance", "height")
         }
 
     frames = [subset.read(derivable)]
@@ -1176,7 +1193,7 @@ def test_a_part_packed_earlier_loses_the_variables_dropped_and_keeps_the_rest(
     subset.derived(shore, derivable)
 
     with File(derivable) as part:
-        assert subset.dropped.isdisjoint(part.variables)
+        assert {"correction", "gauge_distance", "height"}.isdisjoint(part.variables)
         assert not subset.plain(part)
 
         for name, (values, filters) in before.items():
