@@ -316,6 +316,16 @@ DRIFTS = [
     param(
         Altered(
             check       = SyncCheck,
+            message     = "resolves through bun without --minimum-release-age",
+            path        = ".mise/tasks/lock/sync",
+            pattern     = r'install --cwd docs --minimum-release-age="\$BUN_RELEASE_AGE"',
+            replacement = "update --cwd docs"
+        ),
+        id = "syncs-bun-update-unaged"
+    ),
+    param(
+        Altered(
+            check       = SyncCheck,
             message     = "runs a tool through bunx rather than from node_modules/.bin",
             path        = ".mise/tasks/site/build",
             pattern     = r"node_modules/\.bin/vitepress",
