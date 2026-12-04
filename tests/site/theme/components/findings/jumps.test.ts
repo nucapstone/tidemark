@@ -8,7 +8,7 @@ import { wide }                 from '../../../../../docs/.vitepress/theme/compo
 import { ChangeJumps }          from '../../../../../docs/.vitepress/theme/components/findings/jumps.tsx'
 import { STATION }              from '../../../../../docs/.vitepress/theme/shared/picks.ts'
 import { resizing, test }       from '../../../common/harness/mounting.ts'
-import { OTHER, headed, rowAt } from './jumps.shared.ts'
+import { OTHER, holdsHead, rowAt } from './jumps.shared.ts'
 
 describe('the jump at each gauge', () => {
   test('draws a row for every gauge, every gauge together first, a hill for each change it measures', () => {
@@ -34,7 +34,7 @@ describe('the jump at each gauge', () => {
     const open   = widget.findAll('[data-part=row][aria-pressed=true]')
     expect(open).toHaveLength(1)
     expect(widget.text().match(/How far SWOT moved/gu)).toHaveLength(1)
-    expect(widget.text()).toContain(headed(open[0]!.attributes('data-station')!))
+    expect(holdsHead(widget, open[0]!.attributes('data-station')!)).toBe(true)
   })
 })
 
@@ -44,7 +44,7 @@ describe('the gauge a press or another figure picks', () => {
     await rowAt(widget, OTHER).trigger('click')
     expect(STATION.value).toBe(OTHER)
     expect(widget.findAll('[data-part=row][aria-pressed=true]').map(row => row.attributes('data-station'))).toStrictEqual([OTHER])
-    expect(widget.text()).toContain(headed(OTHER))
+    expect(holdsHead(widget, OTHER)).toBe(true)
     expect(widget.text().match(/How far SWOT moved/gu)).toHaveLength(1)
   })
 
@@ -52,7 +52,7 @@ describe('the gauge a press or another figure picks', () => {
     const widget = mount(ChangeJumps)
     const held   = STATION.value
     await widget.findAll('[data-part=row]')[0]!.trigger('keydown', { key: 'Enter' })
-    expect(widget.text()).toContain(headed(jumps.ALL))
+    expect(holdsHead(widget, jumps.ALL)).toBe(true)
     expect(STATION.value).toBe(held)
   })
 
@@ -69,7 +69,7 @@ describe('the gauge a press or another figure picks', () => {
     const widget  = mount(ChangeJumps)
     STATION.value = OTHER
     await nextTick()
-    expect(widget.text()).toContain(headed(OTHER))
+    expect(holdsHead(widget, OTHER)).toBe(true)
   })
 })
 

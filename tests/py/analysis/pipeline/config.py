@@ -30,7 +30,8 @@ from pytest          import approx, mark, param, raises
 from scipy.special   import ndtri
 
 from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
-from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, to_kebab
+from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, read, to_kebab
+from tidemark.analysis.pipeline.config import written
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
 
 
@@ -527,3 +528,34 @@ def test_a_reduction_reads_each_row_of_heights_on_its_own(reduction: Reduction):
     assert reduction.center(rows).tolist() == approx(
         [float(reduction.center(row)) for row in rows]
     )
+
+
+@mark.parametrize(
+    "heads",
+    [
+        param(
+            {"NWLON_8419870": Head(source=HeadSource.NOAA, station="8423898")},
+            id = "noaa"
+        ),
+        param(
+            {
+                "NWLON_8418150" : Head(
+                    source = HeadSource.EC2015,
+                    fitted = (date(2025, 6, 1), date(2025, 7, 1))
+                ),
+                "NWLON_8419870" : Head(source=HeadSource.NOAA, station="8423898")
+            },
+            id = "both-sources"
+        )
+    ]
+)
+def test_a_heads_mapping_reads_back_from_the_table_it_is_written_as(
+    heads: dict[str, Head]
+):
+    """
+    Asserts that the inline table a heads mapping is written as, leaving out
+    each field the head holds as `None`, reads back as the same heads, and
+    that a value already parsed passes through unread.
+    """
+    assert PipelineConfig(heads=read(written(heads))).heads == heads
+    assert read(heads) is heads

@@ -8,16 +8,21 @@ last day a series is read over, and a field typed `Days` refuses a span that
 ends before it starts.
 """
 
+from collections.abc   import Mapping
+from cyclopts          import Parameter
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
 from numpy             import isfinite, nan, nanmedian, ndarray, where
 from numpy.random      import Generator, default_rng
 from polars            import Expr, String, col, lit
-from pydantic          import AfterValidator, BaseModel, Field, StringConstraints, model_validator
+from pydantic          import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_validator
+from pydantic_core     import to_jsonable_python
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from scipy.stats               import median_abs_deviation
-from typing import Annotated, NamedTuple, Self
+from tomlkit import inline_table
+from tomllib import loads
+from typing  import Annotated, NamedTuple, Self
 
 from tidemark.sources.storage.store import Store
 
@@ -109,12 +114,39 @@ class Quality(StrEnum):
         return [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
 
 
+def read(text: object) -> object:
+    """
+    Reads `text` as the inline table `written` writes, which is how a
+    mapping setting arrives from the command line, and returns any other
+    value unchanged.
+    """
+    return loads(f"value = {text}")["value"] if isinstance(text, str) else text
+
+
 def to_kebab(field: str) -> str:
     """
     Replaces each underscore in `field` with a hyphen, which is how every
     key in the `[tool.tidemark]` table is spelled.
     """
     return field.replace("_", "-")
+
+
+def written(default: Mapping[str, object] | BaseModel) -> str:
+    """
+    Writes `default`, a mapping or a model, as an inline table the way
+    `pyproject.toml` takes the setting, leaving out each field a model holds
+    as `None`, which a table cannot hold.
+    """
+
+    def table(value: object) -> object:
+
+        if not isinstance(value, dict):
+            return value
+        inline = inline_table()
+        inline.update({key: table(item) for key, item in value.items()})
+        return inline
+
+    return table(to_jsonable_python(default, exclude_none=True)).as_string()
 
 
 # The functional form declares the same class a class body would, and it is what
@@ -582,7 +614,11 @@ class PipelineConfig(
     leaves the rate unbiased.
     """
 
-    heads: frozendict[Identifier, Head] = frozendict(
+    heads: Annotated[
+        frozendict[Identifier, Head],
+        BeforeValidator(read),
+        Parameter(show_default=written)
+    ] = frozendict(
         NWLON_8419870 = Head(source=HeadSource.NOAA, station="8423898")
     )
     """
