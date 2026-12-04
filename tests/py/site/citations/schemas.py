@@ -111,6 +111,12 @@ def dataset(**fields: str) -> str:
         ),
         (
             "Smith, Anna",
+            {"volume": ""},
+            '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science* 1–9. '
+            "<https://doi.org/10.1000/example>"
+        ),
+        (
+            "Smith, Anna",
             {"journal": "", "pages": "", "volume": ""},
             '[^smith2024]: Smith 2024. "Tides Along a Coast." '
             "<https://doi.org/10.1000/example>"
@@ -122,7 +128,7 @@ def dataset(**fields: str) -> str:
         "exclamation-mark", "surname-particle",
         "braced-and-escaped-title", "latex-accented-surname",
         "no-pages", "no-volume",
-        "no-journal"
+        "pages-without-volume", "no-journal"
     ]
 )
 def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(

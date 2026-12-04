@@ -380,13 +380,14 @@ class Study(Cited):
         its DOI.
         """
         issue = f"({self.number})" if self.number else ""
-        pages = f": {self.pages}" if self.pages else ""
         where = " ".join(
             filter(
                 None,
                 [
                     self.journal and f"*{self.journal}*",
-                    f"{self.volume or ''}{issue}{pages}" or None
+                    ": ".join(
+                        filter(None, [f"{self.volume or ''}{issue}", self.pages])
+                    )
                 ]
             )
         )
