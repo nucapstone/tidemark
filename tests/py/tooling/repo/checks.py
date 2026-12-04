@@ -318,7 +318,7 @@ DRIFTS = [
             check       = SyncCheck,
             message     = "resolves through bun without --minimum-release-age",
             path        = ".mise/tasks/lock/sync",
-            pattern     = r'install --cwd docs --minimum-release-age="\$BUN_RELEASE_AGE"',
+            pattern     = r"install --cwd docs --minimum-release-age=\S+",
             replacement = "update --cwd docs"
         ),
         id = "syncs-bun-update-unaged"
