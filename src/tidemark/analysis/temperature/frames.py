@@ -99,17 +99,21 @@ class SensitivitySchema(TableSchema):
 
 class SizeSchema(TableSchema):
     """
-    The sizes table, one row for each ultrasonic gauge and the instants
-    its error is measured at, every paired reading or the readings nearest
-    each pass, so the share of the error that averaging over passes removes
-    is read off the two rows, each on the difference with the step at each
-    sensor change taken out.
+    The sizes table, one row for each ultrasonic gauge and the instants its
+    error is measured at, every paired reading or the readings nearest each
+    pass, so the share of the error that averaging over passes removes is
+    read off the two rows. The offset and the spread read the difference
+    with the step at each sensor change taken out, and the daily and the
+    seasonal size read the part of it the fit gives the air temperature, the
+    hour, and the season.
     """
 
     daily: float = Field(
         description = (
-            "The root-mean-square departure in meters of each reading from its "
-            "own day's mean"
+            "The root-mean-square departure in meters of the part of the "
+            "difference the fit gives the air temperature, the hour, and the "
+            "season, at each of these instants, from that part's mean over "
+            "every paired reading that day"
         ),
         ge = 0
     )
@@ -143,9 +147,10 @@ class SizeSchema(TableSchema):
     )
     seasonal: float = Field(
         description = (
-            "The highest monthly mean of the difference less the lowest, in "
-            "meters, over the months these instants reach, empty where they "
-            "reach one month alone"
+            "The highest monthly mean less the lowest, in meters, of the part "
+            "of the difference the fit gives the air temperature, the hour, "
+            "and the season, over the months these instants reach, empty where "
+            "they reach one month alone"
         ),
         ge       = 0,
         nullable = True
@@ -179,7 +184,10 @@ class CorrectionSchema(TableSchema):
     distance_m: float = Field(
         description = (
             "The mean distance in meters from the sensor down to the water, "
-            "the sensor's elevation less each reading's level"
+            "the elevation of the sensor in place at each reading less its "
+            "level, that elevation being the level the gauge reports where its "
+            "sensor measures no distance, read between each of its sensor "
+            "changes from its published series rather than a survey"
         ),
         ge = 0
     )
@@ -197,13 +205,6 @@ class CorrectionSchema(TableSchema):
             "the correction"
         ),
         ge = 0
-    )
-    sensor_navd88: float = Field(
-        description = (
-            "The sensor's elevation in meters above NAVD 88, the level the gauge "
-            "reports where its sensor measures no distance, read from the "
-            "gauge's published series rather than a survey"
-        )
     )
     share: float = Field(
         description = (

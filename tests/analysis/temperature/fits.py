@@ -11,7 +11,7 @@ from datetime      import date, datetime, timedelta
 from numpy         import arange, cos, pi
 from numpy.random  import default_rng
 from numpy.typing  import ArrayLike
-from polars        import DataFrame, col
+from polars        import DataFrame, Series, col
 from pytest        import approx, fixture, mark, raises
 
 from tidemark.analysis.matchup.changes    import Change, Kind
@@ -62,29 +62,36 @@ def temperatures(celsius: dict, flagged: set | None = None) -> DataFrame:
     )
 
 
-def test_a_difference_the_speed_of_sound_drives_carries_all_of_the_correction(
-    config: PipelineConfig
-):
+def test_a_change_on_the_reference_alone_sets_no_new_elevation():
     """
-    Asserts that a difference equal to the error the mean air temperature's
-    speed of sound reads into each level carries a share of one, and taking
-    the correction out leaves no spread.
+    Asserts that a change only the radar gauge carries leaves the ultrasonic
+    sensor at one elevation either side of it.
     """
-    air        = [5.0 + 20 * (hour % 24 / 24) for hour in range(24 * 10)]
-    levels     = [0.5 * cos(2 * pi * hour / 12.42) for hour in range(24 * 10)]
-    built      = warmed(difference=[0.0] * len(air), air=air, levels=levels)
-    correction = warmed(
-        air        = air,
-        difference = built.physics,
-        levels     = levels
-    ).correction(config).row(0, named=True)
-
-    assert correction["share"] == approx(1)
-    assert correction["corrected_rmsd"] == approx(0, abs=1e-12)
-    assert correction["slope_m_per_celsius"] == approx(
-        5.0 * 0.6 / Warming.sound(15.0),
-        rel = 0.05
+    before, after = utc(2025, 6, 1, 12), utc(2025, 6, 10, 12)
+    paired        = Warming.paired_from(
+        air     = temperatures({after: 10.0, before: 10.0}),
+        changes = [
+            Change(
+                days     = Span(date(2025, 6, 5), date(2025, 6, 5)),
+                kind     = Kind.SENSOR,
+                name     = "Radar replaced",
+                stations = (RADAR,)
+            )
+        ],
+        config     = PipelineConfig(),
+        reference  = readings(levels={after: 1.1, before: 1.0}, station=RADAR),
+        ultrasonic = readings(
+            station = ULTRASONIC,
+            levels  = {
+                after           : 1.0,
+                before          : 1.0,
+                utc(2025, 6, 7) : 5.0,
+                utc(2025, 6, 8) : 5.0
+            }
+        )
     )
+
+    assert paired.paired["sensor_navd88"].to_list() == [5.0, 5.0]
 
 
 @fixture(scope="module")
@@ -118,6 +125,103 @@ def known() -> Warming:
         air    = air,
         levels = [0.0] * hours
     )
+
+
+def test_a_difference_the_speed_of_sound_drives_carries_all_of_the_correction(
+    config: PipelineConfig
+):
+    """
+    Asserts that a difference equal to the error the mean air temperature's
+    speed of sound reads into each level carries a share of one, and taking
+    the correction out leaves no spread.
+    """
+    air        = [5.0 + 20 * (hour % 24 / 24) for hour in range(24 * 10)]
+    levels     = [0.5 * cos(2 * pi * hour / 12.42) for hour in range(24 * 10)]
+    built      = warmed(difference=[0.0] * len(air), air=air, levels=levels)
+    correction = warmed(
+        air        = air,
+        difference = built.physics,
+        levels     = levels
+    ).correction(config).row(0, named=True)
+
+    assert correction["share"] == approx(1)
+    assert correction["corrected_rmsd"] == approx(0, abs=1e-12)
+    assert correction["slope_m_per_celsius"] == approx(
+        5.0 * 0.6 / Warming.sound(15.0),
+        rel = 0.05
+    )
+
+
+def test_a_paired_reading_between_changes_with_no_elevation_is_refused():
+    """
+    Asserts that a paired reading after a sensor change whose side of the
+    change reports no level with no distance raises, naming its days, rather
+    than borrowing the elevation from the other side.
+    """
+    before, after = utc(2025, 6, 1, 12), utc(2025, 6, 10, 12)
+
+    with raises(ValueError, match="2025-06-10 to 2025-06-10, so the sensor's"):
+        Warming.paired_from(
+            air     = temperatures({after: 10.0, before: 10.0}),
+            changes = [
+                Change(
+                    days     = Span(date(2025, 6, 5), date(2025, 6, 5)),
+                    kind     = Kind.SENSOR,
+                    name     = "Sensor raised",
+                    stations = (ULTRASONIC,)
+                )
+            ],
+            config     = PipelineConfig(),
+            reference  = readings(levels={after: 1.1, before: 1.0}, station=RADAR),
+            ultrasonic = readings(
+                station = ULTRASONIC,
+                levels  = {
+                    after           : 1.0,
+                    before          : 1.0,
+                    utc(2025, 6, 2) : 4.0,
+                    utc(2025, 6, 3) : 4.0
+                }
+            )
+        )
+
+
+def test_a_sensor_raised_at_a_change_sets_a_new_elevation_after_it():
+    """
+    Asserts that a sensor the ultrasonic gauge's own change raised from 4
+    m to 5 m gives each reading the elevation in place at its instant, so
+    a reading before the change takes the lower one, and a level the gauge
+    held only on the days the change spans sets neither.
+    """
+    before, after = utc(2025, 6, 1, 12), utc(2025, 6, 10, 12)
+    paired        = Warming.paired_from(
+        air     = temperatures({after: 10.0, before: 10.0}),
+        changes = [
+            Change(
+                days     = Span(date(2025, 6, 4), date(2025, 6, 5)),
+                kind     = Kind.SENSOR,
+                name     = "Sensor raised",
+                stations = (ULTRASONIC,)
+            )
+        ],
+        config     = PipelineConfig(),
+        reference  = readings(levels={after: 1.1, before: 1.0}, station=RADAR),
+        ultrasonic = readings(
+            station = ULTRASONIC,
+            levels  = {
+                after           : 1.0,
+                before          : 1.0,
+                utc(2025, 6, 2) : 4.0,
+                utc(2025, 6, 3) : 4.0,
+                utc(2025, 6, 4) : 6.0,
+                utc(2025, 6, 5) : 6.0,
+                utc(2025, 6, 7) : 5.0,
+                utc(2025, 6, 8) : 5.0
+            }
+        )
+    )
+
+    assert paired.paired["sensor_navd88"].to_list() == [4.0, 5.0]
+    assert paired.distances.tolist() == approx([3.0, 4.0])
 
 
 def test_a_series_reporting_no_sensor_elevation_is_refused():
@@ -273,6 +377,8 @@ def test_pairing_leaves_out_every_day_a_sensor_change_spans():
         ultrasonic = readings(
             station = ULTRASONIC,
             levels  = dict.fromkeys(instants, 1.0) | {
+                utc(2025, 5, 1) : 5.0,
+                utc(2025, 5, 2) : 5.0,
                 utc(2025, 7, 1) : 5.0,
                 utc(2025, 7, 2) : 5.0
             }
@@ -290,6 +396,58 @@ def test_readings_within_one_month_set_no_seasonal_size():
     sizes = warmed(air=[10.0] * 48, difference=[0.0] * 48, levels=[0.0] * 48).sizes([])
 
     assert sizes["seasonal"].to_list() == [None]
+
+
+def test_scatter_at_a_few_passes_a_month_reads_as_no_seasonal_size():
+    """
+    Asserts that two years of 2 cm noise with no cycle in it, sampled at two
+    passes a month, give the passes row a seasonal and a daily size under a
+    millimeter, since both read the fitted cycles rather than the scatter of
+    single readings.
+    """
+    rng   = default_rng(3)
+    hours = 2 * 8766
+    start = utc(2024, 1, 1)
+    built = warmed(
+        air        = 10 + rng.normal(0, 3, hours // 24 + 1).repeat(24)[:hours],
+        difference = rng.normal(0, 0.02, hours),
+        levels     = [0.0] * hours,
+        start      = start
+    )
+    passes = [start + timedelta(days=15 * pass_ + 0.5) for pass_ in range(48)]
+    sizes  = {row["sampled"]: row for row in built.sizes(passes).iter_rows(named=True)}
+
+    assert sizes["passes"]["readings"] == 48
+    assert sizes["passes"]["seasonal"] < 0.001
+    assert sizes["passes"]["daily"] < 0.001
+
+
+@mark.parametrize(
+    "term, coefficient",
+    [("air", -0.0005), ("hour_cosine", -0.01), ("hour_sine", 0.0)]
+)
+def test_the_fit_recovers_each_term_the_difference_was_built_from(
+    config      : PipelineConfig,
+    known       : Warming,
+    term        : str,
+    coefficient : float
+):
+    """
+    Asserts that the fit recovers the slope on the air temperature and the
+    daily harmonic the difference was built from, each inside its interval
+    and the interval no wider than two millimeters.
+    """
+    fitted = (
+        known.sensitivity(config)
+             .filter(col("term") == term)
+             .row(0, named=True)
+    )
+
+    assert fitted["coefficient"] == approx(
+        coefficient,
+        abs = fitted["coefficient_high"] - fitted["coefficient_low"] + 1e-4
+    )
+    assert fitted["coefficient_high"] - fitted["coefficient_low"] < 0.002
 
 
 def test_series_sharing_no_instant_with_the_air_temperature_are_refused():
@@ -378,34 +536,6 @@ def test_the_passes_row_measures_the_offset_an_average_over_passes_keeps(
     )
 
 
-@mark.parametrize(
-    "term, coefficient",
-    [("air", -0.0005), ("hour_cosine", -0.01), ("hour_sine", 0.0)]
-)
-def test_the_fit_recovers_each_term_the_difference_was_built_from(
-    config      : PipelineConfig,
-    known       : Warming,
-    term        : str,
-    coefficient : float
-):
-    """
-    Asserts that the fit recovers the slope on the air temperature and the
-    daily harmonic the difference was built from, each inside its interval
-    and the interval no wider than two millimeters.
-    """
-    fitted = (
-        known.sensitivity(config)
-             .filter(col("term") == term)
-             .row(0, named=True)
-    )
-
-    assert fitted["coefficient"] == approx(
-        coefficient,
-        abs = fitted["coefficient_high"] - fitted["coefficient_low"] + 1e-4
-    )
-    assert fitted["coefficient_high"] - fitted["coefficient_low"] < 0.002
-
-
 def test_the_screen_drops_a_difference_far_past_ten_deviations_of_the_median():
     """
     Asserts that a difference of a meter among differences spread over a few
@@ -443,25 +573,38 @@ def test_the_sensor_sits_at_the_level_a_reading_with_no_distance_reports():
         )
     )
 
-    assert paired.sensor_navd88 == 4.8
+    assert paired.paired["sensor_navd88"].to_list() == [4.8]
 
 
-def test_the_sizes_split_a_daily_cycle_from_a_step_between_months():
+def test_the_sizes_split_a_daily_cycle_from_an_annual_one():
     """
-    Asserts that a 1 cm daily cosine reads as a daily size of 1/√2 cm and a
-    2 cm step from June to July as a seasonal size of 2 cm.
+    Asserts that a 1 cm daily cosine reads as a daily size of 1/√2 cm and
+    a 1 cm annual cosine as a seasonal size of the range of its own monthly
+    means, a little under 2 cm.
     """
-    hours = 61 * 24
-    built = warmed(
-        air        = [10.0] * hours,
-        difference =
-            0.01 * cos(2 * pi * (arange(hours) % 24) / 24)
-            + 0.02 * (arange(hours) >= 30 * 24),
-        levels = [0.0] * hours
+    rng    = default_rng(2)
+    hours  = 2 * 8766
+    years  = (utc(2024, 1, 1).timestamp() + 3600 * arange(hours)) / 86_400 / 365.2422
+    annual = 0.01 * cos(2 * pi * years)
+    built  = warmed(
+        air        = 10 + rng.normal(0, 3, hours // 24 + 1).repeat(24)[:hours],
+        difference = 0.01 * cos(2 * pi * (arange(hours) % 24) / 24) + annual,
+        levels     = [0.0] * hours,
+        start      = utc(2024, 1, 1)
+    )
+    monthly = (
+        (
+            built.paired.with_columns(annual=Series(annual))
+                 .group_by(col("time").dt.truncate("1mo"))
+                 .agg(col("annual").mean())
+        )["annual"]
     )
     sizes = built.sizes([]).row(0, named=True)
 
-    assert (sizes["daily"], sizes["seasonal"]) == approx((0.01 / 2**0.5, 0.02))
+    assert (sizes["daily"], sizes["seasonal"]) == approx(
+        (0.01 / 2**0.5, monthly.max() - monthly.min()),
+        abs = 1e-6
+    )
 
 
 def warmed(
@@ -485,11 +628,11 @@ def warmed(
                 "air_celsius"   : air,
                 "difference"    : difference,
                 "navd88_meters" : levels,
+                "sensor_navd88" : 5.0,
                 "time": [start + timedelta(hours=hour) for hour in range(len(air))]
             }
         ),
-        reference     = RADAR,
-        screened      = 0,
-        sensor_navd88 = 5.0,
-        station       = ULTRASONIC
+        reference = RADAR,
+        screened  = 0,
+        station   = ULTRASONIC
     )

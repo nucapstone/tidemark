@@ -28,15 +28,15 @@ def test_the_ledger_counts_each_gauge_and_the_paired_readings_once():
                 "air_celsius"   : 10 + 5 * cos(2 * pi * (arange(hours) % 24) / 24),
                 "difference"    : 0.001 * cos(2 * pi * arange(hours) / 12.42),
                 "navd88_meters" : [0.0] * hours,
+                "sensor_navd88" : 5.0,
                 "time"          : [
                     utc(2025, 6, 1) + timedelta(hours=hour) for hour in range(hours)
                 ]
             }
         ),
-        reference     = "Hohonu_tide_Machias_radar",
-        screened      = 0,
-        sensor_navd88 = 5.0,
-        station       = "Hohonu_tide_Machias_ultrasonic"
+        reference = "Hohonu_tide_Machias_radar",
+        screened  = 0,
+        station   = "Hohonu_tide_Machias_ultrasonic"
     )
     config = PipelineConfig(resamples=20)
     tables = Temperature(

@@ -91,7 +91,7 @@
                 "No two rows share a `station`", "`corrected_rmsd` is 0 or more",
                 "`distance_m` is 0 or more", "`rmsd` is 0 or more",
                 "No column is ever empty",
-                "It carries exactly its 11 columns, each of its declared type"
+                "It carries exactly its 10 columns, each of its declared type"
             ]
         },
 

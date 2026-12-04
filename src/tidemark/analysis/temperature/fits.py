@@ -10,7 +10,7 @@ the steps in `tidemark.analysis.temperature.steps` to read.
 from collections.abc import Iterable
 from datetime        import datetime, timedelta
 from functools       import cached_property
-from numpy           import column_stack, concatenate, cos, ndarray, ones_like, pi, sin, sqrt
+from numpy           import array, column_stack, cos, ndarray, ones_like, pi, sin, sqrt
 from numpy.linalg    import lstsq
 from polars          import DataFrame, Float64, Int64, Series, all_horizontal, col, concat, lit, when
 from pydantic        import BaseModel, InstanceOf
@@ -44,36 +44,32 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     paired: InstanceOf[DataFrame]
     """
-    The sensor changes at either gauge, each fit as a step in the
-    difference from the day after its last day.
+    One row per six-minute instant both series keep and the screen passes,
+    holding `time`, `difference` in meters, `air_celsius`, the ultrasonic
+    gauge's `navd88_meters`, and `sensor_navd88`, the elevation in meters
+    above NAVD 88 of the ultrasonic sensor in place at that instant, read
+    from the gauge's published series rather than a survey.
     """
 
     reference: str
     """
-    One row per six-minute instant both series keep and the screen passes,
-    holding `time`, `difference` in meters, `air_celsius`, and the
-    ultrasonic gauge's `navd88_meters`.
-    """
-
-    screened: int
-    """
     The gauge or NOAA station the ultrasonic gauge is differenced against.
     """
 
-    sensor_navd88: float
+    screened: int
     """
     The paired instants the screen dropped.
     """
 
     station: str
     """
-    The ultrasonic sensor's elevation in meters above NAVD 88, read from
-    the gauge's published series rather than a survey.
+    The ultrasonic gauge, as the station catalog files it.
     """
 
     changes: tuple[Change, ...] = ()
     """
-    The ultrasonic gauge, as the station catalog files it.
+    The sensor changes at either gauge, each fit as a step in the
+    difference from the day after its last day.
     """
 
     @cached_property
@@ -83,6 +79,25 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Celsius.
         """
         return self.paired["air_celsius"].to_numpy()
+
+    @cached_property
+    def coefficients(self) -> ndarray:
+        """
+        Fits the difference on every column of `design` by least squares
+        across every paired reading.
+        """
+        return lstsq(self.design, self.difference)[0]
+
+    @cached_property
+    def cycles(self) -> ndarray:
+        """
+        Works out the part of the difference in meters the whole fit gives
+        the air temperature, the hour of day, and the season at each paired
+        reading, leaving out the intercept, the trend, and each step.
+        """
+        shown = slice(1, TERMS.index("trend") + 1)
+
+        return self.design[:, shown] @ self.coefficients[shown]
 
     @cached_property
     def days(self) -> list[ndarray]:
@@ -145,9 +160,10 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def distances(self) -> ndarray:
         """
         Works out the distance in meters from the sensor down to the water
-        at each paired instant, the sensor's elevation less the level.
+        at each paired instant, the elevation of the sensor in place then
+        less the level.
         """
-        return self.sensor_navd88 - self.paired["navd88_meters"].to_numpy()
+        return (self.paired["sensor_navd88"] - self.paired["navd88_meters"]).to_numpy()
 
     @cached_property
     def physics(self) -> ndarray:
@@ -168,10 +184,7 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         steps = len(TERMS) + 1
 
-        return self.difference - self.design[:, steps:] @ lstsq(
-            self.design,
-            self.difference
-        )[0][steps:]
+        return self.difference - self.design[:, steps:] @ self.coefficients[steps:]
 
     def correction(self, config: PipelineConfig) -> DataFrame:
         """
@@ -199,7 +212,6 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "corrected_rmsd"   : (self.stepped - self.physics).std(),
                 "distance_m"       : self.distances.mean(),
                 "reference"        : self.reference,
-                "sensor_navd88"    : self.sensor_navd88,
                 "rmsd"             : self.stepped.std(),
                 "share"            : share[1],
                 "share_high"       : high[1],
@@ -220,15 +232,19 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Fits the difference on the columns of `design` by least squares
         and resamples whole days with replacement for the 95% percentile
         interval of each coefficient, the draws seeded with the run's seed
-        and the gauge's key.
+        and the gauge's key. Each day's products of `design` with itself and
+        with the difference are summed once, and each resample solves the
+        sums of the days it draws.
 
         Returns:
             The coefficients, and the low and the high end of each one's
             interval.
         """
+        squares  = array([design[rows].T @ design[rows] for rows in self.days])
+        products = array([design[rows].T @ self.difference[rows] for rows in self.days])
+
         def solved(days: ndarray) -> ndarray:
-            rows = concatenate([self.days[day] for day in days])
-            return lstsq(design[rows], self.difference[rows])[0]
+            return lstsq(squares[days].sum(axis=0), products[days].sum(axis=0))[0]
 
         resampled = bootstrap(
             (range(len(self.days)),),
@@ -262,24 +278,54 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         The sensor's elevation is the level the ultrasonic gauge reports
         where its sensor measures no distance, as `SeriesSchema.no_distance`
-        finds it.
+        finds it, read apart between each of the ultrasonic gauge's own
+        changes, and a sensor raised or replaced sets a new elevation for
+        each reading after it.
 
         Args:
             config: The settings naming the screen's width.
             changes: The sensor changes at either gauge.
 
         Raises:
-            ValueError: When the ultrasonic series never reports the level
-                        of a reading that measured no distance, or the two
-                        series share no instant beside an air temperature.
+            ValueError: When the ultrasonic series reports the level of no
+                        reading that measured no distance between two of
+                        its changes that a paired instant falls between,
+                        or the two series share no instant beside an air
+                        temperature.
         """
-        sensor = ultrasonic.filter(SeriesSchema.no_distance())["navd88_meters"].max()
-
-        if sensor is None:
-            raise ValueError(
-                f"{ultrasonic[KEY][0]} reports no level for a reading with no "
-                f"distance, so the sensor's elevation is unknown"
-            )
+        changes = tuple(changes)
+        station = ultrasonic[KEY][0]
+        spanned = [
+            change.days.start + timedelta(days=day)
+            for change in changes
+            for day in range((change.days.end - change.days.start).days + 1)
+        ]
+        # Counts the ultrasonic gauge's own changes each reading falls after.
+        era = sum(
+            (
+                (col("time").dt.date() > change.days.end).cast(Int64)
+                for change in changes
+                if station in change.stations
+            ),
+            lit(0, Int64)
+        ).alias("era")
+        sensors = DataFrame(
+            [
+                {
+                    "era"           : era_of,
+                    "sensor_navd88" : part.filter(SeriesSchema.no_distance())[
+                        "navd88_meters"
+                    ].max()
+                }
+                for (era_of,), part in (
+                    ultrasonic.filter(~col("time").dt.date().is_in(spanned))
+                              .with_columns(era)
+                              .partition_by("era", as_dict=True)
+                              .items()
+                )
+            ],
+            schema = {"era": Int64, "sensor_navd88": Float64}
+        )
 
         mine, theirs = (
             (
@@ -307,22 +353,25 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     on = "time"
                 )
                 .with_columns(
+                    era,
                     difference = col("navd88_meters") - col("navd88_meters_reference")
                 )
+                .filter(~col("time").dt.date().is_in(spanned))
+                .join(sensors, how="left", on="era")
                 .sort("time")
         )
-        changes = tuple(changes)
-        spanned = [
-            change.days.start + timedelta(days=day)
-            for change in changes
-            for day in range((change.days.end - change.days.start).days + 1)
-        ]
-        joined = joined.filter(~col("time").dt.date().is_in(spanned))
 
         if joined.is_empty():
             raise ValueError(
-                f"{ultrasonic[KEY][0]} and {reference[KEY][0]} share no instant "
-                f"beside an air temperature {air[KEY][0]} read"
+                f"{station} and {reference[KEY][0]} share no instant beside an "
+                f"air temperature {air[KEY][0]} read"
+            )
+        if joined["sensor_navd88"].has_nulls():
+            unknown = joined.filter(col("sensor_navd88").is_null())["time"]
+            raise ValueError(
+                f"{station} reports no level for a reading with no distance from "
+                f"{unknown.min():%Y-%m-%d} to {unknown.max():%Y-%m-%d}, so the "
+                f"sensor's elevation is unknown"
             )
 
         median = joined["difference"].median()
@@ -334,11 +383,16 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return cls(
             air_station = air[KEY][0],
             changes     = changes,
-            paired = kept.select("time", "difference", "air_celsius", "navd88_meters"),
-            reference     = reference[KEY][0],
-            screened      = joined.height - kept.height,
-            sensor_navd88 = sensor,
-            station       = ultrasonic[KEY][0]
+            paired      = kept.select(
+                "time",
+                "difference",
+                "air_celsius",
+                "navd88_meters",
+                "sensor_navd88"
+            ),
+            reference = reference[KEY][0],
+            screened  = joined.height - kept.height,
+            station   = station
         )
 
     def sensitivity(self, config: PipelineConfig) -> DataFrame:
@@ -371,23 +425,23 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def sizes(self, passes: Iterable[datetime]) -> DataFrame:
         """
         Measures the error's size across every paired reading and at the
-        reading nearest each pass, the instant rounded to six minutes, on
-        the difference with the step at each of `changes` taken out, each
-        reading's daily part read as its departure from the mean of every
-        paired reading that day, and leaves out the passes' row where no
-        pass falls on a paired reading.
+        reading nearest each pass, the instant rounded to six minutes, and
+        leaves out the passes' row where no pass falls on a paired reading.
+        The offset and the spread read the difference with the step at each
+        of `changes` taken out, whereas the daily and the seasonal size read
+        `cycles`, each reading's daily part its departure from the mean of
+        `cycles` over every paired reading that day.
 
         Args:
             passes: The instants SWOT crossed the gauge.
         """
-        stepped = self.paired.with_columns(difference=Series(self.stepped))
-        mean    = stepped["difference"].mean()
-        dated   = stepped.with_columns(
-            daily = col("difference") - (
-                col("difference")
-                .mean()
-                .over(col("time").dt.date())
-            )
+        stepped = self.paired.with_columns(
+            cycles     = Series(self.cycles),
+            difference = Series(self.stepped)
+        )
+        mean  = stepped["difference"].mean()
+        dated = stepped.with_columns(
+            daily = col("cycles") - col("cycles").mean().over(col("time").dt.date())
         )
         crossed = dated.join(
             (
@@ -405,11 +459,11 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
         monthly = (
             stacked.group_by("sampled", col("time").dt.truncate("1mo"))
-                   .agg(col("difference").mean())
+                   .agg(col("cycles").mean())
                    .group_by("sampled")
                    .agg(
-                       seasonal = when(col("difference").count() > 1).then(
-                           col("difference").max() - col("difference").min()
+                       seasonal = when(col("cycles").count() > 1).then(
+                           col("cycles").max() - col("cycles").min()
                        )
                    )
         )

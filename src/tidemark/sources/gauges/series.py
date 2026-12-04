@@ -1274,8 +1274,8 @@ class CoopsSeries(RequestedSeries):
 
     air_name: ClassVar[str] = "air"
     """
-    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
-    under the tar's name.
+    The name of the directory in the station's directory that holds its
+    air temperature.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -1287,8 +1287,8 @@ class CoopsSeries(RequestedSeries):
         )
     )
     """
-    The name of the directory in the station's directory that holds its
-    air temperature.
+    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
+    under the tar's name.
     """
 
     means_name: ClassVar[str] = "means.parquet"
