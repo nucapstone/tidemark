@@ -1108,7 +1108,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
 
 
 @mark.usefixtures("data")
-def test_a_replay_of_the_working_tree_links_the_store_into_a_clone_holding_no_data_folder(
+def test_a_replay_of_the_working_tree_links_the_store_into_a_clone_with_no_data(
     monkeypatch: MonkeyPatch
 ):
     """
@@ -1117,8 +1117,7 @@ def test_a_replay_of_the_working_tree_links_the_store_into_a_clone_holding_no_da
     in that folder, before linking each entry of the local store into it.
     """
     replay = Replay(tag=None)
-    store  = Store()
-    (store.root / "swot").mkdir()
+    (Store().root / "swot").mkdir()
     replay.clone.path.mkdir(parents=True)
     monkeypatch.setattr(
         Clone,

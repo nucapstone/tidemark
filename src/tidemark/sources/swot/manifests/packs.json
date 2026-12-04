@@ -1,5 +1,5 @@
 {
-    "parts"  : "5e54fa9f992aea2c89d4a44c86912ac51fef1e57636ddf76281b014160b51680",
+    "parts"  : "5d6a32adecfff8d62a674809e970f7046c3491afd8b7500114a4424f6e4f8f27",
     "assets" : {
         "NOTICE.md": {
             "digest"  :
@@ -24,16 +24,16 @@
 
         "coops.tar.zst": {
             "digest"  :
-                "sha256:7e621453c954baf20860d9f257bcff9aa23559dcdba80924c8193f04d6add702",
+                "sha256:fde2f3cb4ece157e22bc9fd6c4cda4e91140ca58b4081ee18eab8b5a3c07bd46",
             "release" : null,
-            "size"    : 32871950
+            "size"    : 32873592
         },
 
         "erddap.tar.zst": {
             "digest"  :
-                "sha256:9e398f2b3babb421d6bb2de3f4d672aa87dc5a66295ab45b9399decbcec808c4",
+                "sha256:7490acfed92a16d834abff12ab96f285589ddd85a02b7d24705026869aaa7d2c",
             "release" : null,
-            "size"    : 88719047
+            "size"    : 89039167
         },
 
         "geoid.tar.zst": {
@@ -46,7 +46,7 @@
         "gnss.tar.zst": {
             "digest"  :
                 "sha256:ed1ff29af0613c88cb132a9e8145142d78162752a4533ed3b8c068197f61cba3",
-            "release" : null,
+            "release" : "1.5.0",
             "size"    : 1987025
         },
 
@@ -458,7 +458,7 @@
 
         "swot-expert-059.tar.zst": {
             "digest"  :
-                "sha256:b37163e8fd2097b26cde9fb64cdf2c070a6cd3cad261b2a7c3fcc2cfce50a806",
+                "sha256:54fcfe855927bcc473dd262032d5e060ffabe6efaf32c35a30afeece3f4efe2b",
             "release" : null,
             "size"    : 1579107
         },
@@ -1719,7 +1719,7 @@
         "swot-l3-unsmoothed-058.tar.zst": {
             "digest"  :
                 "sha256:9414cf0ec49a00362c530d71f92bbab10d09b4e2725cf420fd5109762cb07caf",
-            "release" : null,
+            "release" : "1.5.0",
             "size"    : 47781361
         },
 
@@ -2138,9 +2138,9 @@
 
         "swot-unsmoothed-059.tar.zst": {
             "digest"  :
-                "sha256:3cb02dc568002f11c52206d853047d9d8e0a5b0dd5965e1b9f78871079029009",
+                "sha256:bf3dbc3b52904d36a73cf8bb2135c00a4887b341ff05737cd092caaa463553cb",
             "release" : null,
-            "size"    : 41642734
+            "size"    : 41642735
         },
 
         "swot-unsmoothed-405.tar.zst": {
@@ -2999,9 +2999,9 @@
 
         "usgs.tar.zst": {
             "digest"  :
-                "sha256:5b6c9c269ba524f51c06cede76afc10f78b9a61871eb22a61e90f2e96085e3fb",
+                "sha256:6646359012cf7c48a842822756eb703a3eab8a4b7412e9af805786b4f399fad6",
             "release" : null,
-            "size"    : 13042992
+            "size"    : 13053409
         }
     }
 }

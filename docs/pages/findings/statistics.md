@@ -47,7 +47,7 @@ The statistics at each target, every difference in centimeters to a tenth.
 | [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 178 | 13 | 4.1 | 4.7 | 6.3 | 5.0 | 3.5 | 3.4 | 0.999 |
 | [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 12 | 3 | 6.1 | 5.0 | 7.8 | 6.7 | 7.5 | 2.3 | 0.999 |
 | [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 50 | 0 | −75.2 | 5.5 | 75.4 | 75.2 | −75.8 | 3.6 | 0.999 |
-| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 71 | 8 | −53.8 | 19.0 | 57.0 | 53.8 | −45.8 | 7.6 | 0.988 |
+| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 70 | 12 | −51.5 | 17.3 | 54.3 | 51.5 | −45.2 | 6.8 | 0.990 |
 
 <!-- /tidemark-statistics-tabled -->
 
@@ -79,7 +79,7 @@ Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`
 
 <!-- tidemark-statistics-stepped -->
 
-Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its level dropped by 39.3 cm. Its hourly level averages 88.8 cm above Cutler Farris Wharf's from its first pass on 2025-04-17 until the step and 49.5 cm after it, and its readings between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests. The passes show the same step, a median residual of −84.2 cm over the 19 passes the screen keeps before it and −43.3 cm over the 52 after it, with a standard deviation of 4.5 and 6.7 cm on either side. The bias the table gives Town Pier therefore averages the residuals on either side of the step, and the step makes up most of its standard deviation.
+Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its level dropped by 39.3 cm. Its hourly level averages 88.8 cm above Cutler Farris Wharf's from its first pass on 2025-04-17 until the step and 49.5 cm after it, and its readings between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests. The passes show the same step, a median residual of −83.4 cm over the 15 passes the screen keeps before it and −43.0 cm over the 55 after it, with a standard deviation of 4.2 and 6.9 cm on either side. The bias the table gives Town Pier therefore averages the residuals on either side of the step, and the step makes up most of its standard deviation.
 
 <!-- /tidemark-statistics-stepped -->
 
