@@ -105,13 +105,13 @@ def dataset(**fields: str) -> str:
         ),
         (
             "Smith, Anna",
-            {"volume": "", "pages": ""},
+            {"pages": "", "volume": ""},
             '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science*. '
             "<https://doi.org/10.1000/example>"
         ),
         (
             "Smith, Anna",
-            {"journal": "", "volume": "", "pages": ""},
+            {"journal": "", "pages": "", "volume": ""},
             '[^smith2024]: Smith 2024. "Tides Along a Coast." '
             "<https://doi.org/10.1000/example>"
         )
@@ -121,7 +121,8 @@ def dataset(**fields: str) -> str:
         "three-authors-article-number", "question-mark",
         "exclamation-mark", "surname-particle",
         "braced-and-escaped-title", "latex-accented-surname",
-        "no-pages", "no-volume", "no-journal"
+        "no-pages", "no-volume",
+        "no-journal"
     ]
 )
 def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(

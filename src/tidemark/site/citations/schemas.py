@@ -367,9 +367,9 @@ class Study(Cited):
 
     doi     : str
     journal : str | None = None
-    volume  : str | None = None
     number  : str | None = None
     pages   : str | None = None
+    volume  : str | None = None
 
     @property
     def reference(self) -> str:
