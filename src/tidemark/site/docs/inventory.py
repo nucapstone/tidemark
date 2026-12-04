@@ -90,7 +90,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
-        corrections  = Corrections.shipped()
+        corrections  = cache(Corrections.shipped)
         example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
@@ -442,14 +442,14 @@ class Outputs(RootModel[list[Output]]):
                 page    = RENDERED / "corrections.json",
                 steps   = tuple(Comparison.model_fields),
                 tables  = Comparison.destinations(),
-                value   = lambda: corrections.document(catalog(), comparison())
+                value   = lambda: corrections().document(catalog(), comparison())
             ),
             *Region.each(
                 Path("docs/pages/findings/corrections.md"),
                 "corrections-",
                 {
-                    "bar"   : lambda: corrections.bar(catalog(), comparison()),
-                    "table" : lambda: corrections.table(catalog(), comparison())
+                    "bar"   : lambda: corrections().bar(catalog(), comparison()),
+                    "table" : lambda: corrections().table(catalog(), comparison())
                 }
             ),
             *Region.each(

@@ -94,7 +94,7 @@ def test_every_figure_names_a_gauge_the_comparison_ships(
 ):
     """
     Asserts each gauge a figure names has a row in the residuals the
-    comparison ships and passes in its traces.
+    comparison ships and cycles in its traces.
     """
     comparison = Comparison.shipped()
     gauges     = {

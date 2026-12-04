@@ -69,12 +69,8 @@ export function citation(key: string): string {
  */
 export function counts(groups: readonly Group[] = GROUPS): Readonly<Record<Shown, number>> {
   const every = groups.flatMap(group => group.corrections)
-  return {
-    all    : every.length,
-    failed : every.filter(each => each.verdict === 'failed').length,
-    none   : every.filter(each => each.verdict === 'none').length,
-    open   : every.filter(each => each.verdict === 'open').length
-  }
+  const of = (verdict: Verdict): number => every.filter(each => each.verdict === verdict).length
+  return { all: every.length, failed: of('failed'), none: of('none'), open: of('open') }
 }
 
 /**

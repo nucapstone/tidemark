@@ -141,14 +141,14 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
 
     ISSUES: ClassVar[str] = "https://github.com/nucapstone/tidemark/issues"
     """
-    The groups in the order the page sets them out.
+    Where the repository's issues stand.
     """
 
     ORDER: ClassVar[tuple[Group, ...]] = (
         "data", "every", "outside", "moved", "bath", "judging"
     )
     """
-    Where the repository's issues stand.
+    The groups in the order the page sets them out.
     """
 
     VERDICTS: ClassVar[dict[Verdict, str]] = {

@@ -26,15 +26,6 @@ const PARTS = tv({
   }
 })()
 /**
- * The words naming what each option of the picker shows.
- */
-const OPTIONS: Readonly<Record<corrections.Shown, string>> = {
-  all    : 'All',
-  failed : 'Failed',
-  none   : 'No verdict',
-  open   : 'Still open'
-}
-/**
  * The questions a fold answers, each beside the field of the correction that
  * answers it.
  */
@@ -102,7 +93,7 @@ export const Corrections = defineComponent({
     return () => (
       <div class={PARTS.base()}>
         <div class={PARTS.bar()}>
-          {picking.pills('Verdicts', value => `${OPTIONS[value]} ${counted[value]}`)}
+          {picking.pills('Verdicts', value => `${value === 'all' ? 'All' : corrections.WORDS[value]} ${counted[value]}`)}
         </div>
         {groups.value.map(section)}
         {everyValue(slots.default)}
