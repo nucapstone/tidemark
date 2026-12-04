@@ -1,12 +1,19 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import shipped        from '../../../../docs/.vitepress/lib/rendered/neighbors.json' with { type: 'json' }
 import { tracesAt }   from '../../../../docs/.vitepress/lib/shared/findings/traces.ts'
 import * as neighbors from '../../../../docs/.vitepress/lib/shared/neighbors/neighbors.ts'
 
+vi.hoisted(() => vi.resetModules())
 vi.mock('../../../../docs/.vitepress/lib/shared/findings/traces.ts', async original => {
   const traces = await original<typeof import('../../../../docs/.vitepress/lib/shared/findings/traces.ts')>()
   return { ...traces, tracesAt: (station: string) => traces.tracesAt(station).with(0, { ...traces.tracesAt(station)[0]!, screened: true }) }
+})
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('../../../../docs/.vitepress/lib/shared/findings/traces.ts')
+  vi.resetModules()
 })
 
 describe('the gauges `tidemark compare` sets beside a neighbor', () => {

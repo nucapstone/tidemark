@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }                    from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 import { defineComponent, h, markRaw }             from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
+
+vi.hoisted(() => vi.resetModules())
 
 /**
  * VitePress hands a component the reader's scheme, the page's title and data,
@@ -26,6 +28,12 @@ vi.mock('vitepress', async original => ({
   }),
   withBase: (path: string) => path
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.resetModules()
+})
 
 import { CHAINS, CLONE }       from '../../../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { WALKTHROUGH_KEY }     from '../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'

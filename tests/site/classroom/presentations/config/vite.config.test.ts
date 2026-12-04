@@ -1,7 +1,7 @@
 import path from 'node:path'
 
 import { type Plugin, resolveConfig, runnerImport } from 'vite'
-import { describe, expect, it, vi }                 from 'vitest'
+import { afterAll, describe, expect, it, vi }       from 'vitest'
 
 import { TALK } from '../../../../../docs/classroom/presentations/1.0/talk/talk.ts'
 import config   from '../../../../../docs/classroom/presentations/config/vite.config.ts'
@@ -20,10 +20,17 @@ const ROOT = path.resolve(import.meta.dirname, '../../../../..')
 const bundlerOf = (name: string): Bundler =>
   (config.plugins as Plugin[]).find(plugin => plugin.name === name)!.generateBundle as unknown as Bundler
 
+vi.hoisted(() => vi.resetModules())
 vi.mock('vite', async original => ({
   ...await original<typeof import('vite')>(),
   runnerImport: vi.fn<typeof runnerImport>()
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vite')
+  vi.resetModules()
+})
 
 describe('the list of what a build read', () => {
   it('names every sheet a build can inline and every file a sheet takes utilities from', async () => {

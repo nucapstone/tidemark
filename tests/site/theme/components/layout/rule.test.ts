@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount }                            from '@vue/test-utils'
 import { useSidebarControl }                from 'vitepress/dist/client/theme-default/composables/sidebar.js'
-import { beforeEach, describe, expect, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
 import { nextTick }                         from 'vue'
 
 import { SidebarRule }         from '../../../../../docs/.vitepress/theme/components/layout/rule.tsx'
@@ -13,6 +13,7 @@ import { after, asking, test } from '../../../common/harness/mounting.ts'
  */
 const shown = vi.hoisted(() => ({ value: false }))
 
+vi.hoisted(() => vi.resetModules())
 vi.mock('@vueuse/core', async original => {
   const vue = await import('vue')
   const on  = vue.ref(false)
@@ -33,6 +34,13 @@ vi.mock('vitepress/dist/client/theme-default/composables/sidebar.js', async () =
       toggle : () => { isOpen.value = !isOpen.value }
     })
   }
+})
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('@vueuse/core')
+  vi.doUnmock('vitepress/dist/client/theme-default/composables/sidebar.js')
+  vi.resetModules()
 })
 
 /**

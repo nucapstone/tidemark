@@ -25,7 +25,7 @@ export default defineConfig({
       '**/pyproject.toml', '**/tables/**', '**/tests/site/**/*.snap', '**/{vitest,vite}.config.*'
     ],
     include             : ['tests/site/**/*.test.ts'],
-    isolate             : true,
+    isolate             : false,
     pool                : 'threads',
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,

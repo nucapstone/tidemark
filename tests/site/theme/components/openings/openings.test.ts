@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi }  from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const site = vi.hoisted((): Site & { provenance?: typeof provenance } => ({ frontmatter: {}, sidebar: {} }))
 /**
@@ -8,6 +8,8 @@ const site = vi.hoisted((): Site & { provenance?: typeof provenance } => ({ fron
  * need one.
  */
 const { TABLES } = await import('../../../../../docs/.vitepress/lib/shared/data/holdings.ts')
+
+vi.hoisted(() => vi.resetModules())
 
 /**
  * VitePress resolves this against the site's own base only inside a build, and
@@ -32,6 +34,12 @@ vi.mock('vitepress', async original => ({
   }),
   withBase : (path: string) => `/under${path}`
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.resetModules()
+})
 
 import { SOURCES }                         from '../../../../../docs/.vitepress/lib/config/sources.ts'
 import { KIT_KEY, OPENINGS }               from '../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'

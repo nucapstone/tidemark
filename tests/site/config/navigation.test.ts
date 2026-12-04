@@ -1,5 +1,5 @@
-import { type DefaultTheme, createMarkdownRenderer } from 'vitepress'
-import { describe, expect }                          from 'vitest'
+import { type DefaultTheme, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
+import { describe, expect, onTestFinished }          from 'vitest'
 
 import { buildNav, buildSidebar } from '../../../docs/.vitepress/lib/config/navigation.ts'
 import { ALL_SOURCES }            from '../../../docs/.vitepress/lib/config/sources.ts'
@@ -44,6 +44,7 @@ describe('buildSidebar', () => {
   })
 
   test('releases the renderer it reads through, so the site builds one carrying its rules', async () => {
+    onTestFinished(disposeMdItInstance)
     const before = await createMarkdownRenderer(pages)
     await buildSidebar(pages)
     const after = await createMarkdownRenderer(pages)

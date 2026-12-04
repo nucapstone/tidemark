@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { mount }                                    from '@vue/test-utils'
-import { describe, expect, onTestFinished, vi }     from 'vitest'
+import { afterAll, describe, expect, onTestFinished, vi } from 'vitest'
 import { type VNode, defineComponent, h, nextTick } from 'vue'
 
 import type { Provenance } from '../../../../../docs/.vitepress/lib/shared/sandbox/schemas.ts'
 
 const site = vi.hoisted(() => ({ provenance: undefined as unknown }))
+
+vi.hoisted(() => vi.resetModules())
 
 // VitePress hands a component where the build stands only inside a running site.
 vi.mock('vitepress', async original => ({ ...await original<object>(), useData: () => ({ theme: { value: site } }) }))
@@ -22,6 +24,13 @@ vi.mock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx',
       [(site.provenance as Provenance).visuals.find(each => each.key === props.name)?.valued ? everyValue(props.words as () => VNode[]) : null])
   })
   return { opening: (name: string, { words }: { words?: () => VNode[] }) => h(Drawn, { name, words }) }
+})
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.doUnmock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx')
+  vi.resetModules()
 })
 
 import { Figure, StampLine }          from '../../../../../docs/.vitepress/theme/components/provenance/stamp.tsx'

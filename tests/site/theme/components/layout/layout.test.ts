@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount }             from '@vue/test-utils'
 import DefaultTheme                         from 'vitepress/theme-without-fonts'
-import { describe, expect, it, vi }         from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { Suspense, type VNode, h, isVNode } from 'vue'
 import { renderToString }                   from 'vue/server-renderer'
 
@@ -17,6 +17,8 @@ import { test }           from '../../../common/harness/mounting.ts'
  * the page was marked ready when the inner one mounted.
  */
 const gates = vi.hoisted(() => ({ inner: Promise.withResolvers<void>(), outer: Promise.withResolvers<void>(), seen: [] as boolean[] }))
+
+vi.hoisted(() => vi.resetModules())
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', async () => {
@@ -49,6 +51,14 @@ vi.mock('vitepress', () => ({
     page        : { value: { relativePath: open.relativePath } }
   })
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress/theme-without-fonts')
+  vi.doUnmock('../../../../../docs/.vitepress/theme/components/layout/rule.tsx')
+  vi.doUnmock('vitepress')
+  vi.resetModules()
+})
 
 const slots = (): Record<string, () => VNode> =>
   (filled() as VNode & { children: Record<string, () => VNode> }).children

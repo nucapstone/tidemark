@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Slide }      from '../../../../../docs/classroom/presentations/beats/scene.ts'
 import { Deck, type Talk } from '../../../../../docs/classroom/presentations/deck/deck.ts'
@@ -17,6 +17,7 @@ const unseen = vi.hoisted(() => () => ({
 }))
 const seen   = vi.hoisted(() => unseen())
 
+vi.hoisted(() => vi.resetModules())
 vi.mock('../../../../../docs/classroom/presentations/corner/corner.ts', async original => ({
   ...await original<typeof import('../../../../../docs/classroom/presentations/corner/corner.ts')>(),
   Corner: class {
@@ -47,6 +48,13 @@ vi.mock('../../../../../docs/classroom/presentations/corner/corner.ts', async or
 vi.mock('../../../../../docs/classroom/presentations/transition/transition.ts', () => ({
   run: vi.fn<typeof run>(async () => {})
 }))
+
+// A worker shares its modules across files, so each mock and each module bound to one go once the file ends.
+afterAll(() => {
+  vi.doUnmock('../../../../../docs/classroom/presentations/corner/corner.ts')
+  vi.doUnmock('../../../../../docs/classroom/presentations/transition/transition.ts')
+  vi.resetModules()
+})
 
 /**
  * A slide named `name` holding `count` beats, which draws nothing.

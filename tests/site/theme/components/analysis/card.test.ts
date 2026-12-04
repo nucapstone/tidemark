@@ -2,7 +2,7 @@
 import { Card }                 from '@tidemark/kit/chrome'
 import { PAUSES }               from '@tidemark/kit/drawing'
 import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 
 import * as analysis     from '../../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
 import * as sheet        from '../../../../../docs/.vitepress/lib/shared/analysis/sheet.ts'
@@ -10,10 +10,16 @@ import { stepCard }      from '../../../../../docs/.vitepress/theme/components/a
 import { AnalysisGraph } from '../../../../../docs/.vitepress/theme/components/analysis/graph.tsx'
 import { after, test }   from '../../../common/harness/mounting.ts'
 
+vi.hoisted(() => vi.resetModules())
 vi.mock(import('@tidemark/kit/chrome'), async original => ({
   ...await original(),
   SEATING: { edge: 20, gap: 8 }
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.resetModules()
+})
 
 const SHUT = PAUSES.step
 

@@ -17,6 +17,8 @@ import { PAGES }                from '../../../common/site/pages.ts'
 const ADDED = { asks: 'What a section added later answers', label: 'Later', slug: 'later' }
 const BASE  = vi.hoisted(() => '/under')
 
+vi.hoisted(() => vi.resetModules())
+
 /**
  * VitePress resolves this against the site's own base only inside a build.
  */

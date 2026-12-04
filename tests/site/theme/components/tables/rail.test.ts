@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 import { h, nextTick }          from 'vue'
 
 const page = vi.hoisted(() => ({ relativePath: '' }))
+
+vi.hoisted(() => vi.resetModules())
 
 /**
  * VitePress resolves an address against the site's own base only inside a
@@ -13,6 +15,12 @@ vi.mock('vitepress', () => ({
   useData  : () => ({ page: { value: page } }),
   withBase : (path: string) => `/under${path}`
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.resetModules()
+})
 
 import { TABLES, routeOf } from '../../../../../docs/.vitepress/lib/shared/data/holdings.ts'
 import { TableRail }       from '../../../../../docs/.vitepress/theme/components/tables/rail.tsx'

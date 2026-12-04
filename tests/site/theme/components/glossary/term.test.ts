@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { PAUSES }               from '@tidemark/kit/drawing'
 import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
 import { GlossaryTerm } from '../../../../../docs/.vitepress/theme/components/glossary/term.tsx'
@@ -10,10 +10,18 @@ import { after, test }  from '../../../common/harness/mounting.ts'
 const LEAVING = ['pointerleave', 'blur']
 const SHUT    = PAUSES.glossary
 
+vi.hoisted(() => vi.resetModules())
+
 /**
  * VitePress resolves this against the site's own base only inside a build.
  */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.resetModules()
+})
 
 const opened = async (name: string) => {
   const one = term(name)

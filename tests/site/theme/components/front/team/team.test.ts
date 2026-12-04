@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 import { h }                    from 'vue'
 
 const FRONT = vi.hoisted((): Record<string, unknown> => ({}))
+
+vi.hoisted(() => vi.resetModules())
 
 /**
  * VitePress hands a component the page's data only inside a running site, so
@@ -14,6 +16,12 @@ vi.mock('vitepress', async original => ({
   ...await original<object>(),
   useData: () => ({ frontmatter: { value: FRONT } })
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.resetModules()
+})
 
 import { NAMED }                 from '../../../../../../docs/.vitepress/lib/shared/front/team/schemas.ts'
 import { SIDES, Stage }          from '../../../../../../docs/.vitepress/lib/shared/front/team/stage.ts'

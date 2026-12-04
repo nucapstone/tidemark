@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { PAUSES }               from '@tidemark/kit/drawing'
 import { DOMWrapper, type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 import { h, nextTick }          from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
+
+vi.hoisted(() => vi.resetModules())
 
 /**
  * VitePress hands a component the page's data and the site's base only inside a
@@ -15,6 +17,12 @@ vi.mock('vitepress', async original => ({
   useData  : () => ({ frontmatter: { value: site.frontmatter } }),
   withBase : (path: string) => path
 }))
+
+// A worker shares its modules across files, so each mock and the modules bound to it go once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.resetModules()
+})
 
 import { DEFERS, KIT_KEY }             from '../../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'
 import { PieceCard }                   from '../../../../../../docs/.vitepress/theme/components/identity/kit/card.tsx'
