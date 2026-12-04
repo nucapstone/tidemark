@@ -102,18 +102,18 @@ def test_offsets_level_each_stepped_gauge_before_its_step_onto_after(data: Store
     """
     heights = DataFrame(
         {
-            "cycle_number"       : [1],
-            "height_navd88_2010" : [1.0],
-            "pass_number"        : [0],
-            KEY    : [BATH],
-            "time" : [utc(2025, 6, 1) + timedelta(minutes=10)]
+            "cycle_number"       : [1, 1, 1],
+            "height_navd88_2010" : [1.0, 1.0, 1.0],
+            "pass_number"        : [0, 0, 0],
+            KEY    : [BATH, NEIGHBOR, "unfetched"],
+            "time" : [utc(2025, 6, 1) + timedelta(minutes=10)] * 3
         }
     )
     minutes = [0, 60, 120, 180]
     series  = {
         BATH     : flagged(
             flags   = [GOOD] * 4,
-            levels  = [1.0, 1.0, 0.6, 0.6],
+            levels  = [1.0, 0.8, 0.6, 0.6],
             minutes = minutes,
             station = BATH
         ),
@@ -129,9 +129,16 @@ def test_offsets_level_each_stepped_gauge_before_its_step_onto_after(data: Store
             Neighbor(
                 neighbor = NEIGHBOR,
                 reason   = "A case",
-                settled  = utc(2025, 6, 1, 1, 45),
-                shifted  = utc(2025, 6, 1, 1, 30),
+                settled  = utc(2025, 6, 1, 1, 30),
+                shifted  = utc(2025, 6, 1, 0, 30),
                 station  = BATH
+            ),
+            Neighbor(
+                neighbor = NEIGHBOR,
+                reason   = "A case",
+                settled  = utc(2025, 6, 1, 1, 30),
+                shifted  = utc(2025, 6, 1, 0, 30),
+                station  = "unfetched"
             ),
             Neighbor(
                 neighbor = NEIGHBOR,
@@ -145,7 +152,7 @@ def test_offsets_level_each_stepped_gauge_before_its_step_onto_after(data: Store
     )
 
     assert entries.offsets(heights, series, PipelineConfig().window_minutes) == {
-        BATH: (utc(2025, 6, 1, 1, 30), approx(-0.4))
+        BATH: (utc(2025, 6, 1, 0, 30), approx(-0.4))
     }
 
 

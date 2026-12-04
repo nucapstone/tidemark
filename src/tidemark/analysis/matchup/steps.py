@@ -557,6 +557,16 @@ def departures(measurements: Measured) -> DepartureFrame:
             settings = ("window_minutes", "heads")
         ),
         Operation(
+            does = (
+                "At each gauge whose published level stepped, add to each reading "
+                "before the step how far the gauge's hourly level moved against its "
+                "neighbor's across it, leaving out the hours between the step and "
+                "the last reading QARTOD fails"
+            ),
+            runs     = (Neighbors.offsets, Pairing.screened),
+            settings = ("window_minutes",)
+        ),
+        Operation(
             does = "Take the residual: the SWOT height minus the gauge level",
             runs = (Pairing.pairs,)
         ),
@@ -601,7 +611,8 @@ def pairings(
     the gauge, reads the gauge there from its own fitted tide as well, and
     counts the readings each screen removes from each gauge's series over
     the days its passes span, reading each series once for all three and
-    several gauges at a time.
+    several gauges at a time, except that the series of a gauge whose level
+    stepped and its neighbor's are read once more to measure the step.
 
     The screens count every reading of a gauge the lab does not trust and,
     at every other gauge, each reading a QARTOD test failed and each other
@@ -616,6 +627,8 @@ def pairings(
         heads: The head of each pass at each gauge `PipelineConfig.heads`
                names.
         heights: The height each pass gives at each gauge.
+        neighbors: Each gauge set beside a neighbor, naming the instant each
+                   stepped gauge's level shifted.
         ratings: The lab's rating of each gauge.
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds, its latitude and whether it
