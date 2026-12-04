@@ -81,7 +81,7 @@ const STEP = tv({
             + '*:before:rounded-pill *:before:border-1.5 *:before:border-quiet',
     extra   : 'block @min-600:col-span-full',
     figure  : 'm-0 grid min-w-0 content-start gap-10 @max-1000:w-full @max-1000:max-w-480 '
-            + '@min-1000:self-start',
+            + '@min-1000:col-2 @min-1000:row-span-2 @min-1000:row-start-1 @min-1000:self-start',
     head    : 'group/head flex w-full cursor-pointer flex-wrap items-center gap-x-16 gap-y-2 rounded-8 '
             + 'border-0 '
             + 'bg-transparent px-16 py-14 text-start text-ink focus-visible:focus-ring @max-600:p-12 '
@@ -89,12 +89,13 @@ const STEP = tv({
     inner   : 'min-h-0 overflow-hidden',
     lede    : 'm-0 text-17/1.6 text-ink @min-600:col-span-2 @min-1000:col-span-full',
     next    : 'group col-span-full inline-flex min-h-32 cursor-pointer items-center gap-8 justify-self-start '
+            + '@min-1000:col-span-1 @min-1000:col-start-1 @min-1000:self-start '
             + 'rounded-pill border '
             + 'border-transparent bg-transparent px-10 py-2 text-quiet hover:border-rule hover:text-link '
             + 'focus-visible:focus-ring motion-safe:transition-colors motion-safe:duration-hover',
     only    : '@max-600:order-1 @max-600:basis-full',
     panel   : 'grid grid-cols-1 gap-24 px-16 pt-4 pb-20 @max-600:gap-20 @max-600:px-12 @max-600:pb-16 '
-            + '@min-1000:grid-cols-walked @min-1000:gap-x-32 @min-1000:px-24 @min-1000:pb-24 '
+            + '@min-1000:grid-cols-walked @min-1000:grid-rows-banded @min-1000:gap-x-32 @min-1000:px-24 @min-1000:pb-24 '
             + 'past-80:grid-cols-strode',
     prose   : 'grid min-w-0 grid-cols-1 content-start gap-18 '
             + 'group-data-open:motion-safe:animate-prose-surfaces '
