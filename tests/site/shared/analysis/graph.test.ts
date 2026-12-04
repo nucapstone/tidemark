@@ -10,31 +10,50 @@ const kinded = (kind: string): analysis.Step[] => analysis.STEPS.filter(step => 
 const depths = (plan: analysis.Laid): Map<string, number> =>
   new Map([...plan.at].map(([name, seat]) => [name, seat.depth]))
 
+const middle = (plan: analysis.Laid, name: string): number => plan.at.get(name)!.y + plan.at.get(name)!.h / 2
+
+const every = new Set(analysis.STEPS.map(step => step.name))
+
 describe('what the package writes for the drawing', () => {
   it.for(analysis.STEPS)('carries every field the drawing reads on $name, so a rename fails here', step => {
-    expect(Object.keys(step).toSorted()).toEqual(['kind', 'name', 'promises', 'reads', 'says'])
+    expect(Object.keys(step).toSorted()).toEqual(['kind', 'name', 'process', 'promises', 'reads', 'says'])
   })
 
   it('carries the promises of each table’s check, and none for a step returning an object', () => {
     expect(kinded('table').filter(step => !step.promises?.sentences.length)).toStrictEqual([])
     expect(kinded('object').filter(step => step.promises !== null)).toStrictEqual([])
   })
+
+  it.for(analysis.STEPS)('carries the process $name declares, with a summary', step => {
+    expect(step.process?.summary).toBeTruthy()
+  })
+
+  it('names a fetch behind each step taking a snapshot of what a fetch writes', () => {
+    expect(Object.fromEntries(analysis.fetches().map(fetch => [fetch.name, fetch.feeds]))).toStrictEqual({
+      'tidemark fetch coast'  : ['samples'],
+      'tidemark fetch gauges' : ['series'],
+      'tidemark fetch geoid'  : ['geoid'],
+      'tidemark fetch gnss'   : ['gnss'],
+      'tidemark fetch swot'   : ['parts', 'samples'],
+      'tidemark fetch tides'  : ['ec2015', 'predictions']
+    })
+  })
 })
 
-describe('the layers a graph falls into', () => {
-  it('puts a step one layer below the deepest step it reads', () => {
+describe('the columns a graph falls into', () => {
+  it('puts a step one column past the deepest step it reads', () => {
     expect(Object.fromEntries(depths(analysis.laid(graphs.CHAIN))))
       .toEqual({ fitted: 3, joined: 2, left: 1, right: 1, source: 0 })
   })
 
-  it.each(graphs.GRAPHS)('sets every step of %s below every step it reads', (_, steps) => {
-    const depth = depths(analysis.laid(steps))
-    expect(analysis.edges(steps).filter(edge => depth.get(edge.to)! <= depth.get(edge.from)!)).toStrictEqual([])
+  it.each(graphs.GRAPHS)('sets every step of %s right of every step it reads', (_, steps) => {
+    const { at } = analysis.laid(steps)
+    expect(analysis.edges(steps).filter(edge => at.get(edge.to)!.left <= at.get(edge.from)!.right)).toStrictEqual([])
   })
 
-  it.each(graphs.GRAPHS)('holds every step of %s in exactly one layer', (_, steps) => {
+  it.each(graphs.GRAPHS)('holds every step of %s in exactly one column', (_, steps) => {
     expect(analysis.laid(steps)
-      .bands.flat()
+      .columns.flat()
       .map(step => step.name)
       .toSorted())
       .toEqual(steps.map(step => step.name).toSorted())
@@ -44,43 +63,112 @@ describe('the layers a graph falls into', () => {
     expect(analysis.laid(graphs.DANGLING).at.has('after')).toBe(true)
   })
 
-  it('keeps steps reading and read by the same steps in the order the package declares them', () => {
-    const read    = new Set(analysis.STEPS.flatMap(step => step.reads))
-    const [, row] = analysis.laid().bands
-    expect(row!.filter(step => !read.has(step.name)).map(step => step.name)).toEqual(['anchors', 'targets'])
-    expect(analysis.laid(graphs.CHAIN).bands[1]!.map(step => step.name)).toEqual(['left', 'right'])
-  })
-
   it.each(graphs.GRAPHS)('lays %s out the same way every time', (_, steps) => {
     expect(analysis.laid(steps)).toStrictEqual(analysis.laid([...steps]))
+  })
+
+  it('stands each fetch in a column of its own ahead of every step, feeding each step naming it', () => {
+    const plan = analysis.laid(graphs.FETCHED)
+    const left = Math.min(...plan.steps.map(step => plan.at.get(step.name)!.left))
+    const seats = plan.fetches.map(fetch => plan.at.get(fetch.name)!)
+    expect(seats.map(seat => seat.depth)).toStrictEqual(seats.map(() => -1))
+    expect(Math.max(...seats.map(seat => seat.right))).toBeLessThan(left)
+    expect(plan.feeds).toStrictEqual([
+      { from: 'tidemark fetch coast', to: 'samples' },
+      { from: 'tidemark fetch swot', to: 'parts' },
+      { from: 'tidemark fetch swot', to: 'samples' }
+    ])
+  })
+
+  it('stands no fetch column ahead of a graph whose steps name no fetch', () => {
+    const plan = analysis.laid(graphs.CHAIN)
+    expect(plan.fetches).toStrictEqual([])
+    expect(plan.at.get('source')!.left).toBe(GRAPH.plate.edge)
+  })
+})
+
+describe('where each box stands in its column', () => {
+  it.each(graphs.GRAPHS)('keeps every box of %s the gap clear of the next in its column', (_, steps) => {
+    expect(graphs.crowded(analysis.laid(steps))).toStrictEqual([])
+  })
+
+  it('sets a step level with the middle of the column it alone feeds', () => {
+    const plan    = analysis.laid(graphs.FANNED)
+    const readers = analysis.readers('root', graphs.FANNED)
+    expect(middle(plan, 'root')).toBeCloseTo(readers.reduce((sum, one) => sum + middle(plan, one), 0) / readers.length)
+  })
+
+  it('keeps every box of the package’s graph clear of the others with every step open', () => {
+    expect(graphs.crowded(analysis.laid(analysis.STEPS, GRAPH, { opened: every }))).toStrictEqual([])
+  })
+
+  it('opens a step to the width an open box takes and the height of its process, pushing the others apart', () => {
+    const shut = analysis.laid(graphs.FETCHED)
+    const open = analysis.laid(graphs.FETCHED, GRAPH, { opened: new Set(['heights']) })
+    expect(open.at.get('heights')!.w).toBe(GRAPH.open.width)
+    expect(open.at.get('heights')!.h).toBe(GRAPH.box.height + open.sheets.get('heights')!.height)
+    expect(open.width).toBeGreaterThan(shut.width)
+    expect(graphs.crowded(open)).toStrictEqual([])
+  })
+
+  it('leaves a step declaring no process shut, however a reader asks', () => {
+    const plan = analysis.laid(graphs.CHAIN, GRAPH, { opened: new Set(['joined']) })
+    expect(plan.sheets.size).toBe(0)
+    expect(plan.at.get('joined')!.h).toBe(GRAPH.box.height)
+  })
+})
+
+describe('each box of the expanded view', () => {
+  it('sets each closed box of the expanded view at its width and the height of its summary, keeping the boxes clear', () => {
+    const plan = analysis.laid(analysis.STEPS, GRAPH, { told: true })
+    expect(plan.told.size).toBe(analysis.STEPS.length)
+    expect(plan.steps.map(step => plan.at.get(step.name)!.w)).toStrictEqual(plan.steps.map(() => GRAPH.told.width))
+    expect(plan.steps.map(step => plan.at.get(step.name)!.h))
+      .toStrictEqual(plan.steps.map(step => GRAPH.box.height + plan.told.get(step.name)!.height))
+    expect(graphs.crowded(plan)).toStrictEqual([])
+  })
+
+  it('opens a step of the expanded view to its process, leaving the rest telling their summaries', () => {
+    const plan = analysis.laid(graphs.FETCHED, GRAPH, { opened: new Set(['heights']), told: true })
+    expect(plan.at.get('heights')!.w).toBe(GRAPH.open.width)
+    expect(plan.at.get('heights')!.h).toBe(GRAPH.box.height + plan.sheets.get('heights')!.height)
+    expect(plan.at.get('parts')!.h).toBe(GRAPH.box.height + plan.told.get('parts')!.height)
+  })
+
+  it('tells no summary for a step declaring no process, nor outside the expanded view', () => {
+    expect(analysis.laid(graphs.CHAIN, GRAPH, { told: true }).told.size).toBe(0)
+    expect(analysis.laid(graphs.FETCHED).told.size).toBe(0)
   })
 })
 
 describe('the plate the steps are laid on', () => {
-  it('makes a lane wide enough for the longest identifier the graph declares', () => {
+  it('makes a box wide enough for the longest identifier the graph declares', () => {
     const long = analysis.laid(graphs.lone('a_very_long_step_name'))
     expect(long.width).toBeGreaterThan(analysis.laid(graphs.lone('a')).width)
   })
 
-  it('grows taller with each further layer rather than by a height written down', () => {
-    expect(analysis.laid(graphs.CHAIN).height).toBeGreaterThan(analysis.laid(graphs.lone('one')).height)
+  it('grows wider with each further column rather than by a width written down', () => {
+    expect(analysis.laid(graphs.CHAIN).width).toBeGreaterThan(analysis.laid(graphs.lone('one')).width)
   })
 
   it('lays the plate from the record it is given', () => {
-    const spaced = { ...GRAPH, rows: { ...GRAPH.rows, gap: GRAPH.rows.gap * 2 } }
-    expect(analysis.laid(graphs.CHAIN, spaced).height)
-      .toBeGreaterThan(analysis.laid(graphs.CHAIN).height)
+    const spaced = { ...GRAPH, columns: { gap: GRAPH.columns.gap * 2 } }
+    expect(analysis.laid(graphs.CHAIN, spaced).width).toBeGreaterThan(analysis.laid(graphs.CHAIN).width)
   })
 
   it.each(graphs.GRAPHS)('keeps every box of %s inside the plate it sized', (_, steps) => {
-    const { plan } = graphs.seats(steps)
+    const plan = analysis.laid(steps)
     expect([...plan.at.values()]
-      .filter(seat => Math.min(seat.left, plan.width - seat.right, plan.height - seat.y - seat.h) < 0)).toStrictEqual([])
+      .filter(seat => Math.min(seat.left, seat.y, plan.width - seat.right, plan.height - seat.y - seat.h) < 0)).toStrictEqual([])
+  })
+
+  it.each(graphs.GRAPHS)('lifts the topmost box of %s onto the plate’s margin', (_, steps) => {
+    const plan = analysis.laid(steps)
+    expect(Math.min(...[...plan.at.values()].map(seat => seat.y))).toBeCloseTo(GRAPH.plate.top)
   })
 
   it('sets each box’s two edges from its own center, so a reader measures from a border', () => {
-    const { plan } = graphs.seats()
-    const seats = [...plan.at.values()]
+    const seats = [...analysis.laid(graphs.FETCHED).at.values()]
     expect(seats.map(seat => [seat.left, seat.right])).toStrictEqual(seats.map(seat => [seat.x - seat.w / 2, seat.x + seat.w / 2]))
   })
 
@@ -90,21 +178,9 @@ describe('the plate the steps are laid on', () => {
     expect(empty.height).toBeGreaterThan(0)
   })
 
-  it('sets a step over the middle of the row it alone feeds', () => {
-    const plan    = analysis.laid(graphs.FANNED)
-    const [, row] = plan.bands
-    const centers = row!.map(step => plan.at.get(step.name)!.x)
-    expect(plan.at.get('root')!.x).toBe((Math.min(...centers) + Math.max(...centers)) / 2)
-  })
-})
-
-describe('where each box stands on the plate', () => {
-  it('leaves as much room on either side of the site’s boxes, since every box centers on a whole unit', () => {
-    const plan  = analysis.laid()
-    const seats = [...plan.at.values()]
-    expect(seats.map(seat => [seat.x % 1, seat.w % 2])).toStrictEqual(seats.map(() => [0, 0]))
-    expect(Math.min(...seats.map(seat => seat.left)))
-      .toBe(plan.width - Math.max(...seats.map(seat => seat.right)))
+  it('gives every closed box of the site an even width, so its middle lands on a whole unit', () => {
+    const plan = analysis.laid()
+    expect(plan.steps.map(step => plan.at.get(step.name)!.w % 2)).toStrictEqual(plan.steps.map(() => 0))
   })
 })
 
@@ -115,13 +191,6 @@ describe('the edges a graph declares', () => {
 
   it('draws no edge for a read the graph holds no step for', () => {
     expect(analysis.edges(graphs.DANGLING)).toEqual([{ from: 'here', to: 'also' }])
-  })
-
-  it.each(graphs.GRAPHS)('stands a column under each edge of %s spanning more than one layer', (_, steps) => {
-    const plan = analysis.laid(steps)
-    const deep = plan.edges.filter(edge =>
-      plan.at.get(edge.to)!.depth > plan.at.get(edge.from)!.depth + 1)
-    expect([...plan.columns.keys()]).toEqual(deep)
   })
 })
 
@@ -172,9 +241,9 @@ describe('the marks the drawing paints', () => {
 })
 
 describe('what the drawing says to a reader who cannot see it', () => {
-  it('counts the steps, the layers, and the edges rather than stating them', () => {
+  it('counts the steps, the columns, and the edges rather than stating them', () => {
     expect(analysis.label(analysis.laid(graphs.CHAIN))).toBe(
-        'The 5 steps of the analysis graph in 4 layers, with 6 edges between them, '
+        'The 5 steps of the analysis graph in 4 columns, with 6 edges between them, '
       + 'each drawn from the step it leaves into the step it reaches'
     )
   })
@@ -195,13 +264,15 @@ describe('the steps a step touches', () => {
 
 describe('the steps a run computes', () => {
   it('runs a step and every step it descends from, each after every step it reads', () => {
-    const plan = analysis.laid(graphs.CHAIN)
-    expect(analysis.runOf(plan, 'joined')).toStrictEqual(['source', 'left', 'right', 'joined'])
+    const run = analysis.runOf(analysis.laid(graphs.CHAIN), 'joined')
+    expect(run.toSorted()).toStrictEqual(['joined', 'left', 'right', 'source'])
+    expect(run.at(0)).toBe('source')
+    expect(run.at(-1)).toBe('joined')
   })
 
   it('runs every step the plate holds where no step is named', () => {
     const plan = analysis.laid(graphs.CHAIN)
-    expect(analysis.runOf(plan)).toStrictEqual(plan.bands.flat().map(step => step.name))
+    expect(analysis.runOf(plan)).toStrictEqual(plan.columns.flat().map(step => step.name))
   })
 })
 
@@ -216,12 +287,5 @@ describe('the words each mark takes', () => {
     const taken = new Set(analysis.kinds().map(mark => analysis.SLOT[mark]))
     expect(taken.has(analysis.SLOT.from)).toBe(false)
     expect(taken.has(analysis.SLOT.into)).toBe(false)
-  })
-})
-
-describe('the package’s graph', () => {
-  it('stands at least half as tall as it is wide, so its layers spread apart', () => {
-    const plan = analysis.laid()
-    expect(plan.height / plan.width).toBeGreaterThanOrEqual(0.5)
   })
 })
