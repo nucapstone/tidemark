@@ -632,7 +632,7 @@ Packs the files each source's fetch keeps under `data/` into the Zstandard tars 
 
 The directory of each gauge and of each SWOT file travels with the `revisions.json` its fetches wrote, wherever they replaced a range or a pass once its source revised it.
 
-Ahead of packing, it adds to each Level 3 part `coastline_distance`, each sample's distance to the OpenStreetMap coastline for each sample within reach of a gauge, which makes the part a Value-Added Product rather than a copy of AVISO's file, leaving every variable the fetch kept as it stood. It removes `correction`, `height`, and `gauge_distance` from a part an earlier pack gave them, since [each is worked out again](../data/swot.md#the-aviso-license) from the variables a part keeps.
+Ahead of packing, it adds to each Level 3 part `coastline_distance`, the distance to the OpenStreetMap coastline of each sample within reach of a gauge, which makes the part a Value-Added Product rather than a copy of AVISO's file, leaving every variable the fetch kept as it stood. It removes `correction`, `height`, and `gauge_distance` from a part an earlier pack gave them, since [each is worked out again](../data/swot.md#the-aviso-license) from the variables a part keeps.
 
 `NOTICE.md` beside the tars holds the notice of every source whose terms are established and of every license, then how the fetch cut the files of each tar, under the tar's name. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 

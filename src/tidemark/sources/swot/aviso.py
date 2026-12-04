@@ -463,14 +463,6 @@ class AvisoSubset(Parts):
     states, in meters.
     """
 
-    dropped: ClassVar[frozenset[str]] = frozenset(
-        {"correction", "gauge_distance", "height"}
-    )
-    """
-    The variables an earlier pack added that `derived` removes, since each
-    is worked out again from the variables a part keeps.
-    """
-
     credit: ClassVar[Credit] = Credit(
         cut = (
             "`tidemark fetch swot l3` cut each part through AVISO's DAP2 service, and "
@@ -480,6 +472,14 @@ class AvisoSubset(Parts):
     """
     How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
     under the tar's name.
+    """
+
+    dropped: ClassVar[frozenset[str]] = frozenset(
+        {"correction", "gauge_distance", "height"}
+    )
+    """
+    The variables an earlier pack added that `derived` removes, since each
+    is worked out again from the variables a part keeps.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
@@ -522,7 +522,7 @@ class AvisoSubset(Parts):
         Returns:
             The variables, on the part's lines and pixels.
         """
-        decoded = self.decoded(["latitude", "longitude"], path)
+        decoded             = self.decoded(["latitude", "longitude"], path)
         latitude, longitude = decoded["latitude"].values, decoded["longitude"].values
 
         gauges = self.reach.distances(latitude, longitude)
@@ -575,11 +575,11 @@ class AvisoSubset(Parts):
     def derived(self, coastline: Coastline, path: Path) -> Path:
         """
         Adds to the part at `path` what `addition` works out, as 32-bit
-        floats filled with NaN and compressed as `encoded` sets out, leaving
-        every other variable as the part stores it, and removes each variable
-        `dropped` names, which a part packed earlier holds. It writes a copy
-        beside the part and then moves the copy over it, so a part never
-        holds some of the change alone however the writing ends.
+        floats filled with NaN and compressed as `encoded` sets out,
+        leaving every other variable as the part stores it, and removes
+        each variable `dropped` names, which a part packed earlier holds. It
+        writes a copy beside the part and then moves the copy over it, so a
+        part never holds some of the change alone however the writing ends.
 
         Returns:
             `path`, once the part holds them.
@@ -590,7 +590,7 @@ class AvisoSubset(Parts):
             dir    = path.parent,
             prefix = ".deriving-"
         ) as scratch:
-            copy = self.trimmed(path, Path(scratch, path.name))
+            copy = self.trimmed(Path(scratch, path.name), path)
 
             addition.to_netcdf(
                 copy,
@@ -604,31 +604,6 @@ class AvisoSubset(Parts):
             copy.replace(path)
 
         return path
-
-    def trimmed(self, path: Path, copy: Path) -> Path:
-        """
-        Writes the part at `path` to `copy` as it stands, less each variable
-        `dropped` names, with every packed integer and fill value kept as
-        stored, and the compression of each variable as it holds it. A part
-        holding none of them is copied whole.
-
-        Returns:
-            `copy`, once it is written.
-        """
-        with open_dataset(
-            path,
-            decode_cf = False,
-            engine    = "netcdf4"
-        ) as part:
-            if self.dropped.isdisjoint(part.variables):
-                return path.copy(copy)
-
-            part.drop_vars(self.dropped & part.variables.keys()).to_netcdf(
-                copy,
-                engine = "netcdf4"
-            )
-
-        return copy
 
     def downloaded(self, found: AvisoPass, scratch: Path) -> tuple[Dataset, Path]:
         """
@@ -662,8 +637,8 @@ class AvisoSubset(Parts):
     @classmethod
     def plain(cls, part: File) -> bool:
         """
-        Reads whether the open `part` lacks a variable `added` names or holds
-        one `dropped` names, as a part reads ahead of `derived`.
+        Reads whether the open `part` lacks a variable `added` names or
+        holds one `dropped` names, as a part reads ahead of `derived`.
         """
         return not (
             cls.added.keys() <= part.variables.keys()
@@ -698,6 +673,31 @@ class AvisoSubset(Parts):
             downloads.submit(self.downloaded, found, scratch): found for found in passes
         }
 
+    def trimmed(self, copy: Path, path: Path) -> Path:
+        """
+        Writes the part at `path` to `copy` as it stands, less each variable
+        `dropped` names, with every packed integer and fill value kept as
+        stored, and the compression of each variable as it holds it. A part
+        holding none of them is copied whole.
+
+        Returns:
+            `copy`, once it is written.
+        """
+        with open_dataset(
+            path,
+            decode_cf = False,
+            engine    = "netcdf4"
+        ) as part:
+            if self.dropped.isdisjoint(part.variables):
+                return path.copy(copy)
+
+            part.drop_vars(self.dropped & part.variables.keys()).to_netcdf(
+                copy,
+                engine = "netcdf4"
+            )
+
+        return copy
+
     def underived(self, coastline: Coastline) -> list[Path]:
         """
         Lists each part the directory holds that `derived` has yet to add
@@ -725,8 +725,9 @@ class AvisoSubset(Parts):
     def unmodified(cls, tar: Iterable[Path]) -> list[str]:
         """
         Reads the tar, or its pieces in order, as one stream, as
-        `Release.unpacked` reads one, for each part a release would carry as
-        the fetch cut it, lacking what `added` names.
+        `Release.unpacked` reads one, for each part a release would carry
+        as the fetch cut it, lacking what `added` names or holding what
+        `dropped` names.
 
         Returns:
             The name each such part holds in the tar.

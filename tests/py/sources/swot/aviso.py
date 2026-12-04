@@ -351,22 +351,29 @@ def test_the_box_holds_every_sample_within_reach(
     assert len(window.lines) * len(window.pixels[""]) < near.size / 2
 
 
-def test_a_part_lacking_the_addition_reads_as_plain(
-    derivable : Path,
-    reach     : Reach,
-    shore     : Coastline
+def test_a_part_is_added_to_again_only_for_another_coastline(
+    data     : Store,
+    reach    : Reach,
+    tmp_path : Path
 ):
     """
-    Asserts that a part lacking what `added` names reads as plain, and one
-    holding it does not.
+    Asserts that a part lacking what `added` names, or read against another
+    coastline, is listed to add to, and one read against this one is not.
     """
-    with File(derivable) as part:
-        assert AvisoSubset.plain(part)
+    subset = AvisoSubset(reach=reach)
+    subset.prepare()
+    level3(subset.directory / "pass.nc")
+    coastline = coasted()
 
-    AvisoSubset(reach=reach).derived(shore, derivable)
+    assert subset.underived(coastline) == [subset.directory / "pass.nc"]
 
-    with File(derivable) as part:
-        assert not AvisoSubset.plain(part)
+    subset.derived(coastline, subset.directory / "pass.nc")
+
+    assert subset.underived(coastline) == []
+
+    other = coasted(((-70.0, 45.0), (-70.0, 44.0)))
+
+    assert subset.underived(other) == [subset.directory / "pass.nc"]
 
 
 @mark.usefixtures("served")
@@ -914,31 +921,6 @@ def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     assert read_parquet(Samples.over().tables).height == 9
 
 
-def test_a_part_is_added_to_again_only_for_another_coastline(
-    data     : Store,
-    reach    : Reach,
-    tmp_path : Path
-):
-    """
-    Asserts that a part lacking what `added` names, or read against another
-    coastline, is listed to add to, and one read against this one is not.
-    """
-    subset = AvisoSubset(reach=reach)
-    subset.prepare()
-    level3(subset.directory / "pass.nc")
-    coastline = coasted()
-
-    assert subset.underived(coastline) == [subset.directory / "pass.nc"]
-
-    subset.derived(coastline, subset.directory / "pass.nc")
-
-    assert subset.underived(coastline) == []
-
-    other = coasted(((-70.0, 45.0), (-70.0, 44.0)))
-
-    assert subset.underived(other) == [subset.directory / "pass.nc"]
-
-
 def test_a_part_keeps_every_term_and_flag_the_comparisons_weigh(reach: Reach):
     """
     Asserts that each part keeps each term a Level 3 height restores, the
@@ -958,6 +940,24 @@ def test_a_part_keeps_every_term_and_flag_the_comparisons_weigh(reach: Reach):
         "ssha_unfiltered"
     } <= {*subset.variables}
     assert {*subset.variables} - {*subset.stored} == {"ssha_unedited"}
+
+
+def test_a_part_lacking_the_addition_reads_as_plain(
+    derivable : Path,
+    reach     : Reach,
+    shore     : Coastline
+):
+    """
+    Asserts that a part lacking what `added` names reads as plain, and one
+    holding it does not.
+    """
+    with File(derivable) as part:
+        assert AvisoSubset.plain(part)
+
+    AvisoSubset(reach=reach).derived(shore, derivable)
+
+    with File(derivable) as part:
+        assert not AvisoSubset.plain(part)
 
 
 @mark.usefixtures("catalogued", "shore")
@@ -1145,25 +1145,47 @@ def test_a_reproc_file_revises_a_part_reading_forward(
     assert found.revises(part) == evidence
 
 
-def test_a_part_states_its_modifications_producer_and_license(
+def test_a_part_packed_earlier_loses_the_variables_dropped_and_keeps_the_rest(
     derivable : Path,
     reach     : Reach,
     shore     : Coastline
 ):
     """
-    Asserts that a part names the statement of its modifications, its
-    producer, its license, and its coastline in global attributes, the
-    declaration reading the same.
+    Asserts that `derived` removes each variable `dropped` names from a part
+    an earlier pack gave them, leaving every other variable as stored, its
+    compression included, and the frame `read` returns equal.
     """
     subset = AvisoSubset(reach=reach)
-    subset.derived(shore, derivable)
-    declared = subset.declared
+
+    with File(derivable, "a") as part:
+        for name in subset.dropped:
+            part.createVariable(name, "f4", part["latitude"].dimensions)
 
     with File(derivable) as part:
-        assert part.history == declared.modified
-        assert part.license == declared.terms
-        assert part.source == declared.producer
-        assert part.coastline_digest == Fingerprint.digest(shore.held())
+        assert subset.plain(part)
+
+    with File(derivable) as part:
+        before = {
+            name: (variable[...], variable.filters())
+            for name, variable in part.variables.items()
+            if name not in subset.dropped
+        }
+
+    frames = [subset.read(derivable)]
+
+    subset.derived(shore, derivable)
+
+    with File(derivable) as part:
+        assert subset.dropped.isdisjoint(part.variables)
+        assert not subset.plain(part)
+
+        for name, (values, filters) in before.items():
+            assert_array_equal(part[name][...], values)
+            assert part[name].filters() == filters
+
+    frames.append(subset.read(derivable))
+
+    assert_frame_equal(*frames)
 
 
 @mark.parametrize("name", AvisoSubset.added)
@@ -1281,45 +1303,25 @@ def derivable(
     )
 
 
-def test_a_part_packed_earlier_loses_the_variables_dropped_and_keeps_the_rest(
+def test_a_part_states_its_modifications_producer_and_license(
     derivable : Path,
     reach     : Reach,
     shore     : Coastline
 ):
     """
-    Asserts that `derived` removes each variable `dropped` names from a part
-    an earlier pack gave them, leaving every other variable as stored, its
-    compression included, and the frame `read` returns equal.
+    Asserts that a part names the statement of its modifications, its
+    producer, its license, and its coastline in global attributes, the
+    declaration reading the same.
     """
     subset = AvisoSubset(reach=reach)
-
-    with File(derivable, "a") as part:
-        for name in subset.dropped:
-            part.createVariable(name, "f4", part["latitude"].dimensions)
-
-    with File(derivable) as part:
-        assert subset.plain(part)
-
-    with File(derivable) as part:
-        before = {
-            name: (variable[...], variable.filters())
-            for name, variable in part.variables.items()
-            if name not in subset.dropped
-        }
-
-    frame = subset.read(derivable)
-
     subset.derived(shore, derivable)
+    declared = subset.declared
 
     with File(derivable) as part:
-        assert subset.dropped.isdisjoint(part.variables)
-        assert not subset.plain(part)
-
-        for name, (values, filters) in before.items():
-            assert_array_equal(part[name][...], values)
-            assert part[name].filters() == filters
-
-    assert_frame_equal(subset.read(derivable), frame)
+        assert part.history == declared.modified
+        assert part.license == declared.terms
+        assert part.source == declared.producer
+        assert part.coastline_digest == Fingerprint.digest(shore.held())
 
 
 @mark.usefixtures("unstrided")

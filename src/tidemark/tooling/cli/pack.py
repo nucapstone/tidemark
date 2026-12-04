@@ -116,7 +116,8 @@ def modified(pieces: Iterable[Iterable[Path]], shown: Screen) -> bool:
     printing a failure line for each.
 
     Returns:
-        Whether every part holds what `AvisoSubset.added` names.
+        Whether every part holds what `AvisoSubset.added` names and none of
+        what `AvisoSubset.dropped` names.
     """
     with shown.waiting("Checking"):
         lacking = [name for paths in pieces for name in AvisoSubset.unmodified(paths)]
@@ -191,12 +192,12 @@ def pack(
     pass once its source revised it.
 
     Ahead of packing, it adds to each Level 3 part `coastline_distance`,
-    each sample's distance to the OpenStreetMap coastline for each sample
-    within reach of a gauge, which makes the part a Value-Added Product
-    rather than a copy of AVISO's file, leaving every variable the fetch
-    kept as it stood. It removes `correction`, `height`, and
-    `gauge_distance` from a part an earlier pack gave them, since each is
-    worked out again from the variables a part keeps.
+    the distance to the OpenStreetMap coastline of each sample within reach
+    of a gauge, which makes the part a Value-Added Product rather than
+    a copy of AVISO's file, leaving every variable the fetch kept as it
+    stood. It removes `correction`, `height`, and `gauge_distance` from a
+    part an earlier pack gave them, since each is worked out again from the
+    variables a part keeps.
 
     `NOTICE.md` beside the tars holds the notice of every source whose
     terms are established and of every license, then how the fetch cut
