@@ -74,9 +74,9 @@ export const Onward: FunctionalComponent = () => (
  * given, and shrunk to the frame's width, shown whole to its foot, out of
  * reach of the pointer, the keyboard, and assistive technology, so the preview
  * is one picture inside the window linking to its page. The frame stands as
- * tall as the shrunk widget, and both follow each change in the frame's width
- * and the widget's height, whenever the step holding them opens or the window
- * resizes.
+ * tall as the shrunk widget, and both follow each change in the frame's size
+ * and the widget's size, whether the step holding them opens, the window
+ * resizes, or the widget's own content grows as it fills.
  */
 export const Shrunk = defineComponent({
   name: 'ReproduceShrunk',
