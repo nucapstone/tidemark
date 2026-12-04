@@ -874,6 +874,30 @@ def test_the_paragraph_withholds_the_share_from_a_gauge_with_no_owner(
     assert "Jordan's Pier " + share in changed.published(catalog, neighbors)
 
 
+def test_the_paragraph_counts_a_gauge_as_narrow_where_it_ties_the_widest_anchor(
+    catalog    : Catalog,
+    comparison : Comparison,
+    neighbors  : Neighbors
+):
+    """
+    Asserts that the paragraph on the gauges standing a steady height above
+    their neighbors counts a gauge whose residuals spread exactly as wide as
+    the widest anchor's among those spreading no wider.
+    """
+    tied = moved(
+        comparison = comparison,
+        rows       = col("anchor"),
+        table      = "residuals",
+        deviation  = comparison.sides(catalog, neighbors).filter(
+            col(KEY) == STONINGTON
+        )["deviation"].max() / 100
+    )
+
+    assert "those at Stonington Harbor spread no wider" in (
+        tied.published(catalog, neighbors)
+    )
+
+
 def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     catalog    : Catalog,
     comparison : Comparison
