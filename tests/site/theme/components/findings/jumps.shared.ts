@@ -5,7 +5,7 @@ import * as jumps from '../../../../../docs/.vitepress/lib/shared/findings/jumps
 /**
  * The text a band opens on for `station`, naming the gauge it measures.
  */
-export const headed = (station: string): string =>
+const headed = (station: string): string =>
   `How far SWOT moved against ${station === jumps.ALL ? 'every gauge together' : `the gauge at ${jumps.namedOf(station)}`}, at each change`
 
 /**
