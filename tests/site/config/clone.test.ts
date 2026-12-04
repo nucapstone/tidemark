@@ -44,8 +44,8 @@ describe('the tars a fresh clone unpacks', () => {
     const assets    = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
     const packs     = [...new Set(assets.filter(asset => asset.includes('.tar.zst')).map(packOf))]
     const fetched   = FETCHED.flatMap(holding =>
-      packs.filter(pack => holding.built.includes(PACKS[pack]!.from as string)).map(pack => [holding.key, pack]))
-    const unfetched = packs.filter(pack => PACKS[pack]!.from === null).map(pack => [null, pack])
+      packs.filter(pack => holding.built.some(key => key === PACKS[pack]?.from)).map(pack => [holding.key, pack]))
+    const unfetched = packs.filter(pack => PACKS[pack]?.from === null).map(pack => [null, pack])
     const tars      = new Map(cloned.tars.map(tar => [packOf(tar.asset), tar.place]))
     expect([...tars].map(([pack, place]) => [place, pack])).toStrictEqual([...fetched, ...unfetched])
   })
