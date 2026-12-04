@@ -312,6 +312,7 @@ def test_the_setup_installs_before_it_replays_on_the_terminal():
     "found, replaced",
     [
         param(f"{YEAR - 1}.{MONTH}.{PATCH}", True, id="older"),
+        param(f"{YEAR}.{MONTH}.{PATCH - 1}", True, id="older-patch"),
         param(f"{YEAR}.{MONTH - 1}.{PATCH + 20}", True, id="older-minor"),
         param(None, True, id="broken"),
         param(MISE["min_version"], False, id="same"),
