@@ -695,28 +695,31 @@ class Comparison(ComparedTables):
         neighbor's level reaches NAVD 88 through, where the catalog names
         one, then sets out each gauge from the highest: the mean of the
         gauge's level less the neighbor's and the first day the two share,
-        the whole centimeters the quarters of each span stay within and
-        each mean stays within of the median residual with its sign turned,
-        and whether the residuals spread no wider than at any anchor.
-        The residual reads as the gauge's own share alone where they do,
-        and where each span's quarters and its mean both stay within the
-        standard deviation of its residuals.
+        the whole centimeters the quarters of each span stay within and each
+        mean stays within of the median residual with its sign turned, and
+        whether its residuals spread no wider than at the widest anchor.
+        Each gauge whose residuals do, and whose span's quarters and mean
+        both stay within the standard deviation of its residuals, reads as
+        the gauge's own share alone.
 
         Args:
             catalog: The station catalog naming each gauge.
             neighbors: Each gauge set beside a neighbor.
         """
-        widest = self.named(catalog).filter("anchor")["deviation"].max()
-        sides  = (
+        anchors = self.named(catalog).filter("anchor")
+        widest  = anchors.sort("deviation").row(-1, named=True)
+        sides   = (
             self.sides(catalog, neighbors)
                 .filter(col(KEY).is_in(neighbors.steady))
                 .sort("gap", descending=True)
+                .with_columns(
+                    narrow = col("deviation") <= widest["deviation"],
+                    owned  = max_horizontal("drift", "matched") < col("deviation")
+                )
         )
-        bound, within, narrow, owned = sides.select(
+        bound, within = sides.select(
             bound  = col("drift").max().floor() + 1,
-            within = col("matched").max().ceil(),
-            narrow = (col("deviation") <= widest).all(),
-            owned  = (max_horizontal("drift", "matched") < col("deviation")).all()
+            within = col("matched").max().ceil()
         ).row(0)
         marked = (
             f"{place}'s hourly level sits on NAVD 88 through [its offset from mark "
@@ -734,24 +737,39 @@ class Comparison(ComparedTables):
             f"{side['start']}."
             for side in sides.to_dicts()
         )
-
-        spread = (
-            "no wider than at the anchors" if narrow else "wider than at some anchor"
+        wider, narrower = (
+            sides.filter(col("narrow") == kept)["place"].to_list()
+            for kept in (False, True)
         )
+        spreads = [
+            f"{lead} {Promises.listed(places)} {spread}"
+            for lead, places, spread in (
+                ("the residuals at", wider, "spread wider than at every anchor"),
+                (
+                    "those at" if wider else "the residuals at",
+                    narrower,
+                    f"spread no wider than at the widest anchor, {widest['place']}, "
+                    f"at {self.said(widest['deviation'])} cm"
+                )
+            )
+            if places
+        ]
+        spoken = ", whereas ".join(spreads)
+        owned  = sides.filter("narrow", "owned")["place"].to_list()
 
         return (
             f"{' '.join((*marked, *each))} Each difference varies by less than "
                 f"{bound:.0f} cm across the quarters of its span, and each lies within "
                 f"{within:.0f} cm of the median residual the table gives the "
-                f"gauge, with the sign turned. The residuals at each gauge spread "
-                f"{spread}"
+                f"gauge, with the sign turned. "
+                f"{spoken[0].upper()}{spoken[1:]}."
             + (
-                ", so each residual there is almost all the gauge's own share of "
-                    "[the residual's parts]"
+                f" The residual at {Promises.listed(owned)} is almost all the "
+                    "gauge's own share of [the residual's parts]"
                     "(../methods/comparison.md#the-residual-and-its-parts), "
                     "$\\epsilon_d - \\epsilon_z$, the same at every pass."
-                if narrow and owned
-                else "."
+                if owned
+                else ""
             )
         )
 

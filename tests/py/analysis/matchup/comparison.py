@@ -19,6 +19,7 @@ from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
 from tidemark.analysis.matchup.comparison import ComparedTables, Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.config    import PipelineConfig
+from tidemark.analysis.pipeline.promises  import Promises
 from tidemark.site.docs.outputs           import Bullets, Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
@@ -502,6 +503,30 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
     assert document["hours"][BROOK]["level"][0] == round(first["level_navd88"] * 100, 1)
 
 
+def test_the_paragraph_states_each_gauge_s_spread_against_the_anchors(
+    catalog    : Catalog,
+    comparison : Comparison,
+    neighbors  : Neighbors
+):
+    """
+    Asserts that the paragraph on the gauges standing a steady height
+    above their neighbors names each gauge among those spreading wider than
+    at every anchor only where its standard deviation passes the widest
+    anchor's, and draws no share conclusion for such a gauge.
+    """
+    named = comparison.named(catalog)
+    wider = named.filter(
+        col(KEY).is_in(neighbors.steady),
+        col("deviation") > named.filter("anchor")["deviation"].max()
+    )["place"].to_list()
+    said   = comparison.published(catalog, neighbors)
+    spread = f"residuals at {Promises.listed(wider)} spread wider than at every anchor"
+
+    assert wider
+    assert spread in said
+    assert not any(place in said.partition("The residual at")[2] for place in wider)
+
+
 def test_the_reached_list_names_each_uncovered_place_whose_passes_pair(
     catalog    : Catalog,
     comparison : Comparison,
@@ -525,14 +550,6 @@ def test_the_reached_list_names_each_uncovered_place_whose_passes_pair(
         f"- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, {kept[BATH]} "
         "passes the screen keeps"
     )
-
-
-def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
-    """
-    Asserts that no gauge the lab drops, the three USGS gauges up the
-    Kennebec among them, has a summary in the comparison the package ships.
-    """
-    assert set(comparison.residuals[KEY]).isdisjoint(Ratings.shipped().dropped)
 
 
 @fixture(scope="module")
@@ -575,6 +592,14 @@ def test_the_outlined_paragraph_states_each_threshold(stated: str):
     assert stated in Comparison.outlined()
 
 
+def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
+    """
+    Asserts that no gauge the lab drops, the three USGS gauges up the
+    Kennebec among them, has a summary in the comparison the package ships.
+    """
+    assert set(comparison.residuals[KEY]).isdisjoint(Ratings.shipped().dropped)
+
+
 def test_the_sides_keep_each_neighbors_distance_and_quarters(
     catalog    : Catalog,
     comparison : Comparison,
@@ -589,21 +614,6 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 
     assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
     assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 2))[KEY].to_list() == []
-
-
-def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
-    catalog    : Catalog,
-    comparison : Comparison
-):
-    """
-    Asserts that where every gauge the shipped comparison holds pairs on two
-    or more pass numbers the region states it in place of a list.
-    """
-    assert comparison.paired["pass_numbers"].list.len().min() > 1
-    assert comparison.single(catalog) == (
-        "The comparison pairs each gauge it holds on two or more pass numbers, so "
-        "no gauge rests on one pass number alone."
-    )
 
 
 @mark.parametrize(
@@ -653,45 +663,19 @@ def test_the_most_list_names_the_places_paired_on_the_most_pass_numbers(
     )
 
 
-def test_the_statistics_table_leaves_an_undefined_statistic_empty(
+def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
     catalog    : Catalog,
     comparison : Comparison
 ):
     """
-    Asserts that a gauge whose standard deviation and correlation are
-    undefined, as at a gauge a single pass pairs, takes an empty cell for
-    each rather than a number.
+    Asserts that where every gauge the shipped comparison holds pairs on two
+    or more pass numbers the region states it in place of a list.
     """
-    first   = comparison.residuals[KEY][0]
-    emptied = comparison.model_copy(
-        update = {
-            "residuals": comparison.residuals.with_columns(
-                (
-                    when(col(KEY) == first)
-                    .then(None)
-                    .otherwise(col(name))
-                    .alias(name)
-                )
-                for name in ("correlation", "deviation")
-            )
-        }
+    assert comparison.paired["pass_numbers"].list.len().min() > 1
+    assert comparison.single(catalog) == (
+        "The comparison pairs each gauge it holds on two or more pass numbers, so "
+        "no gauge rests on one pass number alone."
     )
-    anchor = comparison.residuals.row(0, named=True)["anchor"]
-    table  = Table.read(emptied.statistics(anchor, catalog))
-    label  = next(
-        entry["label"] for entry in emptied.document(
-            catalog
-        )["gauges"] if entry[KEY] == first
-    )
-    cells = dict(
-        zip(
-            table.headers,
-            next(row for row in table.rows if row[0].startswith(f"[{label}]")),
-            strict = True
-        )
-    )
-
-    assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
 
 
 @mark.data
@@ -750,7 +734,8 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             col("anchor"),
             {"deviation": col("deviation") / 10},
             "published",
-            "spread wider than at some anchor.",
+            "The residuals at Stonington Harbor and Jordan's Pier spread wider than at "
+            "every anchor.",
             id = "wider"
         ),
         param(
@@ -860,7 +845,7 @@ def test_each_paragraph_changes_where_its_comparison_fails(
         )
     ]
 )
-def test_the_paragraph_ends_where_a_gauge_spread_narrow_has_no_owner(
+def test_the_paragraph_withholds_the_share_from_a_gauge_with_no_owner(
     catalog    : Catalog,
     columns    : dict[str, object],
     comparison : Comparison,
@@ -869,9 +854,10 @@ def test_the_paragraph_ends_where_a_gauge_spread_narrow_has_no_owner(
 ):
     """
     Asserts that the paragraph on the gauges standing a steady height above
-    their neighbors stops after the spread where an anchor spreads as wide
-    as any gauge and a rebuild moves a gauge's level in a way its neighbor
-    does not own, whereas it goes on to the gauge's own share before.
+    their neighbors names a gauge as holding its own share only where its
+    residuals spread no wider than at the widest anchor and a rebuild has
+    not moved its level in a way its neighbor does not own, whereas the
+    gauge is named before.
     """
     widened = moved(
         comparison = comparison,
@@ -880,10 +866,53 @@ def test_the_paragraph_ends_where_a_gauge_spread_narrow_has_no_owner(
         deviation  = col("deviation") + 0.1
     )
     changed = moved(widened, rows, "hourly", **columns)
-    ended   = "spread no wider than at the anchors."
+    share   = "is almost all the gauge's own share"
 
-    assert ended not in widened.published(catalog, neighbors)
-    assert ended in changed.published(catalog, neighbors)
+    assert "Stonington Harbor and Jordan's Pier " + share in (
+        widened.published(catalog, neighbors)
+    )
+    assert "Jordan's Pier " + share in changed.published(catalog, neighbors)
+
+
+def test_the_statistics_table_leaves_an_undefined_statistic_empty(
+    catalog    : Catalog,
+    comparison : Comparison
+):
+    """
+    Asserts that a gauge whose standard deviation and correlation are
+    undefined, as at a gauge a single pass pairs, takes an empty cell for
+    each rather than a number.
+    """
+    first   = comparison.residuals[KEY][0]
+    emptied = comparison.model_copy(
+        update = {
+            "residuals": comparison.residuals.with_columns(
+                (
+                    when(col(KEY) == first)
+                    .then(None)
+                    .otherwise(col(name))
+                    .alias(name)
+                )
+                for name in ("correlation", "deviation")
+            )
+        }
+    )
+    anchor = comparison.residuals.row(0, named=True)["anchor"]
+    table  = Table.read(emptied.statistics(anchor, catalog))
+    label  = next(
+        entry["label"] for entry in emptied.document(
+            catalog
+        )["gauges"] if entry[KEY] == first
+    )
+    cells = dict(
+        zip(
+            table.headers,
+            next(row for row in table.rows if row[0].startswith(f"[{label}]")),
+            strict = True
+        )
+    )
+
+    assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
 
 
 @mark.parametrize(
