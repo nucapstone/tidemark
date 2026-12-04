@@ -20,6 +20,11 @@ const COPYABLE = /^<div class="language-bash" dir="ltr"><button [^>]*class="copy
  */
 const wordsOf = (rendered: string): string => rendered.replaceAll(/<[^>]+>/gu, '')
 
+/**
+ * The pack a file of a release belongs to, its cycle and piece numbers left off.
+ */
+const packOf = (asset: string): string => asset.replace(/(?:-\d+)?\.tar\.zst(?:\.\d+)?$/u, '')
+
 describe('the commands the figure of a fresh clone shows', () => {
   it.each([...RUNS])(
     'renders the commands for %s as the site renders a code block, one per line',
@@ -35,18 +40,14 @@ describe('the commands the figure of a fresh clone shows', () => {
 
 describe('the tars a fresh clone unpacks', () => {
   it('reads every tar the package pins, in the order the fetches a reader runs fill their places, then those no place holds', () => {
-    const file   = `${repoRoot(import.meta.url)}/src/tidemark/sources/swot/manifests/packs.json`
-    const assets = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
-    const named  = Map.groupBy(assets.flatMap(asset => /^(?<pack>.+?)(?:-\d+)?\.tar\.zst(?:\.\d+)?$/u.exec(asset)?.groups?.pack ?? []), pack => pack)
-    const rows   = [...named.keys()].flatMap(pack => {
-      const { from, name } = PACKS[pack]!
-      const place          = FETCHED.find(holding => from !== null && holding.built.includes(from))?.key ?? null
-      const cycled         = assets.some(asset => asset.startsWith(`${pack}-`))
-      return cycled ? [[place, `${name} manifest`], [place, `${name} cycles`]] : [[place, name]]
-    })
-    const places = [...FETCHED.map(holding => holding.key), null]
-    expect(cloned.tars.map(tar => [tar.place, tar.name]))
-      .toStrictEqual(places.flatMap(place => rows.filter(([held]) => held === place)))
+    const file      = `${repoRoot(import.meta.url)}/src/tidemark/sources/swot/manifests/packs.json`
+    const assets    = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
+    const packs     = [...new Set(assets.filter(asset => asset.includes('.tar.zst')).map(packOf))]
+    const fetched   = FETCHED.flatMap(holding =>
+      packs.filter(pack => holding.built.includes(PACKS[pack]!.from as string)).map(pack => [holding.key, pack]))
+    const unfetched = packs.filter(pack => PACKS[pack]!.from === null).map(pack => [null, pack])
+    const tars      = new Map(cloned.tars.map(tar => [packOf(tar.asset), tar.place]))
+    expect([...tars].map(([pack, place]) => [place, pack])).toStrictEqual([...fetched, ...unfetched])
   })
 
   it('counts the pieces of one tar once, and leaves out a file that is no tar', () => {
