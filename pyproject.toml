@@ -119,7 +119,6 @@ only-include = [
     ".github",
     ".mise",
     "CITATION.cff",
-    "data/.gitkeep",
     "docs",
     "src",
     "tests",

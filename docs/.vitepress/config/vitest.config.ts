@@ -30,7 +30,7 @@ export default defineConfig({
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
-    setupFiles          : ['tests/site/common/harness/matchers.ts'],
+    setupFiles          : [fileURLToPath(new URL('../../../tests/site/common/harness/matchers.ts', import.meta.url))],
     testTimeout         : 60_000,
     unstubEnvs          : true,
     unstubGlobals       : true,

@@ -83,9 +83,8 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "docs/.vitepress/lib/shared/drawing/schemas.ts",
         "docs/.vitepress/theme/tailwind/paint.css",
         "docs/assets",
-        "bunfig.toml",
         "docs/kit/package.json",
-        "package.json",
+        "docs/package.json",
         "docs/pages/figures/network_map.svg",
         "docs/public/favicon.svg",
         "docs/public/licenses",
@@ -93,7 +92,8 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "pyproject.toml",
         "src/tidemark/site/citations/tables/licenses.toml",
         "src/tidemark/site/citations/tables/references.bib",
-        "src/tidemark/tooling/cli/__init__.py"
+        "src/tidemark/tooling/cli/__init__.py",
+        "tests/site/package.json"
     )
     """
     The files and directories the checks read beside the license texts,

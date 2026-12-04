@@ -155,8 +155,9 @@ const slug = (): string => new URL(projectFacts(import.meta.url).repository).pat
 describe('the releases a replay can rebuild', () => {
   it('keeps each published release up to the recorded version that carries its site, '
    + 'newest first, beside its bytes and when it was published', () => {
+    const [major] = projectFacts(import.meta.url).version.split('.')
     const printed = [
-      release('1.2.0'), release('1.10.0'), release('1.1.0', ['tables.tar']),
+      release('1.2.0'), release(`${Number(major) + 1}.0.0`), release('1.1.0', ['tables.tar']),
       release('1.2.1', ['site.tar', 'data.tar', 'tables.tar'], '', 1.5e9),
       release('1.3.1', undefined, 'draft'), release('1.3.2', undefined, 'prerelease'), release('1.4.0'), ''
     ].join('\n')
