@@ -536,31 +536,6 @@ class ErddapRanges(Ranges):
 
         return joined if joined.long or len(recent) >= 30 else None
 
-    def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
-        """
-        Finds the days whose readings on the NERACOOS ERDDAP differ from the
-        ones the directory holds, comparing the tally of each month and then
-        the tally of each day from the first month that differs up to `now`,
-        so a reading that reaches the ERDDAP late or one it revises is found
-        wherever it falls.
-
-        Returns:
-            Each run of consecutive days that differ as one range, in the
-            order the runs fall, and none where every month agrees.
-
-        Raises:
-            HTTPError: When the server refuses a tally, as
-                       `ErddapRequest.tally` sets out.
-        """
-        months = self.differ(Tally.MONTH, request, Range.whole(now))
-
-        if not months:
-            return []
-
-        days = self.differ(Tally.DAY, request, Range(end=now, start=months[0]))
-
-        return Range.runs(days)
-
     def carry(self, asked: Range, partial: Path, request: ErddapRequest) -> int:
         """
         Adds to the answer to `asked` that `partial` holds each reading the
@@ -592,6 +567,31 @@ class ErddapRanges(Ranges):
             ).write_parquet(partial)
 
         return absent.height
+
+    def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
+        """
+        Finds the days whose readings on the NERACOOS ERDDAP differ from the
+        ones the directory holds, comparing the tally of each month and then
+        the tally of each day from the first month that differs up to `now`,
+        so a reading that reaches the ERDDAP late or one it revises is found
+        wherever it falls.
+
+        Returns:
+            Each run of consecutive days that differ as one range, in the
+            order the runs fall, and none where every month agrees.
+
+        Raises:
+            HTTPError: When the server refuses a tally, as
+                       `ErddapRequest.tally` sets out.
+        """
+        months = self.differ(Tally.MONTH, request, Range.whole(now))
+
+        if not months:
+            return []
+
+        days = self.differ(Tally.DAY, request, Range(end=now, start=months[0]))
+
+        return Range.runs(days)
 
     @staticmethod
     def codecs(path: Path) -> set[str]:
@@ -655,7 +655,9 @@ class ErddapRanges(Ranges):
             )
         )
 
-        return joined.filter(~same & col("count").is_not_null()).sort("time")["time"].to_list()
+        return joined.filter(~same & col("count").is_not_null()).sort(
+            "time"
+        )["time"].to_list()
 
     def join(self, due: Range, request: ErddapRequest):
         """
@@ -730,13 +732,14 @@ class ErddapRanges(Ranges):
     def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
-        for, as a range the directory holds, once `prepare` has readied the
-        directory for it, as `keep` sets out, with the readings `carry`
+        for, as a range the directory holds, once `prepare` has readied
+        the directory for it, as `keep` sets out, with the readings `carry`
         adds.
 
         Returns:
-            How many readings the answer holds, those `carry` added aside, and the instants of its first
-            and newest, or `None` where the answer was set aside.
+            How many readings the answer holds, those `carry` added aside, and
+            the instants of its first and newest, or `None` where the answer was
+            set aside.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.

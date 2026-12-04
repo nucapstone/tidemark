@@ -292,10 +292,9 @@ def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
 ):
     """
     Asserts that a gauge holding a reading on each of the first three days
-    of June, whose ERDDAP answers the first and the third day as it did,
-    the second with no reading, and a fourth day with one, on a rerun or
-    under `refresh` alike, keeps the reading of the second day beside the
-    new one.
+    of June, whose ERDDAP answers the first and the third day as it did, the
+    second with no reading, and a fourth day with one, on a rerun or under
+    `refresh` alike, keeps the reading of the second day beside the new one.
     """
     saved(
         series   = bath,
@@ -303,17 +302,20 @@ def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
         readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
     )
     minutes = [0, 60 * 48, 60 * 72]
-    served  = erddap_readings([0.2, 0.5, 0.7], minutes)
     answering(
         ErddapRecord,
-        *([erddap_info()] if refresh else []),
-        *tallied(served),
+        *[erddap_info()] if refresh else [],
+        *tallied(erddap_readings([0.2, 0.5, 0.7], minutes)),
         erddap_series(*([0.2, 0.5, 0.7], minutes) if refresh else ([0.7], minutes[2:]))
     )
 
     bath.fetch(refresh=refresh)
 
-    assert bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"].sort().to_list() == [
+    assert (
+        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        .sort()
+        .to_list()
+    ) == [
         0.2, 0.3, 0.5, 0.7
     ]
 
