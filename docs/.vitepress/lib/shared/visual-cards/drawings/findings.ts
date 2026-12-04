@@ -1,6 +1,7 @@
 import * as svg               from '@tidemark/kit/drawing'
 import { centimeters }        from '../../common/lengths.ts'
 import * as comparison        from '../../comparison/gauges.ts'
+import * as corrected         from '../../findings/corrections.ts'
 import * as gauges            from '../../findings/gauges.ts'
 import * as jumped            from '../../findings/jumps.ts'
 import * as spreads           from '../../findings/spreads.ts'
@@ -283,5 +284,24 @@ export const jumps: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
     caps('The jump at each change', [x, y + 30], pen.ink, { size: 13 }),
     rule(y + h - 30, x, x + w, pen.faint),
     caps(`${rows.length} ${rows.length === 1 ? 'switch' : 'switches'}, every gauge`, [x, y + h - 6], pen.quiet, { size: 13 })
+  ].join('')
+}
+
+/**
+ * The Corrections That Did Not Hold as a row of discs for each group, one disc
+ * for each correction, filled where it failed and ringed where it held or is
+ * still open.
+ */
+export const corrections: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const rows = corrected.GROUPS.length
+  const step = (h - 90) / Math.max(1, rows - 1)
+  return [
+    ...corrected.GROUPS.flatMap((group, row) => group.corrections.map((one, index) =>
+      svg.circle([x + 12 + index * 22, y + 50 + row * step], 8, one.verdict === 'failed'
+        ? { fill: pen.warm }
+        : { 'fill': 'none', 'stroke': pen.gauge, 'stroke-width': 2 }))),
+    caps('Corrections that did not hold', [x, y + 22], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${corrected.counts().all} corrections, ${corrected.counts().failed} failed`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
 }

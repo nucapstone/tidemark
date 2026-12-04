@@ -15,7 +15,8 @@ type Named = Pick<Section, 'label' | 'slug'>
  * The pages a section leads with, for a section whose reading order is a fact
  * of its own rather than the order its filenames happen to fall in.
  * `findings` opens on the summary that answers the question, then reads which
- * passes cover each gauge ahead of the offsets and the statistics, and the jumps after the two they bear on, `data` follows
+ * passes cover each gauge ahead of the offsets and the statistics, and the jumps after the two they bear on, then the corrections tried and set
+ * aside, `data` follows
  * the data from the station catalog through each gauge's series to the
  * satellite passes, ahead of the records each service answers in, `studies` reads the four sources in the order their table numbers them,
  * behind the page that sets all four side by side, and `reproduce` reads the
@@ -23,7 +24,7 @@ type Named = Pick<Section, 'label' | 'slug'>
  */
 const LEADING: Partial<Record<Section['slug'], readonly string[]>> = {
   data      : ['stations', 'series', 'swot', 'records'],
-  findings  : ['summary', 'coverage', 'offsets', 'statistics'],
+  findings  : ['summary', 'coverage', 'offsets', 'statistics', 'jumps', 'corrections'],
   reproduce : ['clone', 'commands', 'tasks', 'gates'],
   studies   : [ALL_SOURCES, ...FOCUSES]
 }
