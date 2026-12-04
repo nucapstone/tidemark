@@ -39,6 +39,17 @@ from tidemark.sources.swot.frames        import GroundTrackFrame, PassHeightFram
 from tidemark.sources.swot.samples       import Samples
 
 
+def _fetched(series: list[Snapshot[GaugeSeries]]) -> dict[str, GaugeSeries]:
+    """
+    Gathers the series of each gauge the fetch kept, under its key.
+    """
+    return {
+        snapshot.record.station: snapshot.record
+        for snapshot in series
+        if snapshot.paths
+    }
+
+
 @Process(
     summary = (
         "Compares each SWOT pixel to the gauge level, per product. Each product ships "
@@ -233,24 +244,20 @@ def hourly(
         pairs: Each pass paired with the gauge's level at its instant.
         series: The snapshot of each gauge's series.
     """
-    fetched = {
-        snapshot.record.station: snapshot.record
-        for snapshot in series
-        if snapshot.paths
-    }
+    kept   = _fetched(series)
     passes = pairs.partition_by(KEY, as_dict=True, include_key=False)
 
     levels = gathered(
         read = lambda entry: entry.leveled(
             passes         = passes[(entry.station,)],
-            series         = fetched,
+            series         = kept,
             window_minutes = config.window_minutes
         ),
         gauges = [
             entry
             for entry in neighbors.neighbors
             if (entry.station,)                 in passes
-            and {entry.neighbor, entry.station} <= fetched.keys()
+            and {entry.neighbor, entry.station} <= kept.keys()
         ]
     )
 
@@ -626,15 +633,7 @@ def pairings(
             heights,
             ratings,
             series,
-            neighbors.offsets(
-                heights,
-                {
-                    snapshot.record.station: snapshot.record
-                    for snapshot in series
-                    if snapshot.paths
-                },
-                config.window_minutes
-            )
+            neighbors.offsets(heights, _fetched(series), config.window_minutes)
         )
     )
     tides = TidePairs.joined(fit for *_, fit in gauges)

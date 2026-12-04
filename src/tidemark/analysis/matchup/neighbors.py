@@ -123,10 +123,9 @@ class Neighbor(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             The offset in meters, which added to the readings before
             `shifted` levels them onto the level after the step.
         """
-        gap    = col("level_navd88") - col("neighbor_navd88")
-        levels = self.leveled(passes, series, window_minutes)
+        gap = col("level_navd88") - col("neighbor_navd88")
 
-        return levels.select(
+        return self.leveled(passes, series, window_minutes).select(
             gap.filter(col("time") >= self.settled).mean()
             - gap.filter(col("time") < self.shifted).mean()
         ).item()
@@ -205,8 +204,8 @@ class Neighbors(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         window_minutes : int
     ) -> dict[str, tuple[AwareDatetime, float]]:
         """
-        Measures the step of each gauge whose level stepped and whose
-        passes and series, and its neighbor's series, are held.
+        Measures the step of each gauge whose level stepped and whose passes
+        and series, and its neighbor's series, are held.
 
         Args:
             heights: Each pass at each gauge, holding its key and instant.
@@ -227,7 +226,7 @@ class Neighbors(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             )
             for entry in self.neighbors
             if entry.shifted
-            and (entry.station,) in passes
+            and (entry.station,)                in passes
             and {entry.neighbor, entry.station} <= series.keys()
         }
 

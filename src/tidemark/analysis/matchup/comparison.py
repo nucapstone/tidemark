@@ -881,9 +881,17 @@ class Comparison(ComparedTables):
                          Position(col("neighbor_latitude"), col("neighbor_longitude"))
                      ),
                      matched = (
-                         when(col("side") == "before")
-                         .then(col("gap").filter(col("side") == "after").first().over(KEY))
-                         .otherwise(col("gap"))
+                         (
+                             when(col("side") == "before")
+                             .then(
+                                 (
+                                     col("gap").filter(col("side") == "after")
+                                               .first()
+                                               .over(KEY)
+                                 )
+                             )
+                             .otherwise(col("gap"))
+                         )
                          + col("median")
                      ).abs()
                  )
@@ -994,11 +1002,11 @@ class Comparison(ComparedTables):
         """
         Writes the paragraph the statistics page sets out each gauge whose
         level stepped in: the day it stepped and by how much, the mean of
-        the gauge's level less the neighbor's on either side, the first
-        day of its passes, the hours its readings fail QARTOD's tests,
-        and the passes on either side beside the median and the standard
-        deviation of their residuals, which level the readings before the
-        step onto the level after it by that difference of the means.
+        the gauge's level less the neighbor's on either side, the first day
+        of its passes, the hours its readings fail QARTOD's tests, and the
+        passes on either side beside the median and the standard deviation
+        of their residuals, which level the readings before the step onto
+        the level after it by that difference of the means.
 
         Args:
             catalog: The station catalog naming each gauge.

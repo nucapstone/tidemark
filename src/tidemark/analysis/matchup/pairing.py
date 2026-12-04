@@ -212,9 +212,11 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             return kept
 
         return kept.with_columns(
-            navd88_meters = when(col("time") < self.shifted)
-            .then(col("navd88_meters") + self.offset)
-            .otherwise(col("navd88_meters"))
+            navd88_meters = (
+                when(col("time") < self.shifted)
+                .then(col("navd88_meters") + self.offset)
+                .otherwise(col("navd88_meters"))
+            )
         )
 
     @property
@@ -248,8 +250,8 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             heights: The height each pass gives at each gauge.
             ratings: The lab's rating of each gauge.
             series: The snapshot of each gauge's series.
-            steps: The instant each stepped gauge's level shifted and the
-                   offset that levels its record, under its key, as
+            steps: The instant each stepped gauge's level shifted and
+                   the offset that levels its record, under its key, as
                    `Neighbors.offsets` measures them.
         """
         steps  = steps or {}

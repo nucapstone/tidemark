@@ -95,18 +95,18 @@ def test_leveled_sets_each_hours_mean_beside_the_neighbors(data: Store):
 
 def test_offsets_level_each_stepped_gauge_before_its_step_onto_after(data: Store):
     """
-    Asserts that the offset is the mean of the gauge's hourly level less the
-    neighbor's after the step less the mean before it, measured for each
-    gauge whose level stepped and whose neighbor's series is held, and left
-    out for a gauge whose level never did.
+    Asserts that the offset is the mean of the gauge's hourly level less
+    the neighbor's after the step less the mean before it, measured for each
+    gauge whose level stepped and whose passes and series are held, and left
+    out for a gauge whose level never stepped or whose passes are missing.
     """
     heights = DataFrame(
         {
-            KEY                  : [BATH],
             "cycle_number"       : [1],
             "height_navd88_2010" : [1.0],
             "pass_number"        : [0],
-            "time"               : [utc(2025, 6, 1) + timedelta(minutes=10)]
+            KEY    : [BATH],
+            "time" : [utc(2025, 6, 1) + timedelta(minutes=10)]
         }
     )
     minutes = [0, 60, 120, 180]
@@ -132,6 +132,13 @@ def test_offsets_level_each_stepped_gauge_before_its_step_onto_after(data: Store
                 settled  = utc(2025, 6, 1, 1, 45),
                 shifted  = utc(2025, 6, 1, 1, 30),
                 station  = BATH
+            ),
+            Neighbor(
+                neighbor = NEIGHBOR,
+                reason   = "A case",
+                settled  = utc(2025, 6, 1, 1, 45),
+                shifted  = utc(2025, 6, 1, 1, 30),
+                station  = "unpassed"
             ),
             Neighbor(neighbor=BATH, reason="A case", station=NEIGHBOR)
         ]

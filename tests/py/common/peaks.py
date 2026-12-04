@@ -23,14 +23,14 @@ from resource import RUSAGE_SELF, getrusage
 from sys      import platform
 from types    import SimpleNamespace
 
-from tidemark.analysis.matchup.measures import Measure
+from tidemark.analysis.matchup.measures  import Measure
 from tidemark.analysis.matchup.neighbors import Neighbors
-from tidemark.analysis.matchup.steps    import pairings
-from tidemark.analysis.pipeline.config  import PipelineConfig, Span
-from tidemark.sources.gauges.frames     import KEY
-from tidemark.sources.gauges.ratings    import Ratings
-from tidemark.sources.gauges.series     import ErddapSeries
-from tidemark.sources.storage.store     import Snapshot, Store
+from tidemark.analysis.matchup.steps     import pairings
+from tidemark.analysis.pipeline.config   import PipelineConfig, Span
+from tidemark.sources.gauges.frames      import KEY
+from tidemark.sources.gauges.ratings     import Ratings
+from tidemark.sources.gauges.series      import ErddapSeries
+from tidemark.sources.storage.store      import Snapshot, Store
 
 DAYS = 14
 """
@@ -146,8 +146,8 @@ def matched(gauges: int, root: str):
         heights   = heights,
         neighbors = Neighbors(neighbors=[]),
         ratings   = Ratings(ratings=[]),
-        series    = [Snapshot.of(ErddapSeries(station=station)) for station in stations],
-        stations  = DataFrame({"anchor": False, "latitude": 44.0, KEY: stations})
+        series   = [Snapshot.of(ErddapSeries(station=station)) for station in stations],
+        stations = DataFrame({"anchor": False, "latitude": 44.0, KEY: stations})
     )
 
     print(peak())
