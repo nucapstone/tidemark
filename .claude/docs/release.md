@@ -51,7 +51,7 @@ A dry run or a roll whose proof passes writes two records under the `.cache/roll
 
 | **Record** | **Holds** |
 |---|---|
-| `.cache/roll/<title>/proof.json` | *The commit the checkout heads, the fingerprint of the files under `data/` each pinned tar was packed from, the SHA-256 of `uv.lock`, `docs/bun.lock`, and `.mise/mise.lock`, what each check found, that no part staged again differed, and when the proof ended* |
+| `.cache/roll/<title>/proof.json` | *The commit the checkout heads, the fingerprint of the files under `data/` each pinned tar was packed from, the SHA-256 of `uv.lock`, `bun.lock`, and `.mise/mise.lock`, what each check found, that no part staged again differed, and when the proof ended* |
 | `.cache/roll/staged.json` | *Each part of the samples table a passing proof staged again, beside the digests its fetch gives it and the digest of the sampling it was checked under* |
 
 - A run whose commit, `data/` files, and lockfiles all read as `proof.json` holds them skips the install, the checks, and the staging and prints `ready: <commit> was proved at <time>`, while every condition of The Preflight, the watch on the runs, and each refusal past the checks stay as they are

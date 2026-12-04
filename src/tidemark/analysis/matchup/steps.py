@@ -18,16 +18,17 @@ from hamilton.function_modifiers import cache
 from operator import attrgetter
 from polars   import DataFrame, Float64, Int64, col, concat, corr, lit
 
-from tidemark.analysis.matchup.changes   import Changes
+from tidemark.analysis.matchup.changes   import Change, Changes, resampled
 from tidemark.analysis.matchup.frames    import Condition, DepartureFrame, DepartureSchema, HourlyFrame, HourlySchema
 from tidemark.analysis.matchup.frames    import JumpFrame, JumpSchema, Matched, Measured, PairFrame, PairSchema
 from tidemark.analysis.matchup.frames    import ResidualFrame, ResidualSchema, ScreenFrame, ScreenSchema, SpreadFrame
 from tidemark.analysis.matchup.frames    import SpreadSchema, TraceFrame, TraceSchema
-from tidemark.analysis.matchup.measures  import Measure, deviation, rms, screened, summarized
-from tidemark.analysis.matchup.neighbors import Neighbors
+from tidemark.analysis.matchup.measures  import Measure, corrections, deviation, rms, screened, summarized
+from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.matchup.pairing   import Pairing, gathered
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import checked
+from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
 from tidemark.analysis.tides.frames      import HeadFrame, READ
 from tidemark.analysis.tides.pairs       import TidePairs
 from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
@@ -38,6 +39,72 @@ from tidemark.sources.swot.frames        import GroundTrackFrame, PassHeightFram
 from tidemark.sources.swot.samples       import Samples
 
 
+@Process(
+    summary = (
+        "Compares each SWOT pixel to the gauge level, per product. Each product ships "
+        "one last correction in its files (the crossover correction in Level 2, the "
+        "calibration in Level 3), and the step works out every pixel's height both "
+        "with and without it, to show how much that correction changes the match."
+    ),
+    operations = (
+        Operation(
+            does     = "Skip the passes the residuals step set aside",
+            runs     = (screened,),
+            settings = ("max_deviations",)
+        ),
+        Split(
+            branches = (
+                Branch(
+                    name       = "Level 2",
+                    operations = (
+                        Operation(
+                            does = (
+                                "Take each pixel's height above the mean sea surface, "
+                                "with and without the crossover correction"
+                            ),
+                            runs     = (Measure.over, corrections),
+                            settings = ("radius_m", "height")
+                        ),
+                    )
+                ),
+                Branch(
+                    name       = "Level 3",
+                    operations = (
+                        Operation(
+                            does = (
+                                "Take each pixel's height above the mean sea surface, "
+                                "with and without the calibration"
+                            ),
+                            runs     = (Measure.over, corrections),
+                            settings = ("radius_m",)
+                        ),
+                    )
+                )
+            ),
+            over = "by level"
+        ),
+        Operation(
+            does = (
+                "Subtract the gauge level, plus the pass's head where the gauge's head "
+                "is set, dropping each pixel whose two readings sit further apart than "
+                "the window or that sits closer to the coast than the set distance, "
+                "then subtract the median difference of each product and correction at "
+                "the gauge so only the scatter remains"
+            ),
+            runs     = (Pairing.leveled, PipelineConfig.seaward),
+            settings = ("window_minutes", "heads", "min_coast_distance_m")
+        ),
+        Operation(
+            does = (
+                "Summarize that scatter as its MAD (median absolute deviation, the "
+                "median distance of the values from their median) and how it changes "
+                "with the water level"
+            ),
+            runs     = (summarized,),
+            settings = ("min_samples", "min_passes")
+        )
+    )
+)
 def measurements(
     config    : PipelineConfig,
     heads     : HeadFrame,
@@ -132,6 +199,21 @@ def measurements(
     }
 
 
+@Process(
+    summary = (
+        "Lines up the hourly level of each gauge the neighbors step lists with its "
+        "neighbor's hourly level, over the days from the gauge's first pass to its "
+        "last. This check compares no SWOT height. When a gauge disagrees with SWOT, "
+        "this comparison shows whether the gauge's own level is off. It is a table "
+        "with one row per hour at each gauge."
+    ),
+    operations = (
+        Operation(
+            runs     = (Neighbor.leveled, Pairing.screened),
+            settings = ("window_minutes",)
+        ),
+    )
+)
 @checked
 def hourly(
     config    : PipelineConfig,
@@ -175,6 +257,16 @@ def hourly(
     return HourlySchema.stacked(levels).sort(KEY, "time")
 
 
+@Process(
+    summary = (
+        "Loads each low-cost gauge the comparison sets beside a nearby gauge, with "
+        "the reason for the pairing and, where the gauge's published level stepped, "
+        "the time of that step. Comparing a gauge's level with its neighbor's shows "
+        "whether a gauge's disagreement with SWOT sits in the gauge rather than in "
+        "SWOT."
+    ),
+    operations = (Operation(runs=(Neighbors.shipped,)),)
+)
 @cache(behavior="recompute")
 def neighbors() -> Neighbors:
     """
@@ -184,6 +276,13 @@ def neighbors() -> Neighbors:
     return Neighbors.shipped()
 
 
+@Process(
+    summary = (
+        "Stores the pairings step's matches as a table, one row per pass at each "
+        "gauge, with the SWOT height, the gauge level at that moment, and the "
+        "residual."
+    )
+)
 @checked
 def pairs(pairings: Matched) -> PairFrame:
     """
@@ -196,6 +295,47 @@ def pairs(pairings: Matched) -> PairFrame:
     return pairings["pairs"]
 
 
+@Process(
+    summary = (
+        "Lists each row of pairs beside every value used to compute its SWOT height, "
+        "so one comparison can be followed step by step. It is a table with one row "
+        "per pass at each gauge."
+    ),
+    operations = (
+        Operation(
+            does     = "Mark whether the residuals step removes the pass as an outlier",
+            runs     = (screened,),
+            settings = ("max_deviations",)
+        ),
+        Operation(
+            does  = "Add every column of the pass's row in heights:",
+            items = (
+                (
+                    "The height above the ellipsoid, each shift applied to it (frame "
+                    "change, geoid, land motion), and the NAVD 88 height before and "
+                    "after the land-motion shift"
+                ),
+                (
+                    "The SWOT level it came from, the pixel count, the pixels' MAD, "
+                    "and their mean distance from the gauge"
+                ),
+                (
+                    "The analytic, SWOT, and bootstrap uncertainties, the median error "
+                    "SWOT reports per pixel, "
+                    "and the spread excess (how much the pixels scatter beyond that "
+                    "reported error)"
+                ),
+                "The GNSS station used and its rate",
+                "The gauge's distance to the side of the pass and its half swath"
+            ),
+            runs = ("traces",)
+        ),
+        Operation(
+            does = "Add the direction the satellite flew, north or south",
+            runs = ("traces",)
+        )
+    )
+)
 @checked
 def traces(
     config        : PipelineConfig,
@@ -237,6 +377,34 @@ def traces(
     )
 
 
+@Process(
+    summary    = "Measures how well SWOT agrees with each gauge.",
+    operations = (
+        Operation(
+            does = (
+                "Remove outlier passes, meaning any pass whose residual sits further "
+                "from the gauge's median residual than the set number of standard "
+                "deviations. The standard deviation is estimated from the MAD "
+                "(median absolute deviation, the median distance of the residuals "
+                "from their median), which a few bad passes barely move"
+            ),
+            runs     = (screened,),
+            settings = ("max_deviations",)
+        ),
+        Operation(
+            does = "Summarize the rest (bias, standard deviation, RMSD, correlation)",
+            runs = (deviation, rms)
+        ),
+        Operation(
+            does = (
+                "Flag anchors whose NAVD 88 offset is less certain than the spread "
+                "of their residuals, since that offset is too uncertain to test SWOT "
+                "against"
+            ),
+            runs = ("residuals",)
+        )
+    )
+)
 @checked
 def residuals(
     config   : PipelineConfig,
@@ -305,6 +473,13 @@ def residuals(
     )
 
 
+@Process(
+    summary = (
+        "Stores how many gauge readings the pairings step dropped under each of its "
+        "checks (qartod, no_distance, dropped), as a table with one row per gauge "
+        "and check."
+    )
+)
 @checked
 def screens(pairings: Matched) -> ScreenFrame:
     """
@@ -320,6 +495,13 @@ def screens(pairings: Matched) -> ScreenFrame:
     return pairings["screens"]
 
 
+@Process(
+    summary = (
+        "Measures how far single SWOT pixels scatter around each gauge's level, "
+        "pooling the pixels from every kept pass at that gauge. It is a table with "
+        "one row per gauge, product, correction, and quality flag."
+    )
+)
 @checked
 def departures(measurements: Measured) -> DepartureFrame:
     """
@@ -333,6 +515,70 @@ def departures(measurements: Measured) -> DepartureFrame:
     return measurements["departures"]
 
 
+@Process(
+    summary = (
+        "Matches each SWOT height to the gauge's water level at the moment of the "
+        "pass, plus the pass's head where the gauge's head is set, and reads the "
+        "gauge from its fitted tide at that moment as well."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Drop the gauge readings that fail any of these checks, and count "
+                "the dropped readings for each check:"
+            ),
+            items = (
+                "qartod: the reading failed a QARTOD quality test",
+                (
+                    "no_distance: the reading sits at the gauge's highest level on "
+                    "more than one day, which marks a sensor that read no distance to "
+                    "the water"
+                ),
+                "dropped: GMRI rated the whole gauge dropped"
+            ),
+            runs = (Pairing.removed,)
+        ),
+        Operation(
+            does = (
+                "Estimate the gauge level at the moment of the pass by drawing a "
+                "straight line between the reading just before the pass and the "
+                "reading just after it, then add the pass's head where the gauge's "
+                "head is set. Skip the pass if those two readings sit further apart "
+                "than the window"
+            ),
+            runs     = (Pairing.leveled,),
+            settings = ("window_minutes", "heads")
+        ),
+        Operation(
+            does = "Take the residual: the SWOT height minus the gauge level",
+            runs = (Pairing.pairs,)
+        ),
+        Operation(
+            does = (
+                "Fit the tide to each kept gauge's readings and read the gauge from "
+                "that tide at every pass"
+            ),
+            runs     = (TidePairs.fitted,),
+            settings = ("dry_beds",)
+        ),
+        Operation(
+            does = (
+                "At each anchor, hide stretches of readings of each length and "
+                "measure how far the tide's reading misses across them"
+            ),
+            runs     = (TidePairs.fitted, TidePairs.joined),
+            settings = ("gap_hours", "gap_trials", "seed")
+        ),
+        Operation(
+            does = (
+                "List each pass whose two readings sit further apart than the "
+                "window, beside its height minus the tide's reading of the gauge"
+            ),
+            runs     = (TidePairs.outages,),
+            settings = ("window_minutes",)
+        )
+    )
+)
 def pairings(
     config   : PipelineConfig,
     heads    : HeadFrame,
@@ -405,6 +651,57 @@ def pairings(
     }
 
 
+@Process(
+    summary = (
+        "Tests whether the SWOT-minus-gauge difference jumps at a known change, such "
+        "as a SWOT reprocessing or a gauge sensor swap."
+    ),
+    operations = (
+        Split(
+            branches = (
+                Branch(
+                    name       = "Processing",
+                    operations = (
+                        Operation(
+                            does = (
+                                "Read each switch in how SWOT's passes were processed "
+                                "from the pixels"
+                            ),
+                            runs = (Change.switched,)
+                        ),
+                    )
+                ),
+                Branch(
+                    name       = "Sensor",
+                    operations = (
+                        Operation(
+                            does = (
+                                "Read each change to a gauge's sensor from "
+                                "changes.toml"
+                            ),
+                            runs = (Changes.read,)
+                        ),
+                    )
+                )
+            ),
+            over = "by kind of change"
+        ),
+        Operation(
+            does = (
+                "Compare the median difference after the change with the median "
+                "before, over up to the set number of cycles on each side"
+            ),
+            runs     = (Change.jumps,),
+            settings = ("jump_cycles", "min_passes")
+        ),
+        Operation(
+            does =
+                "Put a 95% confidence interval on the jump by resampling whole passes",
+            runs     = (resampled,),
+            settings = ("resamples", "seed")
+        )
+    )
+)
 @checked
 def jumps(measurements: Measured) -> JumpFrame:
     """
@@ -419,6 +716,23 @@ def jumps(measurements: Measured) -> JumpFrame:
     return measurements["jumps"]
 
 
+@Process(
+    summary = (
+        "Pools the good-band pixels of every gauge once whole and then binned by "
+        "each of these conditions in turn:"
+    ),
+    operations = (
+        Operation(
+            items = (
+                "Distance from the satellite's path", "Distance to the coast",
+                "Time to the nearest gauge reading", "Wave height",
+                "Processing version"
+            ),
+            runs     = (Condition.binned, summarized),
+            settings = ("min_samples", "min_passes")
+        ),
+    )
+)
 @checked
 def spreads(measurements: Measured) -> SpreadFrame:
     """

@@ -10,6 +10,7 @@ on:
       - '**'
       - '!docs/.vitepress/**'
       - '!docs/pages/**'
+      - '!tests/site/**'
       - docs/.vitepress/lib/rendered/**
       - docs/pages/figures/**
       - docs/pages/identity/index.md

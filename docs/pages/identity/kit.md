@@ -8,6 +8,10 @@
 
 <<< @/../kit/chrome/card.tsx
 
+`docs/kit/chrome/seating.ts` holds **Card**.
+
+<<< @/../kit/chrome/seating.ts
+
 `docs/kit/chrome/key.tsx` holds **Mark Key** and **Key Tiles**.
 
 <<< @/../kit/chrome/key.tsx
