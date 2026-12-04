@@ -26,7 +26,7 @@ const ASSET = /^(?<pack>.+?)(?:-(?<cycle>\d+))?\.tar\.zst(?:\.\d+)?$/u
  * which sets the place on the clone it fills, none for a pack no fetched
  * place holds.
  */
-const PACKS: Readonly<Record<string, { from: string | null, name: string }>> = {
+export const PACKS: Readonly<Record<string, { from: string | null, name: string }>> = {
   'catalog'            : { from: null, name: 'service answers' },
   'coast'              : { from: null, name: 'coastline' },
   'coops'              : { from: 'CO-OPS', name: 'NOAA stations' },

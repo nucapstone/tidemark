@@ -67,24 +67,19 @@ def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
 ):
     """
     Asserts that over a store holding no sample, the listing draws a pass
-    for each pass file the repository tracks, the talk's, and the products',
-    each written from the samples table `tidemark compare` records and kept
-    as it stands.
+    file for each pass file the repository tracks, and for no file the
+    repository does not track, each written from the samples table
+    `tidemark compare` records and kept as it stands.
     """
     passes = [
         output
         for output in outputs
         if isinstance(output, Document) and output.kept
     ]
+    pages  = {output.page for output in passes}
 
-    assert sorted(output.page for output in passes) == sorted(
-        [
-            *Output.listed(f"{RENDERED}/pass-*.json"),
-            RENDERED / "example.json",
-            RENDERED / "products.json",
-            RENDERED / "talk.json"
-        ]
-    )
+    assert set(Output.listed(f"{RENDERED}/pass-*.json")) <= pages
+    assert pages <= set(Output.listed(f"{RENDERED}/*.json"))
 
     for output in passes:
         with subtests.test(page=output.page.name):

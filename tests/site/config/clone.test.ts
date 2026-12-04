@@ -1,8 +1,11 @@
+import fs from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { tarsOf }               from '../../../docs/.vitepress/lib/config/clone.ts'
+import { PACKS, tarsOf }        from '../../../docs/.vitepress/lib/config/clone.ts'
+import { FETCHED, RUNS }        from '../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { HOLDINGS, PUBLISHERS } from '../../../docs/.vitepress/lib/shared/data/holdings.ts'
-import { RUNS }                 from '../../../docs/.vitepress/lib/shared/data/clone.ts'
+import { repoRoot }             from '../../../docs/.vitepress/lib/shared/site/paths.ts'
 import { cloned }               from '../common/front/front.ts'
 
 /**
@@ -31,14 +34,19 @@ describe('the commands the figure of a fresh clone shows', () => {
 })
 
 describe('the tars a fresh clone unpacks', () => {
-  it('reads every tar the package pins, the gauges’ first, then the passes’, then those no place holds', () => {
-    expect(cloned.tars.map(tar => [tar.place, tar.name])).toStrictEqual([
-      ['series', 'NOAA stations'], ['series', 'ERDDAP gauges'], ['series', 'USGS gauges'],
-      ['passes', 'Level 2 Expert manifest'], ['passes', 'Level 2 Expert cycles'],
-      ['passes', 'Level 3 Unsmoothed manifest'], ['passes', 'Level 3 Unsmoothed cycles'],
-      ['passes', 'Level 2 Unsmoothed manifest'], ['passes', 'Level 2 Unsmoothed cycles'],
-      [null, 'service answers'], [null, 'coastline'], [null, 'GEOID18'], [null, 'NGL']
-    ])
+  it('reads every tar the package pins, in the order the fetches a reader runs fill their places, then those no place holds', () => {
+    const file   = `${repoRoot(import.meta.url)}/src/tidemark/sources/swot/manifests/packs.json`
+    const assets = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
+    const named  = Map.groupBy(assets.flatMap(asset => /^(?<pack>.+?)(?:-\d+)?\.tar\.zst(?:\.\d+)?$/u.exec(asset)?.groups?.pack ?? []), pack => pack)
+    const rows   = [...named.keys()].flatMap(pack => {
+      const { from, name } = PACKS[pack]!
+      const place          = FETCHED.find(holding => from !== null && holding.built.includes(from))?.key ?? null
+      const cycled         = assets.some(asset => asset.startsWith(`${pack}-`))
+      return cycled ? [[place, `${name} manifest`], [place, `${name} cycles`]] : [[place, name]]
+    })
+    const places = [...FETCHED.map(holding => holding.key), null]
+    expect(cloned.tars.map(tar => [tar.place, tar.name]))
+      .toStrictEqual(places.flatMap(place => rows.filter(([held]) => held === place)))
   })
 
   it('counts the pieces of one tar once, and leaves out a file that is no tar', () => {

@@ -20,7 +20,7 @@ case ${0##*/} in
     ;;
   mise)
     case $1 in
-      --version) echo '2026.11.12 macos-arm64 (2026-11-21)' ;;
+      --version) echo "$STAND_IN_VERSION" ;;
       -q)
         printf '%s\n' "MISE_GLOBAL_CONFIG_FILE=$MISE_GLOBAL_CONFIG_FILE" \
           "TIDEMARK_START=$TIDEMARK_START" >> "$CALLS"

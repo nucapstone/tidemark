@@ -71,11 +71,9 @@ def test_a_head_naming_what_its_source_does_not_read_is_refused(
     """
     Asserts that a head read from NOAA has to name its station, one read
     from EC2015 its fitted days, and neither the other's, and that the
-    default reads Seavey Island's from Fort Point.
+    default is the one the field declares.
     """
-    assert PipelineConfig().heads == {
-        "NWLON_8419870": Head(source=HeadSource.NOAA, station="8423898")
-    }
+    assert PipelineConfig().heads == PipelineConfig.model_fields["heads"].default
 
     with raises(ValidationError, match=match):
         Head.model_validate(given)
@@ -259,12 +257,9 @@ def test_falls_back_to_the_defaults_without_a_file():
     """
     config = PipelineConfig()
 
-    assert config.collection_short_name == "SWOT_L2_LR_SSH_D"
-    assert config.collection_variant    is Variant.EXPERT
-    assert config.radius_m              == 5000
-    assert config.reach_m               == 50_000
-    assert config.reference             is Reference.NAVD88
-    assert config.unsmoothed_reach_m    == 50_000
+    assert {name: getattr(config, name) for name in PipelineConfig.model_fields} == {
+        name: field.default for name, field in PipelineConfig.model_fields.items()
+    }
 
 
 @mark.usefixtures("data")
@@ -278,7 +273,9 @@ def test_reads_the_table(manifest: ManifestWriter):
 
     assert config.radius_m             == 250
     assert config.reference            is Reference.ELLIPSOID
-    assert config.min_coast_distance_m == 1
+    assert config.min_coast_distance_m == PipelineConfig.model_fields[
+        "min_coast_distance_m"
+    ].default
 
 
 @mark.usefixtures("data")

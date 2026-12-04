@@ -1,8 +1,12 @@
+import fs from 'node:fs'
+
+import { parse }                from 'smol-toml'
 import { describe, expect, it } from 'vitest'
 
 import { CLOSING, COLS }              from '../../../../docs/.vitepress/lib/shared/reproduce/script.ts'
 import { COMMAND, PROMPT, startTape } from '../../../../docs/.vitepress/lib/shared/reproduce/session.ts'
 import { type Tape, Screen }          from '../../../../docs/.vitepress/lib/shared/reproduce/tty.ts'
+import { repoRoot }                   from '../../../../docs/.vitepress/lib/shared/site/paths.ts'
 
 /**
  * The text of each row a terminal `cols` wide shows once it reads every
@@ -21,9 +25,10 @@ describe('the session the setup script prints', () => {
   })
 
   it('prints the version mise reports, gh’s login, the clone, and the setup in the order they ran', () => {
-    const rows  = texts(startTape())
-    const lines = [
-      'mise: installed successfully', '2026.11.12 macos-arm64', 'Logged in as you', 'Cloning into',
+    const rows   = texts(startTape())
+    const config = parse(fs.readFileSync(`${repoRoot(import.meta.url)}/.mise/config.toml`, 'utf8'))
+    const lines  = [
+      'mise: installed successfully', `${String(config.min_version)} macos-arm64`, 'Logged in as you', 'Cloning into',
       'Resolving deltas: 100%', '[setup:install] passed'
     ]
     const found = lines.map(line => rows.findIndex(row => row.includes(line)))
