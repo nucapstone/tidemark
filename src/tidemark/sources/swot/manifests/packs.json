@@ -1,5 +1,5 @@
 {
-    "parts"  : "0b759d3b16a98bbfdf9581ea9d9da38fd4ff02a30aaecb4c9d6285cee215be08",
+    "parts"  : "8588492433f34642b020a2485b2d2af45b6689fc7fa4a225bf3a941841a9eb17",
     "assets" : {
         "NOTICE.md": {
             "digest"  :
@@ -24,16 +24,16 @@
 
         "coops.tar.zst": {
             "digest"  :
-                "sha256:b5866793d3e8b82439b1eb5a0d85d09494733ce12f3b5ccb86b37d49b42ceca5",
+                "sha256:a03cef059ea408ce34efa8519d7774b93626e05f75d2e86e8294a41fbfd6f7fe",
             "release" : null,
-            "size"    : 32871395
+            "size"    : 32871438
         },
 
         "erddap.tar.zst": {
             "digest"  :
-                "sha256:2b069801d9f1b41ba5cbcf4f26fae24ec635ffa893525d6255bd40de0dd6a20f",
+                "sha256:58ac0ceee7d6590cd9e1be41682898f74fbe576084c84e9f02a1892e0693f869",
             "release" : null,
-            "size"    : 88525482
+            "size"    : 88668051
         },
 
         "geoid.tar.zst": {
@@ -458,9 +458,9 @@
 
         "swot-expert-059.tar.zst": {
             "digest"  :
-                "sha256:84fbb32be09782fc70655338684114085569ba6473e2a1d6a98df5f7e6322ae9",
+                "sha256:b37163e8fd2097b26cde9fb64cdf2c070a6cd3cad261b2a7c3fcc2cfce50a806",
             "release" : null,
-            "size"    : 1395103
+            "size"    : 1579107
         },
 
         "swot-expert-405.tar.zst": {
@@ -2138,9 +2138,9 @@
 
         "swot-unsmoothed-059.tar.zst": {
             "digest"  :
-                "sha256:2038dafed5fa0255076fc5aecfca140559add9f851593d0453c5fea9ea44abaa",
+                "sha256:3cb02dc568002f11c52206d853047d9d8e0a5b0dd5965e1b9f78871079029009",
             "release" : null,
-            "size"    : 36429772
+            "size"    : 41642734
         },
 
         "swot-unsmoothed-405.tar.zst": {
@@ -2999,9 +2999,9 @@
 
         "usgs.tar.zst": {
             "digest"  :
-                "sha256:24310cdf0c69da3e79cd04a4f9b1657dfa3a8f7fa72525ee6b72de529635e46b",
+                "sha256:a2db7f3391d107ff3f761b422faf930e3c39da2a1af7457104c6896d7c6cffa9",
             "release" : null,
-            "size"    : 13042878
+            "size"    : 13041801
         }
     }
 }

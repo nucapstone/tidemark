@@ -75,11 +75,11 @@ How far a fit over each gauge's record length departs from NOAA's amplitude, the
 
 | **Gauge** | **Days** | **Stretches** | **K1** | **M2** | **N2** | **O1** | **S2** |
 |---|---|---|---|---|---|---|---|
-| Lindsey Brook, Rockland | 69 | 26 | 28.3 | 21.3 | 50.2 | 10.3 | 45.8 |
-| Rockland Public Landing, Rockland | 69 | 26 | 28.3 | 21.3 | 50.2 | 10.3 | 45.8 |
-| Fort Popham, Phippsburg | 258 | 7 | 4.1 | 13.4 | 11.5 | 2.8 | 11.7 |
-| Apprenticeshop, Rockland | 291 | 6 | 3.1 | 11.8 | 10.6 | 2.4 | 8.2 |
-| Damariscotta River, East Boothbay | 396 | 4 | 2.5 | 9.0 | 11.1 | 2.0 | 2.5 |
+| Lindsey Brook, Rockland | 77 | 23 | 27.0 | 20.3 | 48.4 | 7.4 | 45.1 |
+| Rockland Public Landing, Rockland | 77 | 23 | 27.0 | 20.3 | 48.4 | 7.4 | 45.1 |
+| Fort Popham, Phippsburg | 266 | 6 | 4.0 | 13.6 | 11.0 | 3.0 | 9.7 |
+| Apprenticeshop, Rockland | 299 | 6 | 3.0 | 10.3 | 10.9 | 2.4 | 7.7 |
+| Damariscotta River, East Boothbay | 404 | 4 | 2.6 | 8.8 | 11.0 | 1.9 | 2.7 |
 | Kennebunkport | 504 | 3 | 2.6 | 10.4 | 10.4 | 2.1 | 3.0 |
 | Stonington Harbor | 539 | 3 | 2.8 | 9.1 | 10.7 | 2.0 | 2.5 |
 | Jordan's Pier, Milbridge | 549 | 3 | 2.1 | 9.5 | 10.3 | 2.0 | 2.8 |
@@ -87,21 +87,21 @@ How far a fit over each gauge's record length departs from NOAA's amplitude, the
 | Port Clyde, St. George | 1,084 | 1 | 1.2 | 3.8 | 8.0 | 1.3 | 2.1 |
 | Machias, radar | 1,131 | 1 | 0.9 | 3.1 | 7.5 | 1.0 | 1.5 |
 | Machias, ultrasonic | 1,131 | 1 | 0.9 | 3.1 | 7.5 | 1.0 | 1.5 |
-| Fore River, Portland | 1,138 | 1 | 1.0 | 3.1 | 7.4 | 1.0 | 1.6 |
+| Fore River, Portland | 1,146 | 1 | 0.8 | 3.4 | 7.2 | 1.1 | 1.5 |
 | Cape Neddick River at Shore Road, York | 1,159 | 1 | 0.8 | 3.3 | 7.2 | 1.0 | 1.4 |
-| Chebeague Island | 1,165 | 1 | 0.8 | 3.2 | 7.2 | 0.9 | 1.3 |
-| Maine Maritime Museum, Bath | 1,199 | 1 | 1.1 | 3.1 | 6.7 | 0.8 | 1.3 |
-| Department of Marine Resources, Boothbay Harbor | 1,211 | 1 | 1.1 | 3.0 | 6.5 | 0.8 | 1.4 |
+| Chebeague Island | 1,173 | 1 | 0.8 | 3.2 | 7.1 | 0.9 | 1.3 |
+| Department of Marine Resources, Boothbay Harbor | 1,219 | 1 | 1.0 | 3.0 | 6.4 | 0.8 | 1.5 |
+| Maine Maritime Museum, Bath | 1,219 | 1 | 1.0 | 3.0 | 6.4 | 0.8 | 1.5 |
 
 How far a fit over each gauge's record length departs from NOAA's phase lag, the RMS departure in degrees.
 
 | **Gauge** | **Days** | **Stretches** | **K1** | **M2** | **N2** | **O1** | **S2** |
 |---|---|---|---|---|---|---|---|
-| Lindsey Brook, Rockland | 69 | 26 | 12.9 | 0.9 | 8.3 | 4.9 | 9.2 |
-| Rockland Public Landing, Rockland | 69 | 26 | 12.9 | 0.9 | 8.3 | 4.9 | 9.2 |
-| Fort Popham, Phippsburg | 258 | 7 | 1.7 | 0.4 | 1.3 | 1.6 | 1.2 |
-| Apprenticeshop, Rockland | 291 | 6 | 1.4 | 0.3 | 1.3 | 1.4 | 0.9 |
-| Damariscotta River, East Boothbay | 396 | 4 | 1.2 | 0.2 | 1.1 | 1.1 | 0.5 |
+| Lindsey Brook, Rockland | 77 | 23 | 12.2 | 0.9 | 7.9 | 3.2 | 8.7 |
+| Rockland Public Landing, Rockland | 77 | 23 | 12.2 | 0.9 | 7.9 | 3.2 | 8.7 |
+| Fort Popham, Phippsburg | 266 | 6 | 1.6 | 0.4 | 1.3 | 1.6 | 1.2 |
+| Apprenticeshop, Rockland | 299 | 6 | 1.4 | 0.3 | 1.3 | 1.6 | 0.9 |
+| Damariscotta River, East Boothbay | 404 | 4 | 1.2 | 0.2 | 1.1 | 0.9 | 0.5 |
 | Kennebunkport | 504 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
 | Stonington Harbor | 539 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
 | Jordan's Pier, Milbridge | 549 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
@@ -109,11 +109,11 @@ How far a fit over each gauge's record length departs from NOAA's phase lag, the
 | Port Clyde, St. George | 1,084 | 1 | 0.7 | 0.1 | 0.9 | 0.8 | 0.4 |
 | Machias, radar | 1,131 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.3 |
 | Machias, ultrasonic | 1,131 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.3 |
-| Fore River, Portland | 1,138 | 1 | 0.6 | 0.1 | 0.8 | 0.9 | 0.3 |
+| Fore River, Portland | 1,146 | 1 | 0.6 | 0.1 | 0.8 | 0.9 | 0.4 |
 | Cape Neddick River at Shore Road, York | 1,159 | 1 | 0.6 | 0.1 | 0.8 | 0.8 | 0.3 |
-| Chebeague Island | 1,165 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
-| Maine Maritime Museum, Bath | 1,199 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
-| Department of Marine Resources, Boothbay Harbor | 1,211 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
+| Chebeague Island | 1,173 | 1 | 0.6 | 0.1 | 0.7 | 0.9 | 0.3 |
+| Department of Marine Resources, Boothbay Harbor | 1,219 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
+| Maine Maritime Museum, Bath | 1,219 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
 
 <!-- /tidemark-tides-short -->
 
@@ -125,17 +125,17 @@ The comparison pairs a pass with the gauge's level interpolated along a straight
 
 | **Gap** | **Stretches** | **Tide Reading** | **Straight Line** |
 |---|---|---|---|
-| 30 min | 2,996 | 1.2 | 1.7 |
-| 1 h | 2,994 | 1.4 | 4.0 |
-| 2 h | 2,998 | 1.8 | 13.2 |
-| 3 h | 2,999 | 2.2 | 27.5 |
-| 6 h | 2,997 | 3.5 | 89.3 |
-| 12 h | 2,995 | 6.3 | 183.1 |
-| 1 d | 3,000 | 7.2 | 179.8 |
-| 2 d | 2,998 | 9.4 | 176.4 |
-| 4 d | 3,000 | 11.0 | 164.1 |
-| 7 d | 3,000 | 12.6 | 146.9 |
-| 14 d | 3,000 | 13.0 | 175.4 |
+| 30 min | 2,995 | 1.2 | 1.7 |
+| 1 h | 2,996 | 1.4 | 4.0 |
+| 2 h | 2,998 | 1.8 | 13.1 |
+| 3 h | 2,999 | 2.2 | 27.4 |
+| 6 h | 2,997 | 3.5 | 89.7 |
+| 12 h | 2,995 | 6.4 | 184.0 |
+| 1 d | 3,000 | 7.3 | 180.3 |
+| 2 d | 2,998 | 9.5 | 176.0 |
+| 4 d | 3,000 | 10.8 | 164.5 |
+| 7 d | 3,000 | 12.6 | 147.0 |
+| 14 d | 3,000 | 13.1 | 175.6 |
 
 <!-- /tidemark-tides-missed -->
 
@@ -147,7 +147,7 @@ A pass whose readings on either side sit further apart than the window pairs wit
 
 <!-- tidemark-tides-unpaired -->
 
-The window between two readings leaves 91 passes unpaired, and the tide reads the gauge at 89 of them. Of those, 24 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.8 cm, whereas each of the rest spans a longer gap and takes no error.
+The window between two readings leaves 91 passes unpaired, and the tide reads the gauge at 89 of them. Of those, 24 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.9 cm, whereas each of the rest spans a longer gap and takes no error.
 
 <!-- /tidemark-tides-unpaired -->
 

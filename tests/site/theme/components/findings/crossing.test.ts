@@ -91,7 +91,7 @@ describe('one pass across the gauges, its readout and its bars', () => {
 describe('one pass across the gauges, as a screen reader check reads its bars', () => {
   test('keeps the words each bar draws, its text joined with nothing between, within its name', () => {
     const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
-    expect(found.OPENS.traces.map(trace => figure(gauges.departureOf(trace)))).toContain('0.0')
+    expect(found.OPENS.traces.map(trace => figure(gauges.departureOf(trace)))).toContain('−0.2')
     expect(bars.filter(bar => !wordsOf(bar.attributes('aria-label')!).includes(wordsOf(bar.element.textContent!))))
       .toStrictEqual([])
   })

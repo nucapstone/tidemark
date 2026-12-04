@@ -32,9 +32,9 @@ describe('the gauges the short records figure draws', () => {
   })
 
   it('writes a record’s length and its departures', () => {
-    expect(records.daysOf(LONGEST)).toBe('1,211 days of record')
-    expect(records.saidOf(BROOK!, 'M2')).toStrictEqual(['21.3 mm', '1.9 min'])
-    expect(records.saidOf(BROOK!, 'K1')).toStrictEqual(['28.3 mm', '51 min'])
+    expect(records.daysOf(LONGEST)).toBe('1,219 days of record')
+    expect(records.saidOf(BROOK!, 'M2')).toStrictEqual(['20.3 mm', '1.9 min'])
+    expect(records.saidOf(BROOK!, 'K1')).toStrictEqual(['27.0 mm', '49 min'])
     expect(records.gaugeSaid({ ...BROOK!, stretches: 1 })).toContain('fit once at each NOAA station')
   })
 })
