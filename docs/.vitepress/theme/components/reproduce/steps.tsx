@@ -204,7 +204,7 @@ export const LEGS: readonly ((tag: string) => Omit<Leg, 'n'>)[] = [
       ' on the site that reads data, and adds ', bold('what the replay found'), ' for each.'
     ],
     preview : {
-      body   : ({ widgets }) => <pages.Glass data={['example.json']} tall={0.62} widget={widgets.heights} />,
+      body   : ({ widgets }) => <pages.Glass data={['example.json']} widget={widgets.heights} />,
       href   : '/reproduce/sandbox/',
       title  : 'The Sandbox',
       titled : true

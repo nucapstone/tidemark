@@ -73,7 +73,7 @@ The figure below sets each gauge's mean height above its neighbor beside its med
 
 <!-- tidemark-statistics-published -->
 
-Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.8 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at each gauge spread wider than at some anchor.
+Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.8 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at Jordan's Pier spread wider than at every anchor, whereas those at Stonington Harbor spread no wider than at the widest anchor, Cutler Farris Wharf, at 5.9 cm. The residual at Stonington Harbor is almost all the gauge's own share of [the residual's parts](../methods/comparison.md#the-residual-and-its-parts), $\epsilon_d - \epsilon_z$, the same at every pass.
 
 <!-- /tidemark-statistics-published -->
 

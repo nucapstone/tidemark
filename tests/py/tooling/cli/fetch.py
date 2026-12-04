@@ -36,7 +36,7 @@ from unittest.mock      import MagicMock, Mock, call
 from tidemark.analysis.geodesy.coast     import Coastline
 from tidemark.analysis.geodesy.geoid     import GeoidGrid
 from tidemark.analysis.geodesy.motion    import MidasTable
-from tidemark.analysis.pipeline.config   import Variant
+from tidemark.analysis.pipeline.config   import PipelineConfig, Variant
 from tidemark.analysis.tides.databases   import TidalDatabase
 from tidemark.site.identity.terminal     import Notice, Unit
 from tidemark.sources.gauges.catalog     import Catalog
@@ -2298,6 +2298,71 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
         ("8419870",),
         ("8423898",)
     ] * 2
+
+
+@mark.usefixtures("data")
+def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a `--heads` given to `tidemark fetch tides` replaces the
+    default head, so the fetch asks for the predictions of the stations the
+    given head reads and none of the default head's.
+    """
+    asked = MagicMock(return_value=0)
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: asked(self.station))
+
+    fetched = invoke(
+        "fetch",
+        "tides",
+        "--heads",
+        '{NWLON_8418150 = {source = "noaa", station = "8418230"}}'
+    )
+
+    assert fetched.code == 0
+    assert [each.args for each in asked.call_args_list] == [("8418150",), ("8418230",)]
+
+
+@mark.parametrize(
+    "flag, setting",
+    [
+        param("--reach-m", "reach_m", id="reach"),
+        param("--unsmoothed-reach-m", "unsmoothed_reach_m", id="unsmoothed reach")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_reach_setting_changes_the_box_the_tides_fetch_cuts(
+    flag        : str,
+    monkeypatch : MonkeyPatch,
+    setting     : str
+):
+    """
+    Asserts that a `--reach-m` or an `--unsmoothed-reach-m` given alone to
+    `tidemark fetch tides` sets the box the tidal database is cut to, as the
+    run's own settings do.
+    """
+    boxes = []
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        boxes.append(self.box)
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
+
+    assert invoke("fetch", "tides", flag, "90000").code == 0
+    assert boxes == [TidalDatabase.over(config=PipelineConfig(**{setting: 90000})).box]
 
 
 @mark.usefixtures("data")
