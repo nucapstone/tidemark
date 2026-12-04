@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterAll, describe, expect, onTestFinished, vi } from 'vitest'
-import { nextTick }                             from 'vue'
+import { nextTick }                                       from 'vue'
 
 const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
 

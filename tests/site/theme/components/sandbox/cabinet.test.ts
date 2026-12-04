@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }                 from '@vue/test-utils'
+import { flushPromises, mount }                           from '@vue/test-utils'
 import { afterAll, describe, expect, onTestFinished, vi } from 'vitest'
-import { defineComponent, h, inject }           from 'vue'
+import { defineComponent, h, inject }                     from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {}, params: {} as Record<string, string>, provenance: undefined as unknown, sidebar: {} }))
 

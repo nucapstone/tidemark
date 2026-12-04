@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount }                                from '@vue/test-utils'
 import { describe, expect, onTestFinished, vi } from 'vitest'
-import { nextTick }             from 'vue'
+import { nextTick }                             from 'vue'
 
 import { data }          from '../../../../../docs/.vitepress/theme/components/reproduce/suite.data.ts'
 import { SuiteLanes }    from '../../../../../docs/.vitepress/theme/components/reproduce/suite.tsx'

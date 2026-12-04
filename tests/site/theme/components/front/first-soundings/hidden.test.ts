@@ -29,10 +29,10 @@ afterAll(() => {
   vi.doUnmock('../../../../../../docs/.vitepress/theme/components/front/first-soundings/live.tsx')
 })
 
-import { sounding }          from '../../../../../../docs/.vitepress/theme/components/front/first-soundings/rising.ts'
-import { type Site, built }  from '../../../../common/front/front.ts'
-import { resizing, test }    from '../../../../common/harness/mounting.ts'
-import * as staffing         from '../../../../common/front/staff.ts'
+import { sounding }         from '../../../../../../docs/.vitepress/theme/components/front/first-soundings/rising.ts'
+import { type Site, built } from '../../../../common/front/front.ts'
+import { resizing, test }   from '../../../../common/harness/mounting.ts'
+import * as staffing        from '../../../../common/front/staff.ts'
 
 Object.assign(site, built())
 

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { afterAll, describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi }          from 'vitest'
 import { defineComponent, h, markRaw }             from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }             from '@vue/test-utils'
-import DefaultTheme                         from 'vitepress/theme-without-fonts'
+import { flushPromises, mount }               from '@vue/test-utils'
+import DefaultTheme                           from 'vitepress/theme-without-fonts'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { Suspense, type VNode, h, isVNode } from 'vue'
-import { renderToString }                   from 'vue/server-renderer'
+import { Suspense, type VNode, h, isVNode }   from 'vue'
+import { renderToString }                     from 'vue/server-renderer'
 
 import { READY, SPLASH }  from '../../../../../docs/.vitepress/lib/shared/site/constants.ts'
 import { Layout, filled } from '../../../../../docs/.vitepress/theme/components/layout/layout.tsx'

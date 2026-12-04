@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount }                          from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
-import { h, nextTick }          from 'vue'
+import { h, nextTick }                    from 'vue'
 
 const page = vi.hoisted(() => ({ relativePath: '' }))
 

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { PAUSES }               from '@tidemark/kit/drawing'
+import { PAUSES }                                            from '@tidemark/kit/drawing'
 import { DOMWrapper, type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { afterAll, describe, expect, vi } from 'vitest'
-import { h, nextTick }          from 'vue'
+import { afterAll, describe, expect, vi }                    from 'vitest'
+import { h, nextTick }                                       from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -21,12 +21,12 @@ afterAll(() => {
   vi.doUnmock('vitepress')
 })
 
-import { DEFERS, KIT_KEY }             from '../../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'
-import { PieceCard }                   from '../../../../../../docs/.vitepress/theme/components/identity/kit/card.tsx'
-import { KitCatalog }                  from '../../../../../../docs/.vitepress/theme/components/identity/kit/kit.tsx'
+import { DEFERS, KIT_KEY }                                 from '../../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'
+import { PieceCard }                                       from '../../../../../../docs/.vitepress/theme/components/identity/kit/card.tsx'
+import { KitCatalog }                                      from '../../../../../../docs/.vitepress/theme/components/identity/kit/kit.tsx'
 import { ENTRIES, KEYS, PIECES, lineOf, pathsOf, pieceOf } from '../../../../../../docs/.vitepress/theme/components/identity/kit/pieces.ts'
-import { SCENED }                      from '../../../../../../docs/.vitepress/theme/components/identity/kit/scenes.ts'
-import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
+import { SCENED }                                          from '../../../../../../docs/.vitepress/theme/components/identity/kit/scenes.ts'
+import { after, asking, frames, test }                     from '../../../../common/harness/mounting.ts'
 
 site.frontmatter[KIT_KEY] = { choice: ['.vitepress/theme/one.ts'], switch: ['.vitepress/theme/one.ts', '.vitepress/theme/two.ts'] }
 

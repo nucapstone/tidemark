@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount }           from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
-import { defineComponent }      from 'vue'
+import { defineComponent }                from 'vue'
 
 /**
  * VitePress hands the install's terminal the reader's scheme and the releases

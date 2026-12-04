@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { type StyleValue, type VNode } from 'vue'
+import { type StyleValue, type VNode }        from 'vue'
 
 import { HOME }       from '../../../../../docs/.vitepress/lib/shared/site/constants.ts'
 import { Contours }   from '../../../../../docs/.vitepress/theme/components/front/contours/contours.tsx'

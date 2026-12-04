@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount }                          from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
-import { h }                    from 'vue'
+import { h }                              from 'vue'
 
 /**
  * VitePress resolves an address against the site's own base only inside a

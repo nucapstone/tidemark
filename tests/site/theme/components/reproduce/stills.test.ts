@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                   from '@vue/test-utils'
+import { mount }                    from '@vue/test-utils'
 import { afterAll, expect, it, vi } from 'vitest'
-import { type VNode, h, nextTick } from 'vue'
+import { type VNode, h, nextTick }  from 'vue'
 
 // A still is drawn outside any page, its addresses joined onto the site's root.
 vi.mock('vitepress', async original => ({

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { PAUSES }               from '@tidemark/kit/drawing'
-import { mount }                from '@vue/test-utils'
+import { PAUSES }                         from '@tidemark/kit/drawing'
+import { mount }                          from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
-import { h }                    from 'vue'
+import { h }                              from 'vue'
 
 import { GlossaryTerm } from '../../../../../docs/.vitepress/theme/components/glossary/term.tsx'
 import { after, test }  from '../../../common/harness/mounting.ts'

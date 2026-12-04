@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { type VueWrapper, flushPromises, mount }          from '@vue/test-utils'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const site = vi.hoisted((): Site & { provenance?: typeof provenance } => ({ frontmatter: {}, sidebar: {} }))

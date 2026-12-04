@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
+import { type VueWrapper, mount }         from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
-import { h, nextTick }            from 'vue'
+import { h, nextTick }                    from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 

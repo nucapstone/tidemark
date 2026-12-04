@@ -1,4 +1,4 @@
-import type { MarkdownOptions }     from 'vitepress'
+import type { MarkdownOptions }               from 'vitepress'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import config        from '../../../docs/.vitepress/config.ts'

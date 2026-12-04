@@ -1,5 +1,5 @@
 import { type DefaultTheme, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
-import { describe, expect, onTestFinished }          from 'vitest'
+import { describe, expect, onTestFinished }                               from 'vitest'
 
 import { buildNav, buildSidebar } from '../../../docs/.vitepress/lib/config/navigation.ts'
 import { ALL_SOURCES }            from '../../../docs/.vitepress/lib/config/sources.ts'

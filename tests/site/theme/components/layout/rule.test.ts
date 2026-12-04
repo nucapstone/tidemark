@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { mount }                            from '@vue/test-utils'
-import { useSidebarControl }                from 'vitepress/dist/client/theme-default/composables/sidebar.js'
+import { mount }                                      from '@vue/test-utils'
+import { useSidebarControl }                          from 'vitepress/dist/client/theme-default/composables/sidebar.js'
 import { afterAll, beforeEach, describe, expect, vi } from 'vitest'
-import { nextTick }                         from 'vue'
+import { nextTick }                                   from 'vue'
 
 import { SidebarRule }         from '../../../../../docs/.vitepress/theme/components/layout/rule.tsx'
 import { after, asking, test } from '../../../common/harness/mounting.ts'

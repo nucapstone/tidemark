@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount }                              from '@vue/test-utils'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { h }                        from 'vue'
+import { h }                                  from 'vue'
 
 // VitePress resolves an address against the site's base only inside a running site.
 vi.mock('vitepress', async original => ({ ...await original<object>(), withBase: (path: string) => path }))

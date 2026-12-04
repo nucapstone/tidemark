@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }            from '@vue/test-utils'
-import DefaultTheme                        from 'vitepress/theme-without-fonts'
+import { flushPromises, mount }               from '@vue/test-utils'
+import DefaultTheme                           from 'vitepress/theme-without-fonts'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { type Component, h }               from 'vue'
+import { type Component, h }                  from 'vue'
 
 import { GLOSSARY_TERM }       from '../../../docs/.vitepress/lib/glossary/entries.ts'
 import { FIGURE, HOME, STAMP } from '../../../docs/.vitepress/lib/shared/site/constants.ts'

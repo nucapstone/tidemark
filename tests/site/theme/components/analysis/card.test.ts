@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { Card }                 from '@tidemark/kit/chrome'
-import { PAUSES }               from '@tidemark/kit/drawing'
-import { mount }                from '@vue/test-utils'
+import { Card }                           from '@tidemark/kit/chrome'
+import { PAUSES }                         from '@tidemark/kit/drawing'
+import { mount }                          from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
 
 import * as analysis     from '../../../../../docs/.vitepress/lib/shared/analysis/graph.ts'

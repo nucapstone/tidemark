@@ -1,7 +1,7 @@
 import path from 'node:path'
 
 import type { HeadConfig, PageData, SiteData, TransformContext, TransformPageContext } from 'vitepress'
-import { notFoundPageData }         from 'vitepress/dist/client/shared.js'
+import { notFoundPageData }               from 'vitepress/dist/client/shared.js'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import config                    from '../../docs/.vitepress/config.ts'

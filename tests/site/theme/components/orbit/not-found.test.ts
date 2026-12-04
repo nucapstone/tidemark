@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount }                          from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
-import { nextTick }             from 'vue'
+import { nextTick }                       from 'vue'
 
 import { FLIGHT }               from '../../../../../docs/.vitepress/lib/shared/orbit/schemas.ts'
 import { SECTIONS }             from '../../../../../docs/.vitepress/lib/shared/site/registries.ts'

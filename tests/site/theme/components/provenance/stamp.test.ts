@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                                    from '@vue/test-utils'
+import { mount }                                          from '@vue/test-utils'
 import { afterAll, describe, expect, onTestFinished, vi } from 'vitest'
-import { type VNode, defineComponent, h, nextTick } from 'vue'
+import { type VNode, defineComponent, h, nextTick }       from 'vue'
 
 import type { Provenance } from '../../../../../docs/.vitepress/lib/shared/sandbox/schemas.ts'
 
