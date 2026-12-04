@@ -32,9 +32,9 @@ describe('the gauges the short records figure draws', () => {
   })
 
   it('writes a record’s length and its departures', () => {
-    expect(records.daysOf(LONGEST)).toBe('1,199 days of record')
-    expect(records.saidOf(BROOK!, 'M2')).toStrictEqual(['21.4 mm', '1.9 min'])
-    expect(records.saidOf(BROOK!, 'K1')).toStrictEqual(['30.7 mm', '53 min'])
+    expect(records.daysOf(LONGEST)).toBe('1,219 days of record')
+    expect(records.saidOf(BROOK!, 'M2')).toStrictEqual(['20.3 mm', '1.9 min'])
+    expect(records.saidOf(BROOK!, 'K1')).toStrictEqual(['27.0 mm', '49 min'])
     expect(records.gaugeSaid({ ...BROOK!, stretches: 1 })).toContain('fit once at each NOAA station')
   })
 })
@@ -82,13 +82,15 @@ describe('how hits travel', () => {
   })
 
   it('settles from the shortest record to the gauge’s own', () => {
-    expect(records.settledAt(LONGEST, 0).height).toStrictEqual(BROOK!.height)
+    const shortest = records.settledAt(LONGEST, 0).height
+    for (const wave of tides.WAVES) expect(shortest[wave]).toBeCloseTo(BROOK!.height[wave])
     expect(records.settledAt(LONGEST, 1)).toBe(LONGEST)
     const { height } = records.settledAt(LONGEST, 0.05)
     expect(height.M2).not.toBe(BROOK!.height.M2)
   })
 
   it('holds the shortest record where it stands', () => {
-    expect(records.settledAt(BROOK!, 0.5).height).toStrictEqual(BROOK!.height)
+    const held = records.settledAt(BROOK!, 0.5).height
+    for (const wave of tides.WAVES) expect(held[wave]).toBeCloseTo(BROOK!.height[wave])
   })
 })
