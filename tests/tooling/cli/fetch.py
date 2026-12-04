@@ -2331,11 +2331,22 @@ def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
     assert [each.args for each in asked.call_args_list] == [("8418150",), ("8418230",)]
 
 
+@mark.parametrize(
+    "flag, setting",
+    [
+        param("--reach-m", "reach_m", id="reach"),
+        param("--unsmoothed-reach-m", "unsmoothed_reach_m", id="unsmoothed reach")
+    ]
+)
 @mark.usefixtures("data")
-def test_a_reach_setting_changes_the_box_the_tides_fetch_cuts(monkeypatch: MonkeyPatch):
+def test_a_reach_setting_changes_the_box_the_tides_fetch_cuts(
+    flag        : str,
+    monkeypatch : MonkeyPatch,
+    setting     : str
+):
     """
-    Asserts that a `--reach-m` and an `--unsmoothed-reach-m` given to
-    `tidemark fetch tides` set the box the tidal database is cut to, as the
+    Asserts that a `--reach-m` or an `--unsmoothed-reach-m` given alone to
+    `tidemark fetch tides` sets the box the tidal database is cut to, as the
     run's own settings do.
     """
     boxes = []
@@ -2350,21 +2361,8 @@ def test_a_reach_setting_changes_the_box_the_tides_fetch_cuts(monkeypatch: Monke
     monkeypatch.setattr(TidalDatabase, "fetch", cut)
     monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
 
-    fetched = invoke(
-        "fetch",
-        "tides",
-        "--reach-m",
-        "90000",
-        "--unsmoothed-reach-m",
-        "90000"
-    )
-
-    assert fetched.code == 0
-    assert boxes == [
-        TidalDatabase.over(
-            config = PipelineConfig(reach_m=90000, unsmoothed_reach_m=90000)
-        ).box
-    ]
+    assert invoke("fetch", "tides", flag, "90000").code == 0
+    assert boxes == [TidalDatabase.over(config=PipelineConfig(**{setting: 90000})).box]
 
 
 @mark.usefixtures("data")
