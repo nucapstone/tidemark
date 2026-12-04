@@ -697,10 +697,10 @@ class Comparison(ComparedTables):
         gauge's level less the neighbor's and the first day the two share,
         the whole centimeters the quarters of each span stay within and each
         mean stays within of the median residual with its sign turned, and
-        whether its residuals spread no wider than at the widest anchor.
-        Each gauge whose residuals do, and whose span's quarters and mean
-        both stay within the standard deviation of its residuals, reads as
-        the gauge's own share alone.
+        whether its residuals spread no wider than at the widest anchor. The
+        residual at each gauge whose residuals do, and whose span's quarters
+        and mean both stay within the standard deviation of its residuals,
+        reads as the gauge's own share alone.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -767,7 +767,8 @@ class Comparison(ComparedTables):
                 f"gauge, with the sign turned. "
                 f"{', whereas '.join(spreads)}."
             + (
-                f" The residual at {Promises.listed(owned)} is almost all the "
+                f" The residual at {'each of ' if len(owned) > 1 else ''}"
+                    f"{Promises.listed(owned)} is almost all the "
                     "gauge's own share of [the residual's parts]"
                     "(../methods/comparison.md#the-residual-and-its-parts), "
                     "$\\epsilon_d - \\epsilon_z$, the same at every pass."

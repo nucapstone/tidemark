@@ -901,13 +901,18 @@ def test_the_paragraph_withholds_the_share_from_a_gauge_with_no_owner(
         table      = "residuals",
         deviation  = col("deviation") + 0.1
     )
-    changed = moved(widened, rows, "hourly", **columns)
-    share   = "is almost all the gauge's own share"
+    share = "is almost all the gauge's own share"
 
-    assert "Stonington Harbor and Jordan's Pier " + share in (
+    assert "each of Stonington Harbor and Jordan's Pier " + share in (
         widened.published(catalog, neighbors)
     )
-    assert "Jordan's Pier " + share in changed.published(catalog, neighbors)
+    assert (
+        "The residuals at Stonington Harbor and Jordan's Pier spread no wider than "
+        "at the widest anchor"
+    ) in widened.published(catalog, neighbors)
+    assert "The residual at Jordan's Pier " + share in (
+        moved(widened, rows, "hourly", **columns).published(catalog, neighbors)
+    )
 
 
 def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
