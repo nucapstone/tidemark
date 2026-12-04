@@ -24,6 +24,7 @@ from sys      import platform
 from types    import SimpleNamespace
 
 from tidemark.analysis.matchup.measures import Measure
+from tidemark.analysis.matchup.neighbors import Neighbors
 from tidemark.analysis.matchup.steps    import pairings
 from tidemark.analysis.pipeline.config  import PipelineConfig, Span
 from tidemark.sources.gauges.frames     import KEY
@@ -140,12 +141,13 @@ def matched(gauges: int, root: str):
     print(peak())
 
     pairings(
-        config   = PipelineConfig(),
-        heads    = HEADLESS,
-        heights  = heights,
-        ratings  = Ratings(ratings=[]),
-        series   = [Snapshot.of(ErddapSeries(station=station)) for station in stations],
-        stations = DataFrame({"anchor": False, "latitude": 44.0, KEY: stations})
+        config    = PipelineConfig(),
+        heads     = HEADLESS,
+        heights   = heights,
+        neighbors = Neighbors(neighbors=[]),
+        ratings   = Ratings(ratings=[]),
+        series    = [Snapshot.of(ErddapSeries(station=station)) for station in stations],
+        stations  = DataFrame({"anchor": False, "latitude": 44.0, KEY: stations})
     )
 
     print(peak())

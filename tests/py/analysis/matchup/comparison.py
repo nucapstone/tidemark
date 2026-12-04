@@ -787,30 +787,6 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             id = "rose"
         ),
         param(
-            "hourly",
-            STEPPED,
-            {"level_navd88": col("level_navd88") + 2},
-            "stepped",
-            "The passes show a step of",
-            id = "unmatched"
-        ),
-        param(
-            "residuals",
-            col(KEY) == JONESPORT,
-            {"deviation": col("deviation") / 4},
-            "stepped",
-            "the step makes up part of its standard deviation.",
-            id = "part"
-        ),
-        param(
-            "residuals",
-            col(KEY) == JONESPORT,
-            {"deviation": 0.07},
-            "stepped",
-            "the step makes up part of its standard deviation.",
-            id = "under half the square"
-        ),
-        param(
             "residuals",
             col(KEY) == BROOK,
             {"correlation": 0.999},

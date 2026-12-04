@@ -580,12 +580,13 @@ def departures(measurements: Measured) -> DepartureFrame:
     )
 )
 def pairings(
-    config   : PipelineConfig,
-    heads    : HeadFrame,
-    heights  : PassHeightFrame,
-    ratings  : Ratings,
-    series   : list[Snapshot[GaugeSeries]],
-    stations : StationFrame
+    config    : PipelineConfig,
+    heads     : HeadFrame,
+    heights   : PassHeightFrame,
+    neighbors : Neighbors,
+    ratings   : Ratings,
+    series    : list[Snapshot[GaugeSeries]],
+    stations  : StationFrame
 ) -> Matched:
     """
     Pairs each pass over every gauge the lab keeps with the gauge's level
@@ -619,7 +620,22 @@ def pairings(
             pairing.pairs, pairing.removed, pairing.station,
             TidePairs.fitted(config, pairing, placed)
         ),
-        gauges = Pairing.over(config, heads, heights, ratings, series)
+        gauges = Pairing.over(
+            config,
+            heads,
+            heights,
+            ratings,
+            series,
+            neighbors.offsets(
+                heights,
+                {
+                    snapshot.record.station: snapshot.record
+                    for snapshot in series
+                    if snapshot.paths
+                },
+                config.window_minutes
+            )
+        )
     )
     tides = TidePairs.joined(fit for *_, fit in gauges)
     keys  = [KEY, "cycle_number", "pass_number"]

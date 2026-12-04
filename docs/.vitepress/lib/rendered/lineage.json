@@ -14,7 +14,7 @@
 
         "steps": [
             "catalog", "crossings", "departures", "ec2015", "geoid", "gnss",
-            "heads", "heights", "jumps", "measurements", "pairings",
+            "heads", "heights", "jumps", "measurements", "neighbors", "pairings",
             "pairs", "parts", "predictions", "ratings", "residuals",
             "samples", "series", "spreads", "stations", "tracks"
         ],
@@ -300,7 +300,7 @@
 
         "steps": [
             "catalog", "crossings", "departures", "ec2015", "geoid", "gnss",
-            "heads", "heights", "jumps", "measurements", "pairings",
+            "heads", "heights", "jumps", "measurements", "neighbors", "pairings",
             "pairs", "parts", "predictions", "ratings", "residuals",
             "samples", "series", "spreads", "stations", "tracks"
         ],
@@ -335,8 +335,8 @@
 
         "steps": [
             "catalog", "checks", "constituents", "crossings", "ec2015", "gaps",
-            "geoid", "gnss", "harmonics", "heads", "heights", "outages",
-            "pairings", "parts", "predictions", "ratings", "references",
+            "geoid", "gnss", "harmonics", "heads", "heights", "neighbors",
+            "outages", "pairings", "parts", "predictions", "ratings", "references",
             "samples", "series", "shortened", "stations", "tracks"
         ],
 

@@ -5,11 +5,11 @@ the steps in `tidemark.analysis.matchup.steps` to gather across every gauge
 through `gathered`, several gauges at a time on a thread pool.
 """
 
-from collections.abc    import Callable, Iterable, Iterator
+from collections.abc    import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from functools          import cached_property
-from polars             import DataFrame, Expr, col, lit, min_horizontal
-from pydantic           import BaseModel, InstanceOf
+from polars             import DataFrame, Expr, col, lit, min_horizontal, when
+from pydantic           import AwareDatetime, BaseModel, InstanceOf
 from typing             import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Span
@@ -54,6 +54,19 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The head of each pass at the gauge, its cycle and pass beside `head`
     in meters, where `PipelineConfig.heads` names one for the gauge, which
     `leveled` adds to the gauge's level.
+    """
+
+    offset: float = 0.0
+    """
+    The meters `screened` adds to each reading before `shifted`, which
+    levels the gauge's record across its published step onto the later
+    level.
+    """
+
+    shifted: AwareDatetime | None = None
+    """
+    The instant the gauge's published level stepped, or `None` where it
+    holds one level throughout.
     """
 
     @property
@@ -190,9 +203,19 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def screened(self) -> SeriesFrame:
         """
         Leaves out of `readings` each reading with no level and each reading
-        either screen of `removed` counts.
+        either screen of `removed` counts, then adds `offset` to each
+        reading before `shifted`.
         """
-        return self.readings.filter(SeriesSchema.kept())
+        kept = self.readings.filter(SeriesSchema.kept())
+
+        if self.shifted is None:
+            return kept
+
+        return kept.with_columns(
+            navd88_meters = when(col("time") < self.shifted)
+            .then(col("navd88_meters") + self.offset)
+            .otherwise(col("navd88_meters"))
+        )
 
     @property
     def station(self) -> str:
@@ -208,7 +231,8 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         heads   : DataFrame,
         heights : PassHeightFrame,
         ratings : Ratings,
-        series  : Iterable[Snapshot[GaugeSeries]]
+        series  : Iterable[Snapshot[GaugeSeries]],
+        steps   : Mapping[str, tuple[AwareDatetime, float]] | None = None
     ) -> Iterator[Self]:
         """
         Sets each gauge's series beside the passes over it, one for each
@@ -224,7 +248,11 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             heights: The height each pass gives at each gauge.
             ratings: The lab's rating of each gauge.
             series: The snapshot of each gauge's series.
+            steps: The instant each stepped gauge's level shifted and the
+                   offset that levels its record, under its key, as
+                   `Neighbors.offsets` measures them.
         """
+        steps  = steps or {}
         passes = heights.select(
             KEY,
             "cycle_number",
@@ -237,7 +265,9 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             cls(
                 dropped        = snapshot.record.station in ratings.dropped,
                 heads          = headed(config, heads, snapshot.record.station),
+                offset         = steps.get(snapshot.record.station, (None, 0.0))[1],
                 passes         = passes[(snapshot.record.station,)],
+                shifted        = steps.get(snapshot.record.station, (None, 0.0))[0],
                 series         = snapshot.record,
                 window_minutes = config.window_minutes
             )

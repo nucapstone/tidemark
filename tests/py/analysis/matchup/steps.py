@@ -41,12 +41,13 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
     Hohonu gauge at Bath rated in `tier`.
     """
     return {
-        "config"   : PipelineConfig(window_minutes=pairing.window_minutes),
-        "heads"    : HEADLESS,
-        "heights"  : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
-        "ratings"  : rated(tier),
-        "series"   : [Snapshot.of(pairing.series)],
-        "stations" : stationed().with_columns(latitude=lit(43.9))
+        "config"    : PipelineConfig(window_minutes=pairing.window_minutes),
+        "heads"     : HEADLESS,
+        "heights"   : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
+        "neighbors" : Neighbors(neighbors=[]),
+        "ratings"   : rated(tier),
+        "series"    : [Snapshot.of(pairing.series)],
+        "stations"  : stationed().with_columns(latitude=lit(43.9))
     }
 
 
@@ -398,9 +399,10 @@ def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: obje
                 KEY: TIDED
             }
         ),
-        ratings  = Ratings(ratings=[]),
-        series   = [Snapshot.of(series)],
-        stations = DataFrame({"anchor": [True], "latitude": [43.9], KEY: [TIDED]})
+        neighbors = Neighbors(neighbors=[]),
+        ratings   = Ratings(ratings=[]),
+        series    = [Snapshot.of(series)],
+        stations  = DataFrame({"anchor": [True], "latitude": [43.9], KEY: [TIDED]})
     )
 
     assert "M2" in matched["constituents"]["constituent"].to_list()
