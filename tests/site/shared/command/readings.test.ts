@@ -100,6 +100,11 @@ describe('the steps and the studies', () => {
     ])
   })
 
+  it('read a study that names no journal by its authors and year alone', () => {
+    const study = valued(readings.listed('KEYS'), 'codiga2011')
+    expect(study.readings.at(-1)).toBe('Codiga 2011.')
+  })
+
   it('offer nothing for an argument no list holds', () => {
     expect(readings.listed('ROOMS')).toStrictEqual([])
   })

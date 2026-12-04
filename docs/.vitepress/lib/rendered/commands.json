@@ -337,7 +337,7 @@
                     "default"    : null,
                     "flag"       : true,
                     "help"       :
-                        "Computes the tables from exactly what `parts.json` records, as `tidemark compare --check` does for the comparison, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs, or before computing anything where the store lacks a part, a gauge's readings, or a GNSS station rate `parts.json` records.",
+                        "Computes the tables from exactly what `parts.json` records, as `tidemark compare --check` does for the comparison, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs, or before computing anything where the store lacks a recorded part or holds it under another SHA-256, lacks or holds other readings of a gauge `parts.json` records, or `parts.json` names no GNSS station for a gauge the catalog names.",
                     "left"       : "Off",
                     "name"       : "--check",
                     "positional" : false,

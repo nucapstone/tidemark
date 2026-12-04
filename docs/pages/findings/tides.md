@@ -150,6 +150,6 @@ The window between two readings leaves 91 passes unpaired, and the tide reads th
 
 <!-- /tidemark-tides-unpaired -->
 
-[^codiga2011]: Codiga 2011. "Unified Tidal Analysis and Prediction Using the UTide Matlab Functions." *Graduate School of Oceanography, University of Rhode Island*. <https://doi.org/10.13140/RG.2.1.3761.2008>.
+[^codiga2011]: Codiga 2011. "Unified Tidal Analysis and Prediction Using the UTide Matlab Functions." <https://doi.org/10.13140/RG.2.1.3761.2008>
 
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.

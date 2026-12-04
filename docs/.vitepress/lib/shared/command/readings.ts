@@ -22,7 +22,7 @@ export interface Reading {
  */
 interface Study {
   authors : string
-  journal : string
+  journal : string | null
   key     : string
   title   : string
   year    : string
@@ -78,17 +78,17 @@ const summaryOf = (name: string): string =>
 
 /**
  * One study as its row and the foot read it, the row naming its authors and
- * year and the foot its title, then the journal it appeared in.
+ * year and the foot its title, then the journal it appeared in where the
+ * entry names one.
  */
 function studyOf(study: Study): Reading {
   const by    = `${study.authors} ${study.year}`
   const title = /[!?]$/u.test(study.title) ? study.title : `${study.title}.`
   const [main = study.title] = study.title.split(': ')
+  const where = study.journal ? `${by}, ${study.journal}.` : `${by}.`
   return {
     names    : [by],
-    readings : [...new Set([
-      `${title} ${by}, ${study.journal}.`, title, `${main}.`, `${by}, ${study.journal}.`
-    ])],
+    readings : [...new Set([`${title} ${where}`, title, `${main}.`, where])],
     value    : study.key
   }
 }

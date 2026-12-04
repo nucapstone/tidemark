@@ -34,8 +34,10 @@ def measure(
                 "writing them, prints one line for each table the rebuild reads "
                 "differently from the one the package ships, and exits 1 where "
                 "anything differs, or before computing anything where the store "
-                "lacks a part, a gauge's readings, or a GNSS station rate "
-                "`parts.json` records."
+                "lacks a recorded part or holds it under another SHA-256, lacks "
+                "or holds other readings of a gauge `parts.json` records, or "
+                "`parts.json` names no GNSS station for a gauge the catalog "
+                "names."
             )
         )
     ] = False,
@@ -57,11 +59,12 @@ def measure(
 
     A rebuild reads each table back from the analysis graph's cache, records
     `parts.json`, and runs as two shares under `--only parts` and `--only
-    tables`, which `--check` repeats without writing, all as `tidemark
-    compare` does. It closes on the same ledger, with how many samples the
-    rows rest on beside each table in place of a note read from the table,
-    and where no sample pairs with a gauge's level, it fails the same way,
-    writing nothing.
+    tables`, which `--check` repeats without writing, as `tidemark compare`
+    does, though `parts.json` records only the parts the samples are read
+    from and the tables share of `--check` hashes no Expert pass. It closes
+    on the same ledger, with how many samples the rows rest on beside each
+    table in place of a note read from the table, and where no sample pairs
+    with a gauge's level, it fails the same way, writing nothing.
 
     Examples:
         Rebuild the tables once the fetches have added passes or readings:

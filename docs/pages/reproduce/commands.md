@@ -573,7 +573,7 @@ Rebuilds how far SWOT departs from each gauge, the tables the package ships, fro
 
 Each sample within the search radius of a gauge the lab keeps pairs with the gauge's level at the sample's instant, and its height above the mean sea surface less that level, once the gauge's median comes out, is the departure. A row rests on at least `min-passes` passes, each holding at least `min-samples` samples at one gauge, and a row resting on fewer stays out of the tables.
 
-A rebuild reads each table back from the analysis graph's cache, records `parts.json`, and runs as two shares under `--only parts` and `--only tables`, which `--check` repeats without writing, all as `tidemark compare` does. It closes on the same ledger, with how many samples the rows rest on beside each table in place of a note read from the table, and where no sample pairs with a gauge's level, it fails the same way, writing nothing.
+A rebuild reads each table back from the analysis graph's cache, records `parts.json`, and runs as two shares under `--only parts` and `--only tables`, which `--check` repeats without writing, as `tidemark compare` does, though `parts.json` records only the parts the samples are read from and the tables share of `--check` hashes no Expert pass. It closes on the same ledger, with how many samples the rows rest on beside each table in place of a note read from the table, and where no sample pairs with a gauge's level, it fails the same way, writing nothing.
 
 ```console
 tidemark measure [OPTIONS]
@@ -581,7 +581,7 @@ tidemark measure [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the tables from exactly what `parts.json` records, as `tidemark compare --check` does for the comparison, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs, or before computing anything where the store lacks a part, a gauge's readings, or a GNSS station rate `parts.json` records* |
+| `--check` | No value | Off | *Computes the tables from exactly what `parts.json` records, as `tidemark compare --check` does for the comparison, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs, or before computing anything where the store lacks a recorded part or holds it under another SHA-256, lacks or holds other readings of a gauge `parts.json` records, or `parts.json` names no GNSS station for a gauge the catalog names* |
 | `--only` | One of `parts`, `tables` | Optional | *Run one share of the rebuild or of `--check` alone, where `parts` hashes the SWOT parts and computes nothing, bringing the samples table up to date first in a rebuild, and `tables` computes the tables on the digests `parts` kept* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 

@@ -37,4 +37,4 @@ The fit itself reads every reading, the hidden ones included, so the miss measur
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
-[^bushnell2021]: Bushnell & Worthington 2021. "Manual for Real-Time Quality Control of Water Level Data : A Guide to Quality Control and Quality Assurance for Water Level Observations." Version 2.1. <https://doi.org/10.25923/vpsx-dc82>.
+[^bushnell2021]: Bushnell & Worthington 2021. "Manual for Real-Time Quality Control of Water Level Data : A Guide to Quality Control and Quality Assurance for Water Level Observations." *QARTOD ; Version 2.1*. <https://doi.org/10.25923/vpsx-dc82>
