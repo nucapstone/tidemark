@@ -706,9 +706,13 @@ class Comparison(ComparedTables):
             catalog: The station catalog naming each gauge.
             neighbors: Each gauge set beside a neighbor.
         """
-        anchors = self.named(catalog).filter("anchor")
-        widest  = anchors.sort("deviation").row(-1, named=True)
-        sides   = (
+        widest = (
+            self.named(catalog)
+                .filter("anchor")
+                .top_k(1, by="deviation")
+                .row(0, named=True)
+        )
+        sides = (
             self.sides(catalog, neighbors)
                 .filter(col(KEY).is_in(neighbors.steady))
                 .sort("gap", descending=True)
@@ -744,9 +748,9 @@ class Comparison(ComparedTables):
         spreads = [
             f"{lead} {Promises.listed(places)} {spread}"
             for lead, places, spread in (
-                ("the residuals at", wider, "spread wider than at every anchor"),
+                ("The residuals at", wider, "spread wider than at every anchor"),
                 (
-                    "those at" if wider else "the residuals at",
+                    "those at" if wider else "The residuals at",
                     narrower,
                     f"spread no wider than at the widest anchor, {widest['place']}, "
                     f"at {self.said(widest['deviation'])} cm"
@@ -754,15 +758,14 @@ class Comparison(ComparedTables):
             )
             if places
         ]
-        spoken = ", whereas ".join(spreads)
-        owned  = sides.filter("narrow", "owned")["place"].to_list()
+        owned = sides.filter("narrow", "owned")["place"].to_list()
 
         return (
             f"{' '.join((*marked, *each))} Each difference varies by less than "
                 f"{bound:.0f} cm across the quarters of its span, and each lies within "
                 f"{within:.0f} cm of the median residual the table gives the "
                 f"gauge, with the sign turned. "
-                f"{spoken[0].upper()}{spoken[1:]}."
+                f"{', whereas '.join(spreads)}."
             + (
                 f" The residual at {Promises.listed(owned)} is almost all the "
                     "gauge's own share of [the residual's parts]"

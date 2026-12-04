@@ -503,6 +503,30 @@ def test_the_neighbors_document_splits_a_gauge_where_its_level_stepped(
     assert document["hours"][BROOK]["level"][0] == round(first["level_navd88"] * 100, 1)
 
 
+def test_the_paragraph_counts_a_gauge_as_narrow_where_it_ties_the_widest_anchor(
+    catalog    : Catalog,
+    comparison : Comparison,
+    neighbors  : Neighbors
+):
+    """
+    Asserts that the paragraph on the gauges standing a steady height above
+    their neighbors counts a gauge whose residuals spread exactly as wide as
+    the widest anchor's among those spreading no wider.
+    """
+    tied = moved(
+        comparison = comparison,
+        rows       = col("anchor"),
+        table      = "residuals",
+        deviation  = comparison.sides(catalog, neighbors).filter(
+            col(KEY) == STONINGTON
+        )["deviation"].max() / 100
+    )
+
+    assert "those at Stonington Harbor spread no wider" in (
+        tied.published(catalog, neighbors)
+    )
+
+
 def test_the_paragraph_states_each_gauge_s_spread_against_the_anchors(
     catalog    : Catalog,
     comparison : Comparison,
@@ -527,29 +551,31 @@ def test_the_paragraph_states_each_gauge_s_spread_against_the_anchors(
     assert not any(place in said.partition("The residual at")[2] for place in wider)
 
 
-def test_the_reached_list_names_each_uncovered_place_whose_passes_pair(
+def test_the_paragraph_withholds_the_share_where_every_gauge_spreads_wider(
     catalog    : Catalog,
     comparison : Comparison,
-    schedule   : Schedule
+    neighbors  : Neighbors
 ):
     """
-    Asserts the list of the gauges no swath covers whose passes still pair
-    names Fort Popham and Bath from south to north, each beside its pass
-    numbers and the passes the screen keeps there.
+    Asserts that the paragraph on the gauges standing a steady height above
+    their neighbors names every gauge among those spreading wider than at
+    every anchor, draws no share conclusion, and writes no clause on the
+    narrow where every anchor spreads narrower than each gauge.
     """
-    kept = {
-        station: comparison.traces.filter(col(KEY) == station, ~col("screened")).height
-        for station in (BATH, FORT_POPHAM)
-    }
-
-    assert comparison.reached(catalog, schedule) == (
-        "Heights within 5 km of each gauge below still pair with its level, "
-        "though no swath covers it:\n\n"
-        f"- Fort Popham, Phippsburg, ME, on passes 313 and 548, {kept[FORT_POPHAM]} "
-        "passes the screen keeps\n"
-        f"- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, {kept[BATH]} "
-        "passes the screen keeps"
+    narrowed = moved(
+        comparison = comparison,
+        rows       = col("anchor"),
+        deviation  = 0.0001,
+        table      = "residuals"
     )
+    said = narrowed.published(catalog, neighbors)
+
+    assert (
+        "The residuals at Stonington Harbor and Jordan's Pier spread wider than at "
+        "every anchor."
+    ) in said
+    assert "no wider" not in said
+    assert "The residual at" not in said
 
 
 @fixture(scope="module")
@@ -592,28 +618,37 @@ def test_the_outlined_paragraph_states_each_threshold(stated: str):
     assert stated in Comparison.outlined()
 
 
+def test_the_reached_list_names_each_uncovered_place_whose_passes_pair(
+    catalog    : Catalog,
+    comparison : Comparison,
+    schedule   : Schedule
+):
+    """
+    Asserts the list of the gauges no swath covers whose passes still pair
+    names Fort Popham and Bath from south to north, each beside its pass
+    numbers and the passes the screen keeps there.
+    """
+    kept = {
+        station: comparison.traces.filter(col(KEY) == station, ~col("screened")).height
+        for station in (BATH, FORT_POPHAM)
+    }
+
+    assert comparison.reached(catalog, schedule) == (
+        "Heights within 5 km of each gauge below still pair with its level, "
+        "though no swath covers it:\n\n"
+        f"- Fort Popham, Phippsburg, ME, on passes 313 and 548, {kept[FORT_POPHAM]} "
+        "passes the screen keeps\n"
+        f"- Maine Maritime Museum, Bath, Maine, on passes 313 and 548, {kept[BATH]} "
+        "passes the screen keeps"
+    )
+
+
 def test_the_shipped_residuals_hold_no_gauge_the_lab_drops(comparison: Comparison):
     """
     Asserts that no gauge the lab drops, the three USGS gauges up the
     Kennebec among them, has a summary in the comparison the package ships.
     """
     assert set(comparison.residuals[KEY]).isdisjoint(Ratings.shipped().dropped)
-
-
-def test_the_sides_keep_each_neighbors_distance_and_quarters(
-    catalog    : Catalog,
-    comparison : Comparison,
-    neighbors  : Neighbors
-):
-    """
-    Asserts that the brook sits 0.6 km from the public landing, and that the
-    means over the quarters of each steady gauge's span lie within 2 cm of
-    each other.
-    """
-    sides = comparison.sides(catalog, neighbors).filter(col("side") == "whole")
-
-    assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
-    assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 2))[KEY].to_list() == []
 
 
 @mark.parametrize(
@@ -663,19 +698,20 @@ def test_the_most_list_names_the_places_paired_on_the_most_pass_numbers(
     )
 
 
-def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
+def test_the_sides_keep_each_neighbors_distance_and_quarters(
     catalog    : Catalog,
-    comparison : Comparison
+    comparison : Comparison,
+    neighbors  : Neighbors
 ):
     """
-    Asserts that where every gauge the shipped comparison holds pairs on two
-    or more pass numbers the region states it in place of a list.
+    Asserts that the brook sits 0.6 km from the public landing, and that the
+    means over the quarters of each steady gauge's span lie within 2 cm of
+    each other.
     """
-    assert comparison.paired["pass_numbers"].list.len().min() > 1
-    assert comparison.single(catalog) == (
-        "The comparison pairs each gauge it holds on two or more pass numbers, so "
-        "no gauge rests on one pass number alone."
-    )
+    sides = comparison.sides(catalog, neighbors).filter(col("side") == "whole")
+
+    assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
+    assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 2))[KEY].to_list() == []
 
 
 @mark.data
@@ -874,27 +910,18 @@ def test_the_paragraph_withholds_the_share_from_a_gauge_with_no_owner(
     assert "Jordan's Pier " + share in changed.published(catalog, neighbors)
 
 
-def test_the_paragraph_counts_a_gauge_as_narrow_where_it_ties_the_widest_anchor(
+def test_the_single_sentence_states_no_gauge_rests_on_one_pass_number(
     catalog    : Catalog,
-    comparison : Comparison,
-    neighbors  : Neighbors
+    comparison : Comparison
 ):
     """
-    Asserts that the paragraph on the gauges standing a steady height above
-    their neighbors counts a gauge whose residuals spread exactly as wide as
-    the widest anchor's among those spreading no wider.
+    Asserts that where every gauge the shipped comparison holds pairs on two
+    or more pass numbers the region states it in place of a list.
     """
-    tied = moved(
-        comparison = comparison,
-        rows       = col("anchor"),
-        table      = "residuals",
-        deviation  = comparison.sides(catalog, neighbors).filter(
-            col(KEY) == STONINGTON
-        )["deviation"].max() / 100
-    )
-
-    assert "those at Stonington Harbor spread no wider" in (
-        tied.published(catalog, neighbors)
+    assert comparison.paired["pass_numbers"].list.len().min() > 1
+    assert comparison.single(catalog) == (
+        "The comparison pairs each gauge it holds on two or more pass numbers, so "
+        "no gauge rests on one pass number alone."
     )
 
 
