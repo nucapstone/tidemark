@@ -430,7 +430,7 @@ The database downloads where the directory does not hold its cut yet, or under `
 
 Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger naming the cut's nodes and each station's years, and exits 1 when a server refuses a request or the database answers with bytes whose digest differs.
 
-Takes the settings `tidemark run` takes, so a `--heads` given here changes the stations whose predictions it fetches.
+Takes the settings `tidemark run` takes, so a `--heads` given here changes the stations whose predictions it fetches, and a `--reach-m` or `--unsmoothed-reach-m` the box it cuts the database to.
 
 ```console
 tidemark fetch tides [OPTIONS]

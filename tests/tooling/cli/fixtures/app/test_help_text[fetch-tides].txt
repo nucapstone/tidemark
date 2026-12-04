@@ -16,7 +16,8 @@ nodes and each station's years, and exits 1 when a server refuses a request or
 the database answers with bytes whose digest differs.                           
 
 Takes the settings tidemark run takes, so a --heads given here changes the      
-stations whose predictions it fetches.
+stations whose predictions it fetches, and a --reach-m or --unsmoothed-reach-m  
+the box it cuts the database to.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --collection-short-name STR  The Earthdata name of the SWOT data collection  │

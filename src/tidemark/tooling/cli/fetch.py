@@ -1156,7 +1156,8 @@ def tides(
     differs.
 
     Takes the settings `tidemark run` takes, so a `--heads` given here
-    changes the stations whose predictions it fetches.
+    changes the stations whose predictions it fetches, and a `--reach-m` or
+    `--unsmoothed-reach-m` the box it cuts the database to.
 
     Args:
         refresh: Download the database again, replacing the cut held.
@@ -1175,7 +1176,7 @@ def tides(
         ```
     """
     shown    = screen()
-    database = TidalDatabase.over()
+    database = TidalDatabase.over(config=config)
     stations = [
         CoopsPredictions(station=station)
         for station in predicted(config or PipelineConfig(), Catalog.shipped().stations)
