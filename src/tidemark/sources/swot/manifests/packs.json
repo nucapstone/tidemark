@@ -1,5 +1,5 @@
 {
-    "parts"  : "6871c411c833fba82715386943a1ee9ce81bc0f2fd1dafec0b2eca4ed92a3211",
+    "parts"  : "5e54fa9f992aea2c89d4a44c86912ac51fef1e57636ddf76281b014160b51680",
     "assets" : {
         "NOTICE.md": {
             "digest"  :
@@ -24,16 +24,16 @@
 
         "coops.tar.zst": {
             "digest"  :
-                "sha256:0ddcad441956ef6aae3298ce2f3a9023d12969c26ad43baa880b31af48e9b5ec",
+                "sha256:7e621453c954baf20860d9f257bcff9aa23559dcdba80924c8193f04d6add702",
             "release" : null,
-            "size"    : 32871932
+            "size"    : 32871950
         },
 
         "erddap.tar.zst": {
             "digest"  :
-                "sha256:22e234af55b9aeb95e0931d72167c2d1609ac7f87b871321009f759f23013bf7",
+                "sha256:9e398f2b3babb421d6bb2de3f4d672aa87dc5a66295ab45b9399decbcec808c4",
             "release" : null,
-            "size"    : 88731936
+            "size"    : 88719047
         },
 
         "geoid.tar.zst": {
@@ -2999,9 +2999,9 @@
 
         "usgs.tar.zst": {
             "digest"  :
-                "sha256:d252880c3484b0d59884c0fd7164fc67156887bbc8308837ca4e0c6338b79281",
+                "sha256:5b6c9c269ba524f51c06cede76afc10f78b9a61871eb22a61e90f2e96085e3fb",
             "release" : null,
-            "size"    : 13043347
+            "size"    : 13042992
         }
     }
 }
