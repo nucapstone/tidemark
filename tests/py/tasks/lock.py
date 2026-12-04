@@ -142,21 +142,21 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
 
     Each stand-in writes its name and arguments as one line, each run of
     whitespace squeezed to a space, after whichever of `MISE_LOCKED_SCOPES`,
-    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. Where its call
-    matches the shell pattern `FAILING` holds, it writes the call to
-    standard error and exits 1, running nothing else. On the dry run of
-    `mise lock` it runs the shell command `LOCKING` holds, from the copy's
-    root, standing for the JSON the dry run prints and the log it writes,
-    on the read of `min_version` it prints the version `.mise/config.toml`
-    pins, on the audit of the pinned tools it prints `AUDITED`, and
-    `AUDIT_ERRORS` to standard error, exiting 1 where it names an advisory,
-    on `mise latest` it prints `RELEASED`, the version `REPORTED` names unless
-    a case sets another, on any other audit it prints `NEWEST_AUDITED`,
-    exiting 1 where it names an advisory, on `mise generate install-script`
-    it prints the file `GENERATED` names, `docs/public/mise` where it
-    names none, and as `gh` it runs the real `gh` where `LIVE` is set and
-    otherwise prints `PATCHED`, which stands for the packages and releases
-    its `--jq` filter reads from an advisory.
+    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. Where its
+    call matches the shell pattern `FAILING` holds, it writes the call
+    to standard error and exits 1, running nothing else. On the dry
+    run of `mise lock` it runs the shell command `LOCKING` holds, from
+    the copy's root, standing for the JSON the dry run prints and the
+    log it writes, on the read of `min_version` it prints the version
+    `.mise/config.toml` pins, on the audit of the pinned tools it prints
+    `AUDITED`, and `AUDIT_ERRORS` to standard error, exiting 1 where it
+    names an advisory, on `mise latest` it prints `RELEASED`, the version
+    `REPORTED` names unless a case sets another, on any other audit it
+    prints `NEWEST_AUDITED`, exiting 1 where it names an advisory, on
+    `mise generate install-script` it prints the file `GENERATED` names,
+    `docs/public/mise` where it names none, and as `gh` it runs the real
+    `gh` where `LIVE` is set and otherwise prints `PATCHED`, which stands
+    for the packages and releases its `--jq` filter reads from an advisory.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
