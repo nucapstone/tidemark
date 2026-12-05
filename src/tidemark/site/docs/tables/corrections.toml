@@ -231,11 +231,11 @@ found    = "It is designed and not run, and it would pass only if most of the sh
 key      = "backscatter"
 name     = "Screening by Radar Backscatter"
 group    = "outside"
-verdict  = "none"
+verdict  = "failed"
 question = "Can samples whose radar echo does not look like open water be thrown out?"
 tried    = "Set up a screen dropping the samples near each gauge whose backscatter falls outside that pass's own open-water range."
 why      = "Bright or odd backscatter near the coast often means land, ice, or calm water reflecting like a mirror."
-found    = "It has not run, since the data the fetch keeps leave backscatter out."
+found    = "It ran on every gauge once a fetch kept backscatter and helped none of the six groups, since coastal backscatter differs from open water by its setting, not by pass error."
 
 [[corrections]]
 key      = "jonesport-step"
