@@ -14,7 +14,7 @@ from contextlib     import nullcontext
 from datetime       import timedelta
 from math           import inf, nextafter
 from polars         import DataFrame, col, lit
-from pytest         import mark, param
+from pytest         import approx, mark, param
 from statistics     import NormalDist
 from unittest.mock  import patch
 
@@ -41,12 +41,13 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
     Hohonu gauge at Bath rated in `tier`.
     """
     return {
-        "config"   : PipelineConfig(window_minutes=pairing.window_minutes),
-        "heads"    : HEADLESS,
-        "heights"  : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
-        "ratings"  : rated(tier),
-        "series"   : [Snapshot.of(pairing.series)],
-        "stations" : stationed().with_columns(latitude=lit(43.9))
+        "config"    : PipelineConfig(window_minutes=pairing.window_minutes),
+        "heads"     : HEADLESS,
+        "heights"   : pairing.passes.with_columns(lit(pairing.station).alias(KEY)),
+        "neighbors" : Neighbors(neighbors=[]),
+        "ratings"   : rated(tier),
+        "series"    : [Snapshot.of(pairing.series)],
+        "stations"  : stationed().with_columns(latitude=lit(43.9))
     }
 
 
@@ -398,9 +399,10 @@ def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: obje
                 KEY: TIDED
             }
         ),
-        ratings  = Ratings(ratings=[]),
-        series   = [Snapshot.of(series)],
-        stations = DataFrame({"anchor": [True], "latitude": [43.9], KEY: [TIDED]})
+        neighbors = Neighbors(neighbors=[]),
+        ratings   = Ratings(ratings=[]),
+        series    = [Snapshot.of(series)],
+        stations  = DataFrame({"anchor": [True], "latitude": [43.9], KEY: [TIDED]})
     )
 
     assert "M2" in matched["constituents"]["constituent"].to_list()
@@ -458,3 +460,50 @@ def test_traces_set_each_pair_beside_its_height_heading_and_screen():
     assert traced["height_ellipsoid"].to_list() == [-28.0] * 3
     assert traced["residual"].to_list() == [0.1, 0.2, 240.0]
     assert traced["screened"].to_list() == [False, False, True]
+
+
+@mark.usefixtures("data")
+def test_the_pairings_level_a_stepped_gauge_before_its_step():
+    """
+    Asserts that the pairings step adds the offset its neighbor measures to
+    each reading before a gauge's step, so a pass before the step pairs with
+    the level after it.
+    """
+    minutes  = [0, 20, 60, 120, 180]
+    neighbor = "Hohonu_tide_Jordans_Pier_ME"
+    matched  = steps.pairings(
+        config  = PipelineConfig(),
+        heads   = HEADLESS,
+        heights = DataFrame(
+            {
+                "cycle_number"       : [1, 1],
+                "height_navd88_2010" : [1.0, 1.0],
+                "pass_number"        : [0, 0],
+                KEY    : [BATH, neighbor],
+                "time" : [utc(2025, 6, 1, 0, 10)] * 2
+            }
+        ),
+        neighbors = Neighbors(
+            neighbors = [
+                Neighbor(
+                    neighbor = neighbor,
+                    reason   = "A case",
+                    settled  = utc(2025, 6, 1, 1, 45),
+                    shifted  = utc(2025, 6, 1, 1, 30),
+                    station  = BATH
+                )
+            ]
+        ),
+        ratings = Ratings(ratings=[]),
+        series  = [
+            Snapshot.of(flagged([GOOD] * 5, [1.0, 1.0, 1.0, 0.6, 0.6], minutes, BATH)),
+            Snapshot.of(flagged([GOOD] * 5, [0.0] * 5, minutes, neighbor))
+        ],
+        stations = DataFrame(
+            {"anchor": [False] * 2, "latitude": [43.9] * 2, KEY: [BATH, neighbor]}
+        )
+    )
+
+    assert steps.pairs(matched).filter(
+        col(KEY) == BATH
+    )["level_navd88"].item() == approx(0.6)
