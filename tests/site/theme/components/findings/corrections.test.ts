@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
+import { describe, expect, vi }   from 'vitest'
 
 import * as corrections                       from '../../../../../docs/.vitepress/lib/shared/findings/corrections.ts'
 import { Corrections }                        from '../../../../../docs/.vitepress/theme/components/findings/corrections.tsx'
 import { optionsIn, pick, pickedIn, pressOn } from '../../../common/harness/controls.ts'
 import { test }                               from '../../../common/harness/mounting.ts'
+
+vi.mock('vitepress', async original => ({ ...await original<object>(), withBase: (path: string) => `/under${path}` }))
 
 /**
  * The widget on the page, so the focus can move among its options.
@@ -85,7 +87,7 @@ describe('what the corrections widget links', () => {
   test('links each study to the note the page lists it under, and each correction carrying one to its issue', () => {
     const widget = placed()
     expect(widget.findAll('a[href*="#footnote-"]').map(link => link.attributes('href')))
-      .toContain('/findings/corrections#footnote-baranes2026')
+      .toContain('/under/findings/corrections#footnote-baranes2026')
     expect(widget.findAll('a[href*="/issues/"]').length)
       .toBe(corrections.GROUPS.flatMap(group => group.corrections).filter(each => each.link).length)
   })

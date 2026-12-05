@@ -781,7 +781,7 @@
                 },
                 {
                     "found":
-                        "It has not run, since the data the fetch keeps leave backscatter out.",
+                        "It made the anchors worse in both the cycles it was designed on and the newer ones, and it failed at the anchors and at the other gauges alike, since backscatter near the coast differs from open water by where it is measured, not by a bad pass.",
 
                     "key"  : "backscatter",
                     "link" : null,
@@ -791,9 +791,9 @@
                         "Can samples whose radar echo does not look like open water be thrown out?",
 
                     "tried":
-                        "Set up a screen dropping the samples near each gauge whose backscatter falls outside that pass's own open-water range.",
+                        "Dropped the samples near each gauge whose backscatter fell outside that pass's own open-water range, reading the backscatter from a fetch kept for this study alone.",
 
-                    "verdict": "none",
+                    "verdict": "failed",
 
                     "why":
                         "Bright or odd backscatter near the coast often means land, ice, or calm water reflecting like a mirror.",

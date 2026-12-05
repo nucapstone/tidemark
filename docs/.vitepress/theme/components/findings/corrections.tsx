@@ -5,6 +5,7 @@ import { withBase }                                   from 'vitepress'
 import { type VNode, computed, defineComponent, ref } from 'vue'
 
 import * as corrections from '../../../lib/shared/findings/corrections.ts'
+import { pageRoute }     from '../../../lib/shared/site/routes.ts'
 
 /**
  * The widget's parts, the verdicts a reader picks among over each group of
@@ -42,7 +43,7 @@ const ASKED = [
  * The page listing each study as a note, which a widget drawn on another page,
  * as the Sandbox draws it, links across to.
  */
-const PAGE = '/findings/corrections'
+const PAGE = pageRoute('findings', 'corrections')
 
 /**
  * The studies a correction rests on, each linking the note the page lists it
