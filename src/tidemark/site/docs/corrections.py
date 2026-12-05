@@ -4,8 +4,8 @@ which `corrections.toml` in the `tables` folder beside this module declares
 beside `Correction`, one correction's question, method, reason, and finding,
 and `Figure`, a figure of the shipped tables set beside it. `docs:render`
 writes the Findings page's table and the file its widget reads from them,
-each figure read from the comparison the package ships, so no figure on the
-page is typed by hand.
+each figure of the residuals read from the comparison the package ships
+rather than typed by hand.
 """
 
 from collections.abc     import Iterable
@@ -352,10 +352,14 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
                         correction.name,
                         self.VERDICTS[correction.verdict],
                         Table.cell(correction.question),
-                        Table.cell(correction.found)
+                        (
+                            ""
+                            if correction.verdict == "held"
+                            else Table.cell(correction.found)
+                        )
                         + (
-                            f" [Issue {correction.issue}]"
-                            f"({self.issue(correction.issue)})"
+                            f" ([Issue {correction.issue}]"
+                            f"({self.issue(correction.issue)}))"
                             if correction.issue
                             else ""
                         )

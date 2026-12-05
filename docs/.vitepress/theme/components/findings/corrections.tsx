@@ -59,7 +59,7 @@ const fold = (each: corrections.Correction): VNode => (
       <span class={PARTS.verdict()}>{corrections.WORDS[each.verdict]}</span>
     </summary>
     <div class={PARTS.body()}>
-      {ASKED.map(([label, field]) => <p key={field}><strong>{label}.</strong> {each[field]}</p>)}
+      {each.verdict !== 'held' && ASKED.map(([label, field]) => <p key={field}><strong>{label}.</strong> {each[field]}</p>)}
       {each.figures.map(figure => <p key={figure}><strong>Shipped.</strong> {figure}.</p>)}
       {each.link && <p><a href={each.link} rel='noreferrer' target='_blank'>The issue carrying it</a></p>}
       {studies(each)}

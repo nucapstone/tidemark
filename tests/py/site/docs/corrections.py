@@ -40,29 +40,25 @@ def one(key: str, group: str = "data") -> Correction:
     )
 
 
-def test_a_figure_reads_the_statistic_of_the_gauge_from_the_shipped_residuals(
+def test_a_figure_ends_on_the_first_and_last_cycle_of_the_unscreened_passes(
     catalog     : Catalog,
     corrections : Corrections
 ):
     """
-    Asserts a figure states the statistic, the passes, and the cycles of the
-    gauge it names as the shipped tables hold them.
+    Asserts a figure's cycles run from the earliest to the latest cycle of
+    the gauge's unscreened passes.
     """
     comparison = Comparison.shipped()
-    row        = (
-        comparison.named(catalog)
-                  .filter(col(KEY) == "NWLON_8418150")
-                  .row(0, named=True)
-    )
+    kept       = comparison.traces.filter(
+        ~col("screened"),
+        col(KEY) == "NWLON_8418150"
+    )["cycle_number"]
     said = Figure(gauge="NWLON_8418150", measure="rmsd").said(
         comparison.named(catalog).to_dicts(),
         corrections.cycles(comparison)
     )
 
-    assert said.startswith(
-        f"{row['label']} has an RMSD of {Comparison.said(row['rmsd'])} cm over its "
-        f"{row['passes']} passes, cycles "
-    )
+    assert said.endswith(f"cycles {kept.min()} to {kept.max()}")
 
 
 @mark.parametrize(
@@ -94,6 +90,31 @@ def test_a_figure_words_each_statistic_the_way_the_page_states_it(
     )
 
     assert f"has {stated} {Comparison.said(row[measure])} cm over its" in said
+
+
+def test_a_figure_reads_the_statistic_of_the_gauge_from_the_shipped_residuals(
+    catalog     : Catalog,
+    corrections : Corrections
+):
+    """
+    Asserts a figure states the statistic, the passes, and the cycles of the
+    gauge it names as the shipped tables hold them.
+    """
+    comparison = Comparison.shipped()
+    row        = (
+        comparison.named(catalog)
+                  .filter(col(KEY) == "NWLON_8418150")
+                  .row(0, named=True)
+    )
+    said = Figure(gauge="NWLON_8418150", measure="rmsd").said(
+        comparison.named(catalog).to_dicts(),
+        corrections.cycles(comparison)
+    )
+
+    assert said.startswith(
+        f"{row['label']} has an RMSD of {Comparison.said(row['rmsd'])} cm over its "
+        f"{row['passes']} passes, cycles "
+    )
 
 
 def test_a_group_holding_no_correction_is_refused():
@@ -168,6 +189,11 @@ def test_the_bar_states_the_anchors_the_comparison_trusts(
     ) in bar
     assert f"is {Comparison.said(medians.std() / anchors.height ** 0.5)} cm" in bar
 
+    weighted = (
+        (anchors["passes"] * anchors["rmsd"] ** 2).sum() / anchors["passes"].sum()
+    ) ** 0.5
+    assert f"an RMSD of {Comparison.said(weighted)} cm" in bar
+
 
 def test_the_declaration_sets_a_correction_in_every_group(corrections: Corrections):
     """
@@ -210,6 +236,8 @@ def test_the_table_sets_a_row_under_each_correction_with_its_study_marks(
 
     assert len(table.rows) == len(corrections.corrections)
     for each in corrections.corrections:
+        if each.verdict == "held":
+            assert each.found.rstrip(".") not in found[each.name]
         assert found[each.name].endswith("".join(f"[^{key}]" for key in each.studies))
         assert (f"/issues/{each.issue})" in found[each.name]) == bool(each.issue)
 

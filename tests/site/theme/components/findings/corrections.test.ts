@@ -58,6 +58,29 @@ describe('the corrections widget', () => {
   })
 })
 
+const every = corrections.GROUPS.flatMap(group => group.corrections)
+
+/**
+ * The text of the fold carrying the correction named `name`.
+ */
+const foldOf = (name: string): string =>
+  placed().findAll('details').find(fold => fold.find('summary').text().includes(name))!.text()
+
+describe('what a correction fold holds', () => {
+  test('sets out what was asked, tried, why, found, and the shipped figures', () => {
+    const one = every.filter(each => each.figures.length > 0).find(each => each.verdict !== 'held')!
+    const text = foldOf(one.name)
+    for (const part of [one.question, one.tried, one.why, one.found, ...one.figures]) expect(text).toContain(part)
+  })
+
+  test('links a held correction to its issue without restating it', () => {
+    const one = every.find(each => each.verdict === 'held')!
+    const text = foldOf(one.name)
+    expect(text).not.toContain(one.found)
+    expect(text).toContain('The issue carrying it')
+  })
+})
+
 describe('what the corrections widget links', () => {
   test('links each study to the note the page lists it under, and each correction carrying one to its issue', () => {
     const widget = placed()
