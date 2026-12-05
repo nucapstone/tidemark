@@ -456,6 +456,11 @@ class Outputs(RootModel[list[Output]]):
                     "tabled"  : lambda: comparison().statistic_tables(catalog())
                 }
             ),
+            Region(
+                name     = "offsets-portland",
+                page     = Path("docs/pages/findings/offsets.md"),
+                rendered = lambda: comparison().portland(catalog())
+            ),
             *Region.each(
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",

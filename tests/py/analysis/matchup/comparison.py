@@ -735,6 +735,19 @@ def test_each_paragraph_states_the_shipped_numbers(
 
 
 @mark.data
+def test_the_portland_paragraph_states_the_shipped_numbers(
+    catalog    : Catalog,
+    comparison : Comparison,
+    snapshot   : SnapshotAssertion
+):
+    """
+    Pins the paragraph the offsets page sets Portland's figure under, from the
+    comparison the package ships.
+    """
+    assert comparison.portland(catalog) == snapshot
+
+
+@mark.data
 def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
     catalog    : Catalog,
     comparison : Comparison,

@@ -12,6 +12,14 @@ The figure below draws each gauge's offset as a point on the line of its median 
 
 The figure below follows one gauge through every pass, its level and SWOT's height on NAVD 88 at each pass over SWOT less the gauge, and every residual piled by value beneath them, each pass the screen sets aside drawn as a cross. Its pills group the passes by year or by the way the satellite flew, and pressing a group's chip drops its passes from every chart and from the median the figure leads with. A dashed line marks the median of the passes the screen keeps in each group, the gauge's offset where the passes stand as one group. Pointing at a pass on either chart over time opens a card naming its day, cycle, pass, and the way the satellite flew over its height, the gauge's level, the residual, the median of its group where the passes group, the gauge's offset, and the median anchor offset, closing on how far SWOT reads above or below the gauge and the gauge's offset, and a press on any pass picks it for every figure on the page. `mise run data:compare` regenerates the table every chart draws.
 
+## Portland, Pass by Pass
+
+<!-- tidemark-offsets-portland -->
+
+Portland is an agency anchor, so its offset measures SWOT itself: the passes the screen keeps read the water 6.0 cm above NOAA's gauge at their median, half of them within 2.6 cm of it, and 152 of the 166 sit above the gauge. The figure below draws NOAA's level at each of the 168 passes since July 2023, a thread from each pass in its window down to that pass's residual, each pill the height's uncertainty, the band half the kept passes, and every kept pass as a tick down the right edge. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the table it draws.
+
+<!-- /tidemark-offsets-portland -->
+
 ## From Ellipsoid to Residual
 
 The figure below traces the pass picked at the gauge picked from the ellipsoid to its residual, the staff placing the pass in the gauge's tide beside a telescope that magnifies each step from meters to centimeters. The height starts above the WGS 84 ellipsoid, moves into the NAD83(2011) frame, takes out the GEOID18 geoid height to stand on NAVD 88, and moves back to epoch 2010.0 by the land's motion beneath the gauge, before the gauge's level interpolated to the pass comes out. The height above the ellipsoid, the move into NAD83(2011), and the geoid height are each the median over the pass's samples of what that step adds, so the three need not add exactly to the height on NAVD 88 beneath them, whereas the land's motion moves the pass as a whole.

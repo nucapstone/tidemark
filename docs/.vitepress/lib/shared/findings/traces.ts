@@ -263,11 +263,15 @@ const STATIONS_TRACED: readonly string[] = [...new Set(TRACES.map(trace => trace
   .toSorted((a, b) => namedOf(a).localeCompare(namedOf(b)))
 
 /**
- * The gauge the figures of one gauge open on, Portland, whose NOAA station
- * NOAA keeps on NAVD 88 itself, or the first gauge traced where Portland
- * holds no trace.
+ * The NOAA station at Portland, which NOAA keeps on NAVD 88 itself.
  */
-export const OPENS_AT = STATIONS_TRACED.includes('NWLON_8418150') ? 'NWLON_8418150' : STATIONS_TRACED[0]!
+export const PORTLAND = 'NWLON_8418150'
+
+/**
+ * The gauge the figures of one gauge open on, Portland, or the first gauge
+ * traced where Portland holds no trace.
+ */
+export const OPENS_AT = STATIONS_TRACED.includes(PORTLAND) ? PORTLAND : STATIONS_TRACED[0]!
 
 /**
  * Every pass at the gauge `station`, ordered by instant.
