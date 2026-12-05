@@ -34,7 +34,8 @@ from tidemark.sources.swot.frames         import PassHeightFrame
             does = (
                 "Pair the six-minute means of both series at each instant both keep "
                 "beside an air temperature no NOAA check flagged, leave out each day a "
-                "sensor change spans, and drop each difference past the screen"
+                "sensor change spans, and drop each difference further from the "
+                "median than the screen's deviations"
             ),
             runs     = (Warming.paired_from,),
             settings = ("screen_deviations",)
@@ -58,8 +59,10 @@ from tidemark.sources.swot.frames         import PassHeightFrame
         ),
         Operation(
             does = (
-                "Measure the daily and the seasonal size of the fitted error across "
-                "every reading and at the passes"
+                "Measure the daily size from the fitted hour and air terms within "
+                "each day, and the seasonal size from the fitted annual harmonic and "
+                "the air temperature's monthly mean, across every reading and at the "
+                "passes"
             ),
             runs = (Warming.sizes,)
         ),

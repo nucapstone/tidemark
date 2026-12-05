@@ -89,15 +89,18 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return lstsq(self.design, self.difference)[0]
 
     @cached_property
-    def cycles(self) -> ndarray:
+    def daily(self) -> ndarray:
         """
-        Works out the part of the difference in meters the whole fit gives
-        the air temperature, the hour of day, and the season at each paired
-        reading, leaving out the intercept, the trend, and each step.
+        Works out the daily part of the error in meters at each paired
+        reading, the part of the difference the whole fit gives the hour of
+        day and the air temperature less that part's mean over every paired
+        reading that day.
         """
-        shown = slice(1, TERMS.index("trend") + 1)
-
-        return self.design[:, shown] @ self.coefficients[shown]
+        return self.terms.select(
+            col("hour") + col("air") - (col("hour") + col("air")).mean().over(
+                col("time").dt.date()
+            )
+        ).to_series().to_numpy()
 
     @cached_property
     def days(self) -> list[ndarray]:
@@ -177,6 +180,18 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return self.distances * (self.sound(self.air) / self.sound(self.air.mean()) - 1)
 
     @cached_property
+    def seasonal(self) -> ndarray:
+        """
+        Works out the seasonal part of the error in meters at each paired
+        reading, the part of the difference the whole fit gives the annual
+        harmonic plus the mean over every paired reading that month of the
+        part it gives the air temperature.
+        """
+        return self.terms.select(
+            col("season") + col("air").mean().over(col("time").dt.truncate("1mo"))
+        ).to_series().to_numpy()
+
+    @cached_property
     def stepped(self) -> ndarray:
         """
         Takes the step the whole fit gives each of `changes` out of the
@@ -185,6 +200,26 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         steps = len(TERMS) + 1
 
         return self.difference - self.design[:, steps:] @ self.coefficients[steps:]
+
+    @cached_property
+    def terms(self) -> DataFrame:
+        """
+        Splits the part of the difference in meters the whole fit gives the
+        air temperature, the hour of day, and the annual harmonic at each
+        paired reading into `air`, `hour`, and `season`, beside `time`.
+        """
+        start = TERMS.index("air") + 1
+        hour  = slice(TERMS.index("hour_cosine") + 1, TERMS.index("hour_sine") + 2)
+        year  = slice(TERMS.index("season_cosine") + 1, TERMS.index("season_sine") + 2)
+
+        return DataFrame(
+            {
+                "air"    : self.design[:, start] * self.coefficients[start],
+                "hour"   : self.design[:, hour] @ self.coefficients[hour],
+                "season" : self.design[:, year] @ self.coefficients[year],
+                "time"   : self.paired["time"]
+            }
+        )
 
     def correction(self, config: PipelineConfig) -> DataFrame:
         """
@@ -270,11 +305,12 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Pairs the six-minute mean of each series' kept readings at each
         instant both hold with the air temperature read at that instant,
-        keeping only an air temperature none of NOAA's three range and rate
-        checks flagged, leaves out every day `changes` spans, then drops
-        each instant whose difference sits further from the median than
-        the standard deviations `screen_deviations` names, each read as
-        `Reduction.deviation` reads one.
+        keeping only an air temperature none of NOAA's three range and
+        rate checks flagged, leaves out every reading on a day `changes`
+        spans before rounding its instant, then drops each instant whose
+        difference sits further from the median than the standard deviations
+        `screen_deviations` names, each read as `Reduction.deviation` reads
+        one.
 
         The sensor's elevation is the level the ultrasonic gauge reports
         where its sensor measures no distance, as `SeriesSchema.no_distance`
@@ -329,7 +365,10 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         mine, theirs = (
             (
-                frame.filter(SeriesSchema.kept())
+                frame.filter(
+                    SeriesSchema.kept(),
+                    ~col("time").dt.date().is_in(spanned)
+                )
                      .group_by(col("time").dt.round(CoopsStretch.step))
                      .agg(col("navd88_meters").mean())
             )
@@ -356,7 +395,6 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     era,
                     difference = col("navd88_meters") - col("navd88_meters_reference")
                 )
-                .filter(~col("time").dt.date().is_in(spanned))
                 .join(sensors, how="left", on="era")
                 .sort("time")
         )
@@ -427,22 +465,20 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Measures the error's size across every paired reading and at the
         reading nearest each pass, the instant rounded to six minutes, and
         leaves out the passes' row where no pass falls on a paired reading.
-        The offset and the spread read the difference with the step at each
-        of `changes` taken out, whereas the daily and the seasonal size read
-        `cycles`, each reading's daily part its departure from the mean of
-        `cycles` over every paired reading that day.
+        The offset and the spread read the difference with the step at
+        each of `changes` taken out, the daily size reads `daily`, and
+        the seasonal size reads the monthly means of `seasonal` at these
+        instants.
 
         Args:
             passes: The instants SWOT crossed the gauge.
         """
-        stepped = self.paired.with_columns(
-            cycles     = Series(self.cycles),
-            difference = Series(self.stepped)
+        dated = self.paired.with_columns(
+            daily      = Series(self.daily),
+            difference = Series(self.stepped),
+            seasonal   = Series(self.seasonal)
         )
-        mean  = stepped["difference"].mean()
-        dated = stepped.with_columns(
-            daily = col("cycles") - col("cycles").mean().over(col("time").dt.date())
-        )
+        mean    = dated["difference"].mean()
         crossed = dated.join(
             (
                 DataFrame({"time": list(passes)}, schema={"time": dated.schema["time"]})
@@ -459,11 +495,11 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
         monthly = (
             stacked.group_by("sampled", col("time").dt.truncate("1mo"))
-                   .agg(col("cycles").mean())
+                   .agg(col("seasonal").mean())
                    .group_by("sampled")
                    .agg(
-                       seasonal = when(col("cycles").count() > 1).then(
-                           col("cycles").max() - col("cycles").min()
+                       seasonal = when(col("seasonal").count() > 1).then(
+                           col("seasonal").max() - col("seasonal").min()
                        )
                    )
         )
@@ -482,6 +518,7 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                        reference = lit(self.reference),
                        screened  = lit(self.screened, Int64)
                    )
+                   .sort("sampled")
         )
 
     @staticmethod

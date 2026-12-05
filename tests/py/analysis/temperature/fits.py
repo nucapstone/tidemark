@@ -127,6 +127,30 @@ def known() -> Warming:
     )
 
 
+def test_a_daily_cycle_sampled_at_shifting_pass_hours_reads_as_no_seasonal_size():
+    """
+    Asserts that a 1 cm daily cosine, sampled by passes at its peak in odd
+    months and at its trough in even ones, reads as a daily size of 1 cm at
+    the passes and a seasonal size under a millimeter, since the hour terms
+    count toward the daily size alone.
+    """
+    hours = 2 * 8766
+    built = warmed(
+        air        = [10.0] * hours,
+        difference = 0.01 * cos(2 * pi * (arange(hours) % 24) / 24),
+        levels     = [0.0] * hours,
+        start      = utc(2024, 1, 1)
+    )
+    passes = [
+        utc(2024 + month // 12, month % 12 + 1, 15, 0 if month % 2 == 0 else 12)
+        for month in range(23)
+    ]
+    sizes = {row["sampled"]: row for row in built.sizes(passes).iter_rows(named=True)}
+
+    assert sizes["passes"]["daily"] == approx(0.01, abs=1e-6)
+    assert sizes["passes"]["seasonal"] < 0.001
+
+
 def test_a_difference_the_speed_of_sound_drives_carries_all_of_the_correction(
     config: PipelineConfig
 ):
@@ -282,6 +306,39 @@ def test_no_pass_on_a_paired_reading_leaves_the_readings_row_alone(known: Warmin
     row.
     """
     assert known.sizes([utc(2024, 1, 1)])["sampled"].to_list() == ["readings"]
+
+
+def test_pairing_drops_a_reading_on_a_change_day_that_rounds_into_the_next():
+    """
+    Asserts that a reading two minutes before midnight on a sensor change's
+    last day is dropped, though rounding it to six minutes would set it on
+    the day after the change.
+    """
+    late, after = utc(2025, 6, 3, 23, 58), utc(2025, 6, 4, 12)
+    paired      = Warming.paired_from(
+        air     = temperatures({after: 10.0, utc(2025, 6, 4): 10.0}),
+        changes = [
+            Change(
+                days     = Span(date(2025, 6, 2), date(2025, 6, 3)),
+                kind     = Kind.SENSOR,
+                name     = "Sensor raised",
+                stations = (ULTRASONIC,)
+            )
+        ],
+        config     = PipelineConfig(),
+        reference  = readings(levels={after: 1.1, late: 1.0}, station=RADAR),
+        ultrasonic = readings(
+            station = ULTRASONIC,
+            levels  = {
+                after           : 1.0,
+                late            : 1.0,
+                utc(2025, 6, 7) : 5.0,
+                utc(2025, 6, 8) : 5.0
+            }
+        )
+    )
+
+    assert paired.paired["time"].to_list() == [after]
 
 
 def test_pairing_drops_an_instant_the_station_read_no_air_temperature_at():
@@ -574,6 +631,18 @@ def test_the_sensor_sits_at_the_level_a_reading_with_no_distance_reports():
     )
 
     assert paired.paired["sensor_navd88"].to_list() == [4.8]
+
+
+def test_the_sizes_rows_come_back_in_the_same_order_on_every_call(known: Warming):
+    """
+    Asserts that the passes row precedes the readings row on each of several
+    calls, so a rebuild of the shipped table reorders no rows.
+    """
+    passes = [utc(2025, 6, day, 12, 2) for day in range(2, 9)]
+
+    assert {tuple(known.sizes(passes)["sampled"]) for _ in range(20)} == {(
+        "passes", "readings"
+    )}
 
 
 def test_the_sizes_split_a_daily_cycle_from_an_annual_one():
