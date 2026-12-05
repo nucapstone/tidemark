@@ -13,6 +13,7 @@ from polars import col
 from tidemark.analysis.matchup.changes    import Changes
 from tidemark.analysis.pipeline.config    import PipelineConfig, Span
 from tidemark.analysis.pipeline.graph     import checked
+from tidemark.analysis.pipeline.schemas   import Operation, Process
 from tidemark.analysis.temperature.fits   import Warming
 from tidemark.analysis.temperature.frames import CorrectionFrame, CorrectionSchema, SensitivityFrame, SensitivitySchema
 from tidemark.analysis.temperature.frames import SizeFrame, SizeSchema, Warmed
@@ -22,6 +23,56 @@ from tidemark.sources.storage.store       import Snapshot
 from tidemark.sources.swot.frames         import PassHeightFrame
 
 
+@Process(
+    summary = (
+        "Differences the Machias ultrasonic gauge against the radar gauge beside it, "
+        "reads that difference beside the air temperature at Cutler Farris Wharf, "
+        "and fits it against the air temperature, the hour of day, and the season."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Pair the six-minute means of both series at each instant both keep "
+                "beside an air temperature no NOAA check flagged, leave out each day a "
+                "sensor change spans, and drop each difference past the screen"
+            ),
+            runs     = (Warming.paired_from,),
+            settings = ("screen_deviations",)
+        ),
+        Operation(
+            does = (
+                "Read the sensor's elevation from the level the ultrasonic gauge "
+                "reports where it measures no distance, apart on each side of each of "
+                "its sensor changes"
+            ),
+            runs = (Warming.paired_from,)
+        ),
+        Operation(
+            does = (
+                "Fit the difference against the air temperature, the hour, the season, "
+                "a trend, and a step at each sensor change, with an interval from "
+                "resampling whole days"
+            ),
+            runs     = (Warming.sensitivity, Warming.fitted),
+            settings = ("resamples", "seed")
+        ),
+        Operation(
+            does = (
+                "Measure the daily and the seasonal size of the fitted error across "
+                "every reading and at the passes"
+            ),
+            runs = (Warming.sizes,)
+        ),
+        Operation(
+            does = (
+                "Measure the share of a correction recomputing the speed of sound from "
+                "the air temperature that the difference carries"
+            ),
+            runs     = (Warming.correction,),
+            settings = ("resamples", "seed")
+        )
+    )
+)
 def warming(
     config  : PipelineConfig,
     heights : PassHeightFrame,
@@ -89,6 +140,12 @@ def warming(
     }
 
 
+@Process(
+    summary = (
+        "Stores the share of the full speed of sound correction the ultrasonic "
+        "gauge's error carries, as a table with one row per gauge."
+    )
+)
 @checked
 def correction(warming: Warmed) -> CorrectionFrame:
     """
@@ -102,6 +159,13 @@ def correction(warming: Warmed) -> CorrectionFrame:
     return warming["correction"]
 
 
+@Process(
+    summary = (
+        "Stores each term of the fit of the ultrasonic gauge's error against the air "
+        "temperature, the hour, and the season, as a table with one row per term and "
+        "gauge."
+    )
+)
 @checked
 def sensitivity(warming: Warmed) -> SensitivityFrame:
     """
@@ -115,6 +179,13 @@ def sensitivity(warming: Warmed) -> SensitivityFrame:
     return warming["sensitivity"]
 
 
+@Process(
+    summary = (
+        "Stores the daily and the seasonal size of the ultrasonic gauge's fitted error "
+        "across every reading and at the passes, as a table with one row per gauge and "
+        "set of instants."
+    )
+)
 @checked
 def sizes(warming: Warmed) -> SizeFrame:
     """

@@ -98,15 +98,14 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         )
 
     @property
-    def targets(self) -> str:
+    def table(self) -> str:
         """
-        Writes the sentence counting the targets within the goal in offset
-        and in spread, over the table of each target's offset less the
-        median anchor offset beside its median absolute deviation, sorted by
-        label, each label linking to the offsets page opened on the gauge.
+        Writes the table of each target's offset less the median anchor
+        offset beside its median absolute deviation, sorted by label, each
+        label linking to the offsets page opened on the gauge, under the
+        summary line the page folds it behind.
         """
-        targets = self.gauges.filter(~col("anchor"))
-        table   = Table(
+        table = Table(
             headers = [
                 "Gauge", "Offset Less Median", "MAD",
                 f"Offset Within {self.GOAL} cm",
@@ -120,11 +119,21 @@ class Summary(BaseModel, extra="forbid", frozen=True):
                     "Yes" if gauge["near"] else "No",
                     "Yes" if gauge["steady"] else "No"
                 ]
-                for gauge in targets.to_dicts()
+                for gauge in self.gauges.filter(~col("anchor")).to_dicts()
             ]
         )
 
-        return f"{self.counted(targets, 'targets')}, {self.drawn}.\n\n{table}"
+        return str(table)
+
+    @property
+    def targets(self) -> str:
+        """
+        Writes the sentence counting the targets within the goal in offset
+        and in spread.
+        """
+        counted = self.counted(self.gauges.filter(~col("anchor")), "targets")
+
+        return f"{counted}, {self.drawn}."
 
     def counted(self, gauges: DataFrame, noun: str) -> str:
         """

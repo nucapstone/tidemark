@@ -5,11 +5,11 @@ the steps in `tidemark.analysis.matchup.steps` to gather across every gauge
 through `gathered`, several gauges at a time on a thread pool.
 """
 
-from collections.abc    import Callable, Iterable, Iterator
+from collections.abc    import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from functools          import cached_property
-from polars             import DataFrame, Expr, col, lit, min_horizontal
-from pydantic           import BaseModel, InstanceOf
+from polars             import DataFrame, Expr, col, lit, min_horizontal, when
+from pydantic           import AwareDatetime, BaseModel, InstanceOf
 from typing             import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Span
@@ -47,6 +47,26 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     dropped: bool = False
     """
     Whether the lab drops the gauge, which leaves its passes unpaired.
+    """
+
+    heads: InstanceOf[DataFrame] | None = None
+    """
+    The head of each pass at the gauge, its cycle and pass beside `head`
+    in meters, where `PipelineConfig.heads` names one for the gauge, which
+    `leveled` adds to the gauge's level.
+    """
+
+    offset: float = 0.0
+    """
+    The meters `screened` adds to each reading before `shifted`, which
+    levels the gauge's record across its published step onto the later
+    level.
+    """
+
+    shifted: AwareDatetime | None = None
+    """
+    The instant the gauge's published level stepped, or `None` where it
+    holds one level throughout.
     """
 
     @property
@@ -95,28 +115,39 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Sets beside each of `passes` the gauge's level at its instant,
         interpolated linearly in time between the readings on either side
         that `bracketed` finds, as Fan and colleagues interpolate a gauge's
-        level to the instant of a pass.
+        level to the instant of a pass, and the level the pass is paired
+        with, the gauge's own plus the pass's head where `heads` holds the
+        gauge's.
 
         Returns:
             Each row whose readings on either side sit within
-            `window_minutes` of each other, beside the level, the minutes
-            between the two readings, the minutes to the nearer of them,
-            and the gauge's key, and no row where the gauge is `dropped`.
+            `window_minutes` of each other and whose pass `heads` holds
+            where it is set, beside the gauge's level as `gauge_navd88`,
+            the level paired as `level_navd88`, the minutes between the two
+            readings, the minutes to the nearer of them, and the gauge's
+            key, and no row where the gauge is `dropped`.
         """
         if self.dropped:
             return self.passes.clear()
 
         time, before, after = col("time"), col("before"), col("after")
-
-        return (
+        leveled             = (
             self.bracketed.filter(col("gap_minutes") <= self.window_minutes)
             .with_columns(
-                level_navd88 = interpolated(after="level_after", before="level_before"),
+                gauge_navd88 = interpolated(after="level_after", before="level_before"),
                 nearest_minutes = min_horizontal(time - before, after - time)
                 .dt.total_minutes(fractional=True)
             )
             .drop("after", "before", "level_after", "level_before")
         )
+
+        if self.heads is None:
+            return leveled.with_columns(level_navd88="gauge_navd88")
+
+        return leveled.join(
+            self.heads.select("cycle_number", "pass_number", "head"),
+            on = ["cycle_number", "pass_number"]
+        ).with_columns(level_navd88=col("gauge_navd88") + col("head")).drop("head")
 
     @property
     def pairs(self) -> DataFrame:
@@ -172,9 +203,21 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def screened(self) -> SeriesFrame:
         """
         Leaves out of `readings` each reading with no level and each reading
-        either screen of `removed` counts.
+        either screen of `removed` counts, then adds `offset` to each
+        reading before `shifted`.
         """
-        return self.readings.filter(SeriesSchema.kept())
+        kept = self.readings.filter(SeriesSchema.kept())
+
+        if self.shifted is None:
+            return kept
+
+        return kept.with_columns(
+            navd88_meters = (
+                when(col("time") < self.shifted)
+                .then(col("navd88_meters") + self.offset)
+                .otherwise(col("navd88_meters"))
+            )
+        )
 
     @property
     def station(self) -> str:
@@ -187,9 +230,11 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def over(
         cls,
         config  : PipelineConfig,
+        heads   : DataFrame,
         heights : PassHeightFrame,
         ratings : Ratings,
-        series  : Iterable[Snapshot[GaugeSeries]]
+        series  : Iterable[Snapshot[GaugeSeries]],
+        steps   : Mapping[str, tuple[AwareDatetime, float]] | None = None
     ) -> Iterator[Self]:
         """
         Sets each gauge's series beside the passes over it, one for each
@@ -200,10 +245,16 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         Args:
             config: The settings naming the window between two readings.
+            heads: The head of each pass at each gauge
+                   `PipelineConfig.heads` names.
             heights: The height each pass gives at each gauge.
             ratings: The lab's rating of each gauge.
             series: The snapshot of each gauge's series.
+            steps: The instant each stepped gauge's level shifted and
+                   the offset that levels its record, under its key, as
+                   `Neighbors.offsets` measures them.
         """
+        steps  = steps or {}
         passes = heights.select(
             KEY,
             "cycle_number",
@@ -215,7 +266,10 @@ class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return (
             cls(
                 dropped        = snapshot.record.station in ratings.dropped,
+                heads          = headed(config, heads, snapshot.record.station),
+                offset         = steps.get(snapshot.record.station, (None, 0.0))[1],
                 passes         = passes[(snapshot.record.station,)],
+                shifted        = steps.get(snapshot.record.station, (None, 0.0))[0],
                 series         = snapshot.record,
                 window_minutes = config.window_minutes
             )
@@ -231,6 +285,22 @@ def gathered[T](gauges: Iterable[object], read: Callable[[object], T]) -> list[T
     # Polars releases the GIL while it reads and joins, so the gauges run at once.
     with ThreadPoolExecutor() as threads:
         return list(threads.map(read, gauges))
+
+
+def headed(config: PipelineConfig, heads: DataFrame, station: str) -> DataFrame | None:
+    """
+    Narrows `heads` to the heads of `station`'s passes where
+    `PipelineConfig.heads` names one for the gauge, so a pass whose head
+    `heads` lacks pairs with no level there.
+
+    Returns:
+        Those heads, or `None` where the setting names no head for the
+        gauge, whose own level stands.
+    """
+    if station not in config.heads:
+        return None
+
+    return heads.filter(col(KEY) == station).drop(KEY)
 
 
 def interpolated(after: str, before: str) -> Expr:

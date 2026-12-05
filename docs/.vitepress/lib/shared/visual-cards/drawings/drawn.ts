@@ -4,7 +4,7 @@ import { coast }                          from './coast.ts'
 import { command }                        from './command.ts'
 import * as findings                      from './findings.ts'
 import { inputs, soundings }              from './front.ts'
-import { pass, search, swath }            from './pass.ts'
+import { pass, products, search, swath }  from './pass.ts'
 import { calendar, cycle, lattice, ring } from './schedule.ts'
 import { credits, keyed, rail }           from './tables.ts'
 import { walk }                           from './walk.ts'
@@ -38,9 +38,11 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'pairing'         : anchors.pairs,
   'pass'            : pass,
   'pass-lanes'      : findings.lanes,
+  'passes-kept'     : products,
   'plate'           : plate,
   'rail'            : rail,
   'residuals'       : anchors.residualsOf,
+  'ridges'          : findings.ridges,
   'ring'            : ring,
   'spreads'         : findings.spread,
   'spread-rings'    : findings.rings,

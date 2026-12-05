@@ -1,8 +1,8 @@
 import { defineAsyncComponent } from 'vue'
 
 /**
- * The analysis graph, loaded apart from the page holding it, since its layout
- * carries dagre.
+ * The analysis graph, loaded apart from the page holding it, since it lays out
+ * every step and the process each opens into.
  */
 export const AnalysisGraph = defineAsyncComponent(async () =>
   (await import('../analysis/graph.tsx')).AnalysisGraph)
@@ -24,3 +24,9 @@ export const FirstSoundings = defineAsyncComponent(async () =>
  */
 export const InstallTerminal = defineAsyncComponent(async () =>
   (await import('../install/terminal.tsx')).InstallTerminal)
+/**
+ * One pass as each product the fetch keeps holds it, loaded apart from the page
+ * holding it, since it carries every sample it draws.
+ */
+export const PassesKept = defineAsyncComponent(async () =>
+  (await import('../swot/products/products.tsx')).PassesKept)

@@ -36,10 +36,6 @@ scope          = "the code, the site, the tables the package computes, the code 
 text           = ["LICENSE.md"]
 
 [[licenses.MIT.holders]]
-copyrights = ["Copyright (c) 2012-2014 Chris Pettitt"]
-packages   = ["@dagrejs/dagre"]
-
-[[licenses.MIT.holders]]
 copyrights = ["Copyright (c) 2021-present Floating UI contributors"]
 packages   = ["@floating-ui/core", "@floating-ui/dom", "@floating-ui/utils"]
 
@@ -300,6 +296,20 @@ redistribution = "Permitted for free, not for legal use, and keeping the disclai
 short          = "NERACOOS"
 terms          = "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html"
 
+[sources.szpilka2016]
+kind           = "Gauges"
+name           = "EC2015 tidal database"
+producer       = "Szpilka and colleagues computed EC2015 with ADCIRC for the US Army Corps of Engineers, and ADCIRC's site serves it."
+provides       = "Gauge water levels"
+quoted         = [
+    "They are made available free of charge for use as boundary conditions for local area circulation models",
+    "The authors and the US Army Corps of Engineers assume no responsibility for their accuracy.",
+    "are not intended for navigational purposes."
+]
+redistribution = "Not stated, since the terms name no license, so no file the project ships or a release carries holds any of the database."
+short          = "EC2015"
+terms          = "https://adcirc.org/products/adcirc-tidal-databases/"
+
 [sources.swot2025]
 assets         = ["site.tar", "swot-expert.tar.zst", "swot-unsmoothed.tar.zst"]
 files          = [
@@ -331,7 +341,7 @@ terms          = "https://www.earthdata.nasa.gov/earth-observation-data/data-use
 [sources.aviso2024]
 acknowledgment = "\"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project.\" CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>."
 assets         = ["site.tar", "swot-l3-unsmoothed.tar.zst"]
-modified       = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part. `correction` sums `mss`, `ocean_tide`, `dac`, and `internal_tide`. `height` adds `ssha_unfiltered` to `correction`. `gauge_distance` holds each sample's distance to the nearest gauge. `coastline_distance` holds each sample's distance to the OpenStreetMap coastline. It also adds global attributes naming these modifications, the producer, the license, and the digest of that coastline."
+modified       = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds one variable to each part, `coastline_distance`, which holds each sample's distance to the OpenStreetMap coastline. It also adds global attributes naming these modifications, the producer, the license, and the digest of that coastline."
 kind           = "Satellites"
 name           = "SWOT Level 3 at AVISO"
 producer       = "The product is produced by AVISO/DUACS and licensed by CNES under the AVISO License, and nothing here implies that CNES or AVISO endorses Tidemark."
@@ -344,7 +354,7 @@ short          = "AVISO"
 terms          = "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf"
 
 [sources.aviso2024.seal]
-changed = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part."
+changed = "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds one variable to each part, `coastline_distance`, which holds each sample's distance to the OpenStreetMap coastline."
 license = "AVISO License"
 term    = "§3.1 Attribution"
 version = "Issue 20"

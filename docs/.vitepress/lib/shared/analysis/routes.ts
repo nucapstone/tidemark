@@ -1,111 +1,103 @@
-import type { Point } from '@tidemark/kit/drawing'
+import { type Point, between } from '@tidemark/kit/drawing'
 
-import type { Edge, Laid } from './graph.ts'
+import type { Edge, Laid, Seat } from './graph.ts'
 
 /**
- * An edge once routed, as the points its line passes through from the port it
- * leaves to the port it reaches.
+ * An edge once routed, as the port it leaves followed by one cubic per stretch
+ * of its path, each as its two control points and its end, the last end being
+ * the port it reaches, beside whether it runs from a fetch.
  */
 export interface Route {
+  feed   : boolean
   from   : string
-  points : Point[]
+  points : readonly Point[]
   to     : string
 }
 
 type Side = 'in' | 'out'
 
-/**
- * Gives every edge the channel it turns in within the gutter below its step.
- *
- * A channel is shared by any two edges whose turns do not meet, so a crowded
- * gutter stays shallow rather than stacking one lane per edge. Edges take their
- * channels in order of how far each heads from its step, furthest first, and
- * each takes the highest channel free of every turn it would meet. An edge
- * heading straight down turns nowhere and takes none.
- */
-function channelled(plan: Laid, at: ReturnType<typeof ported>): (edge: Edge) => number {
-  const { route: { apart, inset }, rows } = plan.graph
-  const lane                              = new Map<Edge, number>()
-  const lanes                             = new Map<number, number>()
-
-  Map.groupBy(plan.edges, edge => plan.at.get(edge.from)!.depth).forEach((list, depth) => {
-    const held: { hi: number, lo: number }[][] = []
-    list
-      .map(edge => {
-        const leave  = at(edge, 'out')
-        const toward = plan.columns.get(edge) ?? at(edge, 'in')
-        return {
-          edge : edge,
-          far  : Math.abs(toward - plan.at.get(edge.from)!.x),
-          hi   : Math.max(leave, toward),
-          lo   : Math.min(leave, toward)
-        }
-      })
-      .filter(reach => reach.hi > reach.lo)
-      .toSorted((one, two) => two.far - one.far)
-      .forEach(reach => {
-        const free = held.findIndex(row =>
-          row.every(other => reach.lo > other.hi + apart || reach.hi < other.lo - apart))
-        const index = free < 0 ? held.push([]) - 1 : free
-        held[index]!.push(reach)
-        lane.set(reach.edge, index)
-      })
-    lanes.set(depth, held.length)
-  })
-
-  return edge => {
-    const from  = plan.at.get(edge.from)!
-    const room  = rows.gap - inset * 2
-    const index = lane.get(edge) ?? 0
-    return from.y + from.h + inset + (index + 1) * room / (lanes.get(from.depth)! + 1)
-  }
-}
-
 const met = (edge: Edge, side: Side): string => side === 'out' ? edge.from : edge.to
 
+const middle = (seat: Seat): number => seat.y + seat.h / 2
+
 /**
- * Where each edge meets a step's border, spaced along it so two edges never
- * arrive on the same line, in the order of where each heads from there, which
- * is its column where it has one and the step at its other end where it has
- * not.
+ * A straight stretch from `start` to `end`, as a cubic whose control points
+ * stand on the line between them.
  */
-function ported(plan: Laid): (edge: Edge, side: Side) => number {
-  const seatOf  = (name: string) => plan.at.get(name)!
-  const heading = (edge: Edge, side: Side): number =>
-    plan.columns.get(edge) ?? seatOf(met(edge, side === 'in' ? 'out' : 'in')).x
-  const ranked = (side: Side) => new Map(
-    [...Map.groupBy(plan.edges, edge => met(edge, side))].map(([name, list]) =>
-      [name, list.toSorted((one, two) => heading(one, side) - heading(two, side))] as const))
-  const order = { in: ranked('in'), out: ranked('out') }
+const run = (start: Point, end: Point): Point[] => [between(start, end, 1 / 3), between(start, end, 2 / 3), end]
+
+/**
+ * The seats an edge passes, the box it leaves, the lane it takes through each
+ * column it crosses, and the box it reaches.
+ */
+const passed = (plan: Laid, edge: Edge): Seat[] =>
+  [plan.at.get(edge.from)!, ...plan.ways.get(edge)!, plan.at.get(edge.to)!]
+
+/**
+ * Where each edge meets a box's side, the right side for the edges leaving
+ * it and the left for those reaching it, spaced down the side within
+ * `route.port` of its top and `route.inset` clear of either end, in the order
+ * of how high the next seat along each edge stands, a lane or the box at its
+ * other end, so two edges leaving one box never cross before they part. A box
+ * meeting one edge on a side meets it at the middle of that stretch.
+ */
+function ported(plan: Laid, all: readonly Edge[]): (edge: Edge, side: Side) => number {
+  const { inset, port } = plan.graph.route
+  const next            = (edge: Edge, side: Side): number => {
+    const seats = passed(plan, edge)
+    return middle(side === 'out' ? seats[1]! : seats.at(-2)!)
+  }
+  const ranked = (side: Side) => new Map([...Map.groupBy(all, edge => met(edge, side))]
+    .map(([name, list]) => [name, list.toSorted((one, two) => next(one, side) - next(two, side))] as const))
+  const order  = { in: ranked('in'), out: ranked('out') }
 
   return (edge, side) => {
-    const seat = seatOf(met(edge, side))
+    const seat = plan.at.get(met(edge, side))!
     const list = order[side].get(met(edge, side))!
-    return seat.left + (list.indexOf(edge) + 1) * seat.w / (list.length + 1)
+    const room = Math.min(seat.h, port) - inset * 2
+    return seat.y + inset + (list.indexOf(edge) + 1) * room / (list.length + 1)
   }
 }
 
 /**
- * Routes every edge from the step it leaves to the step it reaches, leaving at
- * a port of its own, turning in a channel shared only with edges whose turns do
- * not meet its own, and, across more than one layer, descending the column the
- * layout stood it on.
+ * Routes every edge and every fetch's feed from the box it leaves to the box
+ * it reaches, leaving one box's right side level and reaching the other's
+ * left side level. The path runs straight to the far end of its first column,
+ * straight along the lane it takes through each column it crosses, and over
+ * each gap between two columns as a curve bowing out a share `route.bow` of
+ * that gap and never less than `route.least`, so it passes under no box it
+ * does not join.
  */
 export function routed(plan: Laid): Route[] {
-  const at      = ported(plan)
-  const channel = channelled(plan, at)
+  const all     = [...plan.feeds, ...plan.edges]
+  const at      = ported(plan, all)
+  const columns = Map.groupBy([...plan.at.values()], seat => seat.depth)
+  const { bow, least } = plan.graph.route
+  const hop = (start: Point, end: Point): Point[] => {
+    const bend = Math.max(least, (end[0] - start[0]) * bow)
+    return [[start[0] + bend, start[1]], [end[0] - bend, end[1]], end]
+  }
 
-  return plan.edges.map(edge => {
-    const from           = plan.at.get(edge.from)!
-    const to             = plan.at.get(edge.to)!
-    const x1             = at(edge, 'out')
-    const x2             = at(edge, 'in')
-    const turn           = channel(edge)
-    const down           = plan.columns.get(edge)
-    const level          = to.y - plan.graph.route.level
-    const turns: Point[] = down === undefined
-      ? [[x2, turn]]
-      : [[down, turn], [down, level], [x2, level]]
-    return { from: edge.from, points: [[x1, from.y + from.h], [x1, turn], ...turns, [x2, to.y]], to: edge.to }
+  return all.map(edge => {
+    const seats = passed(plan, edge)
+    const from  = seats[0]!
+    const head  = [from.right, at(edge, 'out')] as const
+    const far   = Math.max(...columns.get(from.depth)!.map(seat => seat.right))
+    const start = far > from.right ? [head, ...run(head, [far, head[1]])] : [head]
+    const lanes = seats.slice(1, -1)
+    const exits = [start.at(-1)!, ...lanes.map(lane => [lane.right, middle(lane)] as const)]
+    return {
+      feed   : plan.feeds.includes(edge),
+      from   : edge.from,
+      points : [
+        ...start,
+        ...lanes.flatMap((lane, index) => {
+          const enter = [lane.left, middle(lane)] as const
+          return hop(exits[index]!, enter).concat(run(enter, exits[index + 1]!))
+        }),
+        ...hop(exits.at(-1)!, [seats.at(-1)!.left, at(edge, 'in')])
+      ],
+      to     : edge.to
+    }
   })
 }

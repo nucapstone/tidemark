@@ -11,6 +11,7 @@ task run.
 """
 
 from polars import DataFrame, col
+from utide  import hours_per_cycle
 
 from tidemark.analysis.matchup.comparison import ComparedTables
 from tidemark.analysis.matchup.measures   import rms
@@ -117,18 +118,30 @@ class Tides(ComparedTables):
             f"and takes no error."
         )
 
+    @staticmethod
+    def captioned(caption: str, table: Table) -> str:
+        """
+        Writes `table` beneath the sentence saying what it holds and in
+        which units.
+        """
+        return f"{caption}\n\n{table}"
+
     def checked(self, catalog: Catalog) -> str:
         """
         Writes the table the tide page sets out of the fit at each NOAA
-        station against NOAA's constants, one row for each station and
-        constituent, each amplitude in centimeters to a tenth beside its
-        difference in millimeters to a tenth, and each Greenwich phase lag
-        in degrees to a tenth beside its difference to a hundredth.
+        station against NOAA's constants under a caption naming its
+        units, one row for each station and constituent, each amplitude in
+        centimeters to a tenth beside its difference in millimeters to a
+        tenth, and each Greenwich phase lag in degrees to a tenth beside its
+        difference to a hundredth.
 
         Args:
             catalog: The station catalog naming each station.
         """
-        return str(
+        return self.captioned(
+            "The fit beside NOAA's constants at each station, each amplitude in "
+            "centimeters and its difference in millimeters, and each phase lag "
+            "and its difference in degrees.",
             Table(
                 headers = [
                     "Station", "Constituent", "Amplitude", "NOAA",
@@ -166,27 +179,33 @@ class Tides(ComparedTables):
 
     def drawn(self, catalog: Catalog) -> dict[str, object]:
         """
-        Writes what the site's tide figures draw, the fit less NOAA at each
-        station and constituent in millimeters and degrees, each record
-        length's departure from NOAA pooled across the stations as the short
-        record tables pool it, in millimeters and degrees, and each gap's
-        miss through the tide and along the straight line in centimeters.
+        Writes what the site's tide figures draw, NOAA's constants at each
+        station and constituent, the amplitude in centimeters and the phase
+        lag in degrees, the fit less NOAA in millimeters and degrees, each
+        constituent's period in hours as UTide sets it, each record length's
+        departure from NOAA pooled across the stations as the short record
+        tables pool it, in millimeters and degrees, and each gap's miss
+        through the tide and along the straight line in centimeters.
 
         Args:
             catalog: The station catalog naming each station and gauge.
 
         Returns:
-            The entries under `checked`, `short`, and `gaps`, each to a
-            tenth but the phase less NOAA's, to a hundredth, `short` as one
-            list per column, since its rows run past the size Vite reads an
-            array at as a literal.
+            The entries under `checked`, `gaps`, `periods`, and `short`,
+            each to a tenth but the phase less NOAA's, to a hundredth, and
+            the periods, to a millionth, `short` as one list per column,
+            since its rows run past the size Vite reads an array at as a
+            literal.
         """
         checked = (
             self.compared(catalog)
                 .select(
+                    KEY,
                     "label",
                     "constituent",
                     (col("amplitude_difference") * 1000).round(1).alias("amplitude"),
+                    (col("noaa_amplitude") * 100).round(1),
+                    col("noaa_phase").round(1),
                     col("phase_difference").round(2).alias("phase")
                 )
         )
@@ -201,6 +220,10 @@ class Tides(ComparedTables):
         return {
             "checked" : checked.to_dicts(),
             "gaps"    : gaps.to_dicts(),
+            "periods" : {
+                constituent: round(float(hours_per_cycle[constituent]), 6)
+                for constituent in CHECKED
+            },
             "short"   : short.to_dict(as_series=False)
         }
 
@@ -285,38 +308,56 @@ class Tides(ComparedTables):
                 .sort("days", "label", "constituent")
         )
 
-    def short(self, amplitude: bool, catalog: Catalog) -> str:
+    def short(self, catalog: Catalog) -> str:
         """
-        Writes the table the tide page sets out of how far fits over records
-        as short as each low-cost gauge's depart from NOAA's constants,
-        one row for each gauge in the order of its record's length, the
-        root-mean-square departure of each constituent pooled across the
-        NOAA stations, in millimeters to a tenth for the amplitude or in
-        degrees to a tenth for the phase, beside the fewest stretches any
-        station fits.
+        Writes the two tables the tide page sets out of how far fits
+        over records as short as each low-cost gauge's depart from NOAA's
+        constants, the amplitude's and then the phase lag's, each under a
+        caption naming its unit and each as `shortfall` sets it out.
 
         Args:
-            amplitude: Whether the table sets out the amplitude or the
-                       phase.
             catalog: The station catalog naming each gauge.
         """
-        pooled = self.pooled(catalog).pivot(
-            "constituent",
-            index  = ["label", "days", "stretches"],
-            values = "amplitude" if amplitude else "phase"
+        pooled = self.pooled(catalog)
+        return "\n\n".join(
+            self.captioned(
+                "How far a fit over each gauge's record length departs from NOAA's "
+                f"{named}.",
+                self.shortfall(part, pooled)
+            )
+            for part, named in {
+                "amplitude" : "amplitude, the RMS departure in millimeters",
+                "phase"     : "phase lag, the RMS departure in degrees"
+            }.items()
         )
 
-        return str(
-            Table(
-                headers = ["Gauge", "Days", "Stretches", *CHECKED],
-                rows    = [
-                    [
-                        row["label"],
-                        f"{row['days']:,}",
-                        str(row["stretches"]),
-                        *(self.said(row[constituent]) for constituent in CHECKED)
-                    ]
-                    for row in pooled.to_dicts()
+    def shortfall(self, part: str, pooled: DataFrame) -> Table:
+        """
+        Builds the table of each gauge's departures in `part`, one row for
+        each gauge in the order of its record's length, the root-mean-square
+        departure of each constituent pooled across the NOAA stations, to a
+        tenth, beside the fewest stretches any station fits.
+
+        Args:
+            part: The column of `pooled` the table sets out, the `amplitude`
+                  or the `phase`.
+            pooled: The departures as `pooled` gathers them.
+        """
+        spread = pooled.pivot(
+            "constituent",
+            index  = ["label", "days", "stretches"],
+            values = part
+        )
+
+        return Table(
+            headers = ["Gauge", "Days", "Stretches", *CHECKED],
+            rows    = [
+                [
+                    row["label"],
+                    f"{row['days']:,}",
+                    str(row["stretches"]),
+                    *(self.said(row[constituent]) for constituent in CHECKED)
                 ]
-            )
+                for row in spread.to_dicts()
+            ]
         )

@@ -2,12 +2,11 @@
 #MISE alias       = "draw"
 #MISE depends     = ["site:install"]
 #MISE description = "Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them"
-#MISE dir         = "docs"
 
 node_modules/.bin/vitest run \
-  --config .vitepress/config/vitest.config.ts \
+  --config docs/.vitepress/config/vitest.config.ts \
   --update=all \
-  .vitepress/tests/config/figures.test.ts \
-  .vitepress/tests/shared/preview/seals.test.ts \
-  .vitepress/tests/shared/reel/terrain.test.ts \
-  .vitepress/tests/theme/components/reproduce/stills.test.ts
+  tests/site/config/figures.test.ts \
+  tests/site/shared/preview/seals.test.ts \
+  tests/site/shared/reel/terrain.test.ts \
+  tests/site/theme/components/reproduce/stills.test.ts

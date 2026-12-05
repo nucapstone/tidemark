@@ -8,12 +8,11 @@ import type { Readers } from '../shared/site/content-schemas.ts'
 
 /**
  * Where the modules that may read the kit sit under `docs/`, meaning the
- * theme, the pure modules beside it, and the talks, each with its tests and
- * the catalog page's own widget left out, since the catalog sets every piece
- * out.
+ * theme, the pure modules beside it, and the talks, with the catalog page's
+ * own widget left out, since the catalog sets every piece out.
  */
 const READING = ['.vitepress/theme/**/*.{ts,tsx}', '.vitepress/lib/**/*.{ts,tsx}', 'classroom/presentations/**/*.{ts,tsx}']
-const LEFT    = ['**/tests/**', '**/node_modules/**', '.vitepress/theme/components/identity/kit/**']
+const LEFT    = ['**/node_modules/**', '.vitepress/theme/components/identity/kit/**']
 const ENTRY   = `${PACKAGE}/`
 
 /**

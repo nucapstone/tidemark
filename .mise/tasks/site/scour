@@ -2,10 +2,9 @@
 #MISE alias       = "scour"
 #MISE depends     = ["site:install"]
 #MISE description = "Scour the site for unused files, exports, and dependencies and for import cycles"
-#MISE dir         = "docs"
 
 node_modules/.bin/knip \
-  --config .vitepress/config/knip.ts \
+  --config docs/.vitepress/config/knip.ts \
   --cycles \
   --dependencies \
   --exports \

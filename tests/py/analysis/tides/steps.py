@@ -1,0 +1,151 @@
+"""
+Pins the `checks` step of the tide fit, covering the record length it sets
+for each low-cost gauge whose fit it measures against NOAA's constants,
+and the `heads` step, covering the gauges whose pixels it reads and what it
+hands `Heads`.
+"""
+
+from datetime import UTC, datetime
+from polars   import DataFrame
+from pytest   import MonkeyPatch
+from types    import SimpleNamespace
+
+from tidemark.analysis.pipeline.config import Head, HeadSource, PipelineConfig, Span
+from tidemark.analysis.tides           import steps
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.ranges    import Extent
+
+FORE   = "Hohonu_tide_Fore_River_Portland_ME"
+GMRI   = "Hohonu_tide_GMRI_Pier_Portland_ME"
+JORDAN = "Hohonu_tide_Jordans_Pier_ME"
+NOAA   = "NWLON_8418150"
+
+
+def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
+    catalog     : Catalog,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `checks` sets each low-cost gauge's record as the days its
+    series holds between its first pass and its last, both ends included,
+    leaving out an anchor, a gauge the lab drops, a gauge whose series
+    holds no day among its passes, and a gauge whose series the fetch did
+    not keep.
+    """
+    asked: list[dict[str, int]] = []
+    shown = SimpleNamespace(
+        references = DataFrame(),
+        shortened  = lambda lengths: asked.append(lengths) or DataFrame()
+    )
+    monkeypatch.setattr(steps, "gathered", lambda gauges, read: [read(shown)])
+    heights = DataFrame(
+        {
+            "station" : [FORE, FORE, FORE, GMRI, GMRI, JORDAN, NOAA, NOAA],
+            "time"    : [
+                datetime(2025, 1, 1, 15, tzinfo=UTC),
+                datetime(2025, 1, 5, 2, tzinfo=UTC),
+                datetime(2025, 1, 10, 23, tzinfo=UTC),
+                datetime(2025, 1, 4, 12, tzinfo=UTC),
+                datetime(2025, 1, 20, 12, tzinfo=UTC),
+                datetime(2025, 3, 1, 12, tzinfo=UTC),
+                datetime(2025, 1, 1, 12, tzinfo=UTC),
+                datetime(2025, 2, 1, 12, tzinfo=UTC)
+            ]
+        }
+    )
+    held = {
+        FORE   : (datetime(2025, 1, 3, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)),
+        GMRI   : (datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)),
+        JORDAN : (datetime(2025, 4, 1, tzinfo=UTC), datetime(2025, 5, 1, tzinfo=UTC)),
+        NOAA   : (datetime(2020, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC))
+    }
+    kept = [
+        SimpleNamespace(
+            paths  = [object()],
+            record = SimpleNamespace(
+                ranges  = SimpleNamespace(extent=Extent(first=first, last=last)),
+                station = station
+            )
+        )
+        for station, (first, last) in held.items()
+    ]
+
+    steps.checks(
+        harmonics = SimpleNamespace(years=lambda station: []),
+        heights   = heights,
+        ratings   = SimpleNamespace(dropped=[GMRI]),
+        series    = kept,
+        stations  = catalog.stations
+    )
+
+    assert asked == [{FORE: 8}]
+
+
+def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `heads` keeps the pixels of each gauge whose head reads
+    EC2015 and of no gauge read from NOAA, and hands `Heads` the predictions
+    and the series by their stations, and each pass's keys beside its time.
+    """
+    kept  : list[object]      = []
+    given : dict[str, object] = {}
+    config = PipelineConfig(
+        heads = {
+            JORDAN : Head(
+                fitted = Span(datetime(2025, 6, 1).date(), datetime(2025, 7, 1).date()),
+                source = HeadSource.EC2015
+            ),
+            NOAA   : Head(source=HeadSource.NOAA, station="8423898")
+        }
+    )
+
+    def stub(**arguments: object) -> SimpleNamespace:
+        """
+        Records what `Heads` is given and answers with the frame it reads.
+        """
+        given.update(arguments)
+
+        return SimpleNamespace(frame="frame")
+
+    monkeypatch.setattr(steps, "Heads", stub)
+
+    taken = SimpleNamespace(
+        record = SimpleNamespace(
+            taken = lambda config, stations, paths: kept.extend(
+                stations["station"]
+            ) or "pixels"
+        ),
+        paths = []
+    )
+    heights = DataFrame(
+        {
+            "cycle_number" : [1],
+            "extra"        : [0],
+            "pass_number"  : [2],
+            "station"      : [JORDAN],
+            "time"         : [datetime(2025, 8, 1, tzinfo=UTC)]
+        }
+    )
+    stations = DataFrame({"station": [JORDAN, NOAA, FORE]})
+
+    result = steps.heads(
+        config      = config,
+        ec2015      = SimpleNamespace(record="database"),
+        heights     = heights,
+        predictions = [SimpleNamespace(record=SimpleNamespace(station="8423898"))],
+        samples     = taken,
+        series      = [SimpleNamespace(record=SimpleNamespace(station=JORDAN))],
+        stations    = stations
+    )
+
+    assert result == "frame"
+    assert kept == [JORDAN]
+    assert given["pixels"] == "pixels"
+    assert given["config"] is config
+    assert given["database"] == "database"
+    assert given["stations"] is stations
+    assert given["passes"].columns == ["station", "cycle_number", "pass_number", "time"]
+    assert list(given["predictions"]) == ["8423898"]
+    assert list(given["series"]) == [JORDAN]

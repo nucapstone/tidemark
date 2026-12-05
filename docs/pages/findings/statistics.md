@@ -12,46 +12,44 @@ What the screens remove and how certain the NAVD 88 offsets the catalog measures
 
 The anchors are the NOAA stations and the USGS gauges whose vertical reference an agency established, so each residual there measures SWOT and the mismatch between where the two read the water, whereas each residual at a target also carries the error in the gauge's own sensor elevation and distance to water.
 
-### At the Anchors
+The drawing piles each gauge's kept passes by residual into a ridge, the middle half of them deeper and the bias marked by a tick, every ridge as tall as its own peak so a wide ridge marks a wide spread. The anchors and the targets near zero share one scale, whereas the four targets far below zero take a scale of their own. A press or a tab on a gauge lifts its ridge, flattens the rest, and sets its figures and its place on the coast in the bar above. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the values it draws.
 
-<!-- tidemark-statistics-anchors -->
+<!-- tidemark-statistics-tabled -->
 
-| **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
-|---|---|---|---|---|---|---|---|---|---|
-| [Bar Harbor](offsets.md?gauge=NWLON_8413320) | 165 | 2 | 3.4 | 4.0 | 5.2 | 4.2 | 3.0 | 2.6 | 0.999 |
-| [Cutler Farris Wharf](offsets.md?gauge=NWLON_8411060) | 136 | 1 | 2.0 | 5.8 | 6.1 | 4.8 | 1.9 | 4.2 | 0.999 |
-| [Eastport](offsets.md?gauge=NWLON_8410140) | 113 | 2 | 0.6 | 5.5 | 5.5 | 4.5 | 1.4 | 3.5 | 1.000 |
-| [Portland](offsets.md?gauge=NWLON_8418150) | 163 | 2 | 6.2 | 4.2 | 7.4 | 6.4 | 5.9 | 2.6 | 0.999 |
-| [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 160 | 6 | 4.1 | 5.2 | 6.6 | 5.2 | 3.3 | 3.2 | 0.999 |
-| [Seavey Island](offsets.md?gauge=NWLON_8419870) | 113 | 0 | 2.8 | 13.6 | 13.9 | 11.8 | 3.2 | 10.4 | 0.992 |
-
-<!-- /tidemark-statistics-anchors -->
-
-### At the Targets
-
-<!-- tidemark-statistics-targets -->
+The statistics at each anchor, every difference in centimeters to a tenth.
 
 | **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
 |---|---|---|---|---|---|---|---|---|---|
-| [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 44 | 10 | 8.4 | 6.2 | 10.4 | 8.6 | 6.9 | 3.6 | 0.998 |
-| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 135 | 10 | 6.4 | 4.6 | 7.9 | 6.7 | 5.9 | 3.0 | 0.999 |
-| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 109 | 0 | 2.9 | 6.8 | 7.4 | 6.1 | 3.5 | 4.4 | 0.998 |
-| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 36 | 1 | 14.3 | 5.7 | 15.3 | 14.3 | 12.7 | 3.8 | 0.999 |
-| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 107 | 4 | 4.3 | 4.7 | 6.3 | 5.1 | 4.3 | 3.1 | 0.999 |
-| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 126 | 20 | −2.6 | 12.4 | 12.7 | 9.5 | −2.1 | 6.2 | 0.992 |
-| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | 24 | 0 | 1.6 | 8.3 | 8.3 | 6.4 | 0.7 | 4.8 | 0.997 |
-| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 84 | 4 | −67.7 | 6.1 | 68.0 | 67.7 | −68.3 | 3.7 | 0.999 |
-| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 70 | 1 | 0.5 | 4.7 | 4.7 | 3.9 | 1.0 | 3.2 | 0.999 |
-| [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | 11 | 0 | −292.7 | 87.9 | 304.4 | 292.7 | −317.3 | 71.1 | 0.388 |
-| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 78 | 7 | 13.3 | 16.9 | 21.4 | 15.6 | 8.6 | 9.3 | 0.995 |
-| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 76 | 15 | 10.8 | 13.7 | 17.4 | 12.6 | 6.9 | 6.4 | 0.996 |
-| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 82 | 1 | 2.7 | 20.1 | 20.2 | 17.1 | 7.1 | 14.9 | 0.969 |
+| [Bar Harbor](offsets.md?gauge=NWLON_8413320) | 167 | 2 | 3.4 | 4.0 | 5.2 | 4.2 | 3.0 | 2.6 | 0.999 |
+| [Cutler Farris Wharf](offsets.md?gauge=NWLON_8411060) | 138 | 1 | 2.0 | 5.9 | 6.2 | 4.9 | 2.0 | 4.3 | 0.999 |
+| [Eastport](offsets.md?gauge=NWLON_8410140) | 115 | 2 | 0.5 | 5.4 | 5.4 | 4.4 | 1.4 | 3.5 | 1.000 |
+| [Portland](offsets.md?gauge=NWLON_8418150) | 166 | 2 | 6.2 | 4.3 | 7.5 | 6.5 | 6.0 | 2.6 | 0.999 |
+| [Saco River at Camp Ellis near Saco](offsets.md?gauge=USGS_tide_Saco_ME) | 164 | 5 | 4.4 | 5.4 | 7.0 | 5.5 | 3.5 | 3.4 | 0.999 |
+| [Seavey Island](offsets.md?gauge=NWLON_8419870) | 110 | 4 | 3.1 | 5.1 | 5.9 | 4.7 | 3.4 | 3.2 | 0.999 |
+
+The statistics at each target, every difference in centimeters to a tenth.
+
+| **Gauge** | **Passes** | **Screened** | **Bias** | **Standard Deviation** | **RMSD** | **Mean Absolute** | **Median** | **MAD** | **Correlation** |
+|---|---|---|---|---|---|---|---|---|---|
+| [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 47 | 10 | 8.4 | 6.2 | 10.4 | 8.6 | 7.3 | 3.9 | 0.998 |
+| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 136 | 10 | 6.4 | 4.6 | 7.9 | 6.7 | 5.9 | 3.1 | 0.999 |
+| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 111 | 1 | 3.1 | 6.7 | 7.3 | 6.0 | 3.5 | 4.3 | 0.998 |
+| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 38 | 1 | 14.0 | 6.2 | 15.3 | 14.1 | 13.4 | 3.6 | 0.998 |
+| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 109 | 4 | 4.3 | 4.6 | 6.3 | 5.1 | 4.3 | 3.0 | 0.999 |
+| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 131 | 18 | −3.0 | 13.5 | 13.7 | 10.2 | −2.3 | 6.7 | 0.991 |
+| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | 26 | 0 | 2.6 | 8.5 | 8.7 | 6.9 | 2.2 | 4.4 | 0.997 |
+| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 88 | 4 | −67.8 | 6.1 | 68.1 | 67.8 | −68.3 | 3.7 | 0.999 |
+| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 72 | 1 | 0.6 | 4.7 | 4.7 | 3.9 | 0.9 | 3.2 | 0.999 |
+| [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | 14 | 0 | −262.9 | 96.1 | 278.7 | 262.9 | −251.7 | 77.1 | 0.292 |
+| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 80 | 7 | 13.0 | 16.9 | 21.2 | 15.3 | 8.6 | 9.3 | 0.995 |
+| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 78 | 15 | 10.6 | 13.6 | 17.2 | 12.4 | 6.9 | 6.7 | 0.996 |
+| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 83 | 1 | 2.8 | 20.0 | 20.1 | 17.0 | 7.1 | 14.8 | 0.970 |
 | [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 178 | 13 | 4.1 | 4.7 | 6.3 | 5.0 | 3.5 | 3.4 | 0.999 |
-| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 9 | 3 | 5.9 | 4.8 | 7.4 | 6.4 | 5.9 | 2.8 | 0.999 |
-| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 49 | 0 | −75.0 | 5.2 | 75.2 | 75.0 | −75.6 | 3.7 | 0.999 |
-| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 75 | 7 | −54.3 | 18.9 | 57.4 | 54.3 | −46.9 | 8.7 | 0.988 |
+| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 12 | 3 | 6.1 | 5.0 | 7.8 | 6.7 | 7.5 | 2.3 | 0.999 |
+| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 50 | 0 | −75.2 | 5.5 | 75.4 | 75.2 | −75.8 | 3.6 | 0.999 |
+| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | 77 | 2 | −44.1 | 6.6 | 44.6 | 44.1 | −44.3 | 4.7 | 0.999 |
 
-<!-- /tidemark-statistics-targets -->
+<!-- /tidemark-statistics-tabled -->
 
 ## Screens and Uncertain Anchors
 
@@ -75,13 +73,13 @@ The figure below sets each gauge's mean height above its neighbor beside its med
 
 <!-- tidemark-statistics-published -->
 
-Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.7 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at each gauge spread no wider than at the anchors, so each residual there is almost all the gauge's own share of [the residual's parts](../methods/comparison.md#the-residual-and-its-parts), $\epsilon_d - \epsilon_z$, the same at every pass.
+Bar Harbor's hourly level sits on NAVD 88 through [its offset from mark `PE0281`](../data/stations.md#the-navd-88-offset). Stonington Harbor's hourly level averages 79.8 cm above Bar Harbor's over the hours the two share from 2025-06-09. Jordan's Pier's hourly level averages 73.3 cm above Bar Harbor's over the hours the two share from 2025-06-06. Each difference varies by less than 2 cm across the quarters of its span, and each lies within 5 cm of the median residual the table gives the gauge, with the sign turned. The residuals at Jordan's Pier spread wider than at every anchor, whereas those at Stonington Harbor spread no wider than at the widest anchor, Cutler Farris Wharf, at 5.9 cm. The residual at Stonington Harbor is almost all the gauge's own share of [the residual's parts](../methods/comparison.md#the-residual-and-its-parts), $\epsilon_d - \epsilon_z$, the same at every pass.
 
 <!-- /tidemark-statistics-published -->
 
 <!-- tidemark-statistics-stepped -->
 
-Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its level dropped by 39.3 cm. Its hourly level averages 88.8 cm above Cutler Farris Wharf's from its first pass on 2025-04-17 until the step and 49.5 cm after it, and its readings between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests. The passes show the same step, a median residual of −84.2 cm over the 20 passes the screen keeps before it and −43.7 cm over the 55 after it, with a standard deviation of 4.5 and 7.0 cm on either side. The bias the table gives Town Pier therefore averages the residuals on either side of the step, and the step makes up most of its standard deviation.
+Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its level dropped by 39.3 cm. Its hourly level averages 88.8 cm above Cutler Farris Wharf's from its first pass on 2025-04-17 until the step and 49.5 cm after it, and its readings between 15:27 and 16:28 UTC on 2025-10-20 fail QARTOD tests. The residuals level each reading before the step onto the level after it, down by 39.3 cm, which leaves a median residual of −45.9 cm over the 25 passes the screen keeps before the step and −43.3 cm over the 52 after it, 2.6 cm apart, with a standard deviation of 5.8 and 6.7 cm on either side.
 
 <!-- /tidemark-statistics-stepped -->
 
@@ -93,7 +91,7 @@ Lindsey Brook's gauge sits at the culvert where the brook runs under Main Street
 
 <!-- tidemark-statistics-brook -->
 
-Over the hours from its first pass on 2026-09-19, nine of its hourly levels in ten sit between 2.84 and 4.74 m, whereas the Rockland Public Landing, 0.6 km away, ranges from −1.93 to 2.01 m over the same hours, and the hourly levels of the two correlate at 0.00. The passes at Lindsey Brook read the harbor's surface, as they do at the public landing, so each residual there is the harbor's level less the brook's, almost all the mismatch $\epsilon_m$ in where the two read the water, which sets its correlation in the table at 0.388, below every other gauge's, the lowest of which is 0.969.
+Over the hours from its first pass on 2026-09-19, nine of its hourly levels in ten sit between 2.85 and 4.73 m, whereas the Rockland Public Landing, 0.6 km away, ranges from −2.12 to 2.22 m over the same hours, and the hourly levels of the two correlate at 0.00. The passes at Lindsey Brook read the harbor's surface, as they do at the public landing, so each residual there is the harbor's level less the brook's, almost all the mismatch $\epsilon_m$ in where the two read the water, which sets its correlation in the table at 0.292, below every other gauge's, the lowest of which is 0.970.
 
 <!-- /tidemark-statistics-brook -->
 

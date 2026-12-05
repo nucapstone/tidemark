@@ -49,7 +49,6 @@ class Bullet(BaseModel, extra="forbid", frozen=True):
             path.startswith(
                 ("tests/", ".claude/docs/", ".claude/rules/", ".claude/skills/")
             )
-            or "/tests/" in path
             or path.endswith(".md")
             for path in self.paths
         )

@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { get, index, ls, put, rm } from 'cacache'
 
-import manifest                                  from '../../../../package.json' with { type: 'json' }
+import manifest                                  from '../../../../../package.json' with { type: 'json' }
 import { cacheDir }                              from '../site/paths.ts'
 import { Kit }                                   from './kit.ts'
 import * as preview                              from './preview.ts'

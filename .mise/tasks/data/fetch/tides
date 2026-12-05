@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Fetch the EC2015 tidal database, cut to every gauge's reach, and NOAA's predicted tide at each harmonic station a gauge's head reads, into `data/gauges/`, or the database again under `-- --refresh`"
+
+tidemark fetch tides "$@"

@@ -687,6 +687,39 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return self.folder() / f"{path.stem}.parquet"
 
+    def taken(
+        self,
+        config   : PipelineConfig,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> LazyFrame:
+        """
+        Keeps the usable samples `nearby` gathers that each pass at each
+        gauge reduces to its height, its Level 3 samples wherever they
+        number `min_samples`, its Level 2 samples wherever those number as
+        many instead, and none otherwise.
+
+        Args:
+            config: The settings naming the radius, every condition, and the
+                    fewest samples.
+            stations: Every gauge the catalog holds.
+            tables: The samples files to read.
+        """
+        keys   = [KEY, "cycle_number", "pass_number"]
+        usable = self.nearby(config, stations, tables, usable=True).filter("usable")
+
+        return usable.join(
+            (
+                usable.group_by(*keys, "product")
+                      .len()
+                      .filter(col("len") >= config.min_samples)
+                      .sort(col("product") == Level.L3, descending=True)
+                      .unique(keys, keep="first", maintain_order=True)
+                      .select(*keys, "product")
+            ),
+            on = [*keys, "product"]
+        )
+
     def unstaged(self, recorded: Mapping[Parts, Mapping[str, str]]) -> list[str]:
         """
         Names each part `recorded` names whose samples file the folder lacks
