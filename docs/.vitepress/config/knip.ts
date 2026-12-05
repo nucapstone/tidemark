@@ -28,8 +28,10 @@ export default defineConfig({
     // The kit's entries are the ones its manifest exports, and its own dependencies the machines it alone imports.
     kit              : { tailwind: false },
     '../tests/site'  : {
-      entry  : ['**/*.test.ts'],
-      vitest : false
+      entry              : ['**/*.test.ts'],
+      // The suite serves the sheet `katex/dist/katex.min.css` names, which the site's plugins import and no test does.
+      ignoreDependencies : ['katex'],
+      vitest             : false
     }
   }
 })

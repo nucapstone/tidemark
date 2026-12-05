@@ -17,7 +17,7 @@ export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
   // The JSX plugin's SSR helper has no file to resolve `vue` from, so the site's own copy is named.
-  resolve  : { alias: [{ find: /^vue$/, replacement: vue }] },
+  resolve  : { alias: [{ find: /^vue$/u, replacement: vue }] },
   // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
   plugins  : [stylesheets(), components(), placedModule({}), unrecorded()],
   test     : {

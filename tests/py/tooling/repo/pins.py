@@ -241,7 +241,7 @@ from tidemark.tooling.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "docs/package.json",
-                pattern     = r'"@fontsource/young-serif"',
+                pattern     = r'"@fontsource/young-serif"(?=\s*: "catalog:")',
                 replacement = '"@fontsource/young-serif-display"',
                 subject     = "title face package"
             ),
