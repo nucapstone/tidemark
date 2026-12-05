@@ -21,6 +21,7 @@ from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
+from tidemark.sources.services.schemas    import Fetched
 
 type Measure = Literal["mad", "median", "rmsd"]
 """
@@ -54,6 +55,31 @@ class Figure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The statistic, over the gauge's unscreened passes.
     """
+
+    def said(
+        self,
+        all_gauges : Iterable[dict[str, object]],
+        cycles     : dict[str, str]
+    ) -> str:
+        """
+        Writes the figure as a clause stating the statistic, the gauge, the
+        passes it covers, and the cycles of those passes.
+
+        Args:
+            all_gauges: Each gauge's row of the residuals the comparison
+                        ships.
+            cycles: The cycles each gauge's unscreened passes span.
+        """
+        row    = next(each for each in all_gauges if each[KEY] == self.gauge)
+        stated = {
+            "mad": f"a median absolute deviation of {Comparison.said(row['mad'])} cm",
+            "median" : f"a median offset of {Comparison.said(row['median'])} cm",
+            "rmsd"   : f"an RMSD of {Comparison.said(row['rmsd'])} cm"
+        }[self.measure]
+        return (
+            f"{row['label']} has {stated} over its {row['passes']} passes, "
+            f"cycles {cycles[self.gauge]}"
+        )
 
 
 class Correction(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -120,6 +146,22 @@ class Correction(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
     leading.
     """
 
+    def clauses(
+        self,
+        all_gauges : Iterable[dict[str, object]],
+        cycles     : dict[str, str]
+    ) -> list[str]:
+        """
+        Writes each figure as the clause the table and the widget both
+        state.
+
+        Args:
+            all_gauges: Each gauge's row of the residuals the comparison
+                        ships.
+            cycles: The cycles each gauge's unscreened passes span.
+        """
+        return [figure.said(all_gauges, cycles) for figure in self.figures]
+
 
 class Corrections(BaseModel, extra="forbid", frozen=True):
     """
@@ -137,11 +179,6 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
     }
     """
     The words each group opens on.
-    """
-
-    ISSUES: ClassVar[str] = "https://github.com/nucapstone/tidemark/issues"
-    """
-    Where the repository's issues stand.
     """
 
     ORDER: ClassVar[tuple[Group, ...]] = (
@@ -250,13 +287,12 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
                     "name"        : self.GROUPS[key],
                     "corrections" : [
                         {
-                            **correction.model_dump(exclude={"figures", "group"}),
-                            "figures" : [
-                                self.said(rows, cycles, figure)
-                                for figure in correction.figures
-                            ],
+                            **correction.model_dump(
+                                exclude = {"figures", "group", "issue"}
+                            ),
+                            "figures" : correction.clauses(rows, cycles),
                             "link"    : (
-                                f"{self.ISSUES}/{correction.issue}"
+                                self.issue(correction.issue)
                                 if correction.issue
                                 else None
                             )
@@ -272,30 +308,15 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
         }
 
     @staticmethod
-    def said(
-        anchors : Iterable[dict[str, object]],
-        cycles  : dict[str, str],
-        figure  : Figure
-    ) -> str:
+    def issue(number: int) -> str:
         """
-        Writes `figure` as a clause stating the statistic, the gauge, the
-        passes it covers, and the cycles of those passes.
+        Writes the address of issue `number` on the repository
+        `[project.urls]` names.
 
         Args:
-            anchors: Each gauge's row of the residuals the comparison ships.
-            cycles: The cycles each gauge's unscreened passes span.
-            figure: The figure to write.
+            number: The issue's number.
         """
-        row    = next(each for each in anchors if each[KEY] == figure.gauge)
-        stated = {
-            "mad": f"a median absolute deviation of {Comparison.said(row['mad'])} cm",
-            "median" : f"a median offset of {Comparison.said(row['median'])} cm",
-            "rmsd"   : f"an RMSD of {Comparison.said(row['rmsd'])} cm"
-        }[figure.measure]
-        return (
-            f"{row['label']} has {stated} over its {row['passes']} passes, "
-            f"cycles {cycles[figure.gauge]}"
-        )
+        return f"{Fetched.addresses()['Repository']}/issues/{number}"
 
     @classmethod
     def shipped(cls) -> Self:
@@ -334,17 +355,12 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
                         Table.cell(correction.found)
                         + (
                             f" [Issue {correction.issue}]"
-                            f"({self.ISSUES}/{correction.issue})"
+                            f"({self.issue(correction.issue)})"
                             if correction.issue
                             else ""
                         )
                         + "".join(f"[^{key}]" for key in correction.studies),
-                        Table.cell(
-                            "; ".join(
-                                self.said(rows, cycles, figure)
-                                for figure in correction.figures
-                            )
-                        )
+                        Table.cell("; ".join(correction.clauses(rows, cycles)))
                     ]
                     for correction in self.corrections
                 ]

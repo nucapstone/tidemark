@@ -6,7 +6,7 @@ package ships.
 
 from polars   import col
 from pydantic import ValidationError
-from pytest   import fixture, raises
+from pytest   import fixture, mark, param, raises
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.site.citations.schemas      import Bibliography
@@ -54,16 +54,46 @@ def test_a_figure_reads_the_statistic_of_the_gauge_from_the_shipped_residuals(
                   .filter(col(KEY) == "NWLON_8418150")
                   .row(0, named=True)
     )
-    said = Corrections.said(
+    said = Figure(gauge="NWLON_8418150", measure="rmsd").said(
         comparison.named(catalog).to_dicts(),
-        corrections.cycles(comparison),
-        Figure(gauge="NWLON_8418150", measure="rmsd")
+        corrections.cycles(comparison)
     )
 
     assert said.startswith(
         f"{row['label']} has an RMSD of {Comparison.said(row['rmsd'])} cm over its "
         f"{row['passes']} passes, cycles "
     )
+
+
+@mark.parametrize(
+    ("measure", "stated"),
+    [
+        param("mad", "a median absolute deviation of", id = "mad"),
+        param("median", "a median offset of", id = "median")
+    ]
+)
+def test_a_figure_words_each_statistic_the_way_the_page_states_it(
+    catalog     : Catalog,
+    corrections : Corrections,
+    measure     : str,
+    stated      : str
+):
+    """
+    Asserts a figure names the median absolute deviation and the median
+    offset under their own words, beside the RMSD the first case pins.
+    """
+    comparison = Comparison.shipped()
+    row        = (
+        comparison.named(catalog)
+                  .filter(col(KEY) == "NWLON_8418150")
+                  .row(0, named=True)
+    )
+    said = Figure(gauge="NWLON_8418150", measure=measure).said(
+        comparison.named(catalog).to_dicts(),
+        corrections.cycles(comparison)
+    )
+
+    assert f"has {stated} {Comparison.said(row[measure])} cm over its" in said
 
 
 def test_a_group_holding_no_correction_is_refused():

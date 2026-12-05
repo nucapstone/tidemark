@@ -62,3 +62,13 @@ Each row below is written by [`mise run docs:render`](../reproduce/tasks.md#docs
 | Judging a Result | Camp Ellis as a Sixth Anchor | Still open | Would a sixth trusted gauge make every result surer? | A copy of Portland helped as much, so it stays undecided until the gauge's survey record arrives | Saco River at Camp Ellis near Saco has a median offset of 3.5 cm over its 164 passes, cycles 1 to 59; Saco River at Camp Ellis near Saco has a median absolute deviation of 3.4 cm over its 164 passes, cycles 1 to 59 |
 
 <!-- /tidemark-corrections-table -->
+
+[^szpilka2016]: Szpilka et al. 2016. "Improvements for the Western North Atlantic, Caribbean and Gulf of Mexico ADCIRC Tidal Database (EC2015)." *Journal of Marine Science and Engineering* 4(4): 72. <https://doi.org/10.3390/jmse4040072>
+
+[^dibarboure2022]: Dibarboure et al. 2022. "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission." *Remote Sensing* 14(23): 6070. <https://doi.org/10.3390/rs14236070>
+
+[^blewitt2018]: Blewitt et al. 2018. "Harnessing the GPS Data Explosion for Interdisciplinary Science." *Eos* 99. <https://doi.org/10.1029/2018EO104623>
+
+[^blewitt2016]: Blewitt et al. 2016. "MIDAS Robust Trend Estimator for Accurate GPS Station Velocities Without Step Detection." *Journal of Geophysical Research: Solid Earth* 121(3): 2054–2068. <https://doi.org/10.1002/2015JB012552>
+
+[^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

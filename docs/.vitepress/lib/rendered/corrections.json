@@ -7,10 +7,9 @@
                     "found":
                         "Allowing for it nearly halved Bath's error and missed the pass mark by a hair, so new cycles can settle it.",
 
-                    "issue" : null,
-                    "key"   : "sasanoa-tables",
-                    "link"  : null,
-                    "name"  : "Sasanoa Tide Tables at Bath",
+                    "key"  : "sasanoa-tables",
+                    "link" : null,
+                    "name" : "Sasanoa Tide Tables at Bath",
 
                     "question":
                         "Is the error at Bath mostly the tide running differently up the river?",
@@ -32,10 +31,9 @@
                     "found":
                         "It helped Bath a lot and hurt Cutler, so it stays promising at Bath alone.",
 
-                    "issue" : null,
-                    "key"   : "measured-head",
-                    "link"  : null,
-                    "name"  : "Measured Head From the Nearest Gauge",
+                    "key"  : "measured-head",
+                    "link" : null,
+                    "name" : "Measured Head From the Nearest Gauge",
 
                     "question":
                         "Can the Seavey Island fix be repeated with the real water level at the nearest gauge in place of a prediction?",
@@ -57,10 +55,9 @@
                     "found":
                         "Too few flyovers held enough good river readings to tell.",
 
-                    "issue" : null,
-                    "key"   : "river-product",
-                    "link"  : null,
-                    "name"  : "SWOT's River Product at Bath",
+                    "key"  : "river-product",
+                    "link" : null,
+                    "name" : "SWOT's River Product at Bath",
 
                     "question":
                         "Would the satellite's river product match the gauge at Bath more closely than its ocean product?",
@@ -80,10 +77,9 @@
                     "found":
                         "Only Eastport hinted at it, and not by enough, so this version was closed.",
 
-                    "issue" : null,
-                    "key"   : "own-tide",
-                    "link"  : null,
-                    "name"  : "The Gauge's Own Tide as a Predictor",
+                    "key"  : "own-tide",
+                    "link" : null,
+                    "name" : "The Gauge's Own Tide as a Predictor",
 
                     "question":
                         "Is the satellite off by more at high tide than at low tide, or the other way around?",
@@ -109,10 +105,9 @@
                     "found":
                         "No gauge in the catalog sat inside the swath, so the orbit gave no matchup to count.",
 
-                    "issue" : null,
-                    "key"   : "calibration-orbit",
-                    "link"  : null,
-                    "name"  : "Daily Passes From the Calibration Orbit",
+                    "key"  : "calibration-orbit",
+                    "link" : null,
+                    "name" : "Daily Passes From the Calibration Orbit",
 
                     "question":
                         "Could the one-day repeat SWOT flew while it was new give many more chances to check it against the gauges?",
@@ -132,10 +127,9 @@
                     "found":
                         "It matched worse at most anchors, with Bath off by meters from pixels the product itself flags as suspect for phase unwrapping, though it ran steadier at Seavey Island.",
 
-                    "issue" : null,
-                    "key"   : "pixel-cloud",
-                    "link"  : null,
-                    "name"  : "Pixel Cloud in Place of the Level 3 Map",
+                    "key"  : "pixel-cloud",
+                    "link" : null,
+                    "name" : "Pixel Cloud in Place of the Level 3 Map",
 
                     "question":
                         "Would the satellite's unprocessed high-rate readings match the gauges better than its cleaned 2 km map?",
@@ -155,10 +149,9 @@
                     "found":
                         "The apparent gain came from averaging each pass toward many overflights, and the gauge's datum got worse.",
 
-                    "issue" : null,
-                    "key"   : "icesat2",
-                    "link"  : null,
-                    "name"  : "ICESat-2 Heights as an Outside Check",
+                    "key"  : "icesat2",
+                    "link" : null,
+                    "name" : "ICESat-2 Heights as an Outside Check",
 
                     "question":
                         "Could a laser altimeter give an outside check on the water height near each gauge?",
@@ -178,10 +171,9 @@
                     "found":
                         "It held, and the change is filed for the fetch to carry. The stored data shrank, reading took about the same CPU time, and the answers matched.",
 
-                    "issue" : 526,
-                    "key"   : "drop-derived-fields",
-                    "link"  : "https://github.com/nucapstone/tidemark/issues/526",
-                    "name"  : "Dropping Derived Level 3 Fields",
+                    "key"  : "drop-derived-fields",
+                    "link" : "https://github.com/nucapstone/tidemark/issues/526",
+                    "name" : "Dropping Derived Level 3 Fields",
 
                     "question":
                         "Can the stored Level 3 parts leave out the numbers the tables can work out again?",
@@ -204,10 +196,9 @@
                     "found":
                         "It held and is merged, so the comparison now allows for the tide difference between the pixels and the gauge.",
 
-                    "issue" : 496,
-                    "key"   : "seavey-tide",
-                    "link"  : "https://github.com/nucapstone/tidemark/issues/496",
-                    "name"  : "The Tide at Fort Point for Seavey Island",
+                    "key"  : "seavey-tide",
+                    "link" : "https://github.com/nucapstone/tidemark/issues/496",
+                    "name" : "The Tide at Fort Point for Seavey Island",
 
                     "question":
                         "Was the gauge at Seavey Island being compared with the wrong water?",
@@ -227,7 +218,6 @@
                     "found":
                         "Only Fort Point qualifies, and the secondary stations made Portland worse, since their interpolated high and low waters add noise about as large as the tide difference itself.",
 
-                    "issue"    : null,
                     "key"      : "same-fix",
                     "link"     : null,
                     "name"     : "The Seavey Island Fix at Every Gauge",
@@ -250,10 +240,9 @@
                     "found":
                         "It came close at Seavey Island, but the same models got the river at Bath badly wrong, so it stays open at Seavey Island alone.",
 
-                    "issue" : 496,
-                    "key"   : "tide-models",
-                    "link"  : "https://github.com/nucapstone/tidemark/issues/496",
-                    "name"  : "Tide Models in Place of NOAA Predictions",
+                    "key"  : "tide-models",
+                    "link" : "https://github.com/nucapstone/tidemark/issues/496",
+                    "name" : "Tide Models in Place of NOAA Predictions",
 
                     "question":
                         "Where no tide-prediction station stands nearby, can a model of the tides take its place?",
@@ -273,10 +262,9 @@
                     "found":
                         "Lining the two zeros up helps a little, and the change is written and waits for a pull request to carry it.",
 
-                    "issue" : 170,
-                    "key"   : "permanent-tide",
-                    "link"  : "https://github.com/nucapstone/tidemark/issues/170",
-                    "name"  : "Permanent Tide and Pole Tide",
+                    "key"  : "permanent-tide",
+                    "link" : "https://github.com/nucapstone/tidemark/issues/170",
+                    "name" : "Permanent Tide and Pole Tide",
 
                     "question":
                         "Do the satellite and the gauges measure height from the same zero?",
@@ -296,10 +284,9 @@
                     "found":
                         "It looked like a gain at first, then failed the test at each gauge and a shuffle control and made Machias worse, so it was set aside.",
 
-                    "issue" : null,
-                    "key"   : "track-constant",
-                    "link"  : null,
-                    "name"  : "A Constant for Each Track",
+                    "key"  : "track-constant",
+                    "link" : null,
+                    "name" : "A Constant for Each Track",
 
                     "question":
                         "Is each of the satellite's repeated paths off by a fixed amount that could be subtracted?",
@@ -319,10 +306,9 @@
                     "found":
                         "One version may still hold, and it gets a single test once each anchor has 25 passes of new data.",
 
-                    "issue" : null,
-                    "key"   : "neighbor-kriging",
-                    "link"  : null,
-                    "name"  : "A Gauge's Error Predicted From Its Neighbors",
+                    "key"  : "neighbor-kriging",
+                    "link" : null,
+                    "name" : "A Gauge's Error Predicted From Its Neighbors",
 
                     "question":
                         "If the satellite is off by some amount at nearby gauges, does that say how far off it is at the next one?",
@@ -342,10 +328,9 @@
                     "found":
                         "It looked good at the start, and every follow-up test failed.",
 
-                    "issue" : null,
-                    "key"   : "gauge-flyover",
-                    "link"  : null,
-                    "name"  : "Splitting Gauge and Flyover Effects",
+                    "key"  : "gauge-flyover",
+                    "link" : null,
+                    "name" : "Splitting Gauge and Flyover Effects",
 
                     "question":
                         "Can each mismatch be split into the part the gauge causes and the part a flyover causes?",
@@ -365,10 +350,9 @@
                     "found":
                         "Nearly all of the gain showed only in the older cycles the change was found on, and none in the newer ones.",
 
-                    "issue" : null,
-                    "key"   : "calibration-swap",
-                    "link"  : null,
-                    "name"  : "Swapping the Cross-Calibration",
+                    "key"  : "calibration-swap",
+                    "link" : null,
+                    "name" : "Swapping the Cross-Calibration",
 
                     "question":
                         "Does part of the product's own calibration step add noise near the coast?",
@@ -388,10 +372,9 @@
                     "found":
                         "It helped one gauge and hurt another by more than the tests allow.",
 
-                    "issue" : null,
-                    "key"   : "plane-kriging",
-                    "link"  : null,
-                    "name"  : "A Plane or Kriged Point Through the Samples",
+                    "key"  : "plane-kriging",
+                    "link" : null,
+                    "name" : "A Plane or Kriged Point Through the Samples",
 
                     "question":
                         "Would a smooth surface through a pass's scattered samples land closer to the gauge than their median?",
@@ -411,10 +394,9 @@
                     "found":
                         "Throwing them out changed almost nothing, but the passes it picked out led to the step at Jonesport.",
 
-                    "issue" : null,
-                    "key"   : "data-snooping",
-                    "link"  : null,
-                    "name"  : "Throwing Out Bad Passes by Data Snooping",
+                    "key"  : "data-snooping",
+                    "link" : null,
+                    "name" : "Throwing Out Bad Passes by Data Snooping",
 
                     "question":
                         "Are a few bad flyovers throwing off every gauge's numbers?",
@@ -434,10 +416,9 @@
                     "found":
                         "Almost no samples fell on uncovered flats, and leaving them out dropped no pass, so the mask changes nothing.",
 
-                    "issue" : null,
-                    "key"   : "dry-pixels",
-                    "link"  : null,
-                    "name"  : "Masking Pixels Over Dry Flats",
+                    "key"  : "dry-pixels",
+                    "link" : null,
+                    "name" : "Masking Pixels Over Dry Flats",
 
                     "question":
                         "Near the shore, does the satellite sometimes measure land that the tide has uncovered?",
@@ -457,10 +438,9 @@
                     "found":
                         "The search narrowed the cause without naming it, so no correction follows yet.",
 
-                    "issue" : null,
-                    "key"   : "sea-state",
-                    "link"  : null,
-                    "name"  : "Sea State and the Two Processing Eras",
+                    "key"  : "sea-state",
+                    "link" : null,
+                    "name" : "Sea State and the Two Processing Eras",
 
                     "question":
                         "Why do passes processed as they arrive give different residuals from the reprocessed ones, most of all in big waves?",
@@ -483,10 +463,9 @@
                     "found":
                         "These tests are what every verdict on this page was judged by, and they correct nothing themselves.",
 
-                    "issue" : null,
-                    "key"   : "held-back-data",
-                    "link"  : null,
-                    "name"  : "The Tests and the Held-Back Data",
+                    "key"  : "held-back-data",
+                    "link" : null,
+                    "name" : "The Tests and the Held-Back Data",
 
                     "question":
                         "With this many ideas tried on this little data, how does a result avoid fooling the people who found it?",
@@ -506,10 +485,9 @@
                     "found":
                         "The standard error shrank, though not enough to show a gain of a centimeter or less.",
 
-                    "issue" : null,
-                    "key"   : "datum-free",
-                    "link"  : null,
-                    "name"  : "Datum-Free Spread",
+                    "key"  : "datum-free",
+                    "link" : null,
+                    "name" : "Datum-Free Spread",
 
                     "question":
                         "Can a score be set so that small real gains are easier to see?",
@@ -529,7 +507,6 @@
                     "found":
                         "A copy of Portland helped as much, so it stays undecided until the gauge's survey record arrives.",
 
-                    "issue"    : null,
                     "key"      : "sixth-anchor",
                     "link"     : null,
                     "name"     : "Camp Ellis as a Sixth Anchor",
@@ -558,10 +535,9 @@
                     "found":
                         "The gauge itself shifted while the gauges around it did not move, and the change is recorded as a change to the instrument.",
 
-                    "issue" : 513,
-                    "key"   : "jonesport-step",
-                    "link"  : "https://github.com/nucapstone/tidemark/issues/513",
-                    "name"  : "Jonesport's Level Step",
+                    "key"  : "jonesport-step",
+                    "link" : "https://github.com/nucapstone/tidemark/issues/513",
+                    "name" : "Jonesport's Level Step",
                     "question": "Did the sea at Jonesport really drop in October 2025?",
 
                     "tried":
@@ -579,10 +555,9 @@
                     "found":
                         "It improved the agreement by a wide margin and made no other gauge worse, and the change is filed for the comparison to carry.",
 
-                    "issue" : 529,
-                    "key"   : "level-jonesport",
-                    "link"  : "https://github.com/nucapstone/tidemark/issues/529",
-                    "name"  : "Leveling Jonesport Across Its Step",
+                    "key"  : "level-jonesport",
+                    "link" : "https://github.com/nucapstone/tidemark/issues/529",
+                    "name" : "Leveling Jonesport Across Its Step",
 
                     "question":
                         "Does moving Jonesport's older readings onto the level the gauge holds now bring it closer to the satellite?",
@@ -602,10 +577,9 @@
                     "found":
                         "A few gauges do have steps, and leveling them automatically made the comparison worse, so the real steps still wait for any later check.",
 
-                    "issue" : null,
-                    "key"   : "step-scan",
-                    "link"  : null,
-                    "name"  : "Scanning Every Gauge for Steps",
+                    "key"  : "step-scan",
+                    "link" : null,
+                    "name" : "Scanning Every Gauge for Steps",
 
                     "question":
                         "Do other gauges have unrecorded steps like Jonesport's?",
@@ -625,10 +599,9 @@
                     "found":
                         "The dip could not be confirmed, and the satellite flew over only a few times in that stretch.",
 
-                    "issue" : null,
-                    "key"   : "cutler-dip",
-                    "link"  : null,
-                    "name"  : "Cutler's Summer Dip",
+                    "key"  : "cutler-dip",
+                    "link" : null,
+                    "name" : "Cutler's Summer Dip",
 
                     "question":
                         "Did the gauge at Cutler, one of the five anchors, shift in the summer of 2026?",
@@ -650,10 +623,9 @@
                     "found":
                         "No cycle brought enough data to prove any of the three, so all three are proposed for retirement.",
 
-                    "issue" : null,
-                    "key"   : "small-fixes",
-                    "link"  : null,
-                    "name"  : "Small Fixes at Eastport and Machias",
+                    "key"  : "small-fixes",
+                    "link" : null,
+                    "name" : "Small Fixes at Eastport and Machias",
 
                     "question":
                         "Were three small fixes for single gauges worth keeping?",
@@ -677,7 +649,6 @@
             "corrections" : [
                 {
                     "found" : "Checking against it made every gauge look worse.",
-                    "issue" : null,
                     "key"   : "sea-level-map",
                     "link"  : null,
                     "name"  : "A Sea-Level Map From Other Satellites",
@@ -700,10 +671,9 @@
                     "found":
                         "A first look found no connection worth following, so it stopped there.",
 
-                    "issue" : null,
-                    "key"   : "nadir-altimeter",
-                    "link"  : null,
-                    "name"  : "The Second Altimeter as a Check",
+                    "key"  : "nadir-altimeter",
+                    "link" : null,
+                    "name" : "The Second Altimeter as a Check",
 
                     "question":
                         "Does the satellite's second, nadir altimeter show the same step between the two processing eras?",
@@ -721,7 +691,6 @@
                 },
                 {
                     "found" : "None of the six changed the numbers.",
-                    "issue" : null,
                     "key"   : "physical-analogs",
                     "link"  : null,
                     "name"  : "Six Physical Models of the Residual",
@@ -744,10 +713,9 @@
                     "found":
                         "The correction ran opposite to the residuals and made them slightly worse.",
 
-                    "issue" : null,
-                    "key"   : "gnss-motion",
-                    "link"  : null,
-                    "name"  : "Daily Land Motion From GNSS",
+                    "key"  : "gnss-motion",
+                    "link" : null,
+                    "name" : "Daily Land Motion From GNSS",
 
                     "question":
                         "Is the ground rising and sinking enough to explain the gap between gauge and satellite?",
@@ -767,10 +735,9 @@
                     "found":
                         "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test.",
 
-                    "issue" : null,
-                    "key"   : "partner-gauges",
-                    "link"  : null,
-                    "name"  : "Partner Gauges on the Same Overpass",
+                    "key"  : "partner-gauges",
+                    "link" : null,
+                    "name" : "Partner Gauges on the Same Overpass",
 
                     "question":
                         "If nearby gauges disagree with the satellite in the same way on one flyover, can that be subtracted at Portland and Bar Harbor?",
@@ -794,10 +761,9 @@
                     "found":
                         "It is designed and not run, and it would pass only if most of the shared error comes from SWOT near the coast.",
 
-                    "issue" : null,
-                    "key"   : "coastal-strip",
-                    "link"  : null,
-                    "name"  : "A Coastal Strip as Its Own Check",
+                    "key"  : "coastal-strip",
+                    "link" : null,
+                    "name" : "A Coastal Strip as Its Own Check",
 
                     "question":
                         "Can the satellite's error near the coast be read from its own samples, with no gauge at all?",
@@ -817,10 +783,9 @@
                     "found":
                         "It has not run, since the data the fetch keeps leave backscatter out.",
 
-                    "issue" : null,
-                    "key"   : "backscatter",
-                    "link"  : null,
-                    "name"  : "Screening by Radar Backscatter",
+                    "key"  : "backscatter",
+                    "link" : null,
+                    "name" : "Screening by Radar Backscatter",
 
                     "question":
                         "Can samples whose radar echo does not look like open water be thrown out?",

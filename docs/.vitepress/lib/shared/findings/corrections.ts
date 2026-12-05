@@ -49,6 +49,7 @@ export const GROUPS: readonly Group[] = shipped.order.map(key => ({
   ...(shipped.groups as Readonly<Record<string, Omit<Group, 'key'>>>)[key]!,
   key
 }))
+
 /**
  * The words each verdict is written as.
  */

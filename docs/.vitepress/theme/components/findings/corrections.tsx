@@ -25,6 +25,7 @@ const PARTS = tv({
     verdict : 'caps text-quiet'
   }
 })()
+
 /**
  * The questions a fold answers, each beside the field of the correction that
  * answers it.
@@ -77,10 +78,9 @@ const section = (group: corrections.Group): VNode => (
 )
 
 /**
- * The corrections widget, which sets a picker of the
- * verdicts to show, every one or one alone, reachable by the arrow keys, over
- * each group of corrections as folds a reader opens, with the page's table
- * folded shut beneath.
+ * The corrections widget, which sets a picker of the verdicts to show, every
+ * one or one alone, reachable by the arrow keys, over each group of corrections
+ * as folds a reader opens, with the page's table folded shut beneath.
  */
 export const Corrections = defineComponent({
   name: 'Corrections',
