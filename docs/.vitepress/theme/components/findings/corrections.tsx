@@ -1,6 +1,7 @@
 import { everyValue }                                 from '@tidemark/kit/chrome'
 import { Choice }                                     from '@tidemark/kit/controls'
 import { tv }                                         from 'tailwind-variants/lite'
+import { withBase }                                   from 'vitepress'
 import { type VNode, computed, defineComponent, ref } from 'vue'
 
 import * as corrections from '../../../lib/shared/findings/corrections.ts'
@@ -38,6 +39,12 @@ const ASKED = [
 ] as const
 
 /**
+ * The page listing each study as a note, which a widget drawn on another page,
+ * as the Sandbox draws it, links across to.
+ */
+const PAGE = '/findings/corrections'
+
+/**
  * The studies a correction rests on, each linking the note the page lists it
  * under.
  */
@@ -45,7 +52,7 @@ const studies = (each: corrections.Correction): VNode | null => each.studies.len
   ? null
   : (
     <p class={PARTS.studies()}>
-      {each.studies.map(key => <a href={`#footnote-${key}`} key={key}>{corrections.citation(key)}</a>)}
+      {each.studies.map(key => <a href={`${withBase(PAGE)}#footnote-${key}`} key={key}>{corrections.citation(key)}</a>)}
     </p>
   )
 

@@ -84,8 +84,8 @@ describe('what a correction fold holds', () => {
 describe('what the corrections widget links', () => {
   test('links each study to the note the page lists it under, and each correction carrying one to its issue', () => {
     const widget = placed()
-    expect(widget.findAll('a[href^="#footnote-"]').map(link => link.attributes('href')))
-      .toContain('#footnote-baranes2026')
+    expect(widget.findAll('a[href*="#footnote-"]').map(link => link.attributes('href')))
+      .toContain('/findings/corrections#footnote-baranes2026')
     expect(widget.findAll('a[href*="/issues/"]').length)
       .toBe(corrections.GROUPS.flatMap(group => group.corrections).filter(each => each.link).length)
   })
