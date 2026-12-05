@@ -4,6 +4,9 @@
     "type": "module",
     "devDependencies": {
         "@axe-core/playwright": "catalog:",
+        "@fontsource-variable/jetbrains-mono": "catalog:",
+        "@fontsource-variable/literata": "catalog:",
+        "@fontsource/young-serif": "catalog:",
         "@iconify-json/simple-icons": "catalog:",
         "@playwright/test": "catalog:",
         "@resvg/resvg-js": "catalog:",
@@ -22,6 +25,7 @@
         "d3-array": "catalog:",
         "d3-geo": "catalog:",
         "happy-dom": "catalog:",
+        "katex": "catalog:",
         "lightningcss": "catalog:",
         "satori": "catalog:",
         "sharp": "catalog:",
