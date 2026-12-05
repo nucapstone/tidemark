@@ -812,24 +812,16 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "stepped",
-            "The passes show a step of",
-            id = "unmatched"
+            "onto the level after it, up by",
+            id = "leveled up"
         ),
         param(
-            "residuals",
-            col(KEY) == JONESPORT,
-            {"deviation": col("deviation") / 4},
+            "traces",
+            STEPPED,
+            {"residual": col("residual") - 0.1},
             "stepped",
-            "the step makes up part of its standard deviation.",
-            id = "part"
-        ),
-        param(
-            "residuals",
-            col(KEY) == JONESPORT,
-            {"deviation": 0.07},
-            "stepped",
-            "the step makes up part of its standard deviation.",
-            id = "under half the square"
+            "after it, 7.4 cm apart",
+            id = "medians crossed"
         ),
         param(
             "residuals",

@@ -101,6 +101,35 @@ class Neighbor(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             )
         )
 
+    def offset(
+        self,
+        passes         : DataFrame,
+        series         : Mapping[str, GaugeSeries],
+        window_minutes : int
+    ) -> float:
+        """
+        Measures how far the gauge's level moved against the neighbor's
+        across the step, the mean of the hourly level less the neighbor's
+        after `settled` less the mean before `shifted`, leaving out the
+        hours between them, where `leveled` sets the levels.
+
+        Args:
+            passes: The gauge's rows of the pairs table.
+            series: Each gauge's series under its key.
+            window_minutes: The most minutes apart the readings around a
+                            pass may sit.
+
+        Returns:
+            The offset in meters, which added to the readings before
+            `shifted` levels them onto the level after the step.
+        """
+        gap = col("level_navd88") - col("neighbor_navd88")
+
+        return self.leveled(passes, series, window_minutes).select(
+            gap.filter(col("time") >= self.settled).mean()
+            - gap.filter(col("time") < self.shifted).mean()
+        ).item()
+
     @model_validator(mode="after")
     def the_step_settles_after_it_shifts(self) -> Self:
         """
@@ -167,6 +196,39 @@ class Neighbors(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         Lists the key of each gauge whose published level stepped.
         """
         return [entry.station for entry in self.neighbors if entry.shifted]
+
+    def offsets(
+        self,
+        heights        : DataFrame,
+        series         : Mapping[str, GaugeSeries],
+        window_minutes : int
+    ) -> dict[str, tuple[AwareDatetime, float]]:
+        """
+        Measures the step of each gauge whose level stepped and whose passes
+        and series, and its neighbor's series, are held.
+
+        Args:
+            heights: Each pass at each gauge, holding its key and instant.
+            series: Each fetched gauge's series under its key.
+            window_minutes: The most minutes apart the readings around a
+                            pass may sit.
+
+        Returns:
+            The instant each gauge's level `shifted` and its `offset`, under
+            its key.
+        """
+        passes = heights.partition_by(KEY, as_dict=True, include_key=False)
+
+        return {
+            entry.station: (
+                entry.shifted,
+                entry.offset(passes[(entry.station,)], series, window_minutes)
+            )
+            for entry in self.neighbors
+            if entry.shifted
+            and (entry.station,)                in passes
+            and {entry.neighbor, entry.station} <= series.keys()
+        }
 
     @classmethod
     def shipped(cls) -> Self:
