@@ -260,13 +260,19 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
     def distinct(self) -> Self:
         """
         Holds each correction to a key of its own and a group the page sets
-        out.
+        out, and each one that held to the issue carrying it.
         """
         keys = [correction.key for correction in self.corrections]
         if len(keys) != len(set(keys)):
             raise ValueError("Two corrections share a key.")
         if missing := set(self.GROUPS) - {each.group for each in self.corrections}:
             raise ValueError(f"No correction sits in {sorted(missing)}.")
+        if unlinked := [
+            each.key
+            for each in self.corrections
+            if each.verdict == "held" and not each.issue
+        ]:
+            raise ValueError(f"No issue carries the held corrections {unlinked}.")
         return self
 
     def document(self, catalog: Catalog, comparison: Comparison) -> dict[str, object]:
@@ -353,15 +359,16 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
                         self.VERDICTS[correction.verdict],
                         Table.cell(correction.question),
                         (
-                            ""
-                            if correction.verdict == "held"
+                            f"[Issue {correction.issue}]"
+                            f"({self.issue(correction.issue)})"
+                            if correction.verdict == "held" and correction.issue
                             else Table.cell(correction.found)
-                        )
-                        + (
-                            f" ([Issue {correction.issue}]"
-                            f"({self.issue(correction.issue)}))"
-                            if correction.issue
-                            else ""
+                            + (
+                                f" ([Issue {correction.issue}]"
+                                f"({self.issue(correction.issue)}))"
+                                if correction.issue
+                                else ""
+                            )
                         )
                         + "".join(f"[^{key}]" for key in correction.studies),
                         Table.cell("; ".join(correction.clauses(rows, cycles)))

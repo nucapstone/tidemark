@@ -126,6 +126,18 @@ def test_a_group_holding_no_correction_is_refused():
         Corrections(corrections=(one("only"),))
 
 
+def test_a_held_correction_with_no_issue_is_refused():
+    """
+    Asserts the declaration refuses a correction that held and names no
+    issue carrying it.
+    """
+    groups = {group: one(group, group) for group in Corrections.GROUPS}
+    held   = one("held").model_copy(update={"verdict": "held"})
+
+    with raises(ValidationError, match="No issue carries"):
+        Corrections(corrections=(*groups.values(), held))
+
+
 def test_every_correction_that_held_links_the_issue_carrying_it(
     corrections: Corrections
 ):
