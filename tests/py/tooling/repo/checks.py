@@ -349,8 +349,11 @@ DRIFTS = [
             check   = SyncCheck,
             message = "installs through bun without --frozen-lockfile or "
             "--lockfile-only",
-            path        = ".mise/tasks/site/install",
-            pattern     = r'bun install --cwd docs --minimum-release-age="\$BUN_RELEASE_AGE" --frozen-lockfile --ignore-scripts',
+            path    = ".mise/tasks/site/install",
+            pattern = (
+                r'bun install --cwd docs --minimum-release-age="\$BUN_RELEASE_AGE" '
+                r"--frozen-lockfile --ignore-scripts"
+            ),
             replacement = "cd docs && bun install"
         ),
         id = "syncs-bun-chained-after-a-cd"

@@ -205,8 +205,8 @@ class Talk(BaseModel, extra="forbid", frozen=True):
     def build(self) -> CompletedProcess[str]:
         """
         Builds the talk with Vite under the package's configuration, from
-        `docs/`, with the site's packages installed there, and records the digest of every file the build read once it
-        succeeds.
+        `docs/`, with the site's packages installed there, and records the
+        digest of every file the build read once it succeeds.
 
         Returns:
             The finished build, its output held for a failure to print.

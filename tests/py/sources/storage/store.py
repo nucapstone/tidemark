@@ -1012,14 +1012,23 @@ def test_readings_pin_alike_wherever_they_hold_the_same_values(
     assert (Pinned.read(readings) == Pinned.read(READINGS.lazy())) is same
 
 
+def test_clean_leaves_a_missing_data_folder_missing(data: Store):
+    """
+    Asserts that `clean` creates nothing where `data/` does not exist yet.
+    """
+    data.root.rmdir()
+    data.clean()
+
+    assert not data.root.exists()
+
+
 def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
     Asserts that `clean` removes every fetched directory and stray file
     under `data/`, leaving `data/provided/` and `data/runs/` in place.
     """
     for name in [
-        "provided/survey.csv", "runs/json_cache",
-        "stray.txt", "swot/pass.nc"
+        "provided/survey.csv", "runs/json_cache", "stray.txt", "swot/pass.nc"
     ]:
         (data.root / name).parent.mkdir(exist_ok=True, parents=True)
         (data.root / name).touch()
@@ -1030,16 +1039,6 @@ def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     assert left == {
         "provided", "provided/survey.csv", "runs", "runs/json_cache"
     }
-
-
-def test_clean_leaves_a_missing_data_folder_missing(data: Store):
-    """
-    Asserts that `clean` creates nothing where `data/` does not exist yet.
-    """
-    data.root.rmdir()
-    data.clean()
-
-    assert not data.root.exists()
 
 
 VARIED = DataFrame(

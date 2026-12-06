@@ -1,9 +1,9 @@
 """
 Pins when `site:install` runs `bun`, running the task through `mise run
---skip-tools` over a scratch checkout holding the task and the files its
-`sources` name, all written an hour before the first run, behind a stand-in
-for `bun` that records each call in the checkout and makes `docs/node_modules/`
-as an install does, so no case reaches the registry.
+--skip-tools` over a scratch checkout holding the task and the files
+its `sources` name, all written an hour before the first run, behind
+a stand-in for `bun` that records each call in the checkout and makes
+`docs/node_modules/` as an install does, so no case reaches the registry.
 """
 
 from collections.abc import Callable
@@ -19,12 +19,15 @@ from time            import time
 pytestmark = mark.reads(".mise")
 
 INSTALLED = [
-    "install --cwd docs --minimum-release-age=259200 --frozen-lockfile --ignore-scripts --silent",
+    (
+        "install --cwd docs --minimum-release-age=259200 --frozen-lockfile "
+        "--ignore-scripts --silent"
+    ),
     "prune --cwd docs --silent"
 ]
 SOURCES = (
-    "docs/bun.lock", "docs/kit/package.json", "docs/package.json",
-    "tests/site/package.json"
+    "docs/bun.lock", "docs/kit/package.json",
+    "docs/package.json", "tests/site/package.json"
 )
 
 
@@ -169,8 +172,8 @@ def test_the_install_runs_again_once_a_source_or_its_output_changes(
 
 def test_a_second_run_with_nothing_changed_installs_nothing(checkout: Path):
     """
-    Asserts that a run after an install that passed, with no manifest,
-    the lockfile, nor `docs/node_modules/` changed since, runs no `bun` command
+    Asserts that a run after an install that passed, with no manifest, the
+    lockfile, nor `docs/node_modules/` changed since, runs no `bun` command
     and exits 0.
     """
     run_install(checkout)

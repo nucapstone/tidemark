@@ -1060,9 +1060,9 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     """
     Asserts that a replay of the working tree links each entry of the local
     store but its `runs/` into its clone's `data/`, dropping a link to
-    `runs/` the clone already holds, and installs the clone's toolchain and packages with
-    neither `mise` nor `uv` held offline, so a clone whose lockfiles pin
-    what the caches lack downloads it.
+    `runs/` the clone already holds, and installs the clone's toolchain and
+    packages with neither `mise` nor `uv` held offline, so a clone whose
+    lockfiles pin what the caches lack downloads it.
     """
     replay = Replay(tag=None)
     store  = Store()

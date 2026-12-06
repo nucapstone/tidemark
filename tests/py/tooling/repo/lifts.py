@@ -37,13 +37,15 @@ DRY        = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
 LISTING  = ["mise", "tasks", "ls", FakeProcess.any()]
+AGE      = "--minimum-release-age=259200"
 MANIFEST = {
     "catalog"         : {"vite": "8.3.0"},
     "devDependencies" : {"katex": "0.18.2", "vite": "catalog:"},
     "overrides"       : {"katex": "0.18.2"}
 }
-AGE      = "--minimum-release-age=259200"
-UPDATE   = ["bun", "update", "--ignore-scripts", "--lockfile-only", AGE]
+
+UPDATE = ["bun", "update", "--ignore-scripts", "--lockfile-only", AGE]
+
 NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
 OUTDATED = ["mise", "outdated", "--bump", "--json"]
 PINNED   = "a" * 40
@@ -61,7 +63,8 @@ PIPED = (
     "| vite (dev)      | 8.3.0   | 8.3.0  | 8.3.3  |\n"
     "|---------------------------------------------|\n"
 )
-TARGET  = "b" * 40
+TARGET = "b" * 40
+
 COLORED = (
     "\x1b[1mbun outdated\x1b[0m\n"
     f"{BAR} \x1b[34mPackage\x1b[0m {BAR} Current {BAR} Update {BAR} Latest {BAR}\n"
@@ -322,8 +325,8 @@ def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one
 ):
     """
     Asserts that the site report lifts a package to the newest stable
-    release older than the window `.mise/config.toml` sets, passing over a later
-    release inside it, and makes no lift of a package whose only newer
+    release older than the window `.mise/config.toml` sets, passing over a
+    later release inside it, and makes no lift of a package whose only newer
     release is inside it.
     """
     bar    = "\N{BOX DRAWINGS LIGHT VERTICAL}"
@@ -871,10 +874,11 @@ def test_the_site_write_pins_each_release_and_refreshes_the_lockfile_where_one_l
 ):
     """
     Asserts that the write pins each latest release exactly in
-    `docs/package.json`, in its `catalog` where one holds the package, moves the `overrides` entry holding the same package
-    with it, and refreshes the lockfile through `bun update`, and that a
-    lift holding no site pin leaves the manifest as it stands and runs no
-    `bun update`, which would move the packages beneath the pins.
+    `docs/package.json`, in its `catalog` where one holds the package, moves
+    the `overrides` entry holding the same package with it, and refreshes
+    the lockfile through `bun update`, and that a lift holding no site pin
+    leaves the manifest as it stands and runs no `bun update`, which would
+    move the packages beneath the pins.
     """
     manifest = tree("docs/package.json", dumps(MANIFEST))
     tree(".mise/config.toml", '[env]\nBUN_RELEASE_AGE = "259200"\n')

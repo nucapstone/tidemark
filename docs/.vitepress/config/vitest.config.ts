@@ -16,7 +16,7 @@ export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
   // The JSX plugin's virtual helper imports `vue` from the repository root, which holds no `node_modules`.
-  resolve  : { alias: [{ find: /^vue$/, replacement: fileURLToPath(import.meta.resolve('vue')) }] },
+  resolve  : { alias: [{ find: /^vue$/u, replacement: fileURLToPath(import.meta.resolve('vue')) }] },
   // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
   plugins  : [stylesheets(), components(), placedModule({}), unrecorded()],
   test     : {

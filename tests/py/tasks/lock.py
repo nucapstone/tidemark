@@ -313,8 +313,8 @@ def test_two_release_windows_that_differ_fail_the_task_naming_both_files(
     uv          : str
 ):
     """
-    Pins that the task fails where the window `pyproject.toml` sets and the
-    one `.mise/config.toml` sets differ, naming both files and the two
+    Pins that the task fails where the window `pyproject.toml` sets and
+    the one `.mise/config.toml` sets differ, naming both files and the two
     windows.
     """
     audited.drift(file, pattern, replacement)
@@ -974,8 +974,12 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
             "bun audit",
             "bun install --minimum-release-age=259200 --dry-run --frozen-lockfile",
             AUDIT,
-            CHECK, GENERATE, INSTALL,
-            LOCK, MINIMUM, "uv audit --locked",
+            CHECK,
+            GENERATE,
+            INSTALL,
+            LOCK,
+            MINIMUM,
+            "uv audit --locked",
             *(f"uv audit --locked --script {script}" for script in scripts)
         ]
     )
@@ -1100,9 +1104,9 @@ def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
 ):
     """
     Pins that the resolvers `relock` runs, given the window `pyproject.toml`
-    and `.mise/config.toml` set, lock a package served at one release older than
-    the window and one inside it at the older release, in `uv.lock` and in
-    `bun.lock` alike.
+    and `.mise/config.toml` set, lock a package served at one release older
+    than the window and one inside it at the older release, in `uv.lock` and
+    in `bun.lock` alike.
     """
     window = loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
         "tool"
@@ -1129,8 +1133,10 @@ def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
     run([which("uv"), "lock", "--no-locked"], check=True, cwd=tmp_path / "uv")
     run(
         [
-            which("bun"), "install", "--lockfile-only",
-            f"--minimum-release-age={age}", f"--registry={registry}/"
+            which("bun"),
+            "install", "--lockfile-only",
+            f"--minimum-release-age={age}",
+            f"--registry={registry}/"
         ],
         check = True,
         cwd   = tmp_path / "bun"

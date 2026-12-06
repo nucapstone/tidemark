@@ -122,9 +122,9 @@ class SyncCheck(Check):
         line runs `bunx`, and a task runs a tool from `node_modules/.bin`
         instead. A `bun add`, `install`, `outdated`, or `update` carries
         `--minimum-release-age`, which holds a new release back as
-        `exclude-newer` does for uv. Where `node_modules` lacks the tool, `bunx` downloads its
-        newest release, and `bunx --no-install` runs the copy an earlier
-        download left in bun's temporary directory.
+        `exclude-newer` does for uv. Where `node_modules` lacks the tool,
+        `bunx` downloads its newest release, and `bunx --no-install` runs
+        the copy an earlier download left in bun's temporary directory.
 
         Returns:
             The rule the line breaks, or `None` where it runs nothing these
@@ -141,7 +141,10 @@ class SyncCheck(Check):
                     "--lockfile-only"
                 )
             if args[:1] == ("bun",) and args[1:2] in (
-                ("add",), ("install",), ("outdated",), ("update",)
+                ("add",),
+                ("install",),
+                ("outdated",),
+                ("update",)
             ) and not any(
                 arg.startswith("--minimum-release-age=") for arg in args
             ):

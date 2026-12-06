@@ -528,12 +528,11 @@ class Site(Manager):
         """
         Builds the lift of the package `name` from `current` to the newest
         stable release no later than `newest` that is older than the window
-        `BUN_RELEASE_AGE` sets in `.mise/config.toml`, dated through
-        `bun info`, with each advisory `audited` names against the package
-        whose range leaves it out, or nothing where no release inside that
-        bound passes `current`.
-        A version PEP 440 cannot read is passed over, since npm's semver
-        allows one only with a prerelease tag.
+        `BUN_RELEASE_AGE` sets in `.mise/config.toml`, dated through `bun
+        info`, with each advisory `audited` names against the package whose
+        range leaves it out, or nothing where no release inside that bound
+        passes `current`. A version PEP 440 cannot read is passed over,
+        since npm's semver allows one only with a prerelease tag.
         """
         published = from_json(
             check_output(
@@ -576,14 +575,14 @@ class Site(Manager):
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the rows of the table `bun outdated` draws, in the ASCII form
-        a pipe receives and the box-drawing form a terminal receives, its
-        package, its current version, the newest its range admits, and its
-        latest release, without the ` *` Bun adds where `--minimum-release-age`
-        holds the true latest back, beside the advisories `bun audit`
-        reports. Output holding nothing past the version line Bun prints
-        first yields no lift, and output holding more lines yet no row
-        raises an error naming `bun outdated`.
+        Reads the rows of the table `bun outdated` draws, in the
+        ASCII form a pipe receives and the box-drawing form a terminal
+        receives, its package, its current version, the newest its range
+        admits, and its latest release, without the ` *` Bun adds where
+        `--minimum-release-age` holds the true latest back, beside the
+        advisories `bun audit` reports. Output holding nothing past the
+        version line Bun prints first yields no lift, and output holding
+        more lines yet no row raises an error naming `bun outdated`.
         """
         drawn = Text.from_ansi(
             check_output(
@@ -619,8 +618,8 @@ class Site(Manager):
     @classmethod
     def window(cls, root: Path = Path()) -> int:
         """
-        Reads the seconds the `.mise/config.toml` under `root` holds a
-        release back for, which its `BUN_RELEASE_AGE` sets for Bun's
+        Reads the seconds the `.mise/config.toml` under `root` holds
+        a release back for, which its `BUN_RELEASE_AGE` sets for Bun's
         `--minimum-release-age`.
         """
         return int(
@@ -633,9 +632,9 @@ class Site(Manager):
 
     def write(self, root: Path):
         """
-        Writes each latest release into `docs/package.json` as an exact pin,
-        in its `catalog` where the catalog holds the package, and into the
-        `overrides` entry holding the same package where one does, then
+        Writes each latest release into `docs/package.json` as an exact
+        pin, in its `catalog` where the catalog holds the package, and into
+        the `overrides` entry holding the same package where one does, then
         refreshes `docs/bun.lock` through `bun update`, which moves each
         package the lockfile resolves beneath the pins to the newest release
         its declared range admits. A lift holding no site pin writes neither
@@ -647,8 +646,8 @@ class Site(Manager):
         path     = root / self.folder / "package.json"
         manifest = from_json(path.read_text(encoding="utf-8"))
         for lift in self.lifts:
-            pins = manifest["catalog" if lift.name in manifest["catalog"] else "devDependencies"]
-            pins[lift.name] = lift.newest
+            group = "catalog" if lift.name in manifest["catalog"] else "devDependencies"
+            manifest[group][lift.name] = lift.newest
             if lift.name in manifest.get("overrides", {}):
                 manifest["overrides"][lift.name] = lift.newest
         path.write_text(f"{dumps(manifest, indent=4)}\n", encoding="utf-8")
