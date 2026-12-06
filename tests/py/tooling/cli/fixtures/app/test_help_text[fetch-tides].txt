@@ -166,6 +166,13 @@ the box it cuts the database to.
 │                              track a usable sample lies, 0 by default, which │
 │                              keeps every sample however near the track.      │
 │                              [default: 0]                                    │
+│ --min-pass-share FLOAT       The least share of the passes the default       │
+│                              setting keeps at each gauge a sweep scores that │
+│                              another setting keeps there to be scored at     │
+│                              all, half by default, so a setting keeping a    │
+│                              few passes at a gauge cannot win on the chance  │
+│                              their residuals fall close together. [default:  │
+│                              0.5]                                            │
 │ --min-passes INT             The fewest passes a row of the findings tables  │
 │                              rests on, each holding at least min_samples     │
 │                              samples at one gauge, and the fewest each       │

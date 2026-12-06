@@ -510,6 +510,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "A number",
+                    "default"    : "0.5",
+                    "flag"       : false,
+                    "help"       :
+                        "The least share of the passes the default setting keeps at each gauge a sweep scores that another setting keeps there to be scored at all, half by default, so a setting keeping a few passes at a gauge cannot win on the chance their residuals fall close together.",
+                    "left"       : "Default `0.5`",
+                    "name"       : "--min-pass-share",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "4",
                     "flag"       : false,
@@ -1155,6 +1168,19 @@
                         "The nearest in meters to the satellite's nadir track a usable sample lies, 0 by default, which keeps every sample however near the track.",
                     "left"       : "Default `0`",
                     "name"       : "--min-cross-track-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "0.5",
+                    "flag"       : false,
+                    "help"       :
+                        "The least share of the passes the default setting keeps at each gauge a sweep scores that another setting keeps there to be scored at all, half by default, so a setting keeping a few passes at a gauge cannot win on the chance their residuals fall close together.",
+                    "left"       : "Default `0.5`",
+                    "name"       : "--min-pass-share",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
