@@ -327,8 +327,9 @@ class Reduction(StrEnum):
     so a sample at the edge of the radius weighs e⁻² of one at the gauge.
     `WEIGHTED` weights each sample by the inverse square of the random error
     the product states for it, and gives no height where the product states
-    none. `PLANE` fits a plane to the samples by least squares and reads its
-    height at the gauge.
+    none. `PLANE` fits a plane to the samples by least squares and reads
+    its height at the gauge, giving none where the samples lie on one line,
+    which leaves the plane's tilt across that line unfixed.
     """
 
     GAUSSIAN         = auto()

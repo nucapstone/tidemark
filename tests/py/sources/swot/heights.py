@@ -172,6 +172,17 @@ def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
     assert row["uncertainty"] == row[uncertainty.column]
 
 
+def test_the_bootstrap_leaves_out_each_resample_giving_no_height():
+    """
+    Asserts that the bootstrap of linear interpolation across the grid
+    around the gauge reads its standard error from the resamples that keep
+    the gauge inside their samples, where some leave it outside.
+    """
+    config = PipelineConfig(reduction=Reduction.LINEAR)
+
+    assert grid(PLANE).reduced(config, default_rng(0))["uncertainty_bootstrap"] > 0
+
+
 def test_the_clip_empties_a_height_past_its_deviations():
     """
     Asserts that the clip empties each height further than the set number of
@@ -203,17 +214,6 @@ def test_the_clip_leaves_an_outlier_out_of_every_column():
     assert row["time_end"] == 1_700_000
 
 
-def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
-    """
-    Asserts that the deviation is the median distance of the heights from
-    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
-    it was.
-    """
-    assert Gathered.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
-        1 / ndtri(0.75)
-    )
-
-
 # Each height is 1 m plus 1 mm for each meter east and 2 mm for each meter
 # north of the gauge, a plane every reduction reading position recovers.
 PLANE = [1.0 + 0.001 * east + 0.002 * north for north in (
@@ -228,6 +228,17 @@ def test_each_reduction_reads_a_symmetric_plane_at_its_center(reduction: Reducti
     gauge at the plane's height above the gauge.
     """
     assert grid(PLANE).center(PipelineConfig(reduction=reduction)) == approx(1.0)
+
+
+def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
+    """
+    Asserts that the deviation is the median distance of the heights from
+    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
+    it was.
+    """
+    assert Gathered.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
+        1 / ndtri(0.75)
+    )
 
 
 def test_the_gaussian_weighs_a_sample_by_half_the_radius():
@@ -285,6 +296,30 @@ def test_the_nearest_sample_ignores_an_empty_height():
     assert replace(sample, distances=distances).center(
         PipelineConfig(reduction=Reduction.NEAREST)
     ) == approx(PLANE[5])
+
+
+def test_the_plane_gives_no_height_across_samples_on_one_line():
+    """
+    Asserts that the plane fit gives no height, and the pass no row, where
+    the samples lie on one line beside the gauge, since that leaves the
+    plane's tilt toward the gauge unfixed, rather than the height near zero
+    the least-norm fit gives.
+    """
+    north = arange(-2_500.0, 3_000.0, 1_000.0)
+    east  = full(6, 2_000.0)
+    line  = Gathered(
+        distances = hypot(east, north),
+        east      = east,
+        errors    = full(6, 0.03),
+        heights   = full(6, 1.0),
+        instants  = 1_000_000 + 100_000 * arange(6),
+        north     = north,
+        terms     = {}
+    )
+    config = PipelineConfig(reduction=Reduction.PLANE)
+
+    assert isnan(line.center(config))
+    assert line.reduced(config, default_rng(0)) is None
 
 
 def test_the_plane_reads_the_gauge_off_samples_on_one_side():

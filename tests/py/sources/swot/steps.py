@@ -1124,8 +1124,9 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
         "product"         : Level.L2,
         "quality_removed" : 0.0,
         "samples"         : 8,
-        "usable"          : 6,
+        "track_removed"   : 0.0,
         "surface_removed" : approx(0.25),
+        "usable"          : 6,
         "usable_passes"   : 1,
         KEY               : GAUGE
     }
@@ -1133,6 +1134,29 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     assert level3["usable_passes"] == 0
     assert level3["coast_removed"] == 0.0
     assert level3["surface_removed"] is None
+    assert level3["track_removed"] == 0.0
+
+
+@mark.usefixtures("converted")
+def test_the_selection_reports_the_share_the_cross_track_window_removes():
+    """
+    Asserts that a cross-track window ending short of the samples, each 30
+    km from the nadir track, removes every sample at each level and leaves
+    no pass usable.
+    """
+    surrounding(4, Level.L3)
+    surrounding(4, Level.L2)
+    config = PipelineConfig(max_cross_track_m=20_000)
+
+    report = steps.selection(
+        config,
+        reduced(),
+        taken(config),
+        Catalog.shipped().stations
+    )
+
+    assert report["track_removed"].to_list() == [1.0, 1.0]
+    assert report["usable_passes"].to_list() == [0, 0]
 
 
 @mark.parametrize("level", list(Level))
