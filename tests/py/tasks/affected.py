@@ -401,10 +401,10 @@ def test_a_change_to_a_file_every_test_reads_runs_every_test_once(
     whole       : bool
 ):
     """
-    Pins that mise runs `py:whole` before `py:affected` once the contents of
-    a manifest, the lockfile, `.mise/config.toml`, or a file that compiled
-    code reads change, and on no run after it, which prints that its sources
-    are up to date.
+    Pins that mise runs `py:whole` before `py:affected`, each handing
+    `pytest` the record, once the contents of a manifest, the lockfile,
+    `.mise/config.toml`, or a file that compiled code reads change, and on
+    no run after it, which prints that its sources are up to date.
     """
     mise(monkeypatch, mised, "0")
     mised.written(change)
@@ -414,9 +414,10 @@ def test_a_change_to_a_file_every_test_reads_runs_every_test_once(
     assert (
         second.stdout.count("--testmon-noselect"),
         second.stdout.count("--testmon-forceselect"),
+        second.stdout.count("-p tidemark.tooling.repo.reads --reads="),
         third.stdout.count("--testmon-noselect"),
         "[py:whole] sources up-to-date" in third.stderr
-    ) == (int(whole), 1, 0, True)
+    ) == (int(whole), 1, int(whole) + 1, 0, True)
 
 
 def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repository):
