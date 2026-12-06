@@ -924,7 +924,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The names of the steps to compute, or none for every step.",
+                        "The names of the steps to compute, or none for every step but the sweep and the tables reading it.",
                     "left"       : "Optional",
                     "name"       : "STEPS",
                     "positional" : true,
@@ -1537,7 +1537,7 @@
             "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
             "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release spans, one for each source and, for each SWOT file, one beside one for each cycle, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
             "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
-            "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
+            "Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
             "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
             "Updates the data and the tables the package ships for the open issue `--issue` names, running each step below once the one before it succeeds."
         ],

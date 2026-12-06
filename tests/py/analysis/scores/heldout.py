@@ -6,7 +6,7 @@ error resampling whole tracks gives.
 """
 
 from math   import sqrt
-from polars import DataFrame, col, lit
+from polars import DataFrame, Int64, col, concat, lit
 from pytest import approx, fixture, mark
 
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -46,10 +46,53 @@ def held() -> HeldOut:
 
     return HeldOut(
         config    = PipelineConfig(),
+        default   = 1,
         residuals = DataFrame(
             [*rows, {**rows[0], "residual": 9.0, KEY: "Hohonu_tide_Bath_ME"}]
         )
     )
+
+
+def test_a_setting_keeping_too_few_passes_at_a_gauge_is_left_out(held: HeldOut):
+    """
+    Asserts that a setting keeping under half the passes the default keeps
+    at one anchor, or none at one, is neither scored nor chosen, whereas one
+    keeping half of them at every gauge is.
+    """
+    def copied(kept: dict[str, int], setting: int) -> DataFrame:
+        """
+        Copies the default's residuals under `setting`, keeping at each
+        gauge `kept` names only that many of its passes.
+        """
+        return (
+            held.residuals.with_columns(setting=lit(setting, Int64))
+                .filter(
+                    col("cycle_number")
+                    < col(KEY).replace_strict(kept, default=4, return_dtype=Int64)
+                )
+        )
+
+    swept = HeldOut(
+        config    = held.config,
+        default   = 1,
+        residuals = concat(
+            [
+                held.residuals,
+                copied({"NWLON_8410140": 1}, 2),
+                copied({"NWLON_8411060": 0}, 3),
+                copied({"NWLON_8410140": 2}, 4)
+            ]
+        )
+    )
+
+    assert swept.covered.to_list() == [1, 4]
+    assert (
+        swept.scores["setting"]
+        .unique()
+        .sort()
+        .to_list()
+    ) == [1, 4]
+    assert set(swept.chosen["setting"]) <= {1, 4}
 
 
 def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
@@ -65,6 +108,7 @@ def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
     )
     spread = HeldOut(
         config    = held.config,
+        default   = 1,
         residuals = (
             held.residuals.filter(col(KEY) != "Hohonu_tide_Bath_ME")
                 .vstack(bath)
@@ -153,7 +197,11 @@ def test_the_setting_chosen_for_an_anchor_never_reads_its_own_residuals(held: He
             noisy["residual"] * 0 + 0.35
         )
     )
-    both     = HeldOut(config=held.config, residuals=held.residuals.vstack(exact))
+    both = HeldOut(
+        config    = held.config,
+        default   = 1,
+        residuals = held.residuals.vstack(exact)
+    )
     eastport = both.chosen.filter(station="NWLON_8410140").row(0, named=True)
 
     assert eastport["setting"] == 1
@@ -175,6 +223,7 @@ def test_the_standard_error_resamples_whole_tracks_and_repeats_with_its_seed(
     """
     alike = HeldOut(
         config    = held.config,
+        default   = 1,
         residuals = held.residuals.with_columns(pass_number=10, residual=0.35)
     )
 

@@ -686,13 +686,21 @@ class PipelineConfig(
     lies, 0 by default, which keeps every sample however near the track.
     """
 
-    min_passes: Annotated[int, Field(ge=2)] = 4
+    min_pass_share: Annotated[float, Field(gt=0, le=1)] = 0.5
     """
     The fewest passes a row of the findings tables rests on, each holding
     at least `min_samples` samples at one gauge, and the fewest each window
     around a known change holds for a jump, 4 by default, the fewest passes
     any gauge held in the project's comparison of the High Rate pixel cloud
     with Level 2 and Level 3 Unsmoothed.
+    """
+
+    min_passes: Annotated[int, Field(ge=2)] = 4
+    """
+    The least share of the passes the default setting keeps at each gauge
+    a sweep scores that another setting keeps there to be scored at all,
+    half by default, so a setting keeping a few passes at a gauge cannot
+    win on the chance their residuals fall close together.
     """
 
     min_samples: Annotated[int, Field(ge=2)] = 5

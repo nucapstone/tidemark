@@ -8,11 +8,11 @@ each gauge.
 
 from dataclasses       import dataclass, fields, replace
 from math              import pi, sqrt
-from numpy             import argmin, column_stack, errstate, exp, inf, isfinite, isinf, median, moveaxis, nan
-from numpy             import nanmedian, ndarray, ones_like, stack, take_along_axis, vectorize, where
+from numpy             import argmin, argsort, column_stack, errstate, exp, full, inf, isfinite, isinf, median, moveaxis
+from numpy             import nan, nanmedian, ndarray, ones_like, stack, take_along_axis, vectorize, where
 from numpy.linalg      import pinv
 from numpy.random      import Generator
-from polars            import DataFrame
+from polars            import DataFrame, Series, col, struct
 from scipy.interpolate import griddata
 from scipy.spatial     import QhullError
 from scipy.stats       import bootstrap, median_abs_deviation
@@ -99,10 +99,11 @@ class Gathered:
                 )[..., 0]
             case Reduction.PLANE:
                 # (..., n, 3), a one beside each held sample's position, zeros elsewhere
-                design = stack(
-                    [ones_like(self.east), self.east, self.north],
-                    axis = -1
-                ) * held[..., None]
+                design = where(
+                    held[..., None],
+                    stack([ones_like(self.east), self.east, self.north], axis=-1),
+                    0.0
+                )
                 return (
                     pinv(design) @ where(held, self.heights, 0.0)[..., None]
                 )[..., 0, 0]
@@ -155,6 +156,25 @@ class Gathered:
             terms = {name: values[held] for name, values in self.terms.items()},
             **{
                 field.name: getattr(self, field.name)[held]
+                for field in fields(self)
+                if field.name != "terms"
+            }
+        )
+
+    def nearest(self, count: int) -> Self:
+        """
+        Narrows each stack of samples to the `count` nearest the gauge among
+        those whose height holds a value, NaN filling a stack holding fewer.
+        """
+        order = argsort(
+            where(isfinite(self.heights), self.distances, inf),
+            axis = -1
+        )[..., :count]
+
+        return replace(
+            self,
+            **{
+                field.name: take_along_axis(getattr(self, field.name), order, axis=-1)
                 for field in fields(self)
                 if field.name != "terms"
             }
@@ -261,6 +281,46 @@ class Gathered:
         } | {name: float(median(values)) for name, values in kept.terms.items()}
 
         return row | {"uncertainty": row[config.uncertainty.column]}
+
+    @classmethod
+    def stacked(cls, frame: DataFrame, keys: list[str]) -> tuple[DataFrame, Self]:
+        """
+        Reads the samples of every pass `frame` holds into one stack, a row
+        of each array per pass and a sample per entry along the last axis,
+        each row padded with NaN past the samples of its pass, so one call
+        of `clipped` and `center` reduces every pass at once.
+
+        Args:
+            frame: One row per sample, sorted by `keys`, with the height
+                   on NAVD 88 as `height_navd88` beside the columns `read`
+                   reads.
+            keys: The columns naming a pass.
+
+        Returns:
+            The keys of each pass in the order of the rows, beside the
+            stack.
+        """
+        placed = frame.select(
+            row  = struct(keys).rle_id(),
+            slot = col(keys[0]).cum_count().over(keys) - 1
+        )
+        rows, slots = placed["row"].to_numpy(), placed["slot"].to_numpy()
+
+        def padded(column: Series) -> ndarray:
+            values              = full((rows.max() + 1, slots.max() + 1), nan)
+            values[rows, slots] = column.to_numpy()
+
+            return values
+
+        return frame.select(keys).unique(maintain_order=True), cls(
+            distances = padded(frame["distance"]),
+            east      = padded(frame["east"]),
+            errors    = padded(frame["sample_uncertainty"]),
+            heights   = padded(frame["height_navd88"]),
+            instants  = padded(frame["time"].dt.epoch("us")),
+            north     = padded(frame["north"]),
+            terms     = {}
+        )
 
     def weights(self, config: PipelineConfig) -> ndarray:
         """

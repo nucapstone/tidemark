@@ -743,7 +743,7 @@ tidemark present 1.0 --slide 7.2
 
 ### `tidemark run`
 
-Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.
+Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.
 
 Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed, the steps it read back, and the tables it saved into the run's directory.
 
@@ -755,7 +755,7 @@ tidemark run [OPTIONS] [ARGS...]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `STEPS` | Text, any number of times | Optional | *The names of the steps to compute, or none for every step* |
+| `STEPS` | Text, any number of times | Optional | *The names of the steps to compute, or none for every step but the sweep and the tables reading it* |
 | `--clip-deviations` | A number | Optional | *The most standard deviations a sample's height may sit from the median of its pass's samples at one gauge for the reduction to keep it, each standard deviation read as the median absolute deviation of those heights scaled by 1/Φ⁻¹(3/4), about 1.4826, or none to keep every sample. Bazzi and colleagues dropped every sample past two standard deviations read this way before comparing an acquisition with a gauge, and Lichtman and colleagues every sample of a pass past three median absolute deviations, about two standard deviations over normally distributed heights, whereas Vega-Gimenez and colleagues filtered outliers at 3.5 median absolute deviations* |
 | `--collection-short-name` | Text | Default `SWOT_L2_LR_SSH_D` | *The Earthdata name of the SWOT data collection every pass is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product, Version D`, which holds all four files the mission writes for each pass and lists passes that the collection of each file alone leaves out* |
 | `--collection-variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Default `expert` | *The file of the four the collection holds that a Level 2 fetch reads for every pass ahead of the Unsmoothed file, or the Unsmoothed file alone where this setting names it, and from whose parts the `tracks` step reads each nadir track. The default is the Expert file, which carries every variable of the Basic and WindWave files beside the terms of each correction applied to it* |

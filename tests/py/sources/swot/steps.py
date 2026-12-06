@@ -14,7 +14,7 @@ from common.graphs   import built
 from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
-from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
+from polars          import DataFrame, Datetime, Int64, LazyFrame, col, concat, duration, int_range, lit, select
 from polars.testing  import assert_frame_equal
 from pytest          import MonkeyPatch, approx, fixture, mark, raises
 from unittest.mock   import MagicMock
@@ -1050,6 +1050,30 @@ def test_nearby_keeps_the_samples_within_the_radius_beside_their_distance():
     assert nearby[KEY].unique().to_list() == [GAUGE]
     assert nearby.sort("distance")["distance"].to_list() == approx(
         [500.0 * (k + 1) for k in range(10)]
+    )
+
+
+@mark.usefixtures("data")
+@mark.parametrize("level", list(Level))
+def test_gathering_samples_read_further_out_gives_what_nearby_reads(level: Level):
+    """
+    Asserts that `Samples.gathered` reads the samples `Samples.near` reads
+    at a wider radius, narrowed to the search radius, as `nearby` reads them
+    at that radius, beside each column it is handed to keep.
+    """
+    surrounding(12, level)
+    config   = PipelineConfig()
+    snapshot = taken(config)
+    wider    = snapshot.record.near(8_000, Catalog.shipped().stations, snapshot.paths)
+
+    assert_frame_equal(
+        snapshot.record.gathered(
+            config,
+            wider.filter(col("distance") <= config.radius_m),
+            "coastline_distance"
+        ).collect().drop("coastline_distance"),
+        near(config).collect(),
+        check_row_order = False
     )
 
 

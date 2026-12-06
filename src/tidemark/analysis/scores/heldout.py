@@ -6,9 +6,10 @@ its residuals read against the network offset the other anchors set, as
 states the score, for the sweep `tidemark run` computes.
 """
 
+from functools    import cached_property
 from numpy        import sqrt
 from numpy.random import default_rng
-from polars       import DataFrame, Float64, Int64, col, concat
+from polars       import DataFrame, Float64, Int64, Series, col, concat
 from pydantic     import BaseModel, InstanceOf
 
 from tidemark.analysis.matchup.measures import rms
@@ -29,7 +30,13 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     config: PipelineConfig
     """
-    The settings naming the anchors, the resamples, and the seed.
+    The settings naming the anchors, the gauges scored apart, the share of
+    the default's passes a setting keeps, the resamples, and the seed.
+    """
+
+    default: int
+    """
+    The setting `config` itself names, by its place among the settings.
     """
 
     residuals: InstanceOf[DataFrame]
@@ -39,7 +46,7 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     less the gauge's level in meters.
     """
 
-    @property
+    @cached_property
     def anchored(self) -> DataFrame:
         """
         Reads each anchor's residuals under each setting against the network
@@ -63,14 +70,18 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             departure = col("residual") - col("offset")
         )
 
-    @property
+    @cached_property
     def anchors(self) -> DataFrame:
         """
-        Narrows the residuals to the anchors `scored_anchors` names.
+        Narrows the residuals to the anchors `scored_anchors` names under
+        each setting `covered` keeps.
         """
-        return self.residuals.filter(col(KEY).is_in(self.config.scored_anchors))
+        return self.residuals.filter(
+            col(KEY).is_in(self.config.scored_anchors),
+            col("setting").is_in(self.covered.implode())
+        )
 
-    @property
+    @cached_property
     def chosen(self) -> DataFrame:
         """
         Chooses a setting for each anchor held out on the other anchors
@@ -114,7 +125,34 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             .sort(KEY)
         )
 
-    @property
+    @cached_property
+    def covered(self) -> Series:
+        """
+        Names each setting keeping, at every anchor `scored_anchors` names
+        and every gauge `spread_gauges` names, at least `min_pass_share` of
+        the passes the default setting keeps there.
+        """
+        gauges = [*self.config.scored_anchors, *self.config.spread_gauges]
+        counts = self.residuals.filter(col(KEY).is_in(gauges)).group_by(
+            "setting",
+            KEY
+        ).len()
+        floors = counts.filter(setting=self.default).select(
+            KEY,
+            floor = col("len") * self.config.min_pass_share
+        )
+
+        return (
+            (
+                counts.join(floors, on=KEY)
+                      .group_by("setting")
+                      .agg((col("len") >= col("floor")).sum() == floors.height)
+                      .filter("len")
+            )["setting"]
+                  .sort()
+        )
+
+    @cached_property
     def medians(self) -> DataFrame:
         """
         Takes each anchor's median residual under each setting, the value
@@ -122,7 +160,7 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return self.anchors.group_by("setting", KEY).agg(col("residual").median())
 
-    @property
+    @cached_property
     def scores(self) -> DataFrame:
         """
         Scores each setting at each anchor held out, and across every
@@ -154,7 +192,7 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             how = "diagonal"
         ).sort("setting", KEY, nulls_last=True)
 
-    @property
+    @cached_property
     def spreads(self) -> DataFrame:
         """
         Scores each setting at each gauge `spread_gauges` names by the
@@ -166,7 +204,10 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             One row per setting and gauge, its spread in meters.
         """
         return (
-            self.residuals.filter(col(KEY).is_in(self.config.spread_gauges))
+            self.residuals.filter(
+                col(KEY).is_in(self.config.spread_gauges),
+                col("setting").is_in(self.covered.implode())
+            )
                 .group_by("setting", KEY)
                 .agg(
                     passes = col("residual").len().cast(Int64),

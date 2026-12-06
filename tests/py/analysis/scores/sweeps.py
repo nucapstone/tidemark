@@ -1,0 +1,179 @@
+"""
+Pins how `Sweep` reduces each pass under every setting of a grid, covering
+the residual each setting gives against the height the `heights` step gives
+under that setting, and the passes the default run leaves unpaired.
+"""
+
+from common.geodesy import converting
+from common.samples import kept, sample
+from polars         import DataFrame, col
+from pytest         import MonkeyPatch, approx, fixture, mark
+
+from tidemark.analysis.pipeline.config import Level, PipelineConfig
+from tidemark.analysis.scores.grids    import Choice, Grid
+from tidemark.analysis.scores.sweeps   import KEYS, Sweep
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.storage.store    import Snapshot, Store
+from tidemark.sources.swot             import steps
+from tidemark.sources.swot.frames      import CrossingSchema, Half
+from tidemark.sources.swot.samples     import Samples
+
+GAUGE = "NWLON_8413320"
+LEVEL = 0.5
+
+GRID = Grid(
+    choices = [
+        Choice(
+            name   = "radius",
+            reason = "Two radii, one leaving out the outer samples",
+            values = [{"radius_m": 3_000}, {"radius_m": 5_000}]
+        ),
+        Choice(
+            name   = "clip",
+            reason = "No clip and a tight one",
+            values = [{}, {"clip_deviations": 1.0}]
+        ),
+        Choice(
+            name   = "reduction",
+            reason = "The median, the mean, and the linear interpolation",
+            values = [
+                {"reduction": "median"},
+                {"reduction": "mean"},
+                {"reduction": "linear"}
+            ]
+        )
+    ]
+)
+
+
+@fixture(autouse=True)
+def converted(data: Store, monkeypatch: MonkeyPatch):
+    """
+    Writes the geoid grid and the GNSS table `converting` describes under
+    the test's own data root, so each pass converts to NAVD 88 offline.
+    """
+    converting(monkeypatch)
+
+
+def around(*cycles: int):
+    """
+    Keeps nine Level 2 samples of each of `cycles` on three lines leaving
+    the gauge 120 degrees apart, 1, 2, and 4 km out, each a centimeter
+    higher than the one before, so the gauge sits inside them and the radius
+    of 3 km leaves the outer three out.
+    """
+    kept(
+        Level.L2,
+        [
+            sample(
+                -27.0 + (3 * line + step) / 100,
+                Level.L2,
+                azimuth      = 120.0 * line,
+                cycle_number = cycle,
+                meters       = meters,
+                seconds      = (3 * line + step) / 10
+            )
+            for cycle in cycles
+            for line in range(3)
+            for step, meters in enumerate((1_000.0, 2_000.0, 4_000.0))
+        ]
+    )
+
+
+def heights(config: PipelineConfig) -> DataFrame:
+    """
+    Reduces the samples the test kept to the heights the `heights` step
+    gives under `config`, beside a crossing placing the gauge 30 km right of
+    each pass's track.
+    """
+    return steps.heights(
+        config,
+        DataFrame(
+            [
+                {
+                    "cross_track_distance" : 30_000.0,
+                    "cycle_number"         : cycle,
+                    "half_swath"           : Half.RIGHT,
+                    "pass_number"          : 214,
+                    "time"                 : None,
+                    KEY: GAUGE
+                }
+                for cycle in (29, 30)
+            ],
+            schema = CrossingSchema.empty().schema
+        ),
+        steps.geoid(),
+        steps.gnss(),
+        Snapshot.of(Samples.over(config=config)),
+        Catalog.shipped().stations
+    )
+
+
+def swept(*cycles: int) -> Sweep:
+    """
+    Reads the samples the test kept into a sweep of `GRID` over the default
+    settings, pairing the pass of each of `cycles` with a level of `LEVEL`.
+    """
+    config = PipelineConfig()
+
+    return Sweep.read(
+        config,
+        steps.geoid().record,
+        GRID,
+        heights(config),
+        DataFrame(
+            {
+                "cycle_number" : list(cycles),
+                "level_navd88" : [LEVEL] * len(cycles),
+                "pass_number"  : [214] * len(cycles),
+                KEY            : [GAUGE] * len(cycles)
+            }
+        ),
+        Snapshot.of(Samples.over(config=config)),
+        Catalog.shipped().stations
+    )
+
+
+@mark.filterwarnings("ignore::scipy.stats.DegenerateDataWarning")
+def test_each_setting_gives_the_residual_the_heights_step_gives_under_it():
+    """
+    Asserts that each setting of the grid reduces the pass to the height the
+    `heights` step reduces it to under that setting, on NAVD 88 at 2010.0,
+    less the level the pass pairs with, to within a micrometer, the error
+    the frame change read at a height of zero leaves.
+
+    The `heights` step's bootstrap of the linear interpolation across these
+    few samples gives most resamples one height, which scipy warns of, and
+    the sweep draws no bootstrap.
+    """
+    around(29)
+
+    residuals = swept(29).residuals
+    settings  = list(GRID.settings(PipelineConfig()))
+
+    assert residuals["setting"].to_list() == list(range(len(settings)))
+
+    for setting, (_, config) in enumerate(settings):
+        (height,) = heights(config).filter(col("cycle_number") == 29)[
+            "height_navd88_2010"
+        ]
+
+        assert residuals.filter(setting=setting)["residual"].item() == approx(
+            height - LEVEL,
+            abs = 1e-6
+        )
+
+
+def test_a_pass_the_default_run_leaves_unpaired_gives_no_residual():
+    """
+    Asserts that a pass whose samples the sweep reads but which the default
+    run pairs with no level gives no residual under any setting.
+    """
+    around(29, 30)
+
+    assert (
+        swept(29).residuals.select(KEYS)
+                 .unique()
+                 .to_dicts()
+    ) == [{"cycle_number": 29, "pass_number": 214, KEY: GAUGE}]
