@@ -2,9 +2,10 @@
 Pins how `Pairing` pairs each pass with the gauge's level at its instant,
 covering the linear interpolation, the window between the readings on either
 side, the readings a QARTOD test failed, a reading taken at the instant of
-a pass, a reading at the no-distance level, the head a pass's level takes,
-a gauge whose series the fetch has not kept, a gauge the lab drops, and the
-memory pairing the passes over every gauge holds.
+a pass, a reading at the no-distance level, the offset the readings before
+a step take, the head a pass's level takes, a gauge whose series the fetch
+has not kept, a gauge the lab drops, and the memory pairing the passes over
+every gauge holds.
 """
 
 from common.matchup import BATH, FAIL, GOOD, Paired, flagged
@@ -233,6 +234,40 @@ def test_heads_narrow_to_the_gauge_the_setting_names():
     assert headed(config, heads, "other") is None
 
 
+def test_over_levels_a_gauge_across_the_step_it_is_given(data: Store):
+    """
+    Asserts that `over` sets the instant and the offset a step names on the
+    pairing of its gauge alone.
+    """
+    heights = DataFrame(
+        {
+            "cycle_number"       : [1, 1],
+            "height_navd88_2010" : [1.0, 1.0],
+            "pass_number"        : [0, 0],
+            KEY    : [BATH, "other"],
+            "time" : [utc(2025, 6, 1, 0, 2)] * 2
+        }
+    )
+    shifted    = utc(2025, 6, 1, 1)
+    (pairing,) = Pairing.over(
+        PipelineConfig(),
+        DataFrame(
+            schema = {
+                "cycle_number" : Int64,
+                "head"         : Float64,
+                "pass_number"  : Int64,
+                KEY            : String
+            }
+        ),
+        heights,
+        Ratings(ratings=[]),
+        [Snapshot.of(flagged([GOOD, GOOD], [0.0, 0.6], [0, 6], BATH))],
+        {BATH: (shifted, -0.4)}
+    )
+
+    assert (pairing.offset, pairing.shifted) == (-0.4, shifted)
+
+
 def test_over_pairs_a_gauge_with_the_heads_of_its_own_passes(data: Store):
     """
     Asserts that `over` hands a gauge the setting names the heads of its own
@@ -267,6 +302,18 @@ def test_over_pairs_a_gauge_with_the_heads_of_its_own_passes(data: Store):
     assert pairing.pairs.select("gauge_navd88", "level_navd88").rows() == [
         (approx(0.2), approx(0.25))
     ]
+
+
+def test_the_readings_before_a_step_take_its_offset(paired: Paired):
+    """
+    Asserts that `screened` adds the offset to each reading before the
+    instant the gauge's level shifted and leaves every later one as it is.
+    """
+    stepped = paired([GOOD] * 3, [1.0, 1.0, 0.6], [0, 60, 120], [(30, 1.0)]).model_copy(
+        update = {"offset": -0.4, "shifted": utc(2025, 6, 1, 1, 30)}
+    )
+
+    assert stepped.screened["navd88_meters"].to_list() == approx([0.6, 0.6, 0.6])
 
 
 @mark.parametrize(
