@@ -23,6 +23,7 @@ from pathlib         import Path
 from polars          import DataFrame, Float32, Int64, Series, col, concat, datetime_ranges, read_parquet
 from pydap.model     import DatasetType
 from re              import Pattern, compile
+from requests        import HTTPError
 from scipy.spatial   import KDTree
 from typing          import ClassVar, Self
 from xml.etree.ElementTree import fromstring
@@ -132,17 +133,27 @@ class GomofsField(Fetched):
     def listed(cls, month: datetime) -> list[Self]:
         """
         Lists every `2ds` nowcast file the catalog files under `month`,
-        reading the instant each holds out of its name.
+        reading the instant each holds out of its name, or none where the
+        catalog holds no folder for the month and answers 404, as it does
+        for September 2025 and for each month past the archive's newest.
+
+        Raises:
+            HTTPError: When the server refuses the request otherwise, as
+                       `Fetched.answered` sets out.
         """
-        root = fromstring(
-            cls.answered(
+        try:
+            answer = cls.answered(
                 f"{cls.service}/catalog/{cls.folder}/{month:%Y/%m}/catalog.xml"
-            ).content
-        )
+            )
+        except HTTPError as error:
+            if error.response is None or error.response.status_code != 404:
+                raise
+
+            return []
 
         return [
             found
-            for element in root.iter(f"{THREDDS}dataset")
+            for element in fromstring(answer.content).iter(f"{THREDDS}dataset")
             if (path := element.get("urlPath")) and (found := cls.named(path))
         ]
 

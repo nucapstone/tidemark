@@ -11,6 +11,7 @@ from datetime      import timedelta
 from numpy         import arange, array, full, isnan, ndarray, ones
 from polars        import DataFrame, Series
 from pytest        import MonkeyPatch, approx, fixture, mark, param, raises
+from requests      import HTTPError
 from types         import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -415,3 +416,32 @@ def test_the_nearest_wet_cell_lies_where_the_grid_puts_it(nowcasts: GomofsNowcas
 
     assert nowcasts.wet[found].select("row", "column").rows() in ([(1, 2)], [(3, 2)])
     assert distance == approx([1112], abs=1)
+
+
+@mark.parametrize(
+    "status, listed",
+    [param(404, [], id="no folder"), param(403, None, id="refused")]
+)
+def test_a_month_the_catalog_holds_no_folder_for_lists_nothing(
+    listed      : list | None,
+    monkeypatch : MonkeyPatch,
+    status      : int
+):
+    """
+    Asserts that a month whose catalog answers 404, as one the archive holds
+    no folder for does, lists no file, and that another refusal raises.
+    """
+
+    def refused(url: str):
+        """
+        Answers with the error status the case names.
+        """
+        raise HTTPError(f"{status}", response=SimpleNamespace(status_code=status))
+
+    monkeypatch.setattr(Fetched, "answered", classmethod(lambda cls, url: refused(url)))
+
+    if listed is None:
+        with raises(HTTPError):
+            GomofsField.listed(utc(2025, 9, 1))
+    else:
+        assert GomofsField.listed(utc(2025, 9, 1)) == listed
