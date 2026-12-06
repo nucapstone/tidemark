@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }     from '@vue/test-utils'
-import DefaultTheme                 from 'vitepress/theme-without-fonts'
-import { describe, expect, it, vi } from 'vitest'
-import { type Component, h }        from 'vue'
+import { flushPromises, mount }               from '@vue/test-utils'
+import DefaultTheme                           from 'vitepress/theme-without-fonts'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { type Component, h }                  from 'vue'
 
 import { GLOSSARY_TERM }       from '../../../docs/.vitepress/lib/glossary/entries.ts'
 import { FIGURE, HOME, STAMP } from '../../../docs/.vitepress/lib/shared/site/constants.ts'
@@ -27,6 +27,14 @@ vi.mock('../../../docs/.vitepress/theme/components/layout/season.ts', () => ({ u
 vi.mock('../../../docs/.vitepress/theme/components/citing/citations.ts', () => ({ useCitations: hooks.useCitations }))
 // The front page reads the site's data, which only a running site hands it, so a stand-in names it.
 vi.mock('../../../docs/.vitepress/theme/components/layout/home.tsx', () => ({ Home: () => h('main', 'The front page') }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress/theme-without-fonts')
+  vi.doUnmock('../../../docs/.vitepress/theme/components/layout/season.ts')
+  vi.doUnmock('../../../docs/.vitepress/theme/components/citing/citations.ts')
+  vi.doUnmock('../../../docs/.vitepress/theme/components/layout/home.tsx')
+})
 
 /**
  * Hands the theme `app` as VitePress does, in a scope stopped once the test

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }   from 'vitest'
-import { h }                      from 'vue'
+import { type VueWrapper, mount }         from '@vue/test-utils'
+import { afterAll, describe, expect, vi } from 'vitest'
+import { h }                              from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -12,6 +12,11 @@ vi.mock('vitepress', async original => ({
   ...await original<object>(),
   useData: () => ({ frontmatter: { value: site.frontmatter } })
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+})
 
 import { Credits }            from '../../../../../docs/.vitepress/theme/components/credits/credits.tsx'
 import { Seals }              from '../../../../../docs/.vitepress/theme/components/credits/seals.tsx'

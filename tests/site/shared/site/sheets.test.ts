@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import { linked } from '../../../../docs/.vitepress/lib/shared/site/sheets.ts'
 
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+})
 
 const HREF = '/assets/katex/katex.0a4c1606.css'
 
