@@ -8,14 +8,14 @@ each gauge.
 
 from dataclasses       import dataclass, fields, replace
 from math              import pi, sqrt
-from numpy             import argmin, column_stack, errstate, exp, inf, isfinite, isinf, median, moveaxis, nan
-from numpy             import nanmedian, ndarray, ones_like, stack, take_along_axis, vectorize, where
-from numpy.linalg      import pinv
+from numpy             import argmin, column_stack, errstate, exp, inf, isfinite, isinf, median, nan, nanmedian, nanstd
+from numpy             import ndarray, ones_like, stack, take_along_axis, vectorize, where
+from numpy.linalg      import matrix_rank, pinv
 from numpy.random      import Generator
 from polars            import DataFrame
 from scipy.interpolate import griddata
 from scipy.spatial     import QhullError
-from scipy.stats       import bootstrap, median_abs_deviation
+from scipy.stats       import median_abs_deviation
 from typing            import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference
@@ -98,14 +98,15 @@ class Gathered:
                     axis = -1
                 )[..., 0]
             case Reduction.PLANE:
-                # (..., n, 3), a one beside each held sample's position, zeros elsewhere
+                # (..., n, 3), one and the kilometers east and north, zero where empty
                 design = stack(
-                    [ones_like(self.east), self.east, self.north],
+                    [ones_like(self.east), self.east / 1_000, self.north / 1_000],
                     axis = -1
                 ) * held[..., None]
-                return (
+                fitted = (
                     pinv(design) @ where(held, self.heights, 0.0)[..., None]
                 )[..., 0, 0]
+                return where(matrix_rank(design) == 3, fitted, nan)
 
         weights = self.weights(config)
         weights = where(held & isfinite(weights), weights, 0.0)
@@ -194,10 +195,12 @@ class Gathered:
         whatever the reduction. The bootstrap resamples single samples, each
         with its position and its error, clipping and reducing each resample
         as the height itself is, which treats each sample as independent,
-        so its standard error is scaled by the square root of the count
-        over `independent`. The spread excess is the part of the samples'
-        standard deviation their random error leaves unexplained, both read
-        as variances that add.
+        so its standard error is scaled by the square root of the count over
+        `independent`, and leaves out each resample the reduction gives no
+        height for, such as one leaving the gauge outside its samples under
+        `linear`. The spread excess is the part of the samples' standard
+        deviation their random error leaves unexplained, both read as
+        variances that add.
 
         Args:
             config: The settings naming the clip, the reduction, the search
@@ -220,23 +223,16 @@ class Gathered:
         error  = float(nanmedian(kept.errors)) if isfinite(kept.errors).any() else None
         scale  = sqrt(pi / 2 / kept.independent)
         paired = ("distances", "east", "errors", "heights", "north")
-        drawn  = bootstrap(
-            tuple(getattr(self, name) for name in paired),
-            lambda *arrays, axis: replace(
-                self,
-                **{
-                    name: moveaxis(values, axis, -1)
-                    for name, values in zip(paired, arrays, strict=True)
-                }
-            )
-            .clipped(config)
-            .center(config),
-            method      = "percentile",
-            n_resamples = config.resamples,
-            paired      = True,
-            rng         = rng,
-            vectorized  = True
+        # scipy's `bootstrap` gives no standard error once one resample gives no height
+        draws = rng.integers(
+            0,
+            len(self.heights),
+            (config.resamples, len(self.heights))
         )
+        drawn = replace(
+            self,
+            **{name: getattr(self, name)[draws] for name in paired}
+        ).clipped(config).center(config)
         row = {
             "sample_uncertainty" : error,
             "mad"                : float(median_abs_deviation(kept.heights)),
@@ -253,7 +249,7 @@ class Gathered:
             "time_start"       : int(kept.instants.min()),
             "uncertainty_swot" : scale * error if error is not None else None,
 
-            "uncertainty_bootstrap": float(drawn.standard_error) * sqrt(
+            "uncertainty_bootstrap": float(nanstd(drawn, ddof=1)) * sqrt(
                 len(self.heights) / self.independent
             ),
 

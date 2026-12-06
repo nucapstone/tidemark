@@ -1541,10 +1541,11 @@
                 "`quality_removed`, where filled, lies between 0 and 1",
                 "`samples` is 1 or more",
                 "`surface_removed`, where filled, lies between 0 and 1",
+                "`track_removed`, where filled, lies between 0 and 1",
                 "`usable` is 0 or more",
                 "`usable_passes` is 0 or more",
-                "Only `coast_removed`, `quality_removed`, and `surface_removed` may be empty",
-                "It carries exactly its 10 columns, each of its declared type"
+                "Only `coast_removed`, `quality_removed`, `surface_removed`, and `track_removed` may be empty",
+                "It carries exactly its 11 columns, each of its declared type"
             ]
         },
 

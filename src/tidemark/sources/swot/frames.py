@@ -1197,6 +1197,7 @@ class SelectionSchema(TableSchema):
     )
     station         : str   = catalog_key()
     surface_removed : float = share()
+    track_removed   : float = share()
     usable          : int   = Field(
         description = "The samples within the search radius that meet every condition",
         ge          = 0
