@@ -92,7 +92,8 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         "pyproject.toml",
         "src/tidemark/site/citations/tables/licenses.toml",
         "src/tidemark/site/citations/tables/references.bib",
-        "src/tidemark/tooling/cli/__init__.py"
+        "src/tidemark/tooling/cli/__init__.py",
+        "tests/site/package.json"
     )
     """
     The files and directories the checks read beside the license texts,

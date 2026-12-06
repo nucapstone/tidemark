@@ -203,11 +203,12 @@ def test_a_dependency_escaping_its_name_fails_the_task_at_the_first_line(
     Pins that the task names the first line of the manifest where no line
     holds a loose dependency's name as JSON prints it, rather than passing.
     """
-    audited.drift(
-        "docs/package.json",
-        r'"@types/culori"(\s*): "[^"]+"',
-        r'"@types\\/culori"\1: "^4"'
-    )
+    for _ in range(2):
+        audited.drift(
+            "docs/package.json",
+            r'"@types/culori"(\s*): "[^"]+"',
+            r'"@types\\/culori"\1: "^4"'
+        )
     ran = checked(audited)
 
     assert (ran.returncode, ran.stderr) == (
@@ -390,7 +391,7 @@ def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
 @mark.parametrize(
     "failing",
     [
-        param("bun audit", id="site"),
+        param("bun audit *", id="site"),
         param(AUDIT, id="tools"),
         param(CHECK, id="check"),
         param(GENERATE, id="installer"),
@@ -560,7 +561,7 @@ def test_an_unpatched_advisory_is_ignored(
         f"/advisories/{advisory}" for advisory in ignored
     ]
     assert " ".join(
-        ["bun audit", *(f"--ignore={advisory}" for advisory in ignored)]
+        ["bun audit --cwd docs", *(f"--ignore={advisory}" for advisory in ignored)]
     ) in made
 
 
@@ -889,7 +890,7 @@ def test_the_task_reads_each_advisory_from_github(
 
     assert ran.returncode == status
     assert (lifted in ran.stderr) == (status == 1)
-    assert (f"bun audit --ignore={advisory}" in calls()) == (status == 0)
+    assert (f"bun audit --cwd docs --ignore={advisory}" in calls()) == (status == 0)
 
 
 @mark.parametrize(
@@ -971,8 +972,8 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     assert (made[0], made[-1]) == ("uv audit --locked", INSTALL)
     assert sorted(made) == sorted(
         [
-            "bun audit",
-            "bun install --minimum-release-age=259200 --dry-run --frozen-lockfile",
+            "bun audit --cwd docs",
+            "bun install --cwd docs --minimum-release-age=259200 --dry-run --frozen-lockfile",
             AUDIT,
             CHECK,
             GENERATE,
