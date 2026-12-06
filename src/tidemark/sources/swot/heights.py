@@ -103,10 +103,14 @@ class Gathered:
                     [ones_like(self.east), self.east / 1_000, self.north / 1_000],
                     axis = -1
                 ) * held[..., None]
-                fitted = (
-                    pinv(design) @ where(held, self.heights, 0.0)[..., None]
-                )[..., 0, 0]
-                return where(matrix_rank(design) == 3, fitted, nan)
+                inverse = pinv(design)
+                fitted  = (inverse @ where(
+                    held,
+                    self.heights,
+                    0.0
+                )[..., None])[..., 0, 0]
+                leverage = (inverse[..., 0, :] ** 2).sum(axis=-1)
+                return where((matrix_rank(design) == 3) & (leverage <= 1), fitted, nan)
 
         weights = self.weights(config)
         weights = where(held & isfinite(weights), weights, 0.0)
