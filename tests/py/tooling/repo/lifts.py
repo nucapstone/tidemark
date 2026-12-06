@@ -791,7 +791,7 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
         Lift(
             clears   = ("GHSA-1",),
             current  = "8.3.0",
-            home     = "package.json",
+            home     = "docs/package.json",
             name     = "vite",
             newest   = "8.3.3",
             released = NOW

@@ -339,7 +339,7 @@ DRIFTS = [
             check       = SyncCheck,
             message     = "runs a tool through bunx rather than from node_modules/.bin",
             path        = ".mise/tasks/site/test",
-            pattern     = r"node_modules/\.bin/vitest",
+            pattern     = r"docs/node_modules/\.bin/vitest",
             replacement = "  exec bunx vitest"
         ),
         id = "syncs-bunx-indented-behind-exec"

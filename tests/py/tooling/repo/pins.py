@@ -190,7 +190,7 @@ from tidemark.tooling.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "docs/package.json",
-                pattern     = r'"vitest"(\s+): "[^"]+"',
+                pattern     = r'"vitest"(\s+): "\d[^"]*"',
                 replacement = r'"vitest"\1: "0.0.0"',
                 subject     = "vitest version"
             ),
@@ -241,7 +241,7 @@ from tidemark.tooling.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "docs/package.json",
-                pattern     = r'"@fontsource/young-serif"',
+                pattern     = r'"@fontsource/young-serif"(?=\s*: "\d)',
                 replacement = '"@fontsource/young-serif-display"',
                 subject     = "title face package"
             ),
