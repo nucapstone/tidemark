@@ -2,6 +2,7 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
+import { figure }            from '../../../../../docs/.vitepress/lib/shared/common/lengths.ts'
 import * as gauges           from '../../../../../docs/.vitepress/lib/shared/findings/gauges.ts'
 import * as found            from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
 import { PortlandPasses }    from '../../../../../docs/.vitepress/theme/components/findings/portland.tsx'
@@ -81,5 +82,28 @@ describe('Portland\'s passes by keyboard', () => {
     const widget = mount(PortlandPasses)
     await groupOf(widget).trigger('keydown', { key })
     expect(readoutOf(widget)).toContain(day(PASSES[index]!))
+  })
+})
+
+describe('Portland\'s passes, read out', () => {
+  test('reads out a kept pass by NOAA’s level and its residual, and a screened pass as set aside', async () => {
+    const widget = mount(PortlandPasses)
+    const group  = groupOf(widget)
+    const last   = PASSES.at(-1)!
+    await group.trigger('keydown', { key: 'End' })
+    expect(readoutOf(widget)).toContain(`NOAA at ${figure(last.level / 100, { places: 2, signed: true })} m`)
+    expect(readoutOf(widget)).toContain(`SWOT ${found.centimeters(last.residual, { signed: true })} from it`)
+    const screened = PASSES.findLastIndex(trace => trace.screened)
+    await Promise.all(Array.from({ length: PASSES.length - 1 - screened }, () => group.trigger('keydown', { key: 'ArrowLeft' })))
+    expect(readoutOf(widget)).toContain(`${day(PASSES[screened]!)}: NOAA at`)
+    expect(readoutOf(widget)).toContain('a pass the screen sets aside')
+  })
+
+  test('steps a whole window of passes at Page Down', async () => {
+    const widget     = mount(PortlandPasses)
+    const [, opened] = /(\d+) of \d+ passes/u.exec(widget.text())!
+    await groupOf(widget).trigger('keydown', { key: 'Home' })
+    await groupOf(widget).trigger('keydown', { key: 'PageDown' })
+    expect(readoutOf(widget)).toContain(day(PASSES[Number(opened)]!))
   })
 })
