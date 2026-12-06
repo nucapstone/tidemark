@@ -341,13 +341,35 @@ def test_the_plane_gives_no_height_across_samples_on_one_line():
     assert line.reduced(config, default_rng(0)) is None
 
 
+def test_the_plane_gives_no_height_where_the_gauge_sits_far_off_a_narrow_strip():
+    """
+    Asserts that the plane fit gives no height where the samples lie on two
+    lines 10 m apart, 2 km east of the gauge, which fixes the plane's tilt
+    across them so loosely that the gauge's leverage exceeds one, though the
+    samples span a plane.
+    """
+    north = arange(-2_500.0, 3_000.0, 1_000.0)
+    east  = full(6, 2_000.0) + arange(6) % 2 * 10.0
+    strip = Gathered(
+        distances = hypot(east, north),
+        east      = east,
+        errors    = full(6, 0.03),
+        heights   = full(6, 1.0),
+        instants  = 1_000_000 + 100_000 * arange(6),
+        north     = north,
+        terms     = {}
+    )
+
+    assert isnan(strip.center(PipelineConfig(reduction=Reduction.PLANE)))
+
+
 def test_the_plane_reads_the_gauge_off_samples_on_one_side():
     """
     Asserts that the plane fit reads the height a plane gives at the gauge
     from samples lying east of it alone, where the mean reads their center.
     """
     sample  = grid(PLANE)
-    east    = sample.east + 1000
+    east    = sample.east + 400
     shifted = replace(
         sample,
         distances = hypot(east, sample.north),
@@ -356,7 +378,7 @@ def test_the_plane_reads_the_gauge_off_samples_on_one_side():
     )
 
     assert shifted.center(PipelineConfig(reduction=Reduction.PLANE)) == approx(1.0)
-    assert shifted.center(PipelineConfig(reduction=Reduction.MEAN)) == approx(2.0)
+    assert shifted.center(PipelineConfig(reduction=Reduction.MEAN)) == approx(1.4)
 
 
 def test_the_row_records_the_median_of_each_term_beside_the_height():
