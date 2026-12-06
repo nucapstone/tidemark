@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { h }                    from 'vue'
+import { mount }                          from '@vue/test-utils'
+import { afterAll, describe, expect, vi } from 'vitest'
+import { h }                              from 'vue'
 
 /**
  * VitePress resolves an address against the site's own base only inside a
@@ -11,6 +11,11 @@ vi.mock('vitepress', async original => ({
   ...await original<object>(),
   withBase: (path: string) => `/under${path}`
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+})
 
 import { HOLDINGS }       from '../../../../../../docs/.vitepress/lib/shared/data/holdings.ts'
 import { INPUTS, inputs } from '../../../../../../docs/.vitepress/theme/components/front/inputs/inputs.tsx'

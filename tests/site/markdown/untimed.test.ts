@@ -1,5 +1,5 @@
-import type { MarkdownOptions }     from 'vitepress'
-import { describe, expect, it, vi } from 'vitest'
+import type { MarkdownOptions }               from 'vitepress'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import config        from '../../../docs/.vitepress/config.ts'
 import { rendering } from '../../../docs/.vitepress/lib/config/rendering.ts'
@@ -10,6 +10,11 @@ vi.mock(import('../../../docs/.vitepress/lib/config/visuals.ts'), async original
   ...await original(),
   replayable: () => [{ bytes: 5.3e9, published: '2026-11-14T21:38:44Z', tag: '1.3.0' }]
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('../../../docs/.vitepress/lib/config/visuals.ts')
+})
 
 /**
  * The block `rendering` highlights, in a language whose grammar splits the line

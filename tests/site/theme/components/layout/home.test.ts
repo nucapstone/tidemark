@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi }    from 'vitest'
-import { type StyleValue, type VNode } from 'vue'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { type StyleValue, type VNode }        from 'vue'
 
 import { HOME }       from '../../../../../docs/.vitepress/lib/shared/site/constants.ts'
 import { Contours }   from '../../../../../docs/.vitepress/theme/components/front/contours/contours.tsx'
@@ -22,6 +22,12 @@ vi.mock('vitepress', () => ({
   withBase : (path: string) => `/under${path}`,
   useData  : () => ({ frontmatter: { value: {} }, page: { value: { relativePath: 'index.md' } } })
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress/theme-without-fonts')
+  vi.doUnmock('vitepress')
+})
 
 const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
 
