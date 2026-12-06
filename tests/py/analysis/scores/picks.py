@@ -167,3 +167,41 @@ def test_the_pick_is_the_cheapest_setting_within_the_margin(pick: Pick):
     assert pick.network["rms"].max() <= pick.margin
     assert placed(pick, pick.chosen) == (0, 0)
     assert pick.fixed == ["radius", "clip"]
+
+
+@mark.parametrize(("narrow", "radius"), [(0.050, 3_000), (0.200, 5_000)])
+def test_a_spread_gauge_takes_the_smallest_radius_within_a_standard_error(
+    narrow : float,
+    radius : int
+):
+    """
+    Asserts that Bath takes the radius of 3 km where its spread there sits
+    within one standard error of the least, and 5 km where it sits far
+    outside it, its spread at 5 km taking an amplitude of 4.9 cm.
+    """
+    base = held()
+    bath = DataFrame(
+        [
+            {
+                "cycle_number" : cycle,
+                "pass_number"  : 10 + cycle // 2,
+                "residual"     : 1.0 + noise * (narrow if places[0] == 0 else 0.049),
+                "setting"      : setting,
+                KEY            : "Hohonu_tide_Bath_ME"
+            }
+            for setting, places in enumerate(AMPLITUDES)
+            for cycle, noise in enumerate(NOISE)
+        ]
+    )
+    row = Pick(
+        grid = GRID,
+        held = HeldOut(
+            config    = base.config,
+            default   = base.default,
+            residuals = base.residuals.vstack(bath)
+        )
+    ).radii.row(0, named=True)
+
+    assert row[KEY] == "Hohonu_tide_Bath_ME"
+    assert row["radius_m"] == radius
+    assert row["spread"] <= row["margin"]

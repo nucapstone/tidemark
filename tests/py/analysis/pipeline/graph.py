@@ -679,10 +679,10 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     """
     assert set(Graph.over(config, recorded=True).saved) == {
         "chosen", "coasts", "constituents", "counts", "crossings", "cycles",
-        "departures", "distances", "gaps", "ground_tracks", "heads", "heights",
-        "hourly", "jumps", "looks", "outages", "pairs",
-        "pick", "references", "residuals", "scores", "screens",
-        "selection", "shortened", "spread_scores", "spreads", "traces"
+        "departures", "distances", "gaps", "ground_tracks", "grouped", "heads",
+        "heights", "hourly", "jumps", "learning", "looks", "outages",
+        "pairs", "pick", "radii", "references", "residuals", "scores",
+        "screens", "selection", "shortened", "spread_scores", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
 
@@ -848,26 +848,35 @@ def test_the_shipped_graph_draws_its_own_steps():
         "geoid"         : (),
         "gnss"          : (),
         "ground_tracks" : ("distances", "tracks"),
+        "grouped"       : ("sweep",),
         "harmonics"     : (),
-        "heads"         : (
+
+        "heads": (
             "ec2015", "heights", "predictions", "samples", "series", "stations"
         ),
-        "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
-        "hourly"        : ("neighbors", "pairs", "series"),
-        "jumps"         : ("measurements",),
-        "looks"         : ("crossings", "cycles"),
-        "measurements"  : (
+
+        "heights"  : ("crossings", "geoid", "gnss", "samples", "stations"),
+        "hourly"   : ("neighbors", "pairs", "series"),
+        "jumps"    : ("measurements",),
+        "learning" : ("heights", "pick", "sweep"),
+        "looks"    : ("crossings", "cycles"),
+
+        "measurements": (
             "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
         ),
-        "neighbors"     : (),
-        "outages"       : ("pairings",),
-        "pairings"      : (
+
+        "neighbors" : (),
+        "outages"   : ("pairings",),
+
+        "pairings": (
             "heads", "heights", "neighbors", "ratings", "series", "stations"
         ),
+
         "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
         "pick"          : ("sweep",),
         "predictions"   : ("stations",),
+        "radii"         : ("sweep",),
         "ratings"       : (),
         "references"    : ("checks",),
         "residuals"     : ("pairs", "ratings", "stations"),

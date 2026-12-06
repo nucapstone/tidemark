@@ -3,8 +3,11 @@ Declares the tables the sweep of the height's settings computes, which
 `tidemark run scores` writes under `data/runs/`. `ScoreSchema` holds each
 setting's score at each anchor held out and across every anchor at once,
 `SpreadScoreSchema` its spread at each gauge `PipelineConfig.spread_gauges`
-names, `ChosenSchema` the setting chosen for each anchor on the others, and
-`PickSchema` the setting a sweep picks as the default.
+names, `ChosenSchema` the setting chosen for each anchor on the others,
+`GroupSchema` the setting chosen for each anchor within its group beside
+it, `PickSchema` the setting a sweep picks as the default, `RadiusSchema`
+the smallest radius each gauge scored apart takes on its own, and
+`LearningSchema` the learning curves of the picked setting.
 """
 
 from pandera.polars        import Field
@@ -166,7 +169,120 @@ class PickSchema(TableSchema):
         unique = ["choice"]
 
 
+class GroupSchema(TableSchema):
+    """
+    The grouped table, one row for each anchor, setting the setting chosen
+    without it among the anchors of its group beside the one chosen without
+    it among every anchor, each scored at the anchor held out.
+    """
+
+    group: str = Field(
+        description = "The anchor's group, `open` on the open coast, `river` otherwise",
+        isin        = ["open", "river"]
+    )
+    improves: bool = Field(
+        description = "Whether the group's setting scores better at the anchor held out"
+    )
+    network_rms: float = Field(
+        description = "The score in meters of the setting chosen among every anchor",
+        ge          = 0
+    )
+    network_setting: int = Field(
+        description = "The setting chosen among every other anchor",
+        ge          = 0
+    )
+    rms: float = Field(
+        description = "The score in meters of the setting chosen within the group",
+        ge          = 0
+    )
+    setting : int = placed()
+    station : str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one anchor.
+        """
+
+        unique = [KEY]
+
+
+class LearningSchema(TableSchema):
+    """
+    The learning table, one row for each axis and count, the network's datum
+    error under the picked setting over each anchor's record up to that
+    count.
+    """
+
+    axis: str = Field(
+        description = "The record the curve counts, `days` or `passes`",
+        isin        = ["days", "passes"]
+    )
+    count: int = Field(
+        description = "The days since each anchor's first pass, or its passes, read",
+        ge          = 1
+    )
+    datum: float = Field(
+        description = (
+            "The root-mean-square across the anchors of each one's median departure, "
+            "in meters"
+        ),
+        ge = 0
+    )
+    margin: float = Field(
+        description = "The datum error on the full record plus its standard error",
+        ge          = 0
+    )
+    rms: float = Field(
+        description = "The root-mean-square departure in meters",
+        ge          = 0
+    )
+    within: bool = Field(
+        description = "Whether the curve stays within the margin from this count on"
+    )
+
+    class Config:
+        """
+        Refuses a second row for one axis and count.
+        """
+
+        unique = ["axis", "count"]
+
+
+class RadiusSchema(TableSchema):
+    """
+    The radii table, one row for each gauge `PipelineConfig.spread_gauges`
+    names, the smallest radius among the settings whose spread there sits
+    within one standard error of the least.
+    """
+
+    best_spread: float = Field(
+        description = "The least spread of any setting at the gauge, in meters",
+        ge          = 0
+    )
+    margin: float = Field(
+        description = "The least spread plus its standard error, in meters",
+        ge          = 0
+    )
+    radius_m : int   = Field(description="The smallest radius within the margin", ge=1)
+    setting  : int   = placed()
+    spread   : float = Field(
+        description = "The spread of the setting at that radius, in meters",
+        ge          = 0
+    )
+    station: str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
+
+
 ChosenFrame      = DataFrame[ChosenSchema]
+GroupFrame       = DataFrame[GroupSchema]
+LearningFrame    = DataFrame[LearningSchema]
 PickFrame        = DataFrame[PickSchema]
+RadiusFrame      = DataFrame[RadiusSchema]
 ScoreFrame       = DataFrame[ScoreSchema]
 SpreadScoreFrame = DataFrame[SpreadScoreSchema]

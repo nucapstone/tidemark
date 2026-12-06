@@ -567,6 +567,55 @@
         "reads": ["distances", "tracks"]
     },
     {
+        "kind" : "table",
+        "name" : "grouped",
+
+        "says":
+            "Chooses a setting for each anchor within its group and among every anchor, as `HeldOut.grouped` sets out",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores the setting chosen for each anchor within its group, the open coast or the tidal rivers, beside the one chosen among every anchor, each scored at the anchor held out.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Choose a setting for each anchor on the others of its group alone, and on every other anchor, and score each at the anchor held out",
+                "items"    : [],
+                "runs"     : ["HeldOut.chose"],
+                "settings" : [
+                    {
+                        "name"    : "open_anchors",
+                        "default" : ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]
+                    },
+                    {
+                        "name"    : "scored_anchors",
+                        "default" : [
+                            "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
+                            "NWLON_8418150", "NWLON_8419870"
+                        ]
+                    }
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "GroupSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`group` is `open` or `river`",
+                "`network_rms` is 0 or more", "`network_setting` is 0 or more",
+                "`rms` is 0 or more", "`setting` is 0 or more",
+                "No column is ever empty",
+                "It carries exactly its 7 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["sweep"]
+    },
+    {
         "kind"     : "object",
         "name"     : "harmonics",
         "promises" : null,
@@ -962,6 +1011,49 @@
         },
 
         "reads": ["measurements"]
+    },
+    {
+        "kind" : "table",
+        "name" : "learning",
+
+        "says":
+            "Draws both learning curves of the setting `pick` names, as `Curves` sets out",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Draws the network's datum error under the picked setting against the passes and against the days of record each anchor holds, and where each curve stays within one standard error of its value on the full record.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Take each anchor's passes in the order of their instants, score the network's datum over each count of passes and of days, and bootstrap its standard error on the full record",
+                "items"    : [],
+                "runs"     : ["Curves.frame", "Curves.margin"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "LearningSchema",
+            "sentences" : [
+                "No two rows share the same `axis` and `count`",
+                "`axis` is `days` or `passes`",
+                "`count` is 1 or more",
+                "`datum` is 0 or more",
+                "`margin` is 0 or more",
+                "`rms` is 0 or more",
+                "No column is ever empty",
+                "It carries exactly its 6 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["heights", "pick", "sweep"]
     },
     {
         "kind" : "table",
@@ -1371,6 +1463,34 @@
         },
 
         "reads": ["stations"]
+    },
+    {
+        "kind" : "table",
+        "name" : "radii",
+
+        "says":
+            "Finds the smallest radius at each gauge `spread_gauges` names on its own, as `Pick.radii` sets out",
+
+        "process": {
+            "named"      : false,
+            "summary"    :
+                "Finds the smallest radius at each gauge scored apart whose spread sits within one standard error of the least spread there.",
+            "fetched"    : [],
+            "operations" : []
+        },
+
+        "promises": {
+            "model"     : "RadiusSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`best_spread` is 0 or more",
+                "`margin` is 0 or more", "`radius_m` is 1 or more",
+                "`setting` is 0 or more", "`spread` is 0 or more",
+                "No column is ever empty",
+                "It carries exactly its 6 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["sweep"]
     },
     {
         "kind"     : "object",

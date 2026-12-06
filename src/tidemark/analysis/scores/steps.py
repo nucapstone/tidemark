@@ -14,12 +14,14 @@ from tidemark.analysis.matchup.frames   import PairFrame
 from tidemark.analysis.pipeline.config  import PipelineConfig
 from tidemark.analysis.pipeline.graph   import checked
 from tidemark.analysis.pipeline.schemas import Operation, Process
-from tidemark.analysis.scores.frames    import ChosenFrame, PickFrame, ScoreFrame, SpreadScoreFrame
+from tidemark.analysis.scores.curves    import Curves
+from tidemark.analysis.scores.frames    import ChosenFrame, GroupFrame, LearningFrame, PickFrame, RadiusFrame
+from tidemark.analysis.scores.frames    import ScoreFrame, SpreadScoreFrame
 from tidemark.analysis.scores.grids     import Grid
 from tidemark.analysis.scores.heldout   import HeldOut
 from tidemark.analysis.scores.picks     import Pick
 from tidemark.analysis.scores.sweeps    import Sweep
-from tidemark.sources.gauges.frames     import StationFrame
+from tidemark.sources.gauges.frames     import KEY, StationFrame
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame
 from tidemark.sources.swot.heights      import Gathered
@@ -176,3 +178,91 @@ def pick(sweep: HeldOut) -> PickFrame:
         sweep: The residuals of every setting at every scored gauge.
     """
     return Pick(grid=Grid.shipped(), held=sweep).frame
+
+
+@Process(
+    summary = (
+        "Stores the setting chosen for each anchor within its group, the open coast or "
+        "the tidal rivers, beside the one chosen among every anchor, each scored at "
+        "the anchor held out."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Choose a setting for each anchor on the others of its group alone, "
+                "and on every other anchor, and score each at the anchor held out"
+            ),
+            runs     = (HeldOut.chose,),
+            settings = ("open_anchors", "scored_anchors")
+        ),
+    )
+)
+@checked
+def grouped(sweep: HeldOut) -> GroupFrame:
+    """
+    Chooses a setting for each anchor within its group and among every
+    anchor, as `HeldOut.grouped` sets out.
+
+    Args:
+        sweep: The residuals of every setting at every scored gauge.
+    """
+    return sweep.grouped
+
+
+@Process(
+    summary = (
+        "Draws the network's datum error under the picked setting against the passes "
+        "and against the days of record each anchor holds, and where each curve stays "
+        "within one standard error of its value on the full record."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Take each anchor's passes in the order of their instants, score "
+                "the network's datum over each count of passes and of days, and "
+                "bootstrap its standard error on the full record"
+            ),
+            runs     = (Curves.frame, Curves.margin),
+            settings = ("resamples", "seed")
+        ),
+    )
+)
+@checked
+def learning(
+    heights : PassHeightFrame,
+    pick    : PickFrame,
+    sweep   : HeldOut
+) -> LearningFrame:
+    """
+    Draws both learning curves of the setting `pick` names, as `Curves`
+    sets out.
+
+    Args:
+        heights: The height each pass gives at each gauge, carrying its
+                 instant.
+        pick: The setting a sweep picks as the default.
+        sweep: The residuals of every setting at every scored gauge.
+    """
+    return Curves(
+        held     = sweep,
+        instants = heights.select(KEY, "cycle_number", "pass_number", "time"),
+        setting  = pick["setting"][0]
+    ).frame
+
+
+@Process(
+    summary = (
+        "Finds the smallest radius at each gauge scored apart whose spread sits within "
+        "one standard error of the least spread there."
+    )
+)
+@checked
+def radii(sweep: HeldOut) -> RadiusFrame:
+    """
+    Finds the smallest radius at each gauge `spread_gauges` names on its
+    own, as `Pick.radii` sets out.
+
+    Args:
+        sweep: The residuals of every setting at every scored gauge.
+    """
+    return Pick(grid=Grid.shipped(), held=sweep).radii

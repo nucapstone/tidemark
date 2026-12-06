@@ -549,6 +549,23 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts" : "Text, any number of times",
+                    "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
+                    "flag"    : false,
+
+                    "help":
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, against which a sweep sets a setting chosen on them alone and another chosen on the rest of `scored_anchors`, the tidal-river anchors, beside the one setting chosen on every anchor.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
+
+                    "name"       : "--open-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts" : "One of `bad`, `degraded`, `good`, `suspect`",
                     "default" : "good",
                     "flag"    : false,
@@ -1207,6 +1224,23 @@
                         "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "Text, any number of times",
+                    "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
+                    "flag"    : false,
+
+                    "help":
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, against which a sweep sets a setting chosen on them alone and another chosen on the rest of `scored_anchors`, the tidal-river anchors, beside the one setting chosen on every anchor.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
+
+                    "name"       : "--open-anchors",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],

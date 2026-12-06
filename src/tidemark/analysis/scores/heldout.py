@@ -6,11 +6,12 @@ its residuals read against the network offset the other anchors set, as
 states the score, for the sweep `tidemark run` computes.
 """
 
-from functools    import cached_property
-from numpy        import arange, full, nan, nanmean, nanmedian, nanstd, sqrt
-from numpy.random import default_rng
-from polars       import DataFrame, Int64, Series, col, concat
-from pydantic     import BaseModel, InstanceOf
+from collections.abc import Sequence
+from functools       import cached_property
+from numpy           import arange, full, nan, nanmean, nanmedian, nanstd, sqrt
+from numpy.random    import default_rng
+from polars          import DataFrame, Int64, Series, col, concat, lit
+from pydantic        import BaseModel, InstanceOf
 
 from tidemark.analysis.matchup.measures import rms
 from tidemark.analysis.pipeline.config  import PipelineConfig
@@ -84,46 +85,10 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @cached_property
     def chosen(self) -> DataFrame:
         """
-        Chooses a setting for each anchor held out on the other anchors
-        alone, the setting whose root-mean-square departure across them is
-        least, each of them read against the median of the median residuals
-        of the anchors left once both it and the one held out are set aside,
-        then scores that setting at the anchor held out, so no residual of
-        an anchor reaches the choice its own score reads.
-
-        Returns:
-            One row per anchor, naming the setting chosen without it, the
-            root-mean-square departure that setting scored across the
-            others, and the score it takes at the anchor held out, in
-            meters.
+        Chooses a setting for each anchor held out on every other anchor, as
+        `chose` sets out.
         """
-        anchors, medians = self.anchors, self.medians
-        rest             = (
-            DataFrame({"held": self.config.scored_anchors})
-            .join(medians, how="cross")
-            .filter(col(KEY) != col("held"))
-            .join(medians.rename({KEY: OTHER}), on="setting", suffix="_other")
-            .filter(col(OTHER) != col(KEY), col(OTHER) != col("held"))
-            .group_by("held", "setting", KEY)
-            .agg(offset=col("residual_other").median())
-        )
-        trained = (
-            rest.join(anchors, on=["setting", KEY])
-                .group_by("held", "setting")
-                .agg(trained=rms(col("residual") - col("offset")))
-                .sort("held", "trained", "setting")
-                .unique("held", keep="first")
-        )
-
-        return (
-            trained.join(
-                self.scores.drop_nulls(KEY),
-                left_on  = ["held", "setting"],
-                right_on = [KEY, "setting"]
-            )
-            .rename({"held": KEY})
-            .sort(KEY)
-        )
+        return self.chose(self.config.scored_anchors)
 
     @cached_property
     def covered(self) -> Series:
@@ -177,6 +142,42 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 spreads.with_columns(departure=col("residual") - col("offset"))
             ],
             how = "diagonal"
+        )
+
+    @cached_property
+    def grouped(self) -> DataFrame:
+        """
+        Sets the setting chosen for each anchor within its own group, the
+        open-coast anchors `open_anchors` names or the tidal-river anchors
+        the rest of `scored_anchors` makes up, beside the setting chosen on
+        every other anchor, each scored at the anchor held out.
+
+        Returns:
+            One row per anchor, its `group`, the group's `setting` and the
+            `rms` it scores, the network's `network_setting` and the
+            `network_rms` it scores, in meters, and whether the group's
+            setting scores better.
+        """
+        open_anchors = self.config.open_anchors
+        river   = [one for one in self.config.scored_anchors if one not in open_anchors]
+        network = self.chosen.select(
+            KEY,
+            network_rms     = "rms",
+            network_setting = "setting"
+        )
+
+        return (
+            concat(
+                [
+                    self.chose(members).select(KEY, "rms", "setting").with_columns(
+                        group = lit(group)
+                    )
+                    for group, members in (("open", open_anchors), ("river", river))
+                ]
+            )
+            .join(network, on=KEY)
+            .with_columns(improves=col("rms") < col("network_rms"))
+            .sort(KEY)
         )
 
     @cached_property
@@ -249,6 +250,54 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     spread = col("residual").std()
                 )
                 .sort("setting", KEY)
+        )
+
+    def chose(self, among: Sequence[str]) -> DataFrame:
+        """
+        Chooses a setting for each anchor of `among` held out on the
+        other anchors of `among` alone, the setting whose root-mean-square
+        departure across them is least, each of them read against the median
+        of the median residuals of every anchor left once both it and the
+        one held out are set aside, then scores that setting at the anchor
+        held out, so no residual of an anchor reaches the choice its own
+        score reads.
+
+        Args:
+            among: The anchors each choice reads, at least two of those
+                   `scored_anchors` names.
+
+        Returns:
+            One row per anchor of `among`, naming the setting chosen
+            without it, the root-mean-square departure that setting scored
+            across the others, and the score it takes at the anchor held
+            out, in meters.
+        """
+        anchors, medians = self.anchors, self.medians
+        rest             = (
+            DataFrame({"held": among})
+            .join(medians, how="cross")
+            .filter(col(KEY) != col("held"), col(KEY).is_in(among))
+            .join(medians.rename({KEY: OTHER}), on="setting", suffix="_other")
+            .filter(col(OTHER) != col(KEY), col(OTHER) != col("held"))
+            .group_by("held", "setting", KEY)
+            .agg(offset=col("residual_other").median())
+        )
+        trained = (
+            rest.join(anchors, on=["setting", KEY])
+                .group_by("held", "setting")
+                .agg(trained=rms(col("residual") - col("offset")))
+                .sort("held", "trained", "setting")
+                .unique("held", keep="first")
+        )
+
+        return (
+            trained.join(
+                self.scores.drop_nulls(KEY),
+                left_on  = ["held", "setting"],
+                right_on = [KEY, "setting"]
+            )
+            .rename({"held": KEY})
+            .sort(KEY)
         )
 
     def error(

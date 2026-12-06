@@ -9,7 +9,7 @@ run pick` computes.
 
 from functools import cached_property
 from json      import dumps
-from polars    import DataFrame, col, concat, when
+from polars    import DataFrame, Int64, Series, col, concat, when
 from pydantic  import BaseModel
 
 from tidemark.analysis.scores.grids   import Grid
@@ -191,6 +191,48 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                     self.grid.settings(self.held.config)
                 )
             ]
+        )
+
+    @cached_property
+    def radii(self) -> DataFrame:
+        """
+        Finds, at each gauge `spread_gauges` names on its own, the smallest
+        radius among the settings whose spread sits within one standard
+        error of the least spread there, and the setting of least spread at
+        that radius.
+
+        Returns:
+            One row per gauge, its `radius_m`, that setting and its spread,
+            the least spread, and the margin, each spread in meters.
+        """
+        held  = self.held
+        radii = DataFrame(
+            {
+                "radius_m": [
+                    chosen.radius_m for _, chosen in self.grid.settings(held.config)
+                ]
+            }
+        ).with_row_index("setting").cast({"setting": Int64})
+        best = held.spreads.sort("spread", "setting").unique(KEY, keep="first")
+        bars = best.select(
+            KEY,
+            best_spread = "spread",
+            margin      = col("spread") + Series(
+                [held.error(setting, station) for setting, station in (
+                    best.select("setting", KEY)
+                        .iter_rows()
+                )]
+            )
+        )
+
+        return (
+            held.spreads.join(bars, on=KEY)
+                .filter(col("spread") <= col("margin"))
+                .join(radii, on="setting")
+                .sort(KEY, "radius_m", "spread", "setting")
+                .unique(KEY, keep="first")
+                .select(KEY, "best_spread", "margin", "radius_m", "setting", "spread")
+                .sort(KEY)
         )
 
     def harmless(self, setting: int) -> bool:

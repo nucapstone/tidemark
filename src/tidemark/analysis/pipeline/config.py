@@ -715,6 +715,14 @@ class PipelineConfig(
     it per pass at one gauge, for every row and every quality band.
     """
 
+    open_anchors: Names = ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]
+    """
+    The anchors on the open coast, by default Eastport, Cutler, and Bar
+    Harbor, against which a sweep sets a setting chosen on them alone and
+    another chosen on the rest of `scored_anchors`, the tidal-river
+    anchors, beside the one setting chosen on every anchor.
+    """
+
     quality_flag: Quality = Quality.GOOD
     """
     A quality band of a SWOT sample's height, `good` by default, which the

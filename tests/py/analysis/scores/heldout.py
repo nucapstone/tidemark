@@ -145,6 +145,48 @@ def test_an_anchor_s_score_reads_its_departures_from_the_offset(held: HeldOut):
     assert row["deviation"] == approx(0.0163, abs=1e-4)
 
 
+def test_an_anchor_takes_the_setting_its_group_scores_best_beside_the_network_s():
+    """
+    Asserts that each open-coast anchor held out takes the setting the other
+    open-coast anchors score best and each tidal-river anchor the one the
+    other tidal-river anchor scores best, where the setting every other
+    anchor scores best differs, and that the group's setting improves on it
+    at every anchor.
+    """
+    config     = PipelineConfig()
+    amplitudes = {1: (0.01, 0.08), 2: (0.05, 0.02)}
+    noise      = [1.0, -1.0, 2.0, -2.0]
+    grouped    = HeldOut(
+        config    = config,
+        default   = 1,
+        residuals = DataFrame(
+            [
+                {
+                    "cycle_number" : cycle,
+                    "pass_number"  : 10 + cycle % 2,
+                    "residual"     : 0.2 + value * amplitudes[setting][
+                        station not in config.open_anchors
+                    ],
+                    "setting"      : setting,
+                    KEY            : station
+                }
+                for setting in amplitudes
+                for station in config.scored_anchors
+                for cycle, value in enumerate(noise)
+            ]
+        )
+    ).grouped
+
+    assert grouped.select(KEY, "group", "setting", "network_setting").rows() == [
+        ("NWLON_8410140", "open", 1, 2),
+        ("NWLON_8411060", "open", 1, 2),
+        ("NWLON_8413320", "open", 1, 2),
+        ("NWLON_8418150", "river", 2, 1),
+        ("NWLON_8419870", "river", 2, 1)
+    ]
+    assert grouped["improves"].all()
+
+
 def test_each_anchor_is_read_against_the_median_of_the_others_medians(held: HeldOut):
     """
     Asserts that each anchor's offset is the median of the four other
