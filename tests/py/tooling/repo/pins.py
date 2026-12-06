@@ -239,9 +239,9 @@ from tidemark.tooling.repo.pins import ParityCheck
         ),
         param(
             Altered(
-                check       = ParityCheck,
-                path        = "docs/package.json",
-                pattern     = (
+                check   = ParityCheck,
+                path    = "docs/package.json",
+                pattern = (
                     r'"@fontsource/young-serif"(: "catalog:"[\s\S]*?)'
                     r'"@fontsource/young-serif"'
                 ),
