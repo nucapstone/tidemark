@@ -22,7 +22,7 @@ from unittest.mock   import MagicMock
 from tidemark.analysis.geodesy.motion       import MidasTable
 from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
 from tidemark.analysis.geodesy.sphere       import Position
-from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reduction, Reference
 from tidemark.analysis.pipeline.graph       import Graph
 from tidemark.site.identity.logs            import pool
 from tidemark.sources.gauges.catalog        import Catalog
@@ -927,6 +927,49 @@ def test_a_pass_whose_levels_both_fall_short_gives_no_height():
     assert heights.is_empty()
     assert heights.columns == PassHeightSchema.columns()
     assert reduced(min_samples=4)["product"].to_list() == [Level.L3]
+
+
+@mark.usefixtures("converted")
+def test_a_pass_its_reduction_gives_no_height_leaves_no_row():
+    """
+    Asserts that a pass whose samples the reduction reduces to no height,
+    such as samples along one line under linear interpolation, gives no row,
+    and that the table keeps its columns.
+    """
+    surrounding(9, Level.L2)
+
+    heights = reduced(reduction=Reduction.LINEAR)
+
+    assert heights.is_empty()
+    assert heights.columns == PassHeightSchema.columns()
+
+
+@mark.usefixtures("converted")
+def test_the_cross_track_window_leaves_out_a_pass_whose_samples_lie_outside_it():
+    """
+    Asserts that samples 5 km from the nadir track give a height with no
+    window set and none once the window opens 10 km from the track.
+    """
+    surrounding(9, Level.L2, cross_track=5_000.0)
+
+    assert reduced().height == 1
+    assert reduced(min_cross_track_m=10_000).is_empty()
+
+
+@mark.usefixtures("converted")
+def test_the_reduction_the_settings_name_reduces_each_pass():
+    """
+    Asserts that the heights step reduces a pass the way the settings name,
+    the nearest sample reading the innermost sample's height where the
+    median reads the middle one's.
+    """
+    surrounding(9, Level.L2)
+
+    nearest = reduced(reduction=Reduction.NEAREST, reference=Reference.ELLIPSOID)
+    median  = reduced(reference=Reference.ELLIPSOID)
+
+    assert nearest["height_ellipsoid"].item() == approx(-27.0)
+    assert median["height_ellipsoid"].item() == approx(-26.96)
 
 
 @mark.usefixtures("data")

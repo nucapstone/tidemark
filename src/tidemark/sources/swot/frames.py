@@ -604,8 +604,8 @@ class SampleSchema(PartSchema):
         """
         Reads each sample of `level` as a selection reads it, naming the
         level, the height, the sample's random error, and whether it meets
-        the quality, coast, and surface conditions `config` sets, each in
-        the column the heights table reads it from.
+        the quality, surface, coast, and cross-track conditions `config`
+        sets, each in the column the heights table reads it from.
 
         Both levels read the coast from `coastline_distance`, which
         `Coastline.measured` gives every sample from the one OpenStreetMap
@@ -677,7 +677,8 @@ class SampleSchema(PartSchema):
         return [
             lit(level).alias("product"),
             *measures,
-            config.seaward(col("coastline_distance")).alias("coast")
+            config.seaward(col("coastline_distance")).alias("coast"),
+            config.across(col("cross_track_distance")).alias("track")
         ]
 
 

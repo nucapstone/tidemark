@@ -625,10 +625,12 @@
                                 "items"    : [
                                     "Pass the quality flag",
                                     "Lie over open ocean or continental water on the MODIS and GlobCover surface map the SWOT file carries",
-                                    "Sit at least the set distance out to sea from the OpenStreetMap coastline"
+                                    "Sit at least the set distance out to sea from the OpenStreetMap coastline",
+                                    "Lie within the set distances from the nadir track"
                                 ],
                                 "runs"     : [
-                                    "SampleSchema.selected", "PipelineConfig.seaward"
+                                    "SampleSchema.selected", "PipelineConfig.seaward",
+                                    "PipelineConfig.across"
                                 ],
                                 "settings" : [
                                     {"default": "ssh_karin_2", "name": "height"},
@@ -637,7 +639,9 @@
                                         "name"    : "surfaces",
                                         "default" : ["continental_water", "open_ocean"]
                                     },
-                                    {"default": 1, "name": "min_coast_distance_m"}
+                                    {"default": 1, "name": "min_coast_distance_m"},
+                                    {"default": 0, "name": "min_cross_track_m"},
+                                    {"default": null, "name": "max_cross_track_m"}
                                 ]
                             }]
                         },
@@ -648,14 +652,19 @@
                                     "does"     : "Keep the pixels that:",
                                     "items"    : [
                                         "Carry a quality flag of good or eclipse",
-                                        "Sit at least the set distance out to sea from the OpenStreetMap coastline"
+                                        "Sit at least the set distance out to sea from the OpenStreetMap coastline",
+                                        "Lie within the set distances from the nadir track"
                                     ],
                                     "runs"     : [
                                         "SampleSchema.selected",
-                                        "PipelineConfig.seaward"
+                                        "PipelineConfig.seaward",
+                                        "PipelineConfig.across"
                                     ],
-                                    "settings" :
-                                        [{"default": 1, "name": "min_coast_distance_m"}]
+                                    "settings" : [
+                                        {"default": 1, "name": "min_coast_distance_m"},
+                                        {"default": 0, "name": "min_cross_track_m"},
+                                        {"default": null, "name": "max_cross_track_m"}
+                                    ]
                                 },
                                 {
                                     "does"     :
@@ -677,14 +686,15 @@
                 },
                 {
                     "does"     :
-                        "Move each pixel onto the reference, through NAD83(2011) and GEOID18 for NAVD 88, and take the median",
+                        "Move each pixel onto the reference, through NAD83(2011) and GEOID18 for NAVD 88, drop each pixel further from the pass's median than the set number of standard deviations where one is set, and reduce the rest to one height the way the settings name, leaving out a pass that gives none",
                     "items"    : [],
                     "runs"     : [
                         "FrameChange.to_nad83", "GeoidGrid.to_navd88",
-                        "Gathered.reduced"
+                        "Gathered.clipped", "Gathered.center"
                     ],
                     "settings" : [
                         {"default": "navd88", "name": "reference"},
+                        {"default": null, "name": "clip_deviations"},
                         {"default": "median", "name": "reduction"}
                     ]
                 },
@@ -694,7 +704,7 @@
                     "items"    : [
                         "Analytic: from the standard deviation of the pixel heights, estimated from their MAD",
                         "SWOT: from the median of the error SWOT reports for each pixel (Level 2 only)",
-                        "Bootstrap: resample the pixels, take the median of each resample, and use the spread of those medians"
+                        "Bootstrap: resample the pixels, reduce each resample the same way, and use the spread of those heights"
                     ],
                     "runs"     : ["Gathered.reduced"],
                     "settings" : [
