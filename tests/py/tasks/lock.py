@@ -973,7 +973,10 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     assert sorted(made) == sorted(
         [
             "bun audit --cwd docs",
-            "bun install --cwd docs --minimum-release-age=259200 --dry-run --frozen-lockfile",
+            (
+                "bun install --cwd docs --minimum-release-age=259200 --dry-run "
+                "--frozen-lockfile"
+            ),
             AUDIT,
             CHECK,
             GENERATE,
