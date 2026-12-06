@@ -128,6 +128,14 @@ anything.
 │                              of the change. A window shortens to the whole   │
 │                              repeats the samples on the shorter side span.   │
 │                              [default: 4]                                    │
+│ --max-cell-distance-m INT    The farthest in meters from a gauge the nearest │
+│                              wet cell of GoMOFS's grid sits for a head read  │
+│                              from GoMOFS to read the water there, 700 by     │
+│                              default, the spacing of that grid NOAA's GoMOFS │
+│                              page gives, so a gauge whose water the grid     │
+│                              leaves dry, up a river or inside a harbor, is   │
+│                              refused rather than read off water the grid     │
+│                              does reach. [default: 700]                      │
 │ --max-cross-track-m INT      The farthest in meters from the satellite's     │
 │                              nadir track a usable sample lies, or none to    │
 │                              keep a sample however far out the product       │

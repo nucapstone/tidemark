@@ -5,8 +5,9 @@ prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
 the closing each of the two prints once it fetches or keeps, the stations
-`tides` fetches the predictions of, its closing and the refusal it names,
-and the code digests the samples record of each case reads.
+`tides` fetches the predictions of and the gauges it fetches GoMOFS's water
+level around, its closing and the refusal it names, and the code digests the
+samples record of each case reads.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -31,6 +32,7 @@ from rich.style         import Style
 from shutil             import rmtree
 from threading          import Barrier
 from time_machine       import TimeMachineFixture
+from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
 
 from tidemark.analysis.geodesy.coast     import Coastline
@@ -42,6 +44,7 @@ from tidemark.site.identity.terminal     import Notice, Unit
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.exceptions  import Unreferenced
 from tidemark.sources.gauges.frames      import Instant, KEY
+from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.ranges      import Extent, Range
 from tidemark.sources.gauges.schemas     import UsgsLocation
@@ -51,6 +54,7 @@ from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.samples       import Sampling
+from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Granule, Listing, Subset
 from tidemark.tooling.cli                import fetch, login
 from tidemark.tooling.cli.fetch          import estimated
@@ -59,7 +63,6 @@ pytestmark = [
     mark.reads("pyproject.toml"),
     mark.usefixtures("shelved")
 ]
-
 type Asked     = tuple[str, bool]
 type Carrying  = Callable[..., None]
 type Searching = Callable[..., None]
@@ -2329,6 +2332,49 @@ def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
 
     assert fetched.code == 0
     assert [each.args for each in asked.call_args_list] == [("8418150",), ("8418230",)]
+
+
+@mark.usefixtures("data")
+def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a `--heads` naming a head read from GoMOFS has `tidemark
+    fetch tides` fetch GoMOFS's levels around that gauge alone, over the
+    looks the shipped schedule lists, and close on `Fetched` beside a row
+    for the gauge.
+    """
+    asked = []
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
+    monkeypatch.setattr(
+        Schedule,
+        "shipped",
+        classmethod(lambda cls: SimpleNamespace(looks="looks"))
+    )
+    monkeypatch.setattr(
+        GomofsNowcasts,
+        "fetch",
+        lambda self, looks: asked.append((self.station, looks)) or 2
+    )
+
+    fetched = invoke(
+        "fetch",
+        "tides",
+        "--heads",
+        '{NWLON_8413320 = {source = "gomofs"}}'
+    )
+
+    assert (fetched.code, fetched.output.split()[0]) == (0, "Fetched")
+    assert asked == [("NWLON_8413320", "looks")]
+    assert "NWLON_8413320" in fetched.output
 
 
 @mark.parametrize(

@@ -814,10 +814,12 @@ def test_the_shipped_graph_draws_its_own_steps():
         "gaps"          : ("pairings",),
         "geoid"         : (),
         "gnss"          : (),
+        "gomofs"        : ("stations",),
         "ground_tracks" : ("distances", "tracks"),
         "harmonics"     : (),
         "heads"         : (
-            "ec2015", "heights", "predictions", "samples", "series", "stations"
+            "ec2015", "gomofs", "heights", "predictions",
+            "samples", "series", "stations"
         ),
         "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
         "hourly"        : ("neighbors", "pairs", "series"),
