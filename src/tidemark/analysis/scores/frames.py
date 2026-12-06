@@ -3,7 +3,8 @@ Declares the tables the sweep of the height's settings computes, which
 `tidemark run scores` writes under `data/runs/`. `ScoreSchema` holds each
 setting's score at each anchor held out and across every anchor at once,
 `SpreadScoreSchema` its spread at each gauge `PipelineConfig.spread_gauges`
-names, and `ChosenSchema` the setting chosen for each anchor on the others.
+names, `ChosenSchema` the setting chosen for each anchor on the others, and
+`PickSchema` the setting a sweep picks as the default.
 """
 
 from pandera.polars        import Field
@@ -101,6 +102,12 @@ class SpreadScoreSchema(TableSchema):
     of its residuals.
     """
 
+    datum: float = Field(
+        description = (
+            "The median departure in meters from the median of every anchor's median "
+            "residual, the gauge's datum error"
+        )
+    )
     passes  : int   = Field(description="The passes the spread rests on", ge=1)
     setting : int   = placed()
     spread  : float = Field(
@@ -118,6 +125,48 @@ class SpreadScoreSchema(TableSchema):
         unique = ["setting", KEY]
 
 
+class PickSchema(TableSchema):
+    """
+    The pick table, one row for each choice of the sweep's grid, naming
+    the value the setting a sweep picks as the default takes, beside that
+    setting's network score, the best score, and the margin it sits within.
+    """
+
+    best_rms: float = Field(
+        description = "The least network score among the settings scored, in meters",
+        ge          = 0
+    )
+    choice : str  = Field(description="The choice, as the sweep's grid names it")
+    fixed  : bool = Field(
+        description = (
+            "Whether every value of the choice, the picked setting's others held, "
+            "scores within the margin"
+        )
+    )
+    margin: float = Field(
+        description = "The best network score plus its standard error, in meters",
+        ge          = 0
+    )
+    place: int = Field(
+        description = "The place of the value the picked setting takes, simplest first",
+        ge          = 0
+    )
+    rms: float = Field(
+        description = "The picked setting's network score in meters",
+        ge          = 0
+    )
+    setting : int = placed()
+    value   : str = Field(description="The value the picked setting takes, as JSON")
+
+    class Config:
+        """
+        Refuses a second row for one choice.
+        """
+
+        unique = ["choice"]
+
+
 ChosenFrame      = DataFrame[ChosenSchema]
+PickFrame        = DataFrame[PickSchema]
 ScoreFrame       = DataFrame[ScoreSchema]
 SpreadScoreFrame = DataFrame[SpreadScoreSchema]

@@ -98,7 +98,8 @@ def test_a_setting_keeping_too_few_passes_at_a_gauge_is_left_out(held: HeldOut):
 def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
     """
     Asserts that a gauge `spread_gauges` names takes the standard deviation
-    of its residuals, whatever their mean, beside the passes it rests on,
+    of its residuals, whatever their mean, beside the passes it rests on and
+    its datum, its median residual less the median of the anchors' medians,
     and that its standard error resamples its tracks the same way on a
     second call.
     """
@@ -119,6 +120,8 @@ def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
     assert row[KEY] == "Hohonu_tide_Bath_ME"
     assert row["passes"] == 4
     assert row["spread"] == approx(0.0163, abs=1e-4)
+    assert row["datum"] == approx(5.10 - 0.30)
+    assert spread.error(1, "Hohonu_tide_Bath_ME", datum=True) > 0
     assert spread.error(1, "Hohonu_tide_Bath_ME") > 0
     assert spread.error(1, "Hohonu_tide_Bath_ME") == spread.error(
         1,

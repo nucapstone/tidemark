@@ -679,9 +679,9 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     """
     assert set(Graph.over(config, recorded=True).saved) == {
         "chosen", "coasts", "constituents", "counts", "crossings", "cycles",
-        "departures", "distances", "gaps", "ground_tracks", "heads",
-        "heights", "hourly", "jumps", "looks", "outages",
-        "pairs", "references", "residuals", "scores", "screens",
+        "departures", "distances", "gaps", "ground_tracks", "heads", "heights",
+        "hourly", "jumps", "looks", "outages", "pairs",
+        "pick", "references", "residuals", "scores", "screens",
         "selection", "shortened", "spread_scores", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
@@ -866,6 +866,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         ),
         "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
+        "pick"          : ("sweep",),
         "predictions"   : ("stations",),
         "ratings"       : (),
         "references"    : ("checks",),

@@ -5,7 +5,8 @@ names them, since the sweep reduces every pass at the scored gauges under
 each setting `grid.toml` writes down. The `sweep` step reduces them, and the
 `scores`, `spread_scores`, and `chosen` steps split out of it each setting's
 score at each anchor held out, its spread at each gauge scored apart, and
-the setting chosen for each anchor on the others.
+the setting chosen for each anchor on the others, and the `pick` step picks
+the setting a sweep keeps as the default.
 """
 
 from tidemark.analysis.geodesy.geoid    import GeoidGrid
@@ -13,9 +14,10 @@ from tidemark.analysis.matchup.frames   import PairFrame
 from tidemark.analysis.pipeline.config  import PipelineConfig
 from tidemark.analysis.pipeline.graph   import checked
 from tidemark.analysis.pipeline.schemas import Operation, Process
-from tidemark.analysis.scores.frames    import ChosenFrame, ScoreFrame, SpreadScoreFrame
+from tidemark.analysis.scores.frames    import ChosenFrame, PickFrame, ScoreFrame, SpreadScoreFrame
 from tidemark.analysis.scores.grids     import Grid
 from tidemark.analysis.scores.heldout   import HeldOut
+from tidemark.analysis.scores.picks     import Pick
 from tidemark.analysis.scores.sweeps    import Sweep
 from tidemark.sources.gauges.frames     import StationFrame
 from tidemark.sources.storage.store     import Snapshot
@@ -143,3 +145,34 @@ def chosen(sweep: HeldOut) -> ChosenFrame:
         sweep: The residuals of every setting at every scored gauge.
     """
     return sweep.chosen
+
+
+@Process(
+    summary = (
+        "Picks the setting the sweep keeps as the default, the cheapest whose network "
+        "score sits within one standard error of the best and that leaves no scored "
+        "gauge's score or datum worse than the current default's beyond its own "
+        "standard error."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Take the least network score plus its standard error as the "
+                "margin, and keep the cheapest setting within it that leaves every "
+                "scored gauge no worse"
+            ),
+            runs     = (Pick.chosen, Pick.harmless, HeldOut.error),
+            settings = ("resamples", "seed")
+        ),
+    )
+)
+@checked
+def pick(sweep: HeldOut) -> PickFrame:
+    """
+    Picks the setting the shipped grid yields that a sweep keeps as the
+    default, one row per choice, as `Pick` sets out.
+
+    Args:
+        sweep: The residuals of every setting at every scored gauge.
+    """
+    return Pick(grid=Grid.shipped(), held=sweep).frame
