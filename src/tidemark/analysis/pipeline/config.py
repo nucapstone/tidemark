@@ -325,11 +325,14 @@ class Reduction(StrEnum):
     lies outside the samples. `GAUSSIAN` weights each sample by a Gaussian
     of its distance whose standard deviation is half the search radius,
     so a sample at the edge of the radius weighs e⁻² of one at the gauge.
-    `WEIGHTED` weights each sample by the inverse square of the random error
-    the product states for it, and gives no height where the product states
-    none. `PLANE` fits a plane to the samples by least squares and reads
-    its height at the gauge, giving none where the samples lie on one line,
-    which leaves the plane's tilt across that line unfixed.
+    `WEIGHTED` weights each sample by the inverse square of the random
+    error the product states for it, and gives no height where the product
+    states none. `PLANE` fits a plane to the samples by least squares and
+    reads its height at the gauge, giving none where the samples lie on one
+    line, which leaves the plane's tilt across that line unfixed, or where
+    the gauge's leverage, the first diagonal element of the inverse of the
+    design's Gram matrix, exceeds one, since the plane's height at the gauge
+    then varies more than a single sample's does.
     """
 
     GAUSSIAN         = auto()
