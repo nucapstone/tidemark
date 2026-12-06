@@ -95,12 +95,13 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise affected` | `py:affected` | *Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`* |
+| `mise affected` | `py:affected` | *Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, after `py:whole` runs every test once a file every test reads changed, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`* |
 | `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
 | `mise cover` | `py:cover` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports beside the JUnit XML results, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
 | `mise lint` | `py:lint` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
 | `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
+| `mise run py:whole` | `py:whole` | *Run every test and keep the record `py:affected` reads, once a file every test reads or compiled code reads unheard changed since the last run, which mise reads from the contents of the `sources`* |
 
 <!-- /tidemark-tasks-py -->
 
