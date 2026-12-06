@@ -3,24 +3,30 @@ Holds `HeldOut`, which scores each setting of the height at the anchors
 `PipelineConfig.scored_anchors` names, each anchor held out in turn and
 its residuals read against the network offset the other anchors set, as
 **[Comparing SWOT With a Gauge](https://tidemark.fyi/methods/comparison)**
-states the score, for the sweep `tidemark run` computes.
+states the score, for the sweep `tidemark run sweep` computes.
 """
 
 from collections.abc import Sequence
 from functools       import cached_property
-from numpy           import arange, full, nan, nanmean, nanmedian, nanstd, ndarray, sqrt
+from numpy           import arange, full, nan, nanmedian, ndarray, sqrt
 from numpy.random    import Generator, default_rng
-from polars          import DataFrame, Int64, Series, col, concat, lit
+from polars          import DataFrame, Float64, Int64, Series, String, col, concat, lit
 from pydantic        import BaseModel, InstanceOf
 
 from tidemark.analysis.matchup.measures import rms
 from tidemark.analysis.pipeline.config  import PipelineConfig
-from tidemark.analysis.scores.frames    import AnchorGroup
+from tidemark.analysis.scores.frames    import GaugeGroup, Measure
 from tidemark.sources.gauges.frames     import KEY
 
 OTHER = f"{KEY}_other"
 """
 The column naming each other anchor beside the anchor held out.
+"""
+
+SUMS = ["passes", "total", "squares"]
+"""
+The columns `HeldOut.tracks` sums each track into, in the order
+`HeldOut.resampled` reads them.
 """
 
 
@@ -46,6 +52,12 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     One row per pass at each gauge under each setting, its `setting`, its
     gauge's key, `cycle_number`, `pass_number`, and `residual`, the height
     less the gauge's level in meters.
+    """
+
+    sites: dict[str, str]
+    """
+    The place each gauge `spread_gauges` names sits, as the station catalog
+    names it, so the sensors sharing one place are held out together.
     """
 
     @cached_property
@@ -82,6 +94,14 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             col(KEY).is_in(self.config.scored_anchors),
             col("setting").is_in(self.covered.implode())
         )
+
+    @cached_property
+    def best(self) -> int:
+        """
+        Names the setting whose network score is least among those `covered`
+        keeps.
+        """
+        return self.network.sort("rms", "setting")["setting"][0]
 
     @cached_property
     def chosen(self) -> DataFrame:
@@ -146,39 +166,117 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @cached_property
-    def grouped(self) -> DataFrame:
+    def errors(self) -> DataFrame:
         """
-        Sets the setting chosen for each anchor within its own group, the
-        open-coast anchors `open_anchors` names or the tidal-river anchors
-        `river_anchors` names, beside the setting chosen on every other
-        anchor, each scored at the anchor held out.
+        Measures the standard error of each setting's score at each scored
+        gauge and across every anchor at once, each as `resampled` measures
+        it, leaving out a gauge `spread_gauges` names holding a single pass,
+        which has no spread.
 
         Returns:
-            One row per anchor, its `group`, the group's `setting` and the
-            `rms` it scores, the network's `network_setting` and the
-            `network_rms` it scores, in meters, and whether the group's
-            setting scores better.
+            One row per setting and gauge, and one per setting whose gauge
+            is empty for every anchor at once, its `error` in meters.
         """
-        network = self.chosen.select(
-            KEY,
-            network_rms     = "rms",
-            network_setting = "setting"
+        tracks = self.tracks.filter(
+            (col("passes").sum().over("setting", KEY) > 1)
+            | col(KEY).is_in(self.config.scored_anchors)
+        )
+        network = tracks.filter(
+            col(KEY).is_in(self.config.scored_anchors)
+        ).with_columns(
+            lit(None, String).alias(KEY)
+        )
+
+        stacked = concat([tracks, network]).with_row_index()
+        sums    = stacked.select(SUMS).to_numpy()
+
+        return DataFrame(
+            [
+                {
+                    "error"   : self.resampled(setting, station, sums[first:last]),
+                    "setting" : setting,
+                    KEY       : station
+                }
+                for setting, station, first, last in (
+                    stacked.group_by("setting", KEY, maintain_order=True)
+                           .agg(col("index").first(), last=col("index").last() + 1)
+                           .iter_rows()
+                )
+            ],
+            schema = {"error": Float64, "setting": Int64, KEY: String}
+        )
+
+    @cached_property
+    def grouped(self) -> DataFrame:
+        """
+        Sets, for each anchor `open_anchors` names held out, the setting
+        whose root-mean-square departure across the other open-coast anchors
+        is least beside the setting chosen on every other anchor, and, for
+        each site of the gauges `spread_gauges` names held out with every
+        gauge there, the setting whose spread across the other sites is
+        least beside the setting `best` names, each scored at each gauge
+        held out by the measure its group is chosen by.
+
+        The spread across several gauges is their pooled standard deviation,
+        the root of their variances each weighted by its passes less one.
+
+        Returns:
+            One row per gauge, its `group`, the group's `setting` and the
+            `score` it takes, the network's `network_setting` and the
+            `network_score` it takes, in meters, the `measure` both read,
+            and whether the group's setting scores better.
+        """
+        coast = (
+            self.chose(self.config.open_anchors)
+                .select(KEY, "setting", score="rms")
+                .join(
+                    self.chosen.select(
+                        KEY,
+                        network_score   = "rms",
+                        network_setting = "setting"
+                    ),
+                    on = KEY
+                )
+                .with_columns(group=lit(GaugeGroup.OPEN), measure=lit(Measure.RMS))
+        )
+        degrees = col("passes") - 1
+        spreads = self.spreads.with_columns(site=col(KEY).replace_strict(self.sites))
+        trained = (
+            spreads.join(spreads.select(held="site").unique(), how="cross")
+                   .filter(col("site") != col("held"))
+                   .group_by("held", "setting")
+                   .agg(
+                       trained = (
+                           (degrees * col("spread") ** 2).sum() / degrees.sum()
+                       ).sqrt()
+                   )
+                   .sort("held", "trained", "setting")
+                   .unique("held", keep="first")
+        )
+        river = (
+            spreads.join(
+                trained,
+                left_on  = ["site", "setting"],
+                right_on = ["held", "setting"]
+            )
+                   .select(KEY, "setting", score="spread")
+                   .join(
+                       spreads.filter(setting=self.best).select(
+                           KEY,
+                           network_score   = "spread",
+                           network_setting = "setting"
+                       ),
+                       on = KEY
+                   )
+                   .with_columns(
+                       group   = lit(GaugeGroup.RIVER),
+                       measure = lit(Measure.SPREAD)
+                   )
         )
 
         return (
-            concat(
-                [
-                    self.chose(members).select(KEY, "rms", "setting").with_columns(
-                        group = lit(group)
-                    )
-                    for group, members in (
-                        (AnchorGroup.OPEN, self.config.open_anchors),
-                        (AnchorGroup.RIVER, self.config.river_anchors)
-                    )
-                ]
-            )
-            .join(network, on=KEY)
-            .with_columns(improves=col("rms") < col("network_rms"))
+            concat([coast, river], how="diagonal")
+            .with_columns(improves=col("score") < col("network_score"))
             .sort(KEY)
         )
 
@@ -189,6 +287,14 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         each other anchor's network offset reads.
         """
         return self.anchors.group_by("setting", KEY).agg(col("residual").median())
+
+    @cached_property
+    def network(self) -> DataFrame:
+        """
+        Narrows `scores` to the network score of each setting, its
+        root-mean-square departure across every anchor at once.
+        """
+        return self.scores.filter(col(KEY).is_null())
 
     @cached_property
     def parts(self) -> dict[tuple[int, str], DataFrame]:
@@ -203,10 +309,11 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Scores each setting at each anchor held out, and across every
         anchor at once, by the root-mean-square departure from the network
-        offset beside the mean departure, its standard deviation, the median
-        departure as the anchor's datum, and the passes each rests on, the
-        figures Fan and colleagues report beside the root-mean-square since
-        a wider radius grew the mean offset faster than the scatter.
+        offset and its standard error as `errors` measures it, beside the
+        mean departure and its standard deviation, which Fan and colleagues
+        report beside the root-mean-square since a wider radius grew the
+        mean offset faster than the scatter, the median departure as the
+        anchor's datum, and the passes each rests on.
 
         Returns:
             One row per setting and anchor, and one per setting whose gauge
@@ -222,13 +329,17 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         }
         anchored = self.anchored
 
-        return concat(
-            [
-                anchored.group_by("setting", KEY).agg(**summary),
-                anchored.group_by("setting").agg(**summary)
-            ],
-            how = "diagonal"
-        ).sort("setting", KEY, nulls_last=True)
+        return (
+            concat(
+                [
+                    anchored.group_by("setting", KEY).agg(**summary),
+                    anchored.group_by("setting").agg(**summary)
+                ],
+                how = "diagonal"
+            )
+            .join(self.errors, nulls_equal=True, on=["setting", KEY])
+            .sort("setting", KEY, nulls_last=True)
+        )
 
     @cached_property
     def spreads(self) -> DataFrame:
@@ -236,12 +347,12 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Scores each setting at each gauge `spread_gauges` names by the
         standard deviation of its residuals, which an error in the gauge's
         survey leaves alone since it moves only their mean, beside its
-        median departure from the network offset as its datum and the passes
-        they rest on.
+        standard error as `errors` measures it, its median departure from
+        the network offset as its datum, and the passes they rest on.
 
         Returns:
-            One row per setting and gauge, its spread and its datum in
-            meters.
+            One row per setting and gauge, its spread, its standard error,
+            and its datum in meters.
         """
         return (
             self.departures.filter(col(KEY).is_in(self.config.spread_gauges))
@@ -251,7 +362,32 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     passes = col("residual").len().cast(Int64),
                     spread = col("residual").std()
                 )
+                .join(self.errors, how="left", on=["setting", KEY])
                 .sort("setting", KEY)
+        )
+
+    @cached_property
+    def tracks(self) -> DataFrame:
+        """
+        Sums each track's departures, each pass number at each scored gauge
+        under each setting, which every resample `resampled` draws holds
+        whole.
+
+        Returns:
+            One row per setting, gauge, and track, in that order, its
+            `passes`, the `total` of its departures, and the sum of their
+            `squares`.
+        """
+        departure = col("departure")
+
+        return (
+            self.departures.group_by("setting", KEY, "pass_number")
+                .agg(
+                    passes  = departure.len(),
+                    squares = (departure**2).sum(),
+                    total   = departure.sum()
+                )
+                .sort("setting", KEY, "pass_number")
         )
 
     def chose(self, among: Sequence[str]) -> DataFrame:
@@ -345,32 +481,78 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Measures the standard error of one setting's score at one gauge, or
         across every anchor where `station` is none, as the pass-counted,
         track-clustered standard error the comparison states, resampling
-        whole tracks as `drawn` does from a generator seeded with
-        `seed`, the setting, and the gauge's key. An anchor's score is
-        its root-mean-square departure from the network offset, a gauge
-        `spread_gauges` names is scored by the standard deviation of
-        its residuals, and under `datum` either is scored by its median
-        departure.
+        whole tracks as `resampled` does, and under `datum` the standard
+        error of the median departure, resampling them as `drawn` does from
+        the generator `seeded` gives.
 
         Returns:
             The standard deviation of the score over `resamples` draws, in
             meters.
         """
         stations = self.config.scored_anchors if station is None else (station,)
-        drawn    = self.drawn(
+
+        if not datum:
+            return self.resampled(
+                setting,
+                station,
+                (
+                    self.tracks.filter(col(KEY).is_in(stations), setting=setting)
+                        .select(SUMS)
+                        .to_numpy()
+                )
+            )
+
+        drawn = self.drawn(
             concat(
                 [self.parts[setting, one] for one in stations if (
                     setting, one
                 ) in self.parts]
             ),
-            default_rng([self.config.seed, setting, *(station or "").encode()])
+            self.seeded(setting, station)
         )
 
-        if datum:
-            scores = nanmedian(drawn, axis=1)
-        elif station in self.config.spread_gauges:
-            scores = nanstd(drawn, axis=1, ddof=1)
+        return float(nanmedian(drawn, axis=1).std(ddof=1))
+
+    def resampled(self, setting: int, station: str | None, sums: ndarray) -> float:
+        """
+        Resamples the tracks `sums` holds whole with replacement `resamples`
+        times from the generator `seeded` gives, each track counted by the
+        passes it holds, and measures the spread of the score across the
+        draws. An anchor's score, and the network's where `station` is none,
+        is its root-mean-square departure, and a gauge `spread_gauges` names
+        is scored by the standard deviation of its departures, each worked
+        out from the tracks' sums.
+
+        Args:
+            setting: The setting the tracks hold the departures of.
+            station: The gauge the tracks sit at, none for every anchor.
+            sums: One row per track in the order `tracks` sets, its `SUMS`.
+
+        Returns:
+            The standard deviation of the score over the draws, in meters.
+        """
+        passes, total, squares = sums.T
+        drawn = self.seeded(setting, station).integers(
+            len(sums),
+            size = (self.config.resamples, len(sums))
+        )
+        count = passes[drawn].sum(axis=1)
+
+        if station in self.config.spread_gauges:
+            scores = sqrt(
+                (squares[drawn].sum(axis=1) - total[drawn].sum(axis=1) ** 2 / count)
+                / (count - 1)
+            )
         else:
-            scores = sqrt(nanmean(drawn**2, axis=1))
+            scores = sqrt(squares[drawn].sum(axis=1) / count)
 
         return float(scores.std(ddof=1))
+
+    def seeded(self, setting: int, station: str | None) -> Generator:
+        """
+        Seeds the generator drawing the resamples of one setting's score
+        at one gauge, or across every anchor where `station` is none, with
+        `seed`, the setting, and the gauge's key, so each score draws the
+        same resamples on every run.
+        """
+        return default_rng([self.config.seed, setting, *(station or "").encode()])

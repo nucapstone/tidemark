@@ -36,7 +36,7 @@ from tidemark.sources.swot.samples      import Samples
     summary = (
         "Works out one SWOT water height per pass at each scored gauge under every "
         "setting the sweep's grid writes down, and its residual against the gauge's "
-        "level. A run computes it only where it names it, since it takes most of an "
+        "level. A run computes it only where it names it, since it takes about an "
         "hour."
     ),
     operations = (
@@ -103,6 +103,16 @@ def sweep(
     summary = (
         "Stores how far SWOT departs from the network offset at each anchor held out "
         "under each setting, and across every anchor at once."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Resample each anchor's tracks whole, and every anchor's at once, for "
+                "the standard error of each root-mean-square departure"
+            ),
+            runs     = (HeldOut.errors, HeldOut.resampled),
+            settings = ("resamples", "seed")
+        ),
     )
 )
 @checked
@@ -120,7 +130,17 @@ def scores(sweep: HeldOut) -> ScoreFrame:
 @Process(
     summary = (
         "Stores the spread of the residuals at each gauge scored apart under each "
-        "setting."
+        "setting, beside its datum."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Resample each gauge's tracks whole for the standard error of each "
+                "spread"
+            ),
+            runs     = (HeldOut.errors, HeldOut.resampled),
+            settings = ("resamples", "seed")
+        ),
     )
 )
 @checked
@@ -186,26 +206,36 @@ def pick(sweep: HeldOut) -> PickFrame:
 
 @Process(
     summary = (
-        "Stores the setting chosen for each anchor within its group, the open coast or "
-        "the tidal rivers, beside the one chosen among every anchor, each scored at "
-        "the anchor held out."
+        "Stores the setting chosen for each gauge within its group, the open-coast "
+        "anchors or the tidal-river gauges, beside the network's, each scored at the "
+        "site held out."
     ),
     operations = (
         Operation(
             does = (
-                "Choose a setting for each anchor on the others of its group alone, "
-                "and on every other anchor, and score each at the anchor held out"
+                "Choose a setting for each open-coast anchor on the others by their "
+                "departures, and on every other anchor, and score each at the anchor "
+                "held out"
             ),
             runs     = (HeldOut.chose,),
             settings = ("open_anchors", "scored_anchors")
         ),
+        Operation(
+            does = (
+                "Choose a setting for each tidal-river site on the other sites by "
+                "their spread, beside the setting of least network score, and score "
+                "each by the spread at the site held out"
+            ),
+            runs     = (HeldOut.grouped,),
+            settings = ("spread_gauges",)
+        )
     )
 )
 @checked
 def grouped(sweep: HeldOut) -> GroupFrame:
     """
-    Chooses a setting for each anchor within its group and among every
-    anchor, as `HeldOut.grouped` sets out.
+    Chooses a setting for each gauge within its group beside the network's,
+    as `HeldOut.grouped` sets out.
 
     Args:
         sweep: The residuals of every setting at every scored gauge.

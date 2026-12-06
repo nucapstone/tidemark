@@ -2,7 +2,7 @@
 Holds `Grid`, the choices a sweep of the height varies, each with its values
 in the order the default pick reads them, simplest first, which `grid.toml`
 in the `tables` folder beside this module writes down before any sweep runs,
-for the sweep `tidemark run` computes.
+for the sweep `tidemark run sweep` computes.
 """
 
 from collections.abc     import Iterator

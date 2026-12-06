@@ -1,13 +1,17 @@
 """
 Pins how `HeldOut` scores each setting at the anchors, covering the network
 offset each anchor held out is read against, the statistics each score
-carries for one anchor and across every anchor at once, and the standard
-error resampling whole tracks gives.
+carries for one anchor and across every anchor at once, the standard error
+resampling whole tracks gives, and the settings chosen within each group
+of gauges.
 """
 
-from math   import sqrt
-from polars import DataFrame, Int64, col, concat, lit, when
-from pytest import approx, fixture, mark
+from common.scores import SITES
+from math          import sqrt
+from numpy         import median, std
+from numpy.random  import default_rng
+from polars        import DataFrame, Int64, col, concat, lit, when
+from pytest        import approx, fixture, mark
 
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.scores.heldout  import HeldOut
@@ -49,15 +53,17 @@ def held() -> HeldOut:
         default   = 1,
         residuals = DataFrame(
             [*rows, {**rows[0], "residual": 9.0, KEY: "Hohonu_tide_Bath_ME"}]
-        )
+        ),
+        sites = SITES
     )
 
 
 def test_a_setting_keeping_too_few_passes_at_a_gauge_is_left_out(held: HeldOut):
     """
     Asserts that a setting keeping under half the passes the default keeps
-    at one anchor, or none at one, is neither scored nor chosen, whereas one
-    keeping half of them at every gauge is.
+    at one anchor, none at one, or none of the one pass it keeps at Bath,
+    is neither scored nor chosen, whereas one keeping half of them at every
+    gauge is.
     """
     def copied(kept: dict[str, int], setting: int) -> DataFrame:
         """
@@ -80,9 +86,11 @@ def test_a_setting_keeping_too_few_passes_at_a_gauge_is_left_out(held: HeldOut):
                 held.residuals,
                 copied({"NWLON_8410140": 1}, 2),
                 copied({"NWLON_8411060": 0}, 3),
-                copied({"NWLON_8410140": 2}, 4)
+                copied({"NWLON_8410140": 2}, 4),
+                copied({"Hohonu_tide_Bath_ME": 0}, 5)
             ]
-        )
+        ),
+        sites = SITES
     )
 
     assert swept.covered.to_list() == [1, 4]
@@ -100,7 +108,7 @@ def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
     Asserts that a gauge `spread_gauges` names takes the standard deviation
     of its residuals, whatever their mean, beside the passes it rests on and
     its datum, its median residual less the median of the anchors' medians,
-    and that its standard error resamples its tracks the same way on a
+    and its standard error, which resamples its tracks the same way on a
     second call.
     """
     bath = held.residuals.filter(station="NWLON_8410140").with_columns(
@@ -113,7 +121,8 @@ def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
         residuals = (
             held.residuals.filter(col(KEY) != "Hohonu_tide_Bath_ME")
                 .vstack(bath)
-        )
+        ),
+        sites = SITES
     )
     row = spread.spreads.row(0, named=True)
 
@@ -122,7 +131,7 @@ def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
     assert row["spread"] == approx(0.0163, abs=1e-4)
     assert row["datum"] == approx(5.10 - 0.30)
     assert spread.error(1, "Hohonu_tide_Bath_ME", datum=True) > 0
-    assert spread.error(1, "Hohonu_tide_Bath_ME") > 0
+    assert row["error"] == spread.error(1, "Hohonu_tide_Bath_ME") > 0
     assert spread.error(1, "Hohonu_tide_Bath_ME") == spread.error(
         1,
         "Hohonu_tide_Bath_ME"
@@ -145,18 +154,52 @@ def test_an_anchor_s_score_reads_its_departures_from_the_offset(held: HeldOut):
     assert row["deviation"] == approx(0.0163, abs=1e-4)
 
 
-def test_an_anchor_takes_the_setting_its_group_scores_best_beside_the_network_s():
+@mark.parametrize(
+    ("bath", "machias", "river"),
+    [
+        (
+            (0.02, 0.03),
+            (0.01, 0.03),
+            [(1, 2, True), (1, 2, True), (1, 2, True)]
+        ),
+        (
+            (0.02, 0.03),
+            (0.10, 0.01),
+            [(2, 2, False), (1, 2, True), (1, 2, False)]
+        )
+    ]
+)
+def test_each_group_takes_the_setting_its_other_sites_score_best(
+    bath    : tuple[float, float],
+    machias : tuple[float, float],
+    river   : list[tuple[int, int, bool]]
+):
     """
-    Asserts that each open-coast anchor held out takes the setting the other
-    open-coast anchors score best and each tidal-river anchor the one the
-    other tidal-river anchor scores best, where the setting every other
-    anchor scores best differs, and that the group's setting improves on it
-    at every anchor.
+    Asserts that each open-coast anchor held out takes the setting the
+    other open-coast anchors score best, which improves on the setting every
+    other anchor scores best, and that Bath and both sensors at Machias, the
+    latter held out together, take the setting the other site's spread is
+    least under beside the setting of least network score, setting 2, each
+    river gauge improving on it only where its own spread is less.
+
+    Bath's and the Machias ultrasonic sensor's amplitudes in meters under
+    settings 1 and 2 are `bath` and `machias`, and the Machias radar's
+    1.5 cm and 2.5 cm, so where the ultrasonic sensor favors setting 2,
+    the radar held out apart from it would take setting 2 on Bath and the
+    ultrasonic sensor together, whereas held out with it the radar takes
+    setting 1 on Bath alone.
     """
     config     = PipelineConfig()
-    amplitudes = {1: (0.01, 0.08), 2: (0.05, 0.02)}
-    noise      = [1.0, -1.0, 2.0, -2.0]
-    grouped    = HeldOut(
+    amplitudes = {
+        "Hohonu_tide_Bath_ME"            : bath,
+        "Hohonu_tide_Machias_ultrasonic" : machias,
+        "Hohonu_tide_Machias_radar"      : (0.015, 0.025)
+    } | {
+        station: (0.01, 0.05) if station in config.open_anchors else (0.08, 0.02)
+        for station in config.scored_anchors
+    }
+    noise   = [1.0, -1.0, 2.0, -2.0]
+    grouped = HeldOut(
         config    = config,
         default   = 1,
         residuals = DataFrame(
@@ -164,27 +207,41 @@ def test_an_anchor_takes_the_setting_its_group_scores_best_beside_the_network_s(
                 {
                     "cycle_number" : cycle,
                     "pass_number"  : 10 + cycle % 2,
-                    "residual"     : 0.2 + value * amplitudes[setting][
-                        station not in config.open_anchors
-                    ],
+                    "residual"     : 0.2 + value * amplitude[setting - 1],
                     "setting"      : setting,
                     KEY            : station
                 }
-                for setting in amplitudes
-                for station in config.scored_anchors
+                for setting in (1, 2)
+                for station, amplitude in amplitudes.items()
                 for cycle, value in enumerate(noise)
             ]
-        )
-    ).grouped
+        ),
+        sites = SITES
+    )
+    rows = grouped.grouped
 
-    assert grouped.select(KEY, "group", "setting", "network_setting").rows() == [
-        ("NWLON_8410140", "open", 1, 2),
-        ("NWLON_8411060", "open", 1, 2),
-        ("NWLON_8413320", "open", 1, 2),
-        ("NWLON_8418150", "river", 2, 1),
-        ("NWLON_8419870", "river", 2, 1)
+    assert rows.select(KEY, "group", "measure").rows() == [
+        ("Hohonu_tide_Bath_ME", "river", "spread"),
+        ("Hohonu_tide_Machias_radar", "river", "spread"),
+        ("Hohonu_tide_Machias_ultrasonic", "river", "spread"),
+        ("NWLON_8410140", "open", "rms"),
+        ("NWLON_8411060", "open", "rms"),
+        ("NWLON_8413320", "open", "rms")
     ]
-    assert grouped["improves"].all()
+    assert rows.select("setting", "network_setting", "improves").rows() == [
+        *river,
+        (1, 2, True),
+        (1, 2, True),
+        (1, 2, True)
+    ]
+    assert rows.filter(group="river")["score"].to_list() == [
+        grouped.spreads.filter(setting=setting, station=station)["spread"].item()
+        for station, setting in (
+            rows.filter(group="river")
+                .select(KEY, "setting")
+                .rows()
+        )
+    ]
 
 
 def test_each_anchor_is_read_against_the_median_of_the_others_medians(held: HeldOut):
@@ -211,6 +268,37 @@ def test_each_anchor_is_read_against_the_median_of_the_others_medians(held: Held
         }
     )
     assert "Hohonu_tide_Bath_ME" not in held.scores[KEY].to_list()
+
+
+def test_every_score_carries_the_standard_error_its_gauge_takes(held: HeldOut):
+    """
+    Asserts that each row of the scores, the network's included, carries the
+    standard error `error` gives it, and that Bath, holding one pass, takes
+    no spread and no standard error.
+    """
+    assert held.scores["error"].to_list() == [
+        held.error(setting, station)
+        for setting, station in held.scores.select("setting", KEY).iter_rows()
+    ]
+    assert held.spreads.select("spread", "error").rows() == [(None, None)]
+
+
+def test_the_datum_s_standard_error_is_the_spread_of_resampled_medians(held: HeldOut):
+    """
+    Asserts that the datum's standard error at Eastport is the standard
+    deviation of the median departure over resamples drawing its two tracks
+    whole from the generator seeded with the seed, the setting, and the key.
+    """
+    departures = held.departures.filter(station="NWLON_8410140").sort("pass_number")
+    tracks     = [
+        part["departure"].to_list() for part in departures.partition_by("pass_number")
+    ]
+    medians = [
+        median([departure for track in draw for departure in tracks[track]])
+        for draw in default_rng([0, 1, *b"NWLON_8410140"]).integers(2, size=(1000, 2))
+    ]
+
+    assert held.error(1, "NWLON_8410140", datum=True) == approx(std(medians, ddof=1))
 
 
 def test_the_network_score_pools_every_anchor_s_departures(held: HeldOut):
@@ -242,7 +330,8 @@ def test_the_setting_chosen_for_an_anchor_never_reads_its_own_residuals(held: He
     both = HeldOut(
         config    = held.config,
         default   = 1,
-        residuals = held.residuals.vstack(exact)
+        residuals = held.residuals.vstack(exact),
+        sites     = SITES
     )
     eastport = both.chosen.filter(station="NWLON_8410140").row(0, named=True)
 
@@ -266,10 +355,12 @@ def test_the_standard_error_resamples_whole_tracks_and_repeats_with_its_seed(
     alike = HeldOut(
         config    = held.config,
         default   = 1,
-        residuals = held.residuals.with_columns(pass_number=10, residual=0.35)
+        residuals = held.residuals.with_columns(pass_number=10, residual=0.35),
+        sites     = SITES
     )
 
     assert held.error(1, "NWLON_8410140") > 0
     assert held.error(1, "NWLON_8410140") == held.error(1, "NWLON_8410140")
     assert alike.error(1, "NWLON_8410140") == approx(0.0)
     assert held.error(1) > 0
+

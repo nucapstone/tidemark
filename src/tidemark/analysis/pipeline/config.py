@@ -718,9 +718,9 @@ class PipelineConfig(
     open_anchors: Names = ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]
     """
     The anchors on the open coast, by default Eastport, Cutler, and Bar
-    Harbor, against which a sweep sets a setting chosen on them alone and
-    another chosen on the rest of `scored_anchors`, the tidal-river
-    anchors, beside the one setting chosen on every anchor.
+    Harbor, on which a sweep chooses a setting apart from the one chosen
+    on every anchor, as it does at the tidal-river gauges `spread_gauges`
+    names.
     """
 
     quality_flag: Quality = Quality.GOOD
@@ -788,10 +788,10 @@ class PipelineConfig(
         "Hohonu_tide_Machias_ultrasonic"
     ]
     """
-    The gauges a setting of the height is scored on apart from the anchors,
-    by the spread of their residuals alone, since an error in a gauge's
-    survey moves only their mean, by default Bath and the two sensors at
-    Machias.
+    The gauges on tidal rivers a setting of the height is scored on apart
+    from the anchors, by the spread of their residuals beside their datum,
+    since an error in a gauge's survey moves only their mean, by default
+    Bath and the two sensors at Machias.
     """
 
     surfaces: Surfaces = [Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN]
@@ -825,14 +825,6 @@ class PipelineConfig(
     apart, since an interpolation across a longer gap spans an outage rather
     than the time between two readings.
     """
-
-    @property
-    def river_anchors(self) -> list[str]:
-        """
-        Names the tidal-river anchors, each anchor `scored_anchors` names
-        that `open_anchors` leaves out.
-        """
-        return [one for one in self.scored_anchors if one not in self.open_anchors]
 
     def across(self, distance: Expr) -> Expr:
         """

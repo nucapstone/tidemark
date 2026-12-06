@@ -4,9 +4,10 @@ schema its step checks it against, covering the scores, the spreads, the
 choices, the groups, the pick, the radii, and the learning curves.
 """
 
-from datetime import UTC, datetime
-from polars   import DataFrame, col, duration, lit
-from pytest   import MonkeyPatch, fixture, mark
+from common.scores import SITES
+from datetime      import UTC, datetime
+from polars        import DataFrame, col, duration, lit
+from pytest        import MonkeyPatch, fixture, mark
 
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.scores          import steps
@@ -58,7 +59,8 @@ def sweep(monkeypatch: MonkeyPatch) -> HeldOut:
                 for station in [*config.scored_anchors, *config.spread_gauges]
                 for cycle, noise in enumerate(NOISE)
             ]
-        )
+        ),
+        sites = SITES
     )
 
 

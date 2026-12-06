@@ -8,8 +8,8 @@ each anchor on the others, `GroupSchema` the setting chosen for each anchor
 within its group beside it, `PickSchema` the setting a sweep picks as the
 default, `RadiusSchema` the smallest radius each gauge scored apart takes
 on its own, and `LearningSchema` the learning curves of the picked setting,
-beside `AnchorGroup` and `Axis`, the words `GroupSchema` takes for a group
-and `LearningSchema` for an axis.
+beside `GaugeGroup`, `Measure`, and `Axis`, the words `GroupSchema` takes
+for a group and a score and `LearningSchema` for an axis.
 """
 
 from enum           import StrEnum, auto
@@ -17,16 +17,6 @@ from pandera.polars import Field
 from pandera.typing.polars import DataFrame
 
 from tidemark.sources.gauges.frames import KEY, TableSchema, catalog_key
-
-
-class AnchorGroup(StrEnum):
-    """
-    Names each group of anchors a setting is chosen within, `open` for the
-    anchors `PipelineConfig.open_anchors` names and `river` for the rest.
-    """
-
-    OPEN  = auto()
-    RIVER = auto()
 
 
 class Axis(StrEnum):
@@ -37,6 +27,28 @@ class Axis(StrEnum):
 
     DAYS   = auto()
     PASSES = auto()
+
+
+class GaugeGroup(StrEnum):
+    """
+    Names each group of gauges a setting is chosen within, `open` for the
+    anchors `PipelineConfig.open_anchors` names and `river` for the gauges
+    on tidal rivers `PipelineConfig.spread_gauges` names.
+    """
+
+    OPEN  = auto()
+    RIVER = auto()
+
+
+class Measure(StrEnum):
+    """
+    Names what a score measures, `rms` for the root-mean-square departure
+    from the network offset at an anchor and `spread` for the standard
+    deviation of the residuals at a gauge scored apart.
+    """
+
+    RMS    = auto()
+    SPREAD = auto()
 
 
 def placed() -> object:
@@ -63,6 +75,13 @@ class DepartureSchema(TableSchema):
         description = "The standard deviation of the departures in meters",
         ge          = 0,
         nullable    = True
+    )
+    error: float = Field(
+        description = (
+            "The standard error of the root-mean-square departure in meters, "
+            "resampling whole tracks"
+        ),
+        ge = 0
     )
     mean   : float = Field(description="The mean departure in meters")
     passes : int   = Field(description="The passes the score rests on", ge=1)
@@ -134,6 +153,11 @@ class SpreadScoreSchema(TableSchema):
             "residual, the gauge's datum error"
         )
     )
+    error: float = Field(
+        description = "The spread's standard error in meters, resampling whole tracks",
+        ge          = 0,
+        nullable    = True
+    )
     passes  : int   = Field(description="The passes the spread rests on", ge=1)
     setting : int   = placed()
     spread  : float = Field(
@@ -194,27 +218,39 @@ class PickSchema(TableSchema):
 
 class GroupSchema(TableSchema):
     """
-    The grouped table, one row for each anchor, setting the setting chosen
-    without it among the anchors of its group beside the one chosen without
-    it among every anchor, each scored at the anchor held out.
+    The grouped table, one row for each anchor `PipelineConfig.open_anchors`
+    names and each gauge `PipelineConfig.spread_gauges` names, setting the
+    setting chosen without its site among the sites of its group beside the
+    network's setting, each scored at the site held out.
     """
 
     group: str = Field(
-        description = "The anchor's group, `open` on the open coast, `river` otherwise",
-        isin        = list(AnchorGroup)
+        description =
+            "The gauge's group, `open` on the open coast, `river` on a tidal river",
+        isin = list(GaugeGroup)
     )
     improves: bool = Field(
-        description = "Whether the group's setting scores better at the anchor held out"
+        description = "Whether the group's setting scores better at the site held out"
     )
-    network_rms: float = Field(
-        description = "The score in meters of the setting chosen among every anchor",
+    measure: str = Field(
+        description = (
+            "What both scores measure, `rms` the root-mean-square departure, `spread` "
+            "the standard deviation of the residuals"
+        ),
+        isin = list(Measure)
+    )
+    network_score: float = Field(
+        description = "The score in meters of the network's setting",
         ge          = 0
     )
     network_setting: int = Field(
-        description = "The setting chosen among every other anchor",
-        ge          = 0
+        description = (
+            "The network's setting, chosen on every other anchor for an open-coast "
+            "anchor and of least network score for a tidal-river gauge"
+        ),
+        ge = 0
     )
-    rms: float = Field(
+    score: float = Field(
         description = "The score in meters of the setting chosen within the group",
         ge          = 0
     )
@@ -223,7 +259,7 @@ class GroupSchema(TableSchema):
 
     class Config:
         """
-        Refuses a second row for one anchor.
+        Refuses a second row for one gauge.
         """
 
         unique = [KEY]

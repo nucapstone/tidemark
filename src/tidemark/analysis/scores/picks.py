@@ -10,7 +10,7 @@ run` computes where a run names them.
 
 from functools import cached_property
 from json      import dumps
-from polars    import DataFrame, Series, col, concat, when
+from polars    import DataFrame, col, concat, when
 from pydantic  import BaseModel
 
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -34,14 +34,6 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The residuals of every setting and the settings that score them.
     """
 
-    @property
-    def best(self) -> int:
-        """
-        Names the setting whose network score is least among those
-        `HeldOut.covered` keeps.
-        """
-        return self.network.sort("rms", "setting")["setting"][0]
-
     @cached_property
     def chosen(self) -> int:
         """
@@ -55,7 +47,7 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                         `harmless`.
         """
         within = (
-            self.network.filter(col("rms") <= self.margin)
+            self.held.network.filter(col("rms") <= self.margin)
                 .join(self.places, on="setting")
                 .sort([choice.name for choice in self.grid.choices])
         )
@@ -72,23 +64,28 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     @cached_property
     def fixed(self) -> list[str]:
         """
-        Names each choice whose every value, the chosen setting's other
-        choices held, gives a covered setting within `margin`, so a later
-        sweep can leave it at its simplest value.
+        Names each choice whose every value the grid yields with the
+        chosen setting's other choices held gives a covered setting within
+        `margin`, so a later sweep can leave it at its simplest value.
         """
-        scored = self.network.join(self.places, on="setting")
+        within = self.held.network.filter(col("rms") <= self.margin).join(
+            self.places,
+            on = "setting"
+        )
+
+        def others(choice: str, frame: DataFrame) -> int:
+            """
+            Counts the rows of `frame` taking each value the chosen setting
+            takes in every choice but `choice`.
+            """
+            return frame.filter(
+                **{name: place for name, place in self.taken.items() if name != choice}
+            ).height
 
         return [
             choice.name
             for choice in self.grid.choices
-            if scored.filter(
-                col("rms") <= self.margin,
-                **{
-                    name: place
-                    for name, place in self.taken.items()
-                    if name != choice.name
-                }
-            ).height == len(choice.values)
+            if others(choice.name, within) == others(choice.name, self.places)
         ]
 
     @property
@@ -102,12 +99,12 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             the chosen setting, its network score, the best setting's
             score, and the margin, each score in meters.
         """
-        scores = dict(self.network.select("setting", "rms").iter_rows())
+        scores = dict(self.held.network.select("setting", "rms").iter_rows())
 
         return DataFrame(
             [
                 {
-                    "best_rms" : scores[self.best],
+                    "best_rms" : scores[self.held.best],
                     "choice"   : choice.name,
                     "fixed"    : choice.name in self.fixed,
                     "margin"   : self.margin,
@@ -134,21 +131,24 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
         Returns:
             One row per setting, gauge, and score, its `gap` in meters,
-            negative where the setting scores better.
+            negative where the setting scores better, beside the setting's
+            standard `error` of the score there, empty for a datum.
         """
         held  = self.held
-        index = ["setting", KEY]
+        index = ["setting", KEY, "error"]
+        datum = col("variable") == "datum"
         rows  = concat(
             [
                 held.scores.drop_nulls(KEY).unpivot(["datum", "rms"], index=index),
                 held.spreads.unpivot(["datum", "spread"], index=index)
             ]
         ).with_columns(
-            when(col("variable") == "datum").then(col("value").abs()).otherwise("value")
+            when(datum).then(col("value").abs()).otherwise("value"),
+            error = when(~datum).then("error")
         )
 
         return rows.join(
-            rows.filter(setting=held.default).drop("setting"),
+            rows.filter(setting=held.default).drop("setting", "error"),
             on     = [KEY, "variable"],
             suffix = "_default"
         ).select(*index, "variable", gap=col("value") - col("value_default"))
@@ -159,17 +159,9 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         Reads the margin a setting's network score sits within, the best
         score plus its standard error.
         """
-        best = self.best
-
-        return self.network.filter(setting=best)["rms"].item() + self.held.error(best)
-
-    @cached_property
-    def network(self) -> DataFrame:
-        """
-        Narrows `HeldOut.scores` to the network score of each setting, its
-        root-mean-square departure across every anchor at once.
-        """
-        return self.held.scores.filter(col(KEY).is_null())
+        return self.held.network.filter(setting=self.held.best).select(
+            col("rms") + col("error")
+        ).item()
 
     @cached_property
     def places(self) -> DataFrame:
@@ -206,16 +198,10 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 for setting, (_, chosen) in enumerate(self.settings)
             ]
         )
-        best = held.spreads.sort("spread", "setting").unique(KEY, keep="first")
-        bars = best.select(
-            KEY,
-            best_spread = "spread",
-            margin      = col("spread") + Series(
-                [held.error(setting, station) for setting, station in (
-                    best.select("setting", KEY)
-                        .iter_rows()
-                )]
-            )
+        bars = (
+            held.spreads.sort("spread", "setting")
+                .unique(KEY, keep="first")
+                .select(KEY, best_spread="spread", margin=col("spread") + col("error"))
         )
 
         return (
@@ -256,11 +242,16 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         holds every correction to.
         """
         return all(
-            gap <= self.held.error(setting, station, datum=variable == "datum")
-            for station, variable, gap in self.gaps.filter(
-                col("gap") > 0,
-                setting = setting
+            gap <= (
+                self.held.error(
+                    setting,
+                    station,
+                    datum = True
+                ) if error is None else error
             )
-            .select(KEY, "variable", "gap")
-            .iter_rows()
+            for station, gap, error in (
+                self.gaps.filter(col("gap") > 0, setting=setting)
+                    .select(KEY, "gap", "error")
+                    .iter_rows()
+            )
         )

@@ -193,12 +193,11 @@ the box it cuts the database to.
 │                              gauge, for every row and every quality band.    │
 │                              [default: 5]                                    │
 │ --open-anchors STR...        The anchors on the open coast, by default       │
-│                              Eastport, Cutler, and Bar Harbor, against which │
-│                              a sweep sets a setting chosen on them alone and │
-│                              another chosen on the rest of scored_anchors,   │
-│                              the tidal-river anchors, beside the one setting │
-│                              chosen on every anchor. [default:               │
-│                              ['NWLON_8410140', 'NWLON_8411060',              │
+│                              Eastport, Cutler, and Bar Harbor, on which a    │
+│                              sweep chooses a setting apart from the one      │
+│                              chosen on every anchor, as it does at the       │
+│                              tidal-river gauges spread_gauges names.         │
+│                              [default: ['NWLON_8410140', 'NWLON_8411060',    │
 │                              'NWLON_8413320']]                               │
 │ --quality-flag CHOICE        A quality band of a SWOT sample's height, good  │
 │                              by default, which the mission's user handbook,  │
@@ -244,11 +243,12 @@ the box it cuts the database to.
 │                              each jump's resamples, and of the stretches the │
 │                              anchors hide start from, so a run draws the     │
 │                              same resamples every time. [default: 0]         │
-│ --spread-gauges STR...       The gauges a setting of the height is scored on │
-│                              apart from the anchors, by the spread of their  │
-│                              residuals alone, since an error in a gauge's    │
-│                              survey moves only their mean, by default Bath   │
-│                              and the two sensors at Machias. [default:       │
+│ --spread-gauges STR...       The gauges on tidal rivers a setting of the     │
+│                              height is scored on apart from the anchors, by  │
+│                              the spread of their residuals beside their      │
+│                              datum, since an error in a gauge's survey moves │
+│                              only their mean, by default Bath and the two    │
+│                              sensors at Machias. [default:                   │
 │                              ['Hohonu_tide_Bath_ME',                         │
 │                              'Hohonu_tide_Machias_radar',                    │
 │                              'Hohonu_tide_Machias_ultrasonic']]              │

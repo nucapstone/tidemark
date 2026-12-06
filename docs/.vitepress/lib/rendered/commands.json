@@ -554,7 +554,7 @@
                     "flag"    : false,
 
                     "help":
-                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, against which a sweep sets a setting chosen on them alone and another chosen on the rest of `scored_anchors`, the tidal-river anchors, beside the one setting chosen on every anchor.",
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
 
                     "left":
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
@@ -713,7 +713,7 @@
                     "flag": false,
 
                     "help":
-                        "The gauges a setting of the height is scored on apart from the anchors, by the spread of their residuals alone, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+                        "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
 
                     "left":
                         "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
@@ -1235,7 +1235,7 @@
                     "flag"    : false,
 
                     "help":
-                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, against which a sweep sets a setting chosen on them alone and another chosen on the rest of `scored_anchors`, the tidal-river anchors, beside the one setting chosen on every anchor.",
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
 
                     "left":
                         "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
@@ -1394,7 +1394,7 @@
                     "flag": false,
 
                     "help":
-                        "The gauges a setting of the height is scored on apart from the anchors, by the spread of their residuals alone, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+                        "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
 
                     "left":
                         "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",

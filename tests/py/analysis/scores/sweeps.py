@@ -212,7 +212,8 @@ def test_the_sweep_step_scores_every_setting_beside_the_default(
     """
     Asserts that the `sweep` step reduces the pass under every setting of
     the grid it ships, as `Sweep` does, beside the place of the default
-    settings among them.
+    settings among them and the place each gauge scored apart sits, as the
+    station catalog names it.
     """
     around(29)
     monkeypatch.setattr(Grid, "shipped", lambda: GRID)
@@ -228,3 +229,8 @@ def test_the_sweep_step_scores_every_setting_beside_the_default(
 
     assert held.default == [chosen for _, chosen in GRID.settings(config)].index(config)
     assert held.residuals.equals(swept(29).residuals)
+    assert held.sites == {
+        "Hohonu_tide_Bath_ME"            : "Maine Maritime Museum, Bath, Maine",
+        "Hohonu_tide_Machias_radar"      : "Machias, ME",
+        "Hohonu_tide_Machias_ultrasonic" : "Machias, ME"
+    }

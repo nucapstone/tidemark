@@ -30,7 +30,9 @@ The columns naming one pass at one gauge.
 NEAREST = 50
 """
 The samples nearest the gauge `LINEAR` interpolates across, which hold the
-triangle around a gauge inside the samples.
+triangle around a gauge inside the samples. Where all of them lie to one
+side of the gauge they give no height, whereas the `heights` step, which
+triangulates every sample within the radius, may give one.
 """
 
 
@@ -55,8 +57,8 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     passes: InstanceOf[DataFrame]
     """
-    Each pass the default run pairs at a gauge, as the `pairs` table holds
-    it ahead of the robust screen, its keys beside the level it pairs with,
+    Each pass the default run pairs at a gauge, every pass the `pairs`
+    table holds with no robust screen, its keys beside the level it pairs with,
     `level_navd88`, and the meters the land's motion adds to its height,
     `land_shift`.
     """
@@ -70,6 +72,12 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     settings: list[PipelineConfig]
     """
     Each setting of the grid, in the order `Grid.settings` yields them.
+    """
+
+    sites: dict[str, str]
+    """
+    The place each gauge `spread_gauges` names sits, as the station catalog
+    names it.
     """
 
     @property
@@ -114,14 +122,16 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @property
     def scored(self) -> HeldOut:
         """
-        Sets the residuals of every setting beside the settings naming
-        the anchors and the bootstrap that score them and the place of the
-        setting `config` names, which the grid holds.
+        Sets the residuals of every setting beside the settings naming the
+        anchors and the bootstrap that score them, the place of the setting
+        `config` names, which the grid holds, and the place each gauge
+        scored apart sits.
         """
         return HeldOut(
             config    = self.config,
             default   = self.settings.index(self.config),
-            residuals = self.residuals
+            residuals = self.residuals,
+            sites     = self.sites
         )
 
     @classmethod
@@ -203,7 +213,14 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 on = KEYS
             ),
             samples  = table,
-            settings = settings
+            settings = settings,
+            sites    = dict(
+                (
+                    stations.filter(col(KEY).is_in(config.spread_gauges))
+                            .select(KEY, "name")
+                            .iter_rows()
+                )
+            )
         )
 
     def reduced(self, members: list[tuple[int, PipelineConfig]]) -> Iterator[DataFrame]:
