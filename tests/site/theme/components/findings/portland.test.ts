@@ -16,6 +16,8 @@ const KEPT   = PASSES.filter(trace => !trace.screened)
 const DAY   = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC', year: 'numeric' })
 const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC', year: 'numeric' })
 
+const day = (trace: found.Trace): string => DAY.format(Date.parse(trace.time))
+
 /**
  * The group the arrow keys step the passes through.
  */
@@ -43,15 +45,26 @@ describe('Portland\'s passes', () => {
     expect(Number(opened)).toBeLessThanOrEqual(PASSES.length)
   })
 
+  test('folds a row for each pass shut as a table', () => {
+    expect(mount(PortlandPasses).findAll('details tbody tr')).toHaveLength(PASSES.length)
+  })
+})
+
+describe('Portland\'s passes by keyboard', () => {
   test('reads out the latest pass at the first left arrow and the one before it at the next', async () => {
     const widget = mount(PortlandPasses)
     expect(readoutOf(widget)).toContain('Drag along the tide')
     const group = groupOf(widget)
     await group.trigger('keydown', { key: 'ArrowLeft' })
-    const day = (trace: found.Trace): string => DAY.format(Date.parse(trace.time))
     expect(readoutOf(widget)).toContain(day(PASSES.at(-1)!))
     await group.trigger('keydown', { key: 'ArrowLeft' })
     expect(readoutOf(widget)).toContain(day(PASSES.at(-2)!))
+  })
+
+  test('leaves a modified arrow to the browser', async () => {
+    const widget = mount(PortlandPasses)
+    await groupOf(widget).trigger('keydown', { altKey: true, key: 'ArrowLeft' })
+    expect(readoutOf(widget)).toContain('Drag along the tide')
   })
 
   test('carries the window to the first pass at Home', async () => {
@@ -61,7 +74,12 @@ describe('Portland\'s passes', () => {
     expect(widget.get('svg[role=img]').text()).toContain(month)
   })
 
-  test('folds a row for each pass shut as a table', () => {
-    expect(mount(PortlandPasses).findAll('details tbody tr')).toHaveLength(PASSES.length)
+  test.for([
+    ['Home', 0],
+    ['End', PASSES.length - 1]
+  ] as const)('reads out the pass at the %s key', async ([key, index]) => {
+    const widget = mount(PortlandPasses)
+    await groupOf(widget).trigger('keydown', { key })
+    expect(readoutOf(widget)).toContain(day(PASSES[index]!))
   })
 })

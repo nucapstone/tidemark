@@ -645,42 +645,6 @@ class Comparison(ComparedTables):
             f"whose bias sits {FAR}{traced}."
         )
 
-    def portland(self, catalog: Catalog) -> str:
-        """
-        Writes the paragraph the offsets page sets Portland's figure under,
-        stating the offset, the median residual over the passes the screen
-        keeps, how widely half of them scatter about it, and how many of them
-        sit above the gauge, then what the figure draws of every pass since
-        the month of the first.
-
-        Args:
-            catalog: The station catalog naming each gauge.
-        """
-        gauge  = self.named(catalog).filter(col(KEY) == PORTLAND).row(0, named=True)
-        traces = self.traces.filter(col(KEY) == PORTLAND)
-        kept   = traces.filter(col("screened").not_())
-        above  = kept.filter(col("residual") > 0).height
-        role   = (
-            "an agency anchor, so its offset measures SWOT itself"
-            if gauge["anchor"]
-            else "a network gauge, so its offset measures the gauge"
-        )
-
-        return (
-            f"{gauge['place']} is {role}: the passes the screen keeps read the "
-            f"water {self.said(abs(gauge['median']))} cm "
-            f"{'above' if gauge['median'] >= 0 else 'below'} NOAA's gauge at "
-            f"their median, half of them within {self.said(gauge['mad'])} cm of "
-            f"it, and {above} of the {kept.height} sit above the gauge. The "
-            f"figure below draws NOAA's level at each of the {traces.height} "
-            f"passes since {traces['time'].min():%B %Y}, a thread from each pass "
-            "in its window down to that pass's residual, each pill the height's "
-            "uncertainty, the band half the kept passes, and every kept pass as "
-            "a tick down the right edge. "
-            "[`mise run data:compare`](../reproduce/tasks.md#data) regenerates "
-            "the table it draws."
-        )
-
     @staticmethod
     def outlined() -> str:
         """
@@ -729,6 +693,46 @@ class Comparison(ComparedTables):
         names it, ordered by name.
         """
         return self.paired.join(catalog.listed, on=KEY).sort("name", KEY)
+
+    def portland(self, catalog: Catalog) -> str:
+        """
+        Writes the paragraph the offsets page sets Portland's figure under,
+        stating the offset, the median residual over the passes the screen
+        keeps, how widely half of them scatter about it, and how many of
+        them sit above the gauge, then what the figure draws of every pass
+        since the month of the first.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+        """
+        gauge = (
+            self.named(catalog)
+                .filter(col(KEY) == PORTLAND)
+                .row(0, named=True)
+        )
+        traces = self.traces.filter(col(KEY) == PORTLAND)
+        kept   = traces.filter(col("screened").not_())
+        above  = kept.filter(col("residual") > 0).height
+        role   = (
+            "an agency anchor, so its offset measures SWOT itself"
+            if gauge["anchor"]
+            else "a network gauge, so its offset measures the gauge"
+        )
+
+        return (
+            f"{gauge['place']} is {role}: the passes the screen keeps read the "
+            f"water {self.said(abs(gauge['median']))} cm "
+            f"{'above' if gauge['median'] >= 0 else 'below'} NOAA's gauge at "
+            f"their median, half of them within {self.said(gauge['mad'])} cm of "
+            f"it, and {above} of the {kept.height} sit above the gauge. The "
+            f"figure below draws NOAA's level at each of the {traces.height} "
+            f"passes since {traces['time'].min():%B %Y}, a thread from each pass "
+            "in its window down to that pass's residual, each pill the height's "
+            "uncertainty, the band half the kept passes, and every kept pass as "
+            "a tick down the right edge. "
+            "[`mise run data:compare`](../reproduce/tasks.md#data) regenerates "
+            "the table it draws."
+        )
 
     def published(self, catalog: Catalog, neighbors: Neighbors) -> str:
         """

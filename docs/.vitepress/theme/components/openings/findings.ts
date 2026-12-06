@@ -57,8 +57,9 @@ export const PassAcross = defineAsyncComponent(async () =>
 export const GaugeGrouped = defineAsyncComponent(async () =>
   (await import('../findings/gauge.tsx')).GaugeGrouped)
 /**
- * The findings figure of Portland's tide at each pass beside the passes' residuals,
- * loaded apart from the page holding it, since it carries every pass at Portland.
+ * The findings figure of Portland's tide at each pass beside the passes'
+ * residuals, loaded apart from the page holding it, since it carries every
+ * pass at Portland.
  */
 export const PortlandPasses = defineAsyncComponent(async () =>
   (await import('../findings/portland.tsx')).PortlandPasses)

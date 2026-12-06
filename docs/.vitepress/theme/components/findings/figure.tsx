@@ -1,5 +1,5 @@
-import { PAUSES, lerp }                            from '@tidemark/kit/drawing'
-import { useSettled }                              from '@tidemark/kit/motion'
+import { PAUSES, lerp }                                      from '@tidemark/kit/drawing'
+import { useSettled }                                        from '@tidemark/kit/motion'
 import { type Ref, type VNode, Transition, defineComponent } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'

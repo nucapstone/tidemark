@@ -741,8 +741,8 @@ def test_the_portland_paragraph_states_the_shipped_numbers(
     snapshot   : SnapshotAssertion
 ):
     """
-    Pins the paragraph the offsets page sets Portland's figure under, from the
-    comparison the package ships.
+    Pins the paragraph the offsets page sets Portland's figure under, from
+    the comparison the package ships.
     """
     assert comparison.portland(catalog) == snapshot
 
