@@ -177,12 +177,14 @@ def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
 def test_the_bootstrap_leaves_out_each_resample_giving_no_height():
     """
     Asserts that the bootstrap of linear interpolation across the grid
-    around the gauge reads its standard error from the resamples that keep
-    the gauge inside their samples, where some leave it outside.
+    around the gauge reads its standard error from the resamples that
+    keep the gauge inside their samples, where some leave it outside, over
+    heights a few centimeters apart, so the resamples that keep it differ.
     """
     config = PipelineConfig(reduction=Reduction.LINEAR)
+    uneven = grid([1.00, 1.02, 0.98, 1.01, 1.03, 0.99, 1.00, 0.97, 1.02])
 
-    assert grid(PLANE).reduced(config, default_rng(0))["uncertainty_bootstrap"] > 0
+    assert uneven.reduced(config, default_rng(0))["uncertainty_bootstrap"] > 0.001
 
 
 def test_the_clip_empties_a_height_past_its_deviations():
