@@ -13,6 +13,9 @@ import { test }              from '../../../common/harness/mounting.ts'
 const PASSES = gauges.tracedOf(found.PORTLAND).passes
 const KEPT   = PASSES.filter(trace => !trace.screened)
 
+const DAY   = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC', year: 'numeric' })
+const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC', year: 'numeric' })
+
 /**
  * The group the arrow keys step the passes through.
  */
@@ -45,7 +48,7 @@ describe('Portland\'s passes', () => {
     expect(readoutOf(widget)).toContain('Drag along the tide')
     const group = groupOf(widget)
     await group.trigger('keydown', { key: 'ArrowLeft' })
-    const day = (trace: found.Trace): string => new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC', year: 'numeric' }).format(Date.parse(trace.time))
+    const day = (trace: found.Trace): string => DAY.format(Date.parse(trace.time))
     expect(readoutOf(widget)).toContain(day(PASSES.at(-1)!))
     await group.trigger('keydown', { key: 'ArrowLeft' })
     expect(readoutOf(widget)).toContain(day(PASSES.at(-2)!))
@@ -54,7 +57,7 @@ describe('Portland\'s passes', () => {
   test('carries the window to the first pass at Home', async () => {
     const widget = mount(PortlandPasses)
     await groupOf(widget).trigger('keydown', { key: 'Home' })
-    const month = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC', year: 'numeric' }).format(Date.parse(PASSES[0]!.time))
+    const month = MONTH.format(Date.parse(PASSES[0]!.time))
     expect(widget.get('svg[role=img]').text()).toContain(month)
   })
 
