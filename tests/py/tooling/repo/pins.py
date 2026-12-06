@@ -241,8 +241,14 @@ from tidemark.tooling.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "docs/package.json",
-                pattern     = r'"@fontsource/young-serif"(: "catalog:"[\s\S]*?)"@fontsource/young-serif"',
-                replacement = r'"@fontsource/young-serif-display"\1"@fontsource/young-serif-display"',
+                pattern     = (
+                    r'"@fontsource/young-serif"(: "catalog:"[\s\S]*?)'
+                    r'"@fontsource/young-serif"'
+                ),
+                replacement = (
+                    r'"@fontsource/young-serif-display"\1'
+                    r'"@fontsource/young-serif-display"'
+                ),
                 subject     = "title face package"
             ),
             id = "parity-face-package"
