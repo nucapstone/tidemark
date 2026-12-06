@@ -478,9 +478,9 @@ class GomofsNowcasts(Request):
 
     def save(self, field: GomofsField):
         """
-        Writes `zeta` at each kept cell of `field` as Parquet, as
+        Writes `zeta` at each wet cell of `field` as Parquet, as
         `Store.replacing` sets out, cutting the field to the rows and the
-        columns of the grid the kept cells span.
+        columns of the grid the wet cells span.
         """
         row, column = (self.wet[name].to_numpy() for name in ("row", "column"))
         rows        = range(row.min(), row.max() + 1)

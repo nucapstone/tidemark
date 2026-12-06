@@ -342,7 +342,7 @@ def test_a_grid_reads_each_cell_s_position_and_mask_in_one_request(
     monkeypatch: MonkeyPatch
 ):
     """
-    Asserts that a field's grid asks for `lat_rho`, `lon_rho`, and
+    Asserts that a field's grid requests `lat_rho`, `lon_rho`, and
     `mask_rho` in one request and gives them in that order.
     """
     asked = []

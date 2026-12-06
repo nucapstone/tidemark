@@ -119,11 +119,10 @@ def heads(data: object, monkeypatch: MonkeyPatch) -> Heads:
 @fixture
 def modeled(heads: Heads) -> Heads:
     """
-    Sets the head of the gauge `heads` passes over on GoMOFS, beside the
-    cells of GoMOFS's grid nearest its pixels and it, one beside each pixel
-    and, in the last row, one 556 m north of the gauge, and the fields at
-    03:00 and 04:00 on the first pass's day alone, a pass at 03:15 on each
-    day.
+    Sets the head of the gauge `heads` passes over on GoMOFS, beside two
+    kinds of grid cell, one 556 m north of the gauge and one beside each
+    pixel, and the fields at 03:00 and 04:00 on the first pass's day alone,
+    with a pass at 03:15 on each day.
     """
     nowcasts = GomofsNowcasts(
         reach   = Reach(gauges=((43.9, -69.8),), meters=50_000),
