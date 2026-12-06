@@ -101,16 +101,16 @@ const FIGURE = /(\d[\d,.]*(?:\s?(?:cm|km|m|%|min|minutes|passes|cycles|anchors|g
  * A line of a correction's words with each figure set in bold and each span
  * between backticks set as code.
  */
-export const words = (line: string): (VNode | string)[] => coded(line).flatMap(piece => piece.code
+const words = (line: string): (VNode | string)[] => coded(line).flatMap(piece => piece.code
   ? [<code>{piece.text}</code>]
   : piece.text.split(FIGURE).map((text, index) => index % 2 === 1 ? <strong class='font-700'>{text}</strong> : text))
 
 /**
  * One verdict as a bar as wide as its share of the corrections, its name and
  * count inside it over a square for each correction, which links to the row,
- * fills while the row stands open, and rings while the row shows in the window.
+ * fills while the row is open, and is outlined while the row is in the window.
  */
-export const barOf = (held: Held, verdict: corrections.Verdict, counted: Readonly<Record<string, number>>): VNode => {
+export const barOf = (held: Held, verdict: corrections.Verdict, counted: ReturnType<typeof corrections.counts>): VNode => {
   const parts   = PARTS({ verdict })
   const pressed = held.picked.value.has(verdict)
   const dimmed  = held.picked.value.size > 0 && !pressed
@@ -159,23 +159,24 @@ export const barOf = (held: Held, verdict: corrections.Verdict, counted: Readonl
  * The studies a correction rests on, each linking the note the page lists it
  * under.
  */
-const studies = (each: corrections.Correction): VNode | null => each.studies.length === 0
-  ? null
-  : (
-    <p class='m-0 flex flex-wrap gap-x-10 gap-y-6'>
-      {each.studies.map(key => <a href={`${withBase(PAGE)}#footnote-${key}`} key={key}>{corrections.citation(key)}</a>)}
-    </p>
-  )
+const studies = (each: corrections.Correction): VNode => (
+  <p class='m-0 flex flex-wrap gap-x-10 gap-y-6'>
+    {each.studies.map(key => <a href={`${withBase(PAGE)}#footnote-${key}`} key={key}>{corrections.citation(key)}</a>)}
+  </p>
+)
 
 /**
  * One labeled line of a correction's table, its label hung at the left.
  */
-const part = (label: string, body: VNode | (VNode | string)[]): VNode => (
-  <div class={PARTS().part()} key={label}>
-    <span class={PARTS().label()}>{label}</span>
-    {Array.isArray(body) ? <p class={PARTS().words()}>{body}</p> : body}
-  </div>
-)
+const part = (label: string, body: VNode | (VNode | string)[], answer = false, key = label): VNode => {
+  const parts = PARTS()
+  return (
+    <div class={answer ? [parts.part(), parts.rule()] : parts.part()} key={key}>
+      <span class={parts.label()}>{label}</span>
+      {Array.isArray(body) ? <p class={answer ? parts.answer() : parts.words()}>{body}</p> : body}
+    </div>
+  )
+}
 
 /**
  * What a row shows shut: its name, its verdict, its question, and its answer,
@@ -208,15 +209,10 @@ const bodyOf = (each: corrections.Correction): VNode => {
     <div class={parts.body()}>
       {told && part('Why', words(each.why))}
       {told && part('What we tried', words(each.tried))}
-      {told && each.figures.map(figure => part('Shipped', words(`${figure}.`)))}
-      {told && (
-        <div class={[parts.part(), parts.rule()]} key='answer'>
-          <span class={parts.label()}>Answer</span>
-          <p class={parts.answer()}>{words(each.found)}</p>
-        </div>
-      )}
+      {told && each.figures.map((figure, index) => part('Shipped', words(`${figure}.`), false, `Shipped ${index}`))}
+      {told && part('Answer', words(each.found), true)}
       {each.link && part('Carried by', <a href={each.link} rel='noreferrer' target='_blank'>The issue carrying it</a>)}
-      {each.studies.length > 0 && part('Studies', studies(each)!)}
+      {each.studies.length > 0 && part('Studies', studies(each))}
     </div>
   )
 }

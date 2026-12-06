@@ -1,9 +1,9 @@
 import { everyValue, usePinned } from '@tidemark/kit/chrome'
-import { defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { defineComponent, ref } from 'vue'
 
 import * as corrections from '../../../lib/shared/findings/corrections.ts'
 import { PARTS, barOf, section } from './corrections-parts.tsx'
-import { useCorrections }        from './corrections-state.ts'
+import { useCorrections, useSeen } from './corrections-state.ts'
 
 /**
  * The corrections widget: a band of bars, one per verdict, pinned beneath the
@@ -20,21 +20,8 @@ export const Corrections = defineComponent({
     const band    = ref<HTMLElement>()
     const pin     = usePinned(band)
     const counted = corrections.counts()
-    let seeing: IntersectionObserver | undefined
 
-    onMounted(() => {
-      if (typeof IntersectionObserver === 'undefined') return
-      seeing = new IntersectionObserver(entries => {
-        const next = new Set(held.seen.value)
-        for (const entry of entries) {
-          if (entry.isIntersecting) next.add(entry.target.id)
-          else next.delete(entry.target.id)
-        }
-        held.seen.value = next
-      }, { rootMargin: `-${band.value?.offsetHeight ?? 0}px 0px 0px 0px` })
-      for (const each of document.querySelectorAll('details[data-verdict]')) seeing.observe(each)
-    })
-    onBeforeUnmount(() => { seeing?.disconnect() })
+    useSeen(held, band)
 
     return () => {
       const parts   = PARTS({ stuck: pin.stuck.value })
@@ -43,8 +30,8 @@ export const Corrections = defineComponent({
         <div class={parts.base()}>
           <div class={parts.band()} ref={band} style={{ top: `${pin.top.value}px` }}>
             <p class={parts.hint()}>
-              Press a verdict to show only its corrections, Command-press another to add it, and press either again
-              to let it go
+              Press a verdict to show only its corrections, press another with Command held to add it, and press a
+              shown verdict again to remove it
             </p>
             <div class={parts.side()}>
               <div class={parts.chart()}>{corrections.VERDICTS.map(verdict => barOf(held, verdict, counted))}</div>
@@ -56,7 +43,7 @@ export const Corrections = defineComponent({
             <p aria-live='polite' class={parts.caption()}>
               {resting
                 ? `${resting.name}, ${corrections.WORDS[resting.verdict]}`
-                : `${held.seen.value.size} corrections in view, ringed above. Press a square to go to it`}
+                : `${held.seen.value.size} corrections in view, outlined above. Press a square to go to it`}
             </p>
           </div>
           {held.groups.value.map((group, index) => section(held, group, index))}

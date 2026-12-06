@@ -46,6 +46,15 @@ class Figure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     ships holds it.
     """
 
+    STATISTICS: ClassVar[dict[Measure, str]] = {
+        "mad"    : "a median absolute deviation of",
+        "median" : "a median offset of",
+        "rmsd"   : "an RMSD of"
+    }
+    """
+    The words each statistic is stated under.
+    """
+
     gauge: str
     """
     The key the station catalog files the gauge under.
@@ -71,11 +80,10 @@ class Figure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             cycles: The cycles each gauge's unscreened passes span.
         """
         row    = next(each for each in all_gauges if each[KEY] == self.gauge)
-        stated = {
-            "mad": f"a median absolute deviation of {Comparison.said(row['mad'])} cm",
-            "median" : f"a median offset of {Comparison.said(row['median'])} cm",
-            "rmsd"   : f"an RMSD of {Comparison.said(row['rmsd'])} cm"
-        }[self.measure]
+        stated = (
+            f"{self.STATISTICS[self.measure]} "
+            f"{Comparison.said(row[self.measure])} cm"
+        )
         return (
             f"{row['label']} has {stated} over its {row['passes']} passes, "
             f"cycles {cycles[self.gauge]}"
@@ -361,7 +369,7 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
                         (
                             f"[Issue {correction.issue}]"
                             f"({self.issue(correction.issue)})"
-                            if correction.verdict == "held" and correction.issue
+                            if correction.verdict == "held"
                             else Table.cell(correction.found)
                             + (
                                 f" ([Issue {correction.issue}]"

@@ -26,7 +26,7 @@ export interface Correction {
 }
 
 /**
- * The corrections that went after one thing, under the words the page names
+ * The corrections aimed at one target, under the words the page names
  * the group by.
  */
 export interface Group {
@@ -36,7 +36,7 @@ export interface Group {
 }
 
 /**
- * The verdicts a reader can show, in the order the page keys them.
+ * The verdicts a reader can show, in the order the page lists them.
  */
 export const VERDICTS: readonly Verdict[] = ['failed', 'open', 'none', 'held']
 
@@ -68,7 +68,8 @@ export function citation(key: string): string {
  */
 export function counts(groups: readonly Group[] = GROUPS): Readonly<Record<Verdict | 'all', number>> {
   const every = groups.flatMap(group => group.corrections)
-  const of    = (verdict: Verdict): number => every.filter(each => each.verdict === verdict).length
+  const by    = Map.groupBy(every, each => each.verdict)
+  const of    = (verdict: Verdict): number => by.get(verdict)?.length ?? 0
   return { all: every.length, failed: of('failed'), held: of('held'), none: of('none'), open: of('open') }
 }
 

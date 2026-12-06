@@ -4,7 +4,7 @@ import { type Drawing, rule } from '../frame/kit.ts'
 
 /**
  * The Corrections That Did Not Hold as a row of discs for each group, one disc
- * for each correction, filled where it failed and ringed where it held, is still
+ * for each correction, filled where it failed and outlined where it held, is still
  * open, or came to no verdict.
  */
 export const corrections: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {

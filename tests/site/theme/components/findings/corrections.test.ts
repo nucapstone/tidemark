@@ -4,7 +4,7 @@ import { describe, expect, vi }   from 'vitest'
 
 import * as corrections                       from '../../../../../docs/.vitepress/lib/shared/findings/corrections.ts'
 import { Corrections }                        from '../../../../../docs/.vitepress/theme/components/findings/corrections.tsx'
-import { test }                               from '../../../common/harness/mounting.ts'
+import { observing, test }                    from '../../../common/harness/mounting.ts'
 
 vi.mock('vitepress', async original => ({ ...await original<object>(), withBase: (path: string) => `/under${path}` }))
 
@@ -49,12 +49,30 @@ describe('the corrections widget', () => {
     expect(verdicts(widget)).toHaveLength(corrections.counts().all)
   })
 
-  test('adds a verdict on a Command press and lets it go on a second', async () => {
+  test('adds a verdict on a Command press and removes it on a second', async () => {
     const widget = placed()
     await keys(widget)[0]!.trigger('click')
     await keys(widget)[1]!.trigger('click', { metaKey: true })
     expect(new Set(verdicts(widget))).toStrictEqual(new Set(['failed', 'open']))
     await keys(widget)[0]!.trigger('click', { ctrlKey: true })
+    expect(new Set(verdicts(widget))).toStrictEqual(new Set(['open']))
+  })
+
+})
+
+describe('the corrections widget presses its bars', () => {
+  test('replaces the verdict shown with another on a plain press', async () => {
+    const widget = placed()
+    await keys(widget)[0]!.trigger('click')
+    await keys(widget)[1]!.trigger('click')
+    expect(new Set(verdicts(widget))).toStrictEqual(new Set(['open']))
+  })
+
+  test('collapses several verdicts to the one pressed on a plain press', async () => {
+    const widget = placed()
+    await keys(widget)[0]!.trigger('click')
+    await keys(widget)[1]!.trigger('click', { metaKey: true })
+    await keys(widget)[1]!.trigger('click')
     expect(new Set(verdicts(widget))).toStrictEqual(new Set(['open']))
   })
 
@@ -64,7 +82,6 @@ describe('the corrections widget', () => {
     await keys(widget)[2]!.trigger('keydown', { key: ' ' })
     expect(new Set(verdicts(widget))).toStrictEqual(new Set(['failed', 'none']))
   })
-
 })
 
 describe('the corrections widget folds and squares', () => {
@@ -97,6 +114,27 @@ describe('the corrections widget folds and squares', () => {
     expect(widget.get(`details[id="${one.key}"]`).attributes('open')).toBeDefined()
   })
 
+})
+
+describe('the corrections widget reaches rows and marks those in view', () => {
+  test('keeps the verdicts shown where the square pressed is under one of them', async () => {
+    const widget = placed()
+    const one    = corrections.GROUPS[0]!.corrections.find(each => each.verdict === 'failed')!
+    await keys(widget)[corrections.VERDICTS.indexOf('failed')]!.trigger('click')
+    await widget.get(`a[href="#${one.key}"]`).trigger('click')
+    expect(new Set(verdicts(widget))).toStrictEqual(new Set(['failed']))
+  })
+
+  test('counts the rows in view under the bars as the page reports them', async () => {
+    const tell   = observing()
+    const widget = placed()
+    const one    = corrections.GROUPS[0]!.corrections[0]!
+    await tell([{ isIntersecting: true, target: { id: one.key } as Element }])
+    expect(widget.get('p[aria-live]').text()).toContain('1 corrections in view')
+    await tell([{ isIntersecting: false, target: { id: one.key } as Element }])
+    expect(widget.get('p[aria-live]').text()).toContain('0 corrections in view')
+  })
+
   test('shows a correction its bar hides once its square is pressed', async () => {
     const widget = placed()
     const one    = corrections.GROUPS[0]!.corrections.find(each => each.verdict !== 'held')!
@@ -122,10 +160,17 @@ describe('what a correction fold holds', () => {
     for (const part of [one.question, one.tried, one.why, one.found, ...one.figures]) expect(text).toContain(part)
   })
 
+  test('sets out each shipped figure of a correction carrying several', () => {
+    const one = every.filter(each => each.verdict !== 'held').find(each => each.figures.length > 1)!
+    const fold = placed().findAll('details').find(each => each.find('summary').text().includes(one.name))!
+    expect(fold.findAll('span').filter(label => label.text() === 'Shipped')).toHaveLength(one.figures.length)
+  })
+
   test('links a held correction to its issue without restating it', () => {
     const one = every.find(each => each.verdict === 'held')!
     const text = foldOf(one.name)
     expect(text).not.toContain(one.found)
+    for (const label of ['Why', 'What we tried', 'Shipped', 'Answer']) expect(text).not.toContain(label)
     expect(text).toContain('The issue carrying it')
   })
 })
@@ -136,7 +181,7 @@ describe('what the corrections widget links', () => {
     expect(widget.findAll('a[href*="#footnote-"]').map(link => link.attributes('href')))
       .toContain('/under/findings/corrections#footnote-baranes2026')
     expect(widget.findAll('a[href*="/issues/"]').length)
-      .toBe(corrections.GROUPS.flatMap(group => group.corrections).filter(each => each.link).length)
+      .toBe(every.filter(each => each.link).length)
   })
 
   test('folds the page’s table shut beneath the folds where the page sets one', () => {

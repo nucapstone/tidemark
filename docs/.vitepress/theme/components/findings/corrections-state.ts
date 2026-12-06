@@ -1,4 +1,5 @@
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import type { Ref, WatchHandle } from 'vue'
 
 import * as corrections from '../../../lib/shared/findings/corrections.ts'
 
@@ -27,18 +28,17 @@ export function useCorrections() {
   const groups  = computed(() => corrections.shownIn(picked.value))
 
   /**
-   * A plain press shows one verdict alone, or lets it go where it is the one
-   * shown, and a Command or Control press adds it or lets it go.
+   * A plain press shows one verdict alone, or removes it where it is the one
+   * shown, and a Command or Control press adds or removes it.
    */
   const press = (verdict: corrections.Verdict, add: boolean): void => {
     if (add) picked.value = toggled(picked.value, verdict)
     else picked.value = picked.value.size === 1 && picked.value.has(verdict) ? new Set() : new Set([verdict])
   }
 
-  const every  = () => groups.value.flatMap(group => group.corrections.map(each => each.key))
-  const fold   = (open: boolean): void => {
+  const fold = (open: boolean): void => {
     shut.value   = new Set()
-    opened.value = open ? new Set(every()) : new Set()
+    opened.value = new Set(open ? groups.value.flatMap(group => group.corrections.map(each => each.key)) : [])
   }
 
   /**
@@ -57,3 +57,35 @@ export function useCorrections() {
 }
 
 export type Held = ReturnType<typeof useCorrections>
+
+/**
+ * Marks in `held.seen` each row in the window beneath the pinned band,
+ * observing the rows again whenever the groups shown or folded shut change
+ * them.
+ */
+export function useSeen(held: Held, band: Readonly<Ref<HTMLElement | undefined>>): void {
+  let seeing: IntersectionObserver | undefined
+  let stop: WatchHandle | undefined
+
+  onMounted(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const watching = new IntersectionObserver(entries => {
+      const next = new Set(held.seen.value)
+      for (const entry of entries) {
+        if (entry.isIntersecting) next.add(entry.target.id)
+        else next.delete(entry.target.id)
+      }
+      held.seen.value = next
+    }, { rootMargin: `-${band.value?.offsetHeight ?? 0}px 0px 0px 0px` })
+    const observe = (): void => {
+      for (const each of document.querySelectorAll('details[data-verdict]')) watching.observe(each)
+    }
+    seeing = watching
+    observe()
+    stop = watch([held.groups, held.shut], () => { void nextTick(observe) })
+  })
+  onBeforeUnmount(() => {
+    stop?.()
+    seeing?.disconnect()
+  })
+}
