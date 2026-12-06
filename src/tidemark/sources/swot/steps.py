@@ -951,6 +951,7 @@ def selection(
             quality_removed = col("quality").not_().mean(),
             samples         = col("usable").len(),
             surface_removed = col("surface").not_().mean(),
+            track_removed   = col("track").not_().mean(),
             usable          = col("usable").sum()
         )
         .join(passes, on=levels)
