@@ -249,7 +249,7 @@ from tidemark.tooling.repo.pins import ParityCheck
                     r'"@fontsource/young-serif-display"\1'
                     r'"@fontsource/young-serif-display"'
                 ),
-                subject     = "title face package"
+                subject = "title face package"
             ),
             id = "parity-face-package"
         ),
