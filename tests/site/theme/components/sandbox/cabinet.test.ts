@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }                 from '@vue/test-utils'
-import { describe, expect, onTestFinished, vi } from 'vitest'
-import { defineComponent, h, inject }           from 'vue'
+import { flushPromises, mount }                           from '@vue/test-utils'
+import { afterAll, describe, expect, onTestFinished, vi } from 'vitest'
+import { defineComponent, h, inject }                     from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {}, params: {} as Record<string, string>, provenance: undefined as unknown, sidebar: {} }))
 
@@ -37,6 +37,13 @@ vi.mock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx',
     }
   })
   return { opening: (name: string) => h(Stood, { name }) }
+})
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.doUnmock('virtual:tidemark-placed.json')
+  vi.doUnmock('../../../../../docs/.vitepress/theme/components/openings/openings.tsx')
 })
 
 import { DURATIONS } from '@tidemark/kit/drawing'
