@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
+import { describe, expect, vi }   from 'vitest'
 
 import { figure }            from '../../../../../docs/.vitepress/lib/shared/common/lengths.ts'
 import * as gauges           from '../../../../../docs/.vitepress/lib/shared/findings/gauges.ts'
 import * as found            from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
 import { PortlandPasses }    from '../../../../../docs/.vitepress/theme/components/findings/portland.tsx'
-import { test }              from '../../../common/harness/mounting.ts'
+import { frameOf }           from '../../../../../docs/.vitepress/theme/components/findings/portlandframe.ts'
+import { resizing, test }    from '../../../common/harness/mounting.ts'
 
 /**
  * Portland's passes, oldest first.
@@ -105,5 +106,72 @@ describe('Portland\'s passes, read out', () => {
     await groupOf(widget).trigger('keydown', { key: 'Home' })
     await groupOf(widget).trigger('keydown', { key: 'PageDown' })
     expect(readoutOf(widget)).toContain(day(PASSES[Number(opened)]!))
+  })
+})
+
+/**
+ * Lays the drawing of `widget` out at the size its view box names, and
+ * returns the group a pointer moves over, with a pointer capture it holds.
+ */
+const laid = (widget: VueWrapper, captured = false) => {
+  const group   = groupOf(widget)
+  const drawing = widget.get('svg[role=img]').element
+  const [, , width, height] = drawing.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
+  vi.spyOn(drawing, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ height, width, x: 0, y: 0 }))
+  Object.defineProperty(drawing, 'viewBox', { configurable: true, value: { baseVal: { height, width } } })
+  Object.assign(group.element, { hasPointerCapture: () => captured, setPointerCapture: () => {} })
+  return { frame: frameOf(width, null), group }
+}
+
+describe('Portland\'s passes by pointer', () => {
+  test('carries the window to the first pass where a press lands at the tide\'s left edge, and on with the drag', async () => {
+    const widget = mount(PortlandPasses)
+    const { frame, group } = laid(widget, true)
+    await group.trigger('pointerdown', { clientX: frame.left, clientY: 10, pointerId: 1 })
+    expect(widget.get('svg[role=img]').text()).toContain(MONTH.format(Date.parse(PASSES[0]!.time)))
+    await group.trigger('pointermove', { clientX: frame.right, clientY: 10, pointerId: 1 })
+    expect(widget.get('svg[role=img]').text()).toContain(MONTH.format(Date.parse(PASSES.at(-1)!.time)))
+  })
+
+  test('leaves a press below the tide alone', async () => {
+    const widget = mount(PortlandPasses)
+    const { frame, group } = laid(widget)
+    const before = widget.get('svg[role=img]').text()
+    await group.trigger('pointerdown', { clientX: frame.left, clientY: frame.lensB, pointerId: 1 })
+    expect(widget.get('svg[role=img]').text()).toBe(before)
+  })
+
+  test('reads out the pass a pointer rests on in the loupe, and none once it leaves', async () => {
+    const widget = mount(PortlandPasses)
+    const { frame, group } = laid(widget)
+    await group.trigger('pointermove', { clientX: frame.lensX(0), clientY: frame.lensT + 10, pointerId: 1 })
+    expect(readoutOf(widget)).toContain(day(PASSES[frame.first]!))
+    await group.trigger('pointermove', { clientX: frame.lensX(0), clientY: 10, pointerId: 1 })
+    expect(readoutOf(widget)).toContain('Drag along the tide')
+    await group.trigger('pointermove', { clientX: frame.lensX(0), clientY: frame.lensT + 10, pointerId: 1 })
+    await group.trigger('pointerleave')
+    expect(readoutOf(widget)).toContain('Drag along the tide')
+  })
+
+  test('lets go of the pass the keyboard stands on once the group loses focus', async () => {
+    const widget = mount(PortlandPasses)
+    await groupOf(widget).trigger('keydown', { key: 'ArrowLeft' })
+    expect(readoutOf(widget)).toContain(day(PASSES.at(-1)!))
+    await groupOf(widget).trigger('blur')
+    expect(readoutOf(widget)).toContain('Drag along the tide')
+  })
+})
+
+describe('Portland\'s passes across widths', () => {
+  test.for([
+    [380, 8],
+    [700, 14],
+    [1300, 22]
+  ] as const)('opens at most the passes a column %i wide holds', async ([width, most]) => {
+    const resize = resizing()
+    const widget = mount(PortlandPasses)
+    await resize(width)
+    const [, opened] = /(\d+) of \d+ passes/u.exec(widget.text())!
+    expect(Number(opened)).toBe(Math.min(most, PASSES.length))
   })
 })
