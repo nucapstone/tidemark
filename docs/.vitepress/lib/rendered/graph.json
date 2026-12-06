@@ -1830,7 +1830,7 @@
             "operations" : [
                 {
                     "does"     :
-                        "Pair the six-minute means of both series at each instant both keep beside an air temperature no NOAA check flagged, leave out each day a sensor change spans, and drop each difference past the screen",
+                        "Pair the six-minute means of both series at each instant both keep beside an air temperature no NOAA check flagged, leave out each day a sensor change spans, and drop each difference further from the median than the screen's deviations",
                     "items"    : [],
                     "runs"     : ["Warming.paired_from"],
                     "settings" : [{"default": 10.0, "name": "screen_deviations"}]
@@ -1854,7 +1854,7 @@
                 },
                 {
                     "does"     :
-                        "Measure the daily and the seasonal size of the fitted error across every reading and at the passes",
+                        "Measure the daily size from the fitted hour and air terms within each day, and the seasonal size from the fitted annual harmonic and the air temperature's monthly mean, across every reading and at the passes",
                     "items"    : [],
                     "runs"     : ["Warming.sizes"],
                     "settings" : []
