@@ -1,14 +1,14 @@
 """
 Pins GoMOFS's water level around a gauge, covering the instant each name
-form of NCEI's files reads, the catalog a month lists, the hours around a
-look a fetch requests, the cells and the hours a fetch writes and leaves
-alone, the instant a file has to hold, the level read between two hours, and
-the cell nearest a position.
+form of NCEI's files reads, the catalog a month lists, the hours around
+a look a fetch requests and the month whose catalog lists a late one, the
+cells and the hours a fetch writes and leaves alone, the instant a file has
+to hold, the level read between two hours, and the cell nearest a position.
 """
 
 from common.series import utc
 from datetime      import timedelta
-from numpy         import arange, array, full, isnan, ndarray, ones
+from numpy         import arange, array, isnan, ndarray, ones
 from polars        import DataFrame, Series
 from pytest        import MonkeyPatch, approx, fixture, mark, param, raises
 from requests      import HTTPError
@@ -74,14 +74,14 @@ def gridded() -> tuple:
 @fixture
 def cuts(monkeypatch: MonkeyPatch) -> list:
     """
-    Stands in for NCEI's catalog listing a field at 10:00 and at 11:00
-    on `LOOK`'s day, the grid `gridded` draws, and each field holding its
-    hour's count of hours since `LOOK` at every cell.
+    Stands in for NCEI's catalog listing a field each hour of `LOOK`'s day,
+    the grid `gridded` draws, and each field holding its hour's count of
+    hours since `LOOK` plus 100 times each cell's row and its column.
 
     Returns:
         Each field cut, as its hour beside the rows and the columns cut.
     """
-    hours = [utc(2025, 7, 1, 10), utc(2025, 7, 1, 11)]
+    hours = [utc(2025, 7, 1, hour) for hour in range(24)]
     cut   = []
     monkeypatch.setattr(
         GomofsField,
@@ -102,9 +102,10 @@ def cuts(monkeypatch: MonkeyPatch) -> list:
         """
         cut.append((self.time, rows, columns))
 
-        return full(
-            (len(rows), len(columns)),
+        return (
             (self.time - LOOK).total_seconds() / 3600
+            + 100 * arange(rows.start, rows.stop)[:, None]
+            + arange(columns.start, columns.stop)
         )
 
     monkeypatch.setattr(GomofsField, "cut", answered)
@@ -169,7 +170,7 @@ def test_a_cut_refuses_a_file_holding_another_instant(monkeypatch: MonkeyPatch):
             "zeta"       : SimpleNamespace(data=array([[[0.25]]]))
         }
 
-    held = (field.time - GomofsField.epoch).total_seconds()
+    held = 299_757_600.0
 
     monkeypatch.setattr(GomofsField, "requested", lambda self, clauses: answer(held))
     assert field.cut(columns=range(3, 4), rows=range(2, 3)).tolist() == [[0.25]]
@@ -226,17 +227,50 @@ def test_a_fetch_keeps_the_cells_it_holds(
 @mark.usefixtures("cuts")
 def test_a_level_is_read_between_the_hours_on_either_side(nowcasts: GomofsNowcasts):
     """
-    Asserts that the level at an instant is interpolated linearly between
-    the fields of the hours on either side, and is NaN where the directory
-    lacks one of them.
+    Asserts that the level at each cell at an instant is interpolated
+    linearly between the fields of the hours on either side, in the order of
+    the file of cells, and is NaN where the directory lacks one of them.
     """
     nowcasts.fetch(DataFrame({"seen": [True], "time": [LOOK], KEY: [GAUGE]}))
 
-    levels = nowcasts.levels(Series([LOOK, LOOK + timedelta(hours=1)]))
+    levels = nowcasts.levels(
+        Series([LOOK + timedelta(minutes=15), LOOK + timedelta(hours=1)])
+    )
 
     assert levels.shape == (2, nowcasts.wet.height)
-    assert levels[0] == approx(0.0)
+    assert levels[0] == approx(
+        (0.25 + 100 * nowcasts.wet["row"] + nowcasts.wet["column"]).to_numpy()
+    )
     assert isnan(levels[1]).all()
+
+
+def test_a_fetch_reads_a_late_hour_from_its_cycle_s_month(
+    cuts        : list,
+    monkeypatch : MonkeyPatch,
+    nowcasts    : GomofsNowcasts
+):
+    """
+    Asserts that a fetch around a look late on a month's last day finds its
+    hours in the following month's catalog, where the cycle six hours later
+    files them.
+    """
+    hours = [utc(2025, 6, 30, 22), utc(2025, 6, 30, 23)]
+    monkeypatch.setattr(
+        GomofsField,
+        "listed",
+        classmethod(
+            lambda cls, month: [
+                cls(path=f"{hour:%Y%m%d%H}", time=hour) for hour in hours
+            ] if (month.year, month.month) == (2025, 7) else []
+        )
+    )
+
+    assert nowcasts.fetch(
+        DataFrame(
+            {"seen": [True], KEY: [GAUGE], "time": [utc(2025, 6, 30, 22, 30)]}
+        )
+    ) == 2
+    assert sorted(time for time, _, _ in cuts) == hours
 
 
 def test_a_fetch_writes_the_wet_cells_in_reach_and_each_listed_hour_once(
@@ -254,7 +288,7 @@ def test_a_fetch_writes_the_wet_cells_in_reach_and_each_listed_hour_once(
         {
             "seen" : [True, False, True],
             KEY    : [GAUGE, GAUGE, "other"],
-            "time" : [LOOK, LOOK + timedelta(days=1), LOOK + timedelta(days=2)]
+            "time" : [LOOK, LOOK + timedelta(hours=2), LOOK + timedelta(hours=4)]
         }
     )
 
@@ -377,15 +411,6 @@ def test_a_reach_wider_than_the_unsmoothed_one_sets_the_box(data: object):
     assert (built.reach.meters, built.reach.gauges) == (60_000, ((44.392, -68.205),))
 
 
-def test_reading_cells_no_fetch_wrote_names_the_task(nowcasts: GomofsNowcasts):
-    """
-    Asserts that reading the cells around a gauge no fetch has cut raises,
-    naming the task that fetches them.
-    """
-    with raises(FileNotFoundError, match="mise run data:fetch:tides"):
-        nowcasts.wet
-
-
 @mark.usefixtures("cuts")
 def test_a_fetch_the_catalog_lists_no_hour_for_writes_nothing(nowcasts: GomofsNowcasts):
     """
@@ -400,22 +425,36 @@ def test_a_fetch_the_catalog_lists_no_hour_for_writes_nothing(nowcasts: GomofsNo
     assert not nowcasts.cells.is_file()
 
 
-def test_the_nearest_wet_cell_lies_where_the_grid_puts_it(nowcasts: GomofsNowcasts):
+@mark.parametrize(
+    "longitude, cells, distance",
+    [
+        param(-68.205, ([(1, 2)], [(3, 2)]), 1112, id="dry cell beneath"),
+        param(-68.209, ([(2, 1)],), 874, id="column nearer than row")
+    ]
+)
+def test_the_nearest_wet_cell_lies_where_the_grid_puts_it(
+    cells     : tuple,
+    distance  : float,
+    longitude : float,
+    nowcasts  : GomofsNowcasts
+):
     """
     Asserts that the cell nearest a position is the nearest wet one, passing
-    over the dry cell beneath it, at its distance on the sphere.
+    over the dry cell beneath it, at its distance on the sphere, and that
+    a column 0.011 degrees of longitude away beats a row 0.01 degrees of
+    latitude away, as the longitude's scale at the gauge's latitude sets.
     """
-    latitude, longitude, mask = gridded()
+    latitude, grid, mask = gridded()
     nowcasts.directory.mkdir(parents=True)
-    nowcasts.keep(latitude, longitude, mask)
+    nowcasts.keep(latitude, grid, mask)
 
-    found, distance = nowcasts.nearest(
+    found, measured = nowcasts.nearest(
         latitude  = array([44.392]),
-        longitude = array([-68.205])
+        longitude = array([longitude])
     )
 
-    assert nowcasts.wet[found].select("row", "column").rows() in ([(1, 2)], [(3, 2)])
-    assert distance == approx([1112], abs=1)
+    assert nowcasts.wet[found].select("row", "column").rows() in cells
+    assert measured == approx([distance], abs=1)
 
 
 @mark.parametrize(
@@ -445,3 +484,12 @@ def test_a_month_the_catalog_holds_no_folder_for_lists_nothing(
             GomofsField.listed(utc(2025, 9, 1))
     else:
         assert GomofsField.listed(utc(2025, 9, 1)) == listed
+
+
+def test_reading_cells_no_fetch_wrote_names_the_task(nowcasts: GomofsNowcasts):
+    """
+    Asserts that reading the cells around a gauge no fetch has cut raises,
+    naming the task that fetches them.
+    """
+    with raises(FileNotFoundError, match="mise run data:fetch:tides"):
+        nowcasts.wet

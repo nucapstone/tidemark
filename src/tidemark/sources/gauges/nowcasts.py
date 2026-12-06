@@ -5,13 +5,15 @@ run by the `data:fetch:tides` task, cuts from NCEI's archive of the model's
 files into `data/gauges/gomofs/` for the hours around each look the pass
 schedule lists at the gauge, and which `Heads` reads at each pass's instant.
 
-NOAA's page for GoMOFS,
+NOAA's pages for GoMOFS,
+https://tidesandcurrents.noaa.gov/ofs/gomofs/gomofs.html and
 https://tidesandcurrents.noaa.gov/ofs/gomofs/gomofs_info.html,
-describes a ROMS model on a grid of about 700 m forced by weather,
+describe a ROMS model on a grid of about 700 m forced by weather,
 river flow, and the tide, run four times a day. NCEI's THREDDS catalog,
 https://www.ncei.noaa.gov/thredds/catalog/model-gomofs-files/catalog.html,
-serves its files from 2018 on, a month behind the present, as NOAA's model
-output, which is in the public domain.
+serves its files from 2018 on, a month behind the present. The model's
+output is a work of the United States government and so free of copyright
+under 17 U.S.C. § 105, https://www.copyright.gov/title17/92chap1.html.
 """
 
 from collections.abc import Iterable
@@ -48,11 +50,13 @@ class GomofsField(Fetched):
     `lon_rho`, `lat_rho`, and `mask_rho`, 1 over water and 0 over land.
 
     Each cycle, at 00, 06, 12, and 18 UTC, writes six such files, `n001`
-    through `n006`, the last at the cycle's own hour and each before it an
-    hour earlier, as each file's `ocean_time` reads. The file names take
-    one form, `nos.gomofs.2ds.nHHH.YYYYMMDD.tCCz.nc`, for the cycles before
-    9 September 2024, and another, `gomofs.tCCz.YYYYMMDD.2ds.nHHH.nc`, from
-    then on, each filed under the year and the month of its cycle.
+    through `n006`, the last at the cycle's own hour and each before
+    it an hour earlier, as each file's `ocean_time` reads. The file
+    names take one form, `nos.gomofs.2ds.nHHH.YYYYMMDD.tCCz.nc`, for
+    the cycles before the 00 UTC cycle of 9 September 2024, and another,
+    `gomofs.tCCz.YYYYMMDD.2ds.nHHH.nc`, from that cycle on in NCEI's
+    archive, a day before the 10 September NOAA's page gives, each filed
+    under the year and the month of its cycle.
 
     Every request goes to the server's DAP2 service, with pydap decoding
     each answer as `AvisoPass.unpacked` does.
@@ -215,8 +219,10 @@ class GomofsNowcasts(Request):
     The directory holds `cells.parquet`, the row and the column on the grid
     and the position of each wet cell inside the box around the reach, and
     one file per hour, named for the hour, holding `zeta` at each of those
-    cells in their order. GoMOFS states no datum for `zeta`, so a level read
-    here means something only beside another read at the same instant.
+    cells in their order. GoMOFS names no surface `zeta` is measured from,
+    the new-form standard name reading only a height above a geopotential
+    datum, so a level read here means something only beside another read at
+    the same instant.
     """
 
     reach: Reach

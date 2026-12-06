@@ -185,11 +185,12 @@ class Heads(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         the pass's instant, each interpolated linearly in time between the
         hourly fields on either side.
 
-        GoMOFS states no datum for its water level, so the head reads only
-        the difference of two cells of one field, in which the model's zero
-        cancels while any mean slope the model carries between them stays.
-        A pass whose fields the directory lacks, as one NCEI's archive does
-        not hold, takes no head.
+        GoMOFS names no surface its water level is measured from, the
+        new-form standard name reading only a height above a geopotential
+        datum, so the head reads only the difference of two cells of one
+        field, in which the model's zero cancels while any mean slope the
+        model carries between them stays. A pass whose fields the directory
+        lacks, as one NCEI's archive does not hold, takes no head.
 
         Returns:
             Each pass's keys beside its head in meters.

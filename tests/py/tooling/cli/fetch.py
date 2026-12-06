@@ -6,8 +6,8 @@ it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
 the closing each of the two prints once it fetches or keeps, the stations
 `tides` fetches the predictions of and the gauges it fetches GoMOFS's water
-level around, its closing and the refusal it names, and the code digests the
-samples record of each case reads.
+level around, its closing and the refusals it names, and the code digests
+the samples record of each case reads.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -52,6 +52,7 @@ from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Fetch
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
+from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.samples       import Sampling
 from tidemark.sources.swot.schedule      import Schedule
@@ -2423,6 +2424,50 @@ def test_a_tides_fetch_the_server_refuses_names_the_task(monkeypatch: MonkeyPatc
         MagicMock(side_effect=HTTPError("503 Server Error"))
     )
     refused = invoke("fetch", "tides")
+
+    assert refused.code == 1
+    assert refused.reported.endswith("· mise run data:fetch:tides")
+
+
+@mark.parametrize(
+    "error",
+    [
+        param(Truncated("cut short"), id="cut short"),
+        param(ValueError("holds another instant"), id="another instant")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_tides_fetch_gomofs_refuses_names_the_task(
+    error       : Exception,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark fetch tides` exits 1 naming the task to run again
+    where a GoMOFS answer stays cut short past the last retry or a GoMOFS
+    file holds another instant than its name reads.
+    """
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
+    monkeypatch.setattr(
+        Schedule,
+        "shipped",
+        classmethod(lambda cls: SimpleNamespace(looks="looks"))
+    )
+    monkeypatch.setattr(GomofsNowcasts, "fetch", MagicMock(side_effect=error))
+
+    refused = invoke(
+        "fetch",
+        "tides",
+        "--heads",
+        '{NWLON_8413320 = {source = "gomofs"}}'
+    )
 
     assert refused.code == 1
     assert refused.reported.endswith("· mise run data:fetch:tides")

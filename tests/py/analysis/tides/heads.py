@@ -120,9 +120,10 @@ def heads(data: object, monkeypatch: MonkeyPatch) -> Heads:
 def modeled(heads: Heads) -> Heads:
     """
     Sets the head of the gauge `heads` passes over on GoMOFS, beside the
-    cells of GoMOFS's grid nearest it and its pixels, one 556 m north of the
-    gauge and one beside each pixel, and the fields at 03:00 and 04:00 on
-    the first pass's day alone, a pass at 03:15 on each day.
+    cells of GoMOFS's grid nearest its pixels and it, one beside each pixel
+    and, in the last row, one 556 m north of the gauge, and the fields at
+    03:00 and 04:00 on the first pass's day alone, a pass at 03:15 on each
+    day.
     """
     nowcasts = GomofsNowcasts(
         reach   = Reach(gauges=((43.9, -69.8),), meters=50_000),
@@ -131,14 +132,14 @@ def modeled(heads: Heads) -> Heads:
     nowcasts.directory.mkdir(parents=True)
     DataFrame(
         {
-            "column"    : [0, 1, 1, 1],
-            "latitude"  : [43.905, 43.79, 43.8, 43.81],
-            "longitude" : [-69.8, -68.8, -68.8, -68.8],
-            "row"       : [0, 1, 2, 3]
+            "column"    : [1, 1, 1, 0],
+            "latitude"  : [43.79, 43.8, 43.81, 43.905],
+            "longitude" : [-68.8, -68.8, -68.8, -69.8],
+            "row"       : [1, 2, 3, 0]
         }
     ).write_parquet(nowcasts.cells)
 
-    for hour, zeta in ((3, [0.1, 1.0, 2.0, 3.0]), (4, [0.5, 2.0, 2.0, 7.0])):
+    for hour, zeta in ((3, [1.0, 2.0, 3.0, 0.1]), (4, [2.0, 2.0, 7.0, 0.5])):
         DataFrame({"zeta": zeta}).write_parquet(nowcasts.path(utc(2025, 7, 25, hour)))
 
     return heads.model_copy(

@@ -426,9 +426,9 @@ mise run data:fetch:swot --release 1.1.0
 
 Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`, and the water level GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut from NCEI's archive to the box around the gauge's reach into `data/gauges/gomofs/`.
 
-The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Each station's predictions download for each year its directory does not hold. Each gauge's GoMOFS fields download for the two hours around each look the pass schedule lists there that the fetched passes hold, wherever its directory does not hold them and NCEI's archive does.
+The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Each station's predictions download for each year its directory does not hold. Each gauge's GoMOFS fields download for the hours on either side of each look the pass schedule lists there that the fetched passes hold, wherever its directory does not hold them and NCEI's archive does.
 
-Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger naming the cut's nodes, each station's years, and each gauge's hours, and exits 1 when a server refuses a request or the database answers with bytes whose digest differs.
+Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger naming the cut's nodes, each station's years, and each gauge's hours, and exits 1 when a server refuses a request or cuts an answer short past the last retry, when the database answers with bytes whose digest differs, or when a GoMOFS file holds another instant than its name reads.
 
 Takes the settings `tidemark run` takes, so a `--heads` given here changes the stations whose predictions it fetches and the gauges whose GoMOFS fields it fetches, and a `--reach-m` or `--unsmoothed-reach-m` the boxes it cuts the database and the fields to.
 
