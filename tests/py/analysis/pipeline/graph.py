@@ -828,7 +828,9 @@ def test_the_shipped_graph_draws_its_own_steps():
         ),
         "neighbors"     : (),
         "outages"       : ("pairings",),
-        "pairings"      : ("heads", "heights", "ratings", "series", "stations"),
+        "pairings"      : (
+            "heads", "heights", "neighbors", "ratings", "series", "stations"
+        ),
         "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
         "predictions"   : ("stations",),

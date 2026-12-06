@@ -1020,7 +1020,7 @@
         "promises" : null,
 
         "says":
-            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, plus the pass's head where `heads` names one for the gauge, reads the gauge there from its own fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time",
+            "Pairs each pass over every gauge the lab keeps with the gauge's level at the pass's instant, plus the pass's head where `heads` names one for the gauge, reads the gauge there from its own fitted tide as well, and counts the readings each screen removes from each gauge's series over the days its passes span, reading each series once for all three and several gauges at a time, except that the series of a gauge whose level stepped and its neighbor's are read once more to measure the step",
 
         "process": {
             "summary"    :
@@ -1037,6 +1037,13 @@
                     ],
                     "runs"     : ["Pairing.removed"],
                     "settings" : []
+                },
+                {
+                    "does"     :
+                        "At each gauge whose published level stepped, add to each reading before the step how far the gauge's hourly level moved against its neighbor's across it, leaving out the hours between the step and the last reading QARTOD fails",
+                    "items"    : [],
+                    "runs"     : ["Neighbors.offsets", "Pairing.screened"],
+                    "settings" : [{"default": 30, "name": "window_minutes"}]
                 },
                 {
                     "does"     :
@@ -1100,7 +1107,7 @@
             ]
         },
 
-        "reads": ["heads", "heights", "ratings", "series", "stations"]
+        "reads": ["heads", "heights", "neighbors", "ratings", "series", "stations"]
     },
     {
         "kind" : "table",
