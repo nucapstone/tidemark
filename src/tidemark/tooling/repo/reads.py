@@ -261,7 +261,7 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         return self.model_copy(
             update = {
-                "ignored"  : hashed(root, read - self.tree.keys()),
+                "ignored"  : hashed(read - self.tree.keys(), root),
                 "readings" : joined
             }
         )
@@ -283,20 +283,20 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     def selected(self, root: Path, tree: Mapping[str, str]) -> Selection:
         """
         Selects the test modules reading a file that changed between the
-        record's tree and `tree`, a file outside the tree whose digest in
+        record's tree and `tree`, a file outside the tree whose blob id in
         the checkout at `root` changed, or a folder whose entries moved.
 
         Returns:
-            The selection, taking every test where a file every test reads
-            changed, a change reached what the collection read, or anything changed once the
-            collection started a process.
+            The selection, taking every test where a change reached what
+            the collection read, or anything changed once the collection
+            started a process.
         """
-        now     = hashed(root, self.ignored)
+        now     = hashed(self.ignored, root)
         changed = {path for path, _ in self.tree.items() ^ tree.items()} | {
             path for path, held in self.ignored.items() if now.get(path) != held
         }
-        moved    = entries(self.tree) ^ entries(tree)
-        listed   = {str(PurePosixPath(entry).parent) for entry in moved}
+        moved  = entries(self.tree) ^ entries(tree)
+        listed = {str(PurePosixPath(entry).parent) for entry in moved}
         unseen = self.unseen(changed)
 
         collection = self.readings.reach(self.readings.collection)
@@ -971,6 +971,30 @@ def entries(tree: Collection[str]) -> set[str]:
     } - {"."}
 
 
+def hashed(paths: Collection[str], root: Path) -> dict[str, str]:
+    """
+    Gives each file among `paths` in the checkout at `root` the blob id `git
+    hash-object` computes for it, in one call.
+
+    Returns:
+        The blob id of each path holding a file, keyed by its path.
+    """
+    files = sorted(path for path in paths if (root / path).is_file())
+
+    return dict(
+        zip(
+            files,
+            check_output(
+                ["git", "hash-object", "--stdin-paths"],
+                cwd   = root,
+                input = "\n".join(files),
+                text  = True
+            ).split(),
+            strict = True
+        )
+    ) if files else {}
+
+
 def matched(globs: Collection[str], paths: Collection[str]) -> bool:
     """
     Whether a glob of `globs`, or a folder of them, matches a path of
@@ -1078,24 +1102,6 @@ def pytest_load_initial_conftests(early_config: Config):
         listener.moved(listener.collection, None)
         listener.install()
         early_config.pluginmanager.register(listener, "reads-listener")
-
-
-def hashed(root: Path, paths: Collection[str]) -> dict[str, str]:
-    """
-    Gives each file among `paths` in the checkout at `root` the blob id
-    `git hash-object` computes for it, in one call.
-
-    Returns:
-        The blob id of each path holding a file, keyed by its path.
-    """
-    files = sorted(path for path in paths if (root / path).is_file())
-
-    return dict(zip(files, check_output(
-        ["git", "hash-object", "--stdin-paths"],
-        cwd   = root,
-        input = "\n".join(files),
-        text  = True
-    ).split(), strict=True)) if files else {}
 
 
 def joined(first: Mapping[str, Reads], second: Mapping[str, Reads]) -> dict[str, Reads]:
