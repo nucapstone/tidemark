@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Slide }      from '../../../../../docs/classroom/presentations/beats/scene.ts'
 import { Deck, type Talk } from '../../../../../docs/classroom/presentations/deck/deck.ts'
@@ -47,6 +47,12 @@ vi.mock('../../../../../docs/classroom/presentations/corner/corner.ts', async or
 vi.mock('../../../../../docs/classroom/presentations/transition/transition.ts', () => ({
   run: vi.fn<typeof run>(async () => {})
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('../../../../../docs/classroom/presentations/corner/corner.ts')
+  vi.doUnmock('../../../../../docs/classroom/presentations/transition/transition.ts')
+})
 
 /**
  * A slide named `name` holding `count` beats, which draws nothing.

@@ -55,6 +55,8 @@ export const test = base.extend<{ frame: Frame, page: void }>({
       if (frame === 'clocked') vi.advanceTimersByTime(2 * FRAME)
       // happy-dom sends a query's listener no change until the query matches, whatever it matched when added.
       await asking('no-preference')
+      // The stub's original is the fake clock's frame, so the stub goes before the clock does, or the fake would come back after the real one.
+      vi.unstubAllGlobals()
       vi.useRealTimers()
     })
     // happy-dom, unlike a browser, leaves the rejection of a canceled animation's `finished` unhandled.

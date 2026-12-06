@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }             from '@vue/test-utils'
-import DefaultTheme                         from 'vitepress/theme-without-fonts'
-import { describe, expect, it, vi }         from 'vitest'
-import { Suspense, type VNode, h, isVNode } from 'vue'
-import { renderToString }                   from 'vue/server-renderer'
+import { flushPromises, mount }               from '@vue/test-utils'
+import DefaultTheme                           from 'vitepress/theme-without-fonts'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { Suspense, type VNode, h, isVNode }   from 'vue'
+import { renderToString }                     from 'vue/server-renderer'
 
 import { READY, SPLASH }  from '../../../../../docs/.vitepress/lib/shared/site/constants.ts'
 import { Layout, filled } from '../../../../../docs/.vitepress/theme/components/layout/layout.tsx'
@@ -49,6 +49,13 @@ vi.mock('vitepress', () => ({
     page        : { value: { relativePath: open.relativePath } }
   })
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress/theme-without-fonts')
+  vi.doUnmock('../../../../../docs/.vitepress/theme/components/layout/rule.tsx')
+  vi.doUnmock('vitepress')
+})
 
 const slots = (): Record<string, () => VNode> =>
   (filled() as VNode & { children: Record<string, () => VNode> }).children
