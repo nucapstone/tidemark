@@ -1,0 +1,73 @@
+[[choices]]
+name   = "radius"
+reason = "Fan and colleagues swept 5 to 50 km and found the mean offset growing past 10 to 20 km, Lichtman and colleagues read 6 km and Rong and colleagues 3 km, and the grid stops at 20 km"
+values = [
+    { radius_m = 2_000 },
+    { radius_m = 5_000 },
+    { radius_m = 10_000 },
+    { radius_m = 15_000 },
+    { radius_m = 20_000 }
+]
+
+[[choices]]
+name   = "levels"
+reason = "Level 3 ahead of Level 2 is the heights step's order, and Level 2 alone is the one product whose samples state their random error"
+values = [{ levels = ["l3", "l2"] }, { levels = ["l2"] }]
+
+[[choices]]
+name   = "coast"
+reason = "No study swept it, Gómez-Enri and colleagues left out every cell within 5 km of the coast, and 1 m keeps the sea side of the coastline alone"
+values = [
+    { min_coast_distance_m = 0 },
+    { min_coast_distance_m = 1 },
+    { min_coast_distance_m = 2_000 },
+    { min_coast_distance_m = 5_000 },
+    { min_coast_distance_m = 10_000 }
+]
+
+[[choices]]
+name   = "track"
+reason = "JPL D-109532 gives each half swath as the 50 km from 10 to 60 km beside the nadir track"
+values = [{}, { max_cross_track_m = 60_000, min_cross_track_m = 10_000 }]
+
+[[choices]]
+name   = "quality"
+reason = "Lichtman and colleagues and Rong and colleagues applied no flag, and JPL D-109532 names good as the band a reader would normally use"
+values = [
+    { quality_flag = "bad" },
+    { quality_flag = "degraded" },
+    { quality_flag = "suspect" },
+    { quality_flag = "good" }
+]
+
+[[choices]]
+name   = "surfaces"
+reason = "Open ocean and continental water is the default, and open ocean alone leaves out the samples the surface map places in rivers"
+values = [
+    { surfaces = ["continental_water", "open_ocean"] },
+    { surfaces = ["open_ocean"] }
+]
+
+[[choices]]
+name   = "clip"
+reason = "Bazzi and colleagues clipped at two standard deviations, Lichtman and colleagues at three median absolute deviations, about 2.02, and Vega-Gimenez and colleagues at 3.5 median absolute deviations, 2.36 unscaled or 3.5 scaled"
+values = [
+    {},
+    { clip_deviations = 2.0 },
+    { clip_deviations = 2.36 },
+    { clip_deviations = 3.5 }
+]
+
+[[choices]]
+name   = "reduction"
+reason = "The median is the one the closest comparisons take, Fan and colleagues read the nearest sample and inverse distance, and Hay and colleagues interpolated the grid"
+values = [
+    { reduction = "median" },
+    { reduction = "mean" },
+    { reduction = "nearest" },
+    { reduction = "inverse_distance" },
+    { reduction = "gaussian" },
+    { reduction = "weighted" },
+    { reduction = "linear" },
+    { reduction = "plane" }
+]

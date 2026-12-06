@@ -28,8 +28,35 @@ from pydantic        import TypeAdapter, ValidationError
 from pytest          import mark, param, raises
 
 from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
-from tidemark.analysis.pipeline.config import Reference, Span, Surface, Uncertainty, Variant, read, to_kebab, written
+from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, read, to_kebab
+from tidemark.analysis.pipeline.config import written
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
+
+
+@mark.usefixtures("data")
+def test_the_weighted_reduction_reading_level_3_is_refused():
+    """
+    Asserts that the weighted reduction is refused wherever `levels` names
+    Level 3, whose samples state no random error, and kept on Level 2 alone.
+    """
+    assert PipelineConfig(levels=[Level.L2], reduction=Reduction.WEIGHTED).levels == [
+        Level.L2
+    ]
+
+    with raises(ValidationError, match="reads Level 2 alone"):
+        PipelineConfig(reduction=Reduction.WEIGHTED)
+
+
+@mark.usefixtures("data")
+def test_a_level_named_twice_is_refused():
+    """
+    Asserts that `levels` naming one level twice is reported, while each
+    order of the two levels is kept.
+    """
+    assert PipelineConfig(levels=[Level.L2, Level.L3]).levels == [Level.L2, Level.L3]
+
+    with raises(ValidationError, match="name a level twice"):
+        PipelineConfig(levels=[Level.L2, Level.L2])
 
 
 @mark.usefixtures("data")

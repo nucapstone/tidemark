@@ -972,6 +972,22 @@ def test_the_reduction_the_settings_name_reduces_each_pass():
     assert median["height_ellipsoid"].item() == approx(-26.96)
 
 
+@mark.usefixtures("converted")
+def test_the_levels_the_settings_name_decide_which_samples_a_pass_reads():
+    """
+    Asserts that a pass whose two levels each keep enough samples reads
+    Level 3 by default and Level 2 where the settings name Level 2 alone,
+    and gives no height where they name only a level keeping too few.
+    """
+    surrounding(9, Level.L3)
+    surrounding(9, Level.L2)
+
+    assert reduced()["product"].to_list() == [Level.L3]
+    assert reduced(levels=[Level.L2])["product"].to_list() == [Level.L2]
+    assert reduced(levels=[Level.L2, Level.L3])["product"].to_list() == [Level.L2]
+    assert reduced(levels=[Level.L3], min_samples=10).is_empty()
+
+
 @mark.usefixtures("data")
 def test_no_samples_file_gives_no_height_and_no_selection():
     """

@@ -445,6 +445,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "default"    : "[l3, l2]",
+                    "flag"       : false,
+                    "help"       :
+                        "The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error.",
+                    "left"       : "Default `[l3, l2]`",
+                    "name"       : "--levels",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["l2", "l3"],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : null,
                     "flag"       : false,
@@ -629,6 +642,26 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
+
+                    "flag": false,
+
+                    "help":
+                        "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
+
+                    "name"       : "--scored-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "0",
                     "flag"       : false,
@@ -636,6 +669,26 @@
                         "The seed the random draws of the bootstrap, of each jump's resamples, and of the stretches the anchors hide start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
+
+                    "flag": false,
+
+                    "help":
+                        "The gauges a setting of the height is scored on apart from the anchors, by the spread of their residuals alone, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+
+                    "left":
+                        "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
+
+                    "name"       : "--spread-gauges",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -1043,6 +1096,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "default"    : "[l3, l2]",
+                    "flag"       : false,
+                    "help"       :
+                        "The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error.",
+                    "left"       : "Default `[l3, l2]`",
+                    "name"       : "--levels",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["l2", "l3"],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : null,
                     "flag"       : false,
@@ -1227,6 +1293,26 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
+
+                    "flag": false,
+
+                    "help":
+                        "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
+
+                    "name"       : "--scored-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "0",
                     "flag"       : false,
@@ -1234,6 +1320,26 @@
                         "The seed the random draws of the bootstrap, of each jump's resamples, and of the stretches the anchors hide start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
+
+                    "flag": false,
+
+                    "help":
+                        "The gauges a setting of the height is scored on apart from the anchors, by the spread of their residuals alone, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+
+                    "left":
+                        "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
+
+                    "name"       : "--spread-gauges",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],

@@ -130,6 +130,13 @@ the box it cuts the database to.
 │                              of the change. A window shortens to the whole   │
 │                              repeats the samples on the shorter side span.   │
 │                              [default: 4]                                    │
+│ --levels CHOICE...           The levels of product a pass's height is read   │
+│                              from, in the order a pass takes them, each pass │
+│                              reading the first that keeps min_samples usable │
+│                              samples, by default Level 3 ahead of Level 2,   │
+│                              whereas Level 2 alone reads every pass from the │
+│                              level whose samples state their random error.   │
+│                              [choices: l2, l3] [default: [l3, l2]]           │
 │ --max-cross-track-m INT      The farthest in meters from the satellite's     │
 │                              nadir track a usable sample lies, or none to    │
 │                              keep a sample however far out the product       │
@@ -210,10 +217,26 @@ the box it cuts the database to.
 │                              interval, 1,000 by default and at least 2,      │
 │                              since the standard error of one resample is     │
 │                              undefined. [default: 1000]                      │
+│ --scored-anchors STR...      The anchors a setting of the height is scored   │
+│                              on, each held out in turn and the setting       │
+│                              chosen on the rest, by default the five NOAA    │
+│                              stations, Eastport, Cutler, Bar Harbor,         │
+│                              Portland, and Seavey Island, whose datums NOAA  │
+│                              surveys. [default: ['NWLON_8410140',            │
+│                              'NWLON_8411060', 'NWLON_8413320',               │
+│                              'NWLON_8418150', 'NWLON_8419870']]              │
 │ --seed INT                   The seed the random draws of the bootstrap, of  │
 │                              each jump's resamples, and of the stretches the │
 │                              anchors hide start from, so a run draws the     │
 │                              same resamples every time. [default: 0]         │
+│ --spread-gauges STR...       The gauges a setting of the height is scored on │
+│                              apart from the anchors, by the spread of their  │
+│                              residuals alone, since an error in a gauge's    │
+│                              survey moves only their mean, by default Bath   │
+│                              and the two sensors at Machias. [default:       │
+│                              ['Hohonu_tide_Bath_ME',                         │
+│                              'Hohonu_tide_Machias_radar',                    │
+│                              'Hohonu_tide_Machias_ultrasonic']]              │
 │ --surfaces CHOICE...         The surface types a selection keeps a Level 2   │
 │                              sample over, by default open ocean and          │
 │                              continental water. [choices:                    │

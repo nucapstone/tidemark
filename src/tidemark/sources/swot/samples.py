@@ -706,13 +706,13 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     ) -> LazyFrame:
         """
         Keeps the usable samples `nearby` gathers that each pass at each
-        gauge reduces to its height, its Level 3 samples wherever they
-        number `min_samples`, its Level 2 samples wherever those number as
-        many instead, and none otherwise.
+        gauge reduces to its height, those of the first level `levels` names
+        that keeps `min_samples` of them, and none where no level does.
 
         Args:
-            config: The settings naming the radius, every condition, and the
-                    fewest samples.
+            config: The settings naming the radius, every condition, the
+                    levels in the order a pass takes them, and the fewest
+                    samples.
             stations: Every gauge the catalog holds.
             tables: The samples files to read.
         """
@@ -723,8 +723,15 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             (
                 usable.group_by(*keys, "product")
                       .len()
-                      .filter(col("len") >= config.min_samples)
-                      .sort(col("product") == Level.L3, descending=True)
+                      .filter(
+                          col("len") >= config.min_samples,
+                          col("product").is_in(config.levels)
+                      )
+                      .sort(
+                          col("product").replace_strict(
+                              {level: rank for rank, level in enumerate(config.levels)}
+                          )
+                      )
                       .unique(keys, keep="first", maintain_order=True)
                       .select(*keys, "product")
             ),

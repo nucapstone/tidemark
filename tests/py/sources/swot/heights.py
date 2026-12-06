@@ -14,7 +14,7 @@ from pytest        import approx, mark
 from scipy.special import ndtri
 from scipy.stats   import bootstrap
 
-from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference, Uncertainty
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Reduction, Reference, Uncertainty
 from tidemark.sources.swot.heights     import Gathered
 
 pytestmark = mark.usefixtures("data")
@@ -227,7 +227,9 @@ def test_each_reduction_reads_a_symmetric_plane_at_its_center(reduction: Reducti
     Asserts that each reduction reads a plane sampled evenly around the
     gauge at the plane's height above the gauge.
     """
-    assert grid(PLANE).center(PipelineConfig(reduction=reduction)) == approx(1.0)
+    assert grid(PLANE).center(
+        PipelineConfig(levels=[Level.L2], reduction=reduction)
+    ) == approx(1.0)
 
 
 def test_the_gaussian_weighs_a_sample_by_half_the_radius():
@@ -344,7 +346,7 @@ def test_a_reduction_reads_each_stack_of_samples_on_its_own(reduction: Reduction
     hands it every resample at once, reduces each stack as it reduces that
     stack alone.
     """
-    config  = PipelineConfig(reduction=reduction)
+    config  = PipelineConfig(levels=[Level.L2], reduction=reduction)
     samples = grid(PLANE), grid([height + 5 for height in reversed(PLANE)])
     stacked = Gathered(
         terms = {},
@@ -384,7 +386,7 @@ def test_the_weighted_mean_reads_the_product_s_random_error():
     states none.
     """
     heights = [1.0] * 4 + [2.0] + [1.0] * 4
-    config  = PipelineConfig(reduction=Reduction.WEIGHTED)
+    config  = PipelineConfig(levels=[Level.L2], reduction=Reduction.WEIGHTED)
 
     assert grid(heights, [0.01] * 4 + [0.02] + [0.01] * 4).center(config) == approx(
         (8 * 1.0 + 2.0 / 4) / (8 + 1 / 4)
