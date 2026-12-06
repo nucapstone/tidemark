@@ -17,7 +17,7 @@ from functools       import cache
 from os              import environ, pathsep, utime
 from pathlib         import Path
 from pytest          import MonkeyPatch, TempPathFactory, fixture, mark, param
-from shutil          import copytree
+from shutil          import copy2, copytree
 from subprocess      import CompletedProcess, check_output, run
 
 from tidemark.tooling.repo.tree import Tree
@@ -28,6 +28,7 @@ pytestmark = mark.reads(
     "src/tidemark/tooling/startup"
 )
 type FirstRuns = Callable[[str], tuple[Path, set[str]]]
+MISE           = "[settings.task]\nsource_freshness_hash_contents = true\n"
 PYTHON         = ".mise/tasks/py/affected"
 SITE           = ".mise/tasks/site/affected"
 
@@ -274,17 +275,7 @@ def test_an_edit_in_the_second_of_the_index_reaches_the_staged_tree(tested: Repo
             {"tests/test_bystander.py"},
             id = "python"
         ),
-        param(
-            {
-                "pyproject.toml":
-                    '[tool.pytest]\naddopts = ["-p", "no:randomly", "-rA", "-q"]\n'
-            },
-            {
-                "tests/test_bystander.py", "tests/test_lister.py",
-                "tests/test_reader.py", "tests/test_spawner.py"
-            },
-            id = "manifest"
-        )
+        param({"uv.lock": "locked\n"}, set(), id="manifest")
     ]
 )
 @mark.parametrize("workers", ["0", "1"], ids=["serial", "xdist"])
@@ -299,8 +290,9 @@ def test_a_change_reruns_the_tests_reading_it(
     Pins that the first run takes every test, and that the next takes, of
     the tests whose Python `pytest-testmon` finds unchanged, each module
     reading the changed file or listing its folder, the module starting a
-    process once a path its `reads` mark declares changes, every test once a
-    manifest changes, and only the module whose Python changed otherwise.
+    process once a path its `reads` mark declares changes, and only the module
+    whose Python changed otherwise, a manifest included, since `py:whole`
+    takes every test for it.
     """
     assert first_runs(workers)[1] == {
         "tests/test_bystander.py", "tests/test_lister.py",
@@ -337,6 +329,103 @@ def test_the_site_run_takes_the_commit_the_branch_left_main_at(
         f"run --changed {repository.git('rev-parse', base)} "
         "--config docs/.vitepress/config/vitest.config.ts\n"
     )
+
+
+@fixture
+def mised(placed: Placer, repository: Repository) -> Repository:
+    """
+    Copies the two tasks and the library they source into `repository`
+    beside the `.mise/config.toml` setting mise to compare the contents of a
+    task's `sources`, and places a `pytest` printing its arguments and
+    exiting with the status in `STATUS`.
+    """
+    for name in (".mise/lib/git.sh", ".mise/tasks/py/affected", ".mise/tasks/py/whole"):
+        target = repository.root / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        copy2(ROOT / name, target)
+    repository.written({".mise/config.toml": MISE})
+    placed('echo "$*"\nexit "${STATUS:-0}"\n', "pytest")
+    repository.committed({})
+
+    return repository
+
+
+def mise(monkeypatch: MonkeyPatch, repository: Repository, status: str) -> CompletedProcess:
+    """
+    Runs `mise run py:affected` over `repository`, keeping mise's state
+    under its `.cache/` and its record there, whose `pytest` exits with
+    `status`.
+    """
+    monkeypatch.setenv("MISE_STATE_DIR", str(repository.root / ".cache/state"))
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(repository.root))
+    monkeypatch.setenv("STATUS", status)
+    monkeypatch.setenv("TESTMON_DATAFILE", str(repository.root / ".cache/testmon/data"))
+
+    return run(
+        ["mise", "run", "py:affected"],
+        capture_output = True,
+        cwd            = repository.root,
+        text           = True
+    )
+
+
+@mark.parametrize(
+    ("change", "whole"),
+    [
+        param({"README.md": "r\n"}, False, id="unread"),
+        param({"uv.lock": "u\n"}, True, id="lockfile"),
+        param({"pyproject.toml": "p\n"}, True, id="manifest"),
+        param({".mise/config.toml": f"{MISE}\n"}, True, id="mise"),
+        param({"src/pkg/table.parquet": "t\n"}, True, id="table"),
+        param({"src/pkg/font.ttf": "f\n"}, True, id="font"),
+        param({".github/scripts/page.j2": "j\n"}, True, id="template")
+    ]
+)
+def test_a_change_to_a_file_every_test_reads_runs_every_test_once(
+    change      : Mapping[str, str],
+    mised       : Repository,
+    monkeypatch : MonkeyPatch,
+    whole       : bool
+):
+    """
+    Pins that mise runs `py:whole` before `py:affected` once the contents of
+    a manifest, the lockfile, `.mise/config.toml`, or a file that compiled
+    code reads change, and on no run after it, which prints that its sources
+    are up to date.
+    """
+    mise(monkeypatch, mised, "0")
+    mised.written(change)
+    second = mise(monkeypatch, mised, "0")
+    third  = mise(monkeypatch, mised, "0")
+
+    assert (
+        second.stdout.count("--testmon-noselect"),
+        second.stdout.count("--testmon-forceselect"),
+        third.stdout.count("--testmon-noselect"),
+        "[py:whole] sources up-to-date" in third.stderr
+    ) == (int(whole), 1, 0, True)
+
+
+def test_a_failing_run_of_every_test_leaves_the_failed_tests_to_py_affected(
+    mised       : Repository,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that `py:whole` ends on pytest's status for failed tests, leaving
+    `py:affected` to rerun them and report the failure, while any other
+    status, over a later change, stops the run before `py:affected`.
+    """
+    failed = mise(monkeypatch, mised, "1")
+    mised.written({"uv.lock": "changed\n"})
+    stopped = mise(monkeypatch, mised, "2")
+
+    assert (
+        failed.stdout.count("--testmon-noselect"),
+        failed.stdout.count("--testmon-forceselect"),
+        failed.returncode,
+        stopped.returncode != 0,
+        "--testmon-forceselect" in stopped.stdout
+    ) == (1, 1, 1, True, False)
 
 
 def test_the_run_hands_pytest_the_record_and_the_tree_on_disk(tested: Repository):

@@ -14,7 +14,6 @@ from collections.abc import Collection, Generator, Iterator, Mapping
 from contextlib      import contextmanager
 from dataclasses     import dataclass, field
 from functools       import _lru_cache_wrapper, cached_property, reduce
-from hashlib         import file_digest
 from multiprocessing.resource_tracker import ensure_running
 from operator       import or_
 from os             import O_TRUNC, O_WRONLY, PathLike, environ, fsdecode
@@ -206,19 +205,6 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     read it from.
     """
 
-    compiled: ClassVar[frozenset[str]] = frozenset({".j2", ".parquet", ".ttf"})
-    """
-    The suffixes of the files that compiled code reads, through polars,
-    HarfBuzz, and minijinja, where no audit event reports the read.
-    """
-
-    inputs: ClassVar[frozenset[str]] = frozenset(
-        {".mise/config.toml", "pyproject.toml", "uv.lock"}
-    )
-    """
-    The files every test reads through the environment they set up.
-    """
-
     traced: ClassVar[frozenset[str]] = frozenset({".claude", "src", "tests"})
     """
     The folders at the checkout's top whose Python `pytest-testmon` traces
@@ -232,8 +218,8 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
     ignored: dict[str, str] = Field(default_factory=dict)
     """
-    The SHA-256 digest of each file read that the tree does not hold, as a
-    file git ignores, keyed by its path.
+    The blob id `git hash-object` gives each file read that the tree does
+    not hold, as a file git ignores, keyed by its path.
     """
 
     readings: Readings = Field(default_factory=Readings)
@@ -254,7 +240,7 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         """
         Joins `readings` with what the record held of each test module still
         in its tree, taking the reads of each module of `whole`, which ran
-        every test, from `readings` alone, and digests each file read that
+        every test, from `readings` alone, and hashes each file read that
         the checkout at `root` holds outside the tree.
         """
         standing = {
@@ -275,11 +261,7 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         return self.model_copy(
             update = {
-                "ignored"  : {
-                    path: held
-                    for path in read - self.tree.keys()
-                    if (held := digest(root / path)) is not None
-                },
+                "ignored"  : hashed(root, read - self.tree.keys()),
                 "readings" : joined
             }
         )
@@ -306,26 +288,17 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         Returns:
             The selection, taking every test where a file every test reads
-            changed, a file compiled code reads changed, a change reached
-            what the collection read, or anything changed once the
+            changed, a change reached what the collection read, or anything changed once the
             collection started a process.
         """
+        now     = hashed(root, self.ignored)
         changed = {path for path, _ in self.tree.items() ^ tree.items()} | {
-            path for path, held in self.ignored.items() if digest(root / path) != held
+            path for path, held in self.ignored.items() if now.get(path) != held
         }
         moved    = entries(self.tree) ^ entries(tree)
         listed   = {str(PurePosixPath(entry).parent) for entry in moved}
-        compiled = sorted(
-            path for path in changed if PurePosixPath(path).suffix in self.compiled
-        )
         unseen = self.unseen(changed)
 
-        if inputs := sorted(changed & self.inputs):
-            return Selection(reason=f"`{inputs[0]}` changed")
-        if compiled:
-            return Selection(
-                reason = f"`{compiled[0]}` changed, which compiled code reads unheard"
-            )
         collection = self.readings.reach(self.readings.collection)
         if collection.started and (changed or listed):
             return Selection(reason="the collection started a process")
@@ -987,20 +960,6 @@ def configured(config: Config) -> str:
     return parser.parse_known_args(config.getini("addopts"))[0].m
 
 
-def digest(path: Path) -> str | None:
-    """
-    Hashes the file at `path`.
-
-    Returns:
-        Its SHA-256 digest, or `None` where no file can be read there.
-    """
-    try:
-        with path.open("rb") as file:
-            return file_digest(file, "sha256").hexdigest()
-    except OSError:
-        return None
-
-
 def entries(tree: Collection[str]) -> set[str]:
     """
     Lists each path in `tree` beside each folder above one, the checkout
@@ -1119,6 +1078,24 @@ def pytest_load_initial_conftests(early_config: Config):
         listener.moved(listener.collection, None)
         listener.install()
         early_config.pluginmanager.register(listener, "reads-listener")
+
+
+def hashed(root: Path, paths: Collection[str]) -> dict[str, str]:
+    """
+    Gives each file among `paths` in the checkout at `root` the blob id
+    `git hash-object` computes for it, in one call.
+
+    Returns:
+        The blob id of each path holding a file, keyed by its path.
+    """
+    files = sorted(path for path in paths if (root / path).is_file())
+
+    return dict(zip(files, check_output(
+        ["git", "hash-object", "--stdin-paths"],
+        cwd   = root,
+        input = "\n".join(files),
+        text  = True
+    ).split(), strict=True)) if files else {}
 
 
 def joined(first: Mapping[str, Reads], second: Mapping[str, Reads]) -> dict[str, Reads]:
