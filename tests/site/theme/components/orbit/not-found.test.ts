@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { nextTick }             from 'vue'
+import { mount }                          from '@vue/test-utils'
+import { afterAll, describe, expect, vi } from 'vitest'
+import { nextTick }                       from 'vue'
 
 import { FLIGHT }               from '../../../../../docs/.vitepress/lib/shared/orbit/schemas.ts'
 import { SECTIONS }             from '../../../../../docs/.vitepress/lib/shared/site/registries.ts'
@@ -21,6 +21,12 @@ const BASE  = vi.hoisted(() => '/under')
  * VitePress resolves this against the site's own base only inside a build.
  */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `${BASE}${path}` }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.doUnmock('../../../../../docs/.vitepress/lib/shared/site/registries.ts')
+})
 
 /**
  * The page as a reader meets it, on a page whose reader prefers reduced motion,

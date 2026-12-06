@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { Card }                 from '@tidemark/kit/chrome'
-import { PAUSES }               from '@tidemark/kit/drawing'
-import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { Card }                           from '@tidemark/kit/chrome'
+import { PAUSES }                         from '@tidemark/kit/drawing'
+import { mount }                          from '@vue/test-utils'
+import { afterAll, describe, expect, vi } from 'vitest'
 
 import * as analysis     from '../../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
 import * as sheet        from '../../../../../docs/.vitepress/lib/shared/analysis/sheet.ts'
@@ -14,6 +14,11 @@ vi.mock(import('@tidemark/kit/chrome'), async original => ({
   ...await original(),
   SEATING: { edge: 20, gap: 8 }
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('@tidemark/kit/chrome')
+})
 
 const SHUT = PAUSES.step
 

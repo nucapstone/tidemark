@@ -161,7 +161,6 @@ addopts                  = [
     "not network",
     "--no-header",
     "--no-loadscope-reorder",
-    "--numprocesses=auto",
     "-p",
     "pytester",
     "-ra",
