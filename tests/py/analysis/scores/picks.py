@@ -5,8 +5,8 @@ no-harm rule that passes over a setting moving one anchor's datum, and the
 choices whose every value stays within the margin.
 """
 
-from polars import DataFrame, col
-from pytest import approx, fixture, mark
+from polars import DataFrame, col, when
+from pytest import approx, fixture, mark, raises
 
 from tidemark.analysis.pipeline.config import PipelineConfig
 from tidemark.analysis.scores.grids    import Choice, Grid
@@ -68,10 +68,8 @@ def held(shifted: float = 0.0) -> HeldOut:
     ]
 
     return HeldOut(
-        config  = config,
-        default = next(
-            setting for setting, (_, chosen) in enumerate(settings) if chosen == config
-        ),
+        config    = config,
+        default   = [chosen for _, chosen in settings].index(config),
         residuals = DataFrame(rows)
     )
 
@@ -93,6 +91,36 @@ def pick() -> Pick:
     Picks among the four settings with no anchor moved.
     """
     return Pick(grid=GRID, held=held())
+
+
+def test_a_pick_with_no_harmless_setting_within_the_margin_is_refused():
+    """
+    Asserts that the pick is refused where the default's doubled scatter
+    sets it outside the margin and every setting within the margin moves the
+    first anchor's datum by 3 cm.
+    """
+    base = held()
+    pick = Pick(
+        grid = GRID,
+        held = HeldOut(
+            config    = base.config,
+            default   = base.default,
+            residuals = base.residuals.with_columns(
+                residual = (
+                    when(setting=base.default)
+                    .then(0.2 + 2 * (col("residual") - 0.2))
+                    .when(col(KEY) == base.config.scored_anchors[0])
+                    .then(col("residual") + 0.03)
+                    .otherwise("residual")
+                )
+            )
+        )
+    )
+
+    assert pick.network.filter(setting=base.default)["rms"].item() > pick.margin
+
+    with raises(ValueError, match="no setting within one standard error"):
+        pick.chosen
 
 
 def test_a_setting_moving_an_anchor_s_datum_beyond_its_error_is_passed_over():
@@ -158,17 +186,6 @@ def test_the_margin_is_the_best_score_plus_its_standard_error(pick: Pick):
     assert pick.margin > pick.network.filter(setting=best)["rms"].item()
 
 
-def test_the_pick_is_the_cheapest_setting_within_the_margin(pick: Pick):
-    """
-    Asserts that the pick takes the simplest value of every choice where
-    every setting sits within the margin, and that every choice is then
-    fixed.
-    """
-    assert pick.network["rms"].max() <= pick.margin
-    assert placed(pick, pick.chosen) == (0, 0)
-    assert pick.fixed == ["radius", "clip"]
-
-
 @mark.parametrize(("narrow", "radius"), [(0.050, 3_000), (0.200, 5_000)])
 def test_a_spread_gauge_takes_the_smallest_radius_within_a_standard_error(
     narrow : float,
@@ -205,3 +222,14 @@ def test_a_spread_gauge_takes_the_smallest_radius_within_a_standard_error(
     assert row[KEY] == "Hohonu_tide_Bath_ME"
     assert row["radius_m"] == radius
     assert row["spread"] <= row["margin"]
+
+
+def test_the_pick_is_the_cheapest_setting_within_the_margin(pick: Pick):
+    """
+    Asserts that the pick takes the simplest value of every choice where
+    every setting sits within the margin, and that every choice is then
+    fixed.
+    """
+    assert pick.network["rms"].max() <= pick.margin
+    assert placed(pick, pick.chosen) == (0, 0)
+    assert pick.fixed == ["radius", "clip"]

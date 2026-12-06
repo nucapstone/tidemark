@@ -11,6 +11,7 @@ from pytest         import MonkeyPatch, approx, fixture, mark
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
 from tidemark.analysis.scores.grids    import Choice, Grid
+from tidemark.analysis.scores.steps    import sweep
 from tidemark.analysis.scores.sweeps   import KEYS, Sweep
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
@@ -110,9 +111,23 @@ def heights(config: PipelineConfig) -> DataFrame:
     )
 
 
-def swept(*cycles: int) -> Sweep:
+def paired(*cycles: int) -> DataFrame:
     """
-    Reads the samples the test kept into a sweep of `GRID` over the default
+    Pairs the pass of each of `cycles` with a level of `LEVEL`.
+    """
+    return DataFrame(
+        {
+            "cycle_number" : list(cycles),
+            "level_navd88" : [LEVEL] * len(cycles),
+            "pass_number"  : [214] * len(cycles),
+            KEY            : [GAUGE] * len(cycles)
+        }
+    )
+
+
+def swept(*cycles: int, grid: Grid = GRID) -> Sweep:
+    """
+    Reads the samples the test kept into a sweep of `grid` over the default
     settings, pairing the pass of each of `cycles` with a level of `LEVEL`.
     """
     config = PipelineConfig()
@@ -120,16 +135,9 @@ def swept(*cycles: int) -> Sweep:
     return Sweep.read(
         config,
         steps.geoid().record,
-        GRID,
+        grid,
         heights(config),
-        DataFrame(
-            {
-                "cycle_number" : list(cycles),
-                "level_navd88" : [LEVEL] * len(cycles),
-                "pass_number"  : [214] * len(cycles),
-                KEY            : [GAUGE] * len(cycles)
-            }
-        ),
+        paired(*cycles),
         Snapshot.of(Samples.over(config=config)),
         Catalog.shipped().stations
     )
@@ -177,3 +185,46 @@ def test_a_pass_the_default_run_leaves_unpaired_gives_no_residual():
                  .unique()
                  .to_dicts()
     ) == [{"cycle_number": 29, "pass_number": 214, KEY: GAUGE}]
+
+
+def test_a_radius_keeping_no_sample_gives_no_residual():
+    """
+    Asserts that a setting whose radius of 500 m holds none of the samples
+    gives the pass no residual, while the radius of 5 km gives one.
+    """
+    around(29)
+    grid = Grid(
+        choices = [
+            Choice(
+                name   = "radius",
+                reason = "A radius inside the nearest sample and one beyond it",
+                values = [{"radius_m": 500}, {"radius_m": 5_000}]
+            )
+        ]
+    )
+
+    assert swept(29, grid=grid).residuals["setting"].to_list() == [1]
+
+
+def test_the_sweep_step_scores_every_setting_beside_the_default(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the `sweep` step reduces the pass under every setting of
+    the grid it ships, as `Sweep` does, beside the place of the default
+    settings among them.
+    """
+    around(29)
+    monkeypatch.setattr(Grid, "shipped", lambda: GRID)
+    config = PipelineConfig()
+    held   = sweep(
+        config,
+        steps.geoid(),
+        heights(config),
+        paired(29),
+        Snapshot.of(Samples.over(config=config)),
+        Catalog.shipped().stations
+    )
+
+    assert held.default == [chosen for _, chosen in GRID.settings(config)].index(config)
+    assert held.residuals.equals(swept(29).residuals)

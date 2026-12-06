@@ -1,19 +1,42 @@
 """
 Declares the tables the sweep of the height's settings computes, which
-`tidemark run scores` writes under `data/runs/`. `ScoreSchema` holds each
-setting's score at each anchor held out and across every anchor at once,
-`SpreadScoreSchema` its spread at each gauge `PipelineConfig.spread_gauges`
-names, `ChosenSchema` the setting chosen for each anchor on the others,
-`GroupSchema` the setting chosen for each anchor within its group beside
-it, `PickSchema` the setting a sweep picks as the default, `RadiusSchema`
-the smallest radius each gauge scored apart takes on its own, and
-`LearningSchema` the learning curves of the picked setting.
+`tidemark run` writes under `data/runs/` where a run names their steps.
+`ScoreSchema` holds each setting's score at each anchor held out and
+across every anchor at once, `SpreadScoreSchema` its spread at each gauge
+`PipelineConfig.spread_gauges` names, `ChosenSchema` the setting chosen for
+each anchor on the others, `GroupSchema` the setting chosen for each anchor
+within its group beside it, `PickSchema` the setting a sweep picks as the
+default, `RadiusSchema` the smallest radius each gauge scored apart takes
+on its own, and `LearningSchema` the learning curves of the picked setting,
+beside `AnchorGroup` and `Axis`, the words `GroupSchema` takes for a group
+and `LearningSchema` for an axis.
 """
 
-from pandera.polars        import Field
+from enum           import StrEnum, auto
+from pandera.polars import Field
 from pandera.typing.polars import DataFrame
 
 from tidemark.sources.gauges.frames import KEY, TableSchema, catalog_key
+
+
+class AnchorGroup(StrEnum):
+    """
+    Names each group of anchors a setting is chosen within, `open` for the
+    anchors `PipelineConfig.open_anchors` names and `river` for the rest.
+    """
+
+    OPEN  = auto()
+    RIVER = auto()
+
+
+class Axis(StrEnum):
+    """
+    Names the record each learning curve counts, the days since an anchor's
+    first pass or its passes in the order of their instants.
+    """
+
+    DAYS   = auto()
+    PASSES = auto()
 
 
 def placed() -> object:
@@ -178,7 +201,7 @@ class GroupSchema(TableSchema):
 
     group: str = Field(
         description = "The anchor's group, `open` on the open coast, `river` otherwise",
-        isin        = ["open", "river"]
+        isin        = list(AnchorGroup)
     )
     improves: bool = Field(
         description = "Whether the group's setting scores better at the anchor held out"
@@ -215,7 +238,7 @@ class LearningSchema(TableSchema):
 
     axis: str = Field(
         description = "The record the curve counts, `days` or `passes`",
-        isin        = ["days", "passes"]
+        isin        = list(Axis)
     )
     count: int = Field(
         description = "The days since each anchor's first pass, or its passes, read",

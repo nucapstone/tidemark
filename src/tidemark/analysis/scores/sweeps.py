@@ -46,11 +46,6 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The settings each setting of the grid lays its values over.
     """
 
-    grid: Grid
-    """
-    The choices the sweep varies.
-    """
-
     near: InstanceOf[DataFrame]
     """
     Each sample of the samples table within the widest radius of a gauge,
@@ -60,15 +55,21 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     passes: InstanceOf[DataFrame]
     """
-    Each pass the default run pairs at a gauge, its keys beside the level it
-    pairs with, `level_navd88`, and the meters the land's motion adds to its
-    height, `land_shift`.
+    Each pass the default run pairs at a gauge, as the `pairs` table holds
+    it ahead of the robust screen, its keys beside the level it pairs with,
+    `level_navd88`, and the meters the land's motion adds to its height,
+    `land_shift`.
     """
 
     samples: Samples
     """
     The samples table, which reads the samples of each setting out of
     `near`.
+    """
+
+    settings: list[PipelineConfig]
+    """
+    Each setting of the grid, in the order `Grid.settings` yields them.
     """
 
     @property
@@ -85,10 +86,14 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             less the gauge's level in meters.
         """
         def selection(entry: tuple[int, PipelineConfig]) -> str:
+            """
+            Writes a setting's values but its clip and its reduction, the
+            samples it reads, as JSON.
+            """
             return entry[1].model_dump_json(exclude={"clip_deviations", "reduction"})
 
         settings = sorted(
-            enumerate(chosen for _, chosen in self.grid.settings(self.config)),
+            enumerate(self.settings),
             key = selection
         )
 
@@ -114,12 +119,8 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         setting `config` names, which the grid holds.
         """
         return HeldOut(
-            config  = self.config,
-            default = next(
-                place
-                for place, (_, chosen) in enumerate(self.grid.settings(self.config))
-                if chosen == self.config
-            ),
+            config    = self.config,
+            default   = self.settings.index(self.config),
             residuals = self.residuals
         )
 
@@ -157,8 +158,9 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             samples: The snapshot of the samples table.
             stations: Every gauge the catalog holds.
         """
-        table   = samples.record
-        columns = {
+        table    = samples.record
+        settings = [chosen for _, chosen in grid.settings(config)]
+        columns  = {
             name
             for level in Level
             for expression in [
@@ -169,7 +171,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         }
         near = (
             table.near(
-                max(chosen.radius_m for _, chosen in grid.settings(config)),
+                max(chosen.radius_m for chosen in settings),
                 stations.filter(
                     col(KEY).is_in([*config.scored_anchors, *config.spread_gauges])
                 ),
@@ -183,8 +185,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 "distance",
                 "east",
                 "north",
-                "load_tide_fes",
-                *sorted(columns - {"load_tide_fes"})
+                *sorted(columns | {"load_tide_fes"})
             )
             .collect(engine="streaming")
         )
@@ -194,7 +195,6 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         return cls(
             config = config,
-            grid   = grid,
             near   = near.with_columns(
                 navd88_shift = moved["frame_shift"] - moved["geoid_height"]
             ),
@@ -202,7 +202,8 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 heights.select(*KEYS, "land_shift"),
                 on = KEYS
             ),
-            samples = table
+            samples  = table,
+            settings = settings
         )
 
     def reduced(self, members: list[tuple[int, PipelineConfig]]) -> Iterator[DataFrame]:
@@ -244,25 +245,25 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             return
 
         keys, stack = Gathered.stacked(taken, KEYS)
-        levels      = keys.join(self.passes, maintain_order="left", on=KEYS)[
+        levels      = taken.unique(KEYS, keep="first", maintain_order=True)[
             "level_navd88"
         ].to_numpy()
 
         def clip(entry: tuple[int, PipelineConfig]) -> float:
+            """
+            Reads a setting's clip, zero where it clips nothing.
+            """
             return entry[1].clip_deviations or 0.0
 
         for _, group in groupby(sorted(members, key=clip), key=clip):
             settings = list(group)
             clipped  = stack.clipped(settings[0][1])
-            nearest  = (
-                clipped.nearest(NEAREST)
-                if any(chosen.reduction is Reduction.LINEAR for _, chosen in settings)
-                else clipped
-            )
 
             for setting, chosen in settings:
                 residuals = (
-                    nearest if chosen.reduction is Reduction.LINEAR else clipped
+                    clipped.nearest(NEAREST)
+                    if chosen.reduction is Reduction.LINEAR
+                    else clipped
                 ).center(chosen) - levels
 
                 yield keys.with_columns(

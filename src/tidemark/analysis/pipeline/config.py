@@ -709,10 +709,10 @@ class PipelineConfig(
     The fewest usable samples a level keeps of one pass at one gauge for
     that pass to give a height, by default 5 and at least 2, since one
     sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
-    three give an unstable one. A pass whose Level 3
-    samples fall short takes its Level 2 samples, and one whose Level 2
-    samples fall short as well gives no height. `tidemark measure` reads
-    it per pass at one gauge, for every row and every quality band.
+    three give an unstable one. A pass whose first level in `levels` falls
+    short takes the next, and one whose every level falls short gives no
+    height. `tidemark measure` reads it per pass at one gauge, for every
+    row and every quality band.
     """
 
     open_anchors: Names = ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]
@@ -825,6 +825,14 @@ class PipelineConfig(
     apart, since an interpolation across a longer gap spans an outage rather
     than the time between two readings.
     """
+
+    @property
+    def river_anchors(self) -> list[str]:
+        """
+        Names the tidal-river anchors, each anchor `scored_anchors` names
+        that `open_anchors` leaves out.
+        """
+        return [one for one in self.scored_anchors if one not in self.open_anchors]
 
     def across(self, distance: Expr) -> Expr:
         """

@@ -8,13 +8,14 @@ states the score, for the sweep `tidemark run` computes.
 
 from collections.abc import Sequence
 from functools       import cached_property
-from numpy           import arange, full, nan, nanmean, nanmedian, nanstd, sqrt
-from numpy.random    import default_rng
+from numpy           import arange, full, nan, nanmean, nanmedian, nanstd, ndarray, sqrt
+from numpy.random    import Generator, default_rng
 from polars          import DataFrame, Int64, Series, col, concat, lit
 from pydantic        import BaseModel, InstanceOf
 
 from tidemark.analysis.matchup.measures import rms
 from tidemark.analysis.pipeline.config  import PipelineConfig
+from tidemark.analysis.scores.frames    import AnchorGroup
 from tidemark.sources.gauges.frames     import KEY
 
 OTHER = f"{KEY}_other"
@@ -59,15 +60,15 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             The rows at the anchors, each beside `offset` and `departure`,
             its residual less the offset, in meters.
         """
-        anchors, medians = self.anchors, self.medians
-        offsets          = (
+        medians = self.medians
+        offsets = (
             medians.join(medians.rename({KEY: OTHER}), on="setting", suffix="_other")
                    .filter(col(KEY) != col(OTHER))
                    .group_by("setting", KEY)
                    .agg(offset=col("residual_other").median())
         )
 
-        return anchors.join(offsets, on=["setting", KEY]).with_columns(
+        return self.anchors.join(offsets, on=["setting", KEY]).with_columns(
             departure = col("residual") - col("offset")
         )
 
@@ -113,8 +114,8 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                       .group_by("setting")
                       .agg((col("len") >= col("floor")).sum() == floors.height)
                       .filter("len")
+                      .sort("setting")
             )["setting"]
-                  .sort()
         )
 
     @cached_property
@@ -149,8 +150,8 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Sets the setting chosen for each anchor within its own group, the
         open-coast anchors `open_anchors` names or the tidal-river anchors
-        the rest of `scored_anchors` makes up, beside the setting chosen on
-        every other anchor, each scored at the anchor held out.
+        `river_anchors` names, beside the setting chosen on every other
+        anchor, each scored at the anchor held out.
 
         Returns:
             One row per anchor, its `group`, the group's `setting` and the
@@ -158,8 +159,6 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             `network_rms` it scores, in meters, and whether the group's
             setting scores better.
         """
-        open_anchors = self.config.open_anchors
-        river   = [one for one in self.config.scored_anchors if one not in open_anchors]
         network = self.chosen.select(
             KEY,
             network_rms     = "rms",
@@ -172,7 +171,10 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     self.chose(members).select(KEY, "rms", "setting").with_columns(
                         group = lit(group)
                     )
-                    for group, members in (("open", open_anchors), ("river", river))
+                    for group, members in (
+                        (AnchorGroup.OPEN, self.config.open_anchors),
+                        (AnchorGroup.RIVER, self.config.river_anchors)
+                    )
                 ]
             )
             .join(network, on=KEY)
@@ -272,8 +274,8 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             across the others, and the score it takes at the anchor held
             out, in meters.
         """
-        anchors, medians = self.anchors, self.medians
-        rest             = (
+        medians = self.medians
+        rest    = (
             DataFrame({"held": among})
             .join(medians, how="cross")
             .filter(col(KEY) != col("held"), col(KEY).is_in(among))
@@ -283,7 +285,7 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             .agg(offset=col("residual_other").median())
         )
         trained = (
-            rest.join(anchors, on=["setting", KEY])
+            rest.join(self.anchors, on=["setting", KEY])
                 .group_by("held", "setting")
                 .agg(trained=rms(col("residual") - col("offset")))
                 .sort("held", "trained", "setting")
@@ -300,6 +302,38 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             .sort(KEY)
         )
 
+    def drawn(self, departures: DataFrame, rng: Generator) -> ndarray:
+        """
+        Resamples the tracks of `departures`, each pass number at each
+        gauge, whole with replacement `resamples` times, each track counted
+        by the passes it holds.
+
+        Args:
+            departures: One row per pass, its gauge's key, `pass_number`,
+                        and `departure`.
+            rng: The generator drawing the tracks.
+
+        Returns:
+            One row per resample holding the departures of every track it
+            drew, padded with NaN past the passes of each.
+        """
+        tracks = (
+            (
+                departures.group_by(KEY, "pass_number")
+                          .agg("departure")
+                          .sort(KEY, "pass_number")
+            )["departure"]
+        )
+        lengths = tracks.list.len().to_numpy()
+
+        # (tracks, most passes), each track's departures padded with NaN
+        padded = full((tracks.len(), lengths.max()), nan)
+        padded[arange(lengths.max()) < lengths[:, None]] = tracks.explode().to_numpy()
+
+        return padded[
+            rng.integers(tracks.len(), size=(self.config.resamples, tracks.len()))
+        ].reshape(self.config.resamples, -1)
+
     def error(
         self,
         setting : int,
@@ -311,10 +345,9 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Measures the standard error of one setting's score at one gauge, or
         across every anchor where `station` is none, as the pass-counted,
         track-clustered standard error the comparison states, resampling
-        whole tracks with replacement, each track at each gauge counted
-        by the passes it holds, from a generator seeded with `seed`,
-        the setting, and the gauge's key. An anchor's score is its
-        root-mean-square departure from the network offset, a gauge
+        whole tracks as `drawn` does from a generator seeded with
+        `seed`, the setting, and the gauge's key. An anchor's score is
+        its root-mean-square departure from the network offset, a gauge
         `spread_gauges` names is scored by the standard deviation of
         its residuals, and under `datum` either is scored by its median
         departure.
@@ -324,34 +357,14 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             meters.
         """
         stations = self.config.scored_anchors if station is None else (station,)
-        tracks   = (
+        drawn    = self.drawn(
             concat(
                 [self.parts[setting, one] for one in stations if (
                     setting, one
                 ) in self.parts]
-            )
-                .group_by(KEY, "pass_number")
-                .agg("departure")
-                .sort(KEY, "pass_number")
+            ),
+            default_rng([self.config.seed, setting, *(station or "").encode()])
         )
-        lengths = tracks["departure"].list.len().to_numpy()
-
-        # (tracks, most passes), each track's departures padded with NaN
-        padded = full((tracks.height, lengths.max()), nan)
-        padded[arange(lengths.max()) < lengths[:, None]] = (
-            tracks["departure"]
-            .explode()
-            .to_numpy()
-        )
-
-        drawn = padded[
-            default_rng(
-                [self.config.seed, setting, *(station or "").encode()]
-            ).integers(
-                tracks.height,
-                size = (self.config.resamples, tracks.height)
-            )
-        ].reshape(self.config.resamples, -1)
 
         if datum:
             scores = nanmedian(drawn, axis=1)

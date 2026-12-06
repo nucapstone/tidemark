@@ -6,7 +6,7 @@ error resampling whole tracks gives.
 """
 
 from math   import sqrt
-from polars import DataFrame, Int64, col, concat, lit
+from polars import DataFrame, Int64, col, concat, lit, when
 from pytest import approx, fixture, mark
 
 from tidemark.analysis.pipeline.config import PipelineConfig
@@ -104,7 +104,7 @@ def test_a_spread_gauge_is_scored_by_the_spread_of_its_residuals(held: HeldOut):
     second call.
     """
     bath = held.residuals.filter(station="NWLON_8410140").with_columns(
-        residual = held.residuals.filter(station="NWLON_8410140")["residual"] + 5.0,
+        residual = col("residual") + 5.0,
         station  = lit("Hohonu_tide_Bath_ME")
     )
     spread = HeldOut(
@@ -231,16 +231,13 @@ def test_the_setting_chosen_for_an_anchor_never_reads_its_own_residuals(held: He
     alone exactly, and that the score it carries is that setting's score
     at Eastport.
     """
-    noisy = held.residuals.with_columns(
-        residual =
-            held.residuals["residual"] + 0.05 * (-1) ** held.residuals["cycle_number"],
-        setting = held.residuals["setting"] + 1
-    )
-    exact = noisy.with_columns(
-        residual = noisy["residual"].zip_with(
-            noisy[KEY] != "NWLON_8410140",
-            noisy["residual"] * 0 + 0.35
-        )
+    exact = held.residuals.with_columns(
+        residual = (
+            when(col(KEY) != "NWLON_8410140")
+            .then(col("residual") + 0.05 * (-1) ** col("cycle_number"))
+            .otherwise(0.35)
+        ),
+        setting = col("setting") + 1
     )
     both = HeldOut(
         config    = held.config,

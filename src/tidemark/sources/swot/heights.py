@@ -306,6 +306,9 @@ class Gathered:
         rows, slots = placed["row"].to_numpy(), placed["slot"].to_numpy()
 
         def padded(column: Series) -> ndarray:
+            """
+            Lays `column` out one pass to a row, NaN past its samples.
+            """
             values              = full((rows.max() + 1, slots.max() + 1), nan)
             values[rows, slots] = column.to_numpy()
 

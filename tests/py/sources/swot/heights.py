@@ -11,7 +11,7 @@ from dataclasses   import fields, replace
 from math          import pi, sqrt
 from numpy         import arange, array, exp, full, hypot, isnan, nan, nanmedian, stack
 from numpy.random  import default_rng
-from polars        import DataFrame, Datetime, lit
+from polars        import DataFrame, Datetime, col, lit
 from pytest        import approx, mark
 from scipy.special import ndtri
 from scipy.stats   import bootstrap
@@ -426,8 +426,10 @@ def test_a_padded_stack_reduces_each_pass_as_that_pass_alone(reduction: Reductio
             for number, sample in enumerate(passes)
             for index in range(len(sample.heights))
         ]
-    ).with_columns(lit("NWLON_8418150").alias("station"))
-    frame = frame.with_columns(frame["time"].cast(Datetime("us", "UTC")))
+    ).with_columns(
+        col("time").cast(Datetime("us", "UTC")),
+        station = lit("NWLON_8418150")
+    )
 
     keys, stack = Gathered.stacked(frame, ["station", "cycle_number", "pass_number"])
 

@@ -186,12 +186,12 @@ the box it cuts the database to.
 │                              height, by default 5 and at least 2, since one  │
 │                              sample has no spread, which                     │
 │                              scipy.stats.bootstrap refuses, and two or three │
-│                              give an unstable one. A pass whose Level 3      │
-│                              samples fall short takes its Level 2 samples,   │
-│                              and one whose Level 2 samples fall short as     │
-│                              well gives no height. tidemark measure reads it │
-│                              per pass at one gauge, for every row and every  │
-│                              quality band. [default: 5]                      │
+│                              give an unstable one. A pass whose first level  │
+│                              in levels falls short takes the next, and one   │
+│                              whose every level falls short gives no height.  │
+│                              tidemark measure reads it per pass at one       │
+│                              gauge, for every row and every quality band.    │
+│                              [default: 5]                                    │
 │ --open-anchors STR...        The anchors on the open coast, by default       │
 │                              Eastport, Cutler, and Bar Harbor, against which │
 │                              a sweep sets a setting chosen on them alone and │

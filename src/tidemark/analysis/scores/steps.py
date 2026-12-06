@@ -6,7 +6,10 @@ each setting `grid.toml` writes down. The `sweep` step reduces them, and the
 `scores`, `spread_scores`, and `chosen` steps split out of it each setting's
 score at each anchor held out, its spread at each gauge scored apart, and
 the setting chosen for each anchor on the others, and the `pick` step picks
-the setting a sweep keeps as the default.
+the setting a sweep keeps as the default. The `grouped` step sets each
+anchor's setting chosen within its group beside the network's, the `radii`
+step the smallest radius each gauge scored apart takes, and the `learning`
+step the learning curves of the picked setting.
 """
 
 from tidemark.analysis.geodesy.geoid    import GeoidGrid
@@ -20,8 +23,8 @@ from tidemark.analysis.scores.frames    import ScoreFrame, SpreadScoreFrame
 from tidemark.analysis.scores.grids     import Grid
 from tidemark.analysis.scores.heldout   import HeldOut
 from tidemark.analysis.scores.picks     import Pick
-from tidemark.analysis.scores.sweeps    import Sweep
-from tidemark.sources.gauges.frames     import KEY, StationFrame
+from tidemark.analysis.scores.sweeps    import KEYS, NEAREST, Sweep
+from tidemark.sources.gauges.frames     import StationFrame
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame
 from tidemark.sources.swot.heights      import Gathered
@@ -55,8 +58,9 @@ from tidemark.sources.swot.samples      import Samples
         Operation(
             does = (
                 "Clip and reduce every pass of the stack at once under each clip and "
-                "reduction, interpolating linearly across the 50 pixels nearest the "
-                "gauge, and subtract the level the default run pairs it with"
+                f"reduction, interpolating linearly across the {NEAREST} pixels "
+                "nearest the gauge, and subtract the level the default run pairs "
+                "it with"
             ),
             runs = (Gathered.clipped, Gathered.nearest, Gathered.center)
         )
@@ -245,7 +249,7 @@ def learning(
     """
     return Curves(
         held     = sweep,
-        instants = heights.select(KEY, "cycle_number", "pass_number", "time"),
+        instants = heights.select(*KEYS, "time"),
         setting  = pick["setting"][0]
     ).frame
 

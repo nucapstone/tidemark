@@ -3,18 +3,20 @@ Holds `Pick`, which picks the setting of the height a sweep keeps as the
 default, the cheapest setting whose network score sits within one standard
 error of the best and that leaves no scored gauge's score or datum worse
 than the current default's beyond its own standard error, and names each
-choice whose values never leave that margin, for the `pick` step `tidemark
-run pick` computes.
+choice whose values never leave that margin, and finds the smallest radius
+each gauge scored apart takes, for the `pick` and `radii` steps `tidemark
+run` computes where a run names them.
 """
 
 from functools import cached_property
 from json      import dumps
-from polars    import DataFrame, Int64, Series, col, concat, when
+from polars    import DataFrame, Series, col, concat, when
 from pydantic  import BaseModel
 
-from tidemark.analysis.scores.grids   import Grid
-from tidemark.analysis.scores.heldout import HeldOut
-from tidemark.sources.gauges.frames   import KEY
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.analysis.scores.grids    import Grid
+from tidemark.analysis.scores.heldout  import HeldOut
+from tidemark.sources.gauges.frames    import KEY
 
 
 class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -49,9 +51,8 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         with its values simplest first.
 
         Raises:
-            ValueError: Where no setting within the margin passes, which the
-                        best setting fails only where the default itself is
-                        not covered.
+            ValueError: Where no setting within the margin passes
+                        `harmless`.
         """
         within = (
             self.network.filter(col("rms") <= self.margin)
@@ -75,22 +76,19 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         choices held, gives a covered setting within `margin`, so a later
         sweep can leave it at its simplest value.
         """
-        places = self.places
-        chosen = places.filter(setting=self.chosen).drop("setting")
-        scored = self.network.join(places, on="setting")
-        names  = [choice.name for choice in self.grid.choices]
+        scored = self.network.join(self.places, on="setting")
 
         return [
             choice.name
             for choice in self.grid.choices
-            if
-                scored.join(
-                    chosen.drop(choice.name),
-                    on = [name for name in names if name != choice.name]
-                )
-                .filter(col("rms") <= self.margin)
-                .height
-                == len(choice.values)
+            if scored.filter(
+                col("rms") <= self.margin,
+                **{
+                    name: place
+                    for name, place in self.taken.items()
+                    if name != choice.name
+                }
+            ).height == len(choice.values)
         ]
 
     @property
@@ -104,8 +102,6 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             the chosen setting, its network score, the best setting's
             score, and the margin, each score in meters.
         """
-        chosen = self.places.filter(setting=self.chosen).row(0, named=True)
-        fixed  = self.fixed
         scores = dict(self.network.select("setting", "rms").iter_rows())
 
         return DataFrame(
@@ -113,13 +109,13 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 {
                     "best_rms" : scores[self.best],
                     "choice"   : choice.name,
-                    "fixed"    : choice.name in fixed,
+                    "fixed"    : choice.name in self.fixed,
                     "margin"   : self.margin,
-                    "place"    : chosen[choice.name],
+                    "place"    : self.taken[choice.name],
                     "rms"      : scores[self.chosen],
                     "setting"  : self.chosen,
                     "value"    : dumps(
-                        choice.values[chosen[choice.name]],
+                        choice.values[self.taken[choice.name]],
                         sort_keys = True
                     )
                 }
@@ -187,9 +183,7 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                     choice.name: place
                     for choice, place in zip(self.grid.choices, places, strict=True)
                 }
-                for setting, (places, _) in enumerate(
-                    self.grid.settings(self.held.config)
-                )
+                for setting, (places, _) in enumerate(self.settings)
             ]
         )
 
@@ -207,12 +201,11 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         held  = self.held
         radii = DataFrame(
-            {
-                "radius_m": [
-                    chosen.radius_m for _, chosen in self.grid.settings(held.config)
-                ]
-            }
-        ).with_row_index("setting").cast({"setting": Int64})
+            [
+                {"radius_m": chosen.radius_m, "setting": setting}
+                for setting, (_, chosen) in enumerate(self.settings)
+            ]
+        )
         best = held.spreads.sort("spread", "setting").unique(KEY, keep="first")
         bars = best.select(
             KEY,
@@ -230,9 +223,29 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 .filter(col("spread") <= col("margin"))
                 .join(radii, on="setting")
                 .sort(KEY, "radius_m", "spread", "setting")
-                .unique(KEY, keep="first")
+                .unique(KEY, keep="first", maintain_order=True)
                 .select(KEY, "best_spread", "margin", "radius_m", "setting", "spread")
-                .sort(KEY)
+        )
+
+    @cached_property
+    def settings(self) -> list[tuple[tuple[int, ...], PipelineConfig]]:
+        """
+        Lays out each setting the grid yields over the settings `held`
+        scores, beside the place of each value it takes, as `Grid.settings`
+        sets out.
+        """
+        return list(self.grid.settings(self.held.config))
+
+    @cached_property
+    def taken(self) -> dict[str, int]:
+        """
+        Places the value the chosen setting takes in each choice, by the
+        choice's name.
+        """
+        return (
+            self.places.filter(setting=self.chosen)
+                .drop("setting")
+                .row(0, named=True)
         )
 
     def harmless(self, setting: int) -> bool:
@@ -245,8 +258,8 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return all(
             gap <= self.held.error(setting, station, datum=variable == "datum")
             for station, variable, gap in self.gaps.filter(
-                col("setting") == setting,
-                col("gap") > 0
+                col("gap") > 0,
+                setting = setting
             )
             .select(KEY, "variable", "gap")
             .iter_rows()

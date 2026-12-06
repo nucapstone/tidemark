@@ -7,20 +7,16 @@ learning` computes.
 """
 
 from functools    import cached_property
-from numpy        import arange, full, isfinite, nan, nanmedian, sqrt
+from numpy        import nanmedian, sqrt
 from numpy.random import default_rng
-from polars       import DataFrame, Int64, col, concat, int_range, lit
+from polars       import DataFrame, col, concat, int_range, lit
 from pydantic     import BaseModel, InstanceOf
 
 from tidemark.analysis.matchup.measures import rms
+from tidemark.analysis.scores.frames    import Axis
 from tidemark.analysis.scores.heldout   import HeldOut
+from tidemark.analysis.scores.sweeps    import KEYS
 from tidemark.sources.gauges.frames     import KEY
-
-AXES = ("days", "passes")
-"""
-The record each curve counts, the days since an anchor's first pass and
-its passes in the order of their instants.
-"""
 
 
 class Curves(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -54,7 +50,7 @@ class Curves(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return (
             self.held.anchored.filter(setting=self.setting)
-                .join(self.instants, on=[KEY, "cycle_number", "pass_number"])
+                .join(self.instants, on=KEYS)
                 .sort(KEY, "time")
                 .with_columns(
                     days = (col("time") - (
@@ -83,10 +79,11 @@ class Curves(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         departures = self.departures
         curves     = []
 
-        for axis in AXES:
+        for axis in Axis:
             cut = (
-                DataFrame({"count": range(1, departures[axis].max() + 1)})
-                .cast(Int64)
+                DataFrame(
+                    {"count": int_range(1, departures[axis].max() + 1, eager=True)}
+                )
                 .join(departures, how="cross")
                 .filter(col(axis) <= col("count"))
             )
@@ -107,10 +104,10 @@ class Curves(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return (
             concat(curves)
             .sort("axis", "count")
-            .with_columns(margin=lit(self.margin))
             .with_columns(
+                margin = lit(self.margin),
                 within = (
-                    (col("datum") > col("margin"))
+                    (col("datum") > self.margin)
                     .cum_sum(reverse=True)
                     .over("axis")
                 ) == 0
@@ -122,40 +119,18 @@ class Curves(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def margin(self) -> float:
         """
         Reads the datum error on every anchor's full record plus its
-        standard error, resampling whole tracks at each anchor with
-        replacement `resamples` times from a generator seeded with `seed`
-        and `setting`, each track counted by the passes it holds.
+        standard error, resampling each anchor's tracks as `HeldOut.drawn`
+        does from a generator seeded with `seed` and `setting`.
         """
-        config = self.held.config
-        rng    = default_rng([config.seed, self.setting])
-        tracks = (
-            self.departures.group_by(KEY, "pass_number")
-                .agg("departure")
-                .sort(KEY, "pass_number")
-                .partition_by(KEY)
-        )
-        medians = []
+        rng     = default_rng([self.held.config.seed, self.setting])
+        medians = [
+            nanmedian(self.held.drawn(anchor, rng), axis=1)
+            for anchor in self.departures.partition_by(KEY)
+        ]
 
-        for frame in tracks:
-            lengths = frame["departure"].list.len().to_numpy()
-
-            # (tracks, most passes), each track's departures padded with NaN
-            padded = full((frame.height, lengths.max()), nan)
-            padded[arange(lengths.max()) < lengths[:, None]] = (
-                frame["departure"]
-                .explode()
-                .to_numpy()
-            )
-            drawn = padded[
-                rng.integers(frame.height, size=(config.resamples, frame.height))
-            ].reshape(config.resamples, -1)
-            medians.append(nanmedian(drawn, axis=1))
-
-        scores  = sqrt(sum(median**2 for median in medians) / len(medians))
-        current = self.departures.group_by(KEY).agg(col("departure").median())
-
-        return float(
-            sqrt((current["departure"] ** 2).mean()) + scores[isfinite(scores)].std(
-                ddof = 1
-            )
-        )
+        return (
+            self.departures.group_by(KEY)
+                .agg(col("departure").median())
+                .select(rms(col("departure")))
+                .item()
+        ) + float(sqrt(sum(median**2 for median in medians) / len(medians)).std(ddof=1))
