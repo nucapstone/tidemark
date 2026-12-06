@@ -54,7 +54,7 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     less the gauge's level in meters.
     """
 
-    sites: dict[str, str]
+    sites: frozendict[str, str]
     """
     The place each gauge `spread_gauges` names sits, as the station catalog
     names it, so the sensors sharing one place are held out together.

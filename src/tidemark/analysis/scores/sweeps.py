@@ -74,7 +74,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     Each setting of the grid, in the order `Grid.settings` yields them.
     """
 
-    sites: dict[str, str]
+    sites: frozendict[str, str]
     """
     The place each gauge `spread_gauges` names sits, as the station catalog
     names it.
@@ -214,7 +214,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             ),
             samples  = table,
             settings = settings,
-            sites    = dict(
+            sites    = frozendict(
                 (
                     stations.filter(col(KEY).is_in(config.spread_gauges))
                             .select(KEY, "name")
