@@ -36,11 +36,9 @@ export interface Group {
 }
 
 /**
- * Which verdicts the page shows, every one or one alone.
+ * The verdicts a reader can show, in the order the page keys them.
  */
-export const SHOWN = ['all', 'failed', 'open', 'none'] as const
-
-export type Shown = typeof SHOWN[number]
+export const VERDICTS: readonly Verdict[] = ['failed', 'open', 'none', 'held']
 
 /**
  * Every group of corrections, in the order the page sets them out.
@@ -65,22 +63,22 @@ export function citation(key: string): string {
 }
 
 /**
- * How many corrections carry each verdict that a reader can pick, and under
- * `all` how many the page holds.
+ * How many corrections carry each verdict, and under `all` how many the page
+ * holds.
  */
-export function counts(groups: readonly Group[] = GROUPS): Readonly<Record<Shown, number>> {
+export function counts(groups: readonly Group[] = GROUPS): Readonly<Record<Verdict | 'all', number>> {
   const every = groups.flatMap(group => group.corrections)
-  const of = (verdict: Verdict): number => every.filter(each => each.verdict === verdict).length
-  return { all: every.length, failed: of('failed'), none: of('none'), open: of('open') }
+  const of    = (verdict: Verdict): number => every.filter(each => each.verdict === verdict).length
+  return { all: every.length, failed: of('failed'), held: of('held'), none: of('none'), open: of('open') }
 }
 
 /**
- * The groups holding a correction of the verdict `shown` names, each with only
- * those corrections, or every group whole under `all`.
+ * The groups holding a correction of a verdict in `picked`, each with only
+ * those corrections, or every group whole where `picked` holds none.
  */
-export function shownIn(shown: Shown, groups: readonly Group[] = GROUPS): readonly Group[] {
-  if (shown === 'all') return groups
+export function shownIn(picked: ReadonlySet<Verdict>, groups: readonly Group[] = GROUPS): readonly Group[] {
+  if (picked.size === 0) return groups
   return groups
-    .map(group => ({ ...group, corrections: group.corrections.filter(each => each.verdict === shown) }))
+    .map(group => ({ ...group, corrections: group.corrections.filter(each => picked.has(each.verdict)) }))
     .filter(group => group.corrections.length > 0)
 }
