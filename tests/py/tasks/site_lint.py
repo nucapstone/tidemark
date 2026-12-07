@@ -138,6 +138,22 @@ def test_an_edited_file_alone_is_checked_again(linted: Linter, tmp_path: Path):
     assert passes[1].endswith("docs/.vitepress/b.ts")
 
 
+def test_an_unstaged_deletion_leaves_a_longer_path_checked(
+    linted   : Linter,
+    tmp_path : Path
+):
+    """
+    Pins that deleting a tracked script without staging the deletion
+    still sends a script whose path extends the deleted one's through the
+    canonical pass.
+    """
+    (tmp_path / "docs/.vitepress/a.tsx").write_text("a\n")
+    (tmp_path / "docs/.vitepress/a.ts").unlink()
+    linted()
+
+    assert "docs/.vitepress/a.tsx" in canonical(tmp_path)[0]
+
+
 def test_an_unstaged_deletion_leaves_the_later_keys_intact(
     linted   : Linter,
     tmp_path : Path
