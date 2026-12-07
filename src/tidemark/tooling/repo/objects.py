@@ -1,6 +1,6 @@
 """
 Holds `hashed`, which reads the blob id `git hash-object` gives each file
-of a checkout, so `tidemark present` and `py:affected` compare files alike
+of a checkout, so `tidemark present` compares files as `py:affected` does
 without loading `pytest`.
 """
 

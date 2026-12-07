@@ -24,6 +24,7 @@ from tidemark.tooling.repo.tree import Tree
 
 pytestmark = mark.reads(
     ".mise",
+    "src/tidemark/tooling/repo/objects.py",
     "src/tidemark/tooling/repo/reads.py",
     "src/tidemark/tooling/startup"
 )
