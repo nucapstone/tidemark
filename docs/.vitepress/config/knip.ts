@@ -28,8 +28,11 @@ export default defineConfig({
     // The kit's entries are the ones its manifest exports, and its own dependencies the machines it alone imports.
     kit              : { tailwind: false },
     '../tests/site'  : {
-      entry  : ['**/*.test.ts'],
-      vitest : false
+      entry              : ['**/*.test.ts'],
+      // `shared/drawing/letters.test.ts` reads `katex/dist/katex.css` through `createRequire().resolve`, which knip
+      // does not follow.
+      ignoreDependencies : ['katex'],
+      vitest             : false
     }
   }
 })
