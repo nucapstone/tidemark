@@ -78,12 +78,12 @@ function panel(transfer: tuning.Transfer, index: number, { narrow, rows, tall, w
   const pick  = tuning.PICK
   return (
     <g data-transfer={transfer}>
-      <text class={PARTS.head} x={left} y={top - 8}>{tuning.NAMES[transfer]}</text>
+      <text class={PARTS.head} x={svg.fmt(left)} y={top - 8}>{tuning.NAMES[transfer]}</text>
       {margin(left, left + wide, y)}
       {svg.range(tuning.SCORES.low, tuning.SCORES.high, 1).flatMap(tick => {
         const grid = <path class={PARTS.grid} d={svg.level(y(tick), left, left + wide)} />
         return narrow || col === 0
-          ? [grid, <text class={LOOK.label()} text-anchor='end' x={left - 6} y={svg.fmt(y(tick) + 4)}>{`${tick} cm`}</text>]
+          ? [grid, <text class={LOOK.label()} text-anchor='end' x={svg.fmt(left - 6)} y={svg.fmt(y(tick) + 4)}>{`${tick} cm`}</text>]
           : [grid]
       })}
       {!narrow || index === rows - 1
