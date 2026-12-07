@@ -849,15 +849,15 @@
         },
         {
             "correlation"    : 1.0,
-            "deviation"      : 4.2,
+            "deviation"      : 5.8,
             "end"            : "2025-10-20",
             "gap"            : 88.8,
             "hours"          : 4480,
             "label"          : "Town Pier, Jonesport",
-            "median"         : -83.4,
+            "median"         : -45.8,
             "neighbor"       : "NWLON_8411060",
             "neighbor_label" : "Cutler Farris Wharf",
-            "passes"         : 15,
+            "passes"         : 25,
             "side"           : "before",
             "start"          : "2025-04-17",
             "station"        : "Hohonu_tide_ME_JON"
