@@ -41,8 +41,10 @@ environment=$({
 } | shasum)
 
 scripts=$(git ls-files -co --exclude-standard -- "${sources[@]}" \
-  | grep -E '\.(c|m)?(j|t)sx?$|\.vue$' || true)
-keys=$(paste -d ' ' <(git hash-object --stdin-paths <<< "$scripts") <(echo "$scripts"))
+  | grep -E '\.(c|m)?(j|t)sx?$|\.vue$' \
+  | grep -vxFf <(git ls-files --deleted -- "${sources[@]}") || true)
+hashes=$(git hash-object --stdin-paths <<< "$scripts")
+keys=$(paste -d ' ' <(echo "$hashes") <(echo "$scripts"))
 
 cache="$scratch/canonical-clean"
 known=/dev/null
