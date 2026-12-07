@@ -9,10 +9,10 @@ ends before it starts.
 """
 
 from collections.abc   import Mapping
-from functools         import cache
 from cyclopts          import Parameter
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
+from functools         import cache
 from numpy             import isfinite, nan, nanmedian, ndarray, where
 from numpy.random      import Generator, default_rng
 from pathlib           import Path
@@ -522,13 +522,13 @@ class Variant(StrEnum):
 
 
 @cache
-def pyproject(
-    settings_cls : type[BaseSettings],
-    path         : Path
+def _pyproject(
+    path         : Path,
+    settings_cls : type[BaseSettings]
 ) -> PyprojectTomlConfigSettingsSource:
     """
-    Parses the `pyproject.toml` at `path` once for each settings class, so
-    a model built again reads the table it already holds.
+    Parses the `pyproject.toml` at `path` once for each settings class and
+    returns that parse to every model built after.
     """
     return PyprojectTomlConfigSettingsSource(settings_cls, path)
 
@@ -833,7 +833,7 @@ class PipelineConfig(
         """
         return (
             init_settings,
-            pyproject(settings_cls, Store.repository() / "pyproject.toml")
+            _pyproject(Store.repository() / "pyproject.toml", settings_cls)
         )
 
     @model_validator(mode="after")

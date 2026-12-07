@@ -1079,10 +1079,9 @@ class Snapshot[R: BaseModel](
 
 
 @cache
-def origin() -> str:
+def _origin() -> str:
     """
-    Reads the URL of the install record once, since it holds for the life of
-    the process.
+    Reads the URL of the install record once for the life of the process.
     """
     return distribution("tidemark").origin.url
 
@@ -1412,7 +1411,7 @@ class Store(BaseModel, extra="forbid"):
             The repository root, which is what makes every directory below
             it resolve the same from any working directory.
         """
-        return Path.from_uri(origin())
+        return Path.from_uri(_origin())
 
     @staticmethod
     def revisions(directory: Path) -> Path:
