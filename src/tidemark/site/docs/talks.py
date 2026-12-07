@@ -63,8 +63,7 @@ class Talk(BaseModel, extra="forbid", frozen=True):
     `read.json`, every file the build read or can inline by its path from
     the repository's root, as the package's Vite configuration lists them,
     `read.ids.json`, the blob id of each of those files once the build
-    finished, and
-    `slides.json`, the beats of each slide by name, in order.
+    finished, and `slides.json`, the beats of each slide by name, in order.
     """
 
     name: str
@@ -166,7 +165,10 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         Tells whether the talk needs building, where no whole build stands
         or a file the last build read has changed or gone since.
         """
-        parts = (self.built / "index.html", self.outline, self.stamp)
+        parts = (
+            self.built / "index.html",
+            self.listing, self.outline, self.stamp
+        )
 
         return (
             not all(part.is_file() for part in parts)

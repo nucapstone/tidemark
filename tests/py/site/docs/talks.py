@@ -12,6 +12,8 @@ from pytest_subprocess import FakeProcess
 from tidemark.site.docs.talks        import Stop, Talk
 from tidemark.site.identity.terminal import Failure
 
+pytestmark = mark.reads()
+
 
 @fixture
 def built(fp: FakeProcess, talk: Talk) -> Talk:
@@ -66,40 +68,6 @@ def test_a_build_that_fails_records_no_ids(fp: FakeProcess, talk: Talk):
     assert talk.stale
 
 
-def test_a_talk_needs_building_until_a_build_records_what_it_read(
-    fp   : FakeProcess,
-    talk : Talk
-):
-    """
-    Asserts that a talk with no build needs building, that a build which
-    succeeds records the blob id of each file it read, so the talk no longer needs
-    it, and that a change to any file it read makes it stale again.
-    """
-    assert talk.stale
-    building(fp, talk)
-
-    assert talk.build().returncode == 0
-    assert not talk.stale
-
-    (talk.folder / "index.html").write_text("changed\n", encoding="utf-8")
-
-    assert talk.stale
-
-
-@mark.parametrize("gone", ["index.html", "read.ids.json", "slides.json"])
-def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
-    """
-    Asserts that a build whose page, whose recorded blob ids, or whose beats
-    of each slide have gone needs building again, however current the files
-    it read.
-    """
-    assert not built.stale
-
-    (built.built / gone).unlink()
-
-    assert built.stale
-
-
 def test_a_file_gone_since_the_build_makes_the_talk_stale(fp: FakeProcess, talk: Talk):
     """
     Asserts that a file the last build read and that has gone since makes
@@ -126,6 +94,40 @@ def test_a_file_gone_since_the_build_makes_the_talk_stale(fp: FakeProcess, talk:
 
     assert not talk.stale
     assert Talk(name="0.9").stale
+
+
+@mark.parametrize("gone", ["index.html", "read.ids.json", "read.json", "slides.json"])
+def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
+    """
+    Asserts that a build whose page, whose list of files read, whose
+    recorded blob ids, or whose beats of each slide have gone needs building
+    again, however current the files it read.
+    """
+    assert not built.stale
+
+    (built.built / gone).unlink()
+
+    assert built.stale
+
+
+def test_a_talk_needs_building_until_a_build_records_what_it_read(
+    fp   : FakeProcess,
+    talk : Talk
+):
+    """
+    Asserts that a talk with no build needs building, that a build which
+    succeeds records the blob id of each file it read, so the talk no longer
+    needs it, and that a change to any file it read makes it stale again.
+    """
+    assert talk.stale
+    building(fp, talk)
+
+    assert talk.build().returncode == 0
+    assert not talk.stale
+
+    (talk.folder / "index.html").write_text("changed\n", encoding="utf-8")
+
+    assert talk.stale
 
 
 @mark.parametrize(
