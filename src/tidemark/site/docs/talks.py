@@ -14,7 +14,7 @@ from typing     import ClassVar, Self
 
 from tidemark.site.identity.terminal import Failure, Item, Sheet
 from tidemark.sources.storage.store  import Store
-from tidemark.tooling.repo.reads     import hashed
+from tidemark.tooling.repo.objects   import hashed
 
 
 class Stop(BaseModel, extra="forbid", frozen=True):
@@ -170,10 +170,13 @@ class Talk(BaseModel, extra="forbid", frozen=True):
             self.listing, self.outline, self.stamp
         )
 
-        return (
-            not all(part.is_file() for part in parts)
-            or loads(self.stamp.read_text(encoding="utf-8")) != self.ids
-        )
+        if not all(part.is_file() for part in parts):
+            return True
+
+        try:
+            return loads(self.stamp.read_text(encoding="utf-8")) != self.ids
+        except ValueError:
+            return True
 
     @property
     def stamp(self) -> Path:

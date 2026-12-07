@@ -68,6 +68,30 @@ def test_a_build_that_fails_records_no_ids(fp: FakeProcess, talk: Talk):
     assert talk.stale
 
 
+def test_a_build_with_unreadable_blob_ids_needs_building(built: Talk):
+    """
+    Asserts that a build whose recorded blob ids are not valid JSON needs
+    building again rather than failing.
+    """
+    built.stamp.write_text("{", encoding="utf-8")
+
+    assert built.stale
+
+
+@mark.parametrize("gone", ["index.html", "read.ids.json", "read.json", "slides.json"])
+def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
+    """
+    Asserts that a build whose page, whose list of files read, whose
+    recorded blob ids, or whose beats of each slide have gone needs building
+    again, however current the files it read.
+    """
+    assert not built.stale
+
+    (built.built / gone).unlink()
+
+    assert built.stale
+
+
 def test_a_file_gone_since_the_build_makes_the_talk_stale(fp: FakeProcess, talk: Talk):
     """
     Asserts that a file the last build read and that has gone since makes
@@ -94,20 +118,6 @@ def test_a_file_gone_since_the_build_makes_the_talk_stale(fp: FakeProcess, talk:
 
     assert not talk.stale
     assert Talk(name="0.9").stale
-
-
-@mark.parametrize("gone", ["index.html", "read.ids.json", "read.json", "slides.json"])
-def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
-    """
-    Asserts that a build whose page, whose list of files read, whose
-    recorded blob ids, or whose beats of each slide have gone needs building
-    again, however current the files it read.
-    """
-    assert not built.stale
-
-    (built.built / gone).unlink()
-
-    assert built.stale
 
 
 def test_a_talk_needs_building_until_a_build_records_what_it_read(
