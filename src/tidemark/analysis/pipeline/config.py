@@ -12,8 +12,10 @@ from collections.abc   import Mapping
 from cyclopts          import Parameter
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
+from functools         import cache
 from math              import inf
 from numpy.random      import Generator, default_rng
+from pathlib           import Path
 from polars            import Expr, String, col, lit
 from pydantic          import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 from pydantic_core     import to_jsonable_python
@@ -506,6 +508,18 @@ class Variant(StrEnum):
         return 8 if self is Variant.UNSMOOTHED else 1
 
 
+@cache
+def _pyproject(
+    path         : Path,
+    settings_cls : type[BaseSettings]
+) -> PyprojectTomlConfigSettingsSource:
+    """
+    Parses the `pyproject.toml` at `path` once for each settings class and
+    returns that parse to every model built after.
+    """
+    return PyprojectTomlConfigSettingsSource(settings_cls, path)
+
+
 class PipelineConfig(
     BaseSettings,
     alias_generator             = to_kebab,
@@ -903,10 +917,7 @@ class PipelineConfig(
         """
         return (
             init_settings,
-            PyprojectTomlConfigSettingsSource(
-                settings_cls,
-                Store.repository() / "pyproject.toml"
-            )
+            _pyproject(Store.repository() / "pyproject.toml", settings_cls)
         )
 
     @model_validator(mode="after")
