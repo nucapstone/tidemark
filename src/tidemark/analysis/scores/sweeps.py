@@ -126,15 +126,15 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         cls,
         config   : PipelineConfig,
         geoid    : GeoidGrid,
-        grid     : Grid,
         heights  : PassHeightFrame,
         pairs    : DataFrame,
         samples  : Snapshot[Samples],
+        settings : list[PipelineConfig],
         stations : StationFrame
     ) -> Self:
         """
-        Reads the samples of each pass `pairs` holds within the
-        widest radius `grid` takes of each gauge of `stations` that
+        Reads the samples of each pass `pairs` holds within the widest
+        radius `settings` takes of each gauge of `stations` that
         `scored_anchors` and `spread_gauges` name, keeping the columns a
         selection of either level reads, and moves each onto NAVD 88 at
         its own position and instant once, through the frame change and the
@@ -148,17 +148,17 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             config: The settings each setting lays its values over, naming
                     the gauges and the height a selection reads.
             geoid: The GEOID18 grid.
-            grid: The choices the sweep varies.
             heights: The height each pass gives at each gauge under the
                      default settings, which carries its land motion.
             pairs: Each pass the default run pairs, beside the level it
                    pairs with.
             samples: The snapshot of the samples table.
+            settings: Each setting of the grid, in the order `Grid.settings`
+                      yields them.
             stations: The gauges to read the samples of.
         """
-        table    = samples.record
-        settings = [chosen for _, chosen in grid.settings(config)]
-        columns  = {
+        table   = samples.record
+        columns = {
             name
             for level in Level
             for expression in [
@@ -310,23 +310,34 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                    pairs with.
             samples: The snapshot of the samples table.
             stations: Every gauge the catalog holds.
+
+        Raises:
+            ValueError: Where `config` is no setting of `grid`, as where a
+                        run sets a radius the grid leaves out.
         """
         gauges = stations.filter(
             col(KEY).is_in([*config.scored_anchors, *config.spread_gauges])
         )
+        settings = [chosen for _, chosen in grid.settings(config)]
+
+        if config not in settings:
+            raise ValueError(
+                "a sweep scores the run's own setting beside the grid's, so the run "
+                "has to take one value of each choice `grid.toml` lists"
+            )
 
         return HeldOut(
             config    = config,
-            default   = [chosen for _, chosen in grid.settings(config)].index(config),
+            default   = settings.index(config),
             residuals = concat(
                 [
                     cls.read(
                         config,
                         geoid,
-                        grid,
                         heights,
                         paired,
                         samples,
+                        settings,
                         gauge
                     ).residuals
                     for gauge in gauges.partition_by(KEY, maintain_order=True)

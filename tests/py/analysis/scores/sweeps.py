@@ -10,7 +10,7 @@ from common.geodesy  import converting
 from common.samples  import kept, sample
 from pathlib         import Path
 from polars          import DataFrame, LazyFrame, col
-from pytest          import MonkeyPatch, approx, fixture, mark
+from pytest          import MonkeyPatch, approx, fixture, mark, raises
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
 from tidemark.analysis.scores          import sweeps
@@ -138,10 +138,10 @@ def swept(*cycles: int, grid: Grid = GRID) -> Sweep:
     return Sweep.read(
         config,
         steps.geoid().record,
-        grid,
         heights(config),
         paired(*cycles),
         Snapshot.of(Samples.over(config=config)),
+        [chosen for _, chosen in grid.settings(config)],
         Catalog.shipped().stations
     )
 
@@ -254,3 +254,25 @@ def test_the_sweep_step_reads_the_samples_of_a_few_passes_over_one_gauge_at_a_ti
     assert read == [[GAUGE]] * reads
     assert held.residuals.select(KEYS).unique().height == 2
     assert held.residuals.equals(swept(29, 30).residuals)
+
+
+def test_the_sweep_step_names_a_run_whose_own_setting_the_grid_leaves_out(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the `sweep` step refuses a run whose radius of 4 km no
+    value of the grid takes, naming the grid the run has to match.
+    """
+    around(29)
+    monkeypatch.setattr(Grid, "shipped", lambda: GRID)
+    config = PipelineConfig(radius_m=4_000)
+
+    with raises(ValueError, match="grid.toml"):
+        sweep(
+            config,
+            steps.geoid(),
+            heights(config),
+            paired(29),
+            Snapshot.of(Samples.over(config=config)),
+            Catalog.shipped().stations
+        )
