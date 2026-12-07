@@ -28,21 +28,20 @@ from re              import Pattern, compile
 from requests        import HTTPError
 from scipy.spatial   import KDTree
 from typing          import ClassVar, Self
-from xml.etree.ElementTree import fromstring
 
-from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import Identifier, PipelineConfig
-from tidemark.site.identity.terminal   import Item
-from tidemark.sources.gauges.frames    import Instant, KEY, StationFrame
-from tidemark.sources.services.schemas import Fetched
-from tidemark.sources.storage.store    import Fingerprint, Request, Source, Store
-from tidemark.sources.swot.aviso       import AvisoPass, THREDDS
-from tidemark.sources.swot.exceptions  import Truncated
-from tidemark.sources.swot.frames      import LookFrame
-from tidemark.sources.swot.schemas     import Reach, bracketed
+from tidemark.analysis.geodesy.sphere   import Position
+from tidemark.analysis.pipeline.config  import Identifier, PipelineConfig
+from tidemark.site.identity.terminal    import Item
+from tidemark.sources.gauges.exceptions import Misdated
+from tidemark.sources.gauges.frames     import Instant, KEY, StationFrame
+from tidemark.sources.services.schemas  import Fetched
+from tidemark.sources.storage.store     import Fingerprint, Request, Source, Store
+from tidemark.sources.swot.aviso        import Thredds
+from tidemark.sources.swot.frames       import LookFrame
+from tidemark.sources.swot.schemas      import Reach, bracketed
 
 
-class GomofsField(Fetched):
+class GomofsField(Thredds):
     """
     One hourly field of GoMOFS's surface nowcast as NCEI's THREDDS
     catalog lists it, a `2ds` file holding one `ocean_time` and the free
@@ -59,7 +58,7 @@ class GomofsField(Fetched):
     under the year and the month of its cycle.
 
     Every request goes to the server's DAP2 service, with pydap decoding
-    each answer as `AvisoPass.unpacked` does.
+    each answer through `unpacked`.
     """
 
     epoch  : ClassVar[datetime] = datetime(2016, 1, 1, tzinfo=UTC)
@@ -75,23 +74,10 @@ class GomofsField(Fetched):
     )
     service: ClassVar[str] = "https://www.ncei.noaa.gov/thredds"
 
-    path: str
-    """
-    The path the catalog gives the file as the `urlPath` of its `dataset`.
-    """
-
     time: datetime
     """
     The instant the field holds, in UTC.
     """
-
-    @property
-    def address(self) -> str:
-        """
-        Names the address the server's DAP2 service answers for the file at,
-        under its `dodsC` service.
-        """
-        return f"{self.service}/dodsC/{self.path}"
 
     def cut(self, columns: range, rows: range) -> ndarray:
         """
@@ -103,8 +89,8 @@ class GomofsField(Fetched):
             The free surface in meters, one row per row of the grid.
 
         Raises:
-            ValueError: When the file's `ocean_time` reads another instant
-                        than `time`.
+            Misdated: When the file's `ocean_time` reads another instant
+                      than `time`.
         """
         answer = self.requested(
             ["ocean_time", f"zeta[0:1:0]{bracketed(rows)}{bracketed(columns)}"]
@@ -114,7 +100,7 @@ class GomofsField(Fetched):
         )
 
         if instant != self.time:
-            raise ValueError(f"{self.address} holds {instant} rather than {self.time}")
+            raise Misdated(f"{self.address} holds {instant} rather than {self.time}")
 
         return asarray(answer["zeta"].data)[0]
 
@@ -136,30 +122,25 @@ class GomofsField(Fetched):
     @classmethod
     def listed(cls, month: datetime) -> list[Self]:
         """
-        Lists every `2ds` nowcast file the catalog files under `month`,
-        reading the instant each holds out of its name, or none where the
-        catalog holds no folder for the month and answers 404, as it does
-        for September 2025 and for each month past the archive's newest.
+        Lists every `2ds` nowcast file the catalog files under `month`, as
+        `catalogued` reads it, reading the instant each holds out of its
+        name, or none where the catalog holds no folder for the month and
+        answers 404, as it does for September 2025 and for each month past
+        the archive's newest.
 
         Raises:
             HTTPError: When the server refuses the request otherwise, as
                        `Fetched.answered` sets out.
         """
         try:
-            answer = cls.answered(
-                f"{cls.service}/catalog/{cls.folder}/{month:%Y/%m}/catalog.xml"
-            )
+            listed = cls.catalogued(f"{cls.folder}/{month:%Y/%m}")
         except HTTPError as error:
             if error.response is None or error.response.status_code != 404:
                 raise
 
             return []
 
-        return [
-            found
-            for element in fromstring(answer.content).iter(f"{THREDDS}dataset")
-            if (path := element.get("urlPath")) and (found := cls.named(path))
-        ]
+        return [found for path in listed if (found := cls.named(path))]
 
     @classmethod
     def named(cls, path: str) -> Self | None:
@@ -186,15 +167,6 @@ class GomofsField(Fetched):
 
         return None
 
-    @classmethod
-    def refused(cls, error: BaseException) -> bool:
-        """
-        Reads whether `error` is a refusal a later attempt may pass, as
-        every record does, or a `.dods` answer `AvisoPass.unpacked` finds
-        cut short.
-        """
-        return super().refused(error) or isinstance(error, Truncated)
-
     def requested(self, clauses: Iterable[str]) -> DatasetType:
         """
         Reads the variables `clauses` name, each beside the slice it takes,
@@ -206,7 +178,7 @@ class GomofsField(Fetched):
         """
         return self.answered(
             f"{self.address}.dods?{','.join(clauses)}",
-            read = AvisoPass.unpacked
+            read = self.unpacked
         )
 
 
@@ -344,10 +316,9 @@ class GomofsNowcasts(Request):
         Raises:
             HTTPError: When the server refuses a request, as
                        `Fetched.answered` sets out.
+            Misdated: When a file holds another instant than its name reads.
             Truncated: When an answer still ends short of its data once
                        `Fetched.patience` stops sending it again.
-            ValueError: When a file holds another instant than its name
-                        reads.
         """
         Store.prepare(self.directory, self)
         times   = looks.filter(col("seen") & (col(KEY) == self.station))["time"]

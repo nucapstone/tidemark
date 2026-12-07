@@ -42,7 +42,7 @@ from tidemark.analysis.pipeline.config   import PipelineConfig, Variant
 from tidemark.analysis.tides.databases   import TidalDatabase
 from tidemark.site.identity.terminal     import Notice, Unit
 from tidemark.sources.gauges.catalog     import Catalog
-from tidemark.sources.gauges.exceptions  import Unreferenced
+from tidemark.sources.gauges.exceptions  import Misdated, Unreferenced
 from tidemark.sources.gauges.frames      import Instant, KEY
 from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
 from tidemark.sources.gauges.predictions import CoopsPredictions
@@ -258,6 +258,30 @@ def ngl(answering: Answering):
             content = MEYA.encode(),
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )
+    )
+
+
+@fixture
+def scheduled(data: Store, monkeypatch: MonkeyPatch):
+    """
+    Stands in for the tidal database, which writes a cut of one node, for
+    each station's predictions, which download no year, and for the shipped
+    pass schedule, whose looks read `looks`, so a tides fetch reaches only
+    the GoMOFS fetch a case sets.
+    """
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
+    monkeypatch.setattr(
+        Schedule,
+        "shipped",
+        classmethod(lambda cls: SimpleNamespace(looks="looks"))
     )
 
 
@@ -2337,7 +2361,7 @@ def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
     assert [each.args for each in asked.call_args_list] == [("8418150",), ("8418230",)]
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("scheduled")
 def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
     monkeypatch: MonkeyPatch
 ):
@@ -2348,20 +2372,6 @@ def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
     schedule lists, and close on `Fetched` beside a row for the gauge.
     """
     asked = []
-
-    def cut(self: TidalDatabase, refresh: bool) -> bool:
-        self.path.parent.mkdir(exist_ok=True, parents=True)
-        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
-
-        return False
-
-    monkeypatch.setattr(TidalDatabase, "fetch", cut)
-    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
-    monkeypatch.setattr(
-        Schedule,
-        "shipped",
-        classmethod(lambda cls: SimpleNamespace(looks="looks"))
-    )
     monkeypatch.setattr(
         GomofsNowcasts,
         "fetch",
@@ -2443,10 +2453,10 @@ def test_a_tides_fetch_the_server_refuses_names_the_task(monkeypatch: MonkeyPatc
     "error",
     [
         param(Truncated("cut short"), id="cut short"),
-        param(ValueError("holds another instant"), id="another instant")
+        param(Misdated("holds another instant"), id="another instant")
     ]
 )
-@mark.usefixtures("data")
+@mark.usefixtures("scheduled")
 def test_a_tides_fetch_gomofs_refuses_names_the_task(
     error       : Exception,
     monkeypatch : MonkeyPatch
@@ -2456,20 +2466,6 @@ def test_a_tides_fetch_gomofs_refuses_names_the_task(
     where a GoMOFS answer stays cut short past the last retry or a GoMOFS
     file holds another instant than its name reads.
     """
-
-    def cut(self: TidalDatabase, refresh: bool) -> bool:
-        self.path.parent.mkdir(exist_ok=True, parents=True)
-        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
-
-        return False
-
-    monkeypatch.setattr(TidalDatabase, "fetch", cut)
-    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
-    monkeypatch.setattr(
-        Schedule,
-        "shipped",
-        classmethod(lambda cls: SimpleNamespace(looks="looks"))
-    )
     monkeypatch.setattr(GomofsNowcasts, "fetch", MagicMock(side_effect=error))
 
     refused = invoke(
