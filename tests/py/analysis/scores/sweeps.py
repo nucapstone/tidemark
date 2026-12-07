@@ -209,7 +209,7 @@ def test_a_radius_keeping_no_sample_gives_no_residual():
     assert swept(29, grid=grid).residuals["setting"].to_list() == [1]
 
 
-@mark.parametrize(("passes", "reads"), [(1, 2), (25, 1)])
+@mark.parametrize(("passes", "reads"), [(1, 2), (100, 1)])
 def test_the_sweep_step_reads_the_samples_of_a_few_passes_over_one_gauge_at_a_time(
     monkeypatch : MonkeyPatch,
     passes      : int,

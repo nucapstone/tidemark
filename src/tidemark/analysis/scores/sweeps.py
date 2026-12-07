@@ -27,11 +27,12 @@ KEYS = [KEY, "cycle_number", "pass_number"]
 The columns naming one pass at one gauge.
 """
 
-PASSES = 25
+PASSES = 100
 """
 The most passes over one gauge a sweep reads the samples of at once, about
-a million samples within 20 km of an open-coast gauge, so a read holds
-about 0.2 GB.
+four million samples within 20 km of an open-coast gauge, so a read holds
+under a gigabyte and the sweep stays under the memory the `heights` step
+takes.
 """
 
 NEAREST = 50
