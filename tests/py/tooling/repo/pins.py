@@ -242,7 +242,7 @@ from tidemark.tooling.repo.pins import ParityCheck
                 check   = ParityCheck,
                 path    = "docs/package.json",
                 pattern = (
-                    r'"@fontsource/young-serif"(: "catalog:"[\s\S]*?)'
+                    r'"@fontsource/young-serif"(\s*: "[^"]+",[\s\S]*?)'
                     r'"@fontsource/young-serif"'
                 ),
                 replacement = (
