@@ -1107,6 +1107,29 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
     assert (shared, offline) == (["bun", "previews", "releases"], [{None}] * 3)
 
 
+@mark.usefixtures("data")
+def test_a_replay_of_the_working_tree_makes_the_data_folder_neither_holds(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a replay of the working tree prepares its clone over a
+    checkout holding no `data/`, making the clone's.
+    """
+    replay = Replay(tag=None)
+    Store().root.rmdir()
+    replay.clone.path.mkdir(parents=True)
+    monkeypatch.setattr(
+        Clone,
+        "checkout",
+        classmethod(lambda cls, path: cls(path=path))
+    )
+    monkeypatch.setattr(Clone, "shared", lambda clone, caches: None)
+
+    replay.prepare()
+
+    assert (replay.clone.path / "data").is_dir()
+
+
 @mark.usefixtures("data", "dated")
 def test_a_replay_stopped_while_unpacking_unpacks_the_whole_site_again(
     fp          : FakeProcess,

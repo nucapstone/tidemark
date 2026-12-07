@@ -508,11 +508,11 @@ class Requirements(Manager):
 
 class Site(Manager):
     """
-    The packages `docs/package.json` pins for the site, read through `bun
-    outdated`, which draws a table naming the latest release of each one
-    that trails it. Each is moved to the newest release the window holds
-    back no further, dated through `bun info`, and checked against the
-    advisories `bun audit` reports.
+    The packages `docs/package.json` and `tests/site/package.json` pin for
+    the site, read through `bun outdated`, which draws a table naming the
+    latest release of each one that trails it. Each is moved to the newest
+    release the window holds back no further, dated through `bun info`, and
+    checked against the advisories `bun audit` reports.
     """
 
     folder: ClassVar[Path] = Path("docs")
@@ -586,7 +586,11 @@ class Site(Manager):
         """
         drawn = Text.from_ansi(
             check_output(
-                ["bun", "outdated", f"--minimum-release-age={cls.window()}"],
+                [
+                    "bun", "outdated",
+                    "--filter=tidemark", "--filter=@tidemark/site-tests",
+                    f"--minimum-release-age={cls.window()}"
+                ],
                 cwd  = cls.folder,
                 text = True
             )

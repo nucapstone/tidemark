@@ -253,7 +253,8 @@ def test_a_dependency_split_from_its_version_fails_the_task_naming_its_line(
         param("docs/kit/package.json", "@vueuse/core", "~15", id="kit-peer"),
         param("docs/package.json", "culori", "^4", id="site-range"),
         param("docs/package.json", "vue", "latest", id="site-tag"),
-        param("docs/package.json", "vitest", "5.0.3 || 6", id="site-union")
+        param("docs/package.json", "vitest", "5.0.3 || 6", id="site-union"),
+        param("tests/site/package.json", "happy-dom", "^21", id="suite-range")
     ]
 )
 def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(

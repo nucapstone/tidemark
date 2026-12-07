@@ -630,7 +630,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             if (runs := clone.path / "data" / store.runs.name).is_symlink():
                 runs.unlink()
 
-            for kept in set(store.root.iterdir()) - {store.runs}:
+            held = set(store.root.iterdir()) if store.root.is_dir() else set()
+
+            for kept in held - {store.runs}:
                 if not (linked := clone.path / "data" / kept.name).exists():
                     linked.symlink_to(kept, target_is_directory=kept.is_dir())
 
