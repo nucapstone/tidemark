@@ -2,9 +2,9 @@
 Holds the fixtures the command tests share, `landing`, running a command
 from the folder holding the test's own data root, `opened`, recording each
 step the bars a command draws counted, `rebuilding`, posing what a rebuild
-of a shipped record computes, `revisited`, a store of a few files
-every table `tidemark compare` and `tidemark measure` write is rebuilt from,
-and `rebuilt`, rebuilding that store whole or as two shares.
+of a shipped record computes, `revisited`, a store of a few files every
+table `tidemark compare` and `tidemark measure` write is rebuilt from, and
+`rebuilt`, rebuilding that store whole or as two shares.
 """
 
 from collections.abc    import Iterable

@@ -270,28 +270,6 @@ class Sampling(Request):
 
         return sha256(dump(kept).encode()).hexdigest()
 
-    @classmethod
-    def sourced(cls) -> frozendict[str, str]:
-        """
-        Reads the digest of each definition `definitions` names and of each
-        module holding one, as `digest` hashes each, from the source of
-        each module.
-
-        Returns:
-            Each digest, under the definition's name or the module's.
-
-        Raises:
-            KeyError: When `definitions` names a definition its module does
-                      not hold.
-        """
-        return cls.digested(
-            cls.definitions,
-            tuple(
-                (module, Path(find_spec(module).origin).read_bytes())
-                for module in dict.fromkeys(name.partition(":")[0] for name in cls.definitions)
-            )
-        )
-
     @staticmethod
     @cache
     def digested(
@@ -316,6 +294,30 @@ class Sampling(Request):
                 **{module: Sampling.digest(tree) for module, tree in trees.items()},
                 **{name: Sampling.digest(held[name]) for name in definitions}
             }
+        )
+
+    @classmethod
+    def sourced(cls) -> frozendict[str, str]:
+        """
+        Reads the digest of each definition `definitions` names and of each
+        module holding one, as `digest` hashes each, from the source of
+        each module.
+
+        Returns:
+            Each digest, under the definition's name or the module's.
+
+        Raises:
+            KeyError: When `definitions` names a definition its module does
+                      not hold.
+        """
+        return cls.digested(
+            cls.definitions,
+            tuple(
+                (module, Path(find_spec(module).origin).read_bytes())
+                for module in dict.fromkeys(
+                    name.partition(":")[0] for name in cls.definitions
+                )
+            )
         )
 
 

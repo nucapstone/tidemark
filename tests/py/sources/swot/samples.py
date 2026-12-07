@@ -1024,13 +1024,11 @@ def test_the_sources_read_once_until_a_module_is_rewritten(
     module.write_text("def read() -> int:\n    return 1\n", encoding="utf-8")
     monkeypatch.syspath_prepend(tmp_path)
     monkeypatch.setattr(Sampling, "definitions", ("rewritten:read",))
-    before = Sampling.sourced()
+    shared = Sampling.sourced() is Sampling.sourced()
+    before = Sampling.sourced()["rewritten:read"]
     module.write_text("def read() -> int:\n    return 2\n", encoding="utf-8")
 
-    assert (
-        Sampling.sourced() is not before,
-        Sampling.sourced() is Sampling.sourced()
-    ) == (True, True)
+    assert (shared, Sampling.sourced()["rewritten:read"] != before) == (True, True)
 
 
 def test_the_sources_refuse_a_definition_its_module_does_not_hold(

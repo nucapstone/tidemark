@@ -120,7 +120,6 @@ Each fixture below lives in the `conftest.py` of the folder its row names, which
 | `bath` | `tests/py/sources/gauges/` | The series of the Hohonu gauge at Bath, with its files under the data root the `data` fixture makes |
 | `checkout` | `tests/py/hooks/` | The root the hooks resolve a written file against |
 | `compiled` | `tests/py/tooling/repo/` | A function answering `uv pip compile --format pylock.toml` with a lockfile pinning each release it is given beside the upload time of each wheel the release holds, for as many runs as a case names, typed as `Compiler` from `common/tasks.py` |
-| `digests` | `tests/py/tooling/cli/` | The code digests `Sampling.sourced` reads, read once for the worker's session |
 | `drafted` | `tests/py/tasks/` | A function answering one read of the open milestones and the releases carrying one tag, as `Shipment.read` in the rollover task makes it, from the milestones, whether each release is a draft, the files each carries, and the tag, `0.4.0` where a case names none, typed as `Drafter` from `common/tasks.py` |
 | `drawn` | `tests/py/site/identity/` | A printer drawing what it is given through a console built as the app builds its own, eighty columns wide unless a case names another width, returning what the console wrote with every escape code a terminal reads or as a pipe reads it, typed as `Drawn` from `common/cli.py` |
 | `free` | `tests/py/hooks/` | The free space the disk advisory reads, set for every hook test to a pebibyte, well above the floor, unless a case names fewer bytes through an indirect parameter |
