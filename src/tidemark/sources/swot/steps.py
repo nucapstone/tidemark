@@ -540,12 +540,17 @@ def gnss() -> Snapshot[MidasTable]:
                                 (
                                     "Sit at least the set distance out to sea from "
                                     "the OpenStreetMap coastline"
-                                )
+                                ),
+                                "Lie within the set distances from the nadir track"
                             ),
-                            runs     = (SampleSchema.selected, PipelineConfig.seaward),
+                            runs = (
+                                SampleSchema.selected, PipelineConfig.seaward,
+                                PipelineConfig.across
+                            ),
                             settings = (
                                 "height", "quality_flag",
-                                "surfaces", "min_coast_distance_m"
+                                "surfaces", "min_coast_distance_m",
+                                "min_cross_track_m", "max_cross_track_m"
                             )
                         ),
                     )
@@ -560,10 +565,17 @@ def gnss() -> Snapshot[MidasTable]:
                                 (
                                     "Sit at least the set distance out to sea from "
                                     "the OpenStreetMap coastline"
-                                )
+                                ),
+                                "Lie within the set distances from the nadir track"
                             ),
-                            runs     = (SampleSchema.selected, PipelineConfig.seaward),
-                            settings = ("min_coast_distance_m",)
+                            runs = (
+                                SampleSchema.selected, PipelineConfig.seaward,
+                                PipelineConfig.across
+                            ),
+                            settings = (
+                                "min_coast_distance_m", "min_cross_track_m",
+                                "max_cross_track_m"
+                            )
                         ),
                         Operation(
                             does = (
@@ -587,10 +599,16 @@ def gnss() -> Snapshot[MidasTable]:
         Operation(
             does = (
                 "Move each pixel onto the reference, through NAD83(2011) and GEOID18 "
-                "for NAVD 88, and take the median"
+                "for NAVD 88, drop each pixel further from the pass's median than "
+                "the set number of standard deviations where one is set, and reduce "
+                "the rest to one height the way the settings name, leaving out a "
+                "pass that gives none"
             ),
-            runs     = (FrameChange.to_nad83, GeoidGrid.to_navd88, Gathered.reduced),
-            settings = ("reference", "reduction")
+            runs = (
+                FrameChange.to_nad83, GeoidGrid.to_navd88,
+                Gathered.clipped, Gathered.center
+            ),
+            settings = ("reference", "clip_deviations", "reduction")
         ),
         Operation(
             does = (
@@ -607,8 +625,8 @@ def gnss() -> Snapshot[MidasTable]:
                     "(Level 2 only)"
                 ),
                 (
-                    "Bootstrap: resample the pixels, take the median of each "
-                    "resample, and use the spread of those medians"
+                    "Bootstrap: resample the pixels, reduce each resample the same "
+                    "way, and use the spread of those heights"
                 )
             ),
             runs     = (Gathered.reduced,),
@@ -664,13 +682,15 @@ def heights(
     `Gathered.reduced` in the order of their instants and, among the samples
     of one line, which share its instant, of their positions, and the
     bootstrap of each draws from the generator that `PipelineConfig.drawn`
-    starts for that pass at that gauge.
+    starts for that pass at that gauge. A pass the reduction gives no
+    height, such as one whose gauge lies outside its samples under `LINEAR`,
+    gives no row.
 
     Args:
         config: The settings naming the search radius, every condition a
                 usable sample meets, the reference, the fewest samples, the
-                reduction, the bootstrap, and the GNSS station each gauge
-                reads its land motion from.
+                clip, the reduction, the bootstrap, and the GNSS station
+                each gauge reads its land motion from.
         crossings: Every pass whose nadir track runs within 60 km of a
                    gauge.
         geoid: The snapshot of the GEOID18 grid.
@@ -708,17 +728,23 @@ def heights(
             "product"      : product,
             KEY            : station
         }
-        | Gathered.read(part, config.reference).reduced(
-            config,
-            config.drawn(cycle, number, station)
-        )
+        | reduced
         for (station, cycle, number, product), part in taken.partition_by(
             *keys,
             "product",
             as_dict        = True,
             maintain_order = True
         ).items()
+        if (
+            reduced := Gathered.read(part, config.reference).reduced(
+                config,
+                config.drawn(cycle, number, station)
+            )
+        ) is not None
     ]
+    if not rows:
+        return PassHeightSchema.empty().select(PassHeightSchema.columns())
+
     passes = (
         DataFrame(rows, infer_schema_length=None)
         .with_columns(col("time", "time_end", "time_start").cast(Instant))
@@ -923,6 +949,7 @@ def selection(
             quality_removed = col("quality").not_().mean(),
             samples         = col("usable").len(),
             surface_removed = col("surface").not_().mean(),
+            track_removed   = col("track").not_().mean(),
             usable          = col("usable").sum()
         )
         .join(passes, on=levels)

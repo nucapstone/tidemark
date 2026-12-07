@@ -6,32 +6,59 @@ analysis graph, which `tidemark run` computes, builds one for each pass at
 each gauge.
 """
 
-from dataclasses  import dataclass
-from math         import pi, sqrt
-from numpy        import isfinite, median, moveaxis, nanmedian, ndarray
-from numpy.random import Generator
-from polars       import DataFrame
-from scipy.stats  import bootstrap, median_abs_deviation
-from typing       import Self
+from dataclasses       import dataclass, fields, replace
+from math              import pi, sqrt
+from numpy             import argmin, column_stack, errstate, exp, inf, isfinite, isinf, median, nan, nanmedian, nanstd
+from numpy             import ndarray, ones_like, stack, take_along_axis, vectorize, where
+from numpy.linalg      import matrix_rank, pinv
+from numpy.random      import Generator
+from polars            import DataFrame
+from scipy.interpolate import griddata
+from scipy.spatial     import QhullError
+from scipy.stats       import median_abs_deviation
+from typing            import Self
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference
+
+
+def _linear(east: ndarray, heights: ndarray, north: ndarray) -> float:
+    """
+    Interpolates the heights that hold a value linearly to the gauge at the
+    origin across the Delaunay triangulation of their positions.
+
+    Returns:
+        The height at the gauge, NaN where the gauge lies outside the
+        samples or where the samples span no triangle.
+    """
+    held = isfinite(heights)
+
+    try:
+        return float(
+            griddata(column_stack([east[held], north[held]]), heights[held], (0.0, 0.0))
+        )
+    except QhullError:
+        return nan
 
 
 @dataclass(frozen=True, kw_only=True)
 class Gathered:
     """
-    The usable samples of one level on one pass at one gauge, one entry per
-    sample in each array, holding the height in meters on the reference the
-    settings name, the random error in meters the product states, NaN for a
-    level that states none, the distance in meters from the gauge, and the
+    The usable samples of one level on one pass at one gauge, one entry
+    per sample along the last axis of each array, holding the height in
+    meters on the reference the settings name, the random error in meters
+    the product states, NaN for a level that states none, the distance in
+    meters from the gauge and its parts east and north of the gauge, and the
     instant in microseconds since 1970 in UTC, beside each column `terms`
-    holds under its name.
+    holds under its name. A bootstrap's resamples stack along the axes ahead
+    of the last.
     """
 
     distances : ndarray
+    east      : ndarray
     errors    : ndarray
     heights   : ndarray
     instants  : ndarray
+    north     : ndarray
     terms     : dict[str, ndarray]
 
     @property
@@ -44,18 +71,98 @@ class Gathered:
         """
         return len(self.heights) / 4
 
-    def kept(self, reduction: Reduction) -> Gathered:
+    def center(self, config: PipelineConfig) -> ndarray:
         """
-        Narrows the samples to those `reduction` keeps.
-        """
-        marked = reduction.kept(self.heights)
+        Reduces the heights that hold a value along the last axis to one
+        height at the gauge, through the reduction `config` names, as
+        `Reduction` sets out each one.
 
-        return Gathered(
-            distances = self.distances[marked],
-            errors    = self.errors[marked],
-            heights   = self.heights[marked],
-            instants  = self.instants[marked],
-            terms     = {name: values[marked] for name, values in self.terms.items()}
+        Returns:
+            One height for each stack of samples, NaN where the reduction
+            gives none.
+        """
+        held = isfinite(self.heights)
+
+        match config.reduction:
+            case Reduction.LINEAR:
+                return vectorize(_linear, signature="(n),(n),(n)->()")(
+                    self.east,
+                    self.heights,
+                    self.north
+                )
+            case Reduction.MEDIAN: return nanmedian(self.heights, axis=-1)
+            case Reduction.NEAREST:
+                return take_along_axis(
+                    self.heights,
+                    argmin(where(held, self.distances, inf), axis=-1)[..., None],
+                    axis = -1
+                )[..., 0]
+            case Reduction.PLANE:
+                # (..., n, 3), one and the kilometers east and north, zero where empty
+                design = stack(
+                    [ones_like(self.east), self.east / 1_000, self.north / 1_000],
+                    axis = -1
+                ) * held[..., None]
+                inverse = pinv(design)
+                fitted  = (inverse @ where(
+                    held,
+                    self.heights,
+                    0.0
+                )[..., None])[..., 0, 0]
+                leverage = (inverse[..., 0, :] ** 2).sum(axis=-1)
+                return where((matrix_rank(design) == 3) & (leverage <= 1), fitted, nan)
+
+        weights = self.weights(config)
+        weights = where(held & isfinite(weights), weights, 0.0)
+
+        with errstate(invalid="ignore"):
+            return (weights * where(held, self.heights, 0.0)).sum(
+                axis = -1
+            ) / weights.sum(
+                axis = -1
+            )
+
+    def clipped(self, config: PipelineConfig) -> Self:
+        """
+        Empties each height further than `clip_deviations` standard
+        deviations from the median of the heights along the last axis, each
+        standard deviation read through `deviation`, or none where `config`
+        sets no clip.
+        """
+        if config.clip_deviations is None:
+            return self
+
+        middle  = nanmedian(self.heights, axis=-1, keepdims=True)
+        reach   = config.clip_deviations * self.deviation(self.heights)[..., None]
+        outside = abs(self.heights - middle) > reach
+
+        return replace(self, heights=where(outside, nan, self.heights))
+
+    @staticmethod
+    def deviation(heights: ndarray) -> ndarray:
+        """
+        Reads the standard deviation of the heights along the last axis as
+        their median absolute deviation scaled by 1/Φ⁻¹(3/4), about 1.4826,
+        the scaling Bazzi and colleagues apply and scipy names `normal`,
+        which equals the standard deviation of normally distributed heights
+        while one outlier barely moves it.
+        """
+        return median_abs_deviation(heights, axis=-1, nan_policy="omit", scale="normal")
+
+    def kept(self) -> Gathered:
+        """
+        Narrows the samples to those whose height holds a value.
+        """
+        held = isfinite(self.heights)
+
+        return replace(
+            self,
+            terms = {name: values[held] for name, values in self.terms.items()},
+            **{
+                field.name: getattr(self, field.name)[held]
+                for field in fields(self)
+                if field.name != "terms"
+            }
         )
 
     @classmethod
@@ -68,69 +175,108 @@ class Gathered:
         """
         return cls(
             distances = part["distance"].to_numpy(),
+            east      = part["east"].to_numpy(),
             errors    = part["sample_uncertainty"].to_numpy(),
             heights   = part[reference.column].to_numpy(),
             instants  = part["time"].dt.epoch("us").to_numpy(),
+            north     = part["north"].to_numpy(),
             terms     = {name: part[name].to_numpy() for name in reference.terms}
         )
 
-    def reduced(self, config: PipelineConfig, rng: Generator) -> dict[str, object]:
+    def reduced(
+        self,
+        config : PipelineConfig,
+        rng    : Generator
+    ) -> dict[str, object] | None:
         """
         Reduces the samples to the row of the heights table they give,
-        through the reduction `config` names.
+        through the clip and the reduction `config` names.
 
         The analytic uncertainty and the product's own each divide a spread
         by the square root of the independent samples, scaled by √(π/2),
         the ratio of a median's standard error to a mean's over normally
-        distributed values. The bootstrap resamples single samples, which
-        treats each as independent, so its standard error is scaled by
-        the square root of the count over `independent`. The spread excess
-        is the part of the samples' standard deviation their random error
-        leaves unexplained, both read as variances that add.
+        distributed values, so each reads the median's standard error
+        whatever the reduction. The bootstrap resamples single samples, each
+        with its position and its error, clipping and reducing each resample
+        as the height itself is, which treats each sample as independent,
+        so its standard error is scaled by the square root of the count over
+        `independent`, and leaves out each resample the reduction gives no
+        height for, such as one leaving the gauge outside its samples under
+        `linear`. The spread excess is the part of the samples' standard
+        deviation their random error leaves unexplained, both read as
+        variances that add.
 
         Args:
-            config: The settings naming the reduction, the resamples, and
-                    the uncertainty the row names as the height's own.
+            config: The settings naming the clip, the reduction, the search
+                    radius, the resamples, and the uncertainty the row names
+                    as the height's own.
             rng: The generator the bootstrap draws from.
 
         Returns:
             Each column the row carries beside its gauge and its pass, under
-            the column's name, empty where the level states no random error.
+            the column's name, empty where the level states no random error,
+            or none where the reduction gives no height.
         """
-        reduction = config.reduction
-        kept      = self.kept(reduction)
-        deviation = float(Reduction.deviation(kept.heights))
-        error = float(nanmedian(kept.errors)) if isfinite(kept.errors).any() else None
-        scale     = sqrt(pi / 2 / kept.independent)
-        resampled = bootstrap(
-            (self.heights,),
-            lambda heights, axis: reduction.center(moveaxis(heights, axis, -1)),
-            method      = "percentile",
-            n_resamples = config.resamples,
-            rng         = rng,
-            vectorized  = True
+        kept   = self.clipped(config).kept()
+        height = float(kept.center(config))
+
+        if not isfinite(height):
+            return None
+
+        deviation = float(self.deviation(kept.heights))
+        error  = float(nanmedian(kept.errors)) if isfinite(kept.errors).any() else None
+        scale  = sqrt(pi / 2 / kept.independent)
+        paired = ("distances", "east", "errors", "heights", "north")
+        # scipy's `bootstrap` gives no standard error once one resample gives no height
+        draws = rng.integers(
+            0,
+            len(self.heights),
+            (config.resamples, len(self.heights))
         )
+        drawn = replace(
+            self,
+            **{name: getattr(self, name)[draws] for name in paired}
+        ).clipped(config).center(config)
         row = {
-            config.reference.column: float(median(kept.heights)),
+            "sample_uncertainty" : error,
             "mad"                : float(median_abs_deviation(kept.heights)),
             "mean_distance"      : float(kept.distances.mean()),
-            "sample_uncertainty" : error,
-            "samples"            : len(kept.heights),
+            "uncertainty_analytic" : scale * deviation,
+            "samples"              : len(kept.heights),
 
             "spread_excess": sqrt(
                 max(deviation**2 - error**2, 0)
             ) if error is not None else None,
 
-            "time"                 : int(median(kept.instants)),
-            "time_end"             : int(kept.instants.max()),
-            "time_start"           : int(kept.instants.min()),
-            "uncertainty_analytic" : scale * deviation,
+            "time"             : int(median(kept.instants)),
+            "time_end"         : int(kept.instants.max()),
+            "time_start"       : int(kept.instants.min()),
+            "uncertainty_swot" : scale * error if error is not None else None,
 
-            "uncertainty_bootstrap": float(resampled.standard_error) * sqrt(
+            "uncertainty_bootstrap": float(nanstd(drawn, ddof=1)) * sqrt(
                 len(self.heights) / self.independent
             ),
 
-            "uncertainty_swot": scale * error if error is not None else None
+            config.reference.column: height
         } | {name: float(median(values)) for name, values in kept.terms.items()}
 
         return row | {"uncertainty": row[config.uncertainty.column]}
+
+    def weights(self, config: PipelineConfig) -> ndarray:
+        """
+        Weighs each sample along the last axis for a reduction that takes a
+        weighted mean, where a sample at the gauge itself takes every weight
+        for `INVERSE_DISTANCE`, whose inverse squared distance is infinite
+        there.
+        """
+        with errstate(divide="ignore"):
+            match config.reduction:
+                case Reduction.GAUSSIAN:
+                    return exp(-self.distances**2 / (2 * (config.radius_m / 2) ** 2))
+                case Reduction.INVERSE_DISTANCE:
+                    inverse = 1 / self.distances**2
+                    exact   = isinf(inverse)
+
+                    return where(exact.any(axis=-1, keepdims=True), exact, inverse)
+                case Reduction.WEIGHTED: return 1 / self.errors**2
+                case _: return ones_like(self.heights)
