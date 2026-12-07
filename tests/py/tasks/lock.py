@@ -59,9 +59,11 @@ CHECK = "mise lock --check"
 GH       = which("gh")
 GENERATE = f"mise generate install-script --version {MISE['min_version']}"
 INSTALL  = "MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked"
-LATEST   = "mise latest python@" + MISE["tools"]["python"].rpartition(".")[0]
+REPORTED = "3.15.2"
+LATEST   = "mise latest python@" + REPORTED.rpartition(".")[0]
 LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json"
 MINIMUM  = "mise config get --file .mise/config.toml min_version"
+# `REPORTED` is the Python a case's audit report names, apart from the pin.
 # `NEWEST` audits 3.15.3, the release a case names as the newest Python.
 NEWEST = "MISE_LOG_LEVEL=error mise audit --json -C / python@3.15.3"
 PRUNE  = (
@@ -104,7 +106,7 @@ def listing(
 def report(
     *advisories : tuple[str, list[str], list[str]],
     tool        : str = "python",
-    version     : str = "3.15.2"
+    version     : str = REPORTED
 ) -> str:
     """
     Returns what `mise audit --json` prints where it finds each of
@@ -140,21 +142,21 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
 
     Each stand-in writes its name and arguments as one line, each run of
     whitespace squeezed to a space, after whichever of `MISE_LOCKED_SCOPES`,
-    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. Where its call
-    matches the shell pattern `FAILING` holds, it writes the call to
-    standard error and exits 1, running nothing else. On the dry run of
-    `mise lock` it runs the shell command `LOCKING` holds, from the copy's
-    root, standing for the JSON the dry run prints and the log it writes,
-    on the read of `min_version` it prints the version `.mise/config.toml`
-    pins, on the audit of the pinned tools it prints `AUDITED`, and
-    `AUDIT_ERRORS` to standard error, exiting 1 where it names an advisory,
-    on `mise latest` it prints `RELEASED`, the pinned Python version unless
-    a case sets another, on any other audit it prints `NEWEST_AUDITED`,
-    exiting 1 where it names an advisory, on `mise generate install-script`
-    it prints the file `GENERATED` names, `docs/public/mise` where it
-    names none, and as `gh` it runs the real `gh` where `LIVE` is set and
-    otherwise prints `PATCHED`, which stands for the packages and releases
-    its `--jq` filter reads from an advisory.
+    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. Where its
+    call matches the shell pattern `FAILING` holds, it writes the call
+    to standard error and exits 1, running nothing else. On the dry
+    run of `mise lock` it runs the shell command `LOCKING` holds, from
+    the copy's root, standing for the JSON the dry run prints and the
+    log it writes, on the read of `min_version` it prints the version
+    `.mise/config.toml` pins, on the audit of the pinned tools it prints
+    `AUDITED`, and `AUDIT_ERRORS` to standard error, exiting 1 where it
+    names an advisory, on `mise latest` it prints `RELEASED`, the version
+    `REPORTED` names unless a case sets another, on any other audit it
+    prints `NEWEST_AUDITED`, exiting 1 where it names an advisory, on
+    `mise generate install-script` it prints the file `GENERATED` names,
+    `docs/public/mise` where it names none, and as `gh` it runs the real
+    `gh` where `LIVE` is set and otherwise prints `PATCHED`, which stands
+    for the packages and releases its `--jq` filter reads from an advisory.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -190,7 +192,7 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     monkeypatch.setenv("AUDITED", report())
     monkeypatch.setenv("CALLS", str(received))
     monkeypatch.setenv("NEWEST_AUDITED", report(version="3.15.3"))
-    monkeypatch.setenv("RELEASED", MISE["tools"]["python"])
+    monkeypatch.setenv("RELEASED", REPORTED)
 
     return lambda: received.read_text(encoding="utf-8").splitlines()
 

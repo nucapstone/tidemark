@@ -1,8 +1,11 @@
+import fs from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { tarsOf }               from '../../../docs/.vitepress/lib/config/clone.ts'
+import { PACKS, tarsOf }        from '../../../docs/.vitepress/lib/config/clone.ts'
+import { FETCHED, RUNS }        from '../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { HOLDINGS, PUBLISHERS } from '../../../docs/.vitepress/lib/shared/data/holdings.ts'
-import { RUNS }                 from '../../../docs/.vitepress/lib/shared/data/clone.ts'
+import { repoRoot }             from '../../../docs/.vitepress/lib/shared/site/paths.ts'
 import { cloned }               from '../common/front/front.ts'
 
 /**
@@ -16,6 +19,11 @@ const COPYABLE = /^<div class="language-bash" dir="ltr"><button [^>]*class="copy
  * The words of a rendered block, its highlighting's markup left out.
  */
 const wordsOf = (rendered: string): string => rendered.replaceAll(/<[^>]+>/gu, '')
+
+/**
+ * The pack a file of a release belongs to, its cycle and piece numbers left off.
+ */
+const packOf = (asset: string): string => asset.replace(/(?:-\d+)?\.tar\.zst(?:\.\d+)?$/u, '')
 
 describe('the commands the figure of a fresh clone shows', () => {
   it.each([...RUNS])(
@@ -31,14 +39,15 @@ describe('the commands the figure of a fresh clone shows', () => {
 })
 
 describe('the tars a fresh clone unpacks', () => {
-  it('reads every tar the package pins, the gauges’ first, then the passes’, then those no place holds', () => {
-    expect(cloned.tars.map(tar => [tar.place, tar.name])).toStrictEqual([
-      ['series', 'NOAA stations'], ['series', 'ERDDAP gauges'], ['series', 'USGS gauges'],
-      ['passes', 'Level 2 Expert manifest'], ['passes', 'Level 2 Expert cycles'],
-      ['passes', 'Level 3 Unsmoothed manifest'], ['passes', 'Level 3 Unsmoothed cycles'],
-      ['passes', 'Level 2 Unsmoothed manifest'], ['passes', 'Level 2 Unsmoothed cycles'],
-      [null, 'service answers'], [null, 'coastline'], [null, 'GEOID18'], [null, 'NGL']
-    ])
+  it('reads every tar the package pins, in the order the fetches a reader runs fill their places, then those no place holds', () => {
+    const file      = `${repoRoot(import.meta.url)}/src/tidemark/sources/swot/manifests/packs.json`
+    const assets    = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
+    const packs     = [...new Set(assets.filter(asset => asset.includes('.tar.zst')).map(packOf))]
+    const fetched   = FETCHED.flatMap(holding =>
+      packs.filter(pack => holding.built.some(key => key === PACKS[pack]?.from)).map(pack => [holding.key, pack]))
+    const unfetched = packs.filter(pack => PACKS[pack]?.from === null).map(pack => [null, pack])
+    const tars      = new Map(cloned.tars.map(tar => [packOf(tar.asset), tar.place]))
+    expect([...tars].map(([pack, place]) => [place, pack])).toStrictEqual([...fetched, ...unfetched])
   })
 
   it('counts the pieces of one tar once, and leaves out a file that is no tar', () => {

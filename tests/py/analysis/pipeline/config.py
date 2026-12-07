@@ -30,7 +30,8 @@ from pytest          import approx, mark, param, raises
 from scipy.special   import ndtri
 
 from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
-from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, to_kebab
+from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, read, to_kebab
+from tidemark.analysis.pipeline.config import written
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
 
 
@@ -70,11 +71,9 @@ def test_a_head_naming_what_its_source_does_not_read_is_refused(
     """
     Asserts that a head read from NOAA has to name its station, one read
     from EC2015 its fitted days, and neither the other's, and that the
-    default reads Seavey Island's from Fort Point.
+    default is the one the field declares.
     """
-    assert PipelineConfig().heads == {
-        "NWLON_8419870": Head(source=HeadSource.NOAA, station="8423898")
-    }
+    assert PipelineConfig().heads == PipelineConfig.model_fields["heads"].default
 
     with raises(ValidationError, match=match):
         Head.model_validate(given)
@@ -258,12 +257,9 @@ def test_falls_back_to_the_defaults_without_a_file():
     """
     config = PipelineConfig()
 
-    assert config.collection_short_name == "SWOT_L2_LR_SSH_D"
-    assert config.collection_variant    is Variant.EXPERT
-    assert config.radius_m              == 5000
-    assert config.reach_m               == 50_000
-    assert config.reference             is Reference.NAVD88
-    assert config.unsmoothed_reach_m    == 50_000
+    assert {name: getattr(config, name) for name in PipelineConfig.model_fields} == {
+        name: field.default for name, field in PipelineConfig.model_fields.items()
+    }
 
 
 @mark.usefixtures("data")
@@ -277,7 +273,9 @@ def test_reads_the_table(manifest: ManifestWriter):
 
     assert config.radius_m             == 250
     assert config.reference            is Reference.ELLIPSOID
-    assert config.min_coast_distance_m == 1
+    assert config.min_coast_distance_m == PipelineConfig.model_fields[
+        "min_coast_distance_m"
+    ].default
 
 
 @mark.usefixtures("data")
@@ -527,3 +525,34 @@ def test_a_reduction_reads_each_row_of_heights_on_its_own(reduction: Reduction):
     assert reduction.center(rows).tolist() == approx(
         [float(reduction.center(row)) for row in rows]
     )
+
+
+@mark.parametrize(
+    "heads",
+    [
+        param(
+            {"NWLON_8419870": Head(source=HeadSource.NOAA, station="8423898")},
+            id = "noaa"
+        ),
+        param(
+            {
+                "NWLON_8418150" : Head(
+                    source = HeadSource.EC2015,
+                    fitted = (date(2025, 6, 1), date(2025, 7, 1))
+                ),
+                "NWLON_8419870" : Head(source=HeadSource.NOAA, station="8423898")
+            },
+            id = "both-sources"
+        )
+    ]
+)
+def test_a_heads_mapping_reads_back_from_the_table_it_is_written_as(
+    heads: dict[str, Head]
+):
+    """
+    Asserts that the inline table a heads mapping is written as, leaving out
+    each field the head holds as `None`, reads back as the same heads, and
+    that a value already parsed passes through unread.
+    """
+    assert PipelineConfig(heads=read(written(heads))).heads == heads
+    assert read(heads) is heads

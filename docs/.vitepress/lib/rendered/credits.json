@@ -5,7 +5,7 @@
     "seals"   : [
         {
             "changed"   :
-                "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part.",
+                "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds one variable to each part, `coastline_distance`, which holds each sample's distance to the OpenStreetMap coastline.",
             "creators"  : "AVISO/DUACS",
             "doi"       : "10.24400/527896/A01-2024.003",
             "key"       : "aviso2024",
