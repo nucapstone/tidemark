@@ -271,11 +271,11 @@ class HeadSource(StrEnum):
     takes the median of the tide that gives at each pixel's own instant,
     less the fitted tide at the gauge at the pass's instant. `FES` takes
     the median over a pass's pixels of the FES2022 ocean tide the product
-    gives each, less its load tide, less the tide the gauge's own harmonic
-    fit predicts there at the pass's instant. `GOMOFS` takes the median
-    over a pass's pixels of the water level NOAA's Gulf of Maine Operational
-    Forecast System nowcasts at each pixel's nearest wet cell less the one
-    it nowcasts at the gauge's, both at the pass's instant.
+    gives each, less its load tide, less the short-period tide the gauge's
+    own harmonic fit predicts there at the pass's instant. `GOMOFS` takes
+    the median over a pass's pixels of the water level NOAA's Gulf of Maine
+    Operational Forecast System nowcasts at each pixel's nearest wet cell
+    less the one it nowcasts at the gauge's, both at the pass's instant.
     """
 
     EC2015 = auto()
@@ -671,9 +671,10 @@ class PipelineConfig(
     """
     The farthest in meters from a gauge the nearest wet cell of GoMOFS's
     grid sits for a head read from GoMOFS to read the water there, 700 by
-    default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge
-    whose water the grid leaves dry, up a river or inside a harbor, is
-    refused rather than read off water the grid does reach.
+    default, the spacing of about 700 m NOAA's page on GoMOFS gives its
+    grid, at https://tidesandcurrents.noaa.gov/ofs/gomofs/gomofs_info.html,
+    so a gauge whose water the grid leaves dry, up a river or inside a
+    harbor, is refused rather than read off water the grid does reach.
     """
 
     max_cross_track_m: Meters | None = None

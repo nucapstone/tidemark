@@ -462,7 +462,7 @@
                     "default"    : "700",
                     "flag"       : false,
                     "help"       :
-                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
+                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of about 700 m NOAA's page on GoMOFS gives its grid, at https://tidesandcurrents.noaa.gov/ofs/gomofs/gomofs_info.html, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
                     "left"       : "Default `700`",
                     "name"       : "--max-cell-distance-m",
                     "positional" : false,
@@ -1156,7 +1156,7 @@
                     "default"    : "700",
                     "flag"       : false,
                     "help"       :
-                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
+                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of about 700 m NOAA's page on GoMOFS gives its grid, at https://tidesandcurrents.noaa.gov/ofs/gomofs/gomofs_info.html, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
                     "left"       : "Default `700`",
                     "name"       : "--max-cell-distance-m",
                     "positional" : false,

@@ -61,7 +61,8 @@ def test_a_transfer_reads_every_scored_gauge_s_head_and_alone_reads_farther():
     Asserts that a radius past `plain_radius_m` is read beside a transfer
     alone, that a transfer crosses every value of every other choice, and
     that it sets the head of every scored gauge, Seavey Island's among them,
-    in place of the head the base sets.
+    in place of the head the base sets, keeping the head the base sets at
+    Port Clyde, which the sweep does not score.
     """
     grid = Grid(
         choices = [
@@ -79,7 +80,11 @@ def test_a_transfer_reads_every_scored_gauge_s_head_and_alone_reads_farther():
         ],
         plain_radius_m = 20_000
     )
-    base     = PipelineConfig()
+    base = PipelineConfig(
+        heads = PipelineConfig().heads | {
+            "Hohonu_tide_Port_Clyde_ME": Head(source=HeadSource.GOMOFS)
+        }
+    )
     settings = dict(grid.settings(base))
 
     assert sorted(settings) == [

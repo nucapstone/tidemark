@@ -15,7 +15,7 @@ from typing          import Self
 
 from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.realizations import FrameChange
-from tidemark.analysis.pipeline.config      import HeadSource, Level, PipelineConfig, Reduction
+from tidemark.analysis.pipeline.config      import HeadSource, Level, Meters, PipelineConfig, Reduction
 from tidemark.analysis.scores.grids         import Grid
 from tidemark.analysis.scores.heldout       import HeldOut
 from tidemark.analysis.tides.heads          import PASS_KEYS, Waters
@@ -87,6 +87,12 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     gauge, `gauge_gomofs`.
     """
 
+    plain_radius_m: Meters
+    """
+    The widest radius a setting reads with no transfer, as `Grid` sets it,
+    past which a transfer setting no water at the gauge drops its passes.
+    """
+
     samples: Samples
     """
     The samples table, which reads the samples of each setting out of
@@ -153,23 +159,29 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         return [source for source in TRANSFERS if f"gauge_{source}" in self.passes]
 
-    def level(self, setting: PipelineConfig) -> str:
+    def level(self, setting: PipelineConfig) -> str | None:
         """
         Names the column of `leveled` holding the level `setting` pairs
         each pass with, its transfer's where the head it sets at the gauge
         differs from the default's and the transfer sets water there, and
-        the default's `level_navd88` otherwise.
+        the default's `level_navd88` where the head is the default's or the
+        transfer sets no water at the gauge within `plain_radius_m`.
+
+        Returns:
+            The column, or none where the transfer sets no water at the
+            gauge and `setting` reads past `plain_radius_m`, since a level
+            with no head pairs pixels whose tide differs from the gauge's,
+            so the setting gives the gauge no residual.
         """
         head = setting.heads.get(self.station)
 
-        if (
-            head               is None
-            or head            == self.config.heads.get(self.station)
-            or head.source not in self.transfers
-        ):
+        if head is None or head == self.config.heads.get(self.station):
             return "level_navd88"
 
-        return head.source
+        if head.source in self.transfers:
+            return head.source
+
+        return None if setting.radius_m > self.plain_radius_m else "level_navd88"
 
     def leveled(self, taken: DataFrame) -> DataFrame:
         """
@@ -244,12 +256,13 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @classmethod
     def read(
         cls,
-        config   : PipelineConfig,
-        geoid    : GeoidGrid,
-        passes   : DataFrame,
-        samples  : Snapshot[Samples],
-        settings : list[PipelineConfig],
-        waters   : Waters
+        config         : PipelineConfig,
+        geoid          : GeoidGrid,
+        passes         : DataFrame,
+        plain_radius_m : Meters,
+        samples        : Snapshot[Samples],
+        settings       : list[PipelineConfig],
+        waters         : Waters
     ) -> Self:
         """
         Reads the samples within the widest radius `settings` take of the
@@ -269,6 +282,8 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     the height a selection reads.
             geoid: The GEOID18 grid.
             passes: The passes to read, as `paired` reads them.
+            plain_radius_m: The widest radius a setting reads with no
+                            transfer.
             samples: The snapshot of the samples table.
             settings: Each setting of the grid.
             waters: The passes over the gauge and what each transfer reads
@@ -327,12 +342,13 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             )
 
         return cls(
-            config   = config,
-            near     = near,
-            passes   = passes,
-            samples  = table,
-            settings = settings,
-            station  = station
+            config         = config,
+            near           = near,
+            passes         = passes,
+            plain_radius_m = plain_radius_m,
+            samples        = table,
+            settings       = settings,
+            station        = station
         )
 
     def reduced(self, members: list[tuple[int, PipelineConfig]]) -> Iterator[DataFrame]:
@@ -403,8 +419,11 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 ).center(chosen)
 
                 for setting, laid in reducing:
+                    if (level := self.level(laid)) is None:
+                        continue
+
                     yield keys.with_columns(
-                        residual = centers - leveled[self.level(laid)].to_numpy(),
+                        residual = centers - leveled[level].to_numpy(),
                         setting  = lit(setting, Int64)
                     ).filter(col("residual").is_not_nan())
 
@@ -469,6 +488,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     config,
                     geoid,
                     passes,
+                    grid.plain_radius_m,
                     samples,
                     settings,
                     waters

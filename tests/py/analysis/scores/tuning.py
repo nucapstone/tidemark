@@ -4,9 +4,30 @@ the package ships, each score in centimeters beside the pick's radius and
 transfer.
 """
 
-from json import loads
+from json   import loads
+from polars import col, lit, when
 
 from tidemark.analysis.scores.tuning import Tuning
+
+
+def test_the_figure_names_the_transfer_the_pick_reads():
+    """
+    Asserts that the figure names the transfer the pick table's value of the
+    transfer choice names, here FES2022 in place of the shipped pick's none.
+    """
+    shipped = Tuning.shipped()
+    picked  = Tuning(
+        pick = shipped.pick.with_columns(
+            value = (
+                when(col("choice") == "transfer")
+                .then(lit('{"transfer": "fes"}'))
+                .otherwise("value")
+            )
+        ),
+        transfers = shipped.transfers
+    )
+
+    assert picked.drawn["pick"]["transfer"] == "fes"
 
 
 def test_the_figure_reads_scores_in_centimeters_beside_the_pick_s_radius_and_transfer():

@@ -6,9 +6,10 @@ series into.
 """
 
 from common.series import utc
-from common.tides  import M2_HOURS, TIDED, tidal
+from common.tides  import M2_HOURS, TIDED, astronomical, tidal
 from datetime      import timedelta
-from polars        import DataFrame, Series, col
+from numpy         import arange, cos, pi
+from polars        import DataFrame, Series, col, datetime_range
 from pytest        import MonkeyPatch, approx, fixture, mark, param
 
 from tidemark.analysis.pipeline.config import Span
@@ -136,6 +137,35 @@ def test_the_minutes_from_high_water_run_from_a_predicted_high(
     assert phased[0] == approx(0, abs=15)
     assert phased[1] == approx(quarter.total_seconds() / 60, abs=15)
     assert phased[2] == approx(0, abs=15)
+
+
+def test_the_tide_about_its_mean_leaves_the_long_period_tide_and_trend_out():
+    """
+    Asserts that over sixty days of M2 and K1 beside 0.1 m each of MM and
+    MSF and a rise of 0.2 m, the fit keeps a long-period constituent while
+    the tide about its mean reads M2 and K1 alone, to within a centimeter.
+    """
+    hours = arange(0, 60 * 24, 0.1)
+    times = datetime_range(
+        utc(2025, 6, 1),
+        utc(2025, 6, 1) + timedelta(hours=hours[-1]),
+        eager    = True,
+        interval = "6m"
+    )
+    levels = (
+        astronomical(hours)
+        + 0.1 * cos(2 * pi * hours / (27.5546 * 24))
+        + 0.1 * cos(2 * pi * hours / (14.7653 * 24))
+        + 0.2 * hours / hours[-1]
+    )
+    fit = Tide.solved(
+        latitude = 43.9,
+        readings = DataFrame({"navd88_meters": levels, "time": times}),
+        station  = TIDED
+    )
+
+    assert fit.long_period.any()
+    assert ((fit.tidal(times) - astronomical(hours)) ** 2).mean() ** 0.5 < 0.01
 
 
 def test_the_tide_about_its_mean_leaves_the_mean_level_out(
