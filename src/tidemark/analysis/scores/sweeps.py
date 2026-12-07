@@ -464,9 +464,19 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             samples: The snapshot of the samples table.
             series: Each gauge's series, by its key in the station catalog.
             stations: Every gauge the catalog holds.
+
+        Raises:
+            ValueError: Where `config` is no setting of `grid`, as where a
+                        run sets a radius the grid leaves out.
         """
         gauges   = stations.filter(col(KEY).is_in(config.scored_gauges))
         settings = [chosen for _, chosen in grid.settings(config)]
+
+        if config not in settings:
+            raise ValueError(
+                "a sweep scores the run's own setting beside the grid's, so the run "
+                "has to take one value of each choice `grid.toml` lists"
+            )
 
         def residuals(gauge: StationFrame) -> Iterator[DataFrame]:
             """

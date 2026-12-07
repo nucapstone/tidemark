@@ -995,6 +995,9 @@ class ExampleSchema(PassSchema):
         description = "The distance in meters of the sample from the gauge",
         ge          = 0
     )
+    east: float = Field(
+        description = "How far the sample sits east of the gauge in meters"
+    )
     height_ellipsoid: float = Field(
         description = (
             "The sea surface height in meters above the WGS 84 ellipsoid, as a "
@@ -1006,6 +1009,9 @@ class ExampleSchema(PassSchema):
     longitude : float = Field(
         description = "Where the sample sits in degrees east, from -180 to 180",
         in_range    = (-180, 180)
+    )
+    north: float = Field(
+        description = "How far the sample sits north of the gauge in meters"
     )
     quality: str = Field(
         description = "The quality band of the height",

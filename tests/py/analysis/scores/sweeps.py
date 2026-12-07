@@ -11,7 +11,7 @@ from common.granules import STARTED
 from common.samples  import kept, sample
 from datetime        import UTC, timedelta
 from polars          import DataFrame, col, lit
-from pytest          import MonkeyPatch, approx, fixture, mark, param
+from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 
 from tidemark.analysis.pipeline.config import Head, HeadSource, Level, PipelineConfig
 from tidemark.analysis.scores          import sweeps
@@ -401,6 +401,20 @@ def test_gomofs_past_the_plain_radius_drops_a_gauge_it_does_not_reach():
 
     assert residuals["setting"].to_list() == [0, 1]
     assert residuals["residual"][1] == residuals["residual"][0]
+
+
+def test_the_sweep_step_names_a_run_whose_own_setting_the_grid_leaves_out(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the `sweep` step refuses a run whose radius of 4 km no
+    value of the grid takes, naming the grid the run has to match.
+    """
+    around(29)
+    monkeypatch.setattr(Grid, "shipped", lambda: GRID)
+
+    with raises(ValueError, match="grid.toml"):
+        sweep(*scoring(PipelineConfig(radius_m=4_000), 29))
 
 
 def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(
