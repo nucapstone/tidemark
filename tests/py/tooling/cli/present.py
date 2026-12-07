@@ -7,6 +7,8 @@ the talk at, and the packages it loads.
 from common.cli          import invoke
 from common.interpreters import loaded
 from common.talks        import building, serving
+from json                import dumps
+from pathlib             import Path
 from pytest              import MonkeyPatch, mark
 from pytest_subprocess   import FakeProcess
 
@@ -29,14 +31,19 @@ def test_the_present_command_refuses_a_talk_the_package_lacks():
     )
 
 
-def test_reading_a_talks_blob_ids_loads_no_pytest():
+def test_reading_a_talks_blob_ids_loads_no_pytest(tmp_path: Path):
     """
     Asserts that `tidemark present` reads the blob ids of a talk's files
     without loading `pytest`, which only the development group installs.
     """
+    talk = Talk(name="1.0", root=tmp_path)
+    read = talk.listing.relative_to(tmp_path).as_posix()
+    talk.built.mkdir(parents=True)
+    talk.listing.write_text(dumps([read]), encoding="utf-8")
+
     assert "pytest" not in loaded(
-        "from pathlib import Path; from tidemark.site.docs import talks; "
-        "talks.hashed((), Path())"
+        "from pathlib import Path; from tidemark.site.docs.talks import Talk; "
+        f"Talk(name='1.0', root=Path({str(tmp_path)!r})).ids"
     )
 
 
