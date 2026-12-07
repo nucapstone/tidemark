@@ -1176,7 +1176,7 @@ class Store(BaseModel, extra="forbid"):
         """
         Removes every entry under `data/` except `data/provided/`, which
         holds the stakeholder's files, and `data/runs/`, which holds the
-        record of each run, doing nothing where `data/` does not exist yet.
+        record of each run. Does nothing where `data/` does not exist yet.
 
         A symlinked entry is removed as a link, leaving what it points to
         in place.
