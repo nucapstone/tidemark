@@ -892,6 +892,23 @@ def test_the_site_write_pins_each_release_and_refreshes_the_lockfile_where_one_l
     assert fp.call_count(UPDATE) == updates
 
 
+def test_the_site_write_raises_where_a_lift_names_a_package_the_manifest_does_not_pin(
+    tree: TreeWriter
+):
+    """
+    Asserts that the write raises where a lift names a package
+    `docs/package.json` pins in neither its `catalog` nor its
+    `devDependencies`, as one the suite's own manifest pins would.
+    """
+    manifest = tree("docs/package.json", dumps(MANIFEST))
+    tree(".mise/config.toml", '[env]\nBUN_RELEASE_AGE = "259200"\n')
+
+    with raises(ValueError, match="holds no pin of is-even"):
+        Site(lifts=(lift(name="is-even", newest="1.0.0"),)).write(
+            manifest.parents[1]
+        )
+
+
 def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
     """
     Asserts that the table draws a header, the rule Markdown puts beneath

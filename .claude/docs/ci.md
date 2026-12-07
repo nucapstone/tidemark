@@ -114,7 +114,7 @@ A pull request that touches only the site's pages or its `docs/.vitepress/` fold
 
 | **Piece** | **What It Does** |
 |---|---|
-| `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, `tests/site/` among them, then names again every file under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/` whose citations the captions read, and the identity page, so a change anywhere else fires it |
+| `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, `tests/site/` among them, then names again every file under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/` whose citations the captions read, the identity page, and `tests/site/package.json`, which `🪝 Lockfile` reads, so a change anywhere else fires it |
 | `site.yml`'s filter | Names `docs/**`, which holds the site's manifest and lockfile, `tests/site/**`, the faces under `src/tidemark/site/identity/fonts/` the preview cards are set in, the site's own tasks and workflow, `pages.yml` and `gha:roll`, which the site's suite reads for the deploy a release starts, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 

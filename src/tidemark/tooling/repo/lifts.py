@@ -651,6 +651,8 @@ class Site(Manager):
         manifest = from_json(path.read_text(encoding="utf-8"))
         for lift in self.lifts:
             group = "catalog" if lift.name in manifest["catalog"] else "devDependencies"
+            if lift.name not in manifest[group]:
+                raise ValueError(f"{path} holds no pin of {lift.name} to lift")
             manifest[group][lift.name] = lift.newest
             if lift.name in manifest.get("overrides", {}):
                 manifest["overrides"][lift.name] = lift.newest
