@@ -35,7 +35,7 @@ describe('what the package writes for the drawing', () => {
       'tidemark fetch geoid'  : ['geoid'],
       'tidemark fetch gnss'   : ['gnss'],
       'tidemark fetch swot'   : ['parts', 'samples'],
-      'tidemark fetch tides'  : ['ec2015', 'predictions']
+      'tidemark fetch tides'  : ['ec2015', 'gomofs', 'predictions']
     })
   })
 })

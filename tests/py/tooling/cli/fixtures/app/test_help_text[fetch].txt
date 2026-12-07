@@ -23,7 +23,10 @@ Fetches what each source publishes into its directory under data/.
 │ tides   Fetches what each gauge's head reads into data/gauges/, as the heads │
 │         setting names them: the EC2015 tidal database Szpilka and colleagues │
 │         computed, cut to the box around every gauge's reach into             │
-│         data/gauges/ec2015/, and NOAA's six-minute predicted tide on MSL at  │
-│         each harmonic station a head read from NOAA reads, each year from    │
-│         SWOT's launch on into data/gauges/predictions/.                      │
+│         data/gauges/ec2015/, NOAA's six-minute predicted tide on MSL at each │
+│         harmonic station a head read from NOAA reads, each year from SWOT's  │
+│         launch on into data/gauges/predictions/, and the water level GoMOFS  │
+│         nowcasts each hour around each gauge a head read from GoMOFS reads,  │
+│         cut from NCEI's archive to the box around the gauge's reach into     │
+│         data/gauges/gomofs/.                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯

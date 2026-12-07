@@ -29,7 +29,7 @@ from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.geodesy.exceptions import Unverified
 from tidemark.analysis.geodesy.geoid      import GeoidGrid
 from tidemark.analysis.geodesy.motion     import MidasTable
-from tidemark.analysis.pipeline.config    import Level, PipelineConfig, Variant
+from tidemark.analysis.pipeline.config    import HeadSource, Level, PipelineConfig, Variant
 from tidemark.analysis.tides.databases    import TidalDatabase
 from tidemark.analysis.tides.heads        import predicted
 from tidemark.site.identity.logs          import pool
@@ -39,6 +39,7 @@ from tidemark.sources.credentials.logins  import AvisoLogin, EarthdataLogin
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.exceptions   import Unreferenced
 from tidemark.sources.gauges.frames       import KEY
+from tidemark.sources.gauges.nowcasts     import GomofsNowcasts
 from tidemark.sources.gauges.predictions  import CoopsPredictions
 from tidemark.sources.gauges.ranges       import Range
 from tidemark.sources.gauges.series       import CoopsSeries, ErddapSeries, Fetch, RequestedSeries, UsgsSeries
@@ -47,8 +48,10 @@ from tidemark.sources.storage.exceptions  import Unseeded
 from tidemark.sources.storage.releases    import Release, Seeded
 from tidemark.sources.storage.store       import Source, Store
 from tidemark.sources.swot.aviso          import AvisoPass, AvisoSubset, tracks
+from tidemark.sources.swot.exceptions     import Truncated
 from tidemark.sources.swot.origins        import Origins
 from tidemark.sources.swot.samples        import Samples
+from tidemark.sources.swot.schedule       import Schedule
 from tidemark.sources.swot.schemas        import Listing, Subset
 from tidemark.tooling.cli.login           import logging_in
 from tidemark.tooling.cli.plans           import Planned
@@ -1141,23 +1144,32 @@ def tides(
     Fetches what each gauge's head reads into `data/gauges/`, as the
     `heads` setting names them: the EC2015 tidal database Szpilka and
     colleagues computed, cut to the box around every gauge's reach into
-    `data/gauges/ec2015/`, and NOAA's six-minute predicted tide on MSL at
-    each harmonic station a head read from NOAA reads, each year from SWOT's
-    launch on into `data/gauges/predictions/`.
+    `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each
+    harmonic station a head read from NOAA reads, each year from SWOT's
+    launch on into `data/gauges/predictions/`, and the water level GoMOFS
+    nowcasts each hour around each gauge a head read from GoMOFS reads,
+    cut from NCEI's archive to the box around the gauge's reach into
+    `data/gauges/gomofs/`.
 
     The database downloads where the directory does not hold its cut yet, or
     under `--refresh` in any case, and is kept only once its SHA-256 digest
-    matches the one it first gave. Each station's predictions download for
-    each year its directory does not hold.
+    matches the one it first gave. Each station's predictions download
+    for each year its directory does not hold. Each gauge's GoMOFS fields
+    download for the hours on either side of each look the pass schedule
+    lists there that the fetched passes hold, wherever its directory does
+    not hold them and NCEI's archive does.
 
     Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger
-    naming the cut's nodes and each station's years, and exits 1 when a
-    server refuses a request or the database answers with bytes whose digest
-    differs.
+    naming the cut's nodes, each station's years, and each gauge's hours,
+    and exits 1 when a server refuses a request or cuts an answer short
+    past the last retry, when the database answers with bytes whose digest
+    differs, or when a GoMOFS file holds another instant than its name
+    reads.
 
     Takes the settings `tidemark run` takes, so a `--heads` given here
-    changes the stations whose predictions it fetches, and a `--reach-m` or
-    `--unsmoothed-reach-m` the box it cuts the database to.
+    changes the stations whose predictions it fetches and the gauges whose
+    GoMOFS fields it fetches, and a `--reach-m` or `--unsmoothed-reach-m`
+    the boxes it cuts the database and the fields to.
 
     Args:
         refresh: Download the database again, replacing the cut held.
@@ -1174,21 +1186,37 @@ def tides(
         ```bash
         mise run data:fetch:tides -- --refresh
         ```
+
+        Fetch GoMOFS's water level around Bar Harbor for a head read from
+        GoMOFS there:
+
+        ```bash
+        mise run data:fetch:tides -- --heads '{NWLON_8413320 = {source = "gomofs"}}'
+        ```
     """
     shown    = screen()
-    database = TidalDatabase.over(config=config)
+    settings = config or PipelineConfig()
+    catalog  = Catalog.shipped().stations
+    database = TidalDatabase.over(config=settings)
     stations = [
-        CoopsPredictions(station=station)
-        for station in predicted(config or PipelineConfig(), Catalog.shipped().stations)
+        CoopsPredictions(station=station) for station in predicted(settings, catalog)
     ]
+    nowcasts = [
+        GomofsNowcasts.over(settings, station, catalog)
+        for station in settings.headed(HeadSource.GOMOFS)
+    ]
+    looks = Schedule.shipped().looks if nowcasts else None
 
     try:
         fetched = database.fetch(refresh=refresh)
         years   = sum(station.fetch() for station in stations)
-    except (FileNotFoundError, RequestException, Unverified) as error:
+        hours   = sum(gauge.fetch(looks) for gauge in nowcasts)
+    except (
+        FileNotFoundError, RequestException, Truncated, Unverified, ValueError
+    ) as error:
         shown.errors.print(
             Failure(
-                item    = database.holds,
+                item    = "the tides each gauge's head reads",
                 link    = documented("reproduce/commands#tidemark-fetch-tides"),
                 problem = str(error),
                 remedy  = "mise run data:fetch:tides"
@@ -1197,9 +1225,15 @@ def tides(
         return 1
 
     shown.closed(
-        sheet = Sheet.counts([database.item, *(station.item for station in stations)]),
+        sheet = Sheet.counts(
+            [
+                database.item,
+                *(station.item for station in stations),
+                *(gauge.item for gauge in nowcasts)
+            ]
+        ),
         where = database.directory.parent,
-        word  = "Fetched" if fetched or years else "Kept"
+        word  = "Fetched" if fetched or years or hours else "Kept"
     )
 
     return 0
