@@ -1,6 +1,6 @@
 [[choices]]
 name   = "radius"
-reason = "Fan and colleagues swept 5 to 50 km and found the mean offset growing past 10 to 20 km, Lichtman and colleagues read 6 km and Rong and colleagues 3 km, and the grid stops at 20 km"
+reason = "Fan and colleagues swept 5 to 50 km and found the mean offset growing past 10 to 20 km, Lichtman and colleagues read 6 km and Rong and colleagues 3 km, and the grid stops at 20 km, past which a pixel reads water whose tide differs from the gauge's and which only a transfer taking that tide out first could read"
 values = [
     { radius_m = 2_000 },
     { radius_m = 5_000 },
