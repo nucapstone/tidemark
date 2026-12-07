@@ -37,7 +37,7 @@ from tidemark.site.identity.terminal      import Choices, Failure, Guide, Item, 
 from tidemark.site.identity.terminal      import indented, relative
 from tidemark.sources.credentials.logins  import AvisoLogin, EarthdataLogin
 from tidemark.sources.gauges.catalog      import Catalog
-from tidemark.sources.gauges.exceptions   import Unreferenced
+from tidemark.sources.gauges.exceptions   import Misdated, Unreferenced
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.nowcasts     import GomofsNowcasts
 from tidemark.sources.gauges.predictions  import CoopsPredictions
@@ -1212,7 +1212,7 @@ def tides(
         years   = sum(station.fetch() for station in stations)
         hours   = sum(gauge.fetch(looks) for gauge in nowcasts)
     except (
-        FileNotFoundError, RequestException, Truncated, Unverified, ValueError
+        FileNotFoundError, Misdated, RequestException, Truncated, Unverified
     ) as error:
         shown.errors.print(
             Failure(

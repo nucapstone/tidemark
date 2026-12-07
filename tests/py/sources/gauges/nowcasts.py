@@ -14,13 +14,14 @@ from pytest        import MonkeyPatch, approx, fixture, mark, param, raises
 from requests      import HTTPError
 from types         import SimpleNamespace
 
-from tidemark.analysis.pipeline.config import PipelineConfig
-from tidemark.sources.gauges.frames    import KEY
-from tidemark.sources.gauges.nowcasts  import GomofsField, GomofsNowcasts
-from tidemark.sources.services.schemas import Fetched
-from tidemark.sources.storage.store    import Store
-from tidemark.sources.swot.exceptions  import Truncated
-from tidemark.sources.swot.schemas     import Reach
+from tidemark.analysis.pipeline.config  import PipelineConfig
+from tidemark.sources.gauges.exceptions import Misdated
+from tidemark.sources.gauges.frames     import KEY
+from tidemark.sources.gauges.nowcasts   import GomofsField, GomofsNowcasts
+from tidemark.sources.services.schemas  import Fetched
+from tidemark.sources.storage.store     import Store
+from tidemark.sources.swot.exceptions   import Truncated
+from tidemark.sources.swot.schemas      import Reach
 
 GAUGE  = "NWLON_8413320"
 LOOK   = utc(2025, 7, 1, 10, 30)
@@ -180,7 +181,7 @@ def test_a_cut_refuses_a_file_holding_another_instant(monkeypatch: MonkeyPatch):
         "requested",
         lambda self, clauses: answer(held + 3600)
     )
-    with raises(ValueError, match="rather than 2025-07-01 10:00"):
+    with raises(Misdated, match="rather than 2025-07-01 10:00"):
         field.cut(columns=range(3, 4), rows=range(2, 3))
 
 
