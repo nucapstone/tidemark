@@ -1,6 +1,6 @@
 """
 Pins `Talk`, covering which folders the package holds a talk in, when a talk
-needs building, the digest a build records, the Vite commands it runs, and
+needs building, the blob ids a build records, the Vite commands it runs, and
 the stop it opens at, beside `Stop`, covering the forms a stop is written
 in.
 """
@@ -52,7 +52,7 @@ def test_a_build_runs_vite_over_the_talk_into_its_build(built: Talk, fp: FakePro
     assert built.ledger.items[0].count == 1
 
 
-def test_a_build_that_fails_records_no_digest(fp: FakeProcess, talk: Talk):
+def test_a_build_that_fails_records_no_ids(fp: FakeProcess, talk: Talk):
     """
     Asserts that a build Vite fails records nothing, so the talk still needs
     building, and hands back what Vite printed.
@@ -72,7 +72,7 @@ def test_a_talk_needs_building_until_a_build_records_what_it_read(
 ):
     """
     Asserts that a talk with no build needs building, that a build which
-    succeeds records the digest of what it read, so the talk no longer needs
+    succeeds records the blob id of each file it read, so the talk no longer needs
     it, and that a change to any file it read makes it stale again.
     """
     assert talk.stale
@@ -86,10 +86,10 @@ def test_a_talk_needs_building_until_a_build_records_what_it_read(
     assert talk.stale
 
 
-@mark.parametrize("gone", ["index.html", "read.sha256", "slides.json"])
+@mark.parametrize("gone", ["index.html", "read.ids.json", "slides.json"])
 def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
     """
-    Asserts that a build whose page, whose recorded digest, or whose beats
+    Asserts that a build whose page, whose recorded blob ids, or whose beats
     of each slide have gone needs building again, however current the files
     it read.
     """
@@ -100,27 +100,32 @@ def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
     assert built.stale
 
 
-def test_the_digest_reads_a_file_gone_as_empty(fp: FakeProcess, talk: Talk):
+def test_a_file_gone_since_the_build_makes_the_talk_stale(fp: FakeProcess, talk: Talk):
     """
-    Asserts that a file the last build read and that has gone since counts
-    as empty, so its loss changes the digest as emptying it would, and that
-    a talk no build has listed holds no digest.
+    Asserts that a file the last build read and that has gone since makes
+    the talk stale, that the file returning as it was makes it current
+    again, and that a talk no build has listed needs building.
     """
     building(
         fp,
         talk,
         read = ["docs/classroom/presentations/1.0/index.html", "docs/gone.ts"]
     )
+    gone  = talk.root / "docs" / "gone.ts"
+    moved = gone.with_suffix(".junk")
+    gone.write_bytes(b"export {}\n")
     talk.build()
-    gone    = talk.root / "docs" / "gone.ts"
-    digests = [talk.digest]
 
-    for content in (b"", b"export {}\n"):
-        gone.write_bytes(content)
-        digests.append(talk.digest)
+    assert not talk.stale
 
-    assert digests[0] == digests[1] != digests[2]
-    assert Talk(name="0.9").digest is None
+    gone.rename(moved)
+
+    assert talk.stale
+
+    moved.rename(gone)
+
+    assert not talk.stale
+    assert Talk(name="0.9").stale
 
 
 @mark.parametrize(

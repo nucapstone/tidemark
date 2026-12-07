@@ -217,12 +217,14 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
 
 
 @fixture
-def talk(data: Store) -> Talk:
+def talk(data: Store, fp: FakeProcess) -> Talk:
     """
     Lays out the 1.0 talk in the package of the test's own repository, its
     page, the package's Vite configuration, and the Vite command each a file
-    of one line, so a test builds and serves it through `fp`.
+    of one line, so a test builds and serves it through `fp`, which lets
+    the `git hash-object` that reads the talk's files run.
     """
+    fp.allow_unregistered(True)
     talk = Talk(name="1.0")
 
     for path in (
