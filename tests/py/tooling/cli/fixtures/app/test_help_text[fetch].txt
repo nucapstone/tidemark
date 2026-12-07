@@ -26,7 +26,8 @@ Fetches what each source publishes into its directory under data/.
 │         data/gauges/ec2015/, NOAA's six-minute predicted tide on MSL at each │
 │         harmonic station a head read from NOAA reads, each year from SWOT's  │
 │         launch on into data/gauges/predictions/, and the water level GoMOFS  │
-│         nowcasts each hour around each gauge a head read from GoMOFS reads,  │
-│         cut from NCEI's archive to the box around the gauge's reach into     │
+│         nowcasts each hour around each gauge a head read from GoMOFS reads   │
+│         and each gauge the sweep scores, whose GoMOFS transfer reads it, cut │
+│         from NCEI's archive to the box around the gauge's reach into         │
 │         data/gauges/gomofs/.                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯

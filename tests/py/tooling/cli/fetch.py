@@ -2281,9 +2281,10 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     Asserts that `tidemark fetch tides` fetches the tidal database and the
     predictions of Fort Point and Seavey Island, the stations the default
     head reads, closing on `Fetched` where either wrote something and on
-    `Kept` where neither did.
+    `Kept` where neither did, GoMOFS writing no hour.
     """
     asked, wrote = MagicMock(side_effect=[1, 0, 0, 0]), iter([True, False])
+    monkeypatch.setattr(GomofsNowcasts, "fetch", lambda self, looks: 0)
 
     def cut(self: TidalDatabase, refresh: bool) -> bool:
         self.path.parent.mkdir(exist_ok=True, parents=True)
@@ -2314,6 +2315,7 @@ def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
     given head reads and none of the default head's.
     """
     asked = MagicMock(return_value=0)
+    monkeypatch.setattr(GomofsNowcasts, "fetch", lambda self, looks: 0)
 
     def cut(self: TidalDatabase, refresh: bool) -> bool:
         self.path.parent.mkdir(exist_ok=True, parents=True)
@@ -2341,9 +2343,9 @@ def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
 ):
     """
     Asserts that a `--heads` naming a head read from GoMOFS has `tidemark
-    fetch tides` fetch GoMOFS's levels around that gauge alone, over the
-    looks the shipped schedule lists, and close on `Fetched` beside a row
-    for the gauge.
+    fetch tides` fetch GoMOFS's levels around that gauge first and then
+    around each other gauge the sweep scores, over the looks the shipped
+    schedule lists, and close on `Fetched` beside a row for the gauge.
     """
     asked = []
 
@@ -2374,7 +2376,14 @@ def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
     )
 
     assert (fetched.code, fetched.output.split()[0]) == (0, "Fetched")
-    assert asked == [("NWLON_8413320", "looks")]
+    assert asked == [
+        (station, "looks")
+        for station in (
+            "NWLON_8413320", "NWLON_8410140", "NWLON_8411060",
+            "NWLON_8418150", "NWLON_8419870", "Hohonu_tide_Bath_ME",
+            "Hohonu_tide_Machias_radar", "Hohonu_tide_Machias_ultrasonic"
+        )
+    ]
     assert "NWLON_8413320" in fetched.output
 
 
@@ -2397,6 +2406,7 @@ def test_a_reach_setting_changes_the_box_the_tides_fetch_cuts(
     run's own settings do.
     """
     boxes = []
+    monkeypatch.setattr(GomofsNowcasts, "fetch", lambda self, looks: 0)
 
     def cut(self: TidalDatabase, refresh: bool) -> bool:
         boxes.append(self.box)

@@ -891,7 +891,9 @@ def test_the_shipped_graph_draws_its_own_steps():
         "spread_scores" : ("sweep",),
         "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
-        "sweep"         : ("geoid", "heights", "pairs", "samples", "stations"),
+        "sweep"         : (
+            "geoid", "gomofs", "heights", "pairs", "samples", "series", "stations"
+        ),
         "targets"       : ("catalog",),
         "traces"        : ("ground_tracks", "heights", "pairs"),
         "tracks"        : ("parts",)

@@ -29,7 +29,9 @@ GRID       = Grid(
             reason = "No clip and a loose one",
             values = [{}, {"clip_deviations": 2.0}]
         )
-    ]
+    ],
+    plain_radius_m = 20_000,
+    transferred    = []
 )
 # Each anchor's noise in units of a setting's amplitude, two passes on each
 # of four tracks, whose median is zero and whose spread differs by track.
@@ -157,7 +159,9 @@ def test_a_combination_the_settings_refuse_leaves_a_choice_fixed():
                 reason = "No coast distance and one past the smaller radius",
                 values = [{}, {"min_coast_distance_m": 4_000}]
             )
-        ]
+        ],
+        plain_radius_m = 20_000,
+        transferred    = []
     )
     pick = Pick(grid=grid, held=held(grid=grid))
 

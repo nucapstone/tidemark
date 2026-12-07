@@ -603,9 +603,10 @@ class SampleSchema(PartSchema):
     def selected(cls, config: PipelineConfig, level: Level) -> list[Expr]:
         """
         Reads each sample of `level` as a selection reads it, naming the
-        level, the height, the sample's random error, and whether it meets
-        the quality, surface, coast, and cross-track conditions `config`
-        sets, each in the column the heights table reads it from.
+        level, the height, the FES2022 ocean tide, the sample's random
+        error, and whether it meets the quality, surface, coast, and
+        cross-track conditions `config` sets, each in the column the heights
+        table reads it from.
 
         Both levels read the coast from `coastline_distance`, which
         `Coastline.measured` gives every sample from the one OpenStreetMap
@@ -644,6 +645,13 @@ class SampleSchema(PartSchema):
         names. The product carries no random error or surface type, so those
         columns stay empty, and the editing that set `quality_flag` already
         read the surface type (§2.5).
+
+        The FES2022 ocean tide, `tide_fes`, leaves out the load tide each
+        level's ocean tide holds, reading `ocean_tide_fes` on Level 2 and
+        `ocean_tide` on Level 3 less `load_tide_fes`. A Level 2 sample whose
+        surface type reads neither open ocean nor floating ice has none,
+        since the product's `ocean_tide_fes` holds the load tide alone there
+        (§4.1.3).
         """
         match level:
             case Level.L2:
@@ -653,6 +661,13 @@ class SampleSchema(PartSchema):
                         map(col, CRUST),
                         col(config.height) + col("height_cor_xover")
                     ).alias("height_ellipsoid"),
+                    when(
+                        col("ancillary_surface_classification_flag").is_in(
+                            [Surface.FLOATING_ICE, Surface.OPEN_OCEAN]
+                        )
+                    )
+                    .then(col("ocean_tide_fes") - col("load_tide_fes"))
+                    .alias("tide_fes"),
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
                         "quality"
@@ -669,6 +684,7 @@ class SampleSchema(PartSchema):
                         reduce(add, map(col, ("ssha_unfiltered", *RESTORED)))
                         - col("load_tide_fes")
                     ).alias("height_ellipsoid"),
+                    (col("ocean_tide") - col("load_tide_fes")).alias("tide_fes"),
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
                     lit(None, Boolean).alias("surface")

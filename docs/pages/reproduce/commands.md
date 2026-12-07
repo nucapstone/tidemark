@@ -424,7 +424,7 @@ mise run data:fetch:swot --release 1.1.0
 
 ### `tidemark fetch tides`
 
-Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`, and the water level GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut from NCEI's archive to the box around the gauge's reach into `data/gauges/gomofs/`.
+Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`, and the water level GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads and each gauge the sweep scores, whose GoMOFS transfer reads it, cut from NCEI's archive to the box around the gauge's reach into `data/gauges/gomofs/`.
 
 The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Each station's predictions download for each year its directory does not hold. Each gauge's GoMOFS fields download for the hours on either side of each look the pass schedule lists there that the fetched passes hold, wherever its directory does not hold them and NCEI's archive does.
 

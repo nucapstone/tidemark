@@ -138,6 +138,22 @@ def test_the_minutes_from_high_water_run_from_a_predicted_high(
     assert phased[2] == approx(0, abs=15)
 
 
+def test_the_tide_about_its_mean_leaves_the_mean_level_out(
+    tide: tuple[Tide, DataFrame]
+):
+    """
+    Asserts that the tide about the fit's mean reads the predicted tide
+    less the 0.1 m level the readings sit about, to within the noise, and
+    averages to zero over the month.
+    """
+    fit, truth = tide
+    times      = truth["time"]
+    tidal      = fit.tidal(times)
+
+    assert (fit.predicted(times) - tidal).mean() == approx(0.1, abs=0.005)
+    assert tidal.mean() == approx(0.0, abs=0.005)
+
+
 def test_the_tide_reads_the_same_cut_into_slices(
     monkeypatch : MonkeyPatch,
     tide        : tuple[Tide, DataFrame]

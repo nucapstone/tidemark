@@ -71,7 +71,8 @@ def sample(
     pass_number  : int      = 214,
     quality      : str      = "good",
     seconds      : float    = 0.0,
-    surface      : str      = "open_ocean"
+    surface      : str      = "open_ocean",
+    tide         : float    = 0.0
 ) -> dict[str, object]:
     """
     Poses one Unsmoothed sample of `level` measured `seconds` after the
@@ -79,15 +80,17 @@ def sample(
     whose height above the ellipsoid comes to `height` once its level
     rebuilds it.
 
-    A Level 3 sample carries `height` as its mean sea surface beside no
-    anomaly and no correction, and takes `quality` as its `quality_flag`.
-    Either level carries `load` as its load tide, which it takes out of
-    `height`, `coast` as its distance to the OpenStreetMap coastline, and
-    `cross_track` as its distance from the nadir track. A Level 2 sample
-    carries `height` as both of its heights beside no crossover correction
-    and no tide, and takes `quality` as the band of both, `error` as its
-    random error, `coast` as the distance to the coast its file gives as
-    well, and `surface` as its surface type.
+    A Level 3 sample carries `height` less `tide` as its mean sea surface
+    and `tide` as its ocean tide, beside no anomaly and no other correction,
+    and takes `quality` as its `quality_flag`. Either level carries `load`
+    as its load tide, which it takes out of `height` and adds to its ocean
+    tide, `tide` as its FES2022 tide less that load tide, `coast` as its
+    distance to the OpenStreetMap coastline, and `cross_track` as its
+    distance from the nadir track. A Level 2 sample carries `height` as both
+    of its heights beside no crossover correction and no tide, and takes
+    `quality` as the band of both, `error` as its random error, `coast` as
+    the distance to the coast its file gives as well, and `surface` as its
+    surface type.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     shared = {
@@ -107,8 +110,8 @@ def sample(
         return shared | {
             "dac"             : 0.0,
             "internal_tide"   : 0.0,
-            "mss"             : height + load,
-            "ocean_tide"      : 0.0,
+            "mss"             : height - tide,
+            "ocean_tide"      : tide + load,
             "quality_flag"    : quality,
             "ssha_unfiltered" : 0.0
         }
@@ -117,6 +120,7 @@ def sample(
         "ancillary_surface_classification_flag": surface,
         "distance_to_coast"   : coast,
         "height_cor_xover"    : 0.0,
+        "ocean_tide_fes"      : tide + load,
         "pole_tide"           : 0.0,
         "solid_earth_tide"    : 0.0,
         "ssh_karin"           : height + load,

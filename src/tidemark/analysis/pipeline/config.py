@@ -242,8 +242,8 @@ class Head(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     def the_source_names_what_it_reads(self) -> Self:
         """
         Raises where `NOAA` names no station or `EC2015` no fitted span,
-        and where a head names what its source does not read, as `GOMOFS`
-        reads neither.
+        and where a head names what its source does not read, as `FES` and
+        `GOMOFS` read neither.
         """
         reads = {HeadSource.EC2015: "fitted", HeadSource.NOAA: "station"}.get(
             self.source
@@ -269,13 +269,17 @@ class HeadSource(StrEnum):
     record, carries each to every pixel of a pass by the ratio of the EC2015
     constants of Szpilka and colleagues at the pixel and at the gauge, and
     takes the median of the tide that gives at each pixel's own instant,
-    less the fitted tide at the gauge at the pass's instant. `GOMOFS` takes
-    the median over a pass's pixels of the water level NOAA's Gulf of Maine
-    Operational Forecast System nowcasts at each pixel's nearest wet cell
-    less the one it nowcasts at the gauge's, both at the pass's instant.
+    less the fitted tide at the gauge at the pass's instant. `FES` takes
+    the median over a pass's pixels of the FES2022 ocean tide the product
+    gives each, less its load tide, less the tide the gauge's own harmonic
+    fit predicts there at the pass's instant. `GOMOFS` takes the median
+    over a pass's pixels of the water level NOAA's Gulf of Maine Operational
+    Forecast System nowcasts at each pixel's nearest wet cell less the one
+    it nowcasts at the gauge's, both at the pass's instant.
     """
 
     EC2015 = auto()
+    FES    = auto()
     GOMOFS = auto()
     NOAA   = auto()
 
@@ -844,6 +848,25 @@ class PipelineConfig(
     apart, since an interpolation across a longer gap spans an outage rather
     than the time between two readings.
     """
+
+    @property
+    def nowcasted(self) -> list[str]:
+        """
+        Lists each gauge whose GoMOFS water level a run reads, each whose
+        head `heads` reads from GoMOFS and then each other gauge a sweep
+        scores, whose GoMOFS transfer reads it.
+        """
+        return list(
+            dict.fromkeys([*self.headed(HeadSource.GOMOFS), *self.scored_gauges])
+        )
+
+    @property
+    def scored_gauges(self) -> list[str]:
+        """
+        Lists every gauge a sweep scores, the anchors `scored_anchors` names
+        and then the gauges `spread_gauges` names.
+        """
+        return [*self.scored_anchors, *self.spread_gauges]
 
     def across(self, distance: Expr) -> Expr:
         """

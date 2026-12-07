@@ -105,6 +105,11 @@ def test_a_coast_distance_reaching_the_radius_is_refused():
             {"source": HeadSource.GOMOFS, "station": "8423898"},
             "GOMOFS leaves out `station`",
             id = "gomofs"
+        ),
+        param(
+            {"fitted": (date(2025, 6, 1), date(2025, 7, 1)), "source": HeadSource.FES},
+            "FES leaves out `fitted`",
+            id = "fes"
         )
     ]
 )
@@ -114,8 +119,8 @@ def test_a_head_naming_what_its_source_does_not_read_is_refused(
 ):
     """
     Asserts that a head read from NOAA has to name its station, one read
-    from EC2015 its fitted days, and neither the other's, that one read
-    from GoMOFS names neither, and that the default is the one the field
+    from EC2015 its fitted days, and neither the other's, that one read from
+    GoMOFS or FES names neither, and that the default is the one the field
     declares.
     """
     assert PipelineConfig().heads == PipelineConfig.model_fields["heads"].default
@@ -400,6 +405,31 @@ def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
         "NWLON_8419870", "NWLON_8418150"
     ]
     assert config.headed(HeadSource.GOMOFS) == []
+
+
+def test_the_gauges_nowcasted_are_those_headed_from_gomofs_then_those_scored():
+    """
+    Asserts that `nowcasted` lists each gauge whose head reads GoMOFS and
+    then each other gauge a sweep scores, anchors before spread gauges,
+    each once.
+    """
+    config = PipelineConfig(
+        heads = {
+            "NWLON_8413320"       : Head(source=HeadSource.GOMOFS),
+            "Hohonu_tide_Bath_ME" : Head(source=HeadSource.GOMOFS)
+        },
+        scored_anchors = ["NWLON_8410140", "NWLON_8413320"],
+        spread_gauges  = ["Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar"]
+    )
+
+    assert config.scored_gauges == [
+        "NWLON_8410140", "NWLON_8413320",
+        "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar"
+    ]
+    assert config.nowcasted == [
+        "NWLON_8413320", "Hohonu_tide_Bath_ME",
+        "NWLON_8410140", "Hohonu_tide_Machias_radar"
+    ]
 
 
 @mark.parametrize("variant", list(Variant))

@@ -221,6 +221,19 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
         return not times.is_empty() and times.max() - times.min() >= cls.shortest
 
+    def tidal(self, times: Series) -> Series:
+        """
+        Predicts the gauge's tide at each of `times` as `predicted` does,
+        with the fit's mean and trend held at zero, so the tide reads about
+        the level the gauge's water sits at, as a tide model's does.
+
+        Returns:
+            The tide in meters about the fit's mean.
+        """
+        return self.model_copy(
+            update = {"coefficients": Bunch(self.coefficients, mean=0.0, slope=0.0)}
+        ).predicted(times)
+
 
 def hourly_means(readings: DataFrame) -> DataFrame:
     """

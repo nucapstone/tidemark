@@ -15,6 +15,7 @@ from tidemark.analysis.tides           import steps
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.ranges    import Extent
 
+BATH   = "Hohonu_tide_Bath_ME"
 FORE   = "Hohonu_tide_Fore_River_Portland_ME"
 GMRI   = "Hohonu_tide_GMRI_Pier_Portland_ME"
 JORDAN = "Hohonu_tide_Jordans_Pier_ME"
@@ -84,33 +85,38 @@ def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
 def test_the_gomofs_step_snapshots_each_gauge_read_from_gomofs(data: object):
     """
     Asserts that `gomofs` snapshots GoMOFS's levels around each gauge whose
-    head reads GoMOFS and around no other.
+    head reads GoMOFS and then around each gauge the sweep scores, and
+    around no other.
     """
     config = PipelineConfig(
         heads = {
             FORE : Head(source=HeadSource.GOMOFS),
             NOAA : Head(source=HeadSource.NOAA, station="8423898")
-        }
+        },
+        scored_anchors = [NOAA],
+        spread_gauges  = []
     )
     stations = DataFrame(
         {
-            "latitude"  : [43.6, 43.66],
-            "longitude" : [-70.3, -70.25],
-            "station"   : [FORE, NOAA]
+            "latitude"  : [43.6, 43.66, 43.7],
+            "longitude" : [-70.3, -70.25, -70.2],
+            "station"   : [FORE, NOAA, JORDAN]
         }
     )
 
-    assert [each.record.station for each in steps.gomofs(config, stations)] == [FORE]
+    assert [each.record.station for each in steps.gomofs(config, stations)] == [
+        FORE, NOAA
+    ]
 
 
-def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomofs(
+def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_a_pixel_source(
     monkeypatch: MonkeyPatch
 ):
     """
     Asserts that `heads` keeps the pixels of each gauge whose head reads
-    EC2015 or GoMOFS and of no gauge read from NOAA, and hands `Heads` the
-    predictions, the series, and GoMOFS's levels by their stations, and each
-    pass's keys beside its time.
+    EC2015, FES2022, or GoMOFS and of no gauge read from NOAA, and hands
+    `Heads` the predictions, the series, and GoMOFS's levels by their
+    stations, and each pass's keys beside its time.
     """
     kept  : list[object]      = []
     given : dict[str, object] = {}
@@ -121,7 +127,8 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
                 source = HeadSource.EC2015
             ),
             FORE   : Head(source=HeadSource.GOMOFS),
-            NOAA   : Head(source=HeadSource.NOAA, station="8423898")
+            NOAA   : Head(source=HeadSource.NOAA, station="8423898"),
+            BATH   : Head(source=HeadSource.FES)
         }
     )
 
@@ -152,7 +159,7 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
             "time"         : [datetime(2025, 8, 1, tzinfo=UTC)]
         }
     )
-    stations = DataFrame({"station": [JORDAN, NOAA, FORE]})
+    stations = DataFrame({"station": [JORDAN, NOAA, FORE, BATH]})
 
     result = steps.heads(
         config      = config,
@@ -166,7 +173,7 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
     )
 
     assert result == "frame"
-    assert kept == [JORDAN, FORE]
+    assert kept == [JORDAN, FORE, BATH]
     assert given["pixels"] == "pixels"
     assert given["config"] is config
     assert given["database"] == "database"

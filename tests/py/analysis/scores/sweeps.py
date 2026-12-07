@@ -1,31 +1,59 @@
 """
 Pins how `Sweep` reduces each pass under every setting of a grid, covering
 the residual each setting gives against the height the `heights` step gives
-under that setting, the passes the default run leaves unpaired, and the
-samples read one gauge at a time.
+under that setting, the level each transfer pairs a pass with, the passes
+the default run leaves unpaired, and the samples read a slice of one gauge's
+passes at a time.
 """
 
-from collections.abc import Iterable
 from common.geodesy  import converting
+from common.granules import STARTED
 from common.samples  import kept, sample
-from pathlib         import Path
-from polars          import DataFrame, LazyFrame, col
-from pytest          import MonkeyPatch, approx, fixture, mark
+from datetime        import UTC, timedelta
+from polars          import DataFrame, col, lit
+from pytest          import MonkeyPatch, approx, fixture, mark, param
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
+from tidemark.analysis.scores          import sweeps
 from tidemark.analysis.scores.grids    import Choice, Grid
 from tidemark.analysis.scores.steps    import sweep
 from tidemark.analysis.scores.sweeps   import KEYS, Sweep
+from tidemark.analysis.tides.heads     import Waters
 from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY, StationFrame
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.nowcasts  import GomofsNowcasts
 from tidemark.sources.storage.store    import Snapshot, Store
 from tidemark.sources.swot             import steps
 from tidemark.sources.swot.frames      import CrossingSchema, Half
 from tidemark.sources.swot.samples     import Samples
 
-GAUGE = "NWLON_8413320"
+TRANSFERRED = Grid(
+    choices = [
+        Choice(
+            name   = "transfer",
+            reason = "No transfer and each transfer",
+            values = [{}, {"transfer": "fes"}, {"transfer": "gomofs"}]
+        )
+    ],
+    plain_radius_m = 20_000,
+    transferred    = ["transfer"]
+)
+GAUGE  = "NWLON_8413320"
+GAUGED = 0.25
+"""
+The water each transfer sets at the gauge at every pass.
+"""
+HEAD = 0.1
+"""
+How far the level the default run pairs a pass with stands above the
+gauge's own.
+"""
 LEVEL = 0.5
-GRID  = Grid(
+TIDE  = 0.3
+"""
+The FES2022 tide each sample carries.
+"""
+GRID = Grid(
     choices = [
         Choice(
             name   = "radius",
@@ -46,7 +74,9 @@ GRID  = Grid(
                 {"reduction": "linear"}
             ]
         )
-    ]
+    ],
+    plain_radius_m = 20_000,
+    transferred    = []
 )
 
 
@@ -59,12 +89,28 @@ def converted(data: Store, monkeypatch: MonkeyPatch):
     converting(monkeypatch)
 
 
-def around(*cycles: int):
+@fixture(autouse=True)
+def gauged(monkeypatch: MonkeyPatch):
+    """
+    Sets the water each transfer sets at the gauge at `GAUGED` at every
+    pass, so the sweep fits no tide.
+    """
+    monkeypatch.setattr(
+        Waters,
+        "gauged",
+        lambda self, source, station: self.over(station).with_columns(
+            gauge = lit(GAUGED)
+        )
+    )
+
+
+def around(*cycles: int, surface: str = "open_ocean"):
     """
     Keeps nine Level 2 samples of each of `cycles` on three lines leaving
     the gauge 120 degrees apart, 1, 2, and 4 km out, each a centimeter
-    higher than the one before, so the gauge sits inside them and the radius
-    of 3 km leaves the outer three out.
+    higher than the one before and carrying an FES2022 tide of `TIDE`, so
+    the gauge sits inside them and the radius of 3 km leaves the outer three
+    out, each over `surface`.
     """
     kept(
         Level.L2,
@@ -75,7 +121,9 @@ def around(*cycles: int):
                 azimuth      = 120.0 * line,
                 cycle_number = cycle,
                 meters       = meters,
-                seconds      = (3 * line + step) / 10
+                seconds      = (3 * line + step) / 10,
+                surface      = surface,
+                tide         = TIDE
             )
             for cycle in cycles
             for line in range(3)
@@ -115,11 +163,13 @@ def heights(config: PipelineConfig) -> DataFrame:
 
 def paired(*cycles: int) -> DataFrame:
     """
-    Pairs the pass of each of `cycles` with a level of `LEVEL`.
+    Pairs the pass of each of `cycles` with a level of `LEVEL`, `HEAD` above
+    the gauge's own.
     """
     return DataFrame(
         {
             "cycle_number" : list(cycles),
+            "gauge_navd88" : [LEVEL - HEAD] * len(cycles),
             "level_navd88" : [LEVEL] * len(cycles),
             "pass_number"  : [214] * len(cycles),
             KEY            : [GAUGE] * len(cycles)
@@ -127,21 +177,26 @@ def paired(*cycles: int) -> DataFrame:
     )
 
 
-def swept(*cycles: int, grid: Grid = GRID) -> Sweep:
+def scoring(config: PipelineConfig, *cycles: int) -> tuple[object, ...]:
     """
-    Reads the samples the test kept into a sweep of `grid` over the default
-    settings, pairing the pass of each of `cycles` with a level of `LEVEL`.
+    Gathers what the `sweep` step reads under `config`, pairing the pass of
+    each of `cycles` with a level of `LEVEL`, where GoMOFS holds no cells
+    around any gauge.
     """
-    config = PipelineConfig()
+    stations = Catalog.shipped().stations
 
-    return Sweep.read(
+    return (
         config,
-        steps.geoid().record,
-        grid,
+        steps.geoid(),
+        [
+            Snapshot.of(GomofsNowcasts.over(config, station, stations))
+            for station in config.nowcasted
+        ],
         heights(config),
         paired(*cycles),
         Snapshot.of(Samples.over(config=config)),
-        Catalog.shipped().stations
+        [],
+        stations
     )
 
 
@@ -175,6 +230,33 @@ def test_each_setting_gives_the_residual_the_heights_step_gives_under_it():
         )
 
 
+def swept(*cycles: int, grid: Grid = GRID) -> Sweep:
+    """
+    Reads the samples the test kept into a sweep of `grid` over the default
+    settings, pairing the pass of each of `cycles` with a level of `LEVEL`,
+    where GoMOFS holds no cells around the gauge.
+    """
+    config   = PipelineConfig()
+    stations = Catalog.shipped().stations
+    reduced  = heights(config)
+    waters   = Waters(
+        config   = config,
+        nowcasts = {GAUGE: GomofsNowcasts.over(config, GAUGE, stations)},
+        passes   = reduced.select(KEY, "cycle_number", "pass_number", "time"),
+        series   = {},
+        stations = stations.filter(col(KEY) == GAUGE)
+    )
+
+    return Sweep.read(
+        config,
+        steps.geoid().record,
+        Sweep.paired(reduced, paired(*cycles), GAUGE, waters),
+        Snapshot.of(Samples.over(config=config)),
+        [chosen for _, chosen in grid.settings(config)],
+        waters
+    )
+
+
 def test_a_pass_the_default_run_leaves_unpaired_gives_no_residual():
     """
     Asserts that a pass whose samples the sweep reads but which the default
@@ -187,6 +269,18 @@ def test_a_pass_the_default_run_leaves_unpaired_gives_no_residual():
                  .unique()
                  .to_dicts()
     ) == [{"cycle_number": 29, "pass_number": 214, KEY: GAUGE}]
+
+
+def test_a_pass_whose_samples_carry_no_fes_tide_drops_out_under_its_transfer():
+    """
+    Asserts that a pass whose samples all lie over continental water, where
+    the product gives no FES2022 ocean tide, gives no residual under the
+    tide-referenced transfer, while it pairs under no transfer and under
+    GoMOFS, which holds no cells around the gauge.
+    """
+    around(29, surface="continental_water")
+
+    assert swept(29, grid=TRANSFERRED).residuals["setting"].to_list() == [0, 2]
 
 
 def test_a_radius_keeping_no_sample_gives_no_residual():
@@ -202,10 +296,67 @@ def test_a_radius_keeping_no_sample_gives_no_residual():
                 reason = "A radius inside the nearest sample and one beyond it",
                 values = [{"radius_m": 500}, {"radius_m": 5_000}]
             )
-        ]
+        ],
+        plain_radius_m = 20_000,
+        transferred    = []
     )
 
     assert swept(29, grid=grid).residuals["setting"].to_list() == [1]
+
+
+def test_a_transfer_pairs_the_pass_with_the_gauge_s_level_moved_by_its_head():
+    """
+    Asserts that FES2022 pairs the pass with the gauge's own level plus the
+    median tide over the pass's samples less the tide at the gauge, in place
+    of the default's level, and that GoMOFS, holding no cells around the
+    gauge, pairs it with the default's level.
+    """
+    around(29)
+    plain, fes, gomofs = swept(29, grid=TRANSFERRED).residuals["residual"]
+
+    assert fes - plain == approx(HEAD - TIDE + GAUGED)
+    assert gomofs == plain
+
+
+@mark.parametrize(
+    ("north", "shift"),
+    [
+        param(0.0, HEAD - 0.4 + GAUGED, id="cell at the gauge"),
+        param(0.01, 0.0, id="cell past the farthest distance")
+    ]
+)
+def test_gomofs_pairs_the_pass_with_the_level_moved_by_its_water_where_it_reaches(
+    north : float,
+    shift : float
+):
+    """
+    Asserts that GoMOFS, holding one wet cell `north` degrees north of the
+    gauge whose fields set the water there at 0.4 m around the pass, pairs
+    the pass with the gauge's own level plus that water less the water at
+    the gauge where the cell lies at the gauge, and with the default's level
+    where it lies about 1.1 km off, past `max_cell_distance_m`.
+    """
+    around(29)
+    stations = Catalog.shipped().stations.filter(col(KEY) == GAUGE)
+    nowcasts = GomofsNowcasts.over(PipelineConfig(), GAUGE, stations)
+    nowcasts.directory.mkdir(parents=True)
+    stations.select(
+        col("latitude") + north,
+        "longitude",
+        column = lit(0),
+        row    = lit(0)
+    ).write_parquet(nowcasts.cells)
+
+    for hour in (0, 1):
+        DataFrame({"zeta": [0.4]}).write_parquet(
+            nowcasts.path(
+                STARTED.replace(minute=0, second=0, tzinfo=UTC) + timedelta(hours=hour)
+            )
+        )
+
+    plain, _, gomofs = swept(29, grid=TRANSFERRED).residuals["residual"]
+
+    assert gomofs - plain == approx(shift)
 
 
 def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(
@@ -213,40 +364,28 @@ def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(
 ):
     """
     Asserts that the `sweep` step reads the samples near each gauge it
-    scores apart from every other gauge's, each read naming one gauge.
+    scores apart from every other gauge's, each read naming one gauge and
+    holding at most `PASSES` of its passes.
     """
-    around(29)
+    around(29, 30)
     monkeypatch.setattr(Grid, "shipped", lambda: GRID)
-    config = PipelineConfig()
-    inputs = (
-        config,
-        steps.geoid(),
-        heights(config),
-        paired(29),
-        Snapshot.of(Samples.over(config=config)),
-        Catalog.shipped().stations
-    )
-    read = []
-    near = Samples.near
+    monkeypatch.setattr(sweeps, "PASSES", 1)
+    read   = []
+    reader = Sweep.read
 
-    def counted(
-        meters   : int,
-        stations : StationFrame,
-        tables   : Iterable[Path]
-    ) -> LazyFrame:
+    def counted(*given: object) -> Sweep:
         """
-        Records the gauges of each read before reading it.
+        Records the gauges and the passes of each read before reading it.
         """
-        read.append(stations[KEY].to_list())
+        *_, passes, _, _, waters = given
+        read.append((waters.stations[KEY].to_list(), passes["cycle_number"].to_list()))
 
-        return near(meters, stations, tables)
+        return reader(*given)
 
-    monkeypatch.setattr(Samples, "near", staticmethod(counted))
-    sweep(*inputs)
+    monkeypatch.setattr(Sweep, "read", counted)
+    sweep(*scoring(PipelineConfig(), 29, 30))
 
-    assert sorted(read) == sorted(
-        [[gauge] for gauge in [*config.scored_anchors, *config.spread_gauges]]
-    )
+    assert read == [([GAUGE], [29]), ([GAUGE], [30])]
 
 
 def test_the_sweep_step_scores_every_setting_beside_the_default(
@@ -261,14 +400,7 @@ def test_the_sweep_step_scores_every_setting_beside_the_default(
     around(29)
     monkeypatch.setattr(Grid, "shipped", lambda: GRID)
     config = PipelineConfig()
-    held   = sweep(
-        config,
-        steps.geoid(),
-        heights(config),
-        paired(29),
-        Snapshot.of(Samples.over(config=config)),
-        Catalog.shipped().stations
-    )
+    held   = sweep(*scoring(config, 29))
 
     assert held.default == [chosen for _, chosen in GRID.settings(config)].index(config)
     assert held.residuals.equals(swept(29).residuals)
@@ -277,3 +409,4 @@ def test_the_sweep_step_scores_every_setting_beside_the_default(
         "Hohonu_tide_Machias_radar"      : "Machias, ME",
         "Hohonu_tide_Machias_ultrasonic" : "Machias, ME"
     }
+

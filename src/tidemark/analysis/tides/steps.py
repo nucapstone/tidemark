@@ -24,9 +24,10 @@ from tidemark.analysis.pipeline.config   import HeadSource, PipelineConfig
 from tidemark.analysis.pipeline.graph    import checked
 from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
 from tidemark.analysis.tides.databases   import TidalDatabase
+from tidemark.analysis.tides.fits        import Tide
 from tidemark.analysis.tides.frames      import ConstituentFrame, GapFrame, HeadFrame, OutageFrame, ReferenceFrame
 from tidemark.analysis.tides.frames      import ReferenceSchema, Referenced, ShortenedFrame, ShortenedSchema
-from tidemark.analysis.tides.heads       import Heads, fitted, predicted, synthesized
+from tidemark.analysis.tides.heads       import Heads, PASS_KEYS, Waters, fitted, predicted, synthesized
 from tidemark.analysis.tides.references  import ReferenceCheck
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
@@ -298,6 +299,30 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                     )
                 ),
                 Branch(
+                    name       = "FES",
+                    operations = (
+                        Operation(
+                            does = "Keep the samples each pass reduces to its height",
+                            runs     = (Samples.taken,),
+                            settings = ("radius_m", "min_samples")
+                        ),
+                        Operation(
+                            does = (
+                                "Fit the tide to the gauge's own readings over the "
+                                "days its passes span, and take the median FES2022 "
+                                "tide over the pass's pixels less the fitted tide at "
+                                "the gauge about its mean"
+                            ),
+                            runs = (
+                                Heads.fes, Waters.transferred, Waters.gauged,
+                                Waters.watered, Waters.tide,
+                                Tide.solved, Tide.tidal
+                            ),
+                            settings = ("heads",)
+                        )
+                    )
+                ),
+                Branch(
                     name       = "GoMOFS",
                     operations = (
                         Operation(
@@ -315,8 +340,9 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                                 "nearest the gauge"
                             ),
                             runs = (
-                                Heads.gomofs, GomofsNowcasts.nearest,
-                                GomofsNowcasts.levels
+                                Heads.gomofs, Waters.transferred, Waters.refused,
+                                Waters.gauged, Waters.watered,
+                                GomofsNowcasts.nearest, GomofsNowcasts.levels
                             ),
                             settings = ("heads", "max_cell_distance_m")
                         )
@@ -366,20 +392,24 @@ def heads(
         FileNotFoundError: Where a head reads a predicted tide, the tidal
                            database, or GoMOFS's cells `tidemark fetch
                            tides` has not fetched.
-        ValueError: Where a head read from NOAA names a gauge NOAA does not
-                    operate, one read from EC2015 fits days a pass falls
-                    inside, or one read from GoMOFS names a gauge farther
-                    from GoMOFS's water than `max_cell_distance_m`.
+        ValueError: Where a head read from NOAA names a gauge NOAA does
+                    not operate, one read from EC2015 fits days a pass
+                    falls inside, one read from FES names a gauge whose
+                    readings are too short to fit, or one read from
+                    GoMOFS names a gauge farther from GoMOFS's water than
+                    `max_cell_distance_m`.
     """
     return Heads(
         config   = config,
         database = ec2015.record,
         nowcasts = {each.record.station: each.record for each in gomofs},
-        passes   = heights.select(KEY, "cycle_number", "pass_number", "time"),
+        passes   = heights.select(KEY, *PASS_KEYS, "time"),
         pixels   = samples.record.taken(
             config,
             stations.filter(
-                col(KEY).is_in(config.headed(HeadSource.EC2015, HeadSource.GOMOFS))
+                col(KEY).is_in(
+                    config.headed(HeadSource.EC2015, HeadSource.FES, HeadSource.GOMOFS)
+                )
             ),
             samples.paths
         ),
@@ -420,12 +450,16 @@ def ec2015(catalog: Catalog, config: PipelineConfig) -> Snapshot[TidalDatabase]:
     fetched = ("tidemark fetch tides",),
     summary = (
         "Records a checksum of GoMOFS's water level around each gauge a head reads "
-        "it at, so the heads step reruns when new hours arrive."
+        "it at and each gauge the sweep scores, so the heads and sweep steps rerun "
+        "when new hours arrive."
     ),
     operations = (
         Operation(
             runs     = (GomofsNowcasts.over, Snapshot.of),
-            settings = ("heads", "reach_m", "unsmoothed_reach_m")
+            settings = (
+                "heads", "reach_m", "scored_anchors",
+                "spread_gauges", "unsmoothed_reach_m"
+            )
         ),
     )
 )
@@ -436,17 +470,17 @@ def gomofs(
 ) -> list[Snapshot[GomofsNowcasts]]:
     """
     Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps
-    under `data/gauges/gomofs/` around each gauge a head read from GoMOFS
-    reads, on every run.
+    under `data/gauges/gomofs/` around each gauge `PipelineConfig.nowcasted`
+    names, on every run.
 
     Args:
-        config: The settings naming each gauge's head and the reach of each
-                grid.
+        config: The settings naming each gauge's head, the gauges a sweep
+                scores, and the reach of each grid.
         stations: Every gauge the catalog holds.
     """
     return [
         Snapshot.of(GomofsNowcasts.over(config, station, stations))
-        for station in config.headed(HeadSource.GOMOFS)
+        for station in config.nowcasted
     ]
 
 

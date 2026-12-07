@@ -9,9 +9,9 @@ the fit leaves out, and the stations whose predictions a fetch keeps.
 
 from common.series   import saved, utc
 from common.services import FLAGGED, erddap_readings
-from common.tides    import TIDED, tidal
+from common.tides    import TIDED, astronomical, tidal
 from copy            import deepcopy
-from datetime        import date, timedelta
+from datetime        import date, datetime, timedelta
 from numpy           import arange, array, deg2rad, exp, mean, median, sqrt
 from polars          import DataFrame, LazyFrame, Series
 from pytest          import MonkeyPatch, approx, fixture, raises
@@ -163,6 +163,32 @@ def modeled(heads: Heads) -> Heads:
     )
 
 
+@fixture
+def detided(heads: Heads) -> Heads:
+    """
+    Sets the head of the gauge `heads` passes over on FES2022, with its
+    passes moved 45 days apart, so the readings they span fit, and three
+    pixels on the first pass carrying an FES2022 tide, one of them over land
+    with none, and one on the second pass with none.
+    """
+    return heads.model_copy(
+        update = {
+            "config" : PipelineConfig(heads={TIDED: Head(source=HeadSource.FES)}),
+            "passes" : heads.passes.with_columns(
+                time = Series([utc(2025, 6, 10, 3), LATER])
+            ),
+            "pixels" : LazyFrame(
+                {
+                    "pass_number"  : [7] * 4,
+                    KEY            : [TIDED] * 4,
+                    "cycle_number" : [1, 1, 1, 2],
+                    "tide_fes"     : [0.2, 0.6, None, None]
+                }
+            )
+        }
+    )
+
+
 def test_a_fetch_keeps_the_named_station_and_the_gauge_s_own():
     """
     Asserts that the default heads read Fort Point's predictions and Seavey
@@ -232,6 +258,37 @@ def test_ec2015_refuses_a_pass_inside_the_days_it_fits(heads: Heads):
         inside.frame
 
 
+def test_fes_refuses_a_gauge_whose_passes_span_too_few_days_to_fit(detided: Heads):
+    """
+    Asserts that a gauge whose passes span a day, too few for the fit to
+    separate M2 from S2, raises, naming the gauge.
+    """
+    near = detided.model_copy(
+        update = {
+            "passes": detided.passes.with_columns(
+                time = Series([LATER, LATER + timedelta(days=1)])
+            )
+        }
+    )
+
+    with raises(ValueError, match=f"{TIDED}'s readings over the days its passes span"):
+        near.frame
+
+
+def test_fes_takes_the_pixels_median_tide_less_the_gauge_s_about_its_mean(
+    detided: Heads
+):
+    """
+    Asserts that FES2022's head is the median tide over the pass's pixels
+    holding one less the tide the gauge's fit predicts at the pass's instant
+    about the fit's mean, within the centimeter of noise the readings carry,
+    and that a pass none of whose pixels holds a tide takes no head.
+    """
+    assert detided.frame.select("cycle_number", "head", "source").rows() == [
+        (1, approx(0.4 - tide_at(utc(2025, 6, 10, 3)), abs=0.01), "fes")
+    ]
+
+
 def test_gomofs_refuses_a_gauge_farther_from_its_water_than_the_setting(modeled: Heads):
     """
     Asserts that a gauge whose nearest wet cell lies past
@@ -259,23 +316,6 @@ def test_gomofs_takes_the_pixels_median_level_less_the_gauge_s_at_the_instant(
     assert modeled.frame.select("cycle_number", "head", "source").rows() == [
         (1, approx(2.0 - 0.2), "gomofs")
     ]
-
-
-def test_noaa_refuses_a_gauge_noaa_does_not_operate(heads: Heads):
-    """
-    Asserts that a head read from NOAA at a gauge with no CO-OPS identifier
-    raises.
-    """
-    other = heads.model_copy(
-        update = {
-            "config": PipelineConfig(
-                heads = {TIDED: Head(source=HeadSource.NOAA, station="8423898")}
-            )
-        }
-    )
-
-    with raises(ValueError, match="is no NOAA station"):
-        other.frame
 
 
 @travel("2025-08-01")
@@ -324,6 +364,23 @@ def test_noaa_takes_the_named_station_s_tide_less_the_gauge_s(
     ]
 
 
+def test_noaa_refuses_a_gauge_noaa_does_not_operate(heads: Heads):
+    """
+    Asserts that a head read from NOAA at a gauge with no CO-OPS identifier
+    raises.
+    """
+    other = heads.model_copy(
+        update = {
+            "config": PipelineConfig(
+                heads = {TIDED: Head(source=HeadSource.NOAA, station="8423898")}
+            )
+        }
+    )
+
+    with raises(ValueError, match="is no NOAA station"):
+        other.frame
+
+
 def test_the_fit_leaves_out_a_reading_a_qartod_test_failed(data: object):
     """
     Asserts that a reading far off the tide, which a QARTOD test failed,
@@ -366,3 +423,12 @@ def test_the_fit_reads_the_tide_back_at_the_readings_it_fits(data: object):
     tide         = reconstruct(window["time"].to_numpy(), fit, verbose=False).h
 
     assert sqrt(mean((tide - window["navd88_meters"].to_numpy()) ** 2)) < 0.015
+
+
+def tide_at(instant: datetime) -> float:
+    """
+    Reads the tide `tidal` sets its readings on at `instant` about their 0.1
+    m level, without the noise.
+    """
+    return astronomical((instant - utc(2025, 6, 1)).total_seconds() / 3_600)
+

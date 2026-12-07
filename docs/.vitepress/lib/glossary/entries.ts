@@ -111,6 +111,14 @@ const TERMS: Record<string, Entry> = {
                + 'crosses, are what an estimate of its sensor elevation is fitted to.'
   },
 
+  'model-difference transfer': {
+    aliases    : ['model-difference transfers'],
+    definition : 'Moving a pass’s height to a gauge by the difference in water level a forecast '
+               + 'model gives between the pass’s pixels and the gauge at the pass’s instant. It takes '
+               + 'out the surge and the river flow between them as well as the tide.',
+    href       : pageRoute('methods', 'tuning')
+  },
+
   MLLW: {
     aliases    : ['mean lower low water'],
     definition : 'The tidal datum that averages the lower of each day’s two low tides. A '
@@ -222,6 +230,15 @@ const TERMS: Record<string, Entry> = {
                + 'rises and falls. A low-cost one measures the distance down to the water rather '
                + 'than an elevation.',
     href       : pageRoute('background', 'network')
+  },
+
+  'tide-referenced transfer': {
+    aliases    : ['tide-referenced transfers'],
+    definition : 'Moving a pass’s height to a gauge by the median tide a tide model gives its '
+               + 'pixels less the tide the gauge’s own record predicts at the pass’s instant. Pixels '
+               + 'farther out then stand in for those beside the gauge without the tide between them '
+               + 'biasing the height.',
+    href       : pageRoute('methods', 'tuning')
   },
 
   VDatum: {

@@ -25,7 +25,9 @@ GRID = Grid(
             reason = "Two radii",
             values = [{"radius_m": 3_000}, {"radius_m": 5_000}]
         )
-    ]
+    ],
+    plain_radius_m = 20_000,
+    transferred    = []
 )
 
 # Each gauge's noise in units of a setting's amplitude, two passes on each
@@ -56,7 +58,7 @@ def sweep(monkeypatch: MonkeyPatch) -> HeldOut:
                     KEY            : station
                 }
                 for setting, amplitude in enumerate((0.04, 0.05))
-                for station in [*config.scored_anchors, *config.spread_gauges]
+                for station in config.scored_gauges
                 for cycle, noise in enumerate(NOISE)
             ]
         ),

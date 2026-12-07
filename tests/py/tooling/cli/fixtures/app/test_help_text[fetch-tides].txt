@@ -5,9 +5,9 @@ names them: the EC2015 tidal database Szpilka and colleagues computed, cut to
 the box around every gauge's reach into data/gauges/ec2015/, NOAA's six-minute  
 predicted tide on MSL at each harmonic station a head read from NOAA reads, each
 year from SWOT's launch on into data/gauges/predictions/, and the water level   
-GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut  
-from NCEI's archive to the box around the gauge's reach into                    
-data/gauges/gomofs/.                                                            
+GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads and   
+each gauge the sweep scores, whose GoMOFS transfer reads it, cut from NCEI's    
+archive to the box around the gauge's reach into data/gauges/gomofs/.           
 
 The database downloads where the directory does not hold its cut yet, or under  
 --refresh in any case, and is kept only once its SHA-256 digest matches the one 
