@@ -2028,7 +2028,7 @@
         "promises" : null,
 
         "says":
-            "Reduces each pass the default run pairs at each gauge `scored_anchors` and `spread_gauges` name under every setting the shipped grid yields, as `Sweep` sets out, beside the settings that score them",
+            "Reduces each pass the default run pairs at each gauge `scored_anchors` and `spread_gauges` name under every setting the shipped grid yields, one gauge at a time, as `Sweep.scored` sets out, beside the settings that score them",
 
         "process": {
             "named": true,
