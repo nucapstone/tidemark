@@ -25,10 +25,12 @@ from fnmatch         import fnmatch
 from pathlib         import Path
 from polars          import DataFrame, Int64
 from pydantic        import TypeAdapter, ValidationError
-from pytest          import mark, param, raises
+from pytest          import MonkeyPatch, mark, param, raises
 
+from tidemark.analysis.pipeline        import config
 from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
 from tidemark.analysis.pipeline.config import Reference, Span, Surface, Uncertainty, Variant, read, to_kebab, written
+from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
 
 
@@ -307,6 +309,50 @@ def test_refuses_a_key_the_model_does_not_declare(manifest: ManifestWriter):
 
     with raises(ValidationError, match="radius-km"):
         PipelineConfig()
+
+
+@mark.usefixtures("data")
+def test_a_file_is_parsed_once_however_many_models_read_it(
+    manifest    : ManifestWriter,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that building a model again reads the table already parsed.
+    """
+    parsed = []
+    source = config.PyprojectTomlConfigSettingsSource
+    monkeypatch.setattr(
+        config,
+        "PyprojectTomlConfigSettingsSource",
+        lambda cls, path: (parsed.append(path), source(cls, path))[1]
+    )
+    manifest("[tool.tidemark]\nradius-m = 250\n")
+
+    assert PipelineConfig().radius_m == PipelineConfig().radius_m == 250
+    assert len(parsed)               == 1
+
+
+@mark.usefixtures("data")
+def test_a_clone_at_another_path_is_read_for_its_own_file(
+    manifest    : ManifestWriter,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a process pointed at another clone reads that clone's
+    `pyproject.toml` rather than the table parsed for the first.
+    """
+    manifest("[tool.tidemark]\nradius-m = 250\n")
+    assert PipelineConfig().radius_m == 250
+
+    other = tmp_path / "other"
+    other.mkdir()
+    (
+        other / "pyproject.toml"
+    ).write_text("[tool.tidemark]\nradius-m = 300\n", encoding="utf-8")
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: other))
+
+    assert PipelineConfig().radius_m == 300
 
 
 @mark.usefixtures("data")
