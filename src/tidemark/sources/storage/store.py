@@ -1078,6 +1078,15 @@ class Snapshot[R: BaseModel](
         return cls(fingerprint=record.fingerprint, record=record)
 
 
+@cache
+def origin() -> str:
+    """
+    Reads the URL of the install record once, since it holds for the life of
+    the process.
+    """
+    return distribution("tidemark").origin.url
+
+
 class Store(BaseModel, extra="forbid"):
     """
     The repository's `data/` directory, under which each source keeps its
@@ -1403,7 +1412,7 @@ class Store(BaseModel, extra="forbid"):
             The repository root, which is what makes every directory below
             it resolve the same from any working directory.
         """
-        return Path.from_uri(distribution("tidemark").origin.url)
+        return Path.from_uri(origin())
 
     @staticmethod
     def revisions(directory: Path) -> Path:

@@ -9,11 +9,13 @@ ends before it starts.
 """
 
 from collections.abc   import Mapping
+from functools         import cache
 from cyclopts          import Parameter
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
 from numpy             import isfinite, nan, nanmedian, ndarray, where
 from numpy.random      import Generator, default_rng
+from pathlib           import Path
 from polars            import Expr, String, col, lit
 from pydantic          import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 from pydantic_core     import to_jsonable_python
@@ -519,6 +521,18 @@ class Variant(StrEnum):
         return 8 if self is Variant.UNSMOOTHED else 1
 
 
+@cache
+def pyproject(
+    settings_cls : type[BaseSettings],
+    path         : Path
+) -> PyprojectTomlConfigSettingsSource:
+    """
+    Parses the `pyproject.toml` at `path` once for each settings class, so
+    a model built again reads the table it already holds.
+    """
+    return PyprojectTomlConfigSettingsSource(settings_cls, path)
+
+
 class PipelineConfig(
     BaseSettings,
     alias_generator             = to_kebab,
@@ -819,10 +833,7 @@ class PipelineConfig(
         """
         return (
             init_settings,
-            PyprojectTomlConfigSettingsSource(
-                settings_cls,
-                Store.repository() / "pyproject.toml"
-            )
+            pyproject(settings_cls, Store.repository() / "pyproject.toml")
         )
 
     @model_validator(mode="after")
