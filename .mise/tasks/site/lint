@@ -20,30 +20,29 @@ sources=(docs/.vitepress tests/site docs/classroom/presentations docs/kit)
 
 mkdir -p "$scratch"
 
-# Tailwind builds its canonical-class tables on the first check, which costs
-# about 4 s, and each covered file adds more. The rule runs apart from the
-# others, on the files whose content, path, or inputs changed since it last
-# passed over them.
-jq --arg rule "$canonical" 'del(.overrides[].rules[$rule])' "$config" > "$scratch/main.json"
+jq --arg rule "$canonical" \
+  'del(.overrides[].rules[$rule])' \
+  "$config" > "$scratch/main.json"
 jq --arg rule "$canonical" '{
   categories : {correctness: "off"},
   jsPlugins,
-  overrides  : [.overrides[] | select(.rules | has($rule)) | .rules |= {($rule): .[$rule]}],
+  overrides  : [
+    .overrides[]
+    | select(.rules | has($rule))
+    | .rules |= {($rule): .[$rule]}
+  ],
   settings
 }' "$config" > "$scratch/canonical.json"
+jq -e '.overrides | length > 0' "$scratch/canonical.json" > /dev/null
 
-inputs=$({
-  git ls-files -co --exclude-standard -- bun.lock '*.css'
-  echo "$config"
-} | sort -u)
 environment=$({
   node_modules/.bin/oxlint --version
-  echo "${inputs}" | xargs cat | shasum
+  git ls-files -co --exclude-standard -- "$config" bun.lock '*.css' | xargs cat
 } | shasum)
 
-sheets=$(git ls-files -co --exclude-standard -- "${sources[@]}" \
+scripts=$(git ls-files -co --exclude-standard -- "${sources[@]}" \
   | grep -E '\.(c|m)?(j|t)sx?$|\.vue$' || true)
-keys=$(paste -d ' ' <(git hash-object --stdin-paths <<< "$sheets") <(echo "$sheets"))
+keys=$(paste -d ' ' <(git hash-object --stdin-paths <<< "$scripts") <(echo "$scripts"))
 
 cache="$scratch/canonical-clean"
 known=/dev/null
@@ -57,8 +56,8 @@ done < <(grep -vxFf "$known" <<< "$keys" | cut -d ' ' -f 2- || true)
 
 node_modules/.bin/oxlint \
   --config "$scratch/main.json" \
-  --type-aware \
   --format "$format" \
+  --type-aware \
   "$@" \
   "${sources[@]}"
 
