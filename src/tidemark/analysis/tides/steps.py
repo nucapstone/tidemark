@@ -310,8 +310,8 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                             does = (
                                 "Fit the tide to the gauge's own readings over the "
                                 "days its passes span, and take the median FES2022 "
-                                "tide over the pass's pixels less the fitted tide at "
-                                "the gauge about its mean"
+                                "tide over the pass's pixels less the fitted "
+                                "short-period tide at the gauge about its mean"
                             ),
                             runs = (
                                 Heads.fes, Waters.transferred, Waters.gauged,

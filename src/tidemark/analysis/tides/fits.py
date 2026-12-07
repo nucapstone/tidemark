@@ -88,7 +88,8 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         Marks each constituent the fit keeps that is long-period, its first
         Doodson number, the species counting its cycles in a lunar day, zero
         in the table of constituents UTide reads from Foreman (1977), which
-        covers SA, SSA, MSM, MM, MSF, and MF.
+        covers SA, SSA, MSM, MM, MSF, and MF beside Z0, the mean, which
+        `constit="auto"` never picks.
 
         Returns:
             One flag per constituent, in the order of `coefficients`.
