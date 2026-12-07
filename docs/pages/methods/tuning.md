@@ -10,7 +10,7 @@ The file `grid.toml` in `tidemark.analysis.scores` writes down each choice the s
 
 Each transfer crosses every value of every other choice, so at 20 km and under a setting with a transfer differs from the one without it in its head alone, and the sweep reads the samples of a selection once for every transfer, reducing them once for each clip and reduction.
 
-The sweep reads the samples of at most `PASSES` passes over one gauge at once, so only those samples sit in memory, since the samples within 50 km of a gauge on the open coast fill several gigabytes.
+The sweep reads the samples of at most `PASSES` passes over one gauge at once, so only those samples sit in memory, since the samples within 50 km of a gauge on the open coast fill several gigabytes. The residuals of every setting still sit in memory together, so the sweep and `mise run data:tune` each take about 13 GB.
 
 ## Moving a Height to the Gauge
 
