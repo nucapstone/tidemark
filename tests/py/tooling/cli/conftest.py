@@ -2,8 +2,7 @@
 Holds the fixtures the command tests share, `landing`, running a command
 from the folder holding the test's own data root, `opened`, recording each
 step the bars a command draws counted, `rebuilding`, posing what a rebuild
-of a shipped record computes, `sourced`, handing every case the code digests
-`digests` reads once for the worker, `revisited`, a store of a few files
+of a shipped record computes, `revisited`, a store of a few files
 every table `tidemark compare` and `tidemark measure` write is rebuilt from,
 and `rebuilt`, rebuilding that store whole or as two shares.
 """
@@ -20,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime           import timedelta
 from pathlib            import Path
 from polars             import DataFrame
-from pytest             import FixtureRequest, MonkeyPatch, fixture
+from pytest             import MonkeyPatch, fixture
 from rich.progress      import Progress
 from shutil             import rmtree
 
@@ -35,7 +34,6 @@ from tidemark.sources.storage.tables   import Tables
 from tidemark.sources.swot             import origins, steps
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.origins     import Origins
-from tidemark.sources.swot.samples     import Sampling
 from tidemark.sources.swot.schemas     import Parts, Subset
 
 APART = timedelta(days=3)
@@ -45,17 +43,6 @@ shorter than SWOT's repeat period so the four passes span less than the
 14.77 days `Tide.shortest` sets, and the series of a few readings each day
 takes no tide fit.
 """
-
-
-@fixture(scope="session")
-def digests() -> frozendict[str, str]:
-    """
-    Reads the code digests `Sampling.sourced` reads, once for the worker.
-
-    Returns:
-        Each digest, under the definition's name or the module's.
-    """
-    return Sampling.sourced()
 
 
 @fixture
@@ -145,20 +132,6 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
         return handed
 
     return point
-
-
-@fixture(autouse=True)
-def sourced(
-    digests     : frozendict[str, str],
-    monkeypatch : MonkeyPatch,
-    request     : FixtureRequest
-):
-    """
-    Points `Sampling.sourced` at `digests` for every case but one carrying
-    the `afresh` mark, which reads each digest from the source again.
-    """
-    if not request.node.get_closest_marker("afresh"):
-        monkeypatch.setattr(Sampling, "sourced", classmethod(lambda cls: digests))
 
 
 @fixture

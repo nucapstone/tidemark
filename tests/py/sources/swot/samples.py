@@ -1011,6 +1011,28 @@ def test_a_module_digest_changes_with_its_classes_and_imports(
     ) is kept
 
 
+def test_the_sources_read_once_until_a_module_is_rewritten(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Sampling.sourced` hands back the digests it read before
+    while no module changes, and reads the new ones once a module's source
+    does.
+    """
+    module = tmp_path / "rewritten.py"
+    module.write_text("def read() -> int:\n    return 1\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setattr(Sampling, "definitions", ("rewritten:read",))
+    before = Sampling.sourced()
+    module.write_text("def read() -> int:\n    return 2\n", encoding="utf-8")
+
+    assert (
+        Sampling.sourced() is not before,
+        Sampling.sourced() is Sampling.sourced()
+    ) == (True, True)
+
+
 def test_the_sources_refuse_a_definition_its_module_does_not_hold(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
