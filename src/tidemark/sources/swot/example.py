@@ -11,14 +11,12 @@ from polars       import Int64, LazyFrame, all_horizontal, col, concat, len as c
 from pydantic     import BaseModel
 from typing       import ClassVar, Self
 
-from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Reach
 
 
 class Example(BaseModel, extra="forbid"):
@@ -84,10 +82,9 @@ class Example(BaseModel, extra="forbid"):
         gauge's other pass otherwise, unless `TALK` names the gauge's only
         pass.
 
-        Each sample sits east and north of the gauge in meters, measured
-        along and across true north as `Position.track_offsets` splits the
-        angle toward it, on the sphere's radius. Its line is the rank of
-        its instant among the pass's lines, land's included. The grid is the
+        Each sample sits east and north of the gauge in meters, as
+        `Samples.near` measures it. Its line is the rank of its instant
+        among the pass's lines, land's included. The grid is the
         least-squares fit of those offsets to the line and the cross-track
         distance, which places any line and any distance across the swath on
         the page.
@@ -111,17 +108,10 @@ class Example(BaseModel, extra="forbid"):
         ).filter(
             col("ancillary_surface_classification_flag") != Surface.LAND
         )
-        north, east = (
-            Reach.RADIUS * angle
-            for angle in Position(gauge["latitude"], gauge["longitude"]).track_offsets(
-                0.0,
-                Position(kept["latitude"].to_numpy(), kept["longitude"].to_numpy())
-            )
-        )
         design = column_stack(
             [ones(len(kept)), *kept.select("line", "cross_track_distance").to_numpy().T]
         )
-        fitted = lstsq(design, column_stack([east, north]), rcond=None)[0]
+        fitted = lstsq(design, kept.select("east", "north").to_numpy(), rcond=None)[0]
 
         return {
             "cycle": kept["cycle_number"][0],
@@ -152,11 +142,11 @@ class Example(BaseModel, extra="forbid"):
                 "coast"    : kept["coastline_distance"].round(1).to_list(),
                 "cross"    : kept["cross_track_distance"].round(1).to_list(),
                 "distance" : kept["distance"].round(1).to_list(),
-                "east"     : east.round(1).tolist(),
+                "east"     : kept["east"].round(1).to_list(),
                 "error"    : kept["sample_uncertainty"].round(4).to_list(),
                 "height"   : kept["height_ellipsoid"].round(4).to_list(),
                 "line"     : kept["line"].to_list(),
-                "north"    : north.round(1).tolist(),
+                "north"    : kept["north"].round(1).to_list(),
                 "surface"  : kept["ancillary_surface_classification_flag"].to_list()
             }
         }
