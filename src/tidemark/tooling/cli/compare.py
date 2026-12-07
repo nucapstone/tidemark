@@ -64,7 +64,7 @@ def compare(
     beside the tide's reading of the gauge, and the fit at each NOAA station
     set against the constants NOAA publishes, over NOAA's years and over
     stretches as long as each low-cost gauge's record. It rebuilds the air
-    temperature fit as well, meaning each term of the fit of an ultrasonic
+    temperature fit as well, meaning each term of the fit of a low-cost
     gauge's error against the air temperature, the hour, and the season,
     the daily and the seasonal size of that error across every reading and
     at the passes, and the share of the full speed of sound correction that

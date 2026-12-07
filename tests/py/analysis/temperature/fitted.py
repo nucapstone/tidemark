@@ -6,7 +6,7 @@ closes on.
 from common.series import utc
 from datetime      import timedelta
 from numpy         import arange, cos, pi
-from polars        import DataFrame
+from polars        import DataFrame, lit
 
 from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.analysis.temperature.fits   import Warming
@@ -41,12 +41,15 @@ def test_the_ledger_counts_each_gauge_and_the_paired_readings_once():
     config = PipelineConfig(resamples=20)
     tables = Temperature(
         correction  = built.correction(config),
-        sensitivity = built.sensitivity(config),
-        sizes       = built.sizes([utc(2025, 6, 2, 12)])
+        sensitivity = built.sensitivity(config).with_columns(
+            reference_distance_m = lit(0.0),
+            sensor               = lit("ultrasonic")
+        ),
+        sizes = built.sizes([utc(2025, 6, 2, 12)])
     )
 
     assert [(item.label, item.count, item.rest) for item in tables.ledger.items] == [
-        ("correction.parquet", 1, ("gauge", "1 gauge")),
-        ("sensitivity.parquet", 6, ("term and gauge", "1 gauge")),
-        ("sizes.parquet", 2, ("gauge and instants", "120 readings"))
+        ("correction.parquet", 1, ("gauge and reference", "1 gauge")),
+        ("sensitivity.parquet", 6, ("term, gauge, and reference", "1 gauge")),
+        ("sizes.parquet", 2, ("gauge, reference, and instants", "120 readings"))
     ]

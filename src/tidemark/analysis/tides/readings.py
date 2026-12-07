@@ -15,7 +15,7 @@ from pydantic        import BaseModel
 from typing          import ClassVar
 
 from tidemark.analysis.matchup.pairing import Pairing, interpolated
-from tidemark.analysis.tides.fits      import Tide
+from tidemark.analysis.tides.fits      import Tide, bed_level
 from tidemark.analysis.tides.frames    import READ
 
 
@@ -60,16 +60,7 @@ class TidePair(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         its lowest screened reading on each day, or negative infinity where
         the gauge reads no dry bed, so every reading clears it.
         """
-        if not self.dry:
-            return -inf
-
-        return (
-            (
-                self.pairing.screened.group_by(col("time").dt.date())
-                    .agg(col("navd88_meters").min())
-            )["navd88_meters"]
-            .quantile(0.95)
-        )
+        return bed_level(self.pairing.screened) if self.dry else -inf
 
     @property
     def read(self) -> DataFrame:

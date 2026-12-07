@@ -182,8 +182,8 @@ anything.
 │                              at least 2, since the standard error of one     │
 │                              resample is undefined. [default: 1000]          │
 │ --screen-deviations FLOAT    The most standard deviations the difference     │
-│                              between an ultrasonic gauge and its reference   │
-│                              at one instant may sit from the median of every │
+│                              between a low-cost gauge and its reference at   │
+│                              one instant may sit from the median of every    │
 │                              such difference for the air temperature fit to  │
 │                              keep the instant, 10 by default, each standard  │
 │                              deviation read as Reduction.deviation reads     │

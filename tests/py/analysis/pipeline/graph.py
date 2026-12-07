@@ -851,7 +851,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "targets"       : ("catalog",),
         "traces"        : ("ground_tracks", "heights", "pairs"),
         "tracks"        : ("parts",),
-        "warming"       : ("heights", "series")
+        "warming"       : ("heights", "ratings", "series", "stations")
     }
 
 
