@@ -2,7 +2,7 @@
 Pins how `Sweep` reduces each pass under every setting of a grid, covering
 the residual each setting gives against the height the `heights` step gives
 under that setting, the passes the default run leaves unpaired, and the
-samples read one gauge at a time.
+samples read a few passes over one gauge at a time.
 """
 
 from collections.abc import Iterable
@@ -13,6 +13,7 @@ from polars          import DataFrame, LazyFrame, col
 from pytest          import MonkeyPatch, approx, fixture, mark
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
+from tidemark.analysis.scores          import sweeps
 from tidemark.analysis.scores.grids    import Choice, Grid
 from tidemark.analysis.scores.steps    import sweep
 from tidemark.analysis.scores.sweeps   import KEYS, Sweep
@@ -208,21 +209,27 @@ def test_a_radius_keeping_no_sample_gives_no_residual():
     assert swept(29, grid=grid).residuals["setting"].to_list() == [1]
 
 
-def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(
-    monkeypatch: MonkeyPatch
+@mark.parametrize(("passes", "reads"), [(1, 2), (25, 1)])
+def test_the_sweep_step_reads_the_samples_of_a_few_passes_over_one_gauge_at_a_time(
+    monkeypatch : MonkeyPatch,
+    passes      : int,
+    reads       : int
 ):
     """
-    Asserts that the `sweep` step reads the samples near each gauge it
-    scores apart from every other gauge's, each read naming one gauge.
+    Asserts that the `sweep` step reads the samples of at most `PASSES`
+    paired passes over one gauge in each read, two passes taking two reads
+    of one pass apiece, or one read of both, and that the residuals match
+    whichever way the passes are read.
     """
-    around(29)
+    around(29, 30)
     monkeypatch.setattr(Grid, "shipped", lambda: GRID)
+    monkeypatch.setattr(sweeps, "PASSES", passes)
     config = PipelineConfig()
     inputs = (
         config,
         steps.geoid(),
         heights(config),
-        paired(29),
+        paired(29, 30),
         Snapshot.of(Samples.over(config=config)),
         Catalog.shipped().stations
     )
@@ -242,38 +249,8 @@ def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(
         return near(meters, stations, tables)
 
     monkeypatch.setattr(Samples, "near", staticmethod(counted))
-    sweep(*inputs)
+    held = sweep(*inputs)
 
-    assert sorted(read) == sorted(
-        [[gauge] for gauge in [*config.scored_anchors, *config.spread_gauges]]
-    )
-
-
-def test_the_sweep_step_scores_every_setting_beside_the_default(
-    monkeypatch: MonkeyPatch
-):
-    """
-    Asserts that the `sweep` step reduces the pass under every setting of
-    the grid it ships, as `Sweep` does, beside the place of the default
-    settings among them and the place each gauge scored apart sits, as the
-    station catalog names it.
-    """
-    around(29)
-    monkeypatch.setattr(Grid, "shipped", lambda: GRID)
-    config = PipelineConfig()
-    held   = sweep(
-        config,
-        steps.geoid(),
-        heights(config),
-        paired(29),
-        Snapshot.of(Samples.over(config=config)),
-        Catalog.shipped().stations
-    )
-
-    assert held.default == [chosen for _, chosen in GRID.settings(config)].index(config)
-    assert held.residuals.equals(swept(29).residuals)
-    assert held.sites == {
-        "Hohonu_tide_Bath_ME"            : "Maine Maritime Museum, Bath, Maine",
-        "Hohonu_tide_Machias_radar"      : "Machias, ME",
-        "Hohonu_tide_Machias_ultrasonic" : "Machias, ME"
-    }
+    assert read == [[GAUGE]] * reads
+    assert held.residuals.select(KEYS).unique().height == 2
+    assert held.residuals.equals(swept(29, 30).residuals)

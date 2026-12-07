@@ -2,12 +2,12 @@
 Holds `Sweep`, the samples near one gauge a sweep scores, read once at the
 widest radius `Grid` takes, which reduces each pass under every setting of
 the grid to the residuals `HeldOut` scores, for the `sweep` step `tidemark
-run sweep` computes one gauge at a time.
+run sweep` computes a few passes over one gauge at a time.
 """
 
 from collections.abc import Iterator
 from itertools       import groupby
-from polars          import DataFrame, Float64, Int64, col, concat, lit
+from polars          import DataFrame, Float64, Int64, col, concat, lit, struct
 from pydantic        import BaseModel, InstanceOf
 from typing          import Self
 
@@ -25,6 +25,13 @@ from tidemark.sources.swot.samples          import Samples
 KEYS = [KEY, "cycle_number", "pass_number"]
 """
 The columns naming one pass at one gauge.
+"""
+
+PASSES = 25
+"""
+The most passes over one gauge a sweep reads the samples of at once, about
+a million samples within 20 km of an open-coast gauge, so a read holds
+about 0.2 GB.
 """
 
 NEAREST = 50
@@ -125,12 +132,12 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         stations : StationFrame
     ) -> Self:
         """
-        Reads the samples within the widest radius `grid` takes of each
-        gauge of `stations` that `scored_anchors` and `spread_gauges` name,
-        keeping the columns a selection of either level reads, and moves
-        each onto NAVD 88 at its own position and instant once, through the
-        frame change and the geoid the `heights` step applies, each of which
-        adds to the height.
+        Reads the samples of each pass `pairs` holds within the
+        widest radius `grid` takes of each gauge of `stations` that
+        `scored_anchors` and `spread_gauges` name, keeping the columns a
+        selection of either level reads, and moves each onto NAVD 88 at
+        its own position and instant once, through the frame change and the
+        geoid the `heights` step applies, each of which adds to the height.
 
         The frame change is read at a height of zero, since the scale of
         the transformation moves a height of tens of meters by less than
@@ -167,6 +174,15 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 ),
                 samples.paths
             )
+            .filter(
+                struct(KEYS).is_in(
+                    (
+                        pairs.select(struct(KEYS))
+                             .to_series()
+                             .implode()
+                    )
+                )
+            )
             .select(
                 *KEYS,
                 "time",
@@ -180,7 +196,9 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             .collect(engine="streaming")
         )
         moved = geoid.to_navd88(
-            FrameChange().to_nad83(near.with_columns(height_itrf2014=lit(0.0)))
+            FrameChange().to_nad83(
+                near.select("time", "latitude", "longitude", height_itrf2014=lit(0.0))
+            )
         )
 
         return cls(
@@ -274,12 +292,12 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     ) -> HeldOut:
         """
         Reduces each pass at each gauge `scored_anchors` and `spread_gauges`
-        name under every setting of `grid`, reading and reducing one gauge's
-        samples at a time, so only one gauge's samples sit in memory at
-        once. The residuals sit beside the settings naming the anchors and
-        the bootstrap that score them, the place of the setting `config`
-        names, which the grid holds, and the place each gauge scored apart
-        sits.
+        name under every setting of `grid`, reading and reducing the samples
+        of `PASSES` passes over one gauge at a time, so only those samples
+        sit in memory at once. The residuals sit beside the settings naming
+        the anchors and the bootstrap that score them, the place of the
+        setting `config` names, which the grid holds, and the place each
+        gauge scored apart sits.
 
         Args:
             config: The settings each setting lays its values over.
@@ -306,11 +324,16 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                         geoid,
                         grid,
                         heights,
-                        pairs,
+                        paired,
                         samples,
                         gauge
                     ).residuals
                     for gauge in gauges.partition_by(KEY, maintain_order=True)
+                    for paired in pairs.filter(
+                        col(KEY) == gauge[KEY].item()
+                    ).iter_slices(
+                        PASSES
+                    )
                 ]
             ).sort("setting", *KEYS),
             sites = frozendict(
