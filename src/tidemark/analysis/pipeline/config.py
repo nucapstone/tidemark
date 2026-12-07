@@ -320,19 +320,20 @@ class Reduction(StrEnum):
     square of its distance from the gauge, the two ways Fan and colleagues
     read SWOT at a gauge, though they state no power for the distance.
     `LINEAR` interpolates the samples linearly to the gauge across their
-    Delaunay triangulation, where Hay and colleagues interpolated the 2
-    km grid bilinearly to each buoy, and gives no height where the gauge
-    lies outside the samples. `GAUSSIAN` weights each sample by a Gaussian
-    of its distance whose standard deviation is half the search radius,
-    so a sample at the edge of the radius weighs e⁻² of one at the gauge.
-    `WEIGHTED` weights each sample by the inverse square of the random error
-    the product states for it, and so reads Level 2 alone, since Level 3
-    states none. `PLANE` fits a plane to the samples by least squares and
-    reads its height at the gauge, giving none where the samples lie on one
-    line, which leaves the plane's tilt across that line unfixed, or where
-    the gauge's leverage, the first diagonal element of the inverse of the
-    design's Gram matrix, exceeds one, since the plane's height at the gauge
-    then varies more than a single sample's does.
+    Delaunay triangulation, where Hay and colleagues interpolated the 2 km
+    grid bilinearly to each buoy, and gives no height where the gauge lies
+    outside the samples. `GAUSSIAN` weights each sample by a Gaussian of its
+    distance whose standard deviation is half the search radius, so a sample
+    at the edge of the radius weighs e⁻² of one at the gauge, a width no
+    comparison with a gauge sets and this project chose. `WEIGHTED` weights
+    each sample by the inverse square of the random error the product states
+    for it, and so reads Level 2 alone, since Level 3 states none. `PLANE`
+    fits a plane to the samples by least squares and reads its height at the
+    gauge, giving none where the samples lie on one line, which leaves the
+    plane's tilt across that line unfixed, or where the gauge's leverage,
+    the first diagonal element of the inverse of the design's Gram matrix,
+    exceeds one, since the plane's height at the gauge then varies more than
+    a single sample's does.
     """
 
     GAUSSIAN         = auto()
