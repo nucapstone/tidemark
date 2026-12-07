@@ -679,10 +679,11 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     """
     assert set(Graph.over(config, recorded=True).saved) == {
         "chosen", "coasts", "constituents", "counts", "crossings", "cycles",
-        "departures", "distances", "gaps", "ground_tracks", "grouped", "heads",
-        "heights", "hourly", "jumps", "learning", "looks", "outages",
-        "pairs", "pick", "radii", "references", "residuals", "scores",
-        "screens", "selection", "shortened", "spread_scores", "spreads", "traces"
+        "departures", "distances", "gaps", "ground_tracks", "grouped",
+        "heads", "heights", "hourly", "jumps", "learning",
+        "looks", "outages", "pairs", "pick", "radii",
+        "references", "residuals", "scores", "screens", "selection",
+        "shortened", "spread_scores", "spreads", "traces", "transfers"
     }
     assert Graph.over(config).saved == {}
 
@@ -891,12 +892,15 @@ def test_the_shipped_graph_draws_its_own_steps():
         "spread_scores" : ("sweep",),
         "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
-        "sweep"         : (
+
+        "sweep": (
             "geoid", "gomofs", "heights", "pairs", "samples", "series", "stations"
         ),
-        "targets"       : ("catalog",),
-        "traces"        : ("ground_tracks", "heights", "pairs"),
-        "tracks"        : ("parts",)
+
+        "targets"   : ("catalog",),
+        "traces"    : ("ground_tracks", "heights", "pairs"),
+        "tracks"    : ("parts",),
+        "transfers" : ("sweep",)
     }
 
 

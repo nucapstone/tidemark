@@ -86,6 +86,7 @@ def test_a_transfer_reads_every_scored_gauge_s_head_and_alone_reads_farther():
 
     assert sorted(settings) == [(0, 0, 0), (0, 0, 1), (0, 1, 0), (1, 0, 1)]
     assert settings[0, 0, 0] == base
+    assert (grid.transfer((0, 0, 0)), grid.transfer((1, 0, 1))) == ("none", "fes")
     assert settings[1, 0, 1].heads == base.heads | dict.fromkeys(
         base.scored_gauges,
         Head(source=HeadSource.FES)

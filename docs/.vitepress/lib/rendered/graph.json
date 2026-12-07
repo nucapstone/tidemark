@@ -2372,5 +2372,47 @@
         },
 
         "reads": ["parts"]
+    },
+    {
+        "kind" : "table",
+        "name" : "transfers",
+
+        "says":
+            "Finds the best setting under each transfer at each radius, as `Pick.transfers` sets out",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores the setting of least network score under each transfer at each radius the sweep's grid reads beside it.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Read each setting's radius and transfer off the grid, and keep the least network score under each transfer at each radius",
+                "items"    : [],
+                "runs"     : ["Pick.laid", "Grid.transfer", "Pick.transfers"],
+                "settings" : []
+            }]
+        },
+
+        "promises": {
+            "model"     : "TransferSchema",
+            "sentences" : [
+                "No two rows share the same `transfer` and `radius_m`",
+                "`deviation`, where filled, is 0 or more",
+                "`error` is 0 or more",
+                "`passes` is 1 or more",
+                "`rms` is 0 or more",
+                "`setting` is 0 or more",
+                "`radius_m` is 1 or more",
+                "`transfer` is `fes`, `gomofs`, or `none`",
+                "Only `deviation` may be empty",
+                "It carries exactly its 9 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["sweep"]
     }
 ]

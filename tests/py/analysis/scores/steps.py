@@ -68,7 +68,7 @@ def sweep(monkeypatch: MonkeyPatch) -> HeldOut:
 
 @mark.parametrize(
     "step",
-    ["chosen", "grouped", "pick", "radii", "scores", "spread_scores"]
+    ["chosen", "grouped", "pick", "radii", "scores", "spread_scores", "transfers"]
 )
 def test_each_table_reading_the_sweep_passes_its_schema(step: str, sweep: HeldOut):
     """

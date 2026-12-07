@@ -51,6 +51,7 @@ from unittest.mock import MagicMock, Mock, patch
 from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
+from tidemark.analysis.scores.tuning      import Tuning
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.schemas      import Bibliography
@@ -814,6 +815,16 @@ def scheduled(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     record of the parts it read, which `recorded` points there too.
     """
     return shipping(monkeypatch, Schedule, tmp_path)
+
+
+@fixture
+def tuned(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of the sweep's shipped Parquet files at
+    copies inside `tmp_path` and returns that directory, so a test writes
+    them without touching the files the package ships.
+    """
+    return shipping(monkeypatch, Tuning, tmp_path)
 
 
 @fixture

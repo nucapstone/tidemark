@@ -8,8 +8,9 @@ score at each anchor held out, its spread at each gauge scored apart, and
 the setting chosen for each anchor on the others, and the `pick` step picks
 the setting a sweep keeps as the default. The `grouped` step sets each
 anchor's setting chosen within its group beside the network's, the `radii`
-step the smallest radius each gauge scored apart takes, and the `learning`
-step the learning curves of the picked setting.
+step the smallest radius each gauge scored apart takes, the `transfers` step
+the best setting under each transfer at each radius, and the `learning` step
+the learning curves of the picked setting.
 """
 
 from tidemark.analysis.geodesy.geoid    import GeoidGrid
@@ -19,7 +20,7 @@ from tidemark.analysis.pipeline.graph   import checked
 from tidemark.analysis.pipeline.schemas import Operation, Process
 from tidemark.analysis.scores.curves    import Curves
 from tidemark.analysis.scores.frames    import ChosenFrame, GroupFrame, LearningFrame, PickFrame, RadiusFrame
-from tidemark.analysis.scores.frames    import ScoreFrame, SpreadScoreFrame
+from tidemark.analysis.scores.frames    import ScoreFrame, SpreadScoreFrame, TransferFrame
 from tidemark.analysis.scores.grids     import Grid
 from tidemark.analysis.scores.heldout   import HeldOut
 from tidemark.analysis.scores.picks     import Pick
@@ -311,6 +312,33 @@ def learning(
         instants = heights.select(*KEYS, "time"),
         setting  = pick["setting"][0]
     ).frame
+
+
+@Process(
+    summary = (
+        "Stores the setting of least network score under each transfer at each "
+        "radius the sweep's grid reads beside it."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Read each setting's radius and transfer off the grid, and keep the "
+                "least network score under each transfer at each radius"
+            ),
+            runs = (Pick.laid, Grid.transfer, Pick.transfers)
+        ),
+    )
+)
+@checked
+def transfers(sweep: HeldOut) -> TransferFrame:
+    """
+    Finds the best setting under each transfer at each radius, as
+    `Pick.transfers` sets out.
+
+    Args:
+        sweep: The residuals of every setting at every scored gauge.
+    """
+    return Pick(grid=Grid.shipped(), held=sweep).transfers
 
 
 @Process(

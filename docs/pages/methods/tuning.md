@@ -2,7 +2,7 @@
 
 The height a pass gives at a gauge rests on choices no comparison has settled for this coast, meaning how far from the gauge a pixel may lie, which pixels to drop, how the rest reduce to one height, and which product they come from. The closest studies disagree, finding the smallest differences within 10 to 20 km of some stations[^fan2026] and at 40 to 60 km for a height with its tide removed[^vegagimenez2025]. Each choice also costs data, so the setting worth keeping is the cheapest one the anchors, each held out in turn, cannot tell apart from the best. This page sets out the grid written down before any sweep runs, the two transfers that let a pass read pixels farther from its gauge, the score each setting takes, the setting the sweep keeps, and the record a gauge needs.
 
-[`tidemark run sweep`](../reproduce/commands.md#tidemark-run) reduces every pass the default run pairs at each scored gauge under every setting of the grid and computes the `scores`, `spread_scores`, `chosen`, `pick`, `grouped`, `radii`, and `learning` tables from those residuals. A bare `tidemark run` leaves the sweep out, since it takes most of an hour, and [`mise run data:fetch:tides`](../reproduce/tasks.md#data) fetches the GoMOFS water levels the model-difference transfer reads at each scored gauge.
+[`tidemark run sweep`](../reproduce/commands.md#tidemark-run) reduces every pass the default run pairs at each scored gauge under every setting of the grid and computes the `scores`, `spread_scores`, `chosen`, `pick`, `grouped`, `radii`, `transfers`, and `learning` tables from those residuals. A bare `tidemark run` leaves the sweep out, since it takes most of an hour, and [`mise run data:fetch:tides`](../reproduce/tasks.md#data) fetches the GoMOFS water levels the model-difference transfer reads at each scored gauge.
 
 ## The Grid Written First
 
@@ -31,6 +31,18 @@ The `pick` table keeps the cheapest setting whose score across every anchor sits
 
 The `chosen` table chooses a setting for each anchor on the other anchors alone and scores it at the anchor held out, which tells how far a setting picked without an anchor carries to it. The `radii` table finds the smallest radius whose spread at Machias and at Bath sits within one standard error of the least spread there. The `grouped` table chooses a setting for the open-coast anchors and another for the tidal-river gauges, each with its sites held out in turn, and keeps each only where the score at the site held out improves on the one network setting.
 
+[`mise run data:tune`](../reproduce/tasks.md#data) writes the `pick` and `transfers` tables the package ships from the sweep, and the figure below draws one panel per transfer, holding its best held-out score at every radius with its standard error over the margin band, and rings the picked setting on its transfer's panel.
+
 ## The Record a Gauge Needs
 
 The `learning` table draws two curves for the picked setting, the network's datum error against the passes each anchor holds and against the days of its record, the datum error being the root-mean-square across the anchors of each held-out anchor's median departure over its first passes or days. Each curve enters the margin at the first count from which it stays within its value on the full record plus that value's standard error. Three months of the daily calibration orbit stood in for about three years of the 21-day orbit in one study of the Severn[^rong2026], so the record a gauge needs depends on the orbit its passes came from as well as their count. Every pass over a gauge here flew the 21-day orbit, as [Passes per Cycle](schedule.md#passes-per-cycle) sets out, so both curves read that orbit alone.
+
+[^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
+
+[^vegagimenez2025]: Vega-Gimenez et al. 2025. "Expanding the Coastal Observation Frontier: SWOT Reveals the Spatial Footprint of Storm Surges." *Geophysical Research Letters* 52(24): e2025GL117299. <https://doi.org/10.1029/2025GL117299>
+
+[^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
+
+[^rong2026]: Rong et al. 2026. "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK." *Geophysical Research Letters* 53(2): e2025GL116590. <https://doi.org/10.1029/2025GL116590>
+
+[^hay2025]: Hay et al. 2025. "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia." *Earth and Space Science* 12(8): e2025EA004326. <https://doi.org/10.1029/2025EA004326>

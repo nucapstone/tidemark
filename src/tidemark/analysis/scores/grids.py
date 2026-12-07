@@ -125,3 +125,17 @@ class Grid(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 (files("tidemark.analysis.scores") / "tables" / "grid.toml").read_text()
             )
         )
+
+    def transfer(self, places: tuple[int, ...]) -> str:
+        """
+        Names the transfer the setting taking `places` reads, as its value
+        of the choice holding `transfer` names it, or `none`.
+        """
+        return next(
+            (
+                value["transfer"]
+                for choice, place in zip(self.choices, places, strict=True)
+                if "transfer" in (value := choice.values[place])
+            ),
+            "none"
+        )

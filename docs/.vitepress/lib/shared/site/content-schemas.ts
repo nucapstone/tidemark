@@ -185,7 +185,7 @@ export const OPENINGS  = [
   'averaging', 'four-sources', 'swath', 'lattice', 'wrong-height', 'sound', 'throttle', 'window',
   'passes-kept', 'held', 'recompute', 'credits', 'traced', 'telescope', 'crossing', 'spreads', 'compared',
   'causes', 'brook', 'filter', 'jumps', 'pass-lanes', 'cycle-slots', 'looks-kept', 'spread-rings', 'tide-short',
-  'tide-gaps', 'tide-check', 'ridges', 'walkthrough'
+  'tide-gaps', 'tide-check', 'ridges', 'transfers', 'walkthrough'
 ] as const
 /**
  * The drawing the front page opens on beneath its title.

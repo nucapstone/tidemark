@@ -104,16 +104,13 @@ def pick() -> Pick:
     return Pick(grid=GRID, held=held())
 
 
-def test_a_choice_with_a_value_outside_the_margin_is_not_fixed():
+def placed_at(pick: Pick, places: tuple[int, ...]) -> int:
     """
-    Asserts that the clip, whose loose value scores far outside the margin
-    at the picked radius, is not fixed, whereas the radius, both of whose
-    values score within it with no clip, is.
+    Reads the setting taking `places`, in the grid's order.
     """
-    pick = Pick(grid=GRID, held=held(amplitudes=AMPLITUDES | {(0, 1): 0.080}))
-
-    assert placed(pick, pick.chosen) == (0, 0)
-    assert pick.fixed == ["radius"]
+    return pick.places.filter(
+        **dict(zip((choice.name for choice in pick.grid.choices), places, strict=True))
+    )["setting"].item()
 
 
 @mark.parametrize("shift", [0.01, 0.03])
@@ -143,6 +140,18 @@ def test_a_setting_moving_an_anchor_s_datum_beyond_its_error_is_passed_over(
     assert (datum < pick.held.error(cheap, anchor)) == (shift == 0.01)
     assert not pick.harmless(cheap)
     assert placed(pick, pick.chosen) == (0, 1)
+
+
+def test_a_choice_with_a_value_outside_the_margin_is_not_fixed():
+    """
+    Asserts that the clip, whose loose value scores far outside the margin
+    at the picked radius, is not fixed, whereas the radius, both of whose
+    values score within it with no clip, is.
+    """
+    pick = Pick(grid=GRID, held=held(amplitudes=AMPLITUDES | {(0, 1): 0.080}))
+
+    assert placed(pick, pick.chosen) == (0, 0)
+    assert pick.fixed == ["radius"]
 
 
 def test_a_combination_the_settings_refuse_leaves_a_choice_fixed():
@@ -262,17 +271,6 @@ def test_a_setting_widening_a_spread_gauge_s_spread_is_passed_over():
     assert placed(pick, pick.chosen) == (0, 1)
 
 
-def test_the_default_is_always_harmless(pick: Pick):
-    """
-    Asserts that the default leaves every gap at zero, so the no-harm rule
-    passes it without drawing a resample.
-    """
-    gaps = pick.gaps.filter(setting=pick.held.default)
-
-    assert gaps["gap"].to_list() == [0.0] * gaps.height
-    assert pick.harmless(pick.held.default)
-
-
 @mark.parametrize(("narrow", "radius"), [(0.050, 3_000), (0.200, 5_000)])
 def test_a_spread_gauge_takes_the_smallest_radius_within_a_standard_error(
     narrow : float,
@@ -310,6 +308,57 @@ def test_a_spread_gauge_takes_the_smallest_radius_within_a_standard_error(
     assert row[KEY] == "Hohonu_tide_Bath_ME"
     assert row["radius_m"] == radius
     assert row["spread"] <= row["margin"]
+
+
+def test_the_best_setting_under_each_transfer_at_each_radius_is_kept():
+    """
+    Asserts that the transfers table keeps, under each transfer at each
+    radius the grid reads beside it, the setting of least network score,
+    naming the transfer as the grid's value does and `none` where it names
+    none, keeping the lesser of the two settings reading 30 km, beside the
+    transfer alone.
+    """
+    grid = Grid(
+        choices = [
+            GRID.choices[0],
+            Choice(
+                name   = "radius out",
+                reason = "A radius past the plain one",
+                values = [{}, {"radius_m": 30_000}]
+            ),
+            Choice(name="transfer", reason="", values=[{}, {"transfer": "fes"}])
+        ],
+        plain_radius_m = 20_000,
+        transferred    = ["radius", "radius out", "transfer"]
+    )
+    amplitudes = {
+        (0, 0, 0) : 0.050,
+        (0, 0, 1) : 0.060,
+        (0, 1, 1) : 0.045,
+        (1, 0, 0) : 0.050,
+        (1, 0, 1) : 0.040,
+        (1, 1, 1) : 0.047
+    }
+    pick = Pick(grid=grid, held=held(amplitudes=amplitudes, grid=grid))
+
+    assert pick.transfers.select("transfer", "radius_m", "setting").rows() == [
+        ("fes", 3_000, placed_at(pick, (0, 0, 1))),
+        ("fes", 5_000, placed_at(pick, (1, 0, 1))),
+        ("fes", 30_000, placed_at(pick, (0, 1, 1))),
+        ("none", 3_000, placed_at(pick, (0, 0, 0))),
+        ("none", 5_000, placed_at(pick, (1, 0, 0)))
+    ]
+
+
+def test_the_default_is_always_harmless(pick: Pick):
+    """
+    Asserts that the default leaves every gap at zero, so the no-harm rule
+    passes it without drawing a resample.
+    """
+    gaps = pick.gaps.filter(setting=pick.held.default)
+
+    assert gaps["gap"].to_list() == [0.0] * gaps.height
+    assert pick.harmless(pick.held.default)
 
 
 def test_the_frame_sets_out_the_pick_one_choice_to_a_row(pick: Pick):
@@ -350,3 +399,4 @@ def test_the_pick_is_the_cheapest_setting_within_the_margin(pick: Pick):
     assert pick.held.network["rms"].max() <= pick.margin
     assert placed(pick, pick.chosen) == (0, 0)
     assert pick.fixed == ["radius", "clip"]
+
