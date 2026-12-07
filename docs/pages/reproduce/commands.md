@@ -847,7 +847,7 @@ mise run data:schedule -- --check
 
 Writes the sweep's tables the package ships, the setting the sweep picks, one row per choice of its grid, and the best setting under each transfer at each radius, which the site's tuning figure draws.
 
-The sweep and every table reading it are read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed them, and computed otherwise, which takes most of an hour. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back.
+The sweep and every table reading it are read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed them, and computed otherwise, which takes hours. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back.
 
 ```console
 tidemark tune [OPTIONS]

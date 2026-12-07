@@ -41,8 +41,7 @@ from tidemark.sources.swot.samples      import Samples
     summary = (
         "Works out one SWOT water height per pass at each scored gauge under every "
         "setting the sweep's grid writes down, and its residual against the gauge's "
-        "level. A run computes it only where it names it, since it takes about an "
-        "hour."
+        "level. A run computes it only where it names it, since it takes hours."
     ),
     operations = (
         Operation(

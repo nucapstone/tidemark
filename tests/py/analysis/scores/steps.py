@@ -26,8 +26,7 @@ GRID = Grid(
             values = [{"radius_m": 3_000}, {"radius_m": 5_000}]
         )
     ],
-    plain_radius_m = 20_000,
-    transferred    = []
+    plain_radius_m = 20_000
 )
 
 # Each gauge's noise in units of a setting's amplitude, two passes on each

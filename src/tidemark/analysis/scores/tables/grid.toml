@@ -1,5 +1,4 @@
 plain_radius_m = 20_000
-transferred    = ["radius", "clip", "reduction", "transfer"]
 
 [[choices]]
 name   = "radius"

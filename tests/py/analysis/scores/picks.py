@@ -30,8 +30,7 @@ GRID       = Grid(
             values = [{}, {"clip_deviations": 2.0}]
         )
     ],
-    plain_radius_m = 20_000,
-    transferred    = []
+    plain_radius_m = 20_000
 )
 # Each anchor's noise in units of a setting's amplitude, two passes on each
 # of four tracks, whose median is zero and whose spread differs by track.
@@ -169,8 +168,7 @@ def test_a_combination_the_settings_refuse_leaves_a_choice_fixed():
                 values = [{}, {"min_coast_distance_m": 4_000}]
             )
         ],
-        plain_radius_m = 20_000,
-        transferred    = []
+        plain_radius_m = 20_000
     )
     pick = Pick(grid=grid, held=held(grid=grid))
 
@@ -328,8 +326,7 @@ def test_the_best_setting_under_each_transfer_at_each_radius_is_kept():
             ),
             Choice(name="transfer", reason="", values=[{}, {"transfer": "fes"}])
         ],
-        plain_radius_m = 20_000,
-        transferred    = ["radius", "radius out", "transfer"]
+        plain_radius_m = 20_000
     )
     amplitudes = {
         (0, 0, 0) : 0.050,

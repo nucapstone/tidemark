@@ -35,8 +35,7 @@ TRANSFERRED = Grid(
             values = [{}, {"transfer": "fes"}, {"transfer": "gomofs"}]
         )
     ],
-    plain_radius_m = 20_000,
-    transferred    = ["transfer"]
+    plain_radius_m = 20_000
 )
 GAUGE  = "NWLON_8413320"
 GAUGED = 0.25
@@ -75,8 +74,7 @@ GRID = Grid(
             ]
         )
     ],
-    plain_radius_m = 20_000,
-    transferred    = []
+    plain_radius_m = 20_000
 )
 
 
@@ -297,8 +295,7 @@ def test_a_radius_keeping_no_sample_gives_no_residual():
                 values = [{"radius_m": 500}, {"radius_m": 5_000}]
             )
         ],
-        plain_radius_m = 20_000,
-        transferred    = []
+        plain_radius_m = 20_000
     )
 
     assert swept(29, grid=grid).residuals["setting"].to_list() == [1]

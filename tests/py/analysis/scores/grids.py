@@ -40,8 +40,7 @@ def test_a_combination_the_settings_refuse_is_left_out():
                 ]
             )
         ],
-        plain_radius_m = 20_000,
-        transferred    = []
+        plain_radius_m = 20_000
     )
     settings = dict(grid.settings(PipelineConfig()))
 
@@ -60,9 +59,9 @@ def test_a_combination_the_settings_refuse_is_left_out():
 def test_a_transfer_reads_every_scored_gauge_s_head_and_alone_reads_farther():
     """
     Asserts that a radius past `plain_radius_m` is read beside a transfer
-    alone, that a transfer holds each choice `transferred` leaves out at
-    the base value, and that it sets the head of every scored gauge, Seavey
-    Island's among them, in place of the head the base sets.
+    alone, that a transfer crosses every value of every other choice, and
+    that it sets the head of every scored gauge, Seavey Island's among them,
+    in place of the head the base sets.
     """
     grid = Grid(
         choices = [
@@ -78,13 +77,19 @@ def test_a_transfer_reads_every_scored_gauge_s_head_and_alone_reads_farther():
             ),
             Choice(name="transfer", reason="", values=[{}, {"transfer": "fes"}])
         ],
-        plain_radius_m = 20_000,
-        transferred    = ["radius", "transfer"]
+        plain_radius_m = 20_000
     )
     base     = PipelineConfig()
     settings = dict(grid.settings(base))
 
-    assert sorted(settings) == [(0, 0, 0), (0, 0, 1), (0, 1, 0), (1, 0, 1)]
+    assert sorted(settings) == [
+        (0, 0, 0),
+        (0, 0, 1),
+        (0, 1, 0),
+        (0, 1, 1),
+        (1, 0, 1),
+        (1, 1, 1)
+    ]
     assert settings[0, 0, 0] == base
     assert (grid.transfer((0, 0, 0)), grid.transfer((1, 0, 1))) == ("none", "fes")
     assert settings[1, 0, 1].heads == base.heads | dict.fromkeys(

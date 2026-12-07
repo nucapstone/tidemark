@@ -23,11 +23,10 @@ def tune(*, verbose: Verbose = False) -> int:
     The sweep and every table reading it are read back from the analysis
     graph's cache wherever its code, the data it reads, and the settings
     read as they did when a run computed them, and computed otherwise, which
-    takes most of an hour. A rebuild closes on the folder it wrote beside
-    the time the command took, over a ledger naming each table's file, how
-    many rows it holds, what one row is, and a note read from the table,
-    beneath which it counts the steps it computed and the steps it read
-    back.
+    takes hours. A rebuild closes on the folder it wrote beside the time the
+    command took, over a ledger naming each table's file, how many rows it
+    holds, what one row is, and a note read from the table, beneath which it
+    counts the steps it computed and the steps it read back.
 
     Examples:
         Write the tables once `tidemark run sweep` has computed the sweep:
