@@ -1,16 +1,88 @@
 """
 Pins the ledger the air temperature fit adds to the one `tidemark compare`
-closes on.
+closes on, and what the temperature page sets out from the fit the package
+ships.
 """
 
 from common.series import utc
 from datetime      import timedelta
 from numpy         import arange, cos, pi
-from polars        import DataFrame, lit
+from polars        import DataFrame, col, lit
+from pytest        import fixture
 
 from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.analysis.temperature.fits   import Warming
 from tidemark.analysis.temperature.fitted import Temperature
+from tidemark.site.docs.outputs           import Table
+from tidemark.sources.gauges.catalog      import Catalog
+from tidemark.sources.gauges.frames       import KEY
+
+
+@fixture(scope="module")
+def temperature() -> Temperature:
+    """
+    Reads the air temperature fit the package ships once for every case that
+    only reads it.
+    """
+    return Temperature.shipped()
+
+
+def test_an_empty_value_writes_an_empty_cell(temperature: Temperature):
+    """
+    Asserts that a cell and an interval the table holds no value for are
+    written empty.
+    """
+    assert temperature.cell("share", {"share": None}) == ""
+    assert temperature.spanned("share", {"share": None}) == ""
+
+
+def test_machias_reads_against_the_radar_beside_it(
+    catalog     : Catalog,
+    temperature : Temperature
+):
+    """
+    Asserts that the Machias sentences read the air term and the share
+    of the ultrasonic gauge against the radar rather than against a NOAA
+    station.
+    """
+    [direct] = temperature.sensitivity.filter(
+        col("term") == "air",
+        col("air_station") != col("reference")
+    ).iter_rows(named=True)
+    [share] = temperature.correction.filter(
+        col(KEY) == direct[KEY],
+        col("reference") == direct["reference"]
+    )["fitted_share"]
+
+    sentence = temperature.direct(catalog)
+
+    air = Temperature.said(direct["coefficient"] * 1000, 2)
+
+    assert f"changes by {air} mm" in sentence
+    assert f"a share of {Temperature.said(share, 2)}," in sentence
+
+
+def test_the_control_names_the_radar_s_station_and_each_share_above_zero(
+    catalog     : Catalog,
+    temperature : Temperature
+):
+    """
+    Asserts that the check on the route names the NOAA station the radar
+    pairs with, and names no gauge once no share's interval lies wholly
+    above 0.
+    """
+    lowered = temperature.model_copy(
+        update = {
+            "correction": temperature.correction.with_columns(
+                fitted_share_low = col("fitted_share_low").clip(upper_bound=0)
+            )
+        }
+    )
+
+    assert "Cutler Farris Wharf" in temperature.control(catalog)
+    assert lowered.control(catalog).endswith(
+        "lies wholly above 0 at no gauge among the gauges against a NOAA station."
+    )
 
 
 def test_the_ledger_counts_each_gauge_and_the_paired_readings_once():
@@ -53,3 +125,62 @@ def test_the_ledger_counts_each_gauge_and_the_paired_readings_once():
         ("sensitivity.parquet", 6, ("term, gauge, and reference", "1 gauge")),
         ("sizes.parquet", 2, ("gauge, reference, and instants", "120 readings"))
     ]
+
+
+def test_the_limits_name_each_station_under_its_catalog_sensor(
+    catalog     : Catalog,
+    temperature : Temperature
+):
+    """
+    Asserts that the limits name each NOAA station a gauge pairs with under
+    the water level sensor the station catalog names there.
+    """
+    sentence = temperature.acoustic(catalog)
+    stations = catalog.stations.filter(
+        col(KEY).is_in(
+            temperature.sensitivity.filter(col("air_station") == col("reference"))[
+                "reference"
+            ]
+        )
+    )
+
+    for sensor, name in stations.select("sensor", "name").iter_rows():
+        assert sensor in sentence
+        assert name.removesuffix(", ME") in sentence
+
+
+def test_the_network_table_lists_each_gauge_against_its_noaa_station_by_label(
+    catalog     : Catalog,
+    temperature : Temperature
+):
+    """
+    Asserts that the network table holds one row for each gauge against
+    a NOAA station in the order of the gauge's label, leaving out the
+    ultrasonic gauge against the radar, and leaves the share empty at each
+    gauge the correction table holds no row for.
+    """
+    caption, text = temperature.network(catalog).split("\n\n")
+    table         = Table.read(text)
+    noaa          = temperature.sensitivity.filter(
+        col("term") == "air",
+        col("air_station") == col("reference")
+    )
+    labels = catalog.labeled([*noaa[KEY], *noaa["reference"]])
+    shared = set(
+        catalog.labeled(
+            temperature.correction.filter(
+                col(KEY).is_in(noaa[KEY]),
+                col("reference").is_in(noaa["reference"])
+            )[KEY]
+        )["label"]
+    )
+
+    assert caption.startswith("Each low-cost gauge against its nearest NOAA station")
+    assert table.headers == [
+        "Gauge", "Station", "Distance", "Air", "Interval",
+        "Daily", "Seasonal", "Share", "Interval"
+    ]
+    assert [row[0] for row in table.rows] == sorted(
+        labels.filter(col(KEY).is_in(noaa[KEY]))["label"]
+    )
+    assert {row[0] for row in table.rows if row[7]} == shared
