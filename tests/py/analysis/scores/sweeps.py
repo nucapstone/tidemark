@@ -1,20 +1,23 @@
 """
 Pins how `Sweep` reduces each pass under every setting of a grid, covering
 the residual each setting gives against the height the `heights` step gives
-under that setting, and the passes the default run leaves unpaired.
+under that setting, the passes the default run leaves unpaired, and the
+samples read one gauge at a time.
 """
 
-from common.geodesy import converting
-from common.samples import kept, sample
-from polars         import DataFrame, col
-from pytest         import MonkeyPatch, approx, fixture, mark
+from collections.abc import Iterable
+from common.geodesy  import converting
+from common.samples  import kept, sample
+from pathlib         import Path
+from polars          import DataFrame, LazyFrame, col
+from pytest          import MonkeyPatch, approx, fixture, mark
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
 from tidemark.analysis.scores.grids    import Choice, Grid
 from tidemark.analysis.scores.steps    import sweep
 from tidemark.analysis.scores.sweeps   import KEYS, Sweep
 from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.storage.store    import Snapshot, Store
 from tidemark.sources.swot             import steps
 from tidemark.sources.swot.frames      import CrossingSchema, Half
@@ -22,8 +25,7 @@ from tidemark.sources.swot.samples     import Samples
 
 GAUGE = "NWLON_8413320"
 LEVEL = 0.5
-
-GRID = Grid(
+GRID  = Grid(
     choices = [
         Choice(
             name   = "radius",
@@ -204,6 +206,47 @@ def test_a_radius_keeping_no_sample_gives_no_residual():
     )
 
     assert swept(29, grid=grid).residuals["setting"].to_list() == [1]
+
+
+def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the `sweep` step reads the samples near each gauge it
+    scores apart from every other gauge's, each read naming one gauge.
+    """
+    around(29)
+    monkeypatch.setattr(Grid, "shipped", lambda: GRID)
+    config = PipelineConfig()
+    inputs = (
+        config,
+        steps.geoid(),
+        heights(config),
+        paired(29),
+        Snapshot.of(Samples.over(config=config)),
+        Catalog.shipped().stations
+    )
+    read = []
+    near = Samples.near
+
+    def counted(
+        meters   : int,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> LazyFrame:
+        """
+        Records the gauges of each read before reading it.
+        """
+        read.append(stations[KEY].to_list())
+
+        return near(meters, stations, tables)
+
+    monkeypatch.setattr(Samples, "near", staticmethod(counted))
+    sweep(*inputs)
+
+    assert sorted(read) == sorted(
+        [[gauge] for gauge in [*config.scored_anchors, *config.spread_gauges]]
+    )
 
 
 def test_the_sweep_step_scores_every_setting_beside_the_default(

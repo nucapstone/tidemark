@@ -1,8 +1,8 @@
 """
-Holds `Sweep`, the samples near each gauge a sweep scores, read once at the
+Holds `Sweep`, the samples near one gauge a sweep scores, read once at the
 widest radius `Grid` takes, which reduces each pass under every setting of
 the grid to the residuals `HeldOut` scores, for the `sweep` step `tidemark
-run sweep` computes.
+run sweep` computes one gauge at a time.
 """
 
 from collections.abc import Iterator
@@ -38,9 +38,9 @@ triangulates every sample within the radius, may give one.
 
 class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The samples within the widest radius of each gauge a sweep scores, each
-    beside the meters moving its height onto NAVD 88, and the level of the
-    gauge at each pass the default run pairs.
+    The samples within the widest radius of the gauges a sweep reads at
+    once, each beside the meters moving its height onto NAVD 88, and the
+    level of each gauge at each pass the default run pairs.
     """
 
     config: PipelineConfig
@@ -72,12 +72,6 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     settings: list[PipelineConfig]
     """
     Each setting of the grid, in the order `Grid.settings` yields them.
-    """
-
-    sites: frozendict[str, str]
-    """
-    The place each gauge `spread_gauges` names sits, as the station catalog
-    names it.
     """
 
     @property
@@ -119,21 +113,6 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             ]
         ).sort("setting", *KEYS)
 
-    @property
-    def scored(self) -> HeldOut:
-        """
-        Sets the residuals of every setting beside the settings naming the
-        anchors and the bootstrap that score them, the place of the setting
-        `config` names, which the grid holds, and the place each gauge
-        scored apart sits.
-        """
-        return HeldOut(
-            config    = self.config,
-            default   = self.settings.index(self.config),
-            residuals = self.residuals,
-            sites     = self.sites
-        )
-
     @classmethod
     def read(
         cls,
@@ -147,10 +126,11 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     ) -> Self:
         """
         Reads the samples within the widest radius `grid` takes of each
-        gauge `scored_anchors` and `spread_gauges` name, keeping the columns
-        a selection of either level reads, and moves each onto NAVD 88 at
-        its own position and instant once, through the frame change and the
-        geoid the `heights` step applies, each of which adds to the height.
+        gauge of `stations` that `scored_anchors` and `spread_gauges` name,
+        keeping the columns a selection of either level reads, and moves
+        each onto NAVD 88 at its own position and instant once, through the
+        frame change and the geoid the `heights` step applies, each of which
+        adds to the height.
 
         The frame change is read at a height of zero, since the scale of
         the transformation moves a height of tens of meters by less than
@@ -166,7 +146,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             pairs: Each pass the default run pairs, beside the level it
                    pairs with.
             samples: The snapshot of the samples table.
-            stations: Every gauge the catalog holds.
+            stations: The gauges to read the samples of.
         """
         table    = samples.record
         settings = [chosen for _, chosen in grid.settings(config)]
@@ -213,14 +193,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 on = KEYS
             ),
             samples  = table,
-            settings = settings,
-            sites    = frozendict(
-                (
-                    stations.filter(col(KEY).is_in(config.spread_gauges))
-                            .select(KEY, "name")
-                            .iter_rows()
-                )
-            )
+            settings = settings
         )
 
     def reduced(self, members: list[tuple[int, PipelineConfig]]) -> Iterator[DataFrame]:
@@ -287,3 +260,64 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     residual = residuals,
                     setting  = lit(setting, Int64)
                 ).filter(col("residual").is_not_nan())
+
+    @classmethod
+    def scored(
+        cls,
+        config   : PipelineConfig,
+        geoid    : GeoidGrid,
+        grid     : Grid,
+        heights  : PassHeightFrame,
+        pairs    : DataFrame,
+        samples  : Snapshot[Samples],
+        stations : StationFrame
+    ) -> HeldOut:
+        """
+        Reduces each pass at each gauge `scored_anchors` and `spread_gauges`
+        name under every setting of `grid`, reading and reducing one gauge's
+        samples at a time, so only one gauge's samples sit in memory at
+        once. The residuals sit beside the settings naming the anchors and
+        the bootstrap that score them, the place of the setting `config`
+        names, which the grid holds, and the place each gauge scored apart
+        sits.
+
+        Args:
+            config: The settings each setting lays its values over.
+            geoid: The GEOID18 grid.
+            grid: The choices the sweep varies.
+            heights: The height each pass gives at each gauge under the
+                     default settings, which carries its land motion.
+            pairs: Each pass the default run pairs, beside the level it
+                   pairs with.
+            samples: The snapshot of the samples table.
+            stations: Every gauge the catalog holds.
+        """
+        gauges = stations.filter(
+            col(KEY).is_in([*config.scored_anchors, *config.spread_gauges])
+        )
+
+        return HeldOut(
+            config    = config,
+            default   = [chosen for _, chosen in grid.settings(config)].index(config),
+            residuals = concat(
+                [
+                    cls.read(
+                        config,
+                        geoid,
+                        grid,
+                        heights,
+                        pairs,
+                        samples,
+                        gauge
+                    ).residuals
+                    for gauge in gauges.partition_by(KEY, maintain_order=True)
+                ]
+            ).sort("setting", *KEYS),
+            sites = frozendict(
+                (
+                    gauges.filter(col(KEY).is_in(config.spread_gauges))
+                          .select(KEY, "name")
+                          .iter_rows()
+                )
+            )
+        )

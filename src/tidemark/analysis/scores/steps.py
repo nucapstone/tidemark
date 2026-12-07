@@ -76,8 +76,9 @@ def sweep(
 ) -> HeldOut:
     """
     Reduces each pass the default run pairs at each gauge `scored_anchors`
-    and `spread_gauges` name under every setting the shipped grid yields, as
-    `Sweep` sets out, beside the settings that score them.
+    and `spread_gauges` name under every setting the shipped grid yields,
+    one gauge at a time, as `Sweep.scored` sets out, beside the settings
+    that score them.
 
     Args:
         config: The settings each setting lays its values over.
@@ -88,7 +89,7 @@ def sweep(
         samples: The snapshot of the samples table.
         stations: Every gauge the catalog holds.
     """
-    return Sweep.read(
+    return Sweep.scored(
         config,
         geoid.record,
         Grid.shipped(),
@@ -96,7 +97,7 @@ def sweep(
         pairs,
         samples,
         stations
-    ).scored
+    )
 
 
 @Process(
