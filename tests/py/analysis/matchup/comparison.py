@@ -753,9 +753,10 @@ def test_the_hourly_levels_average_each_hour_and_leave_out_a_failed_reading(
     data       : Store
 ):
     """
-    Asserts that the span holds the lowest and the highest mean of its hours'
-    kept readings in whole centimeters, counted from the hour of the first,
-    and that an hour whose only reading a QARTOD test fails ends the run.
+    Asserts that the span holds the lowest and the highest mean of its
+    hours' kept readings in whole centimeters, counted from the hour of
+    the first, and that an hour whose only reading a QARTOD test fails ends
+    the run.
     """
     series = flagged(
         flags   = [GOOD, GOOD, GOOD, FAIL],

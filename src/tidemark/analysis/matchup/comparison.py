@@ -520,11 +520,11 @@ class Comparison(ComparedTables):
 
     def leveled(self, series: GaugeSeries) -> dict[str, object]:
         """
-        Writes the lowest and the highest hourly level of NOAA's station at
-        Portland that the offsets page draws between the passes, over each
-        span of `LEVEL_SPAN` hours from the first pass's day to the last
-        pass's, where an hour's level is the mean of its readings the screens
-        keep, which holds each list to the points the sandbox draws.
+        Writes the lowest and the highest hourly level of NOAA's station
+        at Portland that the offsets page draws between the passes, over
+        each span of `LEVEL_SPAN` hours from the first pass's day to the
+        last pass's, where an hour's level is the mean of its readings the
+        screens keep, which holds each list to the points the sandbox draws.
 
         Args:
             series: The series of the station at Portland.
@@ -551,10 +551,11 @@ class Comparison(ComparedTables):
                   )
         )
 
-        spans = (
-            hourly.group_by_dynamic("time", every=f"{LEVEL_SPAN}h", start_by="datapoint")
-                  .agg(low=col("level").min(), high=col("level").max())
-        )
+        spans = hourly.group_by_dynamic(
+            "time",
+            every    = f"{LEVEL_SPAN}h",
+            start_by = "datapoint"
+        ).agg(low=col("level").min(), high=col("level").max())
 
         return {
             "first" : f"{hourly['time'].min():%Y-%m-%dT%H}",
