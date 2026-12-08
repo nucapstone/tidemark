@@ -40,6 +40,16 @@ found    = "It held, and the change is filed for the fetch to carry. The stored 
 issue    = 526
 
 [[corrections]]
+key      = "stored-size"
+name     = "Rounding and Trimming the Stored Parts"
+group    = "data"
+verdict  = "none"
+question = "How much of the stored Level 3 and Level 2 data can go without changing an answer?"
+tried    = "Stored each Level 3 correction term as a whole number of millimeters in a 16-bit integer, and left the Level 2 Expert files without the five variables nothing reads."
+why      = "A smaller store fetches and reads faster, and each cut was scored by the same no-harm rule as a correction."
+found    = "The millimeter integers held and cut the Level 3 store by 19.1 percent, not the 77 percent first measured against a different baseline, and dropping the five variables held and saved 9.9 percent of the Level 2 Expert subset. Neither is filed yet, and the summed height reaches 31.76 m, 1.0 m inside the integer's limit."
+
+[[corrections]]
 key      = "seavey-tide"
 name     = "The Tide at Fort Point for Seavey Island"
 group    = "every"
@@ -160,10 +170,70 @@ name     = "Sea State and the Two Processing Eras"
 group    = "every"
 verdict  = "none"
 question = "Why do passes processed as they arrive give different residuals from the reprocessed ones, most of all in big waves?"
-tried    = "Split the residuals in 24 descriptive studies by swell and wind sea, by era, by the calibration's cut-off, by wave height, by the periods the orbit folds the tide into, by track cell and crossover, and by lag, and scanned for a break at an unknown date."
+tried    = "Split the residuals in 24 descriptive studies by swell and wind sea, by era, by the calibration's cut-off, by wave height, by the periods the orbit folds the tide into, by track cell and crossover, and by lag, and scanned for a break at an unknown date. Later it removed one constant for each era at 13 gauges it had not been fitted on, and split the step between eras into each correction term that differs between the two versions of the product."
 why      = "The cause has to be known before anything is corrected."
-found    = "The search narrowed the cause without naming it, so no correction follows yet."
+found    = "The search narrowed the cause without naming it, so no correction follows yet. The step between eras is real at the new gauges too, from 1.2 to 5.3 cm at seven of them, but removing it as a constant made Eastport and two new gauges worse. No reference term and no crossover calibration moves by more than 0.3 cm between eras, so the step sits in the satellite's own height or in the editing of its Level 3 map."
 studies  = ["dibarboure2022"]
+
+[[corrections]]
+key      = "weather-loads"
+name     = "Weather, Loading, and Water Pushed Toward the Gauge"
+group    = "every"
+verdict  = "failed"
+question = "Do air pressure, wind, river flow, and the load of the tide on the crust explain what is left between the satellite and the gauge?"
+tried    = "Added each term on its own, scored on cycles held back from any fit: the load of air pressure on the crust, the inverse barometer, wind setup, the velocity head of the current, friction along the river, a drag shared across gauges, the freshwater plume, and the load of the ocean tide under each gauge's sensor."
+why      = "Weather and river flow move the water between the satellite's pixels and the gauge in ways the tide tables leave out."
+found    = "None cleared its bar. Each gain fell short of its bar of 0.38 cm, and the sea state read from a buoy made Bar Harbor's datum worse. Retrying them on more data was closed for want of passes, since the pressure load alone would need about 711,000."
+
+[[corrections]]
+key      = "satellite-terms"
+name     = "Terms Inside the Satellite's Own Processing"
+group    = "every"
+verdict  = "failed"
+question = "Does an error left inside the satellite's own processing show up in the comparison with the gauges?"
+tried    = "Swapped the plain median of the samples for a kernel-weighted one, admitted samples the product flags as bad near the coast, read the swath's band error, the Ka-band ionosphere, eclipse entry and exit, shallow-water pixels, and the burns that keep the orbit, blended the Level 2 and Level 3 products, and checked the solid earth tide."
+why      = "Any error the product still carries would show up at every gauge at once."
+found    = "Each failed its own bar or harmed a gauge. The ionosphere term reached 2.11 cm at most and stopped there as too small to test, and the Level 2 and Level 3 blend gained 0.25 cm against the 0.38 it needed while worsening Bar Harbor's datum."
+
+[[corrections]]
+key      = "gauge-sensors"
+name     = "Errors in the Gauge's Own Sensor"
+group    = "every"
+verdict  = "failed"
+question = "Is part of the mismatch an error in the gauge's sensor, not in the satellite?"
+tried    = "Tested sun heating of the ultrasonic housing, a periodic ranging error in the radar's air gap, drawdown inside the acoustic well, condensation on the transducer, pooling of the gauge's own readings, and a second reading of the flags NOAA sets on its anchors."
+why      = "A sensor error would shift the gauge, and it would look like an error of the satellite's."
+found    = "No term cleared its bar, and reading the flags again changed the anchors' RMS by only 0.028 cm."
+
+[[corrections]]
+key      = "tide-heads"
+name     = "Tide Heads From Other Models and Fields"
+group    = "every"
+verdict  = "failed"
+question = "Would another model or field of the tide give a better head between the satellite's pixels and the gauge than the NOAA tables?"
+tried    = "Transferred the tide from the pixels within 10 km, kriged with the tide model as drift, read VDatum's tidal datum fields and a regional hydrodynamic model's phase, and screened pixels over shoals."
+why      = "The Seavey Island fix showed that the head between the pixels and the gauge can be most of the error."
+found    = "None cleared its bar. The transfer from the pixels made the anchors 3.6 cm worse, and the other four changed them by 0.2 cm or less in either direction."
+
+[[corrections]]
+key      = "datum-estimates"
+name     = "Better Datums From Other Gauges"
+group    = "every"
+verdict  = "failed"
+question = "Can a gauge's datum offset be estimated better than by the plain median of its passes?"
+tried    = "Shared offsets between gauges, took the mode, trimmed, winsorized, and weighted robustly, kriged the offsets over space, stacked three estimates, weighted the reference anchors by their inverse variance, and weighted passes by season, level, rate, slack water, and the balance of tracks, directions, and seasons, each fitted forward on earlier cycles."
+why      = "A gauge's whole offset enters every one of its passes, so a better datum helps all of them."
+found    = "None passed. The stack of three estimates gained 0.49 cm against the 0.50 it needed and made one gauge's datum worse, and weighting the references by inverse variance lost 0.07 cm, since it moved the offset away from the median the score reads."
+
+[[corrections]]
+key      = "quick-screens"
+name     = "Quick Screens on the Pass Itself"
+group    = "every"
+verdict  = "failed"
+question = "Does some cheap property of a pass say when it is wrong?"
+tried    = "Ran dozens of screens, each on a pass's own tide interpolation, gaps, drift, slope across the track, quality flags, setup, tide curvature, lag, or footprint, with a copy that shuffles the passes beside each."
+why      = "A screen costs nothing to apply, and a flag a pass earns would let the bad ones be left out."
+found    = "Every screen failed or moved no pass. The closest, a gap-age rule, cut the lab gauges' datum RMS from 4.80 to 2.16 cm and then made Chebague Island's datum worse."
 
 [[corrections]]
 key      = "sea-level-map"
@@ -214,8 +284,18 @@ verdict  = "open"
 question = "If nearby gauges disagree with the satellite in the same way on one flyover, can that be subtracted at Portland and Bar Harbor?"
 tried    = "Took half the mean recent departure of five surveyed partner gauges on the same flyover and subtracted it at Portland and Bar Harbor."
 why      = "If neighbors show the same error on a flyover, it is not the gauge's, and it can be taken out."
-found    = "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test."
+found    = "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with gains of 0.64 and 0.69 cm."
 figures  = [{ gauge = "NWLON_8413320", measure = "rmsd" }, { gauge = "NWLON_8418150", measure = "rmsd" }]
+
+[[corrections]]
+key      = "same-overpass-forward"
+name     = "Beams and Synthetic Controls From Neighboring Gauges"
+group    = "outside"
+verdict  = "open"
+question = "Can a weighted blend of neighbors' errors on the same flyover predict the error at a gauge better than a plain average?"
+tried    = "Fitted an adaptive canceller, a minimum-variance beam, and a synthetic control from donor gauges on earlier cycles only, scored each on the next cycle, and shuffled the flyovers the donors were read at as a control."
+why      = "The same flyover carries a shared error, and a blend can weight each neighbor by how much of it that neighbor shows."
+found    = "The canceller gained 0.86 cm and the synthetic control 0.44, and no shuffle of the flyovers reached the canceller's gain in 9,999 tries. At gauges they were not fitted on, the beam gained 0.42 cm and cleared the transfer bar but not the strict one, while the synthetic control fell short (0.92 cm against 1.09). The cycles that would confirm them are not yet published."
 
 [[corrections]]
 key      = "coastal-strip"
@@ -292,6 +372,16 @@ found    = "No cycle brought enough data to prove any of the three, so all three
 figures  = [{ gauge = "NWLON_8410140", measure = "median" }]
 
 [[corrections]]
+key      = "gauge-drift"
+name     = "Drift Against the Nearest Anchor"
+group    = "moved"
+verdict  = "none"
+question = "Do some gauges drift against the nearest anchor, apart from the steps already found?"
+tried    = "Fitted a slope to each gauge's daily de-tided level less the nearest anchor's, with one constant for each segment of its record."
+why      = "A drift would bias every pass the gauge is scored on."
+found    = "It found drift, but a robust fit and a least-squares fit disagreed at Cape Neddick and at Bath's second segment, two gauges span under a year with no seasonal terms, and Bath is a river gauge, so the rates name a later correction and change no score."
+
+[[corrections]]
 key      = "sasanoa-tables"
 name     = "Sasanoa Tide Tables at Bath"
 group    = "bath"
@@ -366,3 +456,13 @@ tried    = "Added Camp Ellis as a sixth anchor held out against the five, refine
 why      = "A sixth anchor should shrink the standard error directly."
 found    = "A copy of Portland helped as much, so it stays undecided until the gauge's survey record arrives."
 figures  = [{ gauge = "USGS_tide_Saco_ME", measure = "median" }, { gauge = "USGS_tide_Saco_ME", measure = "mad" }]
+
+[[corrections]]
+key      = "new-gauges"
+name     = "New Gauges as an Outside Test"
+group    = "judging"
+verdict  = "failed"
+question = "Does a correction that helps the anchors also help gauges it was never fitted on?"
+tried    = "Applied the frozen same-overpass corrections, the era constant, and the common stack at the low-cost gauges in Maine, at 13 NOAA gauges outside it, and at 19 south of Long Island, against a stricter bar than the anchors' own."
+why      = "A gain across five anchors with four degrees of freedom could be luck, and new gauges are the only data nothing was fitted on."
+found    = "None passed. Most cleared the gain bar and then made a gauge's datum worse: Cape Neddick for the partner pairs and the common stack, Sewells Point for the southern set, whose gain it otherwise held at every drop-one test, and Eastport and two new gauges for the era constant. The partner pairs outside Maine gained nothing."
