@@ -68,7 +68,7 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
 | `mise run gha:roll` | `gha:roll` | *Publish the release main pins and roll the open work over* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
-| `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
+| `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/settings.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |
 
 <!-- /tidemark-tasks-gha -->

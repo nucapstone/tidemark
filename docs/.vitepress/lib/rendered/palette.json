@@ -78,7 +78,7 @@
     "contrasts": {"mark": 3.0, "text": 4.5},
 
     "emblems": {
-        "docs/assets/logo.svg": {
+        "docs/assets/identity/logo.svg": {
             "carries": "The monogram alone, its ink centered in the file",
 
             "surface":
@@ -185,7 +185,7 @@
             }
         },
 
-        "docs/assets/title.svg": {
+        "docs/assets/identity/title.svg": {
             "carries":
                 "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
 
@@ -208,7 +208,7 @@
             }
         },
 
-        "docs/assets/touch.svg": {
+        "docs/assets/identity/touch.svg": {
             "carries":
                 "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
 

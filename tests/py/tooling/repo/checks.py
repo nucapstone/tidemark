@@ -33,7 +33,7 @@ DRIFTS = [
             check   = EmblemCheck,
             message = "set #5069ad, #7c91c4, and #9babd3 where the palette names "
             "#5069ad, #8792ac, and #9babd3",
-            path        = "docs/assets/title.svg",
+            path        = "docs/assets/identity/title.svg",
             pattern     = r"#8792ac",
             replacement = "#7c91c4"
         ),
@@ -44,7 +44,7 @@ DRIFTS = [
             check   = EmblemCheck,
             message = "the mark's fills set #5069ad and #9babd3 where the palette "
             "names #5069ad, #8792ac, and #9babd3",
-            path        = "docs/assets/title.svg",
+            path        = "docs/assets/identity/title.svg",
             pattern     = r"\.w\{fill:#8792ac\}",
             replacement = ".w{fill:#5069ad}"
         ),
@@ -114,7 +114,7 @@ DRIFTS = [
         Altered(
             check       = LabelCheck,
             message     = "emoji: Extra inputs are not permitted",
-            path        = ".github/labels.toml",
+            path        = ".github/settings.toml",
             pattern     = r"\[\[labels\]\]\n",
             replacement = '[[labels]]\nemoji       = "wrong"\n'
         ),
@@ -124,7 +124,7 @@ DRIFTS = [
         Altered(
             check       = LabelCheck,
             message     = "description: Field required",
-            path        = ".github/labels.toml",
+            path        = ".github/settings.toml",
             pattern     = r'description = "Matchup[^\n]*\n',
             replacement = ""
         ),
@@ -133,18 +133,18 @@ DRIFTS = [
     param(
         Altered(
             check       = LabelCheck,
-            message     = "stray: Extra inputs are not permitted",
-            path        = ".github/labels.toml",
-            pattern     = r"\[\[labels\]\]\n",
-            replacement = 'stray       = "x"\n[[labels]]\n'
+            message     = "labels.0.stray: Extra inputs are not permitted",
+            path        = ".github/settings.toml",
+            pattern     = r'color       = "5069ad"\n',
+            replacement = 'color       = "5069ad"\nstray       = "x"\n'
         ),
-        id = "labels-file-extra"
+        id = "labels-row-extra"
     ),
     param(
         Altered(
             check       = LabelCheck,
             message     = "labels the registry declares more than once: 🌗 analysis",
-            path        = ".github/labels.toml",
+            path        = ".github/settings.toml",
             pattern     = r'name        = "🦞 bug"',
             replacement = 'name        = "🌗 analysis"'
         ),
@@ -154,7 +154,7 @@ DRIFTS = [
         Altered(
             check       = LabelCheck,
             message     = "label colors shared by more than one label: e8c840",
-            path        = ".github/labels.toml",
+            path        = ".github/settings.toml",
             pattern     = r'color       = "e8876f"',
             replacement = 'color       = "e8c840"'
         ),
@@ -164,7 +164,7 @@ DRIFTS = [
         Altered(
             check       = LabelCheck,
             message     = "label colors the palette lacks: #c08598",
-            path        = ".github/labels.toml",
+            path        = ".github/settings.toml",
             pattern     = r'color       = "c08597"',
             replacement = 'color       = "c08598"'
         ),
@@ -175,7 +175,7 @@ DRIFTS = [
             check   = LabelCheck,
             message = "hues the palette keeps for a label that no label wears: "
             "titan-white",
-            path        = ".github/labels.toml",
+            path        = ".github/settings.toml",
             pattern     = r'color       = "e6e6ff"',
             replacement = 'color       = "535353"'
         ),
@@ -394,7 +394,7 @@ DRIFTS = [
     param(
         Altered(
             check   = GateCheck,
-            message = "gate job names that main.json does not require as checks: "
+            message = "gate job names that the main ruleset does not require as checks: "
             "⚓ Nearly Clear",
             path        = ".github/workflows/ci.yml",
             pattern     = r"⚓ All Clear",
@@ -407,7 +407,7 @@ DRIFTS = [
             check   = GateCheck,
             message = "requires checks that match no gate job's name: "
             "⚓ Nearly Clear",
-            path        = ".github/rulesets/main.json",
+            path        = ".github/settings.toml",
             pattern     = r"⚓ All Clear",
             replacement = "⚓ Nearly Clear"
         ),
@@ -574,7 +574,7 @@ DRIFTS = [
             check   = TemplateCheck,
             message = "the template names words its closed sets do not declare: "
             "Cut.DENYED",
-            path        = ".github/scripts/summaries/draft.md.j2",
+            path        = ".mise/tasks/gha/draft.md.j2",
             pattern     = r"Cut\.DENIED",
             replacement = "Cut.DENYED"
         ),
@@ -585,7 +585,7 @@ DRIFTS = [
             check   = TemplateCheck,
             message = "the template names words its closed sets do not declare: "
             "Result.SUCESS",
-            path        = ".github/scripts/summaries/pages.md.j2",
+            path        = ".mise/tasks/gha/pages.md.j2",
             pattern     = r"\{% if succeeded -%\}",
             replacement = "{% if needs.deploy.result == Result.SUCESS -%}"
         ),

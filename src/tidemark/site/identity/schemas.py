@@ -1340,7 +1340,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 )
             },
             emblems = {
-                "docs/assets/logo.svg": Emblem(
+                "docs/assets/identity/logo.svg": Emblem(
                     carries = "The monogram alone, its ink centered in the file",
                     fills   = {"m": "toronto"},
                     size    = Sizing(
@@ -1384,7 +1384,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     for word in ("understand", "check", "run")
                 },
 
-                "docs/assets/title.svg": Emblem(
+                "docs/assets/identity/title.svg": Emblem(
                     carries = "The name with the monogram as its m, the monogram on a "
                     "fine horizon along the foot of its letters above the short dashes "
                     "its light breaks into on the water, with pale glints among them",
@@ -1404,7 +1404,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     surface = "The front page, the README, and the base preview card"
                 ),
 
-                "docs/assets/touch.svg": Emblem(
+                "docs/assets/identity/touch.svg": Emblem(
                     carries = "The monogram alone in Cararra, centered on a square "
                     "of Toronto that a phone rounds",
                     fills = {"k": "toronto", "m": "ground"},

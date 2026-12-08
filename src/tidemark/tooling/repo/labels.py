@@ -1,5 +1,5 @@
 """
-Holds `LabelCheck`, which checks the label registry at `.github/labels.toml`
+Holds `LabelCheck`, which checks the label registry at `.github/settings.toml`
 against the release-notes categories, against the palette, and against the
 shape of its own rows.
 """
@@ -15,7 +15,7 @@ from tidemark.tooling.repo.schemas  import Finding, Registry
 
 class LabelCheck(Check):
     """
-    The label registry at `.github/labels.toml` meets each rule below:
+    The label registry at `.github/settings.toml` meets each rule below:
 
     - Every label the release-notes categories name exists in the registry
     - Every registry label sits in exactly one category

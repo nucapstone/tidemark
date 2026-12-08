@@ -397,12 +397,11 @@ class Parity(BaseModel, extra="forbid", frozen=True):
 
 class Registry(BaseModel, extra="forbid", frozen=True):
     """
-    The label registry as `.github/labels.toml` holds it, which is an array
-    of label rows and nothing besides, so a key at the file's top level
-    fails the parse.
+    The label registry as the `labels` array of `.github/settings.toml`
+    holds it, which is an array of label rows and nothing besides.
     """
 
-    file: ClassVar[Path] = Path(".github", "labels.toml")
+    file: ClassVar[Path] = Path(".github", "settings.toml")
 
     labels: list[Label]
 
@@ -431,9 +430,13 @@ class Registry(BaseModel, extra="forbid", frozen=True):
         the file is parsed once however many checks read it.
         """
         return cls.model_validate(
-            tree.parsed(cls.file) if tree else loads(
-                cls.file.read_text(encoding="utf-8")
-            )
+            {
+                "labels": (
+                    tree.parsed(cls.file) if tree else loads(
+                        cls.file.read_text(encoding="utf-8")
+                    )
+                )["labels"]
+            }
         )
 
 
@@ -442,7 +445,7 @@ class Frontmatter(BaseModel, extra="forbid", frozen=True):
     The fields an issue spec opens on, each one GitHub keeps apart from the
     body, where `depends` holds an issue number or the kebab-case slug of a
     spec not yet filed, validated against the fields `spec-writing.md` sets
-    out and the labels `.github/labels.toml` registers.
+    out and the labels `.github/settings.toml` registers.
     """
 
     depends : tuple[Number | Slug, ...] = ()

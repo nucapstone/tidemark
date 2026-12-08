@@ -757,7 +757,7 @@ class Marks(BaseModel, extra="forbid", frozen=True):
     each file.
     """
 
-    title: ClassVar[str] = "docs/assets/title.svg"
+    title: ClassVar[str] = "docs/assets/identity/title.svg"
     """
     The path the palette files the title under, which `file` lays out on
     the masthead.
@@ -776,8 +776,8 @@ class Marks(BaseModel, extra="forbid", frozen=True):
     start   : Start                 = Start()
     tiles   : frozendict[str, Tile] = frozendict(
         {
-            "docs/assets/logo.svg"    : Tile(across=260, down=144, mark=211.7),
-            "docs/assets/touch.svg"   : Tile(
+            "docs/assets/identity/logo.svg"    : Tile(across=260, down=144, mark=211.7),
+            "docs/assets/identity/touch.svg"   : Tile(
                 across = 180,
                 back   = True,
                 down   = 180,

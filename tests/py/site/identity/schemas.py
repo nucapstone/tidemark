@@ -26,7 +26,7 @@ from tidemark.site.identity.schemas  import (
 from tidemark.site.identity.terminal import Failure, Sheet, Status
 
 SHIPPED = Palette.shipped().model_dump(exclude_computed_fields=True)
-LOGO    = SHIPPED["emblems"]["docs/assets/logo.svg"]
+LOGO    = SHIPPED["emblems"]["docs/assets/identity/logo.svg"]
 PANES   = Marks().panes
 WORDS   = [PurePath(path).name for path in PANES]
 
@@ -36,7 +36,7 @@ def resized(**size: object) -> dict[str, object]:
     Writes an edit to the palette that leaves the logo its only emblem, with
     `size` replacing the fields of its sizes it names.
     """
-    return {"emblems": {"docs/assets/logo.svg": LOGO | {"size": LOGO["size"] | size}}}
+    return {"emblems": {"docs/assets/identity/logo.svg": LOGO | {"size": LOGO["size"] | size}}}
 
 
 @mark.parametrize(
@@ -63,7 +63,7 @@ def resized(**size: object) -> dict[str, object]:
             id = "label-hue-taking-a-hue-hex"
         ),
         param(
-            {"emblems": {"docs/assets/logo.svg": LOGO | {"fills": {"m": "slate"}}}},
+            {"emblems": {"docs/assets/identity/logo.svg": LOGO | {"fills": {"m": "slate"}}}},
             "no color is named slate",
             id = "emblem-of-an-unknown-color"
         ),
@@ -493,10 +493,10 @@ def test_each_emblem_is_sized_along_its_side():
     assert {
         path: emblem.size.side for path, emblem in Palette.shipped().emblems.items()
     } == {
-        "docs/assets/logo.svg"    : "height",
+        "docs/assets/identity/logo.svg"    : "height",
         **dict.fromkeys(PANES, "width"),
-        "docs/assets/title.svg"   : "width",
-        "docs/assets/touch.svg"   : "height",
+        "docs/assets/identity/title.svg"   : "width",
+        "docs/assets/identity/touch.svg"   : "height",
         "docs/public/favicon.svg" : "height"
     }
 
@@ -512,13 +512,13 @@ def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     Cararra on Toronto Night under a dark scheme.
     """
     assert Palette.shipped().carried == {
-        "docs/assets/logo.svg"    : {"#5069ad"},
+        "docs/assets/identity/logo.svg"    : {"#5069ad"},
         **dict.fromkeys(
             PANES,
             {"#1f2a4b", "#37497b", "#5069ad", "#7c91c4", "#9babd3", "#f2f1ee"}
         ),
-        "docs/assets/title.svg"   : {"#5069ad", "#8792ac", "#9babd3"},
-        "docs/assets/touch.svg"   : {"#5069ad", "#f2f1ee"},
+        "docs/assets/identity/title.svg"   : {"#5069ad", "#8792ac", "#9babd3"},
+        "docs/assets/identity/touch.svg"   : {"#5069ad", "#f2f1ee"},
         "docs/public/favicon.svg" : {"#5069ad", "#9babd3"}
     }
 
@@ -999,7 +999,7 @@ def test_a_console_writes_color_codes_to_a_color_terminal_alone(
 def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
     """
     Asserts the ramp step the title's letters take mixes as Toronto Mid does
-    and keeps half its chroma, the color `docs/assets/title.svg` fills its
+    and keeps half its chroma, the color `docs/assets/identity/title.svg` fills its
     letters with.
     """
     ramp = Palette.shipped().ramps["toronto"]

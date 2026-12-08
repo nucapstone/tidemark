@@ -382,8 +382,8 @@ def test_the_logo_box_fits_the_monogram_24_units_inside_every_edge(
     Asserts the logo stands the monogram's ink 24 units inside the top, the
     bottom, and each side of its box.
     """
-    tile = marks.tiles["docs/assets/logo.svg"]
-    left, top, right, bottom = outlines(files["docs/assets/logo.svg"], "m")[0].bounds
+    tile = marks.tiles["docs/assets/identity/logo.svg"]
+    left, top, right, bottom = outlines(files["docs/assets/identity/logo.svg"], "m")[0].bounds
 
     assert (left, top, tile.across - right, tile.down - bottom) == approx(
         (24, 24, 24, 24),
@@ -528,8 +528,8 @@ def test_each_tile_centers_the_monogram_ink_across_and_down(
 @mark.parametrize(
     "path, wide",
     [
-        param("docs/assets/logo.svg", 211.7, id="logo"),
-        param("docs/assets/touch.svg", 146.6, id="touch"),
+        param("docs/assets/identity/logo.svg", 211.7, id="logo"),
+        param("docs/assets/identity/touch.svg", 146.6, id="touch"),
         param("docs/public/favicon.svg", 30, id="favicon")
     ]
 )
@@ -623,9 +623,9 @@ def test_each_mark_holds_everything_it_draws_whole(
 @mark.parametrize(
     "path, painted",
     [
-        param("docs/assets/logo.svg", {"m"}, id="logo"),
-        param("docs/assets/title.svg", {"g", "h", "m", "r", "w"}, id="title"),
-        param("docs/assets/touch.svg", {"k", "m"}, id="touch"),
+        param("docs/assets/identity/logo.svg", {"m"}, id="logo"),
+        param("docs/assets/identity/title.svg", {"g", "h", "m", "r", "w"}, id="title"),
+        param("docs/assets/identity/touch.svg", {"k", "m"}, id="touch"),
         param("docs/public/favicon.svg", {"m"}, id="favicon")
     ]
 )

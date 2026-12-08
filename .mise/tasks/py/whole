@@ -1,8 +1,8 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Run every test and keep the record `py:affected` reads, once a file every test reads or compiled code reads unheard changed since the last run, which mise reads from the contents of the `sources`"
-#MISE sources     = ["pyproject.toml", "uv.lock", ".mise/config.toml", ".github/**/*.j2", "src/**/*.{j2,parquet,ttf}"]
+#MISE sources     = ["pyproject.toml", "uv.lock", ".mise/config.toml", ".mise/**/*.j2", "src/**/*.{j2,parquet,ttf}"]
 
-source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
+source "$MISE_PROJECT_ROOT/.mise/tasks/repo/git.sh"
 
 index=$TESTMON_DATAFILE.index
 
