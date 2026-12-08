@@ -12,7 +12,7 @@ paragraphs the statistics page sets out.
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal
+from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal, when
 from typing          import Self
 
 from tidemark.analysis.geodesy.sphere    import Position
@@ -418,12 +418,13 @@ class Comparison(ComparedTables):
 
     def document(self, catalog: Catalog) -> dict[str, object]:
         """
-        Writes what the site's residuals and pairing figures draw, one entry
-        for each gauge the residuals summarize, in centimeters, beside the
-        label the site gives it and the uncertainty of its NAVD 88 offset,
-        each product and stream the residuals summarize at each gauge, and
-        the most minutes apart the readings around a pass may sit for the
-        pass to pair.
+        Writes what the site's residuals, statistics, and pairing figures
+        draw, one entry for each gauge the residuals summarize, in
+        centimeters to a tenth and the correlation to a thousandth, beside
+        the label the site gives it and the uncertainty of its NAVD 88
+        offset, each product and stream the residuals summarize at each
+        gauge, and the most minutes apart the readings around a pass may sit
+        for the pass to pair. A statistic undefined at a gauge is none.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -438,15 +439,32 @@ class Comparison(ComparedTables):
                 .select(
                     KEY,
                     "anchor",
-                    "mad",
+                    "bias",
+                    "correlation",
+                    "deviation",
                     "label",
+                    "mad",
+                    "mean_absolute",
                     "median",
                     "offset",
                     "passes",
+                    "rmsd",
+                    "screened",
                     "tier",
                     "uncertain"
                 )
-                .with_columns(col("mad", "median", "offset").round(1))
+                .with_columns(
+                    col(
+                        "bias",
+                        "deviation",
+                        "mad",
+                        "mean_absolute",
+                        "median",
+                        "offset",
+                        "rmsd"
+                    ).round(1),
+                    col("correlation").round(3)
+                )
                 .to_dicts()
         )
 
@@ -467,6 +485,36 @@ class Comparison(ComparedTables):
             "pairs"  : pairs,
             "window" : PipelineConfig().window_minutes
         }
+
+    def dropped(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the sentence the jumps page sets beside its sensor changes
+        for each gauge whose level stepped, naming the day and how far the
+        level moved against its neighbor, and that no record the project
+        reads gives a cause.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
+        """
+        sides = self.sides(catalog, neighbors)
+
+        def written(entry: Neighbor) -> str:
+            before, after = sides.filter(col(KEY) == entry.station).to_dicts()
+            drop          = before["gap"] - after["gap"]
+
+            return (
+                f"{before['located']} {'dropped' if drop > 0 else 'rose'} "
+                f"{self.said(abs(drop))} cm against {before['neighbor_place']} on "
+                f"{entry.shifted:%Y-%m-%d}, for a cause no record the project reads "
+                f"gives, as [Levels Published High]"
+                f"(statistics.md#levels-published-high) sets out from its "
+                f"neighbor and its passes."
+            )
+
+        return "\n\n".join(
+            written(entry) for entry in neighbors.neighbors if entry.shifted
+        )
 
     def far(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
         """
@@ -730,29 +778,35 @@ class Comparison(ComparedTables):
         neighbor's level reaches NAVD 88 through, where the catalog names
         one, then sets out each gauge from the highest: the mean of the
         gauge's level less the neighbor's and the first day the two share,
-        the whole centimeters the quarters of each span stay within and
-        each mean, less the neighbor's own median residual, stays within
-        of the median residual with its sign turned, and whether the
-        residuals spread no wider than at any anchor. The residual reads
-        as the gauge's own share alone where they do, and where each span's
-        quarters and its mean both stay within the standard deviation of
-        its residuals.
+        the whole centimeters the quarters of each span stay within and each
+        mean stays within of the median residual with its sign turned, and
+        whether its residuals spread no wider than at the widest anchor. The
+        residual at each gauge whose residuals do, and whose span's quarters
+        and mean both stay within the standard deviation of its residuals,
+        reads as the gauge's own share alone.
 
         Args:
             catalog: The station catalog naming each gauge.
             neighbors: Each gauge set beside a neighbor.
         """
-        widest = self.named(catalog).filter("anchor")["deviation"].max()
-        sides  = (
+        widest = (
+            self.named(catalog)
+                .filter("anchor")
+                .top_k(1, by="deviation")
+                .row(0, named=True)
+        )
+        sides = (
             self.sides(catalog, neighbors)
                 .filter(col(KEY).is_in(neighbors.steady))
                 .sort("gap", descending=True)
+                .with_columns(
+                    narrow = col("deviation") <= widest["deviation"],
+                    owned  = max_horizontal("drift", "matched") < col("deviation")
+                )
         )
-        bound, within, narrow, owned = sides.select(
+        bound, within = sides.select(
             bound  = col("drift").max().floor() + 1,
-            within = col("matched").max().ceil(),
-            narrow = (col("deviation") <= widest).all(),
-            owned  = (max_horizontal("drift", "matched") < col("deviation")).all()
+            within = col("matched").max().ceil()
         ).row(0)
         marked = (
             f"{place}'s hourly level sits on NAVD 88 through [its offset from mark "
@@ -770,25 +824,39 @@ class Comparison(ComparedTables):
             f"{side['start']}."
             for side in sides.to_dicts()
         )
-
-        spread = (
-            "no wider than at the anchors" if narrow else "wider than at some anchor"
+        wider, narrower = (
+            sides.filter(col("narrow") == kept)["place"].to_list()
+            for kept in (False, True)
         )
+        spreads = [
+            f"{lead} {Promises.listed(places)} {spread}"
+            for lead, places, spread in (
+                ("The residuals at", wider, "spread wider than at every anchor"),
+                (
+                    "those at" if wider else "The residuals at",
+                    narrower,
+                    f"spread no wider than at the widest anchor, {widest['place']}, "
+                    f"at {self.said(widest['deviation'])} cm"
+                )
+            )
+            if places
+        ]
+        owned = sides.filter("narrow", "owned")["place"].to_list()
 
         return (
             f"{' '.join((*marked, *each))} Each difference varies by less than "
-                f"{bound:.0f} cm across the quarters of its span, and each lies, less "
-                f"the neighbor's own median residual, within {within:.0f} cm of the "
-                f"median residual the table gives the gauge, with the sign turned. "
-                f"The residuals at each gauge spread "
-                f"{spread}"
+                f"{bound:.0f} cm across the quarters of its span, and each lies within "
+                f"{within:.0f} cm of the median residual the table gives the "
+                f"gauge, with the sign turned. "
+                f"{', whereas '.join(spreads)}."
             + (
-                ", so each residual there is almost all the gauge's own share of "
-                    "[the residual's parts]"
+                f" The residual at {'each of ' if len(owned) > 1 else ''}"
+                    f"{Promises.listed(owned)} is almost all the "
+                    "gauge's own share of [the residual's parts]"
                     "(../methods/comparison.md#the-residual-and-its-parts), "
                     "$\\epsilon_d - \\epsilon_z$, the same at every pass."
-                if narrow and owned
-                else "."
+                if owned
+                else ""
             )
         )
 
@@ -846,10 +914,10 @@ class Comparison(ComparedTables):
             naming the gauge and the neighbor by key, by label, and by place,
             beside who operates each and the mark the catalog reads its NAVD
             88 offset from, under `operator` and `mark`, the kilometers
-            between them, under `apart`, and how far `gap`, less the median
-            the residuals table gives the neighbor, lies from the median
-            residual with its sign turned, under `matched`, empty where the
-            table summarizes no pass at the neighbor.
+            between them, under `apart`, and how far
+            `gap` lies from the median residual with its sign turned, under
+            `matched`, taking the `gap` after the step for the side before
+            it, since the residuals level that side onto it.
         """
         named  = self.named(catalog)
         labels = (
@@ -923,7 +991,18 @@ class Comparison(ComparedTables):
                          Position(col("neighbor_latitude"), col("neighbor_longitude"))
                      ),
                      matched = (
-                         col("gap") + col("median") - col("neighbor_median")
+                         (
+                             when(col("side") == "before")
+                             .then(
+                                 (
+                                     col("gap").filter(col("side") == "after")
+                                               .first()
+                                               .over(KEY)
+                                 )
+                             )
+                             .otherwise(col("gap"))
+                         )
+                         + col("median")
                      ).abs()
                  )
                  .drop(
@@ -960,6 +1039,21 @@ class Comparison(ComparedTables):
                           .to_list()
                 )
             )
+        )
+
+    def statistic_tables(self, catalog: Catalog) -> str:
+        """
+        Writes the two statistics tables the page sets out, the anchors'
+        and the targets', each under the sentence naming its gauges and the
+        units its columns take.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+        """
+        return "\n\n".join(
+            f"The statistics at each {kind}, every difference in centimeters "
+            f"to a tenth.\n\n{self.statistics(anchor, catalog)}"
+            for kind, anchor in (("anchor", True), ("target", False))
         )
 
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
@@ -1031,34 +1125,22 @@ class Comparison(ComparedTables):
         """
         Writes the paragraph the statistics page sets out each gauge whose
         level stepped in: the day it stepped and by how much, the mean of
-        the gauge's level less the neighbor's on either side, the first
-        day of its passes, the hours its readings fail QARTOD's tests,
-        and the passes on either side beside the median and the standard
-        deviation of their residuals. The passes show the same step where
-        their medians move against the levels' mean by no more than the
-        wider standard deviation, and the step makes up most of the standard
-        deviation the table gives the gauge where the variance of the
-        residuals about each side's own mean comes to less than half its
-        square.
+        the gauge's level less the neighbor's on either side, the first day
+        of its passes, the hours its readings fail QARTOD's tests, and the
+        passes on either side beside the median and the standard deviation
+        of their residuals, which level the readings before the step onto
+        the level after it by that difference of the means.
 
         Args:
             catalog: The station catalog naming each gauge.
             neighbors: Each gauge set beside a neighbor.
         """
-        named = self.named(catalog)
         sides = self.sides(catalog, neighbors)
 
         def written(entry: Neighbor) -> str:
             before, after = sides.filter(col(KEY) == entry.station).to_dicts()
             drop          = before["gap"] - after["gap"]
             moved         = after["median"] - before["median"]
-            total         = named.filter(col(KEY) == entry.station)["deviation"].item()
-            pooled        = (
-                (before["passes"] - 1) * before["deviation"] ** 2
-                + (after["passes"] - 1) * after["deviation"] ** 2
-            ) / (before["passes"] + after["passes"] - 2)
-            same = abs(moved - drop) <= max(before["deviation"], after["deviation"])
-            step = "the same step" if same else f"a step of {self.said(abs(moved))} cm"
 
             return (
                 f"{before['located']} sat the same way above NAVD 88 until "
@@ -1069,17 +1151,15 @@ class Comparison(ComparedTables):
                 f"{before['start']} until the step "
                 f"and {self.said(after['gap'])} cm after it, and its readings between "
                 f"{entry.shifted:%H:%M} and {entry.settled:%H:%M} UTC on "
-                f"{entry.shifted:%Y-%m-%d} fail QARTOD tests. The passes show "
-                f"{step}, "
-                f"a median residual of {self.said(before['median'])} cm over the "
-                f"{before['passes']} passes the screen keeps before it and "
-                f"{self.said(after['median'])} cm over the {after['passes']} after it, "
-                f"with a standard deviation of {self.said(before['deviation'])} and "
-                f"{self.said(after['deviation'])} cm on either side. The bias the "
-                f"table gives {before['place']} therefore averages the residuals on "
-                f"either side of the step, and the step makes up "
-                f"{'most' if pooled < total**2 / 2 else 'part'} of its standard "
-                f"deviation."
+                f"{entry.shifted:%Y-%m-%d} fail QARTOD tests. The residuals "
+                f"level each reading before the step onto the level after it, "
+                f"{'down' if drop > 0 else 'up'} by {self.said(abs(drop))} cm, "
+                f"which leaves a median residual of {self.said(before['median'])} cm "
+                f"over the {before['passes']} passes the screen keeps before the step "
+                f"and {self.said(after['median'])} cm over the {after['passes']} "
+                f"after it, {self.said(abs(moved))} cm apart, with a standard "
+                f"deviation of {self.said(before['deviation'])} and "
+                f"{self.said(after['deviation'])} cm on either side."
             )
 
         return "\n\n".join(

@@ -6,19 +6,20 @@ format=default
 reporter=--formatter=string
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
   format=github
-  reporter=--custom-formatter=docs/node_modules/@csstools/stylelint-formatter-github/index.mjs
+  reporter=--custom-formatter=node_modules/@csstools/stylelint-formatter-github/index.mjs
 fi
 
 export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
-export OXLINT_TSGOLINT_PATH=docs/node_modules/.bin/tsgolint
+export OXLINT_TSGOLINT_PATH=node_modules/.bin/tsgolint
 export SYNCKIT_TIMEOUT=120000
 
-docs/node_modules/.bin/oxlint \
+node_modules/.bin/oxlint \
   --config docs/.vitepress/config/.oxlintrc.json \
   --type-aware \
   --format "$format" \
   "$@" \
   docs/.vitepress \
+  tests/site \
   docs/classroom/presentations \
   docs/kit
-docs/node_modules/.bin/stylelint "$reporter" 'docs/{.vitepress/{lib,theme},kit}/**/*.css'
+node_modules/.bin/stylelint "$reporter" 'docs/{.vitepress/{lib,theme},kit}/**/*.css'

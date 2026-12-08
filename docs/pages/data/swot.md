@@ -8,11 +8,19 @@ The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](
 
 The Expert file takes every pass, from the first the archive holds to the newest, whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within the same 50 km under `unsmoothed-reach-m`, both chosen from the radii [The Moving Water](../studies/water.md#its-measured-size) reports. That grid holds 64 times as many samples as the 2 km one over the same water, so a 50 km reach keeps about 211,000 Unsmoothed samples of a pass on cycle 52 and a table of more than 100 million rows over the mission, which the fetch [keeps in one file per pass](#the-samples-table). The search radius `radius-m` can be no wider than either reach.
 
+The drawing paints one pass at Portland by each product's own values, Level 2's[^swot2025] in meters above the ellipsoid and Level 3's[^aviso2024] as the anomaly in centimeters, with one step of color the same height of water under both. A press on a product paints the map with its samples, and [`mise run docs:render`](../reproduce/tasks.md#docs) regenerates what it draws.
+
+<!-- tidemark-products -->
+
+Each product the fetch reads, its grid, its reach, and the size of a part in megabytes, the mean of the parts the store holds.
+
 | **Product** | **Served By** | **Grid** | **Reach** | **A Part** |
 |---|---|---|---|---|
-| Level 2 Expert | *PO.DAAC's OPeNDAP service* | 2 km | 50 km | *About 0.2 MB* |
-| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 50 km | *About 3.7 MB* |
-| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 50 km | *About 2.2 MB* |
+| Level 2 Expert | *PO.DAAC's OPeNDAP service* | 2 km | 50 km | *About 0.3 MB* |
+| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 50 km | *About 3.0 MB* |
+| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 50 km | *About 5.3 MB* |
+
+<!-- /tidemark-products -->
 
 The passes up to 2023-07-10 follow the daily orbit SWOT flew in its first months, only one of whose tracks reaches the gauges, and those from 2023-07-28 on follow the 21-day orbit [The Satellite’s Reading](../studies/satellite.md#against-the-gauges) describes. Each orbit numbers its passes on its own scheme, so a pass number names a track only beside its orbit, and the mission's user handbook tells the two apart by cycle, the 21-day orbit running from cycle 1 to 399 and the daily orbit from 400 to 578.
 
@@ -27,7 +35,7 @@ The archive can list several files for one pass, since it leaves the earlier fil
 
 ## The Part Kept
 
-A pass is half an orbit, running from the far south of the satellite's track to the far north or back, so only a sliver of it lies near Maine. The fetch asks PO.DAAC's [OPeNDAP](https://podaac.jpl.nasa.gov/OPeNDAP-in-the-Cloud) service for that sliver alone, meaning the variables the samples table and [The Pass Schedule](../methods/schedule.md) read and a few the table leaves out, on the run of lines crossing the box and the run of pixels of each swath within reach of a gauge, with each value exactly as the product stores it, so the part reads back to the same numbers as the whole pass. An Expert part runs to about 0.2 MB, against about 34 MB for the whole pass.
+A pass is half an orbit, running from the far south of the satellite's track to the far north or back, so only a sliver of it lies near Maine. The fetch asks PO.DAAC's [OPeNDAP](https://podaac.jpl.nasa.gov/OPeNDAP-in-the-Cloud) service for that sliver alone, meaning the variables the samples table and [The Pass Schedule](../methods/schedule.md) read and a few the table leaves out, on the run of lines crossing the box and the run of pixels of each swath within reach of a gauge, with each value exactly as the product stores it, so the part reads back to the same numbers as the whole pass. An Expert part runs to about 0.3 MB, against about 34 MB for the whole pass.
 
 ### Finding the Window
 
@@ -80,7 +88,11 @@ AVISO serves the Level 3 product from its [THREDDS server](https://tds-odatis.av
 
 The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf) lets anyone use and share the product and what is made from it, provided the source is credited, but forbids sharing the original, unmodified files through a platform meant for onward mass distribution, such as a web portal, a public API, or a cloud store, without the written authorization of CNES, a condition that does not reach a product modified from them (*§3.2*).
 
-- Each part release 1.2.0 and each one after it carries is a Value-Added Product, modified from the product while keeping its data structure (*§1c*). It holds the lines and the pixels of a pass within reach of a gauge and the variables the table reads beside `ssha_unedited`, each as AVISO stores it, and [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) adds to it `correction`, the sum of the terms a height restores, `height`, the height ahead of taking out the load tide, `gauge_distance`, and `coastline_distance`, which [`tidemark pack`](../reproduce/commands.md#tidemark-pack) adds to any part still lacking them.
+- Each part release 1.2.0 and each one after it carries is a Value-Added Product, modified from the product while keeping its data structure (*§1c*). It holds the lines and the pixels of a pass within reach of a gauge and the variables the table reads beside `ssha_unedited`, each as AVISO stores it, and [`tidemark pack`](../reproduce/commands.md#tidemark-pack) adds to any part still lacking it `coastline_distance`. A reader of a part works out the three values an earlier pack stored from the variables it keeps:
+
+  - `correction`, the sum of `mss`, `ocean_tide`, `dac`, and `internal_tide`
+  - `height`, `ssha_unfiltered` plus that sum, ahead of taking out the load tide
+  - `gauge_distance`, the great-circle distance `Reach.distances` measures from `latitude` and `longitude`
 - [`tidemark pack`](../reproduce/commands.md#tidemark-pack) therefore packs the parts into the Level 3 tar, and each release carries beside it a `NOTICE.md` naming AVISO as the producer and CNES as the licensor, the product's citation and DOI, the license, and each modification (*§3.1*), beside §3.2 itself and the Open Database License over `coastline_distance`, and the pack fails on a tar holding a part lacking those additions.
 - [`mise run data:downloads`](../reproduce/tasks.md#data) prints how many times GitHub has served the tar each release carries, the record of usage a share at scale keeps (*§7.3*).
 - A figure or a statistic computed from the Level 3 parts is published citing the product's entry in `src/tidemark/site/citations/tables/references.bib`[^aviso2024], with the license and the statement that the project modified the data set out once in [Credits](index.md#credits) on the Data overview, implying no endorsement by either (*§2.6*).
@@ -168,6 +180,8 @@ The coastline this page reads is a derivative database under the [Open Database 
 ### The Example Passes
 
 [`mise run docs:render`](../reproduce/tasks.md#docs) draws each pass [Reducing a Pass](../methods/heights.md#reducing-a-pass) draws out of the samples table in `data/swot/samples/`, keeping each sample within 10 km of its gauge that carries a height in a quality band the default settings admit, and writes what the figure reads of each pass to a file of its own under `docs/.vitepress/lib/rendered/`, so a reader's browser loads a gauge's pass only once they open it. Where the store holds no pass, as in a clone that has fetched none, the task leaves each of those files as the repository holds it.
+
+The same task writes what [The Passes Kept](#the-passes-kept) draws, which is the mean size of each product's parts in the store and, for each sample around the Portland gauge, its place and the step of the color scale its value falls in, so no Level 3 value enters the repository. It leaves both the drawing and the table as they stand where the store holds no part of one of the products or no sample of it on that pass.
 
 ## Level 3's Differences
 

@@ -9,27 +9,44 @@ tide's reading of the gauge. The `modeled` step sets each gauge's fitted
 tide against the FES2022 ocean tide at its passes, and the `checks` step
 reads each NOAA station's series once to set the fit against the constants
 NOAA publishes and against them again over records as short as the low-cost
-gauges'.
+gauges'. The `heads` step reads the head of each pass at each gauge
+`PipelineConfig.heads` names, from NOAA's predicted tides the `predictions`
+step snapshots or from the EC2015 tidal database the `ec2015` step
+snapshots, for the `pairings` and `measurements` steps to add to the gauge's
+level.
 """
 
 from hamilton.function_modifiers import cache
 from polars import Int64, col
 
-from tidemark.analysis.matchup.frames   import Matched, TraceFrame
-from tidemark.analysis.matchup.pairing  import gathered
-from tidemark.analysis.pipeline.graph   import checked
-from tidemark.analysis.tides.frames     import ConstituentFrame, GapFrame, ModeledFrame, ModeledSchema, OutageFrame
-from tidemark.analysis.tides.frames     import ReferenceFrame, ReferenceSchema, Referenced, ShortenedFrame
-from tidemark.analysis.tides.frames     import ShortenedSchema
-from tidemark.analysis.tides.references import ReferenceCheck
-from tidemark.sources.gauges.frames     import KEY, Placement, StationFrame
-from tidemark.sources.gauges.harmonics  import Harmonics
-from tidemark.sources.gauges.ratings    import Ratings
-from tidemark.sources.gauges.series     import CoopsSeries, GaugeSeries
-from tidemark.sources.storage.store     import Snapshot
-from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
+from tidemark.analysis.matchup.frames    import Matched, TraceFrame
+from tidemark.analysis.matchup.pairing   import gathered
+from tidemark.analysis.pipeline.config   import HeadSource, PipelineConfig
+from tidemark.analysis.pipeline.graph    import checked
+from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
+from tidemark.analysis.tides.databases   import TidalDatabase
+from tidemark.analysis.tides.frames      import ConstituentFrame, GapFrame, HeadFrame, ModeledFrame, ModeledSchema
+from tidemark.analysis.tides.frames      import OutageFrame, ReferenceFrame, ReferenceSchema, Referenced
+from tidemark.analysis.tides.frames      import ShortenedFrame, ShortenedSchema
+from tidemark.analysis.tides.heads       import Heads, fitted, predicted, synthesized
+from tidemark.analysis.tides.references  import ReferenceCheck
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
+from tidemark.sources.gauges.harmonics   import Harmonics
+from tidemark.sources.gauges.predictions import CoopsPredictions
+from tidemark.sources.gauges.ratings     import Ratings
+from tidemark.sources.gauges.series      import CoopsSeries, GaugeSeries
+from tidemark.sources.storage.store      import Snapshot
+from tidemark.sources.swot.frames        import PassHeightFrame, PassHeightSchema
+from tidemark.sources.swot.samples       import Samples
 
 
+@Process(
+    summary = (
+        "Stores the tidal constituents the pairings step's fit keeps at each gauge, "
+        "as a table with one row per gauge and constituent."
+    )
+)
 @checked
 def constituents(pairings: Matched) -> ConstituentFrame:
     """
@@ -42,6 +59,12 @@ def constituents(pairings: Matched) -> ConstituentFrame:
     return pairings["constituents"]
 
 
+@Process(
+    summary = (
+        "Stores how far the tide's reading misses across gaps of each length at the "
+        "anchors, from the stretches of readings the pairings step hides there."
+    )
+)
 @checked
 def gaps(pairings: Matched) -> GapFrame:
     """
@@ -55,6 +78,12 @@ def gaps(pairings: Matched) -> GapFrame:
     return pairings["gaps"]
 
 
+@Process(
+    summary = (
+        "Sets each gauge's fitted tide at its passes against the FES2022 ocean tide "
+        "the pass's kept samples carry, as a table with one row per gauge."
+    )
+)
 @checked
 def modeled(traces: TraceFrame) -> ModeledFrame:
     """
@@ -84,6 +113,13 @@ def modeled(traces: TraceFrame) -> ModeledFrame:
     )
 
 
+@Process(
+    summary = (
+        "Stores each pass whose two gauge readings sit further apart than the window, "
+        "beside the SWOT height minus the tide's reading of the gauge, as a table "
+        "with one row per pass at each gauge."
+    )
+)
 @checked
 def outages(pairings: Matched) -> OutageFrame:
     """
@@ -97,6 +133,14 @@ def outages(pairings: Matched) -> OutageFrame:
     return pairings["outages"]
 
 
+@Process(
+    summary = (
+        "Reads the harmonic constants NOAA publishes for each NOAA station from "
+        "constants.parquet on every run, skipping the cache, so a rebuilt table is "
+        "always picked up."
+    ),
+    operations = (Operation(runs=(Harmonics.shipped,)),)
+)
 @cache(behavior="recompute")
 def harmonics() -> Harmonics:
     """
@@ -106,6 +150,37 @@ def harmonics() -> Harmonics:
     return Harmonics.shipped()
 
 
+@Process(
+    summary = (
+        "Checks the tide fit at each NOAA station against the constants NOAA "
+        "publishes for it, over the years NOAA's analysis spans and again over "
+        "stretches as short as each low-cost gauge's record."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Take each kept low-cost gauge's record length as the days its "
+                "readings span between its first pass and its last"
+            ),
+            runs = ("checks",)
+        ),
+        Operation(
+            does = (
+                "Fit the tide at each NOAA station once for each calendar year NOAA's "
+                "analysis spans, average the yearly fits as vectors, and compare each "
+                "constituent with NOAA's"
+            ),
+            runs = (ReferenceCheck.references,)
+        ),
+        Operation(
+            does = (
+                "Fit the tide again over consecutive stretches as long as each record "
+                "and measure how far those fits depart from NOAA's constants"
+            ),
+            runs = (ReferenceCheck.shortened,)
+        )
+    )
+)
 def checks(
     harmonics : Harmonics,
     heights   : PassHeightFrame,
@@ -176,6 +251,12 @@ def checks(
     }
 
 
+@Process(
+    summary = (
+        "Stores how far the fit at each NOAA station departs from the constants NOAA "
+        "publishes, as a table with one row per station and constituent."
+    )
+)
 @checked
 def references(checks: Referenced) -> ReferenceFrame:
     """
@@ -188,6 +269,13 @@ def references(checks: Referenced) -> ReferenceFrame:
     return checks["references"]
 
 
+@Process(
+    summary = (
+        "Stores how far fits over records as short as the low-cost gauges' depart "
+        "from NOAA's constants, as a table with one row per station, record length, "
+        "gauge, and constituent."
+    )
+)
 @checked
 def shortened(checks: Referenced) -> ShortenedFrame:
     """
@@ -199,3 +287,161 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                 NOAA station's series gives.
     """
     return checks["shortened"]
+
+
+@Process(
+    summary = (
+        "Reads how far the water each pass's pixels see stands above the water at "
+        "the gauge at the pass's instant, at each gauge whose head is set, for the "
+        "pairings and measurements steps to add to the gauge's level."
+    ),
+    operations = (
+        Split(
+            branches = (
+                Branch(
+                    name       = "NOAA",
+                    operations = (
+                        Operation(
+                            does = (
+                                "Take NOAA's predicted tide at the harmonic station "
+                                "the head names less its predicted tide at the gauge, "
+                                "both at the pass's instant"
+                            ),
+                            runs     = (Heads.noaa, CoopsPredictions.at),
+                            settings = ("heads",)
+                        ),
+                    )
+                ),
+                Branch(
+                    name       = "EC2015",
+                    operations = (
+                        Operation(
+                            does = "Keep the samples each pass reduces to its height",
+                            runs     = (Samples.taken,),
+                            settings = ("radius_m", "min_samples")
+                        ),
+                        Operation(
+                            does = (
+                                "Fit the tide to the gauge's own readings over the "
+                                "days the head names, carry each constituent to every "
+                                "pixel by the ratio of EC2015's constants at the pixel "
+                                "and at the gauge, and take the median tide over the "
+                                "pass's pixels less the fitted tide at the gauge"
+                            ),
+                            runs     = (Heads.ec2015, fitted, synthesized),
+                            settings = ("heads",)
+                        )
+                    )
+                )
+            ),
+            over = "by source"
+        ),
+        Operation(
+            does = "Stack the heads of every gauge whose head is set into one table",
+            runs = (Heads.frame,)
+        )
+    )
+)
+@checked
+def heads(
+    config      : PipelineConfig,
+    ec2015      : Snapshot[TidalDatabase],
+    heights     : PassHeightFrame,
+    predictions : list[Snapshot[CoopsPredictions]],
+    samples     : Snapshot[Samples],
+    series      : list[Snapshot[GaugeSeries]],
+    stations    : StationFrame
+) -> HeadFrame:
+    """
+    Reads the head of each pass at each gauge `PipelineConfig.heads` names,
+    how far the water the pass's pixels see stands above the water at the
+    gauge at the pass's instant, from the source each names, as `Heads` sets
+    out. The pixels of a pass are the samples `Samples.taken` keeps for it,
+    which its height reduces.
+
+    Args:
+        config: The settings naming each gauge's head, and the radius, the
+                conditions, and the fewest samples the pixels are kept by.
+        ec2015: The snapshot of the EC2015 tidal database.
+        heights: The height each pass gives at each gauge.
+        predictions: The snapshot of the predicted tide at each harmonic
+                     station a head read from NOAA reads.
+        samples: The snapshot of the samples table.
+        series: The snapshot of each gauge's series.
+        stations: Every gauge the catalog holds.
+
+    Raises:
+        FileNotFoundError: Where a head reads a predicted tide or the tidal
+                           database `tidemark fetch tides` has not fetched.
+        ValueError: Where a head read from NOAA names a gauge NOAA does not
+                    operate, or one read from EC2015 fits days a pass falls
+                    inside.
+    """
+    return Heads(
+        config   = config,
+        database = ec2015.record,
+        passes   = heights.select(KEY, "cycle_number", "pass_number", "time"),
+        pixels   = samples.record.taken(
+            config,
+            stations.filter(col(KEY).is_in(config.headed(HeadSource.EC2015))),
+            samples.paths
+        ),
+        predictions = {each.record.station: each.record for each in predictions},
+        series      = {each.record.station: each.record for each in series},
+        stations    = stations
+    ).frame
+
+
+@Process(
+    fetched = ("tidemark fetch tides",),
+    summary = (
+        "Records a checksum of the EC2015 tidal database, so the heads step reruns "
+        "when it changes."
+    ),
+    operations = (
+        Operation(
+            runs     = (TidalDatabase.over, Snapshot.of),
+            settings = ("reach_m", "unsmoothed_reach_m")
+        ),
+    )
+)
+@cache(behavior="recompute")
+def ec2015(catalog: Catalog, config: PipelineConfig) -> Snapshot[TidalDatabase]:
+    """
+    Takes a snapshot of the EC2015 tidal database `tidemark fetch tides`
+    cuts into `data/gauges/ec2015/` around every gauge's reach, on every
+    run.
+
+    Args:
+        catalog: The station catalog the package ships.
+        config: The settings naming the reach of each grid.
+    """
+    return Snapshot.of(TidalDatabase.over(catalog, config))
+
+
+@Process(
+    fetched = ("tidemark fetch tides",),
+    summary = (
+        "Records a checksum of NOAA's predicted tide at each harmonic station a "
+        "head reads, so the heads step reruns when new predictions arrive."
+    ),
+    operations = (Operation(runs=(predicted, Snapshot.of), settings=("heads",)),)
+)
+@cache(behavior="recompute")
+def predictions(
+    config   : PipelineConfig,
+    stations : StationFrame
+) -> list[Snapshot[CoopsPredictions]]:
+    """
+    Takes a snapshot of the predicted tide `tidemark fetch tides` keeps
+    under `data/gauges/predictions/` for each harmonic station a head read
+    from NOAA reads, the one it names and the gauge's own, on every run.
+
+    Args:
+        config: The settings naming each gauge's head.
+        stations: Every gauge the catalog holds.
+    """
+    return [
+        Snapshot.of(CoopsPredictions(station=station))
+        for station in predicted(config, stations)
+    ]

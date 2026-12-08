@@ -2,9 +2,10 @@
 Declares the tables the tide fit computes, which `tidemark run` writes under
 `data/runs/` and `tidemark compare` ships. `ConstituentSchema` holds each
 gauge's fitted constituents, `GapSchema` how far the tide's reading misses
-across gaps of each length at the anchors, `OutageSchema` each pass the
-window between two readings leaves unpaired beside the tide's reading of
-the gauge, `ReferenceSchema` the fit at each NOAA station set against the
+across gaps of each length at the anchors, `HeadSchema` the head of each
+pass at each gauge `PipelineConfig.heads` names, `OutageSchema` each pass
+the window between two readings leaves unpaired beside the tide's reading
+of the gauge, `ReferenceSchema` the fit at each NOAA station set against the
 constants NOAA publishes, and `ShortenedSchema` how far a fit over a record
 as short as a low-cost gauge's departs from them.
 """
@@ -155,6 +156,30 @@ class TideReadSchema(PassSchema):
         """
 
         unique = [KEY, "cycle_number", "pass_number", "product"]
+
+
+class HeadSchema(PassSchema):
+    """
+    The heads table, one row for each pass at each gauge
+    `PipelineConfig.heads` names, holding how far the water the pass's
+    pixels see stands above the water at the gauge at the pass's instant.
+    """
+
+    head: float = Field(
+        description = (
+            "How far the water the pass's pixels see stands above the water at the "
+            "gauge at the pass's instant, in meters"
+        )
+    )
+    source  : str = Field(description="Where the head is read from, `noaa` or `ec2015`")
+    station : str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one pass at one gauge.
+        """
+
+        unique = [KEY, "cycle_number", "pass_number"]
 
 
 class OutageSchema(TideReadSchema):
@@ -316,6 +341,7 @@ class ShortenedSchema(TableSchema):
 ConstituentFrame = DataFrame[ConstituentSchema]
 GapFrame         = DataFrame[GapSchema]
 ModeledFrame     = DataFrame[ModeledSchema]
+HeadFrame        = DataFrame[HeadSchema]
 OutageFrame      = DataFrame[OutageSchema]
 ReferenceFrame   = DataFrame[ReferenceSchema]
 ShortenedFrame   = DataFrame[ShortenedSchema]

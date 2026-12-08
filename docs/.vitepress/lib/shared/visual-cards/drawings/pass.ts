@@ -1,6 +1,7 @@
 import { formatHex, interpolate } from 'culori'
 import { quantile }               from 'd3-array'
 
+import * as kept                                                                    from '../../data/products.ts'
 import { craft, swaths }                                                            from '../../drawing/marks.ts'
 import * as svg                                                                     from '@tidemark/kit/drawing'
 import { DEFAULTS, PASS, RESAMPLES, SAMPLES, type Sample, cell, reduced, selected } from '../../heights/pass.ts'
@@ -24,6 +25,10 @@ const SPREAD = quantile(USABLE, 0.75, one => Math.abs(one.height - MIDDLE))!
  */
 const LEFT   = [...new Set(WITHIN.filter(one => !KEEPS.has(one)).map(one => one.surface.replaceAll('_', ' ')))]
 const COUNT  = new Intl.NumberFormat('en-US')
+/**
+ * How many kilometers the products' card runs across.
+ */
+const MAPPED = 7
 
 /**
  * A color `share` of the way along `stops`, mixed in sRGB.
@@ -76,6 +81,32 @@ export const pass: Drawing = ([x, y, w, h], context) => {
     ...steps.map(({ at: top, ring, value, words }) => tie(ring, top) + figure(COUNT.format(value), words, [kx, top], size, pen.ink, pen.quiet)),
     svg.el('path', { d: svg.level(y + 414, kx, x + w), stroke: pen.faint }),
     figure(meters(MIDDLE), ['Their median,', 'one height'], [kx, y + 470], size, pen.ink, pen.quiet, { hue: pen.pass })
+  ].join('')
+}
+
+/**
+ * The Passes Kept as the water about the gauge on Level 3, each sample a dot
+ * toned by its own value and a ring where Level 2 holds a sample and Level 3 no
+ * good value, over how many kilometers the map runs.
+ */
+export const products: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
+  const frame  = { km: MAPPED, tall: h - 100, wide: w }
+  const radius = kept.radiusOf(kept.OPENS.grid, frame)
+  const spot   = ([across, down]: svg.Point): svg.Point => [x + across, y + 50 + down]
+  const middle = spot([frame.wide / 2, frame.tall / 2])
+  return [
+    ...kept.loneIn(frame).map(at => svg.circle(spot(at), radius, { fill: 'none', stroke: pen.quiet })),
+    ...kept.inFrame(kept.OPENS, frame)
+      .filter(({ at }) => kept.isClear(at, radius, frame))
+      .map(({ at, step }) => svg.circle(spot(at), radius, {
+        fill: along([pen.cold, pen.mid, pen.warm], step / kept.STEPS)
+      })),
+    svg.circle(middle, 9, { 'fill': pen.tile, 'stroke': pen.ink, 'stroke-width': 2.4 }),
+    svg.circle(middle, 2.6, { fill: pen.ink }),
+    caps(kept.named(kept.GAUGE), [middle[0], middle[1] - 18], pen.ink, { anchor: 'middle', size: 13 }),
+    caps(`Pass ${kept.NUMBER} as ${kept.OPENS.name} holds it`, [x, y + 30], pen.ink, { size: 13 }),
+    rule(y + h - 30, x, x + w, pen.faint),
+    caps(`${MAPPED} km across`, [x, y + h - 6], pen.quiet, { size: 13 })
   ].join('')
 }
 

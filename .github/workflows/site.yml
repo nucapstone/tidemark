@@ -16,8 +16,12 @@ on:
       - .mise/mise.lock
       - .mise/tasks/gha/roll.py
       - .mise/tasks/site/**
+      - bun.lock
+      - bunfig.toml
       - docs/**
+      - package.json
       - src/tidemark/site/identity/fonts/**
+      - tests/site/**
 
   workflow_dispatch:
 
@@ -28,7 +32,7 @@ concurrency:
 jobs:
   build:
     name            : ${{ matrix.name }}
-    env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", TOOLS: &tools "aqua:lycheeverse/lychee bun gh node" }
+    env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", TOOLS: &tools "aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node" }
     if              : &draft ${{ !github.event.pull_request.draft }}
     runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
@@ -53,7 +57,14 @@ jobs:
 
       - &command
         name : ${{ matrix.command }}
-        run  : ${{ matrix.command }}
+        env  : { COMMAND: "${{ matrix.command }}", REPORT: "${{ runner.temp }}/report.json" }
+        run  : mise run -c --report-file "$REPORT" ${COMMAND#mise run }
+
+      - &report
+        name : Attach the task report
+        if   : ${{ !cancelled() }}
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with : { name: "report-${{ github.job }}-${{ strategy.job-index }}", path: "${{ runner.temp }}/report.json", retention-days: 14 }
 
       - name : Attach the built site
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -90,6 +101,7 @@ jobs:
       - *checkout
       - *provision
       - *command
+      - *report
 
       - name : Attach the coverage report
         id   : attach
@@ -135,6 +147,7 @@ jobs:
         with : { name: site, path: docs/.vitepress/dist }
 
       - *command
+      - *report
 
   gate:
     name            : ⚓ All Clear

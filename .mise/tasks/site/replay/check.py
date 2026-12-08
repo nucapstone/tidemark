@@ -10,7 +10,7 @@
 # MISE     "repo/data/**/manifest.json",
 # MISE     "repo/docs/**/*.md",
 # MISE     "repo/docs/.vitepress/lib/**/*",
-# MISE     "repo/docs/.vitepress/tests/**/*",
+# MISE     "repo/tests/site/**/*",
 # MISE     "repo/docs/pages/figures/*.svg",
 # MISE     "repo/pyproject.toml",
 # MISE     "repo/src/**/*",

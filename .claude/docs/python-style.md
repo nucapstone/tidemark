@@ -59,7 +59,7 @@ What the field reorder does to a record's published descriptions, and what to do
 | **Key** | **Value** | **Effect** |
 |---|---|---|
 | `[tool.prose].target-version` | `"3.15"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
-| `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
+| `[tool.prose.imports].first-party` | `["hooks", "tidemark"]` | An import from the package's own modules, or from the flat package under `.claude/`, lands in the local-package group beneath the external `from` imports |
 | `[tool.prose.rules.align-colons].align-docstring-entries` | `false` | An `Args` entry keeps its `:` flush against the parameter's name, since `docstring_parser`, which cyclopts reads a command's help from, takes everything before the `:` as the name, padding included, per [`align-colons`](https://prose.fyi/rules/alignment/align-colons) |
 | `[[tool.prose.overrides]]` on `cut.py`, `prune.py`, and `task_io.py` under `.mise/tasks/gha/` | `target-version = "3.14"` | Those scripts run on the `python3` `ubuntu-26.04` carries, which is 3.14, per `ci.md`, so a form of syntax 3.14 does not read fails `mise lint` at exit code `3`, whereas a name the standard library adds in 3.15 (*`frozendict`, `TypeForm`*) passes the check and fails only on the runner |
 
@@ -94,7 +94,8 @@ src/tidemark/
 │   └── swot/           SWOT product search, download, pass geometry, pixel selection
 └── tooling/            How a reader and the repository run the package
     ├── cli/            The cyclopts App and one module per subcommand
-    ├── repo/           The checks repo:audit runs and the checkout they read
+    ├── repo/           The checks repo:audit runs and the checkout they read, beside the
+    │                   draft lint and the prose rules it reads
     └── startup/        The entry point setting how every interpreter of the environment
                         loads its imports
 ```
@@ -132,7 +133,7 @@ The command line runs on cyclopts, and `src/tidemark/tooling/cli/__init__.py` ho
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `datetime` parsed from a string for an instant, and `PipelineConfig` for the run settings, which cyclopts renders as one flag per field, so a reader sees the contract in the signature |
 | Output takes one look | A command prints through the `Screen` that `screen()` in `tidemark.tooling.cli.screen` opens over the app's two consoles, which `tidemark.site.identity.terminal` draws in the styles `Terminal` declares. A step a reader waits on draws its bar there on an interactive terminal alone, the log lines written meanwhile showing beneath it and printing in order on the error console once it clears, a command opening worker processes opens them through `pool()` in `tidemark.site.identity.logs` so each worker's warnings, log records, and loguru lines show beneath the bar as the command's own do, a notice and a failure each print as one line opening on a status word in the gutter, the failure on the error console beside its fixed remedy, and a command that writes a file closes on a ledger of what it wrote, each count under a named column with no unit word beside it. A pipe, a file, and `TERM=dumb` read plain text and `NO_COLOR` takes the color out of what a terminal reads, since nothing forces color on, and a command writes files only under `data/`, the paths the package ships, and `~/.netrc`, which `tidemark login` writes |
 
-The rejection contract is that any token list the app does not declare exits with status `2`, the status cyclopts gives a usage error, and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/tooling/cli/app.py` does not re-test it.
+The rejection contract is that any token list the app does not declare exits with status `2`, the status cyclopts gives a usage error, and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/py/tooling/cli/app.py` does not re-test it.
 
 ---
 
@@ -233,7 +234,7 @@ A field's description is written on the field and read everywhere else, rather t
 - A pandera `DataFrameModel` writes the same sentence as `Field(description=...)`, which `to_schema()` carries on each column beside its dtype
 - A description reads as a noun phrase naming what the field holds rather than as a sentence about the field, since it renders in a schema and in a table rather than in prose
 
-The formatter reorders a record's fields and leaves each attribute docstring where it sat, per Code the Formatter Moves above, so a reorder puts every description under the wrong field and `model_json_schema()` then publishes it there while `mise lint` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/site/identity/schemas.py` does for `RampStep`.
+The formatter reorders a record's fields and leaves each attribute docstring where it sat, per Code the Formatter Moves above, so a reorder puts every description under the wrong field and `model_json_schema()` then publishes it there while `mise lint` and the suite both stay green. Write the fields in the order the formatter keeps, re-read the class after `mise format` whenever a field is added, and pin a description to its field in a test wherever a record reaches a page, which `tests/py/site/identity/schemas.py` does for `RampStep`.
 
 The two mechanisms differ in what survives, which is worth knowing before either is relied on. Pydantic reads an attribute docstring out of the source file, so a model defined in a string passed to `python -c` reports no description at all, whereas one in a module reports every description. Pandera keeps a column's description on the object `to_schema()` returns and drops it from the mapping `to_json_schema()` produces, so a reader of the table goes through `to_schema()`.
 

@@ -5,7 +5,7 @@
     "seals"   : [
         {
             "changed"   :
-                "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds four variables to each part.",
+                "Tidemark modified the product, so each part is a Value-Added Product rather than a copy. `tidemark fetch swot l3` cuts each part through AVISO's DAP2 service to the lines and the pixels of one pass within reach of a gauge, the variables Tidemark keeps, and four of the file's global attributes. `tidemark pack` then adds one variable to each part, `coastline_distance`, which holds each sample's distance to the OpenStreetMap coastline.",
             "creators"  : "AVISO/DUACS",
             "doi"       : "10.24400/527896/A01-2024.003",
             "key"       : "aviso2024",
@@ -204,6 +204,17 @@
                 "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through NASA's Physical Oceanography Distributed Active Archive Center (PO.DAAC).",
             "short"          : "PO.DAAC",
             "year"           : "2025"
+        },
+        {
+            "acknowledgment" : null,
+            "citation"       :
+                "Szpilka et al. 2016. \"Improvements for the Western North Atlantic, Caribbean and Gulf of Mexico ADCIRC Tidal Database (EC2015).\" *Journal of Marine Science and Engineering* 4(4): 72. <https://doi.org/10.3390/jmse4040072>",
+            "key"            : "szpilka2016",
+            "kind"           : "Gauges",
+            "producer"       :
+                "Szpilka and colleagues computed EC2015 with ADCIRC for the US Army Corps of Engineers, and ADCIRC's site serves it.",
+            "short"          : "EC2015",
+            "year"           : "2016"
         },
         {
             "acknowledgment" : "Credit: U.S. Geological Survey.",

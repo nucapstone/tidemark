@@ -1,12 +1,11 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
 #MISE description = "Run the site tests whose module graph reaches a file changed since the branch left `main`, forwarding any further arguments"
-#MISE dir         = "docs"
 
 source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
 
 base=$(branch_point)
 node_modules/.bin/vitest run \
   --changed "$base" \
-  --config .vitepress/config/vitest.config.ts \
+  --config docs/.vitepress/config/vitest.config.ts \
   "$@"

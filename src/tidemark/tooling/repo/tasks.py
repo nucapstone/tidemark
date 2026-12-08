@@ -55,8 +55,7 @@ class SyncCheck(Check):
     script declaring its own dependencies follows with `--script`, so no `uv
     run` call keeps a package its lockfile no longer declares. Every `bun
     install` carries `--frozen-lockfile` or `--lockfile-only`, and no task
-    or script runs `bunx`, so the site's tools come from `docs/bun.lock`
-    alone.
+    or script runs `bunx`, so the site's tools come from `bun.lock` alone.
 
     The `hooks:hook` task is the one exemption, opening its `uv run` on
     `--no-sync` so a lockfile lagging its manifest never fails the hook, per

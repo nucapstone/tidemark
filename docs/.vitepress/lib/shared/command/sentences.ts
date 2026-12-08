@@ -82,6 +82,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Fetch the coastline', subcommand: 'tidemark fetch coast' },
   { name: 'Fetch the geoid', subcommand: 'tidemark fetch geoid' },
   { name: 'Fetch the GNSS rates', subcommand: 'tidemark fetch gnss' },
+  { name: 'Fetch the tides', subcommand: 'tidemark fetch tides' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
   { name: 'Log in to USGS', subcommand: 'tidemark login usgs' },
   { name: 'Rebuild the departures', subcommand: 'tidemark measure' },
@@ -187,6 +188,10 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark fetch gnss': [
     { lead: 'Fetch' }, { flag: '--refresh', off: ' the', on: ' the newest', turns: true },
     ' GNSS station velocities the Nevada Geodetic Laboratory publishes', { flag: '--refresh', off: '', on: ', replacing the table held', turns: false }, '.'
+  ],
+  'tidemark fetch tides': [
+    { lead: 'Fetch' }, ' the EC2015 tidal database', { flag: '--refresh', off: '', on: ' again, replacing the cut held', turns: false },
+    ' and the predicted tide at each station a head reads, into `data/gauges/`.'
   ],
   'tidemark fetch swot': [
     { lead: 'Fetch every SWOT pass' }, ' at ', { blank: 'LEVELS' }, ' within reach of a gauge, sending ',

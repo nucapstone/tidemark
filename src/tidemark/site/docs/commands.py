@@ -148,12 +148,13 @@ class CommandOption(
         ).entries[0]
         flag  = entry.type is bool
         words = {
-            Path  : "A path",
-            bool  : "No value",
-            date  : "A date, as `YYYY-MM-DD`",
-            float : "A number",
-            int   : "A whole number",
-            str   : "Text"
+            Path       : "A path",
+            bool       : "No value",
+            date       : "A date, as `YYYY-MM-DD`",
+            float      : "A number",
+            frozendict : "Settings, each under its key",
+            int        : "A whole number",
+            str        : "Text"
         }
         choices = list(entry.choices or ())
         hint    = resolve_optional(entry.type)
@@ -161,7 +162,9 @@ class CommandOption(
         accepts = (
             "One of " + ", ".join(f"`{choice}`" for choice in choices)
             if choices
-            else words[resolve(get_args(hint)[0]) if listed else hint]
+            else words[resolve(get_args(hint)[0]) if listed else get_origin(
+                hint
+            ) or hint]
         )
         if listed or argument.field_info.kind is argument.field_info.VAR_POSITIONAL:
             accepts += ", any number of times"

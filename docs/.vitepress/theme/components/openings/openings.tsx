@@ -112,7 +112,7 @@ const NetworkCycle = defineAsyncComponent(async () => (await import('../front/cy
 const Palette = defineAsyncComponent(async () => (await import('../identity/palette/palette.tsx')).Palette)
 /**
  * The promises each table's check keeps, loaded only on the page that sets
- * them, as the analysis graph is, since both lay the graph out through dagre.
+ * them, as the analysis graph is, since both lay out every step of the graph.
  */
 const TablePromises = defineAsyncComponent(async () =>
   (await import('../analysis/promises.tsx')).TablePromises)
@@ -195,7 +195,7 @@ const WindowSearch = defineAsyncComponent(async () => (await import('../swot/win
 const LevelHeld = defineAsyncComponent(async () => (await import('../tables/held.tsx')).LevelHeld)
 /**
  * What a change of a setting recomputes, loaded only on the analysis graph's
- * page, since it lays the graph out through dagre.
+ * page, since it lays out every step of the graph.
  */
 const KeyRecompute = defineAsyncComponent(async () => (await import('../analysis/keys.tsx')).KeyRecompute)
 /**
@@ -251,10 +251,12 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
   'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
   pass            : () => <previewed.PassHeights />,
+  'passes-kept'   : ({ words }) => <loaded.PassesKept>{{ default: words }}</loaded.PassesKept>,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
   recompute       : () => <KeyRecompute />,
   rail            : ({ words }) => <TableRail>{{ default: words }}</TableRail>,
+  ridges          : ({ words }) => <findings.GaugeRidges>{{ default: words }}</findings.GaugeRidges>,
   residuals       : ({ words }) => <previewed.GaugeResiduals>{{ default: words }}</previewed.GaugeResiduals>,
   'first-soundings' : () => <loaded.FirstSoundings />,
   ring            : ({ words }) => <RingMap>{{ default: words }}</RingMap>,

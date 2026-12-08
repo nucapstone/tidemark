@@ -625,9 +625,9 @@ class SampleSchema(PartSchema):
         """
         Reads each sample of `level` as a selection reads it, naming the
         level, the height, the FES ocean tide `Correction.modeled` gives,
-        the sample's random error, and whether it meets the quality, coast,
-        and surface conditions `config` sets, each in the column the heights
-        table reads it from.
+        the sample's random error, and whether it meets the quality,
+        surface, coast, and cross-track conditions `config` sets, each in
+        the column the heights table reads it from.
 
         Both levels read the coast from `coastline_distance`, which
         `Coastline.measured` gives every sample from the one OpenStreetMap
@@ -686,7 +686,8 @@ class SampleSchema(PartSchema):
             height.alias("height_ellipsoid"),
             Correction.modeled(level).alias("tide_fes"),
             *measures,
-            config.seaward(col("coastline_distance")).alias("coast")
+            config.seaward(col("coastline_distance")).alias("coast"),
+            config.across(col("cross_track_distance")).alias("track")
         ]
 
     @staticmethod
@@ -998,6 +999,9 @@ class ExampleSchema(PassSchema):
         description = "The distance in meters of the sample from the gauge",
         ge          = 0
     )
+    east: float = Field(
+        description = "How far the sample sits east of the gauge in meters"
+    )
     height_ellipsoid: float = Field(
         description = (
             "The sea surface height in meters above the WGS 84 ellipsoid, as a "
@@ -1009,6 +1013,9 @@ class ExampleSchema(PassSchema):
     longitude : float = Field(
         description = "Where the sample sits in degrees east, from -180 to 180",
         in_range    = (-180, 180)
+    )
+    north: float = Field(
+        description = "How far the sample sits north of the gauge in meters"
     )
     quality: str = Field(
         description = "The quality band of the height",
@@ -1260,6 +1267,7 @@ class SelectionSchema(TableSchema):
     )
     station         : str   = catalog_key()
     surface_removed : float = share()
+    track_removed   : float = share()
     usable          : int   = Field(
         description = "The samples within the search radius that meet every condition",
         ge          = 0

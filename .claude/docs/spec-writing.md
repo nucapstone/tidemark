@@ -72,7 +72,7 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 
 ## The Checks a Spec Takes
 
-`mise run drafts:lint` reads a draft opening on frontmatter as a spec and holds it to the checks below, beside every check `.claude/docs/pr-template.md` → The Lint sets for a PR body. Each word limit is declared once, in `Spec.limits` in `.claude/drafts/lint.py`, which the rows below name rather than restate. The Bash hook holds a `gh issue create` or `gh issue edit` to the same rules, reading the body from its `--body-file`, the title from its `--title`, and each label from its `--label` or `--add-label`.
+`mise run drafts:lint` reads a draft opening on frontmatter as a spec and holds it to the checks below, beside every check `.claude/docs/pr-template.md` → The Lint sets for a PR body. Each word limit is declared once, in `Spec.limits` in `src/tidemark/tooling/repo/drafts.py`, which the rows below name rather than restate. The Bash hook holds a `gh issue create` or `gh issue edit` to the same rules, reading the body from its `--body-file`, the title from its `--title`, and each label from its `--label` or `--add-label`.
 
 | **Check** | **Flags** |
 |---|---|

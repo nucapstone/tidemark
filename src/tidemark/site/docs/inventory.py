@@ -26,6 +26,7 @@ from tidemark.site.docs.lineage           import Lineage
 from tidemark.site.docs.outputs           import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.site.docs.records           import Identity, Records
 from tidemark.site.docs.repository        import Doctor, Labels, Pins, Tasks
+from tidemark.site.docs.summary           import Summary
 from tidemark.site.docs.talks             import Talk
 from tidemark.site.identity.marks         import Marks
 from tidemark.site.identity.schemas       import Report
@@ -35,6 +36,7 @@ from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.releases    import Release
 from tidemark.sources.swot.corrections    import Correction
 from tidemark.sources.swot.example        import Example
+from tidemark.sources.swot.products       import Products
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
 from tidemark.tooling.cli                 import app
@@ -91,7 +93,9 @@ class Outputs(RootModel[list[Output]]):
         example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
+        products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
+        summary      = cache(lambda: Summary.read(catalog(), comparison()))
         tides        = cache(Tides.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
@@ -107,10 +111,11 @@ class Outputs(RootModel[list[Output]]):
         drawn = partial(
             Document.json,
             command = "compare",
-            kept    = example().samples.is_empty,
             steps   = ("samples",),
             tables  = (Samples.folder(),)
         )
+        passed  = partial(drawn, kept=example().samples.is_empty)
+        undrawn = lambda: products() is None
 
         rendered = [
             *(
@@ -159,7 +164,7 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: Document.columned(holdings.document, "holdings")
             ),
             *(
-                drawn(
+                passed(
                     name = station,
                     page = (
                         RENDERED / "example.json"
@@ -178,7 +183,7 @@ class Outputs(RootModel[list[Output]]):
                 page  = RENDERED / "credits.json",
                 value = lambda: licensing().credited(bibliography)
             ),
-            drawn(
+            passed(
                 name  = "talk",
                 page  = RENDERED / "talk.json",
                 value = lambda: example().document(
@@ -303,6 +308,12 @@ class Outputs(RootModel[list[Output]]):
                 tables  = tuple(map(Schedule.destination, tracked)),
                 value   = lambda: schedule().passes
             ),
+            drawn(
+                kept  = undrawn,
+                name  = "products",
+                page  = RENDERED / "products.json",
+                value = lambda: Document.columned(products().document, "products")
+            ),
             Document.json(
                 name  = "studies",
                 page  = RENDERED / "studies.json",
@@ -380,6 +391,12 @@ class Outputs(RootModel[list[Output]]):
                 rendered = Pins.read(tree).table
             ),
             Region(
+                kept     = undrawn,
+                name     = "products",
+                page     = Path("docs/pages/data/swot.md"),
+                rendered = lambda: products().table
+            ),
+            Region(
                 name     = "records",
                 page     = records.page,
                 rendered = lambda: records.sections
@@ -424,22 +441,32 @@ class Outputs(RootModel[list[Output]]):
                 rendered = Correction.tabled
             ),
             *Region.each(
+                Path("docs/pages/findings/summary.md"),
+                "summary-",
+                {
+                    "anchors"   : lambda: summary().anchors,
+                    "concluded" : lambda: summary().concluded,
+                    "table"     : lambda: summary().table,
+                    "targets"   : lambda: summary().targets
+                }
+            ),
+            *Region.each(
                 Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {
-                    "anchors" : lambda: comparison().statistics(True, catalog()),
-                    "biased"  : lambda: comparison().biased(catalog(), neighbors()),
-                    "brook"   : lambda: comparison().brook(catalog(), neighbors()),
-                    "opened"  : lambda: comparison().opened(catalog(), neighbors()),
+                    "biased" : lambda: comparison().biased(catalog(), neighbors()),
+                    "brook"  : lambda: comparison().brook(catalog(), neighbors()),
+                    "opened" : lambda: comparison().opened(catalog(), neighbors()),
                     "published": lambda: comparison().published(catalog(), neighbors()),
                     "stepped" : lambda: comparison().stepped(catalog(), neighbors()),
-                    "targets" : lambda: comparison().statistics(False, catalog())
+                    "tabled"  : lambda: comparison().statistic_tables(catalog())
                 }
             ),
             *Region.each(
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",
                 {
+                    "dropped": lambda: comparison().dropped(catalog(), neighbors()),
                     "raised": lambda: findings().raised(comparison().labels(catalog())),
                     "sensors"  : lambda: findings().changed(
                         comparison().labels(catalog()),
@@ -458,13 +485,12 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/tides.md"),
                 "tides-",
                 {
-                    "amplitudes" : lambda: tides().short(True, catalog()),
-                    "checked"    : lambda: tides().checked(catalog()),
-                    "matched"    : lambda: tides().matched(catalog()),
-                    "missed"     : lambda: tides().missed,
-                    "modeled"    : lambda: tides().differed(catalog()),
-                    "phases"     : lambda: tides().short(False, catalog()),
-                    "unpaired"   : lambda: tides().unpaired
+                    "checked"  : lambda: tides().checked(catalog()),
+                    "matched"  : lambda: tides().matched(catalog()),
+                    "missed"   : lambda: tides().missed,
+                    "modeled"  : lambda: tides().differed(catalog()),
+                    "short"    : lambda: tides().short(catalog()),
+                    "unpaired" : lambda: tides().unpaired
                 }
             ),
             *Region.each(

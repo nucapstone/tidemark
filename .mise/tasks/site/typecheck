@@ -2,9 +2,8 @@
 #MISE alias       = "typecheck"
 #MISE depends     = ["site:install"]
 #MISE description = "Type-check the site's TypeScript with `tsc`, refusing a single-file component"
-#MISE dir         = "docs"
 
-components=$(find .vitepress pages -name '*.vue' -not -path '*/node_modules/*')
+components=$(find docs/.vitepress docs/pages tests/site -name '*.vue' -not -path '*/node_modules/*')
 
 if [[ -n "$components" ]]; then
   echo "tsc reads no single-file component, so restore vue-tsc before one of these lands:" >&2
@@ -15,6 +14,6 @@ fi
 node_modules/.bin/tsc \
   --incremental \
   --noEmit \
-  --project .vitepress \
-  --tsBuildInfoFile ../.cache/tsc/site.tsbuildinfo \
+  --project docs/.vitepress \
+  --tsBuildInfoFile .cache/tsc/site.tsbuildinfo \
   "$@"

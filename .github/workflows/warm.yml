@@ -10,7 +10,7 @@ on:
       - .github/workflows/warm.yml
       - .mise/config.toml
       - .mise/mise.lock
-      - docs/bun.lock
+      - bun.lock
       - uv.lock
 
   workflow_dispatch:
@@ -57,8 +57,10 @@ jobs:
             tools : gh
           - name  : 🎒 Package Kit
             tools : python uv
+          - name  : 🎒 Suite Kit
+            tools : aqua:jqlang/jq bun python uv
           - name  : 🎒 Site Kit
-            tools : aqua:lycheeverse/lychee bun gh node
+            tools : aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node
           - name  : 🎒 Workflow Kit
             tools : zizmor
 

@@ -100,7 +100,7 @@ Open the matching reference before doing the work, not after:
 | wire a spec's `depends` frontmatter to GitHub | `.claude/docs/issue-deps.md` |
 | run a release, or change what a release's data carry or how a clone seeds from them | `.claude/docs/release.md` |
 | work with the logo, palette, marks, or tagline | `.claude/docs/visual-identity.md` |
-| work on any file under `.claude/` or `tests/hooks/` | `.claude/rules/claude-code.md`, which Claude Code loads on its own once a session reads a file there |
+| work on any file under `.claude/` or `tests/py/hooks/` | `.claude/rules/claude-code.md`, which Claude Code loads on its own once a session reads a file there |
 | stand `.claude/` up in another project | `.claude/docs/adopting.md` |
 
 ### Tending the Memory Bank
@@ -293,10 +293,11 @@ No two `docs/` trees collide, in that `.claude/docs/` holds the agent references
 
 | **Pin** | **Value** | **Note** |
 |---|---|---|
+| `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
 | `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
 | `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
-| `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
+| `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.2` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `uv` | `0.13.8` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
 | `zizmor` | `1.32.0` | The workflow auditor `gha:lint` runs over `.github/`, one checksummed binary installed through mise's aqua backend, the backend mise's registry lists first for the short name |
@@ -307,7 +308,7 @@ Every cache sits under `.cache/<tool>/`, which `.gitignore` excludes, and `.clau
 
 The development loop is exposed as mise tasks, each an executable file under `.mise/tasks/<group>/<name>` or declared inline in `.mise/config.toml`. **[The Tasks](https://tidemark.fyi/reproduce/tasks)**, which `docs:render` writes into `docs/pages/reproduce/tasks.md` from each task's own frontmatter, names every task beside the alias it answers to and what each group is for, `mise tasks` lists the same tasks, and `mise tasks --hidden` adds the hidden ones, such as `drafts:lint`, which lints a public-bound draft, and `hooks:sweep`, which `/cleanup` runs.
 
-Run every operation through its task, passing any further arguments after the task name with a leading `--` optional (*`mise test tests/sources/storage/store.py -k prepare`, `mise test -- -n 0 --snapshot-update`, `mise format -- --diff`*), rather than calling `uv run`, `pytest`, or `prose` directly. Each task pins its flags against the toolset `.mise/config.toml` provisions, and the `[env]` block there applies only under mise, so a bare `uv run pytest` leaves `__pycache__/` in the tree and runs without `UV_LOCKED`, the variable that makes every `uv run` and `uv sync` refuse a `uv.lock` lagging its manifest rather than rewrite it. The `[tool.uv]` table in `pyproject.toml` applies with or without mise, so a bare `uv sync` stops at uv's own error where the shell's uv is another release or no Python 3.15 is on the path, rather than building the environment on an interpreter uv downloads. A one-off command with no task behind it therefore runs through `mise x --` (*`mise x -- uv run --locked python -c "..."`*) to take the same environment.
+Run every operation through its task, passing any further arguments after the task name with a leading `--` optional (*`mise test tests/py/sources/storage/store.py -k prepare`, `mise test -- -n 0 --snapshot-update`, `mise format -- --diff`*), rather than calling `uv run`, `pytest`, or `prose` directly. Each task pins its flags against the toolset `.mise/config.toml` provisions, and the `[env]` block there applies only under mise, so a bare `uv run pytest` leaves `__pycache__/` in the tree and runs without `UV_LOCKED`, the variable that makes every `uv run` and `uv sync` refuse a `uv.lock` lagging its manifest rather than rewrite it. The `[tool.uv]` table in `pyproject.toml` applies with or without mise, so a bare `uv sync` stops at uv's own error where the shell's uv is another release or no Python 3.15 is on the path, rather than building the environment on an interpreter uv downloads. A one-off command with no task behind it therefore runs through `mise x --` (*`mise x -- uv run --locked python -c "..."`*) to take the same environment.
 
 Building tasks is part of development, so an operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks worth building first are the ones that shorten the local loop and the ones a workflow or a remote machine calls, since a CI row and a laptop then run the same command. Which tasks take an alias follows `.claude/docs/taxonomy.md` → Mise Tasks.
 

@@ -24,9 +24,9 @@ from typing          import Any, Self
 
 class Advisory(BaseModel, extra="ignore", frozen=True):
     """
-    One advisory `bun audit --json` reports against a package
-    `docs/bun.lock` pins, naming the versions it affects as a range in the
-    grammar npm writes ranges in.
+    One advisory `bun audit --json` reports against a package `bun.lock`
+    pins, naming the versions it affects as a range in the grammar npm
+    writes ranges in.
     """
 
     url   : str

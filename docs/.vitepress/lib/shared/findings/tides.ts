@@ -1,16 +1,25 @@
 import shipped from '../../rendered/tides.json' with { type: 'json' }
 
-import { rowsOf } from '../common/columns.ts'
+import { type Columns, rowsOf } from '../common/columns.ts'
 
 /**
- * The fit less NOAA's constant at one station for one constituent, the
- * amplitude in millimeters and the Greenwich phase lag in degrees.
+ * One of the constituents the tide figures draw.
+ */
+export type Wave = (typeof WAVES)[number]
+
+/**
+ * NOAA's constant at one station for one constituent, its amplitude in
+ * centimeters and its Greenwich phase lag in degrees, beside the fit less that
+ * constant, the amplitude in millimeters and the lag in degrees.
  */
 export interface Checked {
-  readonly amplitude   : number
-  readonly constituent : string
-  readonly label       : string
-  readonly phase       : number
+  readonly amplitude      : number
+  readonly constituent    : Wave
+  readonly label          : string
+  readonly noaa_amplitude : number
+  readonly noaa_phase     : number
+  readonly phase          : number
+  readonly station        : string
 }
 
 /**
@@ -21,7 +30,7 @@ export interface Checked {
  */
 export interface Short {
   readonly amplitude   : number
-  readonly constituent : string
+  readonly constituent : Wave
   readonly days        : number
   readonly label       : string
   readonly phase       : number
@@ -48,7 +57,7 @@ export const CHECKED = shipped.checked as readonly Checked[]
  * Every short record's departure `tidemark compare` shipped, by the record's
  * length.
  */
-export const SHORT: readonly Short[] = rowsOf<Short>(shipped.short)
+export const SHORT: readonly Short[] = rowsOf(shipped.short as Columns<Short>)
 
 /**
  * Every gap's miss `tidemark compare` shipped, from the shortest gap.
@@ -58,26 +67,40 @@ export const GAPS = shipped.gaps as readonly Gap[]
 /**
  * The constituents the fit is checked on, in the order the tables set them.
  */
-export const CONSTITUENTS: readonly string[] = [...new Set(CHECKED.map(each => each.constituent))].toSorted()
+export const CONSTITUENTS: readonly Wave[] = [...new Set(CHECKED.map(each => each.constituent))].toSorted()
 
 /**
- * What raises each constituent the fit is checked on, in plain words, beside
- * its period in hours, as NOAA's list of harmonic constituents gives it.
+ * What raises each constituent the fit is checked on, in plain words.
  */
-export const DESCRIBED: Readonly<Record<string, { hours: number, says: string }>> = {
-  K1 : { hours: 23.93, says: 'The moon and sun once a day' },
-  M2 : { hours: 12.42, says: 'The moon twice a day' },
-  N2 : { hours: 12.66, says: 'The moon’s changing distance' },
-  O1 : { hours: 25.82, says: 'The moon once a day' },
-  S2 : { hours: 12, says: 'The sun twice a day' }
+const DESCRIBED: Readonly<Record<Wave, string>> = {
+  K1 : 'The moon and sun once a day',
+  M2 : 'The moon twice a day',
+  N2 : 'The moon’s changing distance',
+  O1 : 'The moon once a day',
+  S2 : 'The sun twice a day'
 }
+
+/**
+ * The hours each constituent the fit is checked on takes to come round.
+ */
+export const PERIODS: Readonly<Record<Wave, number>> = shipped.periods
+
+/**
+ * The constituents in the order the tide figures draw them, those that rise
+ * twice a day ahead of those that rise once.
+ */
+export const WAVES = ['M2', 'S2', 'N2', 'K1', 'O1'] as const
 
 /**
  * Describes the constituent `name` in plain words with its period, to two
  * places of an hour.
  */
-export const describedOf = (name: string): string =>
-  `${DESCRIBED[name]!.says}, ${DESCRIBED[name]!.hours.toFixed(2)} h`
+export const describedOf = (name: Wave): string => `${DESCRIBED[name]}, ${PERIODS[name].toFixed(2)} h`
+
+/**
+ * The minutes a phase lag of `degrees` sets the constituent `name` back by.
+ */
+export const minutesOf = (degrees: number, name: Wave): number => degrees / 360 * PERIODS[name] * 60
 
 /**
  * The NOAA stations the fit is checked at, in the order the tables set them.
@@ -88,7 +111,7 @@ export const STATIONS: readonly string[] = [...new Set(CHECKED.map(each => each.
  * One record length's departures, every gauge sharing that length named
  * together.
  */
-export interface Length {
+interface Length {
   readonly days      : number
   readonly gauges    : readonly string[]
   readonly stretches : number
