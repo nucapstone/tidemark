@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { defineComponent }      from 'vue'
+import { flushPromises, mount }           from '@vue/test-utils'
+import { afterAll, describe, expect, vi } from 'vitest'
+import { defineComponent }                from 'vue'
 
 /**
  * VitePress hands the install's terminal the reader's scheme and the releases
@@ -11,6 +11,11 @@ vi.mock('vitepress', async original => ({
   ...await original<object>(),
   useData: () => ({ isDark: { value: false }, theme: { value: { replayable: [{ tag: '1.3.0' }] } } })
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+})
 
 import { SOUNDED, type SectionPage, type SoundedSlug } from '../../../../../../docs/.vitepress/lib/shared/front/plate/schemas.ts'
 import { type Held, LIVE }                             from '../../../../../../docs/.vitepress/theme/components/front/first-soundings/live.tsx'

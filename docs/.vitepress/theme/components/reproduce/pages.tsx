@@ -122,7 +122,7 @@ export const Split = defineComponent({
                   <span class='caps'><Who side={side}>{name(props.tag)}</Who></span>
                   <span class={parts.port()} title={PORTS[side]}>{`:${PORTS[side].split(':')[1]}`}</span>
                 </span>
-                <Shrunk tall={0.62}>{h(props.widget)}</Shrunk>
+                <Shrunk>{h(props.widget)}</Shrunk>
               </span>
             )
           })}
@@ -132,16 +132,15 @@ export const Split = defineComponent({
   }
 })
 /**
- * A visual on the Sandbox's glass, drawn from `widget` with `tall` of it
- * shown, over each file `data` names that it reads, each ringed as the replay
- * matched it.
+ * A visual on the Sandbox's glass, drawn whole from `widget`, over each file
+ * `data` names that it reads, each ringed as the replay matched it.
  */
-export const Glass: FunctionalComponent<{ data: readonly Datum[], tall: number, widget: Component }> =
-  ({ data, tall, widget }) => {
+export const Glass: FunctionalComponent<{ data: readonly Datum[], widget: Component }> =
+  ({ data, widget }) => {
     const parts = PAGE()
     return (
       <span class={parts.page()}>
-        <span class={parts.pane()}><Shrunk tall={tall}>{h(widget)}</Shrunk></span>
+        <span class={parts.pane()}><Shrunk>{h(widget)}</Shrunk></span>
         <span class={parts.files()}>
           {data.map(datum => (
             <span class={parts.file()}>

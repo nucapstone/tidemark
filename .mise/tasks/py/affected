@@ -1,6 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "affected"
-#MISE description = "Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`"
+#MISE depends     = ["py:whole"]
+#MISE description = "Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, after `py:whole` runs every test once a file every test reads changed, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`"
 
 source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
 

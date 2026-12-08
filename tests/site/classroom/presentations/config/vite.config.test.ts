@@ -1,7 +1,7 @@
 import path from 'node:path'
 
 import { type Plugin, resolveConfig, runnerImport } from 'vite'
-import { describe, expect, it, vi }                 from 'vitest'
+import { afterAll, describe, expect, it, vi }       from 'vitest'
 
 import { TALK } from '../../../../../docs/classroom/presentations/1.0/talk/talk.ts'
 import config   from '../../../../../docs/classroom/presentations/config/vite.config.ts'
@@ -24,6 +24,11 @@ vi.mock('vite', async original => ({
   ...await original<typeof import('vite')>(),
   runnerImport: vi.fn<typeof runnerImport>()
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vite')
+})
 
 describe('the list of what a build read', () => {
   it('names every sheet a build can inline and every file a sheet takes utilities from', async () => {

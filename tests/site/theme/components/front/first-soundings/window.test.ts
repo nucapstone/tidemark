@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, vi } from 'vitest'
+import { afterAll, describe, expect, vi } from 'vitest'
 
 const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
 
@@ -21,6 +21,12 @@ vi.mock('vitepress', async original => ({
  */
 vi.mock('../../../../../../docs/.vitepress/theme/components/front/first-soundings/live.tsx', () =>
   import('../../../../common/front/live.ts'))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+  vi.doUnmock('../../../../../../docs/.vitepress/theme/components/front/first-soundings/live.tsx')
+})
 
 import { FRONT_KEY, type Front } from '../../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'
 import { SOUNDINGS }             from '../../../../../../docs/.vitepress/lib/shared/front/plate/schemas.ts'

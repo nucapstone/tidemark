@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }                    from 'vitest'
+import { afterAll, describe, expect, vi }          from 'vitest'
 import { defineComponent, h, markRaw }             from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
@@ -26,6 +26,11 @@ vi.mock('vitepress', async original => ({
   }),
   withBase: (path: string) => path
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+})
 
 import { CHAINS, CLONE }       from '../../../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { WALKTHROUGH_KEY }     from '../../../../../docs/.vitepress/lib/shared/site/content-schemas.ts'
@@ -150,6 +155,20 @@ describe('the split preview', () => {
 
   test('positions each port relative to its place in the header', async () => {
     expect((await headers()).map(head => head.get('[title]').classes('relative'))).toStrictEqual([true, true])
+  })
+})
+
+describe('an open step’s panel', () => {
+  test('sets Next under the words column and the preview across both rows, so the words end where Next does', async () => {
+    const shown = await opened()
+    const [panel] = shown.findAll('[role="region"] > div')
+    const [prose, figure, next] = Array.from(panel!.element.children, child => child.classList)
+    expect([
+      panel!.classes('@min-1000:grid-rows-banded'),
+      prose!.contains('@min-1000:grid-cols-1'),
+      figure!.contains('@min-1000:row-span-2'), figure!.contains('@min-1000:col-2'),
+      next!.contains('@min-1000:col-start-1'), next!.contains('@min-1000:col-span-1')
+    ]).toStrictEqual([true, true, true, true, true, true])
   })
 })
 
