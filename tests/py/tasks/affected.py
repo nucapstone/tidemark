@@ -11,7 +11,7 @@ the environment's own `pytest`.
 from collections.abc import Callable, Mapping
 from common.hooks    import ROOT
 from common.reads    import SUITE, passed_modules
-from common.tasks    import IDENTITY, Placer
+from common.tasks    import IDENTITY, MISE, Placer
 from dataclasses     import dataclass
 from functools       import cache
 from os              import environ, pathsep, utime
@@ -28,7 +28,6 @@ pytestmark = mark.reads(
     "src/tidemark/tooling/startup"
 )
 type FirstRuns = Callable[[str], tuple[Path, set[str]]]
-MISE           = "[settings.task]\nsource_freshness_hash_contents = true\n"
 PYTHON         = ".mise/tasks/py/affected"
 SITE           = ".mise/tasks/site/affected"
 

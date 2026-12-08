@@ -1,51 +1,74 @@
 """
 Pins which tasks skip a run whose sources hold, by what `mise tasks ls`
-reads from the checkout, and when a skipped task runs again, running `py:lint`
-and `py:test` through `mise run --skip-tools` over a scratch checkout holding
-the task and the files its `sources` name, behind a stand-in for `prose` or
-`pytest` that records each call in the checkout.
+reads from the checkout, and when a skipped task runs again, running
+`py:lint` and `py:test` through `mise run --skip-tools` over a scratch
+checkout holding the task and the files its `sources` name, behind a
+stand-in for `prose` or `pytest` that records each call in the checkout.
 """
 
-from common.hooks    import ROOT
-from common.tasks    import Placer
-from json            import loads
-from pathlib         import Path
-from pytest          import fixture, mark, param
-from shutil          import copy
-from subprocess      import CompletedProcess, check_output, run
+from common.hooks import ROOT
+from common.tasks import MISE, Placer
+from json         import loads
+from os           import environ
+from pathlib      import Path
+from pytest       import fixture, mark, param
+from shutil       import copy
+from subprocess   import CompletedProcess, check_output, run
 
 pytestmark = mark.reads(".mise")
 
 FRESH = {
-    "gha:lint", "py:cover", "py:lint", "py:test", "py:whole", "site:axe",
-    "site:chromium", "site:cover", "site:draw", "site:install", "site:linkcheck",
-    "site:lint", "site:proof", "site:reel", "site:scour", "site:test",
-    "site:replay:build", "site:replay:check", "site:replay:compare",
-    "site:replay:seed", "site:typecheck", "site:weigh"
+    "gha:lint", "py:cover", "py:lint", "py:test", "py:whole",
+    "site:axe", "site:chromium", "site:cover", "site:draw", "site:install",
+    "site:linkcheck", "site:lint", "site:proof", "site:reel",
+    "site:replay:build", "site:replay:check", "site:replay:compare", "site:replay:seed",
+    "site:scour", "site:test", "site:typecheck", "site:weigh"
 }
 SOURCES = (
-    ".claude/a.py", ".mise/config.toml", "pyproject.toml", "src/a.py",
-    "tests/a.py", "uv.lock"
+    ".claude/a.py", ".mise/config.toml", "pyproject.toml",
+    "src/a.py", "tests/a.py", "uv.lock"
 )
+
+
+def calls(checkout: Path) -> list[str]:
+    """
+    Reads each call a stand-in received in the checkout.
+    """
+    path = checkout / "calls"
+
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
 
 def declared() -> set[str]:
     """
     Reads the name of each task declaring `sources`.
     """
-    listed = check_output(["mise", "tasks", "ls", "--json"], cwd=ROOT, text=True)
-
-    return {task["name"] for task in loads(listed) if task.get("sources")}
+    return {task["name"] for task in listed() if task.get("sources")}
 
 
-def test_only_the_tasks_reading_nothing_but_files_declare_sources():
+def listed() -> list[dict]:
     """
-    Asserts that each task whose result rests on files alone declares its
-    `sources`, and that the fetches, logins, `site:build`, `docs:render`, and
-    `repo:tally` declare none, since a skip would hide what they read besides
-    files.
+    Reads each task `mise tasks ls` lists from the checkout.
     """
-    assert declared() == FRESH
+    return loads(check_output(["mise", "tasks", "ls", "--json"], cwd=ROOT, text=True))
+
+
+def run_task(checkout: Path, *words: str) -> CompletedProcess[str]:
+    """
+    Runs `mise run --skip-tools` in the checkout, after `words`, keeping
+    mise's state under the checkout.
+    """
+    return run(
+        ["mise", "run", "--skip-tools", *words],
+        capture_output = True,
+        cwd            = checkout,
+        env            = {
+            **environ,
+            "MISE_STATE_DIR"            : str(checkout / ".cache/state"),
+            "MISE_TRUSTED_CONFIG_PATHS" : str(checkout)
+        },
+        text = True
+    )
 
 
 @fixture
@@ -62,40 +85,28 @@ def checkout(placed: Placer, tmp_path: Path) -> Path:
     root = tmp_path / "checkout"
     for name in ("lint", "test"):
         task = root / f".mise/tasks/py/{name}"
-        task.parent.mkdir(parents=True, exist_ok=True)
+        task.parent.mkdir(exist_ok=True, parents=True)
         copy(ROOT / f".mise/tasks/py/{name}", task)
     for path in map(root.joinpath, SOURCES):
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text("a\n", encoding="utf-8")
-    (root / ".mise/config.toml").write_text(
-        "[settings.task]\nsource_freshness_hash_contents = true\n",
-        encoding="utf-8"
-    )
+    (root / ".mise/config.toml").write_text(MISE, encoding="utf-8")
     for command in ("prose", "pytest"):
         placed(f'echo "{command} $*" >> calls\n', command)
 
     return root
 
 
-def calls(checkout: Path) -> list[str]:
+def test_a_failed_run_leaves_the_next_to_run_again(checkout: Path, placed: Placer):
     """
-    Reads each call a stand-in received in the checkout.
+    Asserts that a `py:lint` whose `prose` exits 1 leaves the next run, with
+    nothing changed, to run it again.
     """
-    path = checkout / "calls"
+    placed('echo "prose $*" >> calls\nexit 1\n', "prose")
 
-    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-
-
-def run_task(checkout: Path, *words: str) -> CompletedProcess[str]:
-    """
-    Runs `mise run --skip-tools` in the checkout, after `words`.
-    """
-    return run(
-        ["mise", "run", "--skip-tools", *words],
-        capture_output = True,
-        cwd            = checkout,
-        text           = True
-    )
+    assert run_task(checkout, "py:lint").returncode == 1
+    assert run_task(checkout, "py:lint").returncode == 1
+    assert len(calls(checkout)) == 2
 
 
 def test_a_second_run_with_nothing_changed_runs_nothing(checkout: Path):
@@ -106,8 +117,20 @@ def test_a_second_run_with_nothing_changed_runs_nothing(checkout: Path):
     for task in ("py:lint", "py:test"):
         run_task(checkout, task)
 
-    assert [run_task(checkout, task).returncode for task in ("py:lint", "py:test")] == [0, 0]
+    assert [run_task(checkout, task).returncode for task in (
+        "py:lint", "py:test"
+    )] == [0, 0]
     assert len(calls(checkout)) == 2
+
+
+def test_only_the_tasks_reading_nothing_but_files_declare_sources():
+    """
+    Asserts that each task whose result rests on files alone declares its
+    `sources`, and that the fetches, logins, `site:build`, `docs:render`,
+    and `repo:tally` declare none, since a skip would hide what they read
+    besides files.
+    """
+    assert declared() == FRESH
 
 
 @mark.parametrize(
@@ -128,7 +151,10 @@ def test_lint_runs_again_once_a_file_it_reads_changes(checkout: Path, source: st
 
 @mark.parametrize(
     "words",
-    [param(["--force"], id="forced"), param(["py:test", "-k", "case"], id="arguments")]
+    [
+        param(["--force", "py:test"], id="forced"),
+        param(["py:test", "-k", "case"], id="arguments")
+    ]
 )
 def test_a_task_runs_again_under_force_or_with_other_arguments(
     checkout : Path,
@@ -139,22 +165,24 @@ def test_a_task_runs_again_under_force_or_with_other_arguments(
     hands it arguments the last run did not.
     """
     run_task(checkout, "py:test")
-    run_task(checkout, *(words if words[0] != "--force" else [*words, "py:test"]))
+    run_task(checkout, *words)
 
     assert len(calls(checkout)) == 2
 
 
-def test_a_failed_run_leaves_the_next_to_run_again(
-    checkout : Path,
-    placed   : Placer
-):
+def test_the_tasks_writing_files_name_them_as_outputs():
     """
-    Asserts that a `py:lint` whose `prose` exits 1 leaves the next run, with
-    nothing changed, to run it again.
+    Asserts that `site:chromium`, `site:draw`, and `site:reel` name the
+    files they write as `outputs`, so a missing file runs each again.
     """
-    placed('echo "prose $*" >> calls\nexit 1\n', "prose")
+    assert {"site:chromium", "site:draw", "site:reel"} <= written()
 
-    assert run_task(checkout, "py:lint").returncode == 1
-    assert run_task(checkout, "py:lint").returncode == 1
-    assert len(calls(checkout)) == 2
+
+def written() -> set[str]:
+    """
+    Reads the name of each task naming its `outputs` as a list of files,
+    which leaves out the `auto` record mise gives a task with `sources`
+    alone.
+    """
+    return {task["name"] for task in listed() if isinstance(task.get("outputs"), list)}
 
