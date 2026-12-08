@@ -57,6 +57,12 @@ class Waters(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     catalog, which a head or a transfer read from `GOMOFS` reads.
     """
 
+    nowcasts: frozendict[str, GomofsNowcasts]
+    """
+    GoMOFS's water level around each gauge, by its key in the station
+    catalog, which a head read from `GOMOFS` reads.
+    """
+
     passes: InstanceOf[DataFrame]
     """
     Each pass at each gauge, its keys beside its instant.
@@ -514,6 +520,17 @@ class Heads(Waters):
             .join(self.gauged(source, station), on=PASS_KEYS)
             .select(*PASS_KEYS, head=col("water") - col("gauge"))
             .filter(col("head").is_not_nan())
+        )
+
+    def sampled(self, station: str, *columns: str) -> DataFrame:
+        """
+        Narrows `pixels` to the samples of the passes over `station`, each
+        one's keys beside `columns`.
+        """
+        return (
+            self.pixels.filter(col(KEY) == station)
+                .select("cycle_number", "pass_number", *columns)
+                .collect(engine="streaming")
         )
 
 
