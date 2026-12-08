@@ -34,7 +34,8 @@ def affected(project: Pytester, *arguments: str) -> tuple[set[str], str]:
     Runs `pytest` over the project with the plugin through `ran`.
 
     Returns:
-        The test modules that ran, and the header the plugin printed.
+        The test modules that ran, and the line the plugin printed in the
+        summary.
     """
     result = ran(project, *arguments)
 
@@ -233,7 +234,7 @@ def ran(project: Pytester, *arguments: str, apart: bool = False) -> RunResult:
 )
 def test_the_header_says_what_the_run_takes(message: str, selection: Selection):
     """
-    Pins the header line a selection prints.
+    Pins the summary line a selection prints.
     """
     assert selection.message == message
 
@@ -893,8 +894,8 @@ def test_a_narrowed_run_keeps_no_record(
 
 def test_the_header_counts_every_file_changed(record: Ledger, tmp_path: Path):
     """
-    Pins that the header of a selection counts each file changed since the
-    last passing run, Python `pytest-testmon` traces included.
+    Pins that the summary line of a selection counts each file changed since
+    the last passing run, Python `pytest-testmon` traces included.
     """
     change = {"data/a.txt": "100644 b", "src/pkg/code.py": "100644 d"}
 
@@ -902,6 +903,58 @@ def test_the_header_counts_every_file_changed(record: Ledger, tmp_path: Path):
         "reads: 2 files changed since the last passing run reach 1 test module, "
         "0 of them starting a process"
     )
+
+
+def test_the_kept_record_hashes_an_ignored_read_only_once_its_stamp_moves(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that the record a run keeps takes the blob id of a file git ignores
+    from the earlier record while the file holds its stamp, and hashes the
+    file again once its stamp moves.
+    """
+    file = tmp_path / ".env"
+    file.write_text("A=2\n")
+    record.ignored = {".env": BLOB}
+    record.stamps  = stamped(record.ignored, tmp_path)
+    readings       = Readings(modules={"tests/reader.py": Reads(files={".env"})})
+    held           = record.kept(readings, tmp_path, set()).ignored
+    file.write_text("A=22\n")
+
+    assert (held, record.kept(readings, tmp_path, set()).ignored) == (
+        {".env": BLOB},
+        {".env": "d38e7c8b1a674db37a9064fa4a099843a976cbe6"}
+    )
+
+
+@mark.parametrize(
+    ("text", "shift"),
+    [
+        param("A=2\n", 1, id="time"),
+        param("A=22\n", 0, id="size")
+    ]
+)
+def test_an_ignored_file_whose_stamp_moves_in_either_part_is_hashed(
+    record   : Ledger,
+    shift    : int,
+    text     : str,
+    tmp_path : Path
+):
+    """
+    Pins that a file git ignores whose size alone or modification time alone
+    differs from the record's selects each module reading it once its blob
+    id changed.
+    """
+    file = tmp_path / ".env"
+    file.write_text("A=1\n")
+    record.ignored = {".env": BLOB}
+    record.readings.modules["tests/reader.py"].files.add(".env")
+    record.stamps = stamped(record.ignored, tmp_path)
+    file.write_text(text)
+    utime(file, ns=(file.stat().st_atime_ns, record.stamps[".env"][1] + shift))
+
+    assert record.selected(tmp_path, record.tree).modules == {"tests/reader.py"}
 
 
 def test_the_kept_record_rebuilds_each_whole_module_and_hashes_ignored_reads(
@@ -1018,7 +1071,7 @@ def test_the_plugin_without_a_record_named_keeps_nothing(
 ):
     """
     Pins that loading the plugin with no `--reads` hears nothing, keeps no
-    record, and prints no header.
+    record, and prints no summary line.
     """
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     pytester.makeini("[pytest]\n")

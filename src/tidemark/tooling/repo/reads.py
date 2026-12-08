@@ -132,7 +132,7 @@ class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     @property
     def message(self) -> str:
         """
-        Says what the run takes, for the header `pytest` prints.
+        Says what the run takes, for the summary `pytest` prints.
         """
         if self.reason:
             return f"reads: every test runs, since {self.reason}"
@@ -249,8 +249,8 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Joins `readings` with what the record held of each test module still
         in its tree, taking the reads of each module of `whole`, which ran
         every test, from `readings` alone, and hashes each file read that
-        the checkout at `root` holds outside the tree, stamping each first
-        so an edit after the stamp changes it.
+        the checkout at `root` holds outside the tree, taking the blob id
+        the record holds for each file still holding its stamp.
         """
         standing = {
             path: reads for path, reads in self.standing.items() if path not in whole
@@ -268,13 +268,18 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
             )
         )
 
-        outside = read - self.tree.keys()
+        stamps = stamped(read - self.tree.keys(), root)
+        held   = {
+            path: self.ignored[path]
+            for path, stamp in stamps.items()
+            if path in self.ignored and self.stamps.get(path) == stamp
+        }
 
         return self.model_copy(
             update = {
-                "ignored"  : hashed(outside, root),
+                "ignored"  : held | hashed(stamps.keys() - held.keys(), root),
                 "readings" : joined,
-                "stamps"   : stamped(outside, root)
+                "stamps"   : stamps
             }
         )
 
