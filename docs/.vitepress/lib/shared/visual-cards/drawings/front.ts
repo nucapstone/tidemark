@@ -3,7 +3,8 @@ import { SCENES }                       from '../../data/drawings.ts'
 import { ADDS, ADDS_FIRST, servicesOf } from '../../data/holdings.ts'
 import * as svg                         from '@tidemark/kit/drawing'
 import { SOUNDINGS }                    from '../../front/plate/schemas.ts'
-import { type Drawing, rooted, swell }  from '../frame/kit.ts'
+import { RECORDING }                    from '../../talk/recorded.ts'
+import { type Drawing, rooted, rule, swell, tile } from '../frame/kit.ts'
 import type { Lettering }               from '../frame/lettering.ts'
 
 /**
@@ -110,5 +111,41 @@ export const soundings: Drawing = ([x, y, w, h], { letters: { caps, said }, pen 
     svg.el('path', { 'd': svg.level(bottom - 1, x, x + w), 'stroke': pen.shore, 'stroke-dasharray': '8 5', 'stroke-width': 1.6 }),
     caps('Datum', [x + w - 24, bottom - 10], pen.shore, { anchor: 'end', size: 13 }),
     caps('Risen past the first', [x + w - 24, level - 12], pen.trace, { anchor: 'end', size: 13 })
+  ].join('')
+}
+
+/**
+ * The height of the strip of chapters beneath the recording's frame, and the
+ * lines of the transcript set under it.
+ */
+const STRIP = 22
+const LINES = 3
+
+/**
+ * The recorded talk as the page sets it: the recording's frame with its play
+ * mark, the strip of chapters beneath it, one segment for each slide, the
+ * length of the slide's share of the recording, the first lit, and the first
+ * lines of the transcript under the strip, the first marked.
+ */
+export const talk: Drawing = ([x, y, w, h], { letters: { caps, said }, pen }) => {
+  const frame  = h * 0.5
+  const strip  = y + frame + 30
+  const centre = [x + w / 2, y + frame / 2] as const
+  const reach  = RECORDING.slides.map(([at = 0], index) =>
+    [at, RECORDING.slides[index + 1]?.[0] ?? RECORDING.duration] as const)
+  return [
+    tile([x, y, w, frame], pen.tile, pen.faint, 14),
+    svg.el('path', {
+      d    : svg.trail([[centre[0] - 22, centre[1] - 28], [centre[0] + 30, centre[1]], [centre[0] - 22, centre[1] + 28]]) + 'Z',
+      fill : pen.ink
+    }),
+    ...reach.map(([from, to], index) => tile(
+      [x + w * from / RECORDING.duration + 2, strip, w * (to - from) / RECORDING.duration - 4, STRIP],
+      index === 0 ? pen.series[0]! : 'none', pen.series[0]!, 4
+    )),
+    caps(`${RECORDING.slides.length} chapters`, [x, strip + STRIP + 30], pen.quiet, { size: 14 }),
+    rule(strip + STRIP + 44, x, x + w, pen.faint),
+    ...RECORDING.lines.slice(0, LINES).map(({ words }, index) =>
+      said(words, [x, strip + STRIP + 84 + index * 34], index === 0 ? pen.ink : pen.quiet, 20, 'text'))
   ].join('')
 }

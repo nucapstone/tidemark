@@ -4,8 +4,17 @@ import { type AddressInfo, createServer } from 'node:net'
 import { defineConfig } from '@playwright/test'
 
 import { cacheDir, docsDir } from '../lib/shared/site/paths.ts'
+import { RECORDING }         from '../lib/shared/talk/recorded.ts'
+import { FOLDER }            from '../lib/shared/talk/tracks.ts'
 
+const ENGINES = ['chromium', 'firefox', 'webkit'] as const
 const SCHEMES = ['light', 'dark'] as const
+/**
+ * The recording the talk page plays under test, a short placeholder a release
+ * stands in for, copied beside the built site unless a recording is already
+ * there.
+ */
+const PLACEHOLDER = '../tests/site/common/browser/media/placeholder.webm'
 
 /**
  * Reserves a port the system holds free, which keeps runs in several checkouts
@@ -30,7 +39,14 @@ export default defineConfig({
   outputDir     : cacheDir(import.meta.url, 'playwright-test'),
   projects      : [
     ...SCHEMES.map(scheme => ({ name: scheme, testMatch: 'axe.spec.ts', use: { colorScheme: scheme } })),
-    { name: 'width', testMatch: ['picker.spec.ts', 'width.spec.ts'], use: { colorScheme: 'light' } }
+    { name: 'width', testMatch: ['picker.spec.ts', 'width.spec.ts'], use: { colorScheme: 'light' } },
+
+    // The talk plays in each engine, none of which reads the flags another sets, so each launches with none.
+    ...ENGINES.map(engine => ({
+      name      : `talk-${engine}`,
+      testMatch : 'talk.spec.ts',
+      use       : { browserName: engine, colorScheme: 'light' as const, launchOptions: {} }
+    }))
   ],
   reporter      : '../../../tests/site/common/browser/reporter.ts',
   testDir       : '../../../tests/site/browser',
@@ -49,7 +65,8 @@ export default defineConfig({
   },
 
   webServer: {
-    command : `../node_modules/.bin/vitepress serve --port ${port}`,
+    command : `mkdir -p .vitepress/dist/${FOLDER} && cp -n ${PLACEHOLDER} .vitepress/dist/${FOLDER}/${RECORDING.file}; `
+            + `../node_modules/.bin/vitepress serve --port ${port}`,
     cwd     : docsDir(import.meta.url),
     timeout : 180_000,
     url     : baseURL

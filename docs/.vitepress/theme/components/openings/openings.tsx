@@ -268,6 +268,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   spreads         : ({ words }) => <findings.SpreadPanels>{{ default: words }}</findings.SpreadPanels>,
   'spread-rings'  : ({ words }) => <findings.SpreadRings>{{ default: words }}</findings.SpreadRings>,
   swath           : () => <SwathShape />,
+  talk            : () => <loaded.RecordedTalk />,
   team            : ({ words }) => <Team>{{ default: words }}</Team>,
   telescope       : ({ words }) => <findings.PassTelescope>{{ default: words }}</findings.PassTelescope>,
   throttle        : () => <CoopsThrottle />,

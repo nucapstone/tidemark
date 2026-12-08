@@ -1,0 +1,38 @@
+{
+  "duration" : 30,
+  "file"     : "1.0.webm",
+  "release"  : "2.0.0",
+  "sha256"   : "0d881fe3fe2094e06cb061dcecf4d2078516c9e3c010d11e40846e9cccde370e",
+  "talk"     : "1.0",
+  "slides"   : [
+    [0.0, 1.1, 2.2],
+    [3.3, 4.2, 5.0, 5.8],
+    [6.7, 7.1, 7.6, 8.1, 8.6, 9.0, 9.5],
+    [10.0, 10.7, 11.3, 12.0, 12.7],
+    [13.3, 14.2, 15.0, 15.8],
+    [16.7, 17.2, 17.8, 18.3, 18.9, 19.4],
+    [20.0, 20.6, 21.1, 21.7, 22.2, 22.8],
+    [23.3, 23.9, 24.4, 25.0, 25.6, 26.1],
+    [26.7, 28.3]
+  ],
+  "lines"    : [
+    {"at": 0.0, "words": "Placeholder narration for slide 1, part 1."},
+    {"at": 1.7, "words": "Placeholder narration for slide 1, part 2."},
+    {"at": 3.3, "words": "Placeholder narration for slide 2, part 1."},
+    {"at": 5.0, "words": "Placeholder narration for slide 2, part 2."},
+    {"at": 6.7, "words": "Placeholder narration for slide 3, part 1."},
+    {"at": 8.3, "words": "Placeholder narration for slide 3, part 2."},
+    {"at": 10.0, "words": "Placeholder narration for slide 4, part 1."},
+    {"at": 11.7, "words": "Placeholder narration for slide 4, part 2."},
+    {"at": 13.3, "words": "Placeholder narration for slide 5, part 1."},
+    {"at": 15.0, "words": "Placeholder narration for slide 5, part 2."},
+    {"at": 16.7, "words": "Placeholder narration for slide 6, part 1."},
+    {"at": 18.3, "words": "Placeholder narration for slide 6, part 2."},
+    {"at": 20.0, "words": "Placeholder narration for slide 7, part 1."},
+    {"at": 21.7, "words": "Placeholder narration for slide 7, part 2."},
+    {"at": 23.3, "words": "Placeholder narration for slide 8, part 1."},
+    {"at": 25.0, "words": "Placeholder narration for slide 8, part 2."},
+    {"at": 26.7, "words": "Placeholder narration for slide 9, part 1."},
+    {"at": 28.3, "words": "Placeholder narration for slide 9, part 2."}
+  ]
+}

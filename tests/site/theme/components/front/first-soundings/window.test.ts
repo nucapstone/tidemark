@@ -79,7 +79,10 @@ describe('the window beside the staff', () => {
     }
   )
 
-  test('names a section with one page in place of its bookmarks', () => {
+  test('names a section with one page in place of its bookmarks', ({ onTestFinished }) => {
+    const { others } = plates.background
+    plates.background.others = []
+    onTestFinished(() => { plates.background.others = others })
     const { staff } = staffed()
     expect(staff.get(`${sounding('marks')} .tm-stack-now`).text()).toBe('Background has one page')
   })

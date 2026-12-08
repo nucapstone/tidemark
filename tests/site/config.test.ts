@@ -73,7 +73,7 @@ describe('the site configuration', () => {
       'tidemark-formulas', 'tidemark-deferred', 'tidemark-bundled',
       'tidemark-placed',
       'tidemark-weighing',
-      'tidemark-serving'
+      'tidemark-serving', 'tidemark-recording'
     ])
   })
 
