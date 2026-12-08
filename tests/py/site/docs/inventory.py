@@ -92,8 +92,8 @@ def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtest
     """
     Asserts that over a store holding a pass at one gauge, the listing draws
     that gauge's file and the talk's out of the store rather than keeping
-    the files the repository tracks, and keeps the products', whose pass at
-    Portland the store does not hold.
+    the files the repository tracks, and keeps the products' and the levels',
+    whose pass at Portland the store does not hold.
     """
     kept(
         Level.L2,
@@ -111,13 +111,16 @@ def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtest
 
     assert sorted(passes) == [
         RENDERED / "example.json",
+        RENDERED / "levels.json",
         RENDERED / "products.json",
         RENDERED / "talk.json"
     ]
 
     for page, held in passes.items():
         with subtests.test(page=page.name):
-            assert held() is (page == RENDERED / "products.json")
+            assert held() is (
+                page in (RENDERED / "levels.json", RENDERED / "products.json")
+            )
 
 
 def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
