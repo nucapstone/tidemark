@@ -8,7 +8,7 @@ At an agency anchor the offset measures SWOT itself, so the median over the anch
 
 <!-- tidemark-summary-anchors -->
 
-SWOT reads 3.0 cm above the gauges at the median anchor offset, the median over the 5 anchors whose datum the comparison trusts, leaving out Saco River at Camp Ellis near Saco, whose datum is uncertain. Of the 5 anchors, 5 sit within 5 cm of the median anchor offset, 5 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
+SWOT reads 4.3 cm above the gauges at the median anchor offset, the median over the 5 anchors whose datum the comparison trusts, leaving out Saco River at Camp Ellis near Saco, whose datum is uncertain. Of the 5 anchors, 5 sit within 5 cm of the median anchor offset, 5 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
 
 <!-- /tidemark-summary-anchors -->
 
@@ -18,7 +18,7 @@ At a target the offset less the median anchor offset is the change SWOT measures
 
 <!-- tidemark-summary-targets -->
 
-Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
+Of the 17 targets, 7 sit within 5 cm of the median anchor offset, 7 of them with a median absolute deviation within 5 cm too, each offset drawn on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero rather than against the median anchor offset.
 
 <!-- /tidemark-summary-targets -->
 
@@ -29,23 +29,23 @@ Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them wit
 
 | **Gauge** | **Offset Less Median** | **MAD** | **Offset Within 5 cm** | **MAD Within 5 cm** |
 |---|---|---|---|---|
-| [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 4.3 | 3.9 | Yes | Yes |
-| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 2.9 | 3.1 | Yes | Yes |
-| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 0.5 | 4.3 | Yes | Yes |
-| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 10.4 | 3.6 | No | Yes |
-| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 1.3 | 3.0 | Yes | Yes |
-| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | −5.3 | 6.7 | No | No |
-| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | −0.8 | 4.4 | Yes | Yes |
-| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | −71.3 | 3.7 | No | Yes |
-| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | −2.1 | 3.2 | Yes | Yes |
-| [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | −254.7 | 77.1 | No | No |
-| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 5.6 | 9.3 | No | No |
-| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 3.9 | 6.7 | Yes | No |
-| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 4.1 | 14.8 | Yes | No |
-| [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 0.5 | 3.4 | Yes | Yes |
-| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 4.5 | 2.3 | Yes | Yes |
-| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | −78.8 | 3.6 | No | Yes |
-| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −47.3 | 4.7 | No | Yes |
+| [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 5.6 | 3.4 | No | Yes |
+| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 3.0 | 3.1 | Yes | Yes |
+| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 2.0 | 2.4 | Yes | Yes |
+| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 11.2 | 3.8 | No | Yes |
+| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 1.6 | 3.1 | Yes | Yes |
+| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | −13.7 | 0.0 | No | Yes |
+| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | −0.4 | 4.9 | Yes | Yes |
+| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | −69.5 | 3.3 | No | Yes |
+| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | −0.7 | 3.2 | Yes | Yes |
+| [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | −305.7 | 60.0 | No | No |
+| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 5.2 | 5.1 | No | No |
+| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 4.1 | 3.9 | Yes | Yes |
+| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 8.1 | 17.5 | No | No |
+| [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 0.9 | 2.8 | Yes | Yes |
+| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 6.5 | 1.8 | No | Yes |
+| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | −76.9 | 3.6 | No | Yes |
+| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −45.9 | 4.7 | No | Yes |
 
 <!-- /tidemark-summary-table -->
 
@@ -55,7 +55,7 @@ Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them wit
 
 <!-- tidemark-summary-concluded -->
 
-8 of the 17 targets hold both their offset less the median anchor offset and their median absolute deviation within 5 cm, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 9 fall outside it on one or both.
+7 of the 17 targets hold both their offset less the median anchor offset and their median absolute deviation within 5 cm, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 10 fall outside it on one or both.
 
 <!-- /tidemark-summary-concluded -->
 
