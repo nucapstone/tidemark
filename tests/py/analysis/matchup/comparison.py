@@ -6,7 +6,7 @@ each gauge the coverage page sets out, and the samples and tracks a rebuild
 from a record reads.
 """
 
-from common.matchup   import BATH
+from common.matchup   import BATH, FAIL, GOOD, flagged
 from common.series    import utc
 from contextlib       import nullcontext
 from operator         import itemgetter
@@ -25,7 +25,7 @@ from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.ratings      import Ratings
 from tidemark.sources.gauges.series       import ErddapSeries
-from tidemark.sources.storage.store       import Snapshot
+from tidemark.sources.storage.store       import Snapshot, Store
 from tidemark.sources.storage.tables      import Tables
 from tidemark.sources.swot.samples        import Samples
 from tidemark.sources.swot.schedule       import Schedule
@@ -745,6 +745,29 @@ def test_the_portland_paragraph_states_the_shipped_numbers(
     the comparison the package ships.
     """
     assert comparison.portland(catalog) == snapshot
+
+
+@mark.data
+def test_the_hourly_levels_average_each_hour_and_leave_out_a_failed_reading(
+    comparison : Comparison,
+    data       : Store
+):
+    """
+    Asserts that each hour holds the mean of its kept readings in whole
+    centimeters, counted from the hour of the first, and that an hour whose
+    only reading a QARTOD test fails ends the run.
+    """
+    series = flagged(
+        flags   = [GOOD, GOOD, GOOD, FAIL],
+        levels  = [1.0, 2.0, 3.0, 9.0],
+        minutes = [0, 30, 60, 180],
+        station = BATH
+    )
+    leveled = comparison.leveled(series)
+
+    assert leveled["first"] == "2025-06-01T00"
+    assert len(leveled["levels"]) == 2
+    assert leveled["levels"][1] - leveled["levels"][0] == 150
 
 
 @mark.data

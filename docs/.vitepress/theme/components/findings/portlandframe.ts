@@ -28,11 +28,14 @@ export const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone
 export const YEARS = [...new Set(PASSES.map(trace => new Date(trace.time).getUTCFullYear()))]
 
 /**
- * The reach of the tide's axis in centimeters, from the lowest level to the
- * highest level or height at any pass, and of the residuals' axis, in whole
- * centimeters either side of the surface.
+ * The reach of the tide's axis in centimeters, from the lowest to the
+ * highest of NOAA's hourly levels and the heights at the passes, and of the
+ * residuals' axis, in whole centimeters either side of the surface.
  */
-export const [TIDE_LO, TIDE_HI] = extent(PASSES.flatMap(trace => [trace.level, trace.height])) as [number, number]
+export const [TIDE_LO, TIDE_HI] = extent([
+  ...found.HOURLY_KNOWN,
+  ...PASSES.map(trace => trace.height)
+]) as [number, number]
 export const GAP                = { high: 20, low: -6 } as const
 
 /**
@@ -132,4 +135,19 @@ export function frameOf(width: number, start: number | null): Frame {
     wide,
     x       : time => svg.lerp(left, right, (time - FIRST) / (LAST - FIRST))
   }
+}
+
+const BANDS = new Map<string, ReturnType<typeof found.bandedHours>>()
+
+/**
+ * The lowest and the highest of NOAA's hourly levels across each pixel from
+ * `left` to `right`, which the tide draws as a band.
+ */
+export function bandOf({ at, left, right }: Frame): ReturnType<typeof found.bandedHours> {
+  const key = `${left} ${right}`
+  const kept = BANDS.get(key)
+  if (kept) return kept
+  const band = found.bandedHours(at(left), at(right), Math.ceil(right - left) + 1)
+  BANDS.set(key, band)
+  return band
 }

@@ -47,6 +47,19 @@ describe('Portland\'s passes', () => {
     expect(Number(opened)).toBeLessThanOrEqual(PASSES.length)
   })
 
+  test('draws NOAA\'s hourly levels between the passes as one closed band', () => {
+    const bands = mount(PortlandPasses).findAll('svg path.fill-celadon-shown')
+    expect(bands).toHaveLength(1)
+    expect(bands[0]!.attributes('d')).toMatch(/^M[^M]+Z$/u)
+  })
+
+  test('bins the hourly levels so the lowest and highest reach the band\'s ends', () => {
+    const levels = found.HOURLY_KNOWN
+    const bins   = found.bandedHours(found.HOURLY.first, found.HOURLY.first + (levels.length - 1) * 36e5, 100)
+    expect(Math.min(...bins.flatMap(bin => bin ? [bin[0]] : []))).toBe(Math.min(...levels))
+    expect(Math.max(...bins.flatMap(bin => bin ? [bin[1]] : []))).toBe(Math.max(...levels))
+  })
+
   test('folds a row for each pass shut as a table', () => {
     expect(mount(PortlandPasses).findAll('details tbody tr')).toHaveLength(PASSES.length)
   })

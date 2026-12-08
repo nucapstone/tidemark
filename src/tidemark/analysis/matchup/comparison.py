@@ -18,15 +18,15 @@ from typing          import Self
 from tidemark.analysis.geodesy.sphere    import Position
 from tidemark.analysis.matchup.frames    import HourlyFrame, ResidualFrame, ScreenFrame, TraceFrame
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
-from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.config   import PipelineConfig, Span
 from tidemark.analysis.pipeline.graph    import Graph
 from tidemark.analysis.pipeline.promises import Promises
 from tidemark.site.docs.outputs          import Bullets, Table
 from tidemark.site.identity.logs         import pool
 from tidemark.site.identity.terminal     import Sheet, Unit
 from tidemark.sources.gauges.catalog     import Catalog
-from tidemark.sources.gauges.frames      import KEY
-from tidemark.sources.gauges.series      import Series
+from tidemark.sources.gauges.frames      import Instant, KEY, SeriesSchema
+from tidemark.sources.gauges.series      import GaugeSeries, Series
 from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.storage.tables     import Tables
 from tidemark.sources.swot.origins       import Digests, Origins
@@ -512,6 +512,41 @@ class Comparison(ComparedTables):
         """
         return self.named(catalog).select(KEY, "label")
 
+    def leveled(self, series: GaugeSeries) -> dict[str, object]:
+        """
+        Writes the hourly level of NOAA's station at Portland that the
+        offsets page draws between the passes, the mean of each hour's
+        readings the screens keep, over the days from the first pass to
+        the last.
+
+        Args:
+            series: The series of the station at Portland.
+
+        Returns:
+            The hour of the first level under `first` and the levels from it,
+            one for each hour, in whole centimeters on NAVD 88 under
+            `levels`, with none for an hour the screens leave empty.
+        """
+        times  = self.traces.filter(col(KEY) == PORTLAND)["time"]
+        hourly = (
+            series.frame(Span(times.min().date(), times.max().date()))
+                  .filter(SeriesSchema.kept())
+                  .select(col("time").cast(Instant), "navd88_meters")
+                  .sort("time")
+                  .group_by_dynamic("time", every="1h")
+                  .agg(col("navd88_meters").mean())
+                  .upsample("time", every="1h")
+                  .select(
+                      "time",
+                      level = (col("navd88_meters") * 100).round(0).cast(Int64)
+                  )
+        )
+
+        return {
+            "first"  : f"{hourly['time'].min():%Y-%m-%dT%H}",
+            "levels" : hourly["level"].to_list()
+        }
+
     def most(self, catalog: Catalog) -> str:
         """
         Writes the sentence and the list the page sets out of the places
@@ -700,7 +735,7 @@ class Comparison(ComparedTables):
         stating the offset, the median residual over the passes the screen
         keeps, how widely half of them scatter about it, and how many of
         them sit above the gauge, then what the figure draws of every pass
-        since the month of the first.
+        since the month of the first and of the hours between them.
 
         Args:
             catalog: The station catalog naming each gauge.
@@ -726,8 +761,9 @@ class Comparison(ComparedTables):
             f"their median, half of them within {self.said(gauge['mad'])} cm of "
             f"it, and {above} of the {kept.height} sit above the gauge. The "
             f"figure below draws NOAA's level at each of the {traces.height} "
-            f"passes since {traces['time'].min():%B %Y}, a thread from each pass "
-            "in its window down to that pass's residual, each pill the height's "
+            f"passes since {traces['time'].min():%B %Y} and the station's hourly "
+            "level between them as a band, a thread from each pass in its "
+            "window down to that pass's residual, each pill the height's "
             "uncertainty, the band half the kept passes, and every kept pass as "
             "a tick down the right edge. "
             "[`mise run data:compare`](../reproduce/tasks.md#data) regenerates "

@@ -10,7 +10,7 @@ import * as figured              from './figure.tsx'
 import { passesTable }           from './pass.tsx'
 import {
   DATE, GAP, KEPT, LOWER, MONTH, OFFSET, ONE, PASSES, SPREAD, TIDE_HI, TIDE_LO, UPPER, YEARS,
-  type Frame, type Trace, frameOf, nearest, timeOf
+  type Frame, type Trace, bandOf, frameOf, nearest, timeOf
 } from './portlandframe.ts'
 
 /**
@@ -35,8 +35,22 @@ const tideRules = ({ left, right, tideH, tideY, x }: Frame): VNode[] => [
 ]
 
 /**
- * Draws the tide's gridlines and year hairlines, a mark for every pass, a
- * window on them, and a thread from each pass the window opens down to its
+ * Draws the band NOAA's hourly levels fill from their lowest to their highest
+ * across each pixel of the tide.
+ */
+function hoursOf(frame: Frame): VNode {
+  const { left, right, tideY } = frame
+  const band = bandOf(frame)
+  const bins = band.flatMap((bin, index) => bin
+    ? [{ at: svg.fmt(svg.lerp(left, right, index / (band.length - 1))), hi: svg.fmt(tideY(bin[1])), lo: svg.fmt(tideY(bin[0])) }]
+    : [])
+  const d    = `M${bins.map(({ at, hi }) => `${at} ${hi}`).join('L')}L${bins.toReversed().map(({ at, lo }) => `${at} ${lo}`).join('L')}Z`
+  return <path class='fill-celadon-shown opacity-35' d={d} />
+}
+
+/**
+ * Draws the tide's gridlines and year hairlines, NOAA's hourly levels as a
+ * band, a mark for every pass, a window on them, and a thread from each pass the window opens down to its
  * place in the loupe, the pass `reached`, where one is, lit.
  */
 function tideOf(frame: Frame, reached: Trace | undefined): VNode[] {
@@ -65,6 +79,7 @@ function tideOf(frame: Frame, reached: Trace | undefined): VNode[] {
   })
   return [
     ...tideRules(frame),
+    hoursOf(frame),
     <g>{threads}</g>,
     <rect class='fill-transparent pen-toronto-shown stroke-1' height={tideH - 16} rx={4} width={svg.fmt(x(lastTime) - x(firstTime) + 10)}
       x={0} y={22} style={{ transform: figured.at(x(firstTime) - 5, 0) }} />,
@@ -214,8 +229,8 @@ function eventsOf(
 }
 
 /**
- * Draws Portland's NOAA level at each pass and the height SWOT gives there,
- * a window a reader drags along the tide, or steps with the arrow keys,
+ * Draws Portland's NOAA level hour by hour and the height SWOT gives at each
+ * pass, a window a reader drags along the tide, or steps with the arrow keys,
  * opening the passes whose residuals the loupe beneath draws in centimeters
  * about the gauge, each barred by its height's uncertainty, over the band of
  * half the kept passes, the offset, and a rug of every kept pass, led by the
@@ -249,7 +264,7 @@ export const PortlandPasses = defineComponent({
               <div aria-label={`The tide at ${ONE.name}; the arrow, Home, End, and page keys step through its passes`}
                 class='relative min-w-0 cursor-ew-resize touch-pan-y rounded-6 focus-visible:focus-ring' role='group' tabindex={0}
                 {...eventsOf(frame, start, cursor, pointed)}>
-                <svg aria-label={`${ONE.name}’s tide at every pass, and ${frame.count} passes opened in centimeters below it`}
+                <svg aria-label={`${ONE.name}’s tide hour by hour with every pass, and ${frame.count} passes opened in centimeters below it`}
                   class='block h-auto w-full select-none overflow-visible' role='img' viewBox={`0 0 ${frame.wide} ${frame.tall}`}>
                   {[...tideOf(frame, reached), ...loupeOf(frame, reached)]}
                 </svg>
