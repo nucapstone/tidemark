@@ -525,7 +525,8 @@ class Comparison(ComparedTables):
         Returns:
             The hour of the first level under `first` and the levels from it,
             one for each hour, in whole centimeters on NAVD 88 under
-            `hours`, in a table whose one list is `level`, with none for an hour the screens leave empty.
+            `hours`, in a table whose one list is `level`, with none for an hour the
+            screens leave empty.
         """
         times  = self.traces.filter(col(KEY) == PORTLAND)["time"]
         hourly = (
@@ -543,8 +544,8 @@ class Comparison(ComparedTables):
         )
 
         return {
-            "first"  : f"{hourly['time'].min():%Y-%m-%dT%H}",
-            "hours"  : {"level": hourly["level"].to_list()}
+            "first" : f"{hourly['time'].min():%Y-%m-%dT%H}",
+            "hours" : {"level": hourly["level"].to_list()}
         }
 
     def most(self, catalog: Catalog) -> str:
