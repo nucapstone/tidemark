@@ -19,7 +19,7 @@ class LabelCheck(Check):
 
     - Every label the release-notes categories name exists in the registry
     - Every registry label sits in exactly one category
-    - The file declares nothing but its rows
+    - The `labels` array holds nothing but its rows
     - A row carries a name, a description, and a color of six lowercase hex
       digits, and no other key
     - No two labels share a name or a color
