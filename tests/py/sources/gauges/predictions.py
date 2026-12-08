@@ -6,13 +6,16 @@ leaves alone, the tide it reads at any instant, and the year it lacks.
 
 from common.series import utc
 from io            import StringIO
+from pathlib       import Path
 from polars        import Series
 from pytest        import MonkeyPatch, approx, raises
 from time_machine  import travel
 from unittest.mock import MagicMock
 
+from tidemark.analysis.geodesy.datums    import Datum
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.schemas     import CoopsLevels
+from tidemark.sources.storage.store      import Store
 
 FORT_POINT = "8423898"
 
@@ -104,3 +107,67 @@ def test_a_year_predicting_nothing_raises(data: object, monkeypatch: MonkeyPatch
 
     with raises(FileNotFoundError, match="predicts no tide"):
         CoopsPredictions(station=FORT_POINT).fetch()
+
+
+@travel("2023-06-01")
+def test_a_seed_takes_each_year_the_directory_lacks_from_the_release(
+    data        : object,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a seed moves out of the unpacked release only the year the
+    directory lacks, leaves the year it holds as it was, and that a fetch
+    afterward asks for no year.
+    """
+    asked     = answered(monkeypatch)
+    predicted = CoopsPredictions(station=FORT_POINT)
+    predicted.fetch()
+    staged = Store().staged(predicted.directory, tmp_path / "staged")
+    staged.parent.mkdir(parents=True)
+    predicted.directory.rename(staged)
+    Store.prepare(predicted.directory, predicted)
+    predicted.path(2023).write_bytes(b"held")
+
+    assert predicted.seed(tmp_path / "staged") == 1
+    assert predicted.path(2023).read_bytes() == b"held"
+    assert predicted.path(2022).is_file()
+    assert (predicted.fetch(), asked.call_count) == (0, 2)
+
+
+@travel("2023-06-01")
+def test_a_seed_from_a_release_recording_another_request_takes_nothing(
+    data        : object,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a release whose `manifest.json` records another datum than
+    the station is fetched with seeds no year.
+    """
+    answered(monkeypatch)
+    CoopsPredictions(station=FORT_POINT, datum=Datum.MLLW).fetch()
+    predicted = CoopsPredictions(station=FORT_POINT)
+    staged    = Store().staged(predicted.directory, tmp_path / "staged")
+    staged.parent.mkdir(parents=True)
+    predicted.directory.rename(staged)
+
+    assert predicted.seed(tmp_path / "staged") == 0
+    assert predicted.lacking == [2022, 2023]
+
+
+@travel("2023-06-01")
+def test_a_directory_lags_where_it_lacks_a_year_or_records_another_request(
+    data        : object,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a directory with every year lags no release, and that one
+    lacking a year lags it.
+    """
+    answered(monkeypatch)
+    predicted = CoopsPredictions(station=FORT_POINT)
+    lagging   = predicted.lags(utc(2023, 1, 1))
+    predicted.fetch()
+
+    assert (lagging, predicted.lags(utc(2023, 1, 1))) == (True, False)

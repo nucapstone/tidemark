@@ -16,14 +16,14 @@ from common.cli         import CliRun, invoke
 from common.coast       import coasted
 from common.granules    import level3
 from common.releases    import Releasing, tarred
-from common.series      import saved, saved_levels, whole_month
+from common.series      import saved, saved_levels, utc, whole_month
 from common.services    import Answering, erddap_readings, taped
 from concurrent.futures import ThreadPoolExecutor
 from hashlib            import sha256
 from importlib          import import_module
 from json               import dumps, loads
 from pathlib            import Path
-from polars             import col
+from polars             import DataFrame, col
 from pytest             import MonkeyPatch, fixture, mark, param, raises
 from re                 import escape, findall, search
 from shutil             import rmtree
@@ -36,6 +36,7 @@ from tidemark.site.citations.licenses  import Licensing
 from tidemark.site.citations.schemas   import Bibliography
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses import Responses
 from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar
 from tidemark.sources.storage.store    import Fingerprint, Store
@@ -74,6 +75,11 @@ PACKED = {
         "gauges/NWLON_8418150/manifest.json"
     ],
 
+    "coops-predictions.tar.zst": [
+        "gauges/predictions/8423898/2025.parquet",
+        "gauges/predictions/8423898/manifest.json"
+    ],
+
     "erddap.tar.zst": [
         "gauges/Hohonu_tide_Bath_ME/19700101T000000Z--20250603T000000Z.parquet",
         "gauges/Hohonu_tide_Bath_ME/manifest.json"
@@ -110,7 +116,7 @@ def filled(
     """
     Fills the data root with one recorded answer of the station catalog,
     the cut of the OpenStreetMap coastline, one month of the NOAA station
-    at Portland, one range of the Hohonu gauge at Bath and one of the USGS
+    at Portland, one year of the predicted tide at Fort Point, one range of the Hohonu gauge at Bath and one of the USGS
     gauge at Gardiner, the GEOID18 grid, NGL's table, and the manifest and
     one part of the fetch of each Level 2 file and of the Level 3 file, the
     files each source's tar packs, beside one file of the samples table,
@@ -134,6 +140,11 @@ def filled(
         whole_month(2025, 6),
         portland,
         ("2025-06-01 00:00", 1.0, "v")
+    )
+    predicted = CoopsPredictions(station="8423898")
+    Store.prepare(predicted.directory, predicted)
+    DataFrame({"time": [utc(2025, 1, 1)], "tide": [1.0]}).write_parquet(
+        predicted.path(2025)
     )
     coasted()
     saved(bath, readings=erddap_readings([0.2], [0]))

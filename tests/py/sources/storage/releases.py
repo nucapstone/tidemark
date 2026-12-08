@@ -100,6 +100,7 @@ def test_an_asset_reading_otherwise_than_its_listed_digest_is_refused(
         param(Pack.CATALOG, 48, "48 catalog responses", id="responses"),
         param(Pack.COOPS, 1, "1 NOAA month", id="one-month"),
         param(Pack.COOPS, 1561, "1,561 NOAA months", id="months"),
+        param(Pack.COOPS_PREDICTIONS, 1, "1 NOAA prediction year", id="one-year"),
         param(Pack.ERDDAP, 2, "2 ERDDAP ranges", id="ranges"),
         param(Pack.SWOT_EXPERT, 1, "1 Level 2 Expert pass", id="one-pass"),
         param(Pack.SWOT_UNSMOOTHED, 879, "879 Level 2 Unsmoothed passes", id="passes")
@@ -124,8 +125,8 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
             False,
             [
                 "mise run data:catalog -- --check", "mise run data:fetch:coast",
-                "mise run data:fetch:gauges", "mise run data:fetch:geoid",
-                "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
+                "mise run data:fetch:gauges", "mise run data:fetch:tides",
+                "mise run data:fetch:geoid", "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
                 "mise run data:fetch:swot l3 --yes"
             ],
             id = "update"
@@ -136,6 +137,7 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
                 "mise run data:catalog -- --check",
                 "mise run data:fetch:coast --refresh",
                 "mise run data:fetch:gauges --refresh",
+                "mise run data:fetch:tides --refresh",
                 "mise run data:fetch:geoid --refresh",
                 "mise run data:fetch:gnss --refresh",
                 "mise run data:fetch:swot --yes --refresh",
