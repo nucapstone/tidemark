@@ -8,6 +8,19 @@ from common.audit import Copy
 from tidemark.tooling.repo.labels import LabelCheck
 
 
+def test_the_label_check_names_a_settings_file_with_no_labels_array(audited: Copy):
+    """
+    Asserts that a settings file declaring no `labels` array yields the
+    finding of a missing field rather than a `KeyError`.
+    """
+    (audited.root / ".github/settings.toml").write_text(
+        "[switches]\n",
+        encoding = "utf-8"
+    )
+
+    assert audited.scanned(LabelCheck) == "labels: Field required"
+
+
 def test_the_label_check_names_every_malformed_row(audited: Copy):
     """
     Asserts that one call of the label check names every row that fails the

@@ -61,7 +61,7 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     """
     Asserts that a ruleset the repository already carries on any page of its
     listing is sent as a `PUT` to its id and one the repository lacks as a
-    `POST`, each with the body its file declares, key for key.
+    `POST`, each with the body its table declares, key for key.
     """
     main = {"enforcement": "active", "name": "main", "target": "branch"}
     tags = {"enforcement": "active", "name": "tags", "target": "tag"}

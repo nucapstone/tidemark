@@ -432,7 +432,9 @@ class Registry(BaseModel, extra="forbid", frozen=True):
         settings = tree.parsed(cls.file) if tree else loads(
             cls.file.read_text(encoding="utf-8")
         )
-        return cls.model_validate({"labels": settings["labels"]})
+        return cls.model_validate(
+            {key: table for key, table in settings.items() if key == "labels"}
+        )
 
 
 class Frontmatter(BaseModel, extra="forbid", frozen=True):
