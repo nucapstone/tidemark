@@ -329,8 +329,8 @@ class Reduction(StrEnum):
     at the edge of the radius weighs e⁻² of one at the gauge, a width no
     comparison with a gauge sets and this project chose. `WEIGHTED` weights
     each sample by the inverse square of the random error the product states
-    for it, and gives no height where the product states none. `PLANE` fits
-    a plane to the samples by least squares and reads its height at the
+    for it, and so reads Level 2 alone, since Level 3 states none. `PLANE`
+    fits a plane to the samples by least squares and reads its height at the
     gauge, giving none where the samples lie on one line, which leaves the
     plane's tilt across that line unfixed, or where the gauge's leverage,
     the first diagonal element of the inverse of the design's Gram matrix,
@@ -663,6 +663,14 @@ class PipelineConfig(
     repeats the samples on the shorter side span.
     """
 
+    levels: Annotated[list[Level], Field(min_length=1)] = [Level.L3, Level.L2]
+    """
+    The levels of product a pass's height is read from, in the order a pass
+    takes them, each pass reading the first that keeps `min_samples` usable
+    samples, by default Level 3 ahead of Level 2, whereas Level 2 alone
+    reads every pass from the level whose samples state their random error.
+    """
+
     max_cross_track_m: Meters | None = None
     """
     The farthest in meters from the satellite's nadir track a usable sample
@@ -697,6 +705,14 @@ class PipelineConfig(
     lies, 0 by default, which keeps every sample however near the track.
     """
 
+    min_pass_share: Annotated[float, Field(gt=0, le=1)] = 0.5
+    """
+    The least share of the passes the default setting keeps at each gauge
+    a sweep scores that another setting keeps there to be scored at all,
+    half by default, so a setting keeping a few passes at a gauge cannot
+    win on the chance their residuals fall close together.
+    """
+
     min_passes: Annotated[int, Field(ge=2)] = 4
     """
     The fewest passes a row of the findings tables rests on, each holding
@@ -711,10 +727,18 @@ class PipelineConfig(
     The fewest usable samples a level keeps of one pass at one gauge for
     that pass to give a height, by default 5 and at least 2, since one
     sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
-    three give an unstable one. A pass whose Level 3
-    samples fall short takes its Level 2 samples, and one whose Level 2
-    samples fall short as well gives no height. `tidemark measure` reads
-    it per pass at one gauge, for every row and every quality band.
+    three give an unstable one. A pass whose first level in `levels` falls
+    short takes the next, and one whose every level falls short gives no
+    height. `tidemark measure` reads it per pass at one gauge, for every
+    row and every quality band.
+    """
+
+    open_anchors: Names = ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]
+    """
+    The anchors on the open coast, by default Eastport, Cutler, and Bar
+    Harbor, on which a sweep chooses a setting apart from the one chosen
+    on every anchor, as it does at the tidal-river gauges `spread_gauges`
+    names.
     """
 
     quality_flag: Quality = Quality.GOOD
@@ -759,11 +783,33 @@ class PipelineConfig(
     resample is undefined.
     """
 
+    scored_anchors: Names = [
+        "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
+        "NWLON_8418150", "NWLON_8419870"
+    ]
+    """
+    The anchors a setting of the height is scored on, each held out in turn
+    and the setting chosen on the rest, by default the five NOAA stations,
+    Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums
+    NOAA surveys.
+    """
+
     seed: Annotated[int, Field(ge=0)] = 0
     """
     The seed the random draws of the bootstrap, of each jump's resamples,
     and of the stretches the anchors hide start from, so a run draws the
     same resamples every time.
+    """
+
+    spread_gauges: Names = [
+        "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
+        "Hohonu_tide_Machias_ultrasonic"
+    ]
+    """
+    The gauges on tidal rivers a setting of the height is scored on apart
+    from the anchors, by the spread of their residuals beside their datum,
+    since an error in a gauge's survey moves only their mean, by default
+    Bath and the two sensors at Machias.
     """
 
     surfaces: Surfaces = [Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN]
@@ -817,6 +863,18 @@ class PipelineConfig(
         passes it reduces.
         """
         return default_rng([self.seed, cycle, number, *station.encode()])
+
+    @model_validator(mode="after")
+    def each_level_is_named_once(self) -> Self:
+        """
+        Raises where `levels` names a level twice, since a pass takes the
+        first level that keeps enough samples and a second mention of it
+        would never be reached.
+        """
+        if len(set(self.levels)) < len(self.levels):
+            raise ValueError(f"the levels {self.levels} name a level twice")
+
+        return self
 
     def headed(self, source: "HeadSource") -> list[str]:
         """
@@ -905,6 +963,20 @@ class PipelineConfig(
             raise ValueError(
                 f"a search radius of {self.radius_m} m reaches past the "
                 f"{reach} m a fetch keeps around each gauge"
+            )
+
+        return self
+
+    @model_validator(mode="after")
+    def the_weighted_reduction_reads_level_2_alone(self) -> Self:
+        """
+        Raises where the `weighted` reduction would read Level 3, whose
+        samples state no random error to weigh them by, so a pass Level 3
+        covers would give no height while the passes Level 2 covers would.
+        """
+        if self.reduction is Reduction.WEIGHTED and Level.L3 in self.levels:
+            raise ValueError(
+                "the weighted reduction reads Level 2 alone, so `levels` is `l2`"
             )
 
         return self
