@@ -137,9 +137,7 @@ export function above(name: string, steps: readonly Step[] = STEPS): Set<string>
   return closure(name, one => declared.filter(edge => edge.to === one).map(edge => edge.from))
 }
 
-/**
- * Every step descending from the named one among `steps`, itself included.
- */
+/** Every step descending from the named one among `steps`, itself included. */
 export const below = (name: string, steps: readonly Step[] = STEPS): Set<string> =>
   closure(name, one => readers(one, steps))
 
@@ -183,8 +181,7 @@ export const inkOf = (step: Step): string => ink(markOf(step))
  *
  * Args:
  *   name  : The step a reader is holding.
- *   steps : The steps to search, which default to the ones the package
- *     declares.
+ *   steps : The steps to search, by default the ones the package declares.
  */
 export const kin = (name: string, steps: readonly Step[] = STEPS): Set<string> =>
   above(name, steps).union(below(name, steps))
@@ -276,10 +273,9 @@ export const readers = (name: string, steps: readonly Step[] = STEPS): string[] 
   edges(steps).filter(edge => edge.from === name).map(edge => edge.to)
 
 /**
- * The steps a run of the named one computes, meaning that step and every step
- * it descends from, in the order the plate draws them, column by column and
- * from the top down, so each comes after every step it reads. Naming no step
- * runs every step the plate holds.
+ * The steps a run of the named one computes, that step and every step it
+ * descends from, in the order the plate draws them, so each comes after every
+ * step it reads. Naming no step runs each step `named` reports false for.
  *
  * Args:
  *   plan : The laid-out graph.
@@ -289,8 +285,12 @@ export function runOf(plan: Laid, name?: string): string[] {
   const wanted = name === undefined ? null : above(name, plan.steps)
   return plan.columns.flat()
     .map(step => step.name)
-    .filter(one => wanted?.has(one) ?? true)
+    .filter(one => wanted?.has(one) ?? !named(one, plan.steps))
 }
+
+/** Whether a run computes the named step only where it names it, or a step it descends from. */
+export const named = (name: string, steps: readonly Step[] = STEPS): boolean =>
+  [...above(name, steps)].some(one => by(steps, one)?.process?.named === true)
 
 /**
  * The words a mark takes as text, which is its role in `WORDS` where it has one

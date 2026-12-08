@@ -445,6 +445,32 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "default"    : "[l3, l2]",
+                    "flag"       : false,
+                    "help"       :
+                        "The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error.",
+                    "left"       : "Default `[l3, l2]`",
+                    "name"       : "--levels",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["l2", "l3"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "700",
+                    "flag"       : false,
+                    "help"       :
+                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
+                    "left"       : "Default `700`",
+                    "name"       : "--max-cell-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : null,
                     "flag"       : false,
@@ -497,6 +523,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "A number",
+                    "default"    : "0.5",
+                    "flag"       : false,
+                    "help"       :
+                        "The least share of the passes the default setting keeps at each gauge a sweep scores that another setting keeps there to be scored at all, half by default, so a setting keeping a few passes at a gauge cannot win on the chance their residuals fall close together.",
+                    "left"       : "Default `0.5`",
+                    "name"       : "--min-pass-share",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "4",
                     "flag"       : false,
@@ -514,9 +553,26 @@
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
-                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose first level in `levels` falls short takes the next, and one whose every level falls short gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "Text, any number of times",
+                    "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
+                    "flag"    : false,
+
+                    "help":
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
+
+                    "name"       : "--open-anchors",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -629,6 +685,26 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
+
+                    "flag": false,
+
+                    "help":
+                        "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
+
+                    "name"       : "--scored-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A number",
                     "default"    : "10.0",
                     "flag"       : false,
@@ -649,6 +725,26 @@
                         "The seed the random draws of the bootstrap, of each jump's resamples, of the stretches the anchors hide, and of the air temperature fit's days start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
+
+                    "flag": false,
+
+                    "help":
+                        "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+
+                    "left":
+                        "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
+
+                    "name"       : "--spread-gauges",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -884,7 +980,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The names of the steps to compute, or none for every step.",
+                        "The names of the steps to compute, or none for every step but the sweep and the tables reading it.",
                     "left"       : "Optional",
                     "name"       : "STEPS",
                     "positional" : true,
@@ -1056,6 +1152,32 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "default"    : "[l3, l2]",
+                    "flag"       : false,
+                    "help"       :
+                        "The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error.",
+                    "left"       : "Default `[l3, l2]`",
+                    "name"       : "--levels",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["l2", "l3"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "700",
+                    "flag"       : false,
+                    "help"       :
+                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
+                    "left"       : "Default `700`",
+                    "name"       : "--max-cell-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : null,
                     "flag"       : false,
@@ -1108,6 +1230,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "A number",
+                    "default"    : "0.5",
+                    "flag"       : false,
+                    "help"       :
+                        "The least share of the passes the default setting keeps at each gauge a sweep scores that another setting keeps there to be scored at all, half by default, so a setting keeping a few passes at a gauge cannot win on the chance their residuals fall close together.",
+                    "left"       : "Default `0.5`",
+                    "name"       : "--min-pass-share",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "4",
                     "flag"       : false,
@@ -1125,9 +1260,26 @@
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
-                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose first level in `levels` falls short takes the next, and one whose every level falls short gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "Text, any number of times",
+                    "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
+                    "flag"    : false,
+
+                    "help":
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
+
+                    "name"       : "--open-anchors",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -1240,6 +1392,26 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
+
+                    "flag": false,
+
+                    "help":
+                        "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
+
+                    "name"       : "--scored-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A number",
                     "default"    : "10.0",
                     "flag"       : false,
@@ -1260,6 +1432,26 @@
                         "The seed the random draws of the bootstrap, of each jump's resamples, of the stretches the anchors hide, and of the air temperature fit's days start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
+
+                    "flag": false,
+
+                    "help":
+                        "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+
+                    "left":
+                        "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
+
+                    "name"       : "--spread-gauges",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -1450,14 +1642,14 @@
             "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
             "Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.",
             "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.",
-            "Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, and NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`.",
+            "Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`, and the water level GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut from NCEI's archive to the box around the gauge's reach into `data/gauges/gomofs/`.",
             "Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.",
             "Logs in to NASA Earthdata, or names the source that already supplies a login.",
             "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
             "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
             "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release spans, one for each source and, for each SWOT file, one beside one for each cycle, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
             "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
-            "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
+            "Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
             "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
             "Updates the data and the tables the package ships for the open issue `--issue` names, running each step below once the one before it succeeds."
         ],

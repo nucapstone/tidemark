@@ -337,6 +337,37 @@ def test_a_rerun_recomputes_only_the_fetch_every_run_computes(config: PipelineCo
     }
 
 
+def test_a_run_naming_no_step_leaves_out_a_named_step_and_each_step_reading_it(
+    modules: Callable[[Mapping[str, str]], Path]
+):
+    """
+    Asserts that a run naming no step computes every step but one whose
+    process sets `named` and each step reading it, and that a run naming the
+    step reading it computes both.
+    """
+    modules(
+        {
+            "sweeping/steps.py": (
+                "from tidemark.analysis.pipeline.schemas import Process\n\n\n"
+                "def base() -> int:\n"
+                "    return 2\n\n\n"
+                "def other(base: int) -> int:\n"
+                "    return base + 1\n\n\n"
+                "@Process(named=True, summary='Sweeps.')\n"
+                "def swept(base: int) -> int:\n"
+                "    return base * 10\n\n\n"
+                "def scored(swept: int) -> int:\n"
+                "    return swept + 1\n"
+            )
+        }
+    )
+    graph = Graph.over(None, "sweeping.steps")
+
+    assert sorted(graph.defaults)  == ["base", "other"]
+    assert sorted(graph.compute()) == ["base", "other"]
+    assert graph.compute("scored") == {"scored": 21}
+
+
 def test_a_stand_in_for_a_schema_holds_it_and_passes_every_flag_but_inplace():
     """
     Asserts that the stand-in Hamilton checks a table through holds the
@@ -432,7 +463,7 @@ def test_a_ledger_counts_each_table_a_recorded_run_saved(
         item.label: item.count for item in graph.ledger(graph.compute(*named)).items
     }
 
-    assert counts["computed"] == len(named or graph.declared)
+    assert counts["computed"] == len(named or graph.defaults)
     assert counts["saved"] == saved
 
 
@@ -647,11 +678,12 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     another table, and that a graph recording nothing saves none.
     """
     assert set(Graph.over(config, recorded=True).saved) == {
-        "coasts", "constituents", "correction", "counts", "crossings", "cycles",
-        "departures", "distances", "gaps", "ground_tracks", "heads",
-        "heights", "hourly", "jumps", "looks", "outages",
-        "pairs", "references", "residuals", "screens", "selection",
-        "sensitivity", "shortened", "sizes", "spreads", "traces"
+        "chosen", "coasts", "constituents", "correction", "counts", "crossings",
+        "cycles", "departures", "distances", "gaps", "ground_tracks", "grouped",
+        "heads", "heights", "hourly", "jumps", "learning", "looks",
+        "outages", "pairs", "pick", "radii", "references",
+        "residuals", "scores", "screens", "selection", "sensitivity",
+        "shortened", "sizes", "spread_scores", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
 
@@ -804,6 +836,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "anchors"       : ("catalog",),
         "catalog"       : (),
         "checks"        : ("harmonics", "heights", "ratings", "series", "stations"),
+        "chosen"        : ("sweep",),
         "coasts"        : ("samples", "stations"),
         "constituents"  : ("pairings",),
         "correction"    : ("warming",),
@@ -816,38 +849,53 @@ def test_the_shipped_graph_draws_its_own_steps():
         "gaps"          : ("pairings",),
         "geoid"         : (),
         "gnss"          : (),
+        "gomofs"        : ("stations",),
         "ground_tracks" : ("distances", "tracks"),
+        "grouped"       : ("sweep",),
         "harmonics"     : (),
-        "heads"         : (
-            "ec2015", "heights", "predictions", "samples", "series", "stations"
+
+        "heads": (
+            "ec2015", "gomofs", "heights", "predictions",
+            "samples", "series", "stations"
         ),
-        "heights"       : ("crossings", "geoid", "gnss", "samples", "stations"),
-        "hourly"        : ("neighbors", "pairs", "series"),
-        "jumps"         : ("measurements",),
-        "looks"         : ("crossings", "cycles"),
-        "measurements"  : (
+
+        "heights"  : ("crossings", "geoid", "gnss", "samples", "stations"),
+        "hourly"   : ("neighbors", "pairs", "series"),
+        "jumps"    : ("measurements",),
+        "learning" : ("heights", "pick", "sweep"),
+        "looks"    : ("crossings", "cycles"),
+
+        "measurements": (
             "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
         ),
-        "neighbors"     : (),
-        "outages"       : ("pairings",),
-        "pairings"      : (
+
+        "neighbors" : (),
+        "outages"   : ("pairings",),
+
+        "pairings": (
             "heads", "heights", "neighbors", "ratings", "series", "stations"
         ),
+
         "pairs"         : ("pairings",),
         "parts"         : ("catalog",),
+        "pick"          : ("sweep",),
         "predictions"   : ("stations",),
+        "radii"         : ("sweep",),
         "ratings"       : (),
         "references"    : ("checks",),
         "residuals"     : ("pairs", "ratings", "stations"),
         "samples"       : ("catalog",),
+        "scores"        : ("sweep",),
         "screens"       : ("pairings",),
         "selection"     : ("heights", "samples", "stations"),
         "sensitivity"   : ("warming",),
         "series"        : ("catalog",),
         "shortened"     : ("checks",),
         "sizes"         : ("warming",),
+        "spread_scores" : ("sweep",),
         "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
+        "sweep"         : ("geoid", "heights", "pairs", "samples", "stations"),
         "targets"       : ("catalog",),
         "traces"        : ("ground_tracks", "heights", "pairs"),
         "tracks"        : ("parts",),

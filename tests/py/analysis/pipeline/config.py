@@ -29,9 +29,36 @@ from pytest          import MonkeyPatch, mark, param, raises
 
 from tidemark.analysis.pipeline        import config
 from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
-from tidemark.analysis.pipeline.config import Reference, Span, Surface, Uncertainty, Variant, read, to_kebab, written
+from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, read, to_kebab
+from tidemark.analysis.pipeline.config import written
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
+
+
+@mark.usefixtures("data")
+def test_the_weighted_reduction_reading_level_3_is_refused():
+    """
+    Asserts that the weighted reduction is refused wherever `levels` names
+    Level 3, whose samples state no random error, and kept on Level 2 alone.
+    """
+    assert PipelineConfig(levels=[Level.L2], reduction=Reduction.WEIGHTED).levels == [
+        Level.L2
+    ]
+
+    with raises(ValidationError, match="reads Level 2 alone"):
+        PipelineConfig(reduction=Reduction.WEIGHTED)
+
+
+@mark.usefixtures("data")
+def test_a_level_named_twice_is_refused():
+    """
+    Asserts that `levels` naming one level twice is reported, while each
+    order of the two levels is kept.
+    """
+    assert PipelineConfig(levels=[Level.L2, Level.L3]).levels == [Level.L2, Level.L3]
+
+    with raises(ValidationError, match="name a level twice"):
+        PipelineConfig(levels=[Level.L2, Level.L2])
 
 
 @mark.usefixtures("data")
@@ -75,6 +102,11 @@ def test_a_coast_distance_reaching_the_radius_is_refused():
             },
             "leaves out `station`",
             id = "both"
+        ),
+        param(
+            {"source": HeadSource.GOMOFS, "station": "8423898"},
+            "GOMOFS leaves out `station`",
+            id = "gomofs"
         )
     ]
 )
@@ -84,10 +116,12 @@ def test_a_head_naming_what_its_source_does_not_read_is_refused(
 ):
     """
     Asserts that a head read from NOAA has to name its station, one read
-    from EC2015 its fitted days, and neither the other's, and that the
-    default is the one the field declares.
+    from EC2015 its fitted days, and neither the other's, that one read
+    from GoMOFS names neither, and that the default is the one the field
+    declares.
     """
     assert PipelineConfig().heads == PipelineConfig.model_fields["heads"].default
+    assert Head(source=HeadSource.GOMOFS).station is None
 
     with raises(ValidationError, match=match):
         Head.model_validate(given)
@@ -393,7 +427,7 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
 
 def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
     """
-    Asserts that `headed` lists each gauge whose head reads the source it is
+    Asserts that `headed` lists each gauge whose head reads any source it is
     given and no gauge another source reads.
     """
     config = PipelineConfig(
@@ -408,6 +442,10 @@ def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
 
     assert config.headed(HeadSource.NOAA) == ["NWLON_8419870"]
     assert config.headed(HeadSource.EC2015) == ["NWLON_8418150"]
+    assert config.headed(HeadSource.EC2015, HeadSource.NOAA) == [
+        "NWLON_8419870", "NWLON_8418150"
+    ]
+    assert config.headed(HeadSource.GOMOFS) == []
 
 
 @mark.parametrize("variant", list(Variant))
