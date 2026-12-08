@@ -10,6 +10,7 @@
 #MISE   "tests/**",
 #MISE   "!docs/.vitepress/.temp/**",
 #MISE   "!docs/.vitepress/dist/**",
+#MISE   ".gitignore",
 #MISE   "CITATION.cff",
 #MISE   "bun.lock",
 #MISE   "bunfig.toml",

@@ -16,7 +16,11 @@ from shutil       import copy
 from subprocess   import CompletedProcess, check_output, run
 
 pytestmark = mark.reads(".mise")
-
+DRAWN      = (
+    "bun.lock", "docs/.vitepress/lib/a.ts", "docs/classroom/a.md",
+    "docs/kit/a.ts", "docs/pages/a.md", "package.json",
+    "src/tidemark/site/identity/fonts/a.ttf", "tests/site/a.ts"
+)
 FRESH = {
     "gha:lint", "py:cover", "py:lint", "py:test", "py:whole",
     "site:axe", "site:chromium", "site:cover", "site:draw", "site:install",
@@ -27,6 +31,11 @@ FRESH = {
 SOURCES = (
     ".claude/a.py", ".mise/config.toml", "pyproject.toml",
     "src/a.py", "tests/a.py", "uv.lock"
+)
+TESTED = (
+    ".claude/a.py", ".gitattributes", ".gitignore", ".github/a.yml", "CITATION.cff",
+    "LICENSE.md", "bun.lock", "bunfig.toml", "docs/a.md", "package.json",
+    "pyproject.toml", "src/a.py", "tests/a.py", "uv.lock"
 )
 
 
@@ -74,25 +83,38 @@ def run_task(checkout: Path, *words: str) -> CompletedProcess[str]:
 @fixture
 def checkout(placed: Placer, tmp_path: Path) -> Path:
     """
-    Copies `py:lint` and `py:test` into a checkout under `tmp_path` holding
-    each file they read, with the settings that make mise compare contents,
-    and stands in for `prose` and `pytest`, which append their arguments to
-    the checkout's `calls`.
+    Copies `py:lint`, `py:test`, and `site:draw` into a checkout under
+    `tmp_path` holding each file they read, with the settings that make mise
+    compare contents, and stands in for `prose`, `pytest`, and the `vitest`
+    of the checkout's `node_modules`, which append their arguments to the
+    checkout's `calls` and, for `vitest`, write the files `site:draw` names
+    as `outputs`.
 
     Returns:
         The scratch checkout's root.
     """
     root = tmp_path / "checkout"
-    for name in ("lint", "test"):
-        task = root / f".mise/tasks/py/{name}"
+    for name in ("py/lint", "py/test", "site/draw"):
+        task = root / f".mise/tasks/{name}"
         task.parent.mkdir(exist_ok=True, parents=True)
-        copy(ROOT / f".mise/tasks/py/{name}", task)
-    for path in map(root.joinpath, SOURCES):
+        copy(ROOT / f".mise/tasks/{name}", task)
+    for path in map(root.joinpath, {*SOURCES, *TESTED, *DRAWN}):
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text("a\n", encoding="utf-8")
     (root / ".mise/config.toml").write_text(MISE, encoding="utf-8")
     for command in ("prose", "pytest"):
         placed(f'echo "{command} $*" >> calls\n', command)
+    vitest = root / "node_modules/.bin/vitest"
+    vitest.parent.mkdir(exist_ok=True, parents=True)
+    vitest.write_text(
+        '#!/bin/sh\necho "vitest $*" >> calls\n'
+        "mkdir -p docs/assets/seals docs/.vitepress/lib/rendered "
+        "docs/pages/figures docs/public/terrain\n"
+        "touch docs/assets/seals/a.svg docs/.vitepress/lib/rendered/still-a.html "
+        "docs/pages/figures/a.svg docs/public/terrain/a\n",
+        encoding = "utf-8"
+    )
+    vitest.chmod(0o755)
 
     return root
 
@@ -166,6 +188,37 @@ def test_a_task_runs_again_under_force_or_with_other_arguments(
     """
     run_task(checkout, "py:test")
     run_task(checkout, *words)
+
+    assert len(calls(checkout)) == 2
+
+
+@mark.parametrize("source", [param(source, id=source) for source in TESTED])
+def test_test_runs_again_once_a_file_it_reads_changes(checkout: Path, source: str):
+    """
+    Asserts that `py:test` runs again once a file it reads changes.
+    """
+    run_task(checkout, "py:test")
+    (checkout / source).write_text("b\n", encoding="utf-8")
+    run_task(checkout, "py:test")
+
+    assert len(calls(checkout)) == 2
+
+
+@mark.parametrize("source", [param(source, id=source) for source in DRAWN])
+def test_draw_runs_again_once_a_file_a_drawing_reads_changes(
+    checkout : Path,
+    source   : str
+):
+    """
+    Asserts that `site:draw` runs again once a module, a font, or a page
+    that a drawing reads changes, and not while they hold.
+    """
+    run_task(checkout, "--skip-deps", "site:draw")
+    run_task(checkout, "--skip-deps", "site:draw")
+    assert len(calls(checkout)) == 1
+
+    (checkout / source).write_text("b\n", encoding="utf-8")
+    run_task(checkout, "--skip-deps", "site:draw")
 
     assert len(calls(checkout)) == 2
 

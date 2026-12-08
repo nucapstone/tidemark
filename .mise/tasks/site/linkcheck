@@ -8,6 +8,7 @@
 #MISE   ".vitepress/lib/shared/site/**",
 #MISE   "../.github/CONTRIBUTING.md",
 #MISE   "../.github/README.md",
+#MISE   "../.mise/config.toml",
 #MISE   "../CITATION.cff",
 #MISE   "../package.json",
 #MISE   "../pyproject.toml",

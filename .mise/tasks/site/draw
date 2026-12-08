@@ -15,6 +15,7 @@
 #MISE   "docs/kit/**",
 #MISE   "docs/pages/**",
 #MISE   "package.json",
+#MISE   "src/tidemark/site/identity/fonts/**",
 #MISE   "tests/site/**",
 #MISE   "!docs/.vitepress/.temp/**",
 #MISE   "!docs/.vitepress/dist/**",

@@ -1,7 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "test"
 #MISE description = "Run the test suite, passing any further arguments to `pytest`"
-#MISE quiet       = true
 #MISE sources     = [
 #MISE   ".claude/**",
 #MISE   ".github/**",
@@ -11,7 +10,10 @@
 #MISE   "tests/**",
 #MISE   "!docs/.vitepress/.temp/**",
 #MISE   "!docs/.vitepress/dist/**",
+#MISE   ".gitattributes",
+#MISE   ".gitignore",
 #MISE   "CITATION.cff",
+#MISE   "LICENSE.md",
 #MISE   "bun.lock",
 #MISE   "bunfig.toml",
 #MISE   "package.json",
