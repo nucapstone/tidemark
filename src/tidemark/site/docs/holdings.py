@@ -30,6 +30,7 @@ from tidemark.site.docs.repository       import Tasks
 from tidemark.sources.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.gauges.frames     import (
+    AirSchema,
     COOPS,
     KEY,
     MeansSchema,
@@ -1017,7 +1018,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     side   = "gauge",
                     tables = [
                         Kept(codes=list(QartodFlag), model=SeriesSchema),
-                        Kept(file=CoopsSeries.means_name, model=MeansSchema)
+                        Kept(file=CoopsSeries.means_name, model=MeansSchema),
+                        Kept(file=CoopsSeries.air_name, model=AirSchema)
                     ],
                     task = "data:fetch:gauges"
                 ),

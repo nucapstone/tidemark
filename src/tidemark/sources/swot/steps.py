@@ -740,7 +740,7 @@ def heights(
         if (
             reduced := Gathered.read(part, config.reference).reduced(
                 config,
-                config.drawn(cycle, number, station)
+                config.drawn(cycle, number, station=station)
             )
         ) is not None
     ]

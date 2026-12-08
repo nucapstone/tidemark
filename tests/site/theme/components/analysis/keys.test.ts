@@ -36,7 +36,7 @@ const readBack = (widget: ReturnType<typeof mount>): number => Number(widget.fin
 /** What the next run computes after each choice that recomputes a step. */
 const COMPUTES = [
   { choice: 1, computes: 'Next run3 compute' },
-  { choice: 2, computes: 'Next run27 compute' }
+  { choice: 2, computes: 'Next run31 compute' }
 ] as const
 
 describe('the keys a change reaches', () => {
