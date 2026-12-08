@@ -2269,7 +2269,7 @@ def test_sampling_reads_the_worker_digests_unless_marked_afresh(
     assert (read is digests, read) == (not afresh, digests)
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "release")
 def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     monkeypatch: MonkeyPatch
 ):
@@ -2277,7 +2277,8 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     Asserts that `tidemark fetch tides` fetches the tidal database and the
     predictions of Fort Point and Seavey Island, the stations the default
     head reads, closing on `Fetched` where either wrote something and on
-    `Kept` where neither did.
+    `Kept` where neither did, each after the notice that the seed took
+    nothing from a repository that has published no release.
     """
     asked, wrote = MagicMock(side_effect=[1, 0, 0, 0]), iter([True, False])
 
@@ -2293,11 +2294,36 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     fetched, kept = invoke("fetch", "tides"), invoke("fetch", "tides")
 
     assert (fetched.code, kept.code) == (0, 0)
-    assert (fetched.output.split()[0], kept.output.split()[0]) == ("Fetched", "Kept")
+    assert [
+        search(r"carries coops-predictions\.tar\.zst (\w+)", run.unwrapped)[1]
+        for run in (fetched, kept)
+    ] == ["Fetched", "Kept"]
     assert [each.args for each in asked.call_args_list] == [
         ("8419870",),
         ("8423898",)
     ] * 2
+
+
+@mark.usefixtures("data")
+def test_a_tides_refresh_reads_no_release(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing
+):
+    """
+    Asserts that `tidemark fetch tides --refresh` seeds no prediction from a
+    release, as the pull before a pack runs it.
+    """
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    released()
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
+
+    assert (invoke("fetch", "tides", "--refresh").code, list(released.calls)) == (0, [])
 
 
 @mark.usefixtures("data")

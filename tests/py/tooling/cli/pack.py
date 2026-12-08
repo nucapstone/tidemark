@@ -30,21 +30,21 @@ from shutil             import rmtree
 from tarfile            import open as opened
 from unittest.mock      import Mock, call
 
-from tidemark.analysis.geodesy.geoid   import GeoidGrid
-from tidemark.analysis.geodesy.motion  import MidasTable
-from tidemark.site.citations.licenses  import Licensing
-from tidemark.site.citations.schemas   import Bibliography
-from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY
+from tidemark.analysis.geodesy.geoid     import GeoidGrid
+from tidemark.analysis.geodesy.motion    import MidasTable
+from tidemark.site.citations.licenses    import Licensing
+from tidemark.site.citations.schemas     import Bibliography
+from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.predictions import CoopsPredictions
-from tidemark.sources.gauges.responses import Responses
-from tidemark.sources.storage.releases import Pack, Packed, Packs, Release, Tar
-from tidemark.sources.storage.store    import Fingerprint, Store
-from tidemark.sources.swot.aviso       import AvisoSubset
-from tidemark.sources.swot.origins     import Origins
-from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Subset
-from tidemark.tooling.cli.pack         import holders, records
+from tidemark.sources.gauges.responses   import Responses
+from tidemark.sources.storage.releases   import Pack, Packed, Packs, Release, Tar
+from tidemark.sources.storage.store      import Fingerprint, Store
+from tidemark.sources.swot.aviso         import AvisoSubset
+from tidemark.sources.swot.origins       import Origins
+from tidemark.sources.swot.samples       import Samples
+from tidemark.sources.swot.schemas       import Subset
+from tidemark.tooling.cli.pack           import holders, records
 
 pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
@@ -70,14 +70,14 @@ PACKED = {
 
     "coast.tar.zst": ["coast/coastline.parquet", "coast/manifest.json"],
 
-    "coops.tar.zst": [
-        "gauges/NWLON_8418150/20250601T000000Z--20250701T000000Z.parquet",
-        "gauges/NWLON_8418150/manifest.json"
-    ],
-
     "coops-predictions.tar.zst": [
         "gauges/predictions/8423898/2025.parquet",
         "gauges/predictions/8423898/manifest.json"
+    ],
+
+    "coops.tar.zst": [
+        "gauges/NWLON_8418150/20250601T000000Z--20250701T000000Z.parquet",
+        "gauges/NWLON_8418150/manifest.json"
     ],
 
     "erddap.tar.zst": [
@@ -85,11 +85,10 @@ PACKED = {
         "gauges/Hohonu_tide_Bath_ME/manifest.json"
     ],
 
-    "geoid.tar.zst" : ["geoid/manifest.json", "geoid/us_noaa_g2018u0.tif"],
-    "gnss.tar.zst"  : ["gnss/manifest.json", "gnss/midas.IGS.txt"],
-
-    "swot-expert-012.tar.zst"        : [f"swot/l2/expert/{PART}"],
-    "swot-expert.tar.zst"            : ["swot/l2/expert/manifest.json"],
+    "geoid.tar.zst"           : ["geoid/manifest.json", "geoid/us_noaa_g2018u0.tif"],
+    "gnss.tar.zst"            : ["gnss/manifest.json", "gnss/midas.IGS.txt"],
+    "swot-expert-012.tar.zst" : [f"swot/l2/expert/{PART}"],
+    "swot-expert.tar.zst"     : ["swot/l2/expert/manifest.json"],
     "swot-l3-unsmoothed-012.tar.zst" : [f"swot/l3/unsmoothed/{PART}"],
     "swot-l3-unsmoothed.tar.zst"     : ["swot/l3/unsmoothed/manifest.json"],
     "swot-unsmoothed-012.tar.zst"    : [f"swot/l2/unsmoothed/{PART}"],
@@ -116,13 +115,13 @@ def filled(
     """
     Fills the data root with one recorded answer of the station catalog,
     the cut of the OpenStreetMap coastline, one month of the NOAA station
-    at Portland, one year of the predicted tide at Fort Point, one range of the Hohonu gauge at Bath and one of the USGS
-    gauge at Gardiner, the GEOID18 grid, NGL's table, and the manifest and
-    one part of the fetch of each Level 2 file and of the Level 3 file, the
-    files each source's tar packs, beside one file of the samples table,
-    which no tar packs, with the station catalog narrowed to those three
-    gauges, the command run from the folder holding it, and a repository
-    that has published no release.
+    at Portland, one year of the predicted tide at Fort Point, one range
+    of the Hohonu gauge at Bath and one of the USGS gauge at Gardiner, the
+    GEOID18 grid, NGL's table, and the manifest and one part of the fetch of
+    each Level 2 file and of the Level 3 file, the files each source's tar
+    packs, beside one file of the samples table, which no tar packs, with
+    the station catalog narrowed to those three gauges, the command run from
+    the folder holding it, and a repository that has published no release.
 
     Returns:
         The store holding them.

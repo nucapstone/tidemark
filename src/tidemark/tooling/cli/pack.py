@@ -61,10 +61,10 @@ def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     Groups every record whose files a tar packs under the tar's `Pack`, in
     the order `Pack` declares them, meaning the station catalog's recorded
     service answers, the OpenStreetMap coastline, each gauge's series, the
-    predicted tide at each station the default heads read, the GEOID18
-    grid, NGL's table, the fetch of each SWOT Level 2 file `Subset.packs`
-    names a tar for, and the fetch of the Level 3 file, around every gauge
-    `catalog` holds.
+    predicted tide at each station the default heads read, the GEOID18 grid,
+    NGL's table, the fetch of each SWOT Level 2 file `Subset.packs` names a
+    tar for, and the fetch of the Level 3 file, around every gauge `catalog`
+    holds.
     """
     held = [
         Responses(),

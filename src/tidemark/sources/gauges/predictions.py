@@ -246,13 +246,13 @@ class CoopsPredictions(Request):
             return 0
 
         Store.prepare(self.directory, self)
-        taken = [
-            year
+        taken = {
+            year: held
             for year in self.lacking
-            if (unpacked / self.path(year).name).is_file()
-        ]
+            if (held := unpacked / self.path(year).name).is_file()
+        }
 
-        for year in taken:
-            (unpacked / self.path(year).name).replace(self.path(year))
+        for year, held in taken.items():
+            held.replace(self.path(year))
 
         return len(taken)

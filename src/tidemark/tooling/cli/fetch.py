@@ -833,11 +833,12 @@ def seeded(
     release : Release | None = None
 ) -> Callable[[], Seeded | None]:
     """
-    Writes the seed of `series`, every one a series or the predicted tide of
-    the same source, from the tar their `pack` names, as `Pack.seed` sets out. Taken from the
-    newest release carrying that tar, it takes what each of them that lags
-    the release lacks, as `RequestedSeries.lags` and `RequestedSeries.seed`
-    set out, and taken from `release`, it takes what each of them lacks.
+    Writes the seed of `series`, every one a series or the predicted tide
+    of the same source, from the tar their `pack` names, as `Pack.seed`
+    sets out. Taken from the newest release carrying that tar, it takes what
+    each of them that lags the release lacks, as `RequestedSeries.lags` and
+    `RequestedSeries.seed` set out, and taken from `release`, it takes what
+    each of them lacks.
     """
     return partial(
         series[0].pack.seed,
@@ -1147,8 +1148,8 @@ def tides(
 
     The database downloads where the directory does not hold its cut yet, or
     under `--refresh` in any case, and is kept only once its SHA-256 digest
-    matches the one it first gave. Each station's predictions first seed from
-    the newest release the repository has published that carries them,
+    matches the one it first gave. Each station's predictions first seed
+    from the newest release the repository has published that carries them,
     printing a line naming the release or a notice naming why it seeded
     none, and download for each year its directory still does not hold. The
     database stays local, since a release carries none of it.
@@ -1185,7 +1186,8 @@ def tides(
         for station in predicted(config or PipelineConfig(), Catalog.shipped().stations)
     ]
 
-    seeding(seeded(stations), shown)
+    if stations and not refresh:
+        seeding(seeded(stations), shown)
 
     try:
         fetched = database.fetch(refresh=refresh)

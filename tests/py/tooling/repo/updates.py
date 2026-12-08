@@ -1442,8 +1442,9 @@ def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
     Asserts that `Pack.fetch_all` runs every fetch but the SWOT ones at
     once, each printing behind its task's name, the coastline among them,
     then each SWOT fetch alone, skipping the coastline it depends on, beside
-    the tars each command fills, the catalog's left to its rebuild, and that each record `Rebuild` names checks and
-    rebuilds through its own task, the catalog first.
+    the tars each command fills, the catalog's left to its rebuild, and that
+    each record `Rebuild` names checks and rebuilds through its own task,
+    the catalog first.
     """
     assert (
         Pack.fetch_all(),
@@ -1457,9 +1458,7 @@ def test_the_fetches_run_in_waves_naming_the_tars_each_fills():
                 ),
                 "mise run --output=prefix data:fetch:geoid"          : (Pack.GEOID,),
                 "mise run --output=prefix data:fetch:gnss --refresh" : (Pack.GNSS,),
-                "mise run --output=prefix data:fetch:tides"          : (
-                    Pack.COOPS_PREDICTIONS,
-                )
+                "mise run --output=prefix data:fetch:tides": (Pack.COOPS_PREDICTIONS,)
             },
             {
                 "mise run --skip-deps data:fetch:swot --yes": (
