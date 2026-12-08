@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { h, nextTick }          from 'vue'
+import { mount }                          from '@vue/test-utils'
+import { afterAll, describe, expect, vi } from 'vitest'
+import { h, nextTick }                    from 'vue'
 
 const page = vi.hoisted(() => ({ relativePath: '' }))
 
@@ -13,6 +13,11 @@ vi.mock('vitepress', () => ({
   useData  : () => ({ page: { value: page } }),
   withBase : (path: string) => `/under${path}`
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+})
 
 import { TABLES, routeOf } from '../../../../../docs/.vitepress/lib/shared/data/holdings.ts'
 import { TableRail }       from '../../../../../docs/.vitepress/theme/components/tables/rail.tsx'

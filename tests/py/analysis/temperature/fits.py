@@ -817,6 +817,27 @@ def test_the_screen_drops_a_difference_far_past_ten_deviations_of_the_median():
     assert (paired.screened, paired.paired.height) == (1, 19)
 
 
+def test_the_seasonal_part_carries_each_day_s_air_temperature():
+    """
+    Asserts that where the air temperature holds steady within each day and
+    moves from one day to the next, the seasonal part at each reading is the
+    annual harmonic plus that day's own air part rather than the month's.
+    """
+    hours = 2 * 8766
+    air   = 10 + default_rng(4).normal(0, 3, hours // 24 + 1).repeat(24)[:hours]
+    built = warmed(
+        air        = air,
+        difference = 0.001 * (air - 10),
+        levels     = [0.0] * hours,
+        start      = utc(2024, 1, 1)
+    )
+
+    assert built.seasonal == approx(
+        (built.terms["season"] + built.terms["air"]).to_numpy(),
+        abs = 1e-12
+    )
+
+
 def test_the_sensor_sits_at_the_level_a_reading_with_no_distance_reports():
     """
     Asserts that the sensor's elevation is the level the ultrasonic series

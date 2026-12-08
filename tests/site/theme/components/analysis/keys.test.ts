@@ -3,7 +3,7 @@ import { DURATIONS }        from '@tidemark/kit/drawing'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import { below }                        from '../../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
+import { below, named }                 from '../../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
 import { KeyRecompute }                 from '../../../../../docs/.vitepress/theme/components/analysis/keys.tsx'
 import { FRAME, after, resizing, test } from '../../../common/harness/mounting.ts'
 
@@ -75,7 +75,7 @@ describe('a step pressed on the first run', () => {
     const pressed = steps.map(step => step.attributes('aria-pressed'))
     const counted = Number(widget.find('svg').text().match(/Next run(?<count>\d+) compute/u)!.groups!.count)
     expect(pressed.filter(on => on === 'true')).toHaveLength(1)
-    expect(counted).toBe(below('heights').size)
+    expect(counted).toBe([...below('heights')].filter(name => !named(name)).length)
     expect(readBack(widget)).toBe(steps.length - counted)
     expect(widget.findAll('label').map(choice => choice.attributes('data-state'))).not.toContain('checked')
   })

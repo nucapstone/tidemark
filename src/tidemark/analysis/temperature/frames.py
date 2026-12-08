@@ -120,7 +120,7 @@ class SizeSchema(TableSchema):
     difference with the step at each sensor change taken out, the daily size
     the part of it the fit gives the hour and the air temperature within
     each day, and the seasonal size the part it gives the annual harmonic
-    and the air temperature's monthly mean.
+    and each day's mean of the air temperature's part.
     """
 
     daily: float = Field(
@@ -164,8 +164,8 @@ class SizeSchema(TableSchema):
         description = (
             "The highest monthly mean less the lowest, in meters, over the "
             "months these instants reach, of the part of the difference the fit "
-            "gives the annual harmonic plus the month's mean of the part it "
-            "gives the air temperature, empty where they reach one month alone"
+            "gives the annual harmonic plus the day's mean of the part it gives "
+            "the air temperature, empty where they reach one month alone"
         ),
         ge       = 0,
         nullable = True

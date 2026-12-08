@@ -28,7 +28,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release carrying it, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, or every pass again under `-- --refresh`, and bring the samples table up to date* |
-| `mise run data:fetch:tides` | `data:fetch:tides` | *Fetch the EC2015 tidal database, cut to every gauge's reach, and NOAA's predicted tide at each harmonic station a gauge's head reads, into `data/gauges/`, or the database again under `-- --refresh`* |
+| `mise run data:fetch:tides` | `data:fetch:tides` | *Fetch the EC2015 tidal database, cut to every gauge's reach, beside NOAA's predicted tide at each harmonic station a gauge's head reads and GoMOFS's hourly water level around each gauge whose head reads GoMOFS, into `data/gauges/`, or the database again under `-- --refresh`* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
 | `mise run data:login:usgs` | `data:login:usgs` | *Log in to USGS once, saving a Water Data API key typed at the prompt to `~/.netrc`, which raises the hourly limit on requests* |
@@ -95,12 +95,13 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise affected` | `py:affected` | *Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`* |
+| `mise affected` | `py:affected` | *Run the tests reaching the Python changed since the last passing run, by the record `pytest-testmon` keeps, after `py:whole` runs every test once a file every test reads changed, beside each test module reading a file changed since then, by the record `tidemark.tooling.repo.reads` keeps, passing any further arguments to `pytest`* |
 | `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
 | `mise cover` | `py:cover` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports beside the JUnit XML results, and passing any further arguments to `pytest`* |
 | `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
 | `mise lint` | `py:lint` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
 | `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
+| `mise run py:whole` | `py:whole` | *Run every test and keep the record `py:affected` reads, once a file every test reads or compiled code reads unheard changed since the last run, which mise reads from the contents of the `sources`* |
 
 <!-- /tidemark-tasks-py -->
 
