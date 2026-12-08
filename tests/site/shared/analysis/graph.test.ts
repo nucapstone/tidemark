@@ -274,6 +274,12 @@ describe('the steps a run computes', () => {
     const plan = analysis.laid(graphs.CHAIN)
     expect(analysis.runOf(plan)).toStrictEqual(plan.columns.flat().map(step => step.name))
   })
+
+  it('leaves out a step computed only where a run names it, and each step reading it, where no step is named', () => {
+    const steps = [...graphs.CHAIN.filter(step => step.name !== 'joined'), { kind: 'table', name: 'joined', process: { fetched: [], named: true, operations: [], summary: '' }, reads: ['left', 'right'], says: 'Returns the join' }] satisfies analysis.Step[]
+    expect(analysis.runOf(analysis.laid(steps)).toSorted()).toStrictEqual(['left', 'right', 'source'])
+    expect(analysis.runOf(analysis.laid(steps), 'fitted')).toContain('joined')
+  })
 })
 
 describe('the words each mark takes', () => {
