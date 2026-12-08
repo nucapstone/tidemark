@@ -16,7 +16,7 @@ from subprocess      import check_output
 from sys             import modules
 from types           import ModuleType, SimpleNamespace
 
-from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, stamped, staged, written
+from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, staged, stamped, written
 
 BLOB = "bd2c89c15cf5290bc8b5e0d71f071132864134c3"
 """
@@ -799,28 +799,6 @@ def test_a_change_to_an_ignored_file_selects_each_module_reading_it(
     assert record.selected(tmp_path, record.tree).modules == selected
 
 
-def test_an_ignored_file_holding_its_stamp_is_not_hashed(record: Ledger, tmp_path: Path):
-    """
-    Pins that a file git ignores whose size and modification time match the
-    record's selects no module, whatever its bytes, while one differing in
-    either selects each module reading it.
-    """
-    file = tmp_path / ".env"
-    file.write_text("A=1\n")
-    record.ignored = {".env": BLOB}
-    record.readings.modules["tests/reader.py"].files.add(".env")
-    record.stamps  = stamped(record.ignored, tmp_path)
-    file.write_text("A=2\n")
-    held = file.stat()
-    utime(file, ns=(held.st_atime_ns, record.stamps[".env"][1]))
-
-    assert record.selected(tmp_path, record.tree).modules == frozenset()
-
-    file.write_text("A=22\n")
-
-    assert record.selected(tmp_path, record.tree).modules == {"tests/reader.py"}
-
-
 def test_a_test_the_mark_expression_deselects_stays_out_of_a_selected_module(
     project: Pytester
 ):
@@ -849,6 +827,34 @@ def test_a_test_the_mark_expression_deselects_stays_out_of_a_selected_module(
         {"tests/test_fetcher.py", "tests/test_reader.py"},
         True
     )
+
+
+def test_an_ignored_file_holding_its_stamp_is_not_hashed(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that a file git ignores whose size and modification time match the
+    record's selects no module, whatever its bytes, while one differing in
+    either selects each module reading it unless its blob id still matches.
+    """
+    file = tmp_path / ".env"
+    file.write_text("A=1\n")
+    record.ignored = {".env": BLOB}
+    record.readings.modules["tests/reader.py"].files.add(".env")
+    record.stamps = stamped(record.ignored, tmp_path)
+    file.write_text("A=2\n")
+    utime(file, ns=(file.stat().st_atime_ns, record.stamps[".env"][1]))
+
+    assert record.selected(tmp_path, record.tree).modules == frozenset()
+
+    file.write_text("A=22\n")
+
+    assert record.selected(tmp_path, record.tree).modules == {"tests/reader.py"}
+
+    file.write_text("A=1\n")
+
+    assert record.selected(tmp_path, record.tree).modules == frozenset()
 
 
 @mark.parametrize(

@@ -8,13 +8,13 @@ those modules beside the tests `pytest-testmon` selects for the Python they
 run, and keeps the ledger once a run passes.
 """
 
-from _pytest.mark    import deselect_by_mark
+from _pytest.mark     import deselect_by_mark
 from _pytest.terminal import TerminalReporter
-from argparse        import ArgumentParser
-from collections.abc import Collection, Generator, Iterator, Mapping
-from contextlib      import contextmanager
-from dataclasses     import dataclass, field
-from functools       import _lru_cache_wrapper, cached_property, reduce
+from argparse         import ArgumentParser
+from collections.abc  import Collection, Generator, Iterator, Mapping
+from contextlib       import contextmanager
+from dataclasses      import dataclass, field
+from functools        import _lru_cache_wrapper, cached_property, reduce
 from multiprocessing.resource_tracker import ensure_running
 from operator       import or_
 from os             import O_TRUNC, O_WRONLY, PathLike, environ, fsdecode
@@ -223,16 +223,16 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     not hold, as a file git ignores, keyed by its path.
     """
 
+    readings: Readings = Field(default_factory=Readings)
+    """
+    What each test module read.
+    """
+
     stamps: dict[str, tuple[int, int]] = Field(default_factory=dict)
     """
     The size and the modification time in nanoseconds each file of
     `ignored` held when it was hashed, which spares the hash of each file
     still holding both.
-    """
-
-    readings: Readings = Field(default_factory=Readings)
-    """
-    What each test module read.
     """
 
     @property
@@ -249,8 +249,8 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Joins `readings` with what the record held of each test module still
         in its tree, taking the reads of each module of `whole`, which ran
         every test, from `readings` alone, and hashes each file read that
-        the checkout at `root` holds outside the tree, stamping each first so
-        an edit after the stamp changes it.
+        the checkout at `root` holds outside the tree, stamping each first
+        so an edit after the stamp changes it.
         """
         standing = {
             path: reads for path, reads in self.standing.items() if path not in whole
@@ -269,13 +269,12 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         )
 
         outside = read - self.tree.keys()
-        stamps  = stamped(outside, root)
 
         return self.model_copy(
             update = {
                 "ignored"  : hashed(outside, root),
                 "readings" : joined,
-                "stamps"   : stamps
+                "stamps"   : stamped(outside, root)
             }
         )
 
@@ -296,16 +295,17 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     def selected(self, root: Path, tree: Mapping[str, str]) -> Selection:
         """
         Selects the test modules reading a file that changed between the
-        record's tree and `tree`, a file outside the tree whose blob id in
-        the checkout at `root` changed, or a folder whose entries moved.
+        record's tree and `tree`, a file outside the tree whose size or
+        modification time in the checkout at `root` changed and whose blob
+        id changed with it, or a folder whose entries moved.
 
         Returns:
             The selection, taking every test where a change reached what
             the collection read, or anything changed once the collection
             started a process.
         """
-        stamps  = stamped(self.ignored, root)
-        stale   = [
+        stamps = stamped(self.ignored, root)
+        stale  = [
             path for path in self.ignored
             if path not in stamps or stamps[path] != self.stamps.get(path)
         ]
@@ -895,14 +895,6 @@ class Selector:
             return False
         return None
 
-    def pytest_terminal_summary(self, terminalreporter: TerminalReporter):
-        """
-        Says what the run takes beside the tests `pytest-testmon` selects,
-        in the summary, which `--no-header` and the `pytest-xdist`
-        controller leave standing, unlike the header and the collection line.
-        """
-        terminalreporter.write_line(self.selection.message)
-
     @hookimpl(trylast=True)
     def pytest_sessionfinish(self, exitstatus: int, session: Session):
         """
@@ -927,6 +919,15 @@ class Selector:
                 ),
                 encoding = "utf-8"
             )
+
+    def pytest_terminal_summary(self, terminalreporter: TerminalReporter):
+        """
+        Says what the run takes beside the tests `pytest-testmon` selects,
+        in the summary, which `--no-header` and the `pytest-xdist`
+        controller leave standing, unlike the header and the collection
+        line.
+        """
+        terminalreporter.write_line(self.selection.message)
 
     @hookimpl(optionalhook=True)
     def pytest_testnodedown(self, node: object):
@@ -1064,21 +1065,6 @@ def pytest_addoption(parser: Parser):
     )
 
 
-def stamped(paths: Collection[str], root: Path) -> dict[str, tuple[int, int]]:
-    """
-    Reads the size and the modification time in nanoseconds of each file
-    among `paths` in the checkout at `root`.
-
-    Returns:
-        The stamp of each path holding a file, keyed by its path.
-    """
-    return {
-        path: (stat.st_size, stat.st_mtime_ns)
-        for path in paths
-        if (file := root / path).is_file() and (stat := file.stat())
-    }
-
-
 def staged(index: Path, root: Path) -> dict[str, str]:
     """
     Reads the tree that the git index at `index` stages in the checkout
@@ -1099,6 +1085,21 @@ def staged(index: Path, root: Path) -> dict[str, str]:
         for meta, path in (entry.split("\t", 1) for entry in listing.split(
             "\0"
         ) if entry)
+    }
+
+
+def stamped(paths: Collection[str], root: Path) -> dict[str, tuple[int, int]]:
+    """
+    Reads the size and the modification time in nanoseconds of each file
+    among `paths` in the checkout at `root`.
+
+    Returns:
+        The stamp of each path holding a file, keyed by its path.
+    """
+    return {
+        path: (stat.st_size, stat.st_mtime_ns)
+        for path in paths
+        if (file := root / path).is_file() and (stat := file.stat())
     }
 
 
