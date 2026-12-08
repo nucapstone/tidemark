@@ -10,12 +10,12 @@ from common.matchup   import BATH
 from common.series    import utc
 from contextlib       import nullcontext
 from polars           import DataFrame, Expr, col, concat, lit, when
-from pytest           import MonkeyPatch, Subtests, approx, fixture, mark, param
+from pytest           import MonkeyPatch, Subtests, fixture, mark, param
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 
 from tidemark.analysis.geodesy.motion     import MidasTable, Velocity
-from tidemark.analysis.matchup.comparison import ComparedTables, Comparison
+from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.analysis.pipeline.promises  import Promises

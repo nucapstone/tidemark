@@ -47,7 +47,6 @@ from tidemark.sources.gauges.catalog     import Catalog
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.releases   import Credit, Joined, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint
-from tidemark.sources.swot.corrections   import RESTORED
 from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.frames        import Held, Orbit, SampleSchema, Temporality
 from tidemark.sources.swot.schedule      import Schedule
