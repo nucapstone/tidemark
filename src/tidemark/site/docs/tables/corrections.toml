@@ -226,6 +226,16 @@ why      = "A gauge's whole offset enters every one of its passes, so a better d
 found    = "None passed. The stack of three estimates gained 0.49 cm against the 0.50 it needed and made one gauge's datum worse, and weighting the references by inverse variance lost 0.07 cm, since it moved the offset away from the median the score reads."
 
 [[corrections]]
+key      = "covariance-fusion"
+name     = "Combining the Readings at Each Gauge by Their Errors"
+group    = "every"
+verdict  = "failed"
+question = "Can the satellite's readings near a gauge be combined better than by the plain median of one product's samples?"
+tried    = "Combined the Level 3 and Level 2 heights within 5 km, and the near and far halves of each one's disk, with weights from their estimated error covariance, shrunk toward a scaled identity. Also took, for each pass, whichever source had the smaller spread, and weighted the sources by error variances read from how they disagree with one another. Beside these ran two robust centers of the samples, the Hodges-Lehmann estimate and the geometric median of paired Level 3 and Level 2 samples."
+why      = "A median of one product leaves out the other readings at the same place and treats every sample's error as alike, while weights fitted to the errors use all of them."
+found    = "None passed. The best weighted Level 3 about two to one over Level 2 and gained 0.25 cm at the anchors against the 0.37 it needed, while making two gauges' datums worse, close to what a fixed half-and-half blend gave. The Hodges-Lehmann estimate cut Portland's error by 0.07 cm and harmed no gauge, but it lost 0.01 cm across the anchors and was not one of the decided tests."
+
+[[corrections]]
 key      = "quick-screens"
 name     = "Quick Screens on the Pass Itself"
 group    = "every"
@@ -234,6 +244,46 @@ question = "Does some cheap property of a pass say when it is wrong?"
 tried    = "Ran dozens of screens, each on a pass's own tide interpolation, gaps, drift, slope across the track, quality flags, setup, tide curvature, lag, or footprint, with a copy that shuffles the passes beside each."
 why      = "A screen costs nothing to apply, and a flag a pass earns would let the bad ones be left out."
 found    = "Every screen failed or moved no pass. The closest, a gap-age rule, cut the lab gauges' datum RMS from 4.80 to 2.16 cm and then made Chebague Island's datum worse."
+
+[[corrections]]
+key      = "pass-location"
+name     = "Other Ways to Form a Pass's Height"
+group    = "every"
+verdict  = "failed"
+question = "Would another way of combining a pass's samples near the gauge land closer to the gauge than their median?"
+tried    = "Formed each pass's height from the same Level 3 samples within 5 km by eight other rules, each the same at every gauge and with nothing fitted: a mean weighted toward the samples nearest the gauge, means trimmed by 10 and 25 percent, Huber's and Tukey's robust centers, Tukey's trimean, the samples on the line running straight out from the coast at the gauge, and a median balanced across eight directions around the gauge."
+why      = "The median is one choice among many. Where the samples carry a skewed tail from mixed shore returns, a spread from waves, or a slope across the disk, another center might sit closer to the water at the gauge."
+found    = "None helped. The trims and robust centers moved passes by half a centimeter or less and left every gauge within its own noise, the distance-weighted mean and the coast-normal line made several gauges worse, and the direction-balanced median made one gauge's datum worse. Each did no better than its own scores shuffled across cycles, so the plain median stays."
+
+[[corrections]]
+key      = "curved-covariates"
+name     = "Curves in Place of Straight Lines"
+group    = "every"
+verdict  = "failed"
+question = "Do the per-pass measures that showed some pull as straight lines carry more if their effect may bend?"
+tried    = "Took the seven measures whose straight-line fits had pulled hardest on the residual: the tide's rate of rise at the gauge, the footprint's mean distance and its sample count, the gauge's 30-day mean level, the roughness of its readings, the wind-driven part of the atmospheric correction, and the time since the gauge's last outage. Each was refitted as a smooth or a steadily rising curve, shared by every gauge, on the earlier cycles alone, with every gauge's own offset kept apart, and removed from the next cycle."
+why      = "An error that only appears past a threshold, or levels off, would be missed or averaged away by a straight line."
+found    = "No curve helped without harm. The tide-rate curve cut Bath's spread by 0.3 cm but moved its datum further off and made a small change at another gauge's datum. The curves on the 30-day level and on the time since an outage moved Bath's datum about as much as the same curves on shuffled inputs did, and made other gauges worse."
+
+[[corrections]]
+key      = "pass-calendar"
+name     = "The Clock and Calendar of Each Pass"
+group    = "every"
+verdict  = "failed"
+question = "Does part of a gauge's mismatch follow the time of day, the day of the week, or the moon rather than the sea?"
+tried    = "Fitted each gauge's earlier passes against the local hour, the sun's height over the gauge, weekends and summer weekend daytime at the low-cost dock gauges, the pass's place in the 21-day repeat, and the moon's distance and declination, then removed the fitted part from later passes."
+why      = "A sea breeze or the sun heating a gauge's housing follows the hour, boat wakes at dock-mounted gauges peak on summer weekends, and the tide model's error could grow when the moon is near or far from the equator."
+found    = "None helped. Fitting a gauge's own hour, weekday, or moon term pulled Bath's offset closer but scattered its single passes more, the hour terms made the reference gauges worse, and the weekend term at the low-cost gauges came closest without reaching the bar."
+
+[[corrections]]
+key      = "pass-conditions-learners"
+name     = "Learning the Error From Each Pass's Conditions"
+group    = "every"
+verdict  = "open"
+question = "Do the conditions on each pass, read before the gauge is, predict how far that pass will miss?"
+tried    = "Fitted seven learners on the earlier cycles of every gauge together: lasso, ridge, elastic net, a random forest, extra-trees, nearest neighbors, and partial least squares. Each read 18 facts known at the pass, among them the sample count and spread, the distance across the swath, the predicted tide and its phase, wave height, air pressure, and the season, and the predicted miss was taken off the next cycle. A copy with each gauge's conditions shuffled in time ran beside each one."
+why      = "Every accepted correction so far removes one fixed offset per gauge, and part of the miss that changes from pass to pass may follow the conditions on that pass."
+found    = "Every learner cut the error at the five anchor gauges by 0.2 to 0.4 cm on a 5.26 cm RMS, and none of the shuffled copies gained. The linear learners moved Eastport's datum to get there. The random forest and extra-trees gained 0.41 and 0.36 cm with every gauge held no worse, so those two stay open for a full test. None moved Machias or Bath beyond its uncertainty."
 
 [[corrections]]
 key      = "sea-level-map"
