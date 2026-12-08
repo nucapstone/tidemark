@@ -424,13 +424,13 @@ mise run data:fetch:swot --release 1.1.0
 
 ### `tidemark fetch tides`
 
-Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, and NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`.
+Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`, and the water level GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut from NCEI's archive to the box around the gauge's reach into `data/gauges/gomofs/`.
 
-The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Each station's predictions download for each year its directory does not hold.
+The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Each station's predictions download for each year its directory does not hold. Each gauge's GoMOFS fields download for the hours on either side of each look the pass schedule lists there that the fetched passes hold, wherever its directory does not hold them and NCEI's archive does.
 
-Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger naming the cut's nodes and each station's years, and exits 1 when a server refuses a request or the database answers with bytes whose digest differs.
+Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger naming the cut's nodes, each station's years, and each gauge's hours, and exits 1 when a server refuses a request or cuts an answer short past the last retry, when the database answers with bytes whose digest differs, or when a GoMOFS file holds another instant than its name reads.
 
-Takes the settings `tidemark run` takes, so a `--heads` given here changes the stations whose predictions it fetches, and a `--reach-m` or `--unsmoothed-reach-m` the box it cuts the database to.
+Takes the settings `tidemark run` takes, so a `--heads` given here changes the stations whose predictions it fetches and the gauges whose GoMOFS fields it fetches, and a `--reach-m` or `--unsmoothed-reach-m` the boxes it cuts the database and the fields to.
 
 ```console
 tidemark fetch tides [OPTIONS]
@@ -451,6 +451,7 @@ tidemark fetch tides [OPTIONS]
 | `--height` | One of `ssh-karin`, `ssh-karin-2` | Default `ssh-karin-2` | *The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast* |
 | `--jump-cycles` | A whole number | Default `4` | *The most repeats of SWOT's 21-day orbit each window around a known change holds when `tidemark measure` measures the jump the change makes, 4 by default and from 1 to 12, so every track is crossed about as often on either side of the change. A window shortens to the whole repeats the samples on the shorter side span* |
 | `--levels` | One of `l2`, `l3`, any number of times | Default `[l3, l2]` | *The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error* |
+| `--max-cell-distance-m` | A whole number | Default `700` | *The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach* |
 | `--max-cross-track-m` | A whole number | Optional | *The farthest in meters from the satellite's nadir track a usable sample lies, or none to keep a sample however far out the product declares it valid. JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, gives each half swath as the 50 km from 10 to 60 km beside the track* |
 | `--max-deviations` | A number | Default `3.0` | *The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clip_deviations` setting reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out* |
 | `--min-coast-distance-m` | A whole number | Default `1` | *A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, 1 by default, the least whole distance that leaves out every sample on the land side, where the coastline's negative distances hold the rivers upstream of their mouths, and zero keeps every sample* |
@@ -484,6 +485,12 @@ Pass `--refresh` after `--` to download the database again:
 
 ```bash
 mise run data:fetch:tides -- --refresh
+```
+
+Fetch GoMOFS's water level around Bar Harbor for a head read from GoMOFS there:
+
+```bash
+mise run data:fetch:tides -- --heads '{NWLON_8413320 = {source = "gomofs"}}'
 ```
 
 ### `tidemark login aviso`
@@ -771,6 +778,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--height` | One of `ssh-karin`, `ssh-karin-2` | Default `ssh-karin-2` | *The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast* |
 | `--jump-cycles` | A whole number | Default `4` | *The most repeats of SWOT's 21-day orbit each window around a known change holds when `tidemark measure` measures the jump the change makes, 4 by default and from 1 to 12, so every track is crossed about as often on either side of the change. A window shortens to the whole repeats the samples on the shorter side span* |
 | `--levels` | One of `l2`, `l3`, any number of times | Default `[l3, l2]` | *The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error* |
+| `--max-cell-distance-m` | A whole number | Default `700` | *The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach* |
 | `--max-cross-track-m` | A whole number | Optional | *The farthest in meters from the satellite's nadir track a usable sample lies, or none to keep a sample however far out the product declares it valid. JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, gives each half swath as the 50 km from 10 to 60 km beside the track* |
 | `--max-deviations` | A number | Default `3.0` | *The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clip_deviations` setting reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out* |
 | `--min-coast-distance-m` | A whole number | Default `1` | *A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, 1 by default, the least whole distance that leaves out every sample on the land side, where the coastline's negative distances hold the rivers upstream of their mouths, and zero keeps every sample* |

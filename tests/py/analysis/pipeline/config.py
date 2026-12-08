@@ -102,6 +102,11 @@ def test_a_coast_distance_reaching_the_radius_is_refused():
             },
             "leaves out `station`",
             id = "both"
+        ),
+        param(
+            {"source": HeadSource.GOMOFS, "station": "8423898"},
+            "GOMOFS leaves out `station`",
+            id = "gomofs"
         )
     ]
 )
@@ -111,10 +116,12 @@ def test_a_head_naming_what_its_source_does_not_read_is_refused(
 ):
     """
     Asserts that a head read from NOAA has to name its station, one read
-    from EC2015 its fitted days, and neither the other's, and that the
-    default is the one the field declares.
+    from EC2015 its fitted days, and neither the other's, that one read
+    from GoMOFS names neither, and that the default is the one the field
+    declares.
     """
     assert PipelineConfig().heads == PipelineConfig.model_fields["heads"].default
+    assert Head(source=HeadSource.GOMOFS).station is None
 
     with raises(ValidationError, match=match):
         Head.model_validate(given)
@@ -420,7 +427,7 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
 
 def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
     """
-    Asserts that `headed` lists each gauge whose head reads the source it is
+    Asserts that `headed` lists each gauge whose head reads any source it is
     given and no gauge another source reads.
     """
     config = PipelineConfig(
@@ -435,6 +442,10 @@ def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
 
     assert config.headed(HeadSource.NOAA) == ["NWLON_8419870"]
     assert config.headed(HeadSource.EC2015) == ["NWLON_8418150"]
+    assert config.headed(HeadSource.EC2015, HeadSource.NOAA) == [
+        "NWLON_8419870", "NWLON_8418150"
+    ]
+    assert config.headed(HeadSource.GOMOFS) == []
 
 
 @mark.parametrize("variant", list(Variant))

@@ -2,22 +2,30 @@ Usage: tidemark fetch tides [OPTIONS]
 
 Fetches what each gauge's head reads into data/gauges/, as the heads setting    
 names them: the EC2015 tidal database Szpilka and colleagues computed, cut to   
-the box around every gauge's reach into data/gauges/ec2015/, and NOAA's         
-six-minute predicted tide on MSL at each harmonic station a head read from NOAA 
-reads, each year from SWOT's launch on into data/gauges/predictions/.           
+the box around every gauge's reach into data/gauges/ec2015/, NOAA's six-minute  
+predicted tide on MSL at each harmonic station a head read from NOAA reads, each
+year from SWOT's launch on into data/gauges/predictions/, and the water level   
+GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut  
+from NCEI's archive to the box around the gauge's reach into                    
+data/gauges/gomofs/.                                                            
 
 The database downloads where the directory does not hold its cut yet, or under  
 --refresh in any case, and is kept only once its SHA-256 digest matches the one 
 it first gave. Each station's predictions download for each year its directory  
-does not hold.                                                                  
+does not hold. Each gauge's GoMOFS fields download for the hours on either side 
+of each look the pass schedule lists there that the fetched passes hold,        
+wherever its directory does not hold them and NCEI's archive does.              
 
 Closes on Fetched or Kept beside data/gauges/, over a ledger naming the cut's   
-nodes and each station's years, and exits 1 when a server refuses a request or  
-the database answers with bytes whose digest differs.                           
+nodes, each station's years, and each gauge's hours, and exits 1 when a server  
+refuses a request or cuts an answer short past the last retry, when the database
+answers with bytes whose digest differs, or when a GoMOFS file holds another    
+instant than its name reads.                                                    
 
 Takes the settings tidemark run takes, so a --heads given here changes the      
-stations whose predictions it fetches, and a --reach-m or --unsmoothed-reach-m  
-the box it cuts the database to.
+stations whose predictions it fetches and the gauges whose GoMOFS fields it     
+fetches, and a --reach-m or --unsmoothed-reach-m the boxes it cuts the database 
+and the fields to.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --clip-deviations FLOAT      The most standard deviations a sample's height  │
@@ -137,6 +145,14 @@ the box it cuts the database to.
 │                              whereas Level 2 alone reads every pass from the │
 │                              level whose samples state their random error.   │
 │                              [choices: l2, l3] [default: [l3, l2]]           │
+│ --max-cell-distance-m INT    The farthest in meters from a gauge the nearest │
+│                              wet cell of GoMOFS's grid sits for a head read  │
+│                              from GoMOFS to read the water there, 700 by     │
+│                              default, the spacing of that grid NOAA's GoMOFS │
+│                              page gives, so a gauge whose water the grid     │
+│                              leaves dry, up a river or inside a harbor, is   │
+│                              refused rather than read off water the grid     │
+│                              does reach. [default: 700]                      │
 │ --max-cross-track-m INT      The farthest in meters from the satellite's     │
 │                              nadir track a usable sample lies, or none to    │
 │                              keep a sample however far out the product       │
