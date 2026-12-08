@@ -386,12 +386,16 @@ def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
 
 @mark.parametrize(
     "table",
-    sorted(set(built(recorded=True).saved) - UNFIT - UNHEADED - UNMEASURED - UNPAIRED)
+    sorted(
+        set(built(recorded=True).saved) & set(built().defaults)
+        - UNFIT - UNHEADED - UNMEASURED - UNPAIRED
+    )
 )
 def test_the_viewer_shows_every_table_a_run_saves(table: str, viewer: ModuleType):
     """
-    Asserts that Hamilton's viewer reads each table a recorded run saves as
-    the run's record names it, showing every column the saved file holds.
+    Asserts that Hamilton's viewer reads each table a recorded run naming no
+    step saves as the run's record names it, showing every column the saved
+    file holds.
     """
     [run]    = viewer.runs
     [saved]  = [entry for entry in run.materialized if entry.source_nodes == [table]]

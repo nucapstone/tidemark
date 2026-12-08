@@ -33,12 +33,12 @@ The split matters because the comparison reads a satellite pass across every gau
 A step reading a directory under `data/` reads it through a snapshot, which holds the text of the directory's `manifest.json` and the SHA-256 of every other file its record names, the directory's `revisions.json` among them, and reads exactly the files the snapshot lists other than those two records. These steps take one:
 
 - `parts`, of the passes the fetch kept, which `tracks` reads
-- `samples`, of the samples table once it brings the table up to date, which `coasts`, `heights`, and `selection` read
-- `geoid`, of the GEOID18 grid, which `heights` reads
+- `samples`, of the samples table once it brings the table up to date, which `coasts`, `heights`, `selection`, and `sweep` read
+- `geoid`, of the GEOID18 grid, which `heights` and `sweep` read
 - `gnss`, of the Nevada Geodetic Laboratory's table of GNSS station velocities, which `heights` reads
 - `series`, of each gauge's series, one for each gauge the catalog holds, which `pairings` reads once for the `pairs`, `screens`, `constituents`, `gaps`, and `outages` tables it splits into, and which `checks` reads at each NOAA station for the `references` and `shortened` tables
 
-Those steps, `catalog`, `harmonics`, and `ratings`, which read the tables the package ships, and each saver writing a table into a run's directory are computed on every run, since no key covers the files they read or write. Since `tracks` reads the snapshot of the parts in place of the settings, its result is read back whatever setting moves that the fetch's request leaves out.
+Those steps, `catalog`, `harmonics`, and `ratings`, which read the tables the package ships, and each saver writing a table into a run's directory are computed on every run, since no key covers the files they read or write. Since `tracks` reads the snapshot of the parts in place of the settings, its result is read back whatever setting moves that the fetch's request leaves out. A run naming no step leaves out the `sweep` step and every step reading it, which a run computes only where it names one of them, since the sweep reduces every pass at the scored gauges under each setting its grid writes down.
 
 [`tidemark cache`](../reproduce/commands.md#tidemark-cache) names the file holding each kept result beside whether the most recent run computed it, and under `--check` computes every kept step again with nothing read back, naming each whose result differs from the one kept under the same key and each whose key the cache does not hold, which it could not compare. A change to any module of the package gives every step a new key, so the check fails where it could not compare every kept step, closing on a line that counts those steps and names [`tidemark run`](../reproduce/commands.md#tidemark-run), which files each result under its new key. [`mise run data:clean`](../reproduce/tasks.md#data) reaches `data/` alone, so the cache stays until `.cache/hamilton/` is deleted by hand.
 
