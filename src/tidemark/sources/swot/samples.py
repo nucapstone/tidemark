@@ -19,7 +19,7 @@ from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain, repeat
 from pathlib            import Path
-from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, read_parquet
+from polars             import DataFrame, Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, read_parquet
 from polars             import scan_parquet
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
@@ -29,15 +29,17 @@ from random             import Random
 from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
 
-from tidemark.analysis.geodesy.coast   import Coastline
-from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import Latitude, Level, Longitude, PipelineConfig, Variant
-from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY, StationFrame
-from tidemark.sources.storage.store    import Fingerprint, Request, Snapshot, Source, Store
-from tidemark.sources.swot.aviso       import AvisoSubset
-from tidemark.sources.swot.frames      import SampleSchema
-from tidemark.sources.swot.schemas     import Parts, Reach, Subset
+from tidemark.analysis.geodesy.coast        import Coastline
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.realizations import FrameChange
+from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.pipeline.config      import Latitude, Level, Longitude, PipelineConfig, Reference, Variant
+from tidemark.sources.gauges.catalog        import Catalog
+from tidemark.sources.gauges.frames         import KEY, StationFrame
+from tidemark.sources.storage.store         import Fingerprint, Request, Snapshot, Source, Store
+from tidemark.sources.swot.aviso            import AvisoSubset
+from tidemark.sources.swot.frames           import SampleSchema
+from tidemark.sources.swot.schemas          import Parts, Reach, Subset
 
 
 class Footer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -693,6 +695,54 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             expert     = Subset.over(catalog, config, Variant.EXPERT),
             level3     = AvisoSubset.over(catalog, config),
             unsmoothed = Subset.over(catalog, config, Variant.UNSMOOTHED)
+        )
+
+    def referenced(
+        self,
+        config   : PipelineConfig,
+        geoid    : GeoidGrid,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> DataFrame:
+        """
+        Reads the samples `taken` keeps, ordered by gauge, pass, instant,
+        and position, each moved onto the reference `config` names. On
+        NAVD 88, each sample's height above the WGS 84 ellipsoid is read
+        as its height in ITRF2014, which `FrameChange.to_nad83` moves to
+        NAD83(2011) and `GeoidGrid.to_navd88` moves onto NAVD 88, each at
+        the sample's own position and instant.
+
+        Args:
+            config: The settings naming the radius, every condition, the
+                    levels, the fewest samples, and the reference.
+            geoid: The GEOID18 grid.
+            stations: Every gauge the catalog holds.
+            tables: The samples files to read.
+
+        Raises:
+            FileNotFoundError: On NAVD 88, where samples remain and
+                               `data/geoid/` does not hold what `tidemark
+                               fetch geoid` downloads.
+        """
+        taken = (
+            self.taken(config, stations, tables)
+                .sort(
+                    KEY,
+                    "cycle_number",
+                    "pass_number",
+                    "time",
+                    "latitude",
+                    "longitude"
+                )
+                .collect(engine="streaming")
+        )
+        if config.reference is not Reference.NAVD88 or taken.is_empty():
+            return taken
+
+        return geoid.to_navd88(
+            FrameChange().to_nad83(
+                taken.with_columns(height_itrf2014="height_ellipsoid")
+            )
         )
 
     def restaged(

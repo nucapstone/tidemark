@@ -87,8 +87,8 @@ def test_a_carried_column_reduces_over_the_samples_the_clip_keeps():
             "sample_uncertainty" : [0.01] * 5,
             "station"            : ["NWLON_8418150"] * 5,
             "time"               : [0] * 5,
-            "distance"           : [100.0, 200.0, 300.0, 400.0, 50.0],
-            "east"               : [100.0, 200.0, 300.0, 400.0, 50.0],
+            "distance"           : [400.0, 300.0, 200.0, 100.0, 50.0],
+            "east"               : [400.0, 300.0, 200.0, 100.0, 50.0],
             "height_navd88"      : [0.1, 0.1, 0.1, 0.1, 9.0],
             "water"              : [1.0, 2.0, 3.0, 4.0, 100.0]
         }
@@ -112,7 +112,7 @@ def test_a_carried_column_reduces_over_the_samples_the_clip_keeps():
                .beside("water")
                .center(config)
                .tolist()
-    ) == approx([1.5])
+    ) == approx([3.5])
 
 
 def test_a_level_stating_no_random_error_leaves_its_columns_empty():

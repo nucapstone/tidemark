@@ -717,7 +717,7 @@
         "name" : "heads",
 
         "says":
-            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.taken` keeps for it, which its height reduces, in the order the `heights` step reads them, each moved onto the reference the settings name as that step moves it, so a head read from `FES` or `GOMOFS` clips the pixels its height clips",
+            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.referenced` reads for it, as the `heights` step reads the samples its height reduces, so a head read from `FES` or `GOMOFS` clips the pixels its height clips. No sample is read where no head reads from EC2015, FES, or GoMOFS",
 
         "process": {
             "named": false,
@@ -757,7 +757,7 @@
                                     "does"     :
                                         "Keep the samples each pass reduces to its height",
                                     "items"    : [],
-                                    "runs"     : ["Samples.taken"],
+                                    "runs"     : ["Samples.referenced"],
                                     "settings" : [
                                         {"default": 5000, "name": "radius_m"},
                                         {"default": 5, "name": "min_samples"}
@@ -789,7 +789,7 @@
                                         "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
                                     "items"    : [],
                                     "runs"     : [
-                                        "Samples.taken", "FrameChange.to_nad83",
+                                        "Samples.referenced", "FrameChange.to_nad83",
                                         "GeoidGrid.to_navd88"
                                     ],
                                     "settings" : [
@@ -834,7 +834,7 @@
                                         "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
                                     "items"    : [],
                                     "runs"     : [
-                                        "Samples.taken", "FrameChange.to_nad83",
+                                        "Samples.referenced", "FrameChange.to_nad83",
                                         "GeoidGrid.to_navd88"
                                     ],
                                     "settings" : [

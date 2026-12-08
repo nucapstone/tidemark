@@ -464,8 +464,10 @@ class Heads(Waters):
         Reads each pass's head at `station` as the water `watered` sets at
         each of its pixels under `source`, reduced over the pixels the clip
         keeps through the reduction `config` names, as the pass's height
-        reduces, less the water `gauged` sets at the gauge, leaving out each
-        pass either sets no water at.
+        reduces, less the water `gauged` sets at the gauge. A pass whose
+        kept pixels holding the water give the reduction no value, as where
+        none holds it or where they leave the gauge outside them under
+        `LINEAR`, or whose gauge `gauged` sets no water at, is left out.
 
         The clip keeps the pixels the height keeps, since it reads their
         heights on the reference, so the head reads the water where the

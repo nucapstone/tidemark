@@ -22,7 +22,7 @@ from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.realizations import FrameChange
 from tidemark.analysis.matchup.frames       import Matched
 from tidemark.analysis.matchup.pairing      import gathered
-from tidemark.analysis.pipeline.config      import HeadSource, PipelineConfig, Reference
+from tidemark.analysis.pipeline.config      import HeadSource, PipelineConfig
 from tidemark.analysis.pipeline.graph       import checked
 from tidemark.analysis.pipeline.schemas     import Branch, Operation, Process, Split
 from tidemark.analysis.tides.databases      import TidalDatabase
@@ -39,7 +39,7 @@ from tidemark.sources.gauges.predictions    import CoopsPredictions
 from tidemark.sources.gauges.ratings        import Ratings
 from tidemark.sources.gauges.series         import CoopsSeries, GaugeSeries
 from tidemark.sources.storage.store         import Snapshot
-from tidemark.sources.swot.frames           import PassHeightFrame
+from tidemark.sources.swot.frames           import PassHeightFrame, SampleSchema
 from tidemark.sources.swot.heights          import Gathered
 from tidemark.sources.swot.samples          import Samples
 
@@ -285,7 +285,7 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                     operations = (
                         Operation(
                             does = "Keep the samples each pass reduces to its height",
-                            runs     = (Samples.taken,),
+                            runs     = (Samples.referenced,),
                             settings = ("radius_m", "min_samples")
                         ),
                         Operation(
@@ -310,7 +310,8 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                                 "moved onto the reference as the height moves them"
                             ),
                             runs = (
-                                Samples.taken, FrameChange.to_nad83, GeoidGrid.to_navd88
+                                Samples.referenced, FrameChange.to_nad83,
+                                GeoidGrid.to_navd88
                             ),
                             settings = ("radius_m", "min_samples", "reference")
                         ),
@@ -341,7 +342,8 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                                 "moved onto the reference as the height moves them"
                             ),
                             runs = (
-                                Samples.taken, FrameChange.to_nad83, GeoidGrid.to_navd88
+                                Samples.referenced, FrameChange.to_nad83,
+                                GeoidGrid.to_navd88
                             ),
                             settings = ("radius_m", "min_samples", "reference")
                         ),
@@ -393,10 +395,10 @@ def heads(
     Reads the head of each pass at each gauge `PipelineConfig.heads` names,
     how far the water the pass's pixels see stands above the water at the
     gauge at the pass's instant, from the source each names, as `Heads` sets
-    out. The pixels of a pass are the samples `Samples.taken` keeps for it,
-    which its height reduces, in the order the `heights` step reads them,
-    each moved onto the reference the settings name as that step moves it,
-    so a head read from `FES` or `GOMOFS` clips the pixels its height clips.
+    out. The pixels of a pass are the samples `Samples.referenced` reads
+    for it, as the `heights` step reads the samples its height reduces, so
+    a head read from `FES` or `GOMOFS` clips the pixels its height clips. No
+    sample is read where no head reads from EC2015, FES, or GoMOFS.
 
     Args:
         config: The settings naming each gauge's head, the radius, the
@@ -426,27 +428,21 @@ def heads(
                     `max_cell_distance_m`.
     """
     headed = config.headed(HeadSource.EC2015, HeadSource.FES, HeadSource.GOMOFS)
-    pixels = samples.record.taken(
-        config,
-        stations.filter(col(KEY).is_in(headed)),
-        samples.paths
-    ).sort(KEY, *PASS_KEYS, "time", "latitude", "longitude")
-
-    if headed and config.reference is Reference.NAVD88:
-        pixels = geoid.record.to_navd88(
-            FrameChange().to_nad83(
-                pixels.collect(engine="streaming").with_columns(
-                    height_itrf2014 = "height_ellipsoid"
-                )
-            )
-        ).lazy()
 
     return Heads(
-        config      = config,
-        database    = ec2015.record,
-        nowcasts    = {each.record.station: each.record for each in gomofs},
-        passes      = heights.select(KEY, *PASS_KEYS, "time"),
-        pixels      = pixels,
+        config   = config,
+        database = ec2015.record,
+        nowcasts = {each.record.station: each.record for each in gomofs},
+        passes   = heights.select(KEY, *PASS_KEYS, "time"),
+        pixels   = (
+            samples.record.referenced(
+                config,
+                geoid.record,
+                stations.filter(col(KEY).is_in(headed)),
+                samples.paths
+            ).lazy()
+            if headed else SampleSchema.empty().lazy()
+        ),
         predictions = {each.record.station: each.record for each in predictions},
         series      = {each.record.station: each.record for each in series},
         stations    = stations

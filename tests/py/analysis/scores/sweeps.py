@@ -7,6 +7,7 @@ fetched, the passes the default run leaves unpaired, and the samples read a
 slice of one gauge's passes at a time.
 """
 
+from collections.abc import Callable
 from common.geodesy  import converting
 from common.granules import STARTED
 from common.samples  import kept, sample
@@ -149,6 +150,46 @@ def around(*cycles: int, surface: str = "open_ocean"):
             for cycle in cycles
             for line in range(3)
             for step, meters in enumerate((1_000.0, 2_000.0, 4_000.0))
+        ]
+    )
+
+
+def fanned(*cycles: int):
+    """
+    Keeps 51 Level 2 samples of each of `cycles` at a height of -27 m.
+    Three on open ocean, 1 km west and east of the gauge and 30 m north of
+    it, form a flat triangle the gauge sits inside, each carrying a tide of
+    `TIDE`. Forty-seven over continental water within 800 m carry no tide,
+    and one on open ocean 1.1 km south carries a tide 9 cm more than `TIDE`,
+    which lies inside the triangle's circumcircle, so the triangle the gauge
+    sits in holds it only where the 50 nearest samples are not taken first.
+    """
+    kept(
+        Level.L2,
+        [
+            sample(
+                -27.0,
+                Level.L2,
+                azimuth      = azimuth,
+                cycle_number = cycle,
+                meters       = meters,
+                seconds      = index / 10,
+                surface      = surface,
+                tide         = tide
+            )
+            for cycle in cycles
+            for index, (azimuth, meters, surface, tide) in enumerate(
+                [
+                    (269.427, 1_000.05, "open_ocean", TIDE),
+                    (90.573, 1_000.05, "open_ocean", TIDE),
+                    (0.0, 30.0, "open_ocean", TIDE),
+                    (179.479, 1_100.05, "open_ocean", TIDE + 0.09),
+                    *(
+                        (360.0 * k / 47, 100.0 + 15.0 * k, "continental_water", 0.0)
+                        for k in range(47)
+                    )
+                ]
+            )
         ]
     )
 
@@ -343,17 +384,25 @@ def test_a_transfer_pairs_the_pass_with_the_gauge_s_level_moved_by_its_head():
 
 
 @mark.parametrize(
-    ("clip", "reduction", "tide"),
+    ("clip", "reduction", "tide", "laid"),
     [
-        param(None, "mean", TIDE + 0.03, id="mean"),
-        param(None, "inverse_distance", TIDE + 0.09 / 21, id="inverse distance"),
-        param(1.0, "mean", TIDE + 0.18 / 7, id="mean of the clipped samples")
+        param(None, "mean", TIDE + 0.03, around, id="mean"),
+        param(
+            None,
+            "inverse_distance",
+            TIDE + 0.09 / 21,
+            around,
+            id = "inverse distance"
+        ),
+        param(1.0, "mean", TIDE + 0.18 / 7, around, id="mean of the clipped samples"),
+        param(None, "linear", TIDE, fanned, id="linear over the nearest 50")
     ]
 )
 def test_a_transfer_reduces_the_tide_as_the_setting_reduces_the_heights(
     clip      : float | None,
     reduction : str,
-    tide      : float
+    tide      : float,
+    laid      : Callable[[int], None]
 ):
     """
     Asserts that FES2022 moves the gauge's level by the tide over the pass's
@@ -363,9 +412,11 @@ def test_a_transfer_reduces_the_tide_as_the_setting_reduces_the_heights(
     1/4, and 1/16 weigh the outer tide by 1/21, and the clip of one standard
     deviation empties the lowest and the highest height, the second an outer
     sample, so the mean tide over the seven it keeps, two of them outer
-    samples, reads two sevenths of 9 cm more.
+    samples, reads two sevenths of 9 cm more. The linear reduction reads the
+    tide over the 50 samples nearest the gauge it reads the heights over,
+    leaving out the 51st and its higher tide.
     """
-    around(29)
+    laid(29)
     grid = Grid(
         choices = [
             Choice(

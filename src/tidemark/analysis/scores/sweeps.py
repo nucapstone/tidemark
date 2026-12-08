@@ -353,9 +353,11 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         keeps, through the same reduction, less the water it sets at the
         gauge. Where every kept sample holds the water, that equals taking
         each sample's own water off its height before reducing, for every
-        reduction but the median, which is not linear. A pass none of whose
-        kept samples holds the water, or whose gauge the transfer sets none
-        at, gives that transfer no residual.
+        reduction but the median, which is not linear. A pass whose kept
+        samples holding the water give the reduction no value, as where none
+        holds it or where they leave the gauge outside them under `LINEAR`,
+        or whose gauge the transfer sets no water at, gives that transfer
+        no residual.
 
         Args:
             members: Each setting of the selection, beside its place.

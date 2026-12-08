@@ -671,22 +671,19 @@ def heights(
     default, and not at all where no level does, beside where the gauge sits
     across the pass.
 
-    On NAVD 88, each sample's height above the WGS 84 ellipsoid is read
-    as its height in ITRF2014, as `FrameChange` sets out. Before the pass
-    reduces, `FrameChange.to_nad83` moves that height to NAD83(2011) and
-    `GeoidGrid.to_navd88` moves it onto NAVD 88, each at the sample's own
-    position and instant. `MidasTable.to_reference` then moves each pass's
-    height to `GeoidGrid.EPOCH` by the land's motion beneath its gauge. On
-    the ellipsoid, every column those steps add stays empty.
+    The samples are those `Samples.referenced` reads of the files the
+    snapshot of the samples table lists, each moved onto the reference
+    before the pass reduces. On NAVD 88, `MidasTable.to_reference` then
+    moves each pass's height to `GeoidGrid.EPOCH` by the land's motion
+    beneath its gauge. On the ellipsoid, every column the move onto NAVD 88
+    adds stays empty.
 
-    The samples are those `Samples.taken` keeps of the files the snapshot
-    of the samples table lists. Each pass's samples reduce through
-    `Gathered.reduced` in the order of their instants and, among the samples
-    of one line, which share its instant, of their positions, and the
-    bootstrap of each draws from the generator that `PipelineConfig.drawn`
-    starts for that pass at that gauge. A pass the reduction gives no
-    height, such as one whose gauge lies outside its samples under `LINEAR`,
-    gives no row.
+    Each pass's samples reduce through `Gathered.reduced` in the order
+    of their instants and, among the samples of one line, which share its
+    instant, of their positions, and the bootstrap of each draws from the
+    generator that `PipelineConfig.drawn` starts for that pass at that
+    gauge. A pass the reduction gives no height, such as one whose gauge
+    lies outside its samples under `LINEAR`, gives no row.
 
     Args:
         config: The settings naming the search radius, every condition a
@@ -706,22 +703,10 @@ def heights(
                            does not hold what `tidemark fetch geoid` or
                            `tidemark fetch gnss` downloads.
     """
-    keys   = [KEY, "cycle_number", "pass_number"]
-    navd88 = config.reference is Reference.NAVD88
-    taken  = (
-        samples.record.taken(config, stations, samples.paths)
-               .sort(*keys, "time", "latitude", "longitude")
-               .collect(engine="streaming")
-    )
+    keys  = [KEY, "cycle_number", "pass_number"]
+    taken = samples.record.referenced(config, geoid.record, stations, samples.paths)
     if taken.is_empty():
         return PassHeightSchema.empty().select(PassHeightSchema.columns())
-
-    if navd88:
-        taken = geoid.record.to_navd88(
-            FrameChange().to_nad83(
-                taken.with_columns(height_itrf2014="height_ellipsoid")
-            )
-        )
 
     rows = [
         {
@@ -757,7 +742,7 @@ def heights(
         )
     )
 
-    if navd88:
+    if config.reference is Reference.NAVD88:
         passes = gnss.record.to_reference(
             config,
             passes.join(stations.select(KEY, "latitude", "longitude"), on=KEY)
