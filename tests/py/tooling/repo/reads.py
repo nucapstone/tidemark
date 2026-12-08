@@ -905,14 +905,24 @@ def test_the_header_counts_every_file_changed(record: Ledger, tmp_path: Path):
     )
 
 
+@mark.parametrize(
+    ("text", "shift", "blob"),
+    [
+        param("A=3\n", 1, "8a0c176a260eee216c4e8de1e739825f55e82db1", id="time"),
+        param("A=22\n", 0, "d38e7c8b1a674db37a9064fa4a099843a976cbe6", id="size")
+    ]
+)
 def test_the_kept_record_hashes_an_ignored_read_only_once_its_stamp_moves(
+    blob     : str,
     record   : Ledger,
+    shift    : int,
+    text     : str,
     tmp_path : Path
 ):
     """
     Pins that the record a run keeps takes the blob id of a file git ignores
     from the earlier record while the file holds its stamp, and hashes the
-    file again once its stamp moves.
+    file again once its size alone or its modification time alone moves.
     """
     file = tmp_path / ".env"
     file.write_text("A=2\n")
@@ -920,11 +930,12 @@ def test_the_kept_record_hashes_an_ignored_read_only_once_its_stamp_moves(
     record.stamps  = stamped(record.ignored, tmp_path)
     readings       = Readings(modules={"tests/reader.py": Reads(files={".env"})})
     held           = record.kept(readings, tmp_path, set()).ignored
-    file.write_text("A=22\n")
+    file.write_text(text)
+    utime(file, ns=(file.stat().st_atime_ns, record.stamps[".env"][1] + shift))
 
     assert (held, record.kept(readings, tmp_path, set()).ignored) == (
         {".env": BLOB},
-        {".env": "d38e7c8b1a674db37a9064fa4a099843a976cbe6"}
+        {".env": blob}
     )
 
 
