@@ -1,5 +1,22 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "cover"
 #MISE description = "Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports beside the JUnit XML results, and passing any further arguments to `pytest`"
+#MISE outputs     = [".cache/coverage/py/results.xml"]
+#MISE sources     = [
+#MISE   ".claude/**",
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "docs/**",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "!docs/.vitepress/.temp/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "CITATION.cff",
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "uv.lock"
+#MISE ]
 
 pytest --cov --cov-report html --cov-report json --cov-report term --junit-xml .cache/coverage/py/results.xml -o junit_family=xunit1 "$@"

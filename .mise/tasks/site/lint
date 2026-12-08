@@ -1,6 +1,16 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
 #MISE description = "Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with `stylelint`, as annotations under GitHub Actions"
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "docs/.vitepress/**",
+#MISE   "docs/classroom/presentations/**",
+#MISE   "docs/kit/**",
+#MISE   "package.json",
+#MISE   "tests/site/**",
+#MISE   "!docs/.vitepress/.temp/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
 format=default
 reporter=--formatter=string

@@ -3,5 +3,6 @@
 #MISE depends     = ["site:build"]
 #MISE description = "Weigh the theme, the CSS, the sheet KaTeX ships, the entry every page loads, each page's first load, and each visual's data against their budgets"
 #MISE dir         = "docs"
+#MISE sources     = [".vitepress/config/**", ".vitepress/dist/**", ".vitepress/lib/**"]
 
 ../node_modules/.bin/size-limit --config .vitepress/config/size-limit.ts "$@"

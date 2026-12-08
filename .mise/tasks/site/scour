@@ -2,6 +2,22 @@
 #MISE alias       = "scour"
 #MISE depends     = ["site:install"]
 #MISE description = "Scour the site for unused files, exports, and dependencies and for import cycles"
+#MISE sources     = [
+#MISE   ".claude/**",
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "docs/**",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "!docs/.vitepress/.temp/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "CITATION.cff",
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "uv.lock"
+#MISE ]
 
 node_modules/.bin/knip \
   --config docs/.vitepress/config/knip.ts \

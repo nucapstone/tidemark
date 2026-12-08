@@ -2,5 +2,21 @@
 #MISE alias       = "test"
 #MISE description = "Run the test suite, passing any further arguments to `pytest`"
 #MISE quiet       = true
+#MISE sources     = [
+#MISE   ".claude/**",
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "docs/**",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "!docs/.vitepress/.temp/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "CITATION.cff",
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "uv.lock"
+#MISE ]
 
 pytest "$@"

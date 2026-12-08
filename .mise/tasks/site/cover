@@ -1,5 +1,21 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
 #MISE description = "Run the site suite under coverage, failing below the 95% thresholds"
+#MISE sources     = [
+#MISE   ".claude/**",
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "docs/**",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "!docs/.vitepress/.temp/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "CITATION.cff",
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "uv.lock"
+#MISE ]
 
 node_modules/.bin/vitest run --config docs/.vitepress/config/vitest.config.ts --coverage "$@"
