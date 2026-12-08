@@ -93,15 +93,15 @@ def sample(
     anomaly and no correction, and takes `quality` as its `quality_flag`.
     Either level carries `load` as its load tide, which it takes out of
     `height` beside the permanent tide at the sample's latitude, `load`
-    again as the `ocean_tide_fes` holding its load tide, empty where the
-    sample is not over the `ocean`, `pole` as the pole tide `height` leaves
-    out, `coast` as its distance to the OpenStreetMap coastline, and
+    again as the `ocean_tide_fes` holding its load tide, empty where
+    the sample is not over the `ocean`, `pole` as the pole tide `height`
+    leaves out, `coast` as its distance to the OpenStreetMap coastline, and
     `cross_track` as its distance from the nadir track. A Level 2 sample
     carries `height` as both of its heights beside no crossover correction
     and no solid Earth tide, and takes `quality` as the band of both,
     `error` as its random error, `coast` as the distance to the coast its
-    file gives as well, and `surface` as its surface type. Each of
-    `columns` sets one more column the sample carries.
+    file gives as well, and `surface` as its surface type. Each of `columns`
+    sets one more column the sample carries.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     posed  = height + load - DataFrame({"latitude": [float(placed.latitude)]}).select(
@@ -119,7 +119,7 @@ def sample(
         "ocean_tide_fes"       : load if ocean else None,
         "pass_number"          : pass_number,
         "pole_tide"            : pole,
-        "time"                 : STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
+        "time": STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
     }
 
     if level is Level.L3:

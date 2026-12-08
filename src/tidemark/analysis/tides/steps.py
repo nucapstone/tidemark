@@ -3,17 +3,17 @@ Declares the tables the tide fit computes as steps of the analysis
 graph, which `tidemark run` computes and `tidemark compare` ships, each
 split out of the one read of every gauge's series the `pairings` step in
 `tidemark.analysis.matchup.steps` gives: each gauge's fitted constituents,
-how far the tide's reading misses across gaps of each length at the anchors,
-and each pass the window between two readings leaves unpaired beside the
-tide's reading of the gauge. The `modeled` step sets each gauge's fitted
-tide against the FES2022 ocean tide at its passes, and the `checks` step
-reads each NOAA station's series once to set the fit against the constants
-NOAA publishes and against them again over records as short as the low-cost
-gauges'. The `heads` step reads the head of each pass at each gauge
-`PipelineConfig.heads` names, from NOAA's predicted tides the `predictions`
-step snapshots or from the EC2015 tidal database the `ec2015` step
-snapshots, for the `pairings` and `measurements` steps to add to the gauge's
-level.
+how far the tide's reading misses across gaps of each length at the
+anchors, and each pass the window between two readings leaves unpaired
+beside the tide's reading of the gauge. The `modeled` step sets each
+gauge's fitted tide against the FES2022 ocean tide at its passes, and the
+`checks` step reads each NOAA station's series once to set the fit against
+the constants NOAA publishes and against them again over records as short
+as the low-cost gauges'. The `heads` step reads the head of each pass at
+each gauge `PipelineConfig.heads` names, from NOAA's predicted tides the
+`predictions` step snapshots or from the EC2015 tidal database the `ec2015`
+step snapshots, for the `pairings` and `measurements` steps to add to the
+gauge's level.
 """
 
 from hamilton.function_modifiers import cache
@@ -26,8 +26,8 @@ from tidemark.analysis.pipeline.graph    import checked
 from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
 from tidemark.analysis.tides.databases   import TidalDatabase
 from tidemark.analysis.tides.frames      import ConstituentFrame, GapFrame, HeadFrame, ModeledFrame, ModeledSchema
-from tidemark.analysis.tides.frames      import OutageFrame, ReferenceFrame, ReferenceSchema, Referenced
-from tidemark.analysis.tides.frames      import ShortenedFrame, ShortenedSchema
+from tidemark.analysis.tides.frames      import OutageFrame, ReferenceFrame, ReferenceSchema, Referenced, ShortenedFrame
+from tidemark.analysis.tides.frames      import ShortenedSchema
 from tidemark.analysis.tides.heads       import Heads, fitted, predicted, synthesized
 from tidemark.analysis.tides.references  import ReferenceCheck
 from tidemark.sources.gauges.catalog     import Catalog

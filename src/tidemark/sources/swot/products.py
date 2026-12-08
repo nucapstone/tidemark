@@ -269,8 +269,8 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                 value = value
             ).drop_nulls()
             for fetch, value, kept in (
-                (table.expert, config.height, water),
-                (table.unsmoothed, config.height, water & band),
+                (table.expert, config.height.variable, water),
+                (table.unsmoothed, config.height.variable, water & band),
                 (table.level3, "ssha_unfiltered", col("quality_flag").is_in(GOOD))
             )
         }

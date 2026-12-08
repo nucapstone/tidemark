@@ -649,8 +649,8 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     assert set(Graph.over(config, recorded=True).saved) == {
         "coasts", "constituents", "counts", "crossings", "cycles", "departures",
         "distances", "gaps", "ground_tracks", "heads", "heights", "hourly",
-        "jumps", "looks", "modeled", "outages", "pairs", "references", "residuals",
-        "screens", "selection", "shortened", "spreads", "traces"
+        "jumps", "looks", "modeled", "outages", "pairs", "references",
+        "residuals", "screens", "selection", "shortened", "spreads", "traces"
     }
     assert Graph.over(config).saved == {}
 
@@ -823,29 +823,29 @@ def test_the_shipped_graph_draws_its_own_steps():
         "hourly"        : ("neighbors", "pairs", "series"),
         "jumps"         : ("measurements",),
         "looks"         : ("crossings", "cycles"),
-        "measurements"  : ("heads", "pairs", "ratings", "samples", "series", "stations"),
-        "modeled"       : ("traces",),
-        "neighbors"     : (),
-        "outages"       : ("pairings",),
-        "pairings"      : (
+        "measurements" : ("heads", "pairs", "ratings", "samples", "series", "stations"),
+        "modeled"      : ("traces",),
+        "neighbors"    : (),
+        "outages"      : ("pairings",),
+        "pairings"     : (
             "heads", "heights", "neighbors", "ratings", "series", "stations"
         ),
-        "pairs"         : ("pairings",),
-        "parts"         : ("catalog",),
-        "predictions"   : ("stations",),
-        "ratings"       : (),
-        "references"    : ("checks",),
-        "residuals"     : ("heights", "pairs", "ratings", "stations"),
-        "samples"       : ("catalog",),
-        "screens"       : ("pairings",),
-        "selection"     : ("heights", "samples", "stations"),
-        "series"        : ("catalog",),
-        "shortened"     : ("checks",),
-        "spreads"       : ("measurements",),
-        "stations"      : ("catalog",),
-        "targets"       : ("catalog",),
-        "traces"        : ("ground_tracks", "heights", "pairs"),
-        "tracks"        : ("parts",)
+        "pairs"        : ("pairings",),
+        "parts"        : ("catalog",),
+        "predictions"  : ("stations",),
+        "ratings"      : (),
+        "references"   : ("checks",),
+        "residuals"    : ("heights", "pairs", "ratings", "stations"),
+        "samples"      : ("catalog",),
+        "screens"      : ("pairings",),
+        "selection"    : ("heights", "samples", "stations"),
+        "series"       : ("catalog",),
+        "shortened"    : ("checks",),
+        "spreads"      : ("measurements",),
+        "stations"     : ("catalog",),
+        "targets"      : ("catalog",),
+        "traces"       : ("ground_tracks", "heights", "pairs"),
+        "tracks"       : ("parts",)
     }
 
 
