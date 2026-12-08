@@ -2,9 +2,8 @@
 Pins what each record the lift reads out of a manager's or an audit's report
 holds, with every command it runs answered by `pytest-subprocess` and the
 lockfile `uv pip compile` writes answered through the `compiled` fixture,
-covering the release a GitHub repository names latest, the tags it carries,
-the versions mise lists, the time each release a lockfile pins was uploaded,
-and the advisories each audit reports.
+covering the versions mise lists, the time each release a lockfile pins was
+uploaded, and the advisories each audit reports.
 """
 
 from collections.abc   import Callable

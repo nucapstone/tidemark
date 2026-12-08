@@ -130,6 +130,22 @@ def scratch() -> Path:
 
 
 @fixture
+def windowed(fp: FakeProcess, tree: TreeWriter) -> Path:
+    """
+    Writes the three-day window `.mise/config.toml` sets, which `pinact`
+    reads as its `--min-age`, and answers the token `gh` holds.
+
+    Returns:
+        The root of the checkout holding that config.
+    """
+    fp.register(["gh", "auth", "token"], stdout="secret\n")
+    return tree(
+        ".mise/config.toml",
+        '[settings]\nminimum_release_age = "3d"\n'
+    ).parents[1]
+
+
+@fixture
 def stepped(fp: FakeProcess, request: FixtureRequest) -> list[FakePopen]:
     """
     Answers through `fp` the steps an attempt runs inside its clone, meaning
@@ -392,18 +408,32 @@ def test_holding_a_pin_leaves_its_lift_out_of_every_manager():
     assert held.holding({"pandera"}).holds == {"cyclopts", "pandera"}
 
 
-def test_the_action_report_names_each_repository_pinact_would_move(
-    fp   : FakeProcess,
-    tree : TreeWriter
+@mark.parametrize(
+    "spelled, days",
+    [param("3d", 3, id="one digit"), param("30d", 30, id="two digits")]
+)
+def test_the_tool_window_reads_the_days_the_minimum_release_age_holds_back(
+    days    : int,
+    spelled : str,
+    tree    : TreeWriter
 ):
+    """
+    Asserts that the window reads the whole number of days out of the
+    `minimum_release_age` `.mise/config.toml` sets.
+    """
+    tree(".mise/config.toml", f'[settings]\nminimum_release_age = "{spelled}"\n')
+
+    assert Tools.window() == days
+
+
+@mark.usefixtures("windowed")
+def test_the_action_report_names_each_repository_pinact_would_move(fp: FakeProcess):
     """
     Asserts that the report reads each pin out of the diff `pinact run
     --update --diff` prints under the window `.mise/config.toml` sets,
-    naming a repository once whatever its actions' paths and how many
-    steps pin it, and names no lift where the diff is empty.
+    naming a repository once whatever its actions' paths and how many steps
+    pin it, and names no lift where the diff is empty.
     """
-    tree(".mise/config.toml", '[settings]\nminimum_release_age = "3d"\n')
-    fp.register(["gh", "auth", "token"], stdout="secret\n")
     fp.register(
         [*PINACT, "--diff"],
         stderr = (
@@ -435,15 +465,11 @@ def test_the_action_report_names_each_repository_pinact_would_move(
     )
 
 
-def test_the_action_report_names_no_lift_where_pinact_prints_no_diff(
-    fp   : FakeProcess,
-    tree : TreeWriter
-):
+@mark.usefixtures("windowed")
+def test_the_action_report_names_no_lift_where_pinact_prints_no_diff(fp: FakeProcess):
     """
     Asserts that an empty diff yields no lift.
     """
-    tree(".mise/config.toml", '[settings]\nminimum_release_age = "3d"\n')
-    fp.register(["gh", "auth", "token"], stdout="secret\n")
     fp.register([*PINACT, "--diff"])
 
     assert Actions.read().lifts == ()
@@ -482,23 +508,26 @@ def test_the_requirements_write_refuses_a_pin_its_file_spells_other_than_once(
 
 
 def test_the_action_write_has_pinact_move_only_the_repositories_it_names(
-    fp   : FakeProcess,
-    tree : TreeWriter
+    fp       : FakeProcess,
+    windowed : Path
 ):
     """
-    Asserts that the write runs `pinact run --update` in the checkout it
-    writes, including only the repositories the lifts name, so a held
+    Asserts that the write runs `pinact run --update` in the checkout
+    it writes, including only the repositories the lifts name, so a held
     repository stays, and runs nothing where no lift remains.
     """
-    root = tree(".mise/config.toml", '[settings]\nminimum_release_age = "3d"\n').parents[1]
-    fp.register(["gh", "auth", "token"], stdout="secret\n")
     fp.register([*PINACT, "--include", "^(?:actions/cache|jdx/mise\\-action)(?:/|$)"])
     pins = [
-        lift(current="v6.0.0", home=".github", name=name, newest="v6.1.0")
+        lift(
+            current = "v6.0.0",
+            home    = ".github",
+            name    = name,
+            newest  = "v6.1.0"
+        )
         for name in ("actions/cache", "jdx/mise-action")
     ]
-    Actions(lifts=()).write(root)
-    Actions(lifts=tuple(pins)).write(root)
+    Actions(lifts=()).write(windowed)
+    Actions(lifts=tuple(pins)).write(windowed)
 
     assert list(fp.calls) == [
         ["gh", "auth", "token"],

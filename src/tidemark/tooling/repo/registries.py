@@ -1,10 +1,10 @@
 """
 Holds the records the `lock:lift` task reads out of what each manager and
-each audit reports, meaning `Remote`, one version `mise ls-remote` lists
-for a tool, `Pylock`, the lockfile `uv pip compile` writes in the format
-PEP 751 sets out, `Vulnerability`, one advisory `uv audit` reports, and
-`Advisory`, one advisory `bun audit` reports, beside `audit`, which reads
-either audit's report.
+each audit reports, meaning `Remote`, one version `mise ls-remote` lists for
+a tool, `Pylock`, the lockfile `uv pip compile` writes in the format PEP 751
+sets out, `Vulnerability`, one advisory `uv audit` reports, and `Advisory`,
+one advisory `bun audit` reports, beside `audit`, which reads either audit's
+report.
 """
 
 from collections.abc import Iterable, Sequence

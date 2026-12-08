@@ -18,14 +18,14 @@ from datetime           import UTC, datetime, timedelta
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
+from os                 import environ
 from packaging.requirements import Requirement
 from packaging.utils        import canonicalize_name
 from packaging.version      import InvalidVersion, Version
 from pathlib                import Path
 from pydantic               import BaseModel
 from pydantic_core          import from_json
-from os         import environ
-from re         import compile, escape, finditer, fullmatch, Pattern
+from re         import Pattern, compile, escape, finditer, fullmatch
 from rich.box   import MARKDOWN
 from rich.table import Table
 from rich.text  import Text
@@ -227,11 +227,11 @@ class Manager(BaseModel, extra="forbid", frozen=True):
 
 class Actions(Manager):
     """
-    The third-party actions each workflow and the composite action pin by
-    commit, one lift per repository, read through `pinact run --update
+    The third-party actions each workflow and the composite action pin
+    by commit, one lift per repository, read through `pinact run --update
     --diff`, which names each pin a newer release past the window replaces,
-    and written through `pinact run --update`, which moves the commit and the
-    version comment beside it together.
+    and written through `pinact run --update`, which moves the commit and
+    the version comment beside it together.
     """
 
     home: ClassVar[str] = ".github"
@@ -248,23 +248,23 @@ class Actions(Manager):
     @staticmethod
     def pinact(*arguments: str, cwd: Path = Path()) -> str:
         """
-        Runs `pinact run --update` in `cwd` under the window `.mise/config.toml`
-        sets, with the token `gh` holds, and returns what it printed on
-        standard error, where `--diff` prints its diff.
+        Runs `pinact run --update` in `cwd` under the window
+        `.mise/config.toml` sets, with the token `gh` holds, and returns
+        what it printed on standard error, where `--diff` prints its diff.
         """
         return run(
             [
-                "pinact", "run", "--update",
-                "--min-age", str(Tools.window()), *arguments
+                "pinact", "run", "--update", "--min-age",
+                str(Tools.window()),
+                *arguments
             ],
             capture_output = True,
             check          = True,
             cwd            = cwd,
-            env            = {
-                **environ,
+            env            = environ | {
                 "GITHUB_TOKEN": check_output(["gh", "auth", "token"], text=True).strip()
             },
-            text           = True
+            text = True
         ).stderr
 
     @classmethod
@@ -716,7 +716,10 @@ class Tools(Manager):
         release back for, which mise applies to every lift it reports.
         """
         return int(
-            fullmatch(r"(\d+)d", Tree().parsed(cls.home)["settings"]["minimum_release_age"])[1]
+            fullmatch(
+                r"(\d+)d",
+                Tree().parsed(cls.home)["settings"]["minimum_release_age"]
+            )[1]
         )
 
     def write(self, root: Path):
@@ -732,7 +735,10 @@ class Tools(Manager):
                 config["min_version"] = floor
         if newest:
             run(
-                ["mise", "lock", *(f"{name}@{version}" for name, version in newest.items())],
+                [
+                    "mise", "lock",
+                    *(f"{name}@{version}" for name, version in newest.items())
+                ],
                 check = True,
                 cwd   = root
             )
@@ -922,11 +928,11 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def write(self, root: Path):
         """
         Writes every lift into the checkout at `root` in the managers'
-        order, then installs the tools the lift pins,
-        re-resolves every lockfile through `lock:sync`, and renders each
-        file `docs:render` writes or lays out, `package.json` among them.
-        That render keeps the pin table in `.claude/CLAUDE.md` current,
-        writing the version of each tool the lift moved.
+        order, then installs the tools the lift pins, re-resolves every
+        lockfile through `lock:sync`, and renders each file `docs:render`
+        writes or lays out, `package.json` among them. That render keeps
+        the pin table in `.claude/CLAUDE.md` current, writing the version of
+        each tool the lift moved.
         """
         for manager in self.found:
             manager.write(root)
