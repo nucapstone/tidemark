@@ -1016,9 +1016,8 @@ def test_the_sources_read_once_until_a_module_is_rewritten(
     tmp_path    : Path
 ):
     """
-    Asserts that `Sampling.sourced` hands back the digests it read before
-    while no module changes, and reads the new ones once a module's source
-    does.
+    Asserts that `Sampling.sourced` returns the digests it read before while
+    no module changes, and reads the new ones once a module's source does.
     """
     module = tmp_path / "rewritten.py"
     module.write_text("def read() -> int:\n    return 1\n", encoding="utf-8")
