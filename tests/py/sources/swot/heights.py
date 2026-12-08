@@ -170,6 +170,24 @@ def test_linear_interpolation_gives_no_height_across_samples_on_one_line():
     assert isnan(line.center(PipelineConfig(reduction=Reduction.LINEAR)))
 
 
+@mark.parametrize("held", [0, 2])
+def test_linear_interpolation_gives_no_height_from_fewer_than_three_samples(held: int):
+    """
+    Asserts that linear interpolation gives no height where fewer than three
+    samples hold a value, as where no kept pixel holds a transfer's water,
+    since they span no triangle.
+    """
+    samples        = grid(PLANE)
+    heights        = samples.heights.copy()
+    heights[held:] = nan
+
+    assert isnan(
+        replace(samples, heights=heights).center(
+            PipelineConfig(reduction=Reduction.LINEAR)
+        )
+    )
+
+
 def test_linear_interpolation_gives_no_height_off_the_samples():
     """
     Asserts that linear interpolation gives no height where the gauge lies

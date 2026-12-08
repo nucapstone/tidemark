@@ -29,9 +29,13 @@ def _linear(east: ndarray, heights: ndarray, north: ndarray) -> float:
 
     Returns:
         The height at the gauge, NaN where the gauge lies outside the
-        samples or where the samples span no triangle.
+        samples or where the samples span no triangle, as fewer than three
+        do.
     """
     held = isfinite(heights)
+
+    if held.sum() < 3:
+        return nan
 
     try:
         return float(
