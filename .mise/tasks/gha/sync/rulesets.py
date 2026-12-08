@@ -147,8 +147,8 @@ class Settings(BaseModel, extra="forbid", frozen=True):
     def read(cls, tree: Tree) -> Self:
         """
         Reads the settings at `file` through `tree`, beside the domain and
-        the keywords `pyproject.toml` declares, and without the `labels`
-        and `rulesets` the file holds for `Rulesets` and the label sync.
+        the keywords `pyproject.toml` declares, and without the `labels` and
+        `rulesets` the file holds for `Rulesets` and the label sync.
         """
         return cls.model_validate(
             {

@@ -101,9 +101,10 @@ class GateCheck(Check):
           named for, and a gate job the ruleset does not require
         - Each finding `drafted` makes
         """
+        main     = self.tree.parsed(".github/settings.toml")["rulesets"]["main"]
         required = {
             check["context"]
-            for rule in self.tree.parsed(".github/settings.toml")["rulesets"]["main"]["rules"]
+            for rule in main["rules"]
             if rule["type"] == "required_status_checks"
             for check in rule["parameters"]["required_status_checks"]
         }
@@ -309,10 +310,10 @@ class SummaryCheck(Check):
 
 class TemplateCheck(Check):
     """
-    Every summary template under `.mise/tasks/gha/` other than
-    `base.md.j2` is named for a workflow under `.github/workflows/`, and
-    every word a template names through a closed set, as `Cut.CREATED`, is
-    one that set declares.
+    Every summary template under `.mise/tasks/gha/` other than `base.md.j2`
+    is named for a workflow under `.github/workflows/`, and every word a
+    template names through a closed set, as `Cut.CREATED`, is one that set
+    declares.
 
     A gate job fills in only the template named for its workflow's file, so
     a template no workflow is named for is never read. A word its set lacks

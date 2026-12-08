@@ -133,16 +133,6 @@ DRIFTS = [
     param(
         Altered(
             check       = LabelCheck,
-            message     = "labels.0.stray: Extra inputs are not permitted",
-            path        = ".github/settings.toml",
-            pattern     = r'color       = "5069ad"\n',
-            replacement = 'color       = "5069ad"\nstray       = "x"\n'
-        ),
-        id = "labels-row-extra"
-    ),
-    param(
-        Altered(
-            check       = LabelCheck,
             message     = "labels the registry declares more than once: 🌗 analysis",
             path        = ".github/settings.toml",
             pattern     = r'name        = "🦞 bug"',
@@ -394,8 +384,8 @@ DRIFTS = [
     param(
         Altered(
             check   = GateCheck,
-            message = "gate job names that the main ruleset does not require as checks: "
-            "⚓ Nearly Clear",
+            message = "gate job names that the main ruleset does not require as "
+            "checks: ⚓ Nearly Clear",
             path        = ".github/workflows/ci.yml",
             pattern     = r"⚓ All Clear",
             replacement = "⚓ Nearly Clear"

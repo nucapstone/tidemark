@@ -429,15 +429,10 @@ class Registry(BaseModel, extra="forbid", frozen=True):
         Reads the registry at `file`, through `tree` where one is given, so
         the file is parsed once however many checks read it.
         """
-        return cls.model_validate(
-            {
-                "labels": (
-                    tree.parsed(cls.file) if tree else loads(
-                        cls.file.read_text(encoding="utf-8")
-                    )
-                )["labels"]
-            }
+        settings = tree.parsed(cls.file) if tree else loads(
+            cls.file.read_text(encoding="utf-8")
         )
+        return cls.model_validate({"labels": settings["labels"]})
 
 
 class Frontmatter(BaseModel, extra="forbid", frozen=True):

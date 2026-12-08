@@ -349,7 +349,9 @@ def mised(placed: Placer, repository: Repository) -> Repository:
     a task's `sources`, and places a `pytest` printing its arguments and
     exiting with the status in `STATUS`.
     """
-    for name in (".mise/tasks/repo/git.sh", ".mise/tasks/py/affected", ".mise/tasks/py/whole"):
+    for name in (
+        ".mise/tasks/repo/git.sh", ".mise/tasks/py/affected", ".mise/tasks/py/whole"
+    ):
         target = repository.root / name
         target.parent.mkdir(exist_ok=True, parents=True)
         copy2(ROOT / name, target)

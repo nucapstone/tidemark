@@ -383,7 +383,10 @@ def test_the_logo_box_fits_the_monogram_24_units_inside_every_edge(
     bottom, and each side of its box.
     """
     tile = marks.tiles["docs/assets/identity/logo.svg"]
-    left, top, right, bottom = outlines(files["docs/assets/identity/logo.svg"], "m")[0].bounds
+    left, top, right, bottom = outlines(
+        files["docs/assets/identity/logo.svg"],
+        "m"
+    )[0].bounds
 
     assert (left, top, tile.across - right, tile.down - bottom) == approx(
         (24, 24, 24, 24),

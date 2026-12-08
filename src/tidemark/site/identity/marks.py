@@ -776,14 +776,14 @@ class Marks(BaseModel, extra="forbid", frozen=True):
     start   : Start                 = Start()
     tiles   : frozendict[str, Tile] = frozendict(
         {
-            "docs/assets/identity/logo.svg"    : Tile(across=260, down=144, mark=211.7),
-            "docs/assets/identity/touch.svg"   : Tile(
+            "docs/assets/identity/logo.svg"  : Tile(across=260, down=144, mark=211.7),
+            "docs/assets/identity/touch.svg" : Tile(
                 across = 180,
                 back   = True,
                 down   = 180,
                 mark   = 146.6
             ),
-            "docs/public/favicon.svg" : Tile(across=32, down=32, mark=30)
+            "docs/public/favicon.svg"        : Tile(across=32, down=32, mark=30)
         }
     )
     water: Water = Water()

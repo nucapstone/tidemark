@@ -1,7 +1,8 @@
 """
-Pins what `Title.measured` reads off `docs/assets/identity/title.svg`, meaning each
-length the identity page states, which part of the title each outline draws,
-and how one path element becomes an outline where the file has moved it.
+Pins what `Title.measured` reads off `docs/assets/identity/title.svg`,
+meaning each length the identity page states, which part of the title each
+outline draws, and how one path element becomes an outline where the file
+has moved it.
 """
 
 from pydantic              import ValidationError

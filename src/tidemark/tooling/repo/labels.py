@@ -1,7 +1,7 @@
 """
-Holds `LabelCheck`, which checks the label registry at `.github/settings.toml`
-against the release-notes categories, against the palette, and against the
-shape of its own rows.
+Holds `LabelCheck`, which checks the label registry at
+`.github/settings.toml` against the release-notes categories, against the
+palette, and against the shape of its own rows.
 """
 
 from collections.abc import Iterator

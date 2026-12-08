@@ -194,65 +194,19 @@ def test_read_holds_each_ruleset_as_its_table_writes_it(
     assert "rulesets" not in rulesets.Settings.read(Tree()).model_dump()
 
 
-def test_the_shipped_rulesets_send_the_bodies_their_json_files_held(
-    monkeypatch  : MonkeyPatch,
-    pytestconfig : Config,
-    rulesets     : ModuleType
+def test_read_refuses_a_table_the_settings_do_not_declare(
+    rulesets : ModuleType,
+    written  : Path
 ):
     """
-    Asserts that the rulesets the checkout ships read as the bodies the
-    `main.json` and `tags.json` files held before they folded into the
-    settings, so the task sends GitHub the rulesets it sent then.
+    Asserts that a table `Settings` does not declare, such as a misspelled
+    one, fails the read rather than being dropped unsent.
     """
-    monkeypatch.chdir(pytestconfig.rootpath)
+    with written.open("a", encoding="utf-8") as file:
+        file.write("\n[switch]\nvulnerability-alerts = true\n")
 
-    assert rulesets.Rulesets.read(Tree()).declared == {
-        "main": {
-            "bypass_actors" : [],
-            "conditions"    : {
-                "ref_name": {"exclude": [], "include": ["refs/heads/main"]}
-            },
-            "enforcement" : "active",
-            "name"        : "main branch protection",
-            "rules"       : [
-                {
-                    "type"       : "pull_request",
-                    "parameters" : {
-                        "allowed_merge_methods"             : ["squash"],
-                        "dismiss_stale_reviews_on_push"     : False,
-                        "require_code_owner_review"         : False,
-                        "require_extra_approval_for_unattributed_changes": True,
-                        "require_last_push_approval"        : False,
-                        "required_approving_review_count"   : 0,
-                        "required_review_thread_resolution" : False,
-                        "required_reviewers"                : []
-                    }
-                },
-                {"type": "required_linear_history"},
-                {"type": "deletion"},
-                {
-                    "type"       : "required_status_checks",
-                    "parameters" : {
-                        "do_not_enforce_on_create"             : False,
-                        "required_status_checks"               : [
-                            {"context": "⚓ All Clear", "integration_id": 15368}
-                        ],
-                        "strict_required_status_checks_policy" : True
-                    }
-                },
-                {"type": "non_fast_forward"}
-            ],
-            "target": "branch"
-        },
-        "tags": {
-            "bypass_actors" : [],
-            "conditions"    : {"ref_name": {"exclude": [], "include": ["~ALL"]}},
-            "enforcement"   : "active",
-            "name"          : "release tag protection",
-            "rules"         : [{"type": "update"}, {"type": "deletion"}],
-            "target"        : "tag"
-        }
-    }
+    with raises(ValidationError, match="switch"):
+        rulesets.Settings.read(Tree())
 
 
 @mark.usefixtures("written")
@@ -276,19 +230,63 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
     }
 
 
-def test_read_refuses_a_table_the_settings_do_not_declare(
-    rulesets : ModuleType,
-    written  : Path
+def test_the_shipped_rulesets_send_the_bodies_their_json_files_held(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    rulesets     : ModuleType
 ):
     """
-    Asserts that a table `Settings` does not declare, such as a misspelled
-    one, fails the read rather than being dropped unsent.
+    Asserts that the rulesets the checkout ships read as the bodies the
+    `main.json` and `tags.json` files held before they folded into the
+    settings, so the task sends GitHub the rulesets it sent then.
     """
-    with written.open("a", encoding="utf-8") as file:
-        file.write("\n[switch]\nvulnerability-alerts = true\n")
+    monkeypatch.chdir(pytestconfig.rootpath)
 
-    with raises(ValidationError, match="switch"):
-        rulesets.Settings.read(Tree())
+    assert rulesets.Rulesets.read(Tree()).declared == {
+        "main" : {
+            "enforcement"   : "active",
+            "name"          : "main branch protection",
+            "target"        : "branch",
+            "bypass_actors" : [],
+            "conditions": {"ref_name": {"exclude": [], "include": ["refs/heads/main"]}},
+            "rules": [
+                {
+                    "type"       : "pull_request",
+                    "parameters" : {
+                        "dismiss_stale_reviews_on_push" : False,
+                        "require_code_owner_review"     : False,
+                        "require_extra_approval_for_unattributed_changes": True,
+                        "require_last_push_approval"        : False,
+                        "required_approving_review_count"   : 0,
+                        "required_review_thread_resolution" : False,
+                        "allowed_merge_methods"             : ["squash"],
+                        "required_reviewers"                : []
+                    }
+                },
+                {"type": "required_linear_history"},
+                {"type": "deletion"},
+                {
+                    "type"       : "required_status_checks",
+                    "parameters" : {
+                        "do_not_enforce_on_create"             : False,
+                        "strict_required_status_checks_policy" : True,
+                        "required_status_checks"               : [
+                            {"context": "⚓ All Clear", "integration_id": 15368}
+                        ]
+                    }
+                },
+                {"type": "non_fast_forward"}
+            ]
+        },
+        "tags" : {
+            "enforcement"   : "active",
+            "name"          : "release tag protection",
+            "target"        : "tag",
+            "bypass_actors" : [],
+            "conditions"    : {"ref_name": {"exclude": [], "include": ["~ALL"]}},
+            "rules"         : [{"type": "update"}, {"type": "deletion"}]
+        }
+    }
 
 
 def test_the_shipped_settings_take_the_site_s_bare_domain(

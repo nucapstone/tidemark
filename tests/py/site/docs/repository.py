@@ -211,8 +211,8 @@ def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
 def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     """
     Asserts the label table carries one row per label the registry at
-    `.github/settings.toml` declares, in the order declared, so a label added
-    there reaches `.github/CONTRIBUTING.md` without a second edit.
+    `.github/settings.toml` declares, in the order declared, so a label
+    added there reaches `.github/CONTRIBUTING.md` without a second edit.
     """
     declared = loads(
         (rooted / ".github/settings.toml").read_text(encoding="utf-8")
