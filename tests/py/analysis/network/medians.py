@@ -38,6 +38,35 @@ def test_the_baseline_discounts_a_pass_of_large_spread():
     assert row["low"] <= row["median"] <= row["high"]
 
 
+def test_the_baseline_interval_spans_its_coverage():
+    """
+    Asserts the interval is as wide as `LEVEL` coverage of the median sets.
+    """
+    row = passes().baseline(resamples=200, seed=1).row(0, named=True)
+
+    assert 0.01 < row["high"] - row["low"] < 0.04
+
+
+def test_the_baseline_weights_each_pass_by_its_spread_and_reading_error():
+    """
+    Asserts the passes whose readings err by a meter lose the median to the
+    fewer passes read exactly.
+    """
+    medians = Medians(
+        residuals = DataFrame(
+            {
+                "spread"     : [0.01] * 5,
+                "time"       : range(5),
+                "station"    : "G",
+                "residual"   : [0.0, 0.0, 0.0, 1.0, 1.0],
+                "tide_error" : [1.0, 1.0, 1.0, None, None]
+            }
+        )
+    )
+
+    assert medians.baseline(resamples=50, seed=1)["median"][0] == 1.0
+
+
 def test_the_curves_narrow_as_passes_are_taken():
     curves = passes(12).curves(orderings=20, resamples=50, seed=1)
     widths = (
@@ -57,6 +86,38 @@ def test_the_curves_narrow_as_passes_are_taken():
     assert widths[-1] < widths[0]
 
 
+def test_the_time_curve_reads_the_earliest_passes_first():
+    """
+    Asserts the time-ordered curve's first point is the earliest pass alone,
+    its interval drawn from that pass, whatever order the rows arrive in.
+    """
+    medians = Medians(
+        residuals = DataFrame(
+            {
+                "spread"     : [0.1] * 6,
+                "station"    : "G",
+                "tide_error" : [0.0] * 6,
+                "residual"   : [0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                "time"       : [5, 4, 3, 2, 1, 0]
+            }
+        )
+    )
+    first = (
+        medians.curves(orderings=5, resamples=20, seed=1)
+               .filter((col("order") == "time") & (col("n") == 1))
+               .row(0, named=True)
+    )
+
+    assert (first["estimate"], first["low"], first["high"]) == (1.0, 1.0, 1.0)
+
+
 def test_the_weighted_median_follows_the_heaviest_values():
     assert weighted_median(array([1.0, 2.0, 3.0]), array([1.0, 1.0, 5.0])) == 3.0
     assert weighted_median(array([[3.0, 1.0, 2.0]]), array([[1.0, 1.0, 1.0]]))[0] == 2.0
+
+
+def test_the_weighted_median_takes_the_lower_of_two_halves():
+    """
+    Asserts an even split of the weight takes the lower value.
+    """
+    assert weighted_median(array([1.0, 2.0]), array([1.0, 1.0])) == 1.0

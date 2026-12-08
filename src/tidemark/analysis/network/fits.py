@@ -2,8 +2,7 @@
 Holds `Network`, the fit of every gauge and every pass together, which sets
 each gauge's sensor elevation, each pass's offset, and each pass's tilt from
 the SWOT heights beside the gauges' levels, with the anchors holding the
-zero point, and the fit of the network with each gauge held out in turn, for
-the steps in `tidemark.analysis.network.steps` to read.
+zero point, and the fit of the network with each gauge held out in turn.
 """
 
 from functools            import cached_property
@@ -102,27 +101,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         reach an anchor through passes shared with other gauges, since only
         those elevations the anchors fix.
         """
-        system = self.system
-        size   = len(system.stations)
-        data   = system.kind == 0
-        shared = bincount(system.passes[data], minlength=system.count)
-        kept   = data & (shared[where(system.passes < 0, 0, system.passes)] > 1)
-        graph  = coo_array(
-            (
-                ones(kept.sum()),
-                (system.owner[kept], size + system.passes[kept])
-            ),
-            shape = (size + system.count,) * 2
-        )
-        _, labels = connected_components(graph, directed=False)
-        anchors   = {
-            system.stations.index(one)
-            for one in self.priors.filter(col("anchor"))[KEY]
-            if one in system.stations
-        }
-        tied = {labels[one] for one in anchors}
-
-        return array([labels[one] in tied for one in range(size)])
+        return self.reached()[:len(self.system.stations)]
 
     @cached_property
     def system(self) -> System:
@@ -273,7 +252,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             shared = bincount(system.passes[others], minlength=system.count) > 0
             used   = own & shared[where(system.passes < 0, 0, system.passes)]
 
-            if not used.any():
+            if (
+                not used.any()
+                or not self.reached(skip=index)[size + system.passes[used]].any()
+            ):
                 continue
 
             rng   = default_rng([seed, *station.encode()])
@@ -303,6 +285,32 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
 
         return DataFrame(rows)
+
+    def reached(self, skip: int = -1) -> ndarray:
+        """
+        Marks each gauge, then each pass, in the order `system` names them,
+        that reaches an anchor through passes shared with other gauges, the
+        gauge at index `skip` and its observations left out.
+        """
+        system = self.system
+        size   = len(system.stations)
+        kept   = (system.kind == 0) & (system.owner != skip)
+        graph  = coo_array(
+            (
+                ones(kept.sum()),
+                (system.owner[kept], size + system.passes[kept])
+            ),
+            shape = (size + system.count,) * 2
+        )
+        _, labels = connected_components(graph, directed=False)
+        anchors   = {
+            system.stations.index(one)
+            for one in self.priors.filter(col("anchor"))[KEY]
+            if one in system.stations and system.stations.index(one) != skip
+        }
+        tied = {labels[one] for one in anchors}
+
+        return array([one in tied for one in labels])
 
     def shown(self, *, elevation: ndarray, high: ndarray, low: ndarray) -> DataFrame:
         """
