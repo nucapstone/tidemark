@@ -9,6 +9,7 @@ run, and keeps the ledger once a run passes.
 """
 
 from _pytest.mark    import deselect_by_mark
+from _pytest.terminal import TerminalReporter
 from argparse        import ArgumentParser
 from collections.abc import Collection, Generator, Iterator, Mapping
 from contextlib      import contextmanager
@@ -304,14 +305,13 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
             started a process.
         """
         stamps  = stamped(self.ignored, root)
-        now     = hashed(
-            [path for path in self.ignored if stamps.get(path) != self.stamps.get(path)],
-            root
-        )
+        stale   = [
+            path for path in self.ignored
+            if path not in stamps or stamps[path] != self.stamps.get(path)
+        ]
+        now     = hashed(stale, root)
         changed = {path for path, _ in self.tree.items() ^ tree.items()} | {
-            path
-            for path, held in self.ignored.items()
-            if stamps.get(path) != self.stamps.get(path) and now.get(path) != held
+            path for path in stale if now.get(path) != self.ignored[path]
         }
         moved  = entries(self.tree) ^ entries(tree)
         listed = {str(PurePosixPath(entry).parent) for entry in moved}
@@ -895,12 +895,13 @@ class Selector:
             return False
         return None
 
-    def pytest_report_collectionfinish(self) -> str:
+    def pytest_terminal_summary(self, terminalreporter: TerminalReporter):
         """
         Says what the run takes beside the tests `pytest-testmon` selects,
-        which `--no-header` leaves standing, unlike the header.
+        in the summary, which `--no-header` and the `pytest-xdist`
+        controller leave standing, unlike the header and the collection line.
         """
-        return self.selection.message
+        terminalreporter.write_line(self.selection.message)
 
     @hookimpl(trylast=True)
     def pytest_sessionfinish(self, exitstatus: int, session: Session):
