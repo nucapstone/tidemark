@@ -29,7 +29,7 @@ from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.geodesy.exceptions import Unverified
 from tidemark.analysis.geodesy.geoid      import GeoidGrid
 from tidemark.analysis.geodesy.motion     import MidasTable
-from tidemark.analysis.pipeline.config    import HeadSource, Level, PipelineConfig, Variant
+from tidemark.analysis.pipeline.config    import Level, PipelineConfig, Variant
 from tidemark.analysis.tides.databases    import TidalDatabase
 from tidemark.analysis.tides.heads        import predicted
 from tidemark.site.identity.logs          import pool
