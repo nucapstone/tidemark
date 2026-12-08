@@ -131,7 +131,7 @@ def test_a_prior_that_is_no_anchor_places_no_gauge(network: Network):
                         "sigma"     : [0.03],
                         "station"   : ["F"]
                     }
-                )
+                ).select(network.priors.columns)
             ]
         ),
         rows = network.rows
