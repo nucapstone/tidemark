@@ -1854,7 +1854,7 @@
                 },
                 {
                     "does"     :
-                        "Measure the daily size from the fitted hour and air terms within each day, and the seasonal size from the fitted annual harmonic and the air temperature's monthly mean, across every reading and at the passes",
+                        "Measure the daily size from the fitted hour and air terms within each day, and the seasonal size from the fitted annual harmonic and each day's mean of the fitted air term, across every reading and at the passes",
                     "items"    : [],
                     "runs"     : ["Warming.sizes"],
                     "settings" : []

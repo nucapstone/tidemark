@@ -184,11 +184,11 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Works out the seasonal part of the error in meters at each paired
         reading, the part of the difference the whole fit gives the annual
-        harmonic plus the mean over every paired reading that month of the
+        harmonic plus the mean over every paired reading that day of the
         part it gives the air temperature.
         """
         return self.terms.select(
-            col("season") + col("air").mean().over(col("time").dt.truncate("1mo"))
+            col("season") + col("air").mean().over(col("time").dt.date())
         ).to_series().to_numpy()
 
     @cached_property
@@ -345,22 +345,12 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ),
             lit(0, Int64)
         ).alias("era")
-        sensors = DataFrame(
-            [
-                {
-                    "era"           : era_of,
-                    "sensor_navd88" : part.filter(SeriesSchema.no_distance())[
-                        "navd88_meters"
-                    ].max()
-                }
-                for (era_of,), part in (
-                    ultrasonic.filter(~col("time").dt.date().is_in(spanned))
-                              .with_columns(era)
-                              .partition_by("era", as_dict=True)
-                              .items()
-                )
-            ],
-            schema = {"era": Int64, "sensor_navd88": Float64}
+        sensors = (
+            ultrasonic.filter(~col("time").dt.date().is_in(spanned))
+                      .with_columns(era)
+                      .filter(SeriesSchema.no_distance().over("era"))
+                      .group_by("era")
+                      .agg(sensor_navd88=col("navd88_meters").max())
         )
 
         mine, theirs = (

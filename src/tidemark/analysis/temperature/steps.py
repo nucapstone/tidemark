@@ -61,8 +61,8 @@ from tidemark.sources.swot.frames         import PassHeightFrame
             does = (
                 "Measure the daily size from the fitted hour and air terms within "
                 "each day, and the seasonal size from the fitted annual harmonic and "
-                "the air temperature's monthly mean, across every reading and at the "
-                "passes"
+                "each day's mean of the fitted air term, across every reading and at "
+                "the passes"
             ),
             runs = (Warming.sizes,)
         ),
