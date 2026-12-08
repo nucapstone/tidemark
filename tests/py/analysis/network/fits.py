@@ -84,6 +84,54 @@ def network() -> Network:
     return Network(priors=priors, rows=frame)
 
 
+def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():
+    """
+    Asserts a gauge sharing some passes with the anchors and more with a
+    gauge only it connects reads only the first, since the others carry no
+    zero point.
+    """
+    rng  = default_rng(5)
+    rows = []
+
+    for index in range(40):
+        offset = 0.3 + rng.normal(0, 0.02)
+
+        for station in ("A", "B", "C") if index < 10 else ("C", "G"):
+            rows.append(
+                {
+                    "cross_track"  : {
+                        "A" : -50.0,
+                        "B" : 40.0,
+                        "C" : 10.0,
+                        "G" : -20.0
+                    }[station],
+                    "cycle_number" : index,
+                    "level"        : {**ELEVATIONS, "G": 3.0}[station] + offset,
+                    "pass_number"  : 1,
+                    "scale"        : 0.01,
+                    "station"      : station
+                }
+            )
+
+    held = Network(
+        priors = DataFrame(
+            {
+                "station"   : list(ANCHORS),
+                "elevation" : [ELEVATIONS[one] for one in ANCHORS],
+                "anchor"    : True,
+                "sigma"     : 0.01
+            }
+        ),
+        rows = DataFrame(rows)
+    ).held_out(
+        DataFrame({"elevation": [ELEVATIONS["C"]], "station": ["C"]}),
+        resamples = 5,
+        seed      = 1
+    ).row(0, named=True)
+
+    assert held["passes"] == 10
+
+
 def test_a_gauge_sharing_no_pass_is_not_held_out(network: Network):
     """
     Asserts a gauge sharing no pass with another reads no held-out row.
@@ -194,7 +242,7 @@ def test_the_intervals_have_width(network: Network):
     assert (fitted["high"] > fitted["low"]).all()
 
 
-def test_the_only_anchor_held_out_is_not_placed(network: Network):
+def test_the_only_anchor_is_not_held_out(network: Network):
     """
     Asserts the one anchor, held out, leaves no anchor to reach, so it reads
     no held-out row.

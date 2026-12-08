@@ -1,7 +1,7 @@
 """
 Holds `Medians`, the passes' residuals at each gauge beside the weight each
 carries, with the single-gauge baseline the network fit is measured against
-and the convergence curves that read off how many passes a gauge needs,.
+and the convergence curves that read off how many passes a gauge needs.
 """
 
 from numpy        import arange, argsort, cumsum, quantile, sum, take_along_axis

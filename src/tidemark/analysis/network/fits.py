@@ -236,7 +236,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             seed: The seed of the draws.
 
         Returns:
-            One row per gauge a pass beside another gauge reaches, holding
+            One row per gauge whose passes beside other gauges reach an anchor
+            without it, holding
             `station`, `elevation`, `low`, `high`, `reference`, `passes`, and
             `covered`, whether the reference falls inside the interval.
         """
@@ -250,12 +251,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             own    = data & (system.owner == index)
             others = data & (system.owner != index)
             shared = bincount(system.passes[others], minlength=system.count) > 0
-            used   = own & shared[where(system.passes < 0, 0, system.passes)]
+            passes = where(system.passes < 0, 0, system.passes)
+            used   = own & shared[passes] & self.reached(skip=index)[size + passes]
 
-            if (
-                not used.any()
-                or not self.reached(skip=index)[size + system.passes[used]].any()
-            ):
+            if not used.any():
                 continue
 
             rng   = default_rng([seed, *station.encode()])
