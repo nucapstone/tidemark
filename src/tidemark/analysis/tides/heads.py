@@ -17,6 +17,7 @@ from tidemark.analysis.pipeline.config   import Days, Head, HeadSource, Pipeline
 from tidemark.analysis.tides.databases   import TidalDatabase
 from tidemark.analysis.tides.frames      import HeadFrame, HeadSchema
 from tidemark.sources.gauges.frames      import Instant, KEY, SeriesSchema, StationFrame
+from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.series      import GaugeSeries
 
@@ -43,6 +44,12 @@ class Heads(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The EC2015 tidal database, which a head read from `EC2015` reads.
     """
 
+    nowcasts: frozendict[str, GomofsNowcasts]
+    """
+    GoMOFS's water level around each gauge, by its key in the station
+    catalog, which a head read from `GOMOFS` reads.
+    """
+
     passes: InstanceOf[DataFrame]
     """
     Each pass at each gauge, its keys beside its instant.
@@ -52,7 +59,7 @@ class Heads(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
     The samples each pass at each gauge reduces to its height, each one's
     keys beside its instant and its position, which a head read from
-    `EC2015` reads.
+    `EC2015` or `GOMOFS` reads.
     """
 
     predictions: frozendict[str, CoopsPredictions]
@@ -81,7 +88,11 @@ class Heads(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         Returns:
             One row per pass at each such gauge, ordered by gauge and pass.
         """
-        read = {HeadSource.EC2015: self.ec2015, HeadSource.NOAA: self.noaa}
+        read = {
+            HeadSource.EC2015 : self.ec2015,
+            HeadSource.GOMOFS : self.gomofs,
+            HeadSource.NOAA   : self.noaa
+        }
 
         return HeadSchema.stacked(
             read[head.source](head, station).with_columns(
@@ -134,13 +145,9 @@ class Heads(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         columns   = [mesh.names.index(name) for name in shared]
         constants = fit.A * exp(1j * deg2rad(fit.g))
         ours      = constants[[list(fit.name).index(name) for name in shared]]
-        pixels    = (
-            self.pixels.filter(col(KEY) == station)
-                .select("cycle_number", "pass_number", "time", "latitude", "longitude")
-                .collect(engine="streaming")
-        )
-        gauge = mesh.at(latitude=place["latitude"], longitude=place["longitude"])
-        there = mesh.at(
+        pixels    = self.sampled(station, "time", "latitude", "longitude")
+        gauge     = mesh.at(latitude=place["latitude"], longitude=place["longitude"])
+        there     = mesh.at(
             latitude  = pixels["latitude"].to_numpy(),
             longitude = pixels["longitude"].to_numpy()
         )
@@ -168,6 +175,67 @@ class Heads(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 on = ["cycle_number", "pass_number"]
             )
             .select("cycle_number", "pass_number", head=col("tide") - col("gauge"))
+        )
+
+    def gomofs(self, head: Head, station: str) -> DataFrame:
+        """
+        Reads each pass's head at `station` from GoMOFS, as the median over
+        the pass's pixels of the water level GoMOFS nowcasts at each pixel's
+        nearest wet cell less the one it nowcasts at the gauge's, both at
+        the pass's instant, each interpolated linearly in time between the
+        hourly fields on either side.
+
+        GoMOFS names no surface its water level is measured from, the
+        new-form standard name reading only a height above a geopotential
+        datum, so the head reads only the difference of two cells of one
+        field, in which the model's zero cancels while any mean slope the
+        model carries between them stays. A pass whose fields the directory
+        lacks, as one NCEI's archive does not hold, takes no head.
+
+        Returns:
+            Each pass's keys beside its head in meters.
+
+        Raises:
+            FileNotFoundError: When the directory holds no cells around
+                               the gauge.
+            ValueError: When the gauge's nearest wet cell lies farther from
+                        it than `max_cell_distance_m`.
+        """
+        passes                = self.over(station).with_row_index("row")
+        nowcasts              = self.nowcasts[station]
+        place                 = self.stations.filter(col(KEY) == station)
+        (gauge,), (distance,) = nowcasts.nearest(
+            latitude  = place["latitude"].to_numpy(),
+            longitude = place["longitude"].to_numpy()
+        )
+
+        if distance > (farthest := self.config.max_cell_distance_m):
+            raise ValueError(
+                f"{station} sits {distance:,.0f} m from GoMOFS's nearest wet cell, "
+                f"farther than the {farthest:,} m `max_cell_distance_m` allows"
+            )
+
+        pixels = self.sampled(station, "latitude", "longitude").join(
+            passes,
+            on = ["cycle_number", "pass_number"]
+        )
+        cells, _ = nowcasts.nearest(
+            latitude  = pixels["latitude"].to_numpy(),
+            longitude = pixels["longitude"].to_numpy()
+        )
+        levels = nowcasts.levels(passes["time"])
+
+        return (
+            pixels.with_columns(level=levels[pixels["row"].to_numpy(), cells])
+                  .group_by("row")
+                  .agg(col("level").median())
+                  .join(passes.with_columns(gauge=levels[:, gauge]), on="row")
+                  .select(
+                      "cycle_number",
+                      "pass_number",
+                      head = col("level") - col("gauge")
+                  )
+                  .filter(col("head").is_not_nan())
         )
 
     def noaa(self, head: Head, station: str) -> DataFrame:
@@ -208,6 +276,17 @@ class Heads(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             "cycle_number",
             "pass_number",
             col("time").cast(Instant)
+        )
+
+    def sampled(self, station: str, *columns: str) -> DataFrame:
+        """
+        Narrows `pixels` to the samples of the passes over `station`, each
+        one's keys beside `columns`.
+        """
+        return (
+            self.pixels.filter(col(KEY) == station)
+                .select("cycle_number", "pass_number", *columns)
+                .collect(engine="streaming")
         )
 
 

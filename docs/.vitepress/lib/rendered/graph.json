@@ -535,6 +535,45 @@
         "reads": []
     },
     {
+        "kind"     : "object",
+        "name"     : "gomofs",
+        "promises" : null,
+
+        "says":
+            "Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps under `data/gauges/gomofs/` around each gauge a head read from GoMOFS reads, on every run",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Records a checksum of GoMOFS's water level around each gauge a head reads it at, so the heads step reruns when new hours arrive.",
+
+            "fetched": ["tidemark fetch tides"],
+
+            "operations": [{
+                "does"     : "",
+                "items"    : [],
+                "runs"     : ["GomofsNowcasts.over", "Snapshot.of"],
+                "settings" : [
+                    {
+                        "name"    : "heads",
+                        "default" : {
+                            "NWLON_8419870": {
+                                "fitted"  : null,
+                                "source"  : "noaa",
+                                "station" : "8423898"
+                            }
+                        }
+                    },
+                    {"default": 50000, "name": "reach_m"},
+                    {"default": 50000, "name": "unsmoothed_reach_m"}
+                ]
+            }]
+        },
+
+        "reads": ["stations"]
+    },
+    {
         "kind" : "table",
         "name" : "ground_tracks",
 
@@ -727,6 +766,43 @@
                                     }]
                                 }
                             ]
+                        },
+                        {
+                            "name"       : "GoMOFS",
+                            "operations" : [
+                                {
+                                    "does"     :
+                                        "Keep the samples each pass reduces to its height",
+                                    "items"    : [],
+                                    "runs"     : ["Samples.taken"],
+                                    "settings" : [
+                                        {"default": 5000, "name": "radius_m"},
+                                        {"default": 5, "name": "min_samples"}
+                                    ]
+                                },
+                                {
+                                    "does"     :
+                                        "Refuse a gauge whose nearest wet cell of GoMOFS's grid lies past the farthest distance allowed, interpolate GoMOFS's hourly water level to the pass's instant, and take its median over the cells nearest the pass's pixels less its value at the cell nearest the gauge",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Heads.gomofs", "GomofsNowcasts.nearest",
+                                        "GomofsNowcasts.levels"
+                                    ],
+                                    "settings" : [
+                                        {
+                                            "name"    : "heads",
+                                            "default" : {
+                                                "NWLON_8419870": {
+                                                    "fitted"  : null,
+                                                    "source"  : "noaa",
+                                                    "station" : "8423898"
+                                                }
+                                            }
+                                        },
+                                        {"default": 700, "name": "max_cell_distance_m"}
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -749,7 +825,10 @@
             ]
         },
 
-        "reads": ["ec2015", "heights", "predictions", "samples", "series", "stations"]
+        "reads": [
+            "ec2015", "gomofs", "heights", "predictions",
+            "samples", "series", "stations"
+        ]
     },
     {
         "kind" : "table",

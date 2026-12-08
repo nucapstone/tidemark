@@ -243,10 +243,13 @@ class Head(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     @model_validator(mode="after")
     def the_source_names_what_it_reads(self) -> Self:
         """
-        Raises where `NOAA` names no station or `EC2015` no fitted span, and
-        where a head names what its source does not read.
+        Raises where `NOAA` names no station or `EC2015` no fitted span,
+        and where a head names what its source does not read, as `GOMOFS`
+        reads neither.
         """
-        reads = {HeadSource.EC2015: "fitted", HeadSource.NOAA: "station"}[self.source]
+        reads = {HeadSource.EC2015: "fitted", HeadSource.NOAA: "station"}.get(
+            self.source
+        )
 
         for name in ("fitted", "station"):
             if (getattr(self, name) is None) is (name == reads):
@@ -268,10 +271,14 @@ class HeadSource(StrEnum):
     record, carries each to every pixel of a pass by the ratio of the EC2015
     constants of Szpilka and colleagues at the pixel and at the gauge, and
     takes the median of the tide that gives at each pixel's own instant,
-    less the fitted tide at the gauge at the pass's instant.
+    less the fitted tide at the gauge at the pass's instant. `GOMOFS` takes
+    the median over a pass's pixels of the water level NOAA's Gulf of Maine
+    Operational Forecast System nowcasts at each pixel's nearest wet cell
+    less the one it nowcasts at the gauge's, both at the pass's instant.
     """
 
     EC2015 = auto()
+    GOMOFS = auto()
     NOAA   = auto()
 
 
@@ -671,6 +678,15 @@ class PipelineConfig(
     reads every pass from the level whose samples state their random error.
     """
 
+    max_cell_distance_m: Meters = 700
+    """
+    The farthest in meters from a gauge the nearest wet cell of GoMOFS's
+    grid sits for a head read from GoMOFS to read the water there, 700 by
+    default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge
+    whose water the grid leaves dry, up a river or inside a harbor, is
+    refused rather than read off water the grid does reach.
+    """
+
     max_cross_track_m: Meters | None = None
     """
     The farthest in meters from the satellite's nadir track a usable sample
@@ -876,12 +892,12 @@ class PipelineConfig(
 
         return self
 
-    def headed(self, source: "HeadSource") -> list[str]:
+    def headed(self, *sources: "HeadSource") -> list[str]:
         """
-        Lists the gauges whose head `heads` reads from `source`.
+        Lists the gauges whose head `heads` reads from any of `sources`.
         """
         return [
-            station for station, head in self.heads.items() if head.source is source
+            station for station, head in self.heads.items() if head.source in sources
         ]
 
     def seaward(self, distance: Expr) -> Expr:
