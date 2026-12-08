@@ -90,10 +90,10 @@ def test_a_store_holding_no_sample_keeps_each_tracked_pass_file(
 @mark.usefixtures("data")
 def test_a_store_holding_a_pass_draws_its_files_from_the_store(subtests: Subtests):
     """
-    Asserts that over a store holding a pass at one gauge, the listing draws
-    that gauge's file and the talk's out of the store rather than keeping
-    the files the repository tracks, and keeps the products' and the levels',
-    whose pass at Portland the store does not hold.
+    Asserts that over a store holding a pass at one gauge, the listing
+    draws that gauge's file and the talk's out of the store rather than
+    keeping the files the repository tracks, and keeps the products' and the
+    levels', whose pass at Portland the store does not hold.
     """
     kept(
         Level.L2,
