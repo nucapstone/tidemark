@@ -222,6 +222,13 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     not hold, as a file git ignores, keyed by its path.
     """
 
+    stamps: dict[str, tuple[int, int]] = Field(default_factory=dict)
+    """
+    The size and the modification time in nanoseconds each file of
+    `ignored` held when it was hashed, which spares the hash of each file
+    still holding both.
+    """
+
     readings: Readings = Field(default_factory=Readings)
     """
     What each test module read.
@@ -241,7 +248,8 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         Joins `readings` with what the record held of each test module still
         in its tree, taking the reads of each module of `whole`, which ran
         every test, from `readings` alone, and hashes each file read that
-        the checkout at `root` holds outside the tree.
+        the checkout at `root` holds outside the tree, stamping each first so
+        an edit after the stamp changes it.
         """
         standing = {
             path: reads for path, reads in self.standing.items() if path not in whole
@@ -259,10 +267,14 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
             )
         )
 
+        outside = read - self.tree.keys()
+        stamps  = stamped(outside, root)
+
         return self.model_copy(
             update = {
-                "ignored"  : hashed(read - self.tree.keys(), root),
-                "readings" : joined
+                "ignored"  : hashed(outside, root),
+                "readings" : joined,
+                "stamps"   : stamps
             }
         )
 
@@ -291,9 +303,15 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
             the collection read, or anything changed once the collection
             started a process.
         """
-        now     = hashed(self.ignored, root)
+        stamps  = stamped(self.ignored, root)
+        now     = hashed(
+            [path for path in self.ignored if stamps.get(path) != self.stamps.get(path)],
+            root
+        )
         changed = {path for path, _ in self.tree.items() ^ tree.items()} | {
-            path for path, held in self.ignored.items() if now.get(path) != held
+            path
+            for path, held in self.ignored.items()
+            if stamps.get(path) != self.stamps.get(path) and now.get(path) != held
         }
         moved  = entries(self.tree) ^ entries(tree)
         listed = {str(PurePosixPath(entry).parent) for entry in moved}
@@ -877,9 +895,10 @@ class Selector:
             return False
         return None
 
-    def pytest_report_header(self) -> str:
+    def pytest_report_collectionfinish(self) -> str:
         """
-        Says what the run takes beside the tests `pytest-testmon` selects.
+        Says what the run takes beside the tests `pytest-testmon` selects,
+        which `--no-header` leaves standing, unlike the header.
         """
         return self.selection.message
 
@@ -1042,6 +1061,21 @@ def pytest_addoption(parser: Parser):
         help = "The git index staging the tree the run reads",
         type = Path
     )
+
+
+def stamped(paths: Collection[str], root: Path) -> dict[str, tuple[int, int]]:
+    """
+    Reads the size and the modification time in nanoseconds of each file
+    among `paths` in the checkout at `root`.
+
+    Returns:
+        The stamp of each path holding a file, keyed by its path.
+    """
+    return {
+        path: (stat.st_size, stat.st_mtime_ns)
+        for path in paths
+        if (file := root / path).is_file() and (stat := file.stat())
+    }
 
 
 def staged(index: Path, root: Path) -> dict[str, str]:

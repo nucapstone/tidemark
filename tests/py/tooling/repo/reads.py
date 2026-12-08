@@ -9,14 +9,14 @@ over a scratch project.
 from collections.abc import Mapping
 from common.reads    import SUITE, passed_modules
 from json            import loads
-from os              import O_APPEND, O_RDONLY, O_RDWR, O_TRUNC, O_WRONLY
+from os              import O_APPEND, O_RDONLY, O_RDWR, O_TRUNC, O_WRONLY, utime
 from pathlib         import Path
 from pytest          import Item, MonkeyPatch, Pytester, RunResult, fixture, mark, param
 from subprocess      import check_output
 from sys             import modules
 from types           import ModuleType, SimpleNamespace
 
-from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, staged, written
+from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, stamped, staged, written
 
 BLOB = "bd2c89c15cf5290bc8b5e0d71f071132864134c3"
 """
@@ -719,6 +719,15 @@ def test_a_recorder_outside_any_key_hears_nothing(listener: Listener):
     assert listener.readings.modules["tests/case.py"].started == set()
 
 
+def test_a_run_with_no_record_says_why_without_the_header(project: Pytester):
+    """
+    Pins that `--no-header` leaves the line saying why every test runs.
+    """
+    assert affected(project, "--no-header")[1] == (
+        "reads: every test runs, since no passing run is on record"
+    )
+
+
 def test_a_run_with_no_record_switches_testmon_to_every_test(project: Pytester):
     """
     Pins that a run handed `--testmon-forceselect` takes
@@ -788,6 +797,28 @@ def test_a_change_to_an_ignored_file_selects_each_module_reading_it(
         (tmp_path / ".env").write_text(text)
 
     assert record.selected(tmp_path, record.tree).modules == selected
+
+
+def test_an_ignored_file_holding_its_stamp_is_not_hashed(record: Ledger, tmp_path: Path):
+    """
+    Pins that a file git ignores whose size and modification time match the
+    record's selects no module, whatever its bytes, while one differing in
+    either selects each module reading it.
+    """
+    file = tmp_path / ".env"
+    file.write_text("A=1\n")
+    record.ignored = {".env": BLOB}
+    record.readings.modules["tests/reader.py"].files.add(".env")
+    record.stamps  = stamped(record.ignored, tmp_path)
+    file.write_text("A=2\n")
+    held = file.stat()
+    utime(file, ns=(held.st_atime_ns, record.stamps[".env"][1]))
+
+    assert record.selected(tmp_path, record.tree).modules == frozenset()
+
+    file.write_text("A=22\n")
+
+    assert record.selected(tmp_path, record.tree).modules == {"tests/reader.py"}
 
 
 def test_a_test_the_mark_expression_deselects_stays_out_of_a_selected_module(
@@ -902,7 +933,8 @@ def test_the_kept_record_rebuilds_each_whole_module_and_hashes_ignored_reads(
         modules["tests/bystander.py"],
         modules["tests/reader.py"].files,
         modules["tests/spawner.py"].started,
-        kept.ignored
+        kept.ignored,
+        sorted(kept.stamps)
     ) == (
         [
             "tests/bystander.py", "tests/held.py", "tests/lister.py",
@@ -911,7 +943,8 @@ def test_the_kept_record_rebuilds_each_whole_module_and_hashes_ignored_reads(
         Reads(files={".env"}, folders={"src/__pycache__"}),
         {".local", "data/a.txt", "data/held.txt"},
         set(),
-        {".env": BLOB, ".local": "f6a061061c8ea1d960b51c83f653d29f5717d6cc"}
+        {".env": BLOB, ".local": "f6a061061c8ea1d960b51c83f653d29f5717d6cc"},
+        [".env", ".local"]
     )
 
 
