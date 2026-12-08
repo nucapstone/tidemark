@@ -79,8 +79,8 @@ class Graph(BaseModel, extra="forbid"):
     config  : PipelineConfig
     modules : tuple[str, ...] = (
         "tidemark.analysis.matchup.steps", "tidemark.analysis.scores.steps",
-        "tidemark.analysis.tides.steps", "tidemark.sources.gauges.steps",
-        "tidemark.sources.swot.steps"
+        "tidemark.analysis.temperature.steps", "tidemark.analysis.tides.steps",
+        "tidemark.sources.gauges.steps", "tidemark.sources.swot.steps"
     )
     progress : InstanceOf[Computing] | None = None
     recorded : bool = False

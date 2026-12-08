@@ -795,7 +795,8 @@ class PipelineConfig(
     """
     The resamples the bootstrap draws of each pass's samples, and of the
     whole passes on either side of a known change for a jump's interval,
-    1,000 by default and at least 2, since the standard error of one
+    and of whole days for each term of the air temperature fit, 1,000 by
+    default and at least 2, since the standard error of one
     resample is undefined.
     """
 
@@ -810,11 +811,20 @@ class PipelineConfig(
     NOAA surveys.
     """
 
+    screen_deviations: Annotated[float, Field(gt=0)] = 10.0
+    """
+    The most standard deviations the difference between an ultrasonic
+    gauge and its reference at one instant may sit from the median of every
+    such difference for the air temperature fit to keep the instant, 10 by
+    default, each standard deviation read as `Gathered.deviation` in
+    `tidemark.sources.swot.heights` reads one.
+    """
+
     seed: Annotated[int, Field(ge=0)] = 0
     """
     The seed the random draws of the bootstrap, of each jump's resamples,
-    and of the stretches the anchors hide start from, so a run draws the
-    same resamples every time.
+    of the stretches the anchors hide, and of the air temperature fit's
+    days start from, so a run draws the same resamples every time.
     """
 
     spread_gauges: Names = [
@@ -871,14 +881,14 @@ class PipelineConfig(
             inf if self.max_cross_track_m is None else self.max_cross_track_m
         )
 
-    def drawn(self, cycle: int, number: int, station: str) -> Generator:
+    def drawn(self, *numbers: int, station: str) -> Generator:
         """
-        Starts the generator the bootstrap of one pass at one gauge draws
-        from, seeded with `seed`, the cycle, the pass, and the gauge's key,
-        so a run draws the same resamples for every pass whatever other
-        passes it reduces.
+        Starts the generator a bootstrap at one gauge draws from, seeded
+        with `seed`, any `numbers` such as a pass's cycle and number, and
+        the gauge's key, so a run draws the same resamples for each whatever
+        else it reduces.
         """
-        return default_rng([self.seed, cycle, number, *station.encode()])
+        return default_rng([self.seed, *numbers, *station.encode()])
 
     @model_validator(mode="after")
     def each_level_is_named_once(self) -> Self:

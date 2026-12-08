@@ -36,7 +36,7 @@ A step reading a directory under `data/` reads it through a snapshot, which hold
 - `samples`, of the samples table once it brings the table up to date, which `coasts`, `heights`, `selection`, and `sweep` read
 - `geoid`, of the GEOID18 grid, which `heights` and `sweep` read
 - `gnss`, of the Nevada Geodetic Laboratory's table of GNSS station velocities, which `heights` reads
-- `series`, of each gauge's series, one for each gauge the catalog holds, which `pairings` reads once for the `pairs`, `screens`, `constituents`, `gaps`, and `outages` tables it splits into, and which `checks` reads at each NOAA station for the `references` and `shortened` tables
+- `series`, of each gauge's series, one for each gauge the catalog holds, which `pairings` reads once for the `pairs`, `screens`, `constituents`, `gaps`, and `outages` tables it splits into, which `checks` reads at each NOAA station for the `references` and `shortened` tables, and which `warming` reads at Machias and at Cutler Farris Wharf for the `correction`, `sensitivity`, and `sizes` tables
 
 Those steps, `catalog`, `harmonics`, and `ratings`, which read the tables the package ships, and each saver writing a table into a run's directory are computed on every run, since no key covers the files they read or write. Since `tracks` reads the snapshot of the parts in place of the settings, its result is read back whatever setting moves that the fetch's request leaves out. A run naming no step leaves out the `sweep` step and every step reading it, which a run computes only where it names one of them, since the sweep reduces every pass at the scored gauges under each setting its grid writes down.
 
