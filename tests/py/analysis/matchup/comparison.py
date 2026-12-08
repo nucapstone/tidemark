@@ -753,9 +753,9 @@ def test_the_hourly_levels_average_each_hour_and_leave_out_a_failed_reading(
     data       : Store
 ):
     """
-    Asserts that each hour holds the mean of its kept readings in whole
-    centimeters, counted from the hour of the first, and that an hour whose
-    only reading a QARTOD test fails ends the run.
+    Asserts that the span holds the lowest and the highest mean of its hours'
+    kept readings in whole centimeters, counted from the hour of the first,
+    and that an hour whose only reading a QARTOD test fails ends the run.
     """
     series = flagged(
         flags   = [GOOD, GOOD, GOOD, FAIL],
@@ -766,8 +766,8 @@ def test_the_hourly_levels_average_each_hour_and_leave_out_a_failed_reading(
     leveled = comparison.leveled(series)
 
     assert leveled["first"] == "2025-06-01T00"
-    assert len(leveled["hours"]["level"]) == 2
-    assert leveled["hours"]["level"][1] - leveled["hours"]["level"][0] == 150
+    assert leveled["hours"]["low"] == [150]
+    assert leveled["hours"]["high"] == [300]
 
 
 @mark.data

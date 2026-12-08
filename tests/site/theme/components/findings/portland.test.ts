@@ -56,7 +56,7 @@ describe('Portland\'s passes', () => {
 
   test('bins the hourly levels so the lowest and highest reach the band\'s ends', () => {
     const levels = HOURLY_KNOWN
-    const bins   = bandedHours(HOURLY.first, HOURLY.first + (levels.length - 1) * 36e5, 100).filter(bin => bin !== undefined)
+    const bins   = bandedHours(HOURLY.first, HOURLY.first + HOURLY.low.length * HOURLY.every * 36e5, 100).filter(bin => bin !== undefined)
     expect(Math.min(...bins.map(bin => bin[0]))).toBe(Math.min(...levels))
     expect(Math.max(...bins.map(bin => bin[1]))).toBe(Math.max(...levels))
   })

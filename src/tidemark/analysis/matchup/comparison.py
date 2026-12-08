@@ -47,6 +47,12 @@ The key the catalog files the NOAA station at Portland under, whose level the
 offsets page draws against each pass over it.
 """
 
+LEVEL_SPAN = 8
+"""
+The hours each span of the levels `Comparison.leveled` writes covers, which
+keeps each list of them within the points the sandbox draws.
+"""
+
 
 class ComparedTables(Tables):
     """
@@ -514,19 +520,21 @@ class Comparison(ComparedTables):
 
     def leveled(self, series: GaugeSeries) -> dict[str, object]:
         """
-        Writes the hourly level of NOAA's station at Portland that the
-        offsets page draws between the passes, the mean of each hour's
-        readings the screens keep, over the days from the first pass to
-        the last.
+        Writes the lowest and the highest hourly level of NOAA's station at
+        Portland that the offsets page draws between the passes, over each
+        span of `LEVEL_SPAN` hours from the first pass's day to the last
+        pass's, where an hour's level is the mean of its readings the screens
+        keep, which holds each list to the points the sandbox draws.
 
         Args:
             series: The series of the station at Portland.
 
         Returns:
-            The hour of the first level under `first` and the levels from it,
-            one for each hour, in whole centimeters on NAVD 88 under
-            `hours`, in a table whose one list is `level`, with none for an hour the
-            screens leave empty.
+            The hour of the first span under `first`, the hours in each span
+            under `every`, and the lowest and the highest level of each span,
+            in whole centimeters on NAVD 88, under `low` and `high` in a
+            table whose lists each hold one level per span, with none for a
+            span whose hours the screens leave empty.
         """
         times  = self.traces.filter(col(KEY) == PORTLAND)["time"]
         hourly = (
@@ -543,9 +551,15 @@ class Comparison(ComparedTables):
                   )
         )
 
+        spans = (
+            hourly.group_by_dynamic("time", every=f"{LEVEL_SPAN}h", start_by="datapoint")
+                  .agg(low=col("level").min(), high=col("level").max())
+        )
+
         return {
             "first" : f"{hourly['time'].min():%Y-%m-%dT%H}",
-            "hours" : {"level": hourly["level"].to_list()}
+            "every" : LEVEL_SPAN,
+            "hours" : {"low": spans["low"].to_list(), "high": spans["high"].to_list()}
         }
 
     def most(self, catalog: Catalog) -> str:
