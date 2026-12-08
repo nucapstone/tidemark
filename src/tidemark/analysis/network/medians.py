@@ -27,6 +27,19 @@ BASELINE = {
     "passes" : int,
     KEY      : str
 }
+"""
+The columns of the baseline `Medians.baseline` returns.
+"""
+
+
+CURVE = {
+    "estimate" : float,
+    "high"     : float,
+    "low"      : float,
+    "n"        : int,
+    "order"    : str,
+    KEY        : str
+}
 
 
 class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -177,18 +190,6 @@ def weighted_median(values: NDArray, weights: NDArray) -> NDArray:
     )[..., 0]
 
 
-"""
-The columns of the baseline `Medians.baseline` returns.
-"""
-
-CURVE = {
-    "estimate" : float,
-    "high"     : float,
-    "low"      : float,
-    "n"        : int,
-    "order"    : str,
-    KEY        : str
-}
 """
 The columns of the curves `Medians.curves` returns.
 """

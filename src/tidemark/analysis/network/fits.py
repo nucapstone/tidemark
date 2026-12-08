@@ -9,7 +9,7 @@ the steps in `tidemark.analysis.network.steps` to read.
 from functools            import cached_property
 from numpy                import abs, arange, array, bincount, concatenate, full, isfinite, nan, ndarray, ones, quantile
 from numpy                import repeat, where, zeros
-from numpy.random         import default_rng
+from numpy.random         import Generator, default_rng
 from polars               import DataFrame, col
 from pydantic             import BaseModel, InstanceOf
 from scipy.sparse         import coo_array, csr_array, diags_array, vstack
@@ -137,7 +137,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         priors = self.priors.filter(col(KEY).is_in(stations))
         count  = rows["pass_index"].max() + 1
         size   = len(stations)
-        s      = array([stations.index(one) for one in rows[KEY]], dtype=int)
+        places = {one: index for index, one in enumerate(stations)}
+        s      = array([places[one] for one in rows[KEY]], dtype=int)
         p      = rows["pass_index"].to_numpy().astype(int)
         x      = rows["cross_track"].to_numpy()
         n      = len(rows)
@@ -151,7 +152,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ),
             shape = (n, size + 2 * count)
         )
-        owned = array([stations.index(one) for one in priors[KEY]], dtype=int)
+        owned = array([places[one] for one in priors[KEY]], dtype=int)
         known = coo_array(
             (ones(len(owned)), (arange(len(owned)), owned)),
             shape = (len(owned), size + 2 * count)
@@ -207,15 +208,9 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         size   = len(system.stations)
         rng    = default_rng(seed)
         draws  = array(
-            [
-                self.solve(
-                    bincount(
-                        rng.integers(system.count, size=system.count),
-                        minlength = system.count
-                    )
-                )[:size]
-                for _ in range(resamples)
-            ]
+            [self.solve(resample(count=system.count, rng=rng))[:size] for _ in range(
+                resamples
+            )]
         )
         low, high = quantile(draws, [(1 - LEVEL) / 2, (1 + LEVEL) / 2], axis=0)
 
@@ -287,11 +282,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     self.held(
                         station = station,
                         used    = used,
-                        counts  =
-                        bincount(
-                            rng.integers(system.count, size=system.count),
-                            minlength = system.count
-                        )
+                        counts  = resample(count=system.count, rng=rng)
                     )
                     for _ in range(resamples)
                 ]
@@ -381,4 +372,11 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
 
         return theta
+
+
+def resample(*, count: int, rng: Generator) -> ndarray:
+    """
+    Draws `count` passes with replacement, as how many times each is drawn.
+    """
+    return bincount(rng.integers(count, size=count), minlength=count)
 
