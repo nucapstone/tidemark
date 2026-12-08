@@ -279,8 +279,9 @@ class Sampling(Request):
         """
         Hashes each definition in `definitions` and each module holding
         one, as `digest` hashes each, from the source of each module in
-        `modules`, kept once per source so a process reads each digest once
-        while a module rewritten in place reads its new digest.
+        `modules`, caching the result on that source, so each source is
+        hashed once per process and a module rewritten in place is hashed
+        again.
         """
         trees = {module: parse(source) for module, source in modules}
         held  = {
