@@ -536,13 +536,19 @@ class ErddapRanges(Ranges):
 
         return joined if joined.long or len(recent) >= 30 else None
 
-    def carry(self, asked: Range, partial: Path, request: ErddapRequest) -> int:
+    def carry(
+        self,
+        held    : LazyFrame,
+        partial : Path,
+        request : ErddapRequest
+    ) -> int:
         """
-        Adds to the answer to `asked` that `partial` holds each reading the
-        directory holds inside `asked` on a day the answer holds no reading
-        for, since the ERDDAP no longer serving a day does not remove its
-        readings. An answer holding no reading is left as it is, for `keep`
-        to set aside.
+        Adds to the answer that `partial` holds each reading of `held` on a
+        day the answer holds no reading for, since the ERDDAP no longer
+        serving a day does not remove its readings, leaving empty each
+        column of `request` that `held` lacks and dropping each column it
+        names that `request` does not. An answer holding no reading is left
+        as it is, for `keep` to set aside.
 
         Returns:
             How many readings it added.
@@ -556,8 +562,7 @@ class ErddapRanges(Ranges):
         answer = read_parquet(partial)
         day    = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
         absent = (
-            self.inside(asked)
-                .filter(~day.is_in(answer.select(day)["time"].implode()))
+            held.filter(~day.is_in(answer.select(day)["time"].implode()))
                 .collect()
         )
 
@@ -734,7 +739,8 @@ class ErddapRanges(Ranges):
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
         for, as a range the directory holds, once `prepare` has readied
         the directory for it, as `keep` sets out, with the readings `carry`
-        adds.
+        adds from the directory as it stood before `prepare`, which empties it
+        where `manifest.json` records other columns.
 
         Returns:
             How many readings the answer holds, those `carry` added aside, and
@@ -746,9 +752,14 @@ class ErddapRanges(Ranges):
             HTTPError: When the server refuses the query, as
                        `ErddapRequest.save` sets out.
         """
+        held = self.inside(asked)
+
+        if not Store.matches(self.directory, request):
+            held = held.collect().lazy()
+
         self.prepare(request)
         request.save(asked, partial := self.unfinished(asked))
-        carried = self.carry(asked, partial, request)
+        carried = self.carry(held, partial, request)
 
         answer = self.keep(asked)
 

@@ -873,6 +873,37 @@ def test_a_dataset_publishing_other_columns_is_fetched_whole_on_a_join_or_refres
     ]
 
 
+def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the first
+    three days of June, whose dataset now publishes a flag column
+    `manifest.json` does not record and whose answer omits the second day,
+    keeps the reading of the second day beside the answered ones, leaves
+    the flag column empty there, and counts only the answered readings as
+    added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(
+        ErddapRecord,
+        erddap_info(flagged=True),
+        erddap_series([0.2, 0.5], [0, 60 * 48], qartod_qc_rollup=[3, 1])
+    )
+    fetched = bath.fetch(refresh=True)
+    kept    = bath.ranges.inside(Range.whole(frozen)).collect().sort("time")
+
+    assert fetched.added == 2
+    assert kept["navd88_meters"].to_list() == [0.2, 0.3, 0.5]
+    assert kept["qartod_qc_rollup"].to_list() == [3, None, 1]
+
+
 def test_a_fetch_writes_a_range_held_with_snappy_again_with_zstd_asking_for_no_reading(
     answering : Answering,
     bath      : ErddapSeries
