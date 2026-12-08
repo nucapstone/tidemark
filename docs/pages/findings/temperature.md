@@ -24,7 +24,7 @@ No radar stands beside any other low-cost gauge, so each gauge is set against th
 
 <!-- tidemark-temperature-control -->
 
-The difference between the radar at Machias, which reads the distance to the water without sound, and Cutler Farris Wharf, 20.2 km away, changes by 1.24 mm, with a 95% interval from 0.71 to 1.80 mm, for each degree Celsius. The monthly means of the part of that difference the fit gives the season and the air temperature span 5.4 cm at the passes, against 1.1 cm for the ultrasonic gauge against the radar. The radar's share against the station is 0.00, with a 95% interval from −0.06 to 0.06, and the share's interval lies wholly above 0 at Fore River, Portland among the gauges against a NOAA station.
+The difference between the radar at Machias, which reads the distance to the water without sound, and Cutler Farris Wharf, 20.2 km away, changes by 1.24 mm, with a 95% interval from 0.71 to 1.80 mm, for each degree Celsius. The monthly means of the part of that difference the fit gives the season and the air temperature span 6.1 cm at the passes, against 1.1 cm for the ultrasonic gauge against the radar. The radar's share against the station is 0.00, with a 95% interval from −0.06 to 0.06, and the share's interval lies wholly above 0 at Fore River, Portland among the gauges against a NOAA station.
 
 <!-- /tidemark-temperature-control -->
 
@@ -39,19 +39,19 @@ Each low-cost gauge against its nearest NOAA station, the distance in kilometers
 
 | **Gauge** | **Station** | **Distance** | **Air** | **Interval** | **Daily** | **Seasonal** | **Share** | **Interval** |
 |---|---|---|---|---|---|---|---|---|
-| Cape Neddick River at Shore Road, York | Seavey Island | 16.4 | −0.27 | −0.53 to −0.02 | 1.2 | 3.0 | −0.08 | −0.15 to −0.01 |
-| Chebeague Island | Portland | 11.5 | 0.49 | 0.02 to 1.00 | 0.7 | 5.8 | 0.02 | −0.02 to 0.06 |
+| Cape Neddick River at Shore Road, York | Seavey Island | 16.4 | −0.27 | −0.53 to −0.02 | 1.2 | 3.1 | −0.08 | −0.15 to −0.01 |
+| Chebeague Island | Portland | 11.5 | 0.49 | 0.02 to 1.00 | 0.7 | 5.9 | 0.02 | −0.02 to 0.06 |
 | Damariscotta River, East Boothbay | Portland | 57.8 | −0.12 | −0.43 to 0.21 | 1.4 | 2.1 |  |  |
 | Department of Marine Resources, Boothbay Harbor | Portland | 52.7 | 0.27 | 0.08 to 0.45 | 1.2 | 1.5 |  |  |
 | Fore River, Portland | Portland | 5.3 | −0.05 | −0.42 to 0.34 | 0.9 | 2.8 | 0.32 | 0.18 to 0.44 |
 | Jordan's Pier, Milbridge | Bar Harbor | 30.8 | 0.03 | −0.12 to 0.19 | 1.0 | 0.7 | 0.02 | −0.01 to 0.05 |
 | Kennebunkport | Seavey Island | 37.0 | 0.24 | 0.03 to 0.49 | 0.4 | 1.0 | −0.07 | −0.10 to −0.04 |
-| Machias, radar | Cutler Farris Wharf | 20.2 | 1.24 | 0.71 to 1.80 | 0.3 | 5.4 | 0.00 | −0.06 to 0.06 |
-| Machias, ultrasonic | Cutler Farris Wharf | 20.2 | 0.63 | 0.18 to 1.12 | 0.9 | 5.1 | −0.02 | −0.08 to 0.05 |
-| Maine Maritime Museum, Bath | Portland | 43.3 | 1.15 | 0.42 to 1.78 | 0.7 | 7.5 |  |  |
+| Machias, radar | Cutler Farris Wharf | 20.2 | 1.24 | 0.71 to 1.80 | 0.3 | 6.1 | 0.00 | −0.06 to 0.06 |
+| Machias, ultrasonic | Cutler Farris Wharf | 20.2 | 0.63 | 0.18 to 1.12 | 0.9 | 5.4 | −0.02 | −0.08 to 0.05 |
+| Maine Maritime Museum, Bath | Portland | 43.3 | 1.15 | 0.42 to 1.78 | 0.7 | 7.3 |  |  |
 | Port Clyde, St. George | Portland | 84.5 | 0.40 | −0.14 to 0.99 | 0.6 | 5.3 | −0.05 | −0.10 to 0.00 |
 | Stonington Harbor | Bar Harbor | 45.1 | −0.53 | −0.80 to −0.26 | 0.8 | 2.0 | −0.06 | −0.08 to −0.03 |
-| Town Pier, Jonesport | Cutler Farris Wharf | 33.5 | 0.52 | 0.05 to 1.01 | 0.2 | 4.3 |  |  |
+| Town Pier, Jonesport | Cutler Farris Wharf | 33.5 | 0.52 | 0.05 to 1.01 | 0.2 | 4.4 |  |  |
 | Verona Bridge, Bucksport | Bar Harbor | 50.4 | 1.08 | 0.60 to 1.60 |  |  | −0.01 | −0.05 to 0.02 |
 
 <!-- /tidemark-temperature-network -->
