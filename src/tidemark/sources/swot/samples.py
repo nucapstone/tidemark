@@ -408,14 +408,17 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @staticmethod
     def conditions(config: PipelineConfig, level: Level) -> Expr:
         """
-        Reads whether each sample of `level` meets the quality, coast,
-        and surface conditions, as `SampleSchema.selected` reads each one,
-        from columns the samples files hold, a condition the level carries
-        nothing for keeping the sample.
+        Reads whether each sample of `level` meets the quality, surface,
+        coast, and cross-track conditions, as `SampleSchema.selected` reads
+        each one, from columns the samples files hold, a condition the level
+        carries nothing for keeping the sample.
         """
-        *_, quality, coast, surface = SampleSchema.selected(config, level)
+        *_, quality, surface, coast, track = SampleSchema.selected(config, level)
 
-        return all_horizontal(quality, coast.fill_null(True), surface.fill_null(True))
+        return all_horizontal(
+            quality,
+            *(condition.fill_null(True) for condition in (surface, coast, track))
+        )
 
     @classmethod
     def folder(cls) -> Path:
@@ -468,9 +471,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         tables   : Iterable[Path]
     ) -> LazyFrame:
         """
-        Reads every sample of `tables` within `meters` of a gauge beside the
-        gauge's key and its distance in meters, measured as `Reach` measures
-        a reach, one row for each gauge a sample sits near.
+        Reads every sample of `tables` within `meters` of a gauge beside
+        the gauge's key and its distance in meters, measured as `Reach`
+        measures a reach, and how far east and north of the gauge it sits,
+        as `Position.track_offsets` splits the angle toward it along true
+        north, one row for each gauge a sample sits near.
 
         The files are read through one scan, and each sample is joined, on
         the cell of a grid holding it, to every gauge in that cell or one
@@ -494,9 +499,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             step collects it, holding no row where `tables` names no file.
         """
         north_south, east_west = Reach.spans(stations["latitude"], meters)
-        north = col("latitude")
-        east  = col("longitude")
-        cells = {
+        north         = col("latitude")
+        east          = col("longitude")
+        gauge         = Position(col("gauge_latitude"), col("gauge_longitude"))
+        along, across = gauge.track_offsets(0.0, Position(north, east))
+        cells         = {
             "band"  : (north // north_south).cast(Int64),
             "strip" : (east // east_west).cast(Int64)
         }
@@ -528,11 +535,13 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             .join(gauges.lazy(), build_side="force_right", on=list(cells))
             .drop(*cells)
             .with_columns(
-                distance = Reach.RADIUS * Position(north, east).separation(
-                    Position(col("gauge_latitude"), col("gauge_longitude"))
-                )
+                distance = Reach.RADIUS * Position(north, east).separation(gauge)
             )
             .filter(col("distance") <= meters)
+            .with_columns(
+                east  = Reach.RADIUS * across,
+                north = Reach.RADIUS * along
+            )
         )
 
     def nearby(
@@ -595,6 +604,8 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "latitude",
                     "longitude",
                     "distance",
+                    "east",
+                    "north",
                     *SampleSchema.selected(config, level)
                 )
                 for level, rows in gathered.items()
@@ -603,7 +614,7 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             usable = all_horizontal(
                 col("height_ellipsoid").is_not_null(),
                 "quality",
-                col("coast", "surface").fill_null(True)
+                col("coast", "surface", "track").fill_null(True)
             )
         )
 

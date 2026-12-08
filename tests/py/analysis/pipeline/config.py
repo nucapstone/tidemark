@@ -22,19 +22,31 @@ from common.tasks    import ManifestWriter
 from contextlib      import chdir
 from datetime        import UTC, date, datetime
 from fnmatch         import fnmatch
-from numpy           import array, nan
 from pathlib         import Path
 from polars          import DataFrame, Int64
 from pydantic        import TypeAdapter, ValidationError
-from pytest          import MonkeyPatch, approx, mark, param, raises
-from scipy.special   import ndtri
+from pytest          import MonkeyPatch, mark, param, raises
 
 from tidemark.analysis.pipeline        import config
 from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
-from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, read, to_kebab
-from tidemark.analysis.pipeline.config import written
+from tidemark.analysis.pipeline.config import Reference, Span, Surface, Uncertainty, Variant, read, to_kebab, written
 from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
+
+
+@mark.usefixtures("data")
+def test_a_cross_track_window_holding_no_sample_is_refused():
+    """
+    Asserts that a cross-track window whose outer edge sits on or inside its
+    inner edge is reported, while one that opens is kept.
+    """
+    assert PipelineConfig(
+        max_cross_track_m = 60_000,
+        min_cross_track_m = 10_000
+    ).max_cross_track_m == 60_000
+
+    with raises(ValidationError, match="holds no sample"):
+        PipelineConfig(max_cross_track_m=10_000, min_cross_track_m=10_000)
 
 
 @mark.usefixtures("data")
@@ -292,17 +304,6 @@ def test_refuses_a_key_the_model_does_not_declare(manifest: ManifestWriter):
         PipelineConfig()
 
 
-def test_the_clipped_median_drops_a_height_past_two_deviations():
-    """
-    Asserts that the clipped reduction drops the height further than two
-    deviations from the median before taking the median of the rest.
-    """
-    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0])
-
-    assert Reduction.CLIPPED.kept(heights).tolist() == [True] * 5 + [False]
-    assert Reduction.CLIPPED.center(heights) == approx(0.0)
-
-
 @mark.usefixtures("data")
 def test_a_file_is_parsed_once_however_many_models_read_it(
     manifest    : ManifestWriter,
@@ -363,17 +364,6 @@ def test_the_file_is_read_from_the_install_record(
 
     with chdir(elsewhere):
         assert PipelineConfig().radius_m == 375
-
-
-def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
-    """
-    Asserts that the deviation is the median distance of the heights from
-    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
-    it was.
-    """
-    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
-        1 / ndtri(0.75)
-    )
 
 
 @mark.parametrize(
@@ -496,17 +486,6 @@ def test_each_uncertainty_names_a_column_of_the_heights_table(uncertainty: Uncer
     assert uncertainty.column in PassHeightSchema.columns()
 
 
-def test_the_median_keeps_every_height_and_takes_their_median():
-    """
-    Asserts that the median reduction keeps every height that holds a value
-    and takes the median of all of them, an outlier included.
-    """
-    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0, nan])
-
-    assert Reduction.MEDIAN.kept(heights).tolist() == [True] * 6 + [False]
-    assert Reduction.MEDIAN.center(heights) == approx(0.005)
-
-
 @mark.usefixtures("data")
 def test_surfaces_out_of_sorted_order_are_refused():
     """
@@ -557,20 +536,6 @@ def test_the_surfaces_are_every_meaning_the_surface_flag_declares():
     meanings the product's surface classification flag declares.
     """
     assert {*Surface} == {*FLAGS["ancillary_surface_classification_flag"].split()}
-
-
-@mark.parametrize("reduction", list(Reduction))
-def test_a_reduction_reads_each_row_of_heights_on_its_own(reduction: Reduction):
-    """
-    Asserts that a reduction handed rows of heights, as the bootstrap hands
-    it every resample at once, reduces each row as it reduces that row
-    alone.
-    """
-    rows = array([[0.0, 0.01, -0.01, 0.02, -0.02, 5.0], [1.0, 1.1, 0.9, 1.2, 0.8, 1.0]])
-
-    assert reduction.center(rows).tolist() == approx(
-        [float(reduction.center(row)) for row in rows]
-    )
 
 
 @mark.parametrize(

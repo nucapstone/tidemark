@@ -18,10 +18,11 @@ from scipy.stats     import bootstrap
 from typing          import Self
 
 from tidemark.analysis.matchup.changes    import Change
-from tidemark.analysis.pipeline.config    import PipelineConfig, Reduction
+from tidemark.analysis.pipeline.config    import PipelineConfig
 from tidemark.analysis.temperature.frames import TERMS
 from tidemark.sources.gauges.frames       import AirFrame, KEY, SeriesFrame, SeriesSchema
 from tidemark.sources.gauges.schemas      import CoopsStretch
+from tidemark.sources.swot.heights        import Gathered
 
 
 class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -309,7 +310,7 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         rate checks flagged, leaves out every reading on a day `changes`
         spans before rounding its instant, then drops each instant whose
         difference sits further from the median than the standard deviations
-        `screen_deviations` names, each read as `Reduction.deviation` reads
+        `screen_deviations` names, each read as `Gathered.deviation` reads
         one.
 
         The sensor's elevation is the level the ultrasonic gauge reports
@@ -403,7 +404,7 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
 
         median = joined["difference"].median()
-        spread = Reduction.deviation(joined["difference"].to_numpy())
+        spread = Gathered.deviation(joined["difference"].to_numpy())
         kept   = joined.filter(
             (col("difference") - median).abs() <= config.screen_deviations * spread
         )

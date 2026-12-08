@@ -20,6 +20,21 @@ stations whose predictions it fetches, and a --reach-m or --unsmoothed-reach-m
 the box it cuts the database to.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --clip-deviations FLOAT      The most standard deviations a sample's height  │
+│                              may sit from the median of its pass's samples   │
+│                              at one gauge for the reduction to keep it, each │
+│                              standard deviation read as the median absolute  │
+│                              deviation of those heights scaled by            │
+│                              1/Φ⁻¹(3/4), about 1.4826, or none to keep every │
+│                              sample. Bazzi and colleagues dropped every      │
+│                              sample past two standard deviations read this   │
+│                              way before comparing an acquisition with a      │
+│                              gauge, and Lichtman and colleagues every sample │
+│                              of a pass past three median absolute            │
+│                              deviations, about two standard deviations over  │
+│                              normally distributed heights, whereas           │
+│                              Vega-Gimenez and colleagues filtered outliers   │
+│                              at 3.5 median absolute deviations.              │
 │ --collection-short-name STR  The Earthdata name of the SWOT data collection  │
 │                              every pass is taken from. The default names     │
 │                              PO.DAAC's SWOT Level 2 KaRIn Low Rate Sea       │
@@ -115,17 +130,24 @@ the box it cuts the database to.
 │                              of the change. A window shortens to the whole   │
 │                              repeats the samples on the shorter side span.   │
 │                              [default: 4]                                    │
+│ --max-cross-track-m INT      The farthest in meters from the satellite's     │
+│                              nadir track a usable sample lies, or none to    │
+│                              keep a sample however far out the product       │
+│                              declares it valid. JPL's SWOT Science Data      │
+│                              Products User Handbook, JPL D-109532, gives     │
+│                              each half swath as the 50 km from 10 to 60 km   │
+│                              beside the track.                               │
 │ --max-deviations FLOAT       The most standard deviations a pass's residual  │
 │                              may sit from the median of every residual at    │
 │                              its gauge for the comparison to keep the pass,  │
 │                              3 by default, each standard deviation read as   │
 │                              the median absolute deviation of those          │
 │                              residuals scaled by 1/Φ⁻¹(3/4), about 1.4826,   │
-│                              as the clipped reduction reads one. Lichtman    │
-│                              and colleagues counted a difference between     │
-│                              SWOT and a gauge an outlier past three median   │
-│                              absolute deviations, once its slope with the    │
-│                              water level came out. [default: 3.0]            │
+│                              as the clip_deviations setting reads one.       │
+│                              Lichtman and colleagues counted a difference    │
+│                              between SWOT and a gauge an outlier past three  │
+│                              median absolute deviations, once its slope with │
+│                              the water level came out. [default: 3.0]        │
 │ --min-coast-distance-m INT   A distance in meters out to sea from the        │
 │                              OpenStreetMap coastline that a usable sample    │
 │                              keeps, 1 by default, the least whole distance   │
@@ -133,6 +155,10 @@ the box it cuts the database to.
 │                              where the coastline's negative distances hold   │
 │                              the rivers upstream of their mouths, and zero   │
 │                              keeps every sample. [default: 1]                │
+│ --min-cross-track-m INT      The nearest in meters to the satellite's nadir  │
+│                              track a usable sample lies, 0 by default, which │
+│                              keeps every sample however near the track.      │
+│                              [default: 0]                                    │
 │ --min-passes INT             The fewest passes a row of the findings tables  │
 │                              rests on, each holding at least min_samples     │
 │                              samples at one gauge, and the fewest each       │
@@ -170,7 +196,9 @@ the box it cuts the database to.
 │ --reduction CHOICE           How the samples of one pass at one gauge reduce │
 │                              to one height, by default their median, which   │
 │                              the closest comparisons with gauges take.       │
-│                              [choices: clipped, median] [default: median]    │
+│                              [choices: gaussian, inverse-distance, linear,   │
+│                              mean, median, nearest, plane, weighted]         │
+│                              [default: median]                               │
 │ --reference CHOICE           A height reference, NAVD 88 by default, the     │
 │                              datum every gauge series reads on, Bar Harbor's │
 │                              through the offset the station catalog measures │
@@ -188,8 +216,9 @@ the box it cuts the database to.
 │                              at one instant may sit from the median of every │
 │                              such difference for the air temperature fit to  │
 │                              keep the instant, 10 by default, each standard  │
-│                              deviation read as Reduction.deviation reads     │
-│                              one. [default: 10.0]                            │
+│                              deviation read as Gathered.deviation in         │
+│                              tidemark.sources.swot.heights reads one.        │
+│                              [default: 10.0]                                 │
 │ --seed INT                   The seed the random draws of the bootstrap, of  │
 │                              each jump's resamples, of the stretches the     │
 │                              anchors hide, and of the air temperature fit's  │
