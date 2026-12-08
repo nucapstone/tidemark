@@ -6,9 +6,9 @@ each reads, the reduction and the uncertainty the settings name, and the
 columns it leaves empty for a level stating no random error.
 """
 
-from dataclasses   import replace
+from dataclasses   import fields, replace
 from math          import pi, sqrt
-from numpy         import arange, array, full, moveaxis, nan
+from numpy         import arange, array, exp, full, hypot, isnan, nan, nanmedian, stack
 from numpy.random  import default_rng
 from pytest        import approx, mark
 from scipy.special import ndtri
@@ -17,13 +17,15 @@ from scipy.stats   import bootstrap
 from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference, Uncertainty
 from tidemark.sources.swot.heights     import Gathered
 
+pytestmark = mark.usefixtures("data")
+
 HEIGHTS = [-27.00, -27.02, -26.98, -27.01, -26.99, -27.03, -26.97, -27.00]
 
 
 def gathered(error: float = 0.03, heights: list[float] = HEIGHTS) -> Gathered:
     """
     Gathers one sample for each of `heights` on NAVD 88, each `error` in
-    random error, 100 meters further from the gauge than the one before,
+    random error, 100 meters further east of the gauge than the one before,
     and measured a tenth of a second after it, beside a frame change of 1.1
     m and a geoid height of -28 m at every sample, which places each 29.1 m
     lower on the ellipsoid.
@@ -32,9 +34,11 @@ def gathered(error: float = 0.03, heights: list[float] = HEIGHTS) -> Gathered:
 
     return Gathered(
         distances = 100.0 * arange(1, count + 1),
+        east      = 100.0 * arange(1, count + 1),
         errors    = full(count, error),
         heights   = array(heights),
         instants  = 1_000_000 + 100_000 * arange(count),
+        north     = full(count, 0.0),
         terms     = {
             "frame_shift"      : full(count, 1.1),
             "geoid_height"     : full(count, -28.0),
@@ -43,34 +47,40 @@ def gathered(error: float = 0.03, heights: list[float] = HEIGHTS) -> Gathered:
     )
 
 
-@mark.usefixtures("data")
-def test_the_height_is_the_median_of_the_samples_beside_their_spread_and_count():
+def grid(heights: list[float], errors: list[float] | None = None) -> Gathered:
     """
-    Asserts that the row carries the median height, the median absolute
-    deviation around it, the count of samples, and their mean distance.
+    Gathers one sample for each of `heights` on a square grid of 250 meters
+    whose center is the gauge, read in rows from the southwest, each with
+    the random error `errors` names, or 3 cm where it names none.
     """
-    row = gathered().reduced(PipelineConfig(), default_rng(0))
+    east, north = (
+        array([-250.0, 0.0, 250.0] * 3),
+        array([-250.0] * 3 + [0.0] * 3 + [250.0] * 3)
+    )
 
-    assert row["height_navd88"] == approx(-27.0)
-    assert row["mad"] == approx(0.015)
-    assert row["samples"] == 8
-    assert row["mean_distance"] == approx(450.0)
+    return Gathered(
+        distances = hypot(east, north),
+        east      = east,
+        errors    = array(errors or [0.03] * 9),
+        heights   = array(heights),
+        instants  = 1_000_000 + 100_000 * arange(9),
+        north     = north,
+        terms     = {}
+    )
 
 
-@mark.usefixtures("data")
-def test_the_instants_run_from_the_first_kept_sample_to_the_last():
+def test_a_level_stating_no_random_error_leaves_its_columns_empty():
     """
-    Asserts that the row names the first and the last instant a kept sample
-    was measured at, beside the median of every such instant.
+    Asserts that samples carrying no random error leave the product's own
+    uncertainty, the median random error, and the spread excess empty.
     """
-    row = gathered().reduced(PipelineConfig(), default_rng(0))
+    row = gathered(error=nan).reduced(PipelineConfig(), default_rng(0))
 
-    assert row["time_start"] == 1_000_000
-    assert row["time_end"] == 1_700_000
-    assert row["time"] == 1_350_000
+    assert row["sample_uncertainty"] is None
+    assert row["uncertainty_swot"] is None
+    assert row["spread_excess"] is None
 
 
-@mark.usefixtures("data")
 def test_every_uncertainty_reads_a_quarter_of_the_samples_as_independent():
     """
     Asserts that the analytic uncertainty and the product's own each divide
@@ -86,7 +96,49 @@ def test_every_uncertainty_reads_a_quarter_of_the_samples_as_independent():
     assert row["sample_uncertainty"] == approx(0.03)
 
 
-@mark.usefixtures("data")
+def test_inverse_distance_gives_a_sample_at_the_gauge_every_weight():
+    """
+    Asserts that inverse-distance weighting reads a sample at the gauge
+    itself as the height there, and otherwise weighs the samples by their
+    inverse squared distance.
+    """
+    heights = [2.0] * 4 + [1.0] + [2.0] * 4
+    apart   = replace(grid(heights), distances=grid(heights).distances + 100)
+    weights = 1 / apart.distances**2
+
+    assert grid(heights).center(
+        PipelineConfig(reduction=Reduction.INVERSE_DISTANCE)
+    ) == approx(1.0)
+    assert apart.center(PipelineConfig(reduction=Reduction.INVERSE_DISTANCE)) == approx(
+        (weights * array(heights)).sum() / weights.sum()
+    )
+
+
+def test_linear_interpolation_gives_no_height_across_samples_on_one_line():
+    """
+    Asserts that linear interpolation gives no height where the samples lie
+    along one line through the gauge, since they span no triangle.
+    """
+    line = replace(grid(PLANE), north=grid(PLANE).north * 0.0)
+
+    assert isnan(line.center(PipelineConfig(reduction=Reduction.LINEAR)))
+
+
+def test_linear_interpolation_gives_no_height_off_the_samples():
+    """
+    Asserts that linear interpolation gives no height where the gauge lies
+    outside every triangle the samples span, and that the pass then gives
+    no row.
+    """
+    outside = replace(grid(PLANE), east=grid(PLANE).east + 1000)
+
+    assert isnan(outside.center(PipelineConfig(reduction=Reduction.LINEAR)))
+    assert outside.reduced(
+        PipelineConfig(reduction=Reduction.LINEAR),
+        default_rng(0)
+    ) is None
+
+
 def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples():
     """
     Asserts that the bootstrap's uncertainty is twice the standard error
@@ -97,7 +149,7 @@ def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples()
     row    = gathered().reduced(config, default_rng(7))
     plain  = bootstrap(
         (array(HEIGHTS),),
-        lambda heights, axis: Reduction.MEDIAN.center(moveaxis(heights, axis, -1)),
+        lambda heights, axis: nanmedian(heights, axis=axis),
         method      = "percentile",
         n_resamples = config.resamples,
         rng         = default_rng(7),
@@ -107,53 +159,7 @@ def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples()
     assert row["uncertainty_bootstrap"] == approx(2 * plain.standard_error)
 
 
-@mark.usefixtures("data")
-def test_the_same_seed_draws_the_same_bootstrap():
-    """
-    Asserts that two reductions seeded alike state the same bootstrap
-    uncertainty, so a run reproduces its own rows.
-    """
-    config = PipelineConfig()
-
-    assert (
-        gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
-        == gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
-    )
-
-
-@mark.usefixtures("data")
-def test_the_spread_excess_is_the_spread_the_random_error_leaves_unexplained():
-    """
-    Asserts that the spread excess is the samples' standard deviation with
-    their random error taken out as a variance, and nothing where the random
-    error explains it all.
-    """
-    config = PipelineConfig()
-
-    assert gathered(error=0.01).reduced(
-        config,
-        default_rng(0)
-    )["spread_excess"] == approx(
-        sqrt((0.015 / ndtri(0.75)) ** 2 - 0.01**2)
-    )
-    assert gathered(error=0.5).reduced(config, default_rng(0))["spread_excess"] == 0
-
-
-@mark.usefixtures("data")
-def test_a_level_stating_no_random_error_leaves_its_columns_empty():
-    """
-    Asserts that samples carrying no random error leave the product's own
-    uncertainty, the median random error, and the spread excess empty.
-    """
-    row = gathered(error=nan).reduced(PipelineConfig(), default_rng(0))
-
-    assert row["sample_uncertainty"] is None
-    assert row["uncertainty_swot"] is None
-    assert row["spread_excess"] is None
-
-
 @mark.parametrize("uncertainty", list(Uncertainty))
-@mark.usefixtures("data")
 def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
     uncertainty: Uncertainty
 ):
@@ -166,15 +172,40 @@ def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
     assert row["uncertainty"] == row[uncertainty.column]
 
 
-@mark.usefixtures("data")
-def test_the_clipped_reduction_leaves_an_outlier_out_of_every_column():
+def test_the_bootstrap_leaves_out_each_resample_giving_no_height():
     """
-    Asserts that a sample the clipped reduction drops counts toward neither
-    the height, the count, the distance, the instants, nor the median of a
-    term the conversion to NAVD 88 adds.
+    Asserts that the bootstrap of linear interpolation across the grid
+    around the gauge reads its standard error from the resamples that
+    keep the gauge inside their samples, where some leave it outside, over
+    heights a few centimeters apart, so the resamples that keep it differ.
+    """
+    config = PipelineConfig(reduction=Reduction.LINEAR)
+    uneven = grid([1.00, 1.02, 0.98, 1.01, 1.03, 0.99, 1.00, 0.97, 1.02])
+
+    assert uneven.reduced(config, default_rng(0))["uncertainty_bootstrap"] > 0.001
+
+
+def test_the_clip_empties_a_height_past_its_deviations():
+    """
+    Asserts that the clip empties each height further than the set number of
+    deviations from the median, and keeps every height without one.
+    """
+    heights = [0.0, 0.01, -0.01, 0.02, -0.02, 0.0, 0.01, -0.01, 5.0]
+
+    assert isnan(
+        grid(heights).clipped(PipelineConfig(clip_deviations=2)).heights
+    ).tolist() == [False] * 8 + [True]
+    assert grid(heights).clipped(PipelineConfig()).heights.tolist() == heights
+
+
+def test_the_clip_leaves_an_outlier_out_of_every_column():
+    """
+    Asserts that a sample the clip drops counts toward neither the height,
+    the count, the distance, the instants, nor the median of a term the
+    conversion to NAVD 88 adds.
     """
     row = gathered(heights=[*HEIGHTS, 5.0]).reduced(
-        PipelineConfig(reduction=Reduction.CLIPPED),
+        PipelineConfig(clip_deviations=2),
         default_rng(0)
     )
 
@@ -185,7 +216,154 @@ def test_the_clipped_reduction_leaves_an_outlier_out_of_every_column():
     assert row["time_end"] == 1_700_000
 
 
-@mark.usefixtures("data")
+# Each height is 1 m plus 1 mm for each meter east and 2 mm for each meter
+# north of the gauge, a plane every reduction reading position recovers.
+PLANE = [1.0 + 0.001 * east + 0.002 * north for north in (
+    -250, 0, 250
+) for east in (-250, 0, 250)]
+
+
+@mark.parametrize("reduction", list(Reduction))
+def test_each_reduction_reads_a_symmetric_plane_at_its_center(reduction: Reduction):
+    """
+    Asserts that each reduction reads a plane sampled evenly around the
+    gauge at the plane's height above the gauge.
+    """
+    assert grid(PLANE).center(PipelineConfig(reduction=reduction)) == approx(1.0)
+
+
+def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
+    """
+    Asserts that the deviation is the median distance of the heights from
+    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
+    it was.
+    """
+    assert Gathered.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
+        1 / ndtri(0.75)
+    )
+
+
+def test_the_gaussian_weighs_a_sample_by_half_the_radius():
+    """
+    Asserts that the Gaussian reduction weighs each sample by a Gaussian of
+    its distance whose standard deviation is half the search radius.
+    """
+    heights = [2.0] * 4 + [1.0] + [2.0] * 4
+    sample  = grid(heights)
+    weights = exp(-sample.distances**2 / (2 * 250.0**2))
+
+    assert sample.center(
+        PipelineConfig(radius_m=500, reduction=Reduction.GAUSSIAN)
+    ) == approx(
+        (weights * array(heights)).sum() / weights.sum()
+    )
+
+
+def test_the_height_is_the_median_of_the_samples_beside_their_spread_and_count():
+    """
+    Asserts that the row carries the median height, the median absolute
+    deviation around it, the count of samples, and their mean distance.
+    """
+    row = gathered().reduced(PipelineConfig(), default_rng(0))
+
+    assert row["height_navd88"] == approx(-27.0)
+    assert row["mad"] == approx(0.015)
+    assert row["samples"] == 8
+    assert row["mean_distance"] == approx(450.0)
+
+
+def test_the_instants_run_from_the_first_kept_sample_to_the_last():
+    """
+    Asserts that the row names the first and the last instant a kept sample
+    was measured at, beside the median of every such instant.
+    """
+    row = gathered().reduced(PipelineConfig(), default_rng(0))
+
+    assert row["time_start"] == 1_000_000
+    assert row["time_end"] == 1_700_000
+    assert row["time"] == 1_350_000
+
+
+def test_the_nearest_sample_ignores_an_empty_height():
+    """
+    Asserts that the nearest reduction takes the nearest sample holding a
+    height, passing over a nearer one whose height is empty.
+    """
+    heights      = [*PLANE]
+    heights[4]   = nan
+    sample       = grid(heights)
+    distances    = sample.distances.copy()
+    distances[5] = 200.0
+
+    assert replace(sample, distances=distances).center(
+        PipelineConfig(reduction=Reduction.NEAREST)
+    ) == approx(PLANE[5])
+
+
+def test_the_plane_gives_no_height_across_samples_on_one_line():
+    """
+    Asserts that the plane fit gives no height, and the pass no row, where
+    the samples lie on one line beside the gauge, since that leaves the
+    plane's tilt toward the gauge unfixed, rather than the height near zero
+    the least-norm fit gives.
+    """
+    north = arange(-2_500.0, 3_000.0, 1_000.0)
+    east  = full(6, 2_000.0)
+    line  = Gathered(
+        distances = hypot(east, north),
+        east      = east,
+        errors    = full(6, 0.03),
+        heights   = full(6, 1.0),
+        instants  = 1_000_000 + 100_000 * arange(6),
+        north     = north,
+        terms     = {}
+    )
+    config = PipelineConfig(reduction=Reduction.PLANE)
+
+    assert isnan(line.center(config))
+    assert line.reduced(config, default_rng(0)) is None
+
+
+def test_the_plane_gives_no_height_where_the_gauge_sits_far_off_a_narrow_strip():
+    """
+    Asserts that the plane fit gives no height where the samples lie on two
+    lines 10 m apart, 2 km east of the gauge, which fixes the plane's tilt
+    across them so loosely that the gauge's leverage exceeds one, though the
+    samples span a plane.
+    """
+    north = arange(-2_500.0, 3_000.0, 1_000.0)
+    east  = full(6, 2_000.0) + arange(6) % 2 * 10.0
+    strip = Gathered(
+        distances = hypot(east, north),
+        east      = east,
+        errors    = full(6, 0.03),
+        heights   = full(6, 1.0),
+        instants  = 1_000_000 + 100_000 * arange(6),
+        north     = north,
+        terms     = {}
+    )
+
+    assert isnan(strip.center(PipelineConfig(reduction=Reduction.PLANE)))
+
+
+def test_the_plane_reads_the_gauge_off_samples_on_one_side():
+    """
+    Asserts that the plane fit reads the height a plane gives at the gauge
+    from samples lying east of it alone, where the mean reads their center.
+    """
+    sample  = grid(PLANE)
+    east    = sample.east + 400
+    shifted = replace(
+        sample,
+        distances = hypot(east, sample.north),
+        east      = east,
+        heights   = east * 0.001 + sample.north * 0.002 + 1.0
+    )
+
+    assert shifted.center(PipelineConfig(reduction=Reduction.PLANE)) == approx(1.0)
+    assert shifted.center(PipelineConfig(reduction=Reduction.MEAN)) == approx(1.4)
+
+
 def test_the_row_records_the_median_of_each_term_beside_the_height():
     """
     Asserts that the row on NAVD 88 carries the median over the kept
@@ -203,3 +381,72 @@ def test_the_row_records_the_median_of_each_term_beside_the_height():
     )
     assert ellipsoid["height_ellipsoid"] == approx(-27.0)
     assert {"frame_shift", "geoid_height", "height_navd88"}.isdisjoint(ellipsoid)
+
+
+def test_the_same_seed_draws_the_same_bootstrap():
+    """
+    Asserts that two reductions seeded alike state the same bootstrap
+    uncertainty, so a run reproduces its own rows.
+    """
+    config = PipelineConfig()
+
+    assert (
+        gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
+        == gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
+    )
+
+
+@mark.parametrize("reduction", list(Reduction))
+def test_a_reduction_reads_each_stack_of_samples_on_its_own(reduction: Reduction):
+    """
+    Asserts that a reduction handed stacks of samples, as the bootstrap
+    hands it every resample at once, reduces each stack as it reduces that
+    stack alone.
+    """
+    config  = PipelineConfig(reduction=reduction)
+    samples = grid(PLANE), grid([height + 5 for height in reversed(PLANE)])
+    stacked = Gathered(
+        terms = {},
+        **{
+            field.name: stack([getattr(sample, field.name) for sample in samples])
+            for field in fields(Gathered)
+            if field.name != "terms"
+        }
+    )
+
+    assert stacked.center(config).tolist() == approx(
+        [float(sample.center(config)) for sample in samples]
+    )
+
+
+def test_the_spread_excess_is_the_spread_the_random_error_leaves_unexplained():
+    """
+    Asserts that the spread excess is the samples' standard deviation with
+    their random error taken out as a variance, and nothing where the random
+    error explains it all.
+    """
+    config = PipelineConfig()
+
+    assert gathered(error=0.01).reduced(
+        config,
+        default_rng(0)
+    )["spread_excess"] == approx(
+        sqrt((0.015 / ndtri(0.75)) ** 2 - 0.01**2)
+    )
+    assert gathered(error=0.5).reduced(config, default_rng(0))["spread_excess"] == 0
+
+
+def test_the_weighted_mean_reads_the_product_s_random_error():
+    """
+    Asserts that the weighted reduction weighs each sample by its inverse
+    squared random error, and gives no height or row where the product
+    states none.
+    """
+    heights = [1.0] * 4 + [2.0] + [1.0] * 4
+    config  = PipelineConfig(reduction=Reduction.WEIGHTED)
+
+    assert grid(heights, [0.01] * 4 + [0.02] + [0.01] * 4).center(config) == approx(
+        (8 * 1.0 + 2.0 / 4) / (8 + 1 / 4)
+    )
+    assert isnan(grid(heights, [nan] * 9).center(config))
+    assert grid(heights, [nan] * 9).reduced(config, default_rng(0)) is None

@@ -389,6 +389,39 @@ def test_a_level_3_sample_is_good_at_the_values_the_handbook_keeps(
 
 
 @mark.parametrize(
+    ("distance", "settings", "kept"),
+    [
+        param(5_000.0, {}, True, id="no window"),
+        param(
+            -5_000.0,
+            {"min_cross_track_m": 10_000},
+            False,
+            id = "inside the inner edge"
+        ),
+        param(-10_000.0, {"min_cross_track_m": 10_000}, True, id="on the inner edge"),
+        param(60_000.0, {"max_cross_track_m": 60_000}, True, id="on the outer edge"),
+        param(-61_000.0, {"max_cross_track_m": 60_000}, False, id="past the outer edge")
+    ]
+)
+@mark.parametrize("level", list(Level))
+@mark.usefixtures("data")
+def test_the_cross_track_condition_keeps_a_sample_inside_the_window_on_either_side(
+    distance : float,
+    kept     : bool,
+    level    : Level,
+    settings : dict[str, int]
+):
+    """
+    Asserts that the cross-track condition keeps a sample of either level
+    whose distance from the nadir track, on either side of it, falls within
+    the window, its edges included, and every sample where no window is set.
+    """
+    frame = DataFrame([sample(-27.0, level, cross_track=distance)])
+
+    assert selected(frame, **settings)["track"] is kept
+
+
+@mark.parametrize(
     ("coast", "setting", "kept"),
     [
         (-15_000.0, 0, True),

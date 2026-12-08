@@ -5,8 +5,9 @@ import { HEIGHTS }        from './schemas.ts'
 import { median, spread } from './statistics.ts'
 
 /**
- * How the samples of a pass reduce to one height, as `Reduction` in
- * `tidemark.analysis.pipeline.config` names each.
+ * How the samples of a pass reduce to one height, the median alone, or the
+ * median after `clip_deviations` in `tidemark.analysis.pipeline.config` drops
+ * every sample past two standard deviations.
  */
 export type Reduction = 'clipped' | 'median'
 
