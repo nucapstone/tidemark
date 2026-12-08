@@ -1,5 +1,6 @@
 import * as svg               from '@tidemark/kit/drawing'
 import { centimeters }        from '../../common/lengths.ts'
+import { bandedHours }        from '../../findings/hourly.ts'
 import * as found             from '../../findings/traces.ts'
 import { type Drawing, rule } from '../frame/kit.ts'
 
@@ -12,7 +13,7 @@ export const portland: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const traces = found.tracesAt(found.PORTLAND)
   const times  = traces.map(trace => Date.parse(trace.time))
   const [first, last] = [Math.min(...times), Math.max(...times)]
-  const hours  = found.bandedHours(first, last, w - 39)
+  const hours  = bandedHours(first, last, w - 39)
   const levels = [...found.HOURLY_KNOWN, ...traces.map(trace => trace.height)]
   const [low, high] = [Math.min(...levels), Math.max(...levels)]
   const xOf    = (time: number): number => svg.lerp(x + 20, x + w - 20, (time - first) / (last - first || 1))

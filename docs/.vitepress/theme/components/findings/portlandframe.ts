@@ -2,6 +2,7 @@ import * as svg   from '@tidemark/kit/drawing'
 import { extent } from 'd3-array'
 
 import * as gauges from '../../../lib/shared/findings/gauges.ts'
+import { type Bands, bandedHours } from '../../../lib/shared/findings/hourly.ts'
 import * as found  from '../../../lib/shared/findings/traces.ts'
 
 export type Trace = found.Trace
@@ -137,17 +138,17 @@ export function frameOf(width: number, start: number | null): Frame {
   }
 }
 
-const BANDS = new Map<string, ReturnType<typeof found.bandedHours>>()
+const BANDS = new Map<string, Bands>()
 
 /**
  * The lowest and the highest of NOAA's hourly levels across each pixel from
  * `left` to `right`, which the tide draws as a band.
  */
-export function bandOf({ at, left, right }: Frame): ReturnType<typeof found.bandedHours> {
+export function bandOf({ at, left, right }: Frame): Bands {
   const key = `${left} ${right}`
   const kept = BANDS.get(key)
   if (kept) return kept
-  const band = found.bandedHours(at(left), at(right), Math.ceil(right - left) + 1)
+  const band = bandedHours(at(left), at(right), Math.ceil(right - left) + 1)
   BANDS.set(key, band)
   return band
 }

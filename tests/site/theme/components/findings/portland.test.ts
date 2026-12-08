@@ -4,9 +4,10 @@ import { describe, expect, vi }   from 'vitest'
 
 import { figure }            from '../../../../../docs/.vitepress/lib/shared/common/lengths.ts'
 import * as gauges           from '../../../../../docs/.vitepress/lib/shared/findings/gauges.ts'
+import { bandedHours }       from '../../../../../docs/.vitepress/lib/shared/findings/hourly.ts'
 import * as found            from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
 import { PortlandPasses }    from '../../../../../docs/.vitepress/theme/components/findings/portland.tsx'
-import { frameOf }           from '../../../../../docs/.vitepress/theme/components/findings/portlandframe.ts'
+import { frameOf } from '../../../../../docs/.vitepress/theme/components/findings/portlandframe.ts'
 import { resizing, test }    from '../../../common/harness/mounting.ts'
 
 /**
@@ -55,9 +56,9 @@ describe('Portland\'s passes', () => {
 
   test('bins the hourly levels so the lowest and highest reach the band\'s ends', () => {
     const levels = found.HOURLY_KNOWN
-    const bins   = found.bandedHours(found.HOURLY.first, found.HOURLY.first + (levels.length - 1) * 36e5, 100)
-    expect(Math.min(...bins.flatMap(bin => bin ? [bin[0]] : []))).toBe(Math.min(...levels))
-    expect(Math.max(...bins.flatMap(bin => bin ? [bin[1]] : []))).toBe(Math.max(...levels))
+    const bins   = bandedHours(found.HOURLY.first, found.HOURLY.first + (levels.length - 1) * 36e5, 100).filter(bin => bin !== undefined)
+    expect(Math.min(...bins.map(bin => bin[0]))).toBe(Math.min(...levels))
+    expect(Math.max(...bins.map(bin => bin[1]))).toBe(Math.max(...levels))
   })
 
   test('folds a row for each pass shut as a table', () => {
