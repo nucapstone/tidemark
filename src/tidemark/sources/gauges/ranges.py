@@ -543,8 +543,8 @@ class ErddapRanges(Ranges):
         request : ErddapRequest
     ) -> int:
         """
-        Adds to the answer that `partial` holds each reading of `held` on a
-        day the answer holds no reading for, since the ERDDAP no longer
+        Adds to the answer that `partial` holds each reading of `held` on
+        a day the answer holds no reading for, since the ERDDAP no longer
         serving a day does not remove its readings, leaving empty each
         column of `request` that `held` lacks and dropping each column it
         names that `request` does not. An answer holding no reading is left
@@ -737,9 +737,9 @@ class ErddapRanges(Ranges):
     def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
-        for, as a range the directory holds, once `prepare` has readied
-        the directory for it, as `keep` sets out, with the readings `carry`
-        adds from the directory as it stood before `prepare`, which empties it
+        for, as a range the directory holds, once `prepare` has readied the
+        directory for it, as `keep` sets out, with the readings `carry` adds
+        from the directory as it stood before `prepare`, which empties it
         where `manifest.json` records other columns.
 
         Returns:

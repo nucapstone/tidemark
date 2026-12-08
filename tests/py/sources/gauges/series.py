@@ -320,6 +320,40 @@ def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
     ]
 
 
+def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the
+    first three days of June, whose dataset now publishes a flag column
+    `manifest.json` does not record and whose answer omits the second day,
+    keeps the reading of the second day beside the answered ones, leaves the
+    flag column empty there, and counts only the answered readings as added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(
+        ErddapRecord,
+        erddap_info(flagged=True),
+        erddap_series([0.2, 0.5], [0, 60 * 48], qartod_qc_rollup=[3, 1])
+    )
+    assert bath.fetch(refresh=True).added == 2
+
+    kept = (
+        bath.ranges.inside(Range.whole(frozen))
+            .collect()
+            .sort("time")
+    )
+
+    assert kept["navd88_meters"].to_list() == [0.2, 0.3, 0.5]
+    assert kept["qartod_qc_rollup"].to_list() == [3, None, 1]
+
+
 def test_a_fetch_counts_the_days_before_the_newest_ones_reaching_past_it_as_revised(
     answering : Answering,
     bath      : ErddapSeries,
@@ -710,28 +744,6 @@ def test_a_fetch_saving_a_range_under_the_name_one_already_takes_keeps_it(
     )["navd88_meters"].to_list() == [0.25]
 
 
-def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
-    answering : Answering,
-    bath      : ErddapSeries,
-    june      : Span,
-    stocked   : Range
-):
-    """
-    Asserts that a fetch of a gauge whose directory holds only its
-    `manifest.json` and the temporary file an interrupted fetch left asks
-    for the whole series, since only a renamed file counts as a range the
-    gauge holds.
-    """
-    interrupted = bath.directory / stocked.name
-    interrupted.rename(interrupted.with_name(f"{interrupted.name}.part"))
-    answering(ErddapRecord, erddap_info(), erddap_series())
-    bath.fetch()
-
-    assert answering.calls(ErddapRecord)[1]["url"].endswith("&time>=0.0")
-    assert list(bath.directory.glob("*.part")) == []
-    assert bath.frame(june)["navd88_meters"].to_list() == [0.259]
-
-
 @mark.usefixtures("frozen")
 def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_ranges(
     answering : Answering,
@@ -785,35 +797,26 @@ def test_a_fetch_refused_after_a_join_asks_which_columns_the_dataset_publishes_o
     assert bath.ranges.held == [scattered]
 
 
-def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_again(
+def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
     answering : Answering,
     bath      : ErddapSeries,
-    frozen    : datetime
+    june      : Span,
+    stocked   : Range
 ):
     """
-    Asserts that a fetch whose query for the columns `manifest.json` records
-    is refused, by a dataset that stopped publishing its flag column, asks
-    which columns the dataset publishes now and then for the whole series
-    with those, recording them in `manifest.json`.
+    Asserts that a fetch of a gauge whose directory holds only its
+    `manifest.json` and the temporary file an interrupted fetch left asks
+    for the whole series, since only a renamed file counts as a range the
+    gauge holds.
     """
-    saved(
-        series    = bath,
-        readings  = erddap_readings([0.2], [0], qartod_qc_rollup=[1]),
-        variables = FLAGGED
-    )
-    answering(
-        ErddapRecord,
-        erddap_refusal('Query error: Unrecognized variable="qartod_qc_rollup"'),
-        erddap_info(),
-        erddap_series([0.2], [0])
-    )
+    interrupted = bath.directory / stocked.name
+    interrupted.rename(interrupted.with_name(f"{interrupted.name}.part"))
+    answering(ErddapRecord, erddap_info(), erddap_series())
     bath.fetch()
 
-    assert answering.calls(ErddapRecord)[2]["url"].endswith("&time>=0.0")
-    assert bath.ranges.held == [Range.whole(frozen)]
-    assert from_json((bath.directory / "manifest.json").read_text())["variables"] == [
-        "navd88_meters", "time"
-    ]
+    assert answering.calls(ErddapRecord)[1]["url"].endswith("&time>=0.0")
+    assert list(bath.directory.glob("*.part")) == []
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.259]
 
 
 @mark.usefixtures("frozen")
@@ -873,35 +876,35 @@ def test_a_dataset_publishing_other_columns_is_fetched_whole_on_a_join_or_refres
     ]
 
 
-def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits(
+def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_again(
     answering : Answering,
     bath      : ErddapSeries,
     frozen    : datetime
 ):
     """
-    Asserts that a refresh of a gauge holding a reading on each of the first
-    three days of June, whose dataset now publishes a flag column
-    `manifest.json` does not record and whose answer omits the second day,
-    keeps the reading of the second day beside the answered ones, leaves
-    the flag column empty there, and counts only the answered readings as
-    added.
+    Asserts that a fetch whose query for the columns `manifest.json` records
+    is refused, by a dataset that stopped publishing its flag column, asks
+    which columns the dataset publishes now and then for the whole series
+    with those, recording them in `manifest.json`.
     """
     saved(
-        series   = bath,
-        covered  = Range.whole(utc(2025, 6, 5)),
-        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+        series    = bath,
+        readings  = erddap_readings([0.2], [0], qartod_qc_rollup=[1]),
+        variables = FLAGGED
     )
     answering(
         ErddapRecord,
-        erddap_info(flagged=True),
-        erddap_series([0.2, 0.5], [0, 60 * 48], qartod_qc_rollup=[3, 1])
+        erddap_refusal('Query error: Unrecognized variable="qartod_qc_rollup"'),
+        erddap_info(),
+        erddap_series([0.2], [0])
     )
-    fetched = bath.fetch(refresh=True)
-    kept    = bath.ranges.inside(Range.whole(frozen)).collect().sort("time")
+    bath.fetch()
 
-    assert fetched.added == 2
-    assert kept["navd88_meters"].to_list() == [0.2, 0.3, 0.5]
-    assert kept["qartod_qc_rollup"].to_list() == [3, None, 1]
+    assert answering.calls(ErddapRecord)[2]["url"].endswith("&time>=0.0")
+    assert bath.ranges.held == [Range.whole(frozen)]
+    assert from_json((bath.directory / "manifest.json").read_text())["variables"] == [
+        "navd88_meters", "time"
+    ]
 
 
 def test_a_fetch_writes_a_range_held_with_snappy_again_with_zstd_asking_for_no_reading(
