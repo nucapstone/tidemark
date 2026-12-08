@@ -1,4 +1,4 @@
-import { once }                          from 'node:events'
+import { once }                           from 'node:events'
 import { type AddressInfo, createServer } from 'node:net'
 
 import { defineConfig } from '@playwright/test'

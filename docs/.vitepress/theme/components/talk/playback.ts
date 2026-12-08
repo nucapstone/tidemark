@@ -1,9 +1,10 @@
-import { useEventListener, useMediaControls } from '@vueuse/core'
+import * as svg                                             from '@tidemark/kit/drawing'
+import { useEventListener, useMediaControls }               from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref, watch } from 'vue'
 
 import { RECORDING }                                    from '../../../lib/shared/talk/recorded.ts'
 import { type Stop, addressOf, heldIn, lineAt, stopAt } from '../../../lib/shared/talk/recording.ts'
-import { STOPS }                                        from './stops.ts'
+import { STOPS, indexOfStop }                           from './stops.ts'
 
 /**
  * What the page reads of the recording's playback.
@@ -53,8 +54,7 @@ export function usePlayback(video: Ref<HTMLVideoElement | undefined>): Playback 
     shown   : shown,
     spoken  : computed(() => lineAt(RECORDING.lines, media.currentTime.value)),
     step    : by => {
-      const index = STOPS.findIndex(({ beat, slide }) => beat === shown.value.beat && slide === shown.value.slide)
-      stepped.value = STOPS[Math.min(Math.max(index + by, 0), STOPS.length - 1)]
+      stepped.value = STOPS[svg.clamp(indexOfStop(shown.value) + by, 0, STOPS.length - 1)]
     }
   }
 }

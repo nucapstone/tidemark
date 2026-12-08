@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { mount }                          from '@vue/test-utils'
+import { describe, expect, vi }           from 'vitest'
 import { type Ref, nextTick, shallowRef } from 'vue'
 
 import { RECORDING }    from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { RecordedTalk } from '../../../../../docs/.vitepress/theme/components/talk/talk.tsx'
 import { test }         from '../../../common/harness/mounting.ts'
 
-const media = vi.hoisted(() => ({ currentTime: undefined as unknown as Ref<number>, playing: undefined as unknown as Ref<boolean> }))
+const media  = vi.hoisted(() => ({ currentTime: undefined as unknown as Ref<number>, playing: undefined as unknown as Ref<boolean> }))
 const staged = vi.hoisted(() => vi.fn<(...shown: unknown[]) => void>())
 
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))

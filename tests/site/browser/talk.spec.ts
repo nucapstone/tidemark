@@ -1,12 +1,12 @@
-import { AxeBuilder } from '@axe-core/playwright'
+import { AxeBuilder }        from '@axe-core/playwright'
 import { type Page, expect } from '@playwright/test'
 
-import { RECORDING }                    from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { TRACKS }                       from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
-import { opened, test }                 from '../common/browser/fixtures.ts'
+import { RECORDING }    from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { TRACKS }       from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { opened, test } from '../common/browser/fixtures.ts'
 
-const WIDTHS = [390, 1920] as const
-const PAGE   = '/background/talk'
+const WIDTHS                        = [390, 1920] as const
+const PAGE                          = '/background/talk'
 const [, SURVEY, READINGS, STUDIES] = RECORDING.slides.map(([at]) => at!) as [number, number, number, number]
 
 /**

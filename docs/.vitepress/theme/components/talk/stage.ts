@@ -2,10 +2,10 @@ import '../../../../classroom/presentations/styles/stage/stage.css'
 
 import { type Ref, onBeforeUnmount, onMounted, watch } from 'vue'
 
-import { Scene }  from '../../../../classroom/presentations/beats/scene.ts'
-import { define } from '../../../../classroom/presentations/stage/defs.ts'
-import { ZOOM }   from '../../../../classroom/presentations/stage/schemas.ts'
-import { TALK }   from '../../../../classroom/presentations/1.0/talk/talk.ts'
+import { TALK }      from '../../../../classroom/presentations/1.0/talk/talk.ts'
+import { Scene }     from '../../../../classroom/presentations/beats/scene.ts'
+import { define }    from '../../../../classroom/presentations/stage/defs.ts'
+import { ZOOM }      from '../../../../classroom/presentations/stage/schemas.ts'
 import type { Stop } from '../../../lib/shared/talk/recording.ts'
 
 /**

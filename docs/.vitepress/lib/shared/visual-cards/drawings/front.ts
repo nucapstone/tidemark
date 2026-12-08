@@ -1,11 +1,12 @@
-import { figures }                      from '../../common/listed.ts'
-import { SCENES }                       from '../../data/drawings.ts'
-import { ADDS, ADDS_FIRST, servicesOf } from '../../data/holdings.ts'
-import * as svg                         from '@tidemark/kit/drawing'
-import { SOUNDINGS }                    from '../../front/plate/schemas.ts'
-import { RECORDING }                    from '../../talk/recorded.ts'
+import { figures }                                 from '../../common/listed.ts'
+import { SCENES }                                  from '../../data/drawings.ts'
+import { ADDS, ADDS_FIRST, servicesOf }            from '../../data/holdings.ts'
+import * as svg                                    from '@tidemark/kit/drawing'
+import { SOUNDINGS }                               from '../../front/plate/schemas.ts'
+import { RECORDING }                               from '../../talk/recorded.ts'
+import { chapters }                                from '../../talk/recording.ts'
 import { type Drawing, rooted, rule, swell, tile } from '../frame/kit.ts'
-import type { Lettering }               from '../frame/lettering.ts'
+import type { Lettering }                          from '../frame/lettering.ts'
 
 /**
  * The scene of the instrument behind each of the two inputs that add a length,
@@ -131,8 +132,7 @@ export const talk: Drawing = ([x, y, w, h], { letters: { caps, said }, pen }) =>
   const frame  = h * 0.5
   const strip  = y + frame + 30
   const centre = [x + w / 2, y + frame / 2] as const
-  const reach  = RECORDING.slides.map(([at = 0], index) =>
-    [at, RECORDING.slides[index + 1]?.[0] ?? RECORDING.duration] as const)
+  const reach  = chapters(RECORDING, []).map(({ at, end }) => [at, end] as const)
   return [
     tile([x, y, w, frame], pen.tile, pen.faint, 14),
     svg.el('path', {

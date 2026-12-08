@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { RECORDING }  from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import * as recording from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
 
 const SLIDES = [[0, 2, 4], [6, 8]]
@@ -28,10 +27,6 @@ describe('the recording\'s moments', () => {
 
   it('holds the first stop before the talk begins', () => {
     expect(recording.stopAt([[1, 2]], 0.5)).toStrictEqual({ beat: 0, slide: 0 })
-  })
-
-  it('finds where each stop begins', () => {
-    expect(recording.momentOf(SLIDES, { beat: 1, slide: 1 })).toBe(8)
   })
 
   it.each([[0.5, -1], [1, 0], [2.9, 0], [3, 1], [99, 1]])('puts second %f on line %i', (seconds, index) => {
@@ -80,10 +75,6 @@ describe('the WebVTT tracks', () => {
 describe('the inputs against their talk', () => {
   it('finds nothing wrong where the moments and lines run in order inside the recording', () => {
     expect(recording.problems(MADE, [3, 2])).toStrictEqual([])
-  })
-
-  it('finds the shipped inputs agree with the talk\'s own count of slides', () => {
-    expect(RECORDING.slides.length).toBe(9)
   })
 
   it('names each way the inputs disagree with the talk', () => {

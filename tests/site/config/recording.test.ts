@@ -4,10 +4,12 @@ import path from 'node:path'
 import type { Connect }             from 'vite'
 import { describe, expect, it, vi } from 'vitest'
 
-import { recorded }  from '../../../docs/.vitepress/lib/config/recording.ts'
-import { RECORDING } from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { TRACKS }    from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
-import { test }      from '../common/harness/checkout.ts'
+import { recorded, talkDefines } from '../../../docs/.vitepress/lib/config/recording.ts'
+import { projectFacts }          from '../../../docs/.vitepress/lib/shared/site/manifest.ts'
+import { RECORDING }             from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { TRACKS }                from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { NAMES }                 from '../../../docs/.vitepress/theme/components/talk/stops.ts'
+import { test }                  from '../common/harness/checkout.ts'
 
 type Written = (this: { environment: { name: string } }, options: { dir: string }) => Promise<void>
 
@@ -39,6 +41,11 @@ describe('the recording\'s tracks', () => {
     expect(String(body[0]).match(/-->/gu)).toHaveLength(RECORDING.slides.length)
   })
 
+  it('titles the chapters by the slides of the talk the page draws, which the recording names', async () => {
+    const { body } = await requested(`/tidemark/${TRACKS.chapters}`)
+    expect([...String(body[0]).matchAll(/-->.*\n(.*)\n/gu)].map(([, title]) => title)).toStrictEqual(NAMES)
+  })
+
   it('serves the captions, a cue for each line of the transcript', async () => {
     const { body } = await requested(`/tidemark/${TRACKS.captions}`)
     expect(String(body[0]).match(/-->/gu)).toHaveLength(RECORDING.lines.length)
@@ -56,5 +63,13 @@ describe('the recording\'s tracks', () => {
     expect(Object.values(TRACKS).map(file => fs.readFileSync(path.join(client, file), 'utf8').startsWith('WEBVTT')))
       .toStrictEqual([true, true])
     expect(fs.existsSync(server)).toBe(false)
+  })
+})
+
+describe('the facts the talk is built with', () => {
+  it('defines the manifest\'s host and its repository as an owner and a name, no leading slash', () => {
+    const defined = Object.fromEntries(Object.entries(talkDefines(import.meta.url)).map(([name, value]) => [name, JSON.parse(value) as string]))
+    expect(defined['import.meta.env.TIDEMARK_HOST']).toBe(projectFacts(import.meta.url).host)
+    expect(defined['import.meta.env.TIDEMARK_REPOSITORY']).toMatch(/^[^/]+\/[^/]+$/u)
   })
 })

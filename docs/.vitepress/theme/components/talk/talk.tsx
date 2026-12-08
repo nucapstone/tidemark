@@ -1,12 +1,13 @@
-import { tv }                                 from 'tailwind-variants/lite'
-import { withBase }                           from 'vitepress'
+import { tv }                                      from 'tailwind-variants/lite'
+import { withBase }                                from 'vitepress'
 import { type VNode, defineComponent, ref, watch } from 'vue'
 
-import { RECORDING }      from '../../../lib/shared/talk/recorded.ts'
-import { FOLDER, TRACKS } from '../../../lib/shared/talk/tracks.ts'
+import { RECORDING }                  from '../../../lib/shared/talk/recorded.ts'
+import { chapters }                   from '../../../lib/shared/talk/recording.ts'
+import { FOLDER, TRACKS }             from '../../../lib/shared/talk/tracks.ts'
 import { type Playback, usePlayback } from './playback.ts'
-import { useStage }       from './stage.ts'
-import { NAMES, STOPS }   from './stops.ts'
+import { useStage }                   from './stage.ts'
+import { NAMES, STOPS, indexOfStop }  from './stops.ts'
 
 /**
  * The page's parts: the recording beside the figure of the slide it is at,
@@ -50,7 +51,7 @@ const player = (video: ReturnType<typeof ref<HTMLVideoElement>>): VNode => (
  */
 const figure = (frame: ReturnType<typeof ref<HTMLElement>>, { playing, shown, step }: Playback): VNode => {
   const { beat, slide } = shown.value
-  const index           = STOPS.findIndex(stop => stop.beat === beat && stop.slide === slide)
+  const index           = indexOfStop(shown.value)
   return (
     <figure class={PARTS.figure()}>
       <div class={PARTS.frame()} ref={frame} />
@@ -129,7 +130,7 @@ export const RecordedTalk = defineComponent({
           {player(video)}
           {figure(frame, playback)}
         </div>
-        {seeking('Chapters', RECORDING.slides.map(([at = 0], index) => ({ at, text: `${index + 1}. ${NAMES[index]}` })),
+        {seeking('Chapters', chapters(RECORDING, NAMES).map(({ at, text }, index) => ({ at, text: `${index + 1}. ${text}` })),
           playback.shown.value.slide, playback.seek)}
         {seeking('Transcript', RECORDING.lines.map(({ at, words }) => ({ at, text: words })),
           playback.spoken.value, playback.seek, [PARTS.lines(), PARTS.line()])}

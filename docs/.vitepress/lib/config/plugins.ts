@@ -8,10 +8,10 @@ import { facesCss }       from '../shared/identity/faces.ts'
 import { legacy }         from './layer.ts'
 import { virtualModules } from './virtual.ts'
 
-export { bundled }  from './bundled.ts'
-export { DEFERRED } from './deferred.ts'
-export { KATEX }    from './formulas.ts'
-export { recorded } from './recording.ts'
+export { bundled }               from './bundled.ts'
+export { DEFERRED }              from './deferred.ts'
+export { KATEX }                 from './formulas.ts'
+export { recorded, talkDefines } from './recording.ts'
 
 /**
  * The sheet the site's utilities are built from, which sets the order of the

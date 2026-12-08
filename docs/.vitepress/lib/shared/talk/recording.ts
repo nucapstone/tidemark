@@ -1,4 +1,4 @@
-import { bisectRight } from 'd3-array'
+import { bisector, bisectRight } from 'd3-array'
 
 /**
  * One line of the transcript, set to begin `at` seconds into the recording,
@@ -103,13 +103,7 @@ export const captions = (recording: Recording): Cue[] =>
  * the first.
  */
 export const lineAt = (lines: readonly Line[], seconds: number): number =>
-  bisectRight(lines.map(({ at }) => at), seconds) - 1
-
-/**
- * The moment `stop` begins in the recording.
- */
-export const momentOf = (slides: Recording['slides'], { beat, slide }: Stop): number =>
-  slides[slide]![beat]!
+  bisector<Line, number>(({ at }) => at).right(lines, seconds) - 1
 
 /**
  * The stop the recording stands at `seconds` in, which is the first stop
@@ -133,7 +127,7 @@ export const heldIn = (hash: string): number | undefined => {
  * Writes `seconds` as the fragment of the address that opens a page there,
  * to a tenth of a second.
  */
-export const addressOf = (seconds: number): string => `#t=${(Math.round(seconds * 10) / 10).toString()}`
+export const addressOf = (seconds: number): string => `#t=${Math.round(seconds * 10) / 10}`
 
 /**
  * Whether every moment of `list` comes after the one before it.
