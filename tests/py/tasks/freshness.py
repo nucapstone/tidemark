@@ -28,6 +28,19 @@ FRESH = {
     "site:replay:build", "site:replay:check", "site:replay:compare", "site:replay:seed",
     "site:scour", "site:test", "site:typecheck", "site:weigh"
 }
+READS = {
+    "gha:lint"       : {".mise/config.toml"},
+    "py:cover"       : {".gitattributes", ".gitignore", "LICENSE.md"},
+    "site:axe"       : {"../bun.lock", "../package.json"},
+    "site:cover"     : {".gitignore"},
+    "site:linkcheck" : {"../.mise/config.toml"},
+    "site:reel"      : {
+        "../src/tidemark/site/identity/fonts/**", ".vitepress/theme/tailwind/**",
+        "kit/**"
+    },
+    "site:test"      : {".gitignore"},
+    "site:weigh"     : {"../bun.lock", "../package.json"}
+}
 SOURCES = (
     ".claude/a.py", ".mise/config.toml", "pyproject.toml",
     "src/a.py", "tests/a.py", "uv.lock"
@@ -134,14 +147,16 @@ def test_a_failed_run_leaves_the_next_to_run_again(checkout: Path, placed: Place
 def test_a_second_run_with_nothing_changed_runs_nothing(checkout: Path):
     """
     Asserts that `py:lint` and `py:test`, run again on a checkout whose
-    sources hold, run neither stand-in a second time and exit 0.
+    sources hold, run neither stand-in a second time, print that their
+    sources are up to date, and exit 0.
     """
     for task in ("py:lint", "py:test"):
         run_task(checkout, task)
 
-    assert [run_task(checkout, task).returncode for task in (
-        "py:lint", "py:test"
-    )] == [0, 0]
+    again = [run_task(checkout, task) for task in ("py:lint", "py:test")]
+
+    assert [done.returncode for done in again] == [0, 0]
+    assert all("sources up-to-date" in done.stderr for done in again)
     assert len(calls(checkout)) == 2
 
 
@@ -221,6 +236,15 @@ def test_draw_runs_again_once_a_file_a_drawing_reads_changes(
     run_task(checkout, "--skip-deps", "site:draw")
 
     assert len(calls(checkout)) == 2
+
+
+@mark.parametrize("task", [param(task, id=task) for task in sorted(READS)])
+def test_each_task_names_the_files_outside_its_folders_it_reads(task: str):
+    """
+    Asserts that `task` names among its `sources` each root file, pin, or
+    font its tool reads outside the folders it covers.
+    """
+    assert READS[task] <= {*next(t for t in listed() if t["name"] == task)["sources"]}
 
 
 def test_the_tasks_writing_files_name_them_as_outputs():
