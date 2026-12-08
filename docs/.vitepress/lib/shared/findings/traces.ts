@@ -274,7 +274,7 @@ export const PORTLAND = 'NWLON_8418150'
  */
 export const HOURLY: { readonly first: number, readonly levels: readonly (number | null)[] } = {
   first  : Date.parse(`${levelled.first}:00Z`),
-  levels : levelled.levels
+  levels : levelled.hours.level
 }
 
 /**

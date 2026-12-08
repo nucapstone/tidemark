@@ -766,8 +766,8 @@ def test_the_hourly_levels_average_each_hour_and_leave_out_a_failed_reading(
     leveled = comparison.leveled(series)
 
     assert leveled["first"] == "2025-06-01T00"
-    assert len(leveled["levels"]) == 2
-    assert leveled["levels"][1] - leveled["levels"][0] == 150
+    assert len(leveled["hours"]["level"]) == 2
+    assert leveled["hours"]["level"][1] - leveled["hours"]["level"][0] == 150
 
 
 @mark.data
