@@ -18,6 +18,7 @@ from tidemark.analysis.pipeline.config import Identifier
 from tidemark.site.identity.terminal   import Item
 from tidemark.sources.gauges.frames    import Instant
 from tidemark.sources.gauges.schemas   import CoopsLevels
+from tidemark.sources.storage.releases import Credit, Pack
 from tidemark.sources.storage.store    import Fingerprint, Request, Source, Store
 
 
@@ -35,8 +36,23 @@ class CoopsPredictions(Request):
     header as `Date Time, Prediction`.
     """
 
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar holds NOAA's six-minute predicted tide on MSL at each "
+            "harmonic station a head reads, a year to a file, as `tidemark fetch "
+            "tides` requested it from the CO-OPS Data API, and leaves out the "
+            "EC2015 tidal database."
+        )
+    )
+    """
+    How the fetch cuts the tar's files, which the release's `NOTICE.md` sets
+    under the tar's name.
+    """
+
     # SWOT launched on 16 December 2022, so no pass falls before this year.
     first: ClassVar[int] = 2022
+
+    pack: ClassVar[Pack] = Pack.COOPS_PREDICTIONS
 
     station : Identifier
     datum   : Datum = Datum.MSL
@@ -79,6 +95,13 @@ class CoopsPredictions(Request):
             link  = self.directory,
             rest  = ("year", "of NOAA's six-minute predicted tide on MSL")
         )
+
+    @property
+    def lacking(self) -> list[int]:
+        """
+        Lists each of `years` whose file the directory does not hold.
+        """
+        return [year for year in self.years if not self.path(year).is_file()]
 
     @property
     def written(self) -> list[Path]:
@@ -144,12 +167,20 @@ class CoopsPredictions(Request):
                        `CoopsLevels.table` sets out.
         """
         Store.prepare(self.directory, self)
-        lacking = [year for year in self.years if not self.path(year).is_file()]
+        lacking = self.lacking
 
         for year in lacking:
             self.save(year)
 
         return len(lacking)
+
+    def lags(self, instant: datetime) -> bool:
+        """
+        Reads whether the directory lacks a year of `years` or records
+        another request than this one, either of which a release published
+        at `instant` may fill, since a year's file is whole once written.
+        """
+        return bool(self.lacking) or not Store.matches(self.directory, self)
 
     def path(self, year: int) -> Path:
         """
@@ -194,3 +225,34 @@ class CoopsPredictions(Request):
                 ),
                 col("tide").cast(Float64)
             ).write_parquet(partial)
+
+    def seed(self, staged: Path) -> int:
+        """
+        Moves into the directory each year of `years` it lacks that the
+        release's tar unpacked under `staged` holds for the station, once
+        the directory is readied for this request, where `Store.matches`
+        reads the unpacked `manifest.json` as recording it.
+
+        Args:
+            staged: The directory a release's tar was unpacked in, holding
+                    each file under its path below `data/`.
+
+        Returns:
+            How many years it moved.
+        """
+        unpacked = Store().staged(self.directory, staged)
+
+        if not Store.matches(unpacked, self):
+            return 0
+
+        Store.prepare(self.directory, self)
+        taken = [
+            year
+            for year in self.lacking
+            if (unpacked / self.path(year).name).is_file()
+        ]
+
+        for year in taken:
+            (unpacked / self.path(year).name).replace(self.path(year))
+
+        return len(taken)

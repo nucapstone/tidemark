@@ -829,12 +829,12 @@ def restored(
 
 
 def seeded(
-    series  : Sequence[RequestedSeries],
+    series  : Sequence[CoopsPredictions | RequestedSeries],
     release : Release | None = None
 ) -> Callable[[], Seeded | None]:
     """
-    Writes the seed of `series`, every one a series of the same source,
-    from the tar their `pack` names, as `Pack.seed` sets out. Taken from the
+    Writes the seed of `series`, every one a series or the predicted tide of
+    the same source, from the tar their `pack` names, as `Pack.seed` sets out. Taken from the
     newest release carrying that tar, it takes what each of them that lags
     the release lacks, as `RequestedSeries.lags` and `RequestedSeries.seed`
     set out, and taken from `release`, it takes what each of them lacks.
@@ -1147,8 +1147,11 @@ def tides(
 
     The database downloads where the directory does not hold its cut yet, or
     under `--refresh` in any case, and is kept only once its SHA-256 digest
-    matches the one it first gave. Each station's predictions download for
-    each year its directory does not hold.
+    matches the one it first gave. Each station's predictions first seed from
+    the newest release the repository has published that carries them,
+    printing a line naming the release or a notice naming why it seeded
+    none, and download for each year its directory still does not hold. The
+    database stays local, since a release carries none of it.
 
     Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger
     naming the cut's nodes and each station's years, and exits 1 when a
@@ -1181,6 +1184,8 @@ def tides(
         CoopsPredictions(station=station)
         for station in predicted(config or PipelineConfig(), Catalog.shipped().stations)
     ]
+
+    seeding(seeded(stations), shown)
 
     try:
         fetched = database.fetch(refresh=refresh)

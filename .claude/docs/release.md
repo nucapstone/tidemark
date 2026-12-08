@@ -158,6 +158,7 @@ Each release spans one Zstandard tar for each source the analysis or a page read
 | `catalog.tar.zst` | *The answers the NERACOOS ERDDAP, NOAA's services, and the USGS gave the last catalog rebuild, beside their `manifest.json` and the `answers.json` index* | `mise run data:catalog -- --check` |
 | `coast.tar.zst` | *The cut of the OpenStreetMap coastline beside the `manifest.json` recording the day of the OpenStreetMap data osmdata derived it from* | `mise run data:fetch:coast` |
 | `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, its recorded monthly means, and its `revisions.json`* | `mise run data:fetch:gauges` |
+| `coops-predictions.tar.zst` | *Each station's `manifest.json` and years of NOAA's predicted tide a head reads, leaving the EC2015 database local* | `mise run data:fetch:tides` |
 | `erddap.tar.zst` | *Each gauge's `manifest.json`, ranges, and `revisions.json` the NERACOOS ERDDAP serves* | `mise run data:fetch:gauges` |
 | `geoid.tar.zst` | *The GEOID18 grid beside its `manifest.json`* | `mise run data:fetch:geoid` |
 | `gnss.tar.zst` | *NGL's table of MIDAS velocities beside the `manifest.json` recording the day NGL wrote it* | `mise run data:fetch:gnss --refresh` |
@@ -196,6 +197,7 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 | `catalog.tar.zst` | *The terms `erddap.tar.zst`, `coops.tar.zst`, and `usgs.tar.zst` read, beside those of the NGS Data Explorer and VDatum* | As each of those sources is, one heading naming them above a section apiece |
 | `coast.tar.zst` | *OpenStreetMap's copyright page* | The Open Database License, as © OpenStreetMap contributors, with osmdata as the source |
 | `coops.tar.zst` | *The NOAA CO-OPS disclaimers page* | NOS's request for attribution, beside CO-OPS's caution on preliminary readings |
+| `coops-predictions.tar.zst` | *The NOAA CO-OPS disclaimers page* | NOS's request for attribution |
 | `erddap.tar.zst` | *The license each NERACOOS gauge dataset declares* | Free use and redistribution, not for legal use |
 | `geoid.tar.zst` | *PROJ's README for the grids it converted from NOAA's* | Public domain, produced by NGS |
 | `gnss.tar.zst` | *NGL's home page* | The citation NGL requests for its data products, quoted from its terms |
