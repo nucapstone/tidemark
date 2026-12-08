@@ -1,8 +1,7 @@
 import * as svg                  from '@tidemark/kit/drawing'
 import { leastIndex, mean, min } from 'd3-array'
 
-import levelled from '../../rendered/levels.json' with { type: 'json' }
-import shipped  from '../../rendered/traces.json' with { type: 'json' }
+import shipped from '../../rendered/traces.json' with { type: 'json' }
 
 import { centimeters }       from '../common/lengths.ts'
 import { LEVELS }            from '../command/sentences.ts'
@@ -267,20 +266,6 @@ const STATIONS_TRACED: readonly string[] = [...new Set(TRACES.map(trace => trace
  * The NOAA station at Portland, which NOAA keeps on NAVD 88 itself.
  */
 export const PORTLAND = 'NWLON_8418150'
-
-/**
- * NOAA's hourly level at Portland in centimeters on NAVD 88, from the
- * instant of the hour `first` names, one level for each hour after it.
- */
-export const HOURLY: { readonly first: number, readonly levels: readonly (number | null)[] } = {
-  first  : Date.parse(`${levelled.first}:00Z`),
-  levels : levelled.hours.level
-}
-
-/**
- * The hourly levels that hold a reading.
- */
-export const HOURLY_KNOWN: readonly number[] = HOURLY.levels.filter(level => level !== null)
 
 /**
  * The gauge the figures of one gauge open on, Portland, or the first gauge

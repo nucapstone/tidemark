@@ -2,7 +2,7 @@ import * as svg   from '@tidemark/kit/drawing'
 import { extent } from 'd3-array'
 
 import * as gauges from '../../../lib/shared/findings/gauges.ts'
-import { type Bands, bandedHours } from '../../../lib/shared/findings/hourly.ts'
+import { type Bands, HOURLY_KNOWN, bandedHours } from '../../../lib/shared/findings/hourly.ts'
 import * as found  from '../../../lib/shared/findings/traces.ts'
 
 export type Trace = found.Trace
@@ -34,7 +34,7 @@ export const YEARS = [...new Set(PASSES.map(trace => new Date(trace.time).getUTC
  * residuals' axis, in whole centimeters either side of the surface.
  */
 export const [TIDE_LO, TIDE_HI] = extent([
-  ...found.HOURLY_KNOWN,
+  ...HOURLY_KNOWN,
   ...PASSES.map(trace => trace.height)
 ]) as [number, number]
 export const GAP                = { high: 20, low: -6 } as const

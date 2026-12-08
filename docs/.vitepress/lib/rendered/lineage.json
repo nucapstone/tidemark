@@ -26,6 +26,26 @@
         ]
     },
 
+    "levels.json": {
+        "command"   : "compare",
+        "responses" : 0,
+        "parts"     : {"l2/expert": 924, "l2/unsmoothed": 924, "l3/unsmoothed": 505},
+
+        "steps": [
+            "catalog", "crossings", "distances", "ec2015", "geoid", "gnss",
+            "ground_tracks", "heads", "heights", "hourly", "neighbors", "pairings",
+            "pairs", "parts", "predictions", "ratings", "residuals", "samples",
+            "screens", "series", "stations", "traces", "tracks"
+        ],
+
+        "tables": [
+            "src/tidemark/analysis/matchup/tables/hourly.parquet",
+            "src/tidemark/analysis/matchup/tables/residuals.parquet",
+            "src/tidemark/analysis/matchup/tables/screens.parquet",
+            "src/tidemark/analysis/matchup/tables/traces.parquet"
+        ]
+    },
+
     "neighbors.json": {
         "command"   : "compare",
         "responses" : 0,

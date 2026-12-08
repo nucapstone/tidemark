@@ -1,4 +1,18 @@
-import { HOURLY } from './traces.ts'
+import levelled from '../../rendered/levels.json' with { type: 'json' }
+
+/**
+ * NOAA's hourly level at Portland in centimeters on NAVD 88, from the
+ * instant of the hour `first` names, one level for each hour after it.
+ */
+export const HOURLY: { readonly first: number, readonly levels: readonly (number | null)[] } = {
+  first  : Date.parse(`${levelled.first}:00Z`),
+  levels : levelled.hours.level
+}
+
+/**
+ * The hourly levels that hold a reading.
+ */
+export const HOURLY_KNOWN: readonly number[] = HOURLY.levels.filter(level => level !== null)
 
 export type Bands = readonly (readonly [lo: number, hi: number] | undefined)[]
 
