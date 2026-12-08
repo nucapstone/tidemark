@@ -854,8 +854,8 @@ def test_the_shipped_graph_draws_its_own_steps():
         "harmonics"     : (),
 
         "heads": (
-            "ec2015", "gomofs", "heights", "predictions",
-            "samples", "series", "stations"
+            "ec2015", "geoid", "gomofs", "heights",
+            "predictions", "samples", "series", "stations"
         ),
 
         "heights"  : ("crossings", "geoid", "gnss", "samples", "stations"),

@@ -1,9 +1,10 @@
 """
 Pins how `Sweep` reduces each pass under every setting of a grid, covering
 the residual each setting gives against the height the `heights` step gives
-under that setting, the level each transfer pairs a pass with, the passes
-the default run leaves unpaired, and the samples read a slice of one gauge's
-passes at a time.
+under that setting, the level each transfer pairs a pass with through the
+setting's own clip and reduction, a gauge whose GoMOFS cells were never
+fetched, the passes the default run leaves unpaired, and the samples read a
+slice of one gauge's passes at a time.
 """
 
 from common.geodesy  import converting
@@ -85,6 +86,27 @@ def converted(data: Store, monkeypatch: MonkeyPatch):
     the test's own data root, so each pass converts to NAVD 88 offline.
     """
     converting(monkeypatch)
+
+
+@fixture(autouse=True)
+def offshore(data: Store):
+    """
+    Writes one GoMOFS cell about 1.1 km north of each gauge the default
+    settings score, past `max_cell_distance_m`, so GoMOFS reaches none of
+    them.
+    """
+    config   = PipelineConfig()
+    stations = Catalog.shipped().stations
+
+    for station in config.nowcasted:
+        nowcasts = GomofsNowcasts.over(config, station, stations)
+        nowcasts.directory.mkdir(parents=True)
+        stations.filter(col(KEY) == station).select(
+            col("latitude") + 0.01,
+            "longitude",
+            column = lit(0),
+            row    = lit(0)
+        ).write_parquet(nowcasts.cells)
 
 
 @fixture(autouse=True)
@@ -237,7 +259,7 @@ def swept(
     """
     Reads the samples the test kept into a sweep of `grid` over `config`,
     the default settings unless given, pairing the pass of each of `cycles`
-    with a level of `LEVEL`, where GoMOFS holds no cells around the gauge.
+    with a level of `LEVEL`, where GoMOFS does not reach the gauge.
     """
     stations = Catalog.shipped().stations
     reduced  = heights(config)
@@ -279,7 +301,7 @@ def test_a_pass_whose_samples_carry_no_fes_tide_drops_out_under_its_transfer():
     Asserts that a pass whose samples all lie over continental water, where
     the product gives no FES2022 ocean tide, gives no residual under the
     tide-referenced transfer, while it pairs under no transfer and under
-    GoMOFS, which holds no cells around the gauge.
+    GoMOFS, which does not reach the gauge.
     """
     around(29, surface="continental_water")
 
@@ -310,14 +332,72 @@ def test_a_transfer_pairs_the_pass_with_the_gauge_s_level_moved_by_its_head():
     """
     Asserts that FES2022 pairs the pass with the gauge's own level plus the
     median tide over the pass's samples less the tide at the gauge, in place
-    of the default's level, and that GoMOFS, holding no cells around the
-    gauge, pairs it with the default's level.
+    of the default's level, and that GoMOFS, which does not reach the gauge,
+    pairs it with the default's level.
     """
     around(29)
     plain, fes, gomofs = swept(29, grid=TRANSFERRED).residuals["residual"]
 
     assert fes - plain == approx(HEAD - TIDE + GAUGED)
     assert gomofs == plain
+
+
+@mark.parametrize(
+    ("clip", "reduction", "tide"),
+    [
+        param(None, "mean", TIDE + 0.03, id="mean"),
+        param(None, "inverse_distance", TIDE + 0.09 / 21, id="inverse distance"),
+        param(1.0, "mean", TIDE + 0.18 / 7, id="mean of the clipped samples")
+    ]
+)
+def test_a_transfer_reduces_the_tide_as_the_setting_reduces_the_heights(
+    clip      : float | None,
+    reduction : str,
+    tide      : float
+):
+    """
+    Asserts that FES2022 moves the gauge's level by the tide over the pass's
+    samples reduced the way the setting reduces their heights, less the
+    tide at the gauge, rather than by the median tide, `TIDE`. The mean of
+    the nine reads 3 cm more, each line's inverse squared distances of 1,
+    1/4, and 1/16 weigh the outer tide by 1/21, and the clip of one standard
+    deviation empties the lowest and the highest height, the second an outer
+    sample, so the mean tide over the seven it keeps, two of them outer
+    samples, reads two sevenths of 9 cm more.
+    """
+    around(29)
+    grid = Grid(
+        choices = [
+            Choice(
+                name   = "reduction",
+                reason = "One clip and one reduction",
+                values = [{"clip_deviations": clip, "reduction": reduction}]
+            ),
+            Choice(
+                name   = "transfer",
+                reason = "No transfer and FES2022",
+                values = [{}, {"transfer": "fes"}]
+            )
+        ],
+        plain_radius_m = 20_000
+    )
+    plain, fes = swept(29, grid=grid).residuals["residual"]
+
+    assert fes - plain == approx(HEAD - tide + GAUGED)
+
+
+def test_a_transfer_the_default_reads_at_the_gauge_pairs_the_default_s_level():
+    """
+    Asserts that where the default settings already read the gauge's head
+    from FES2022, the tide-referenced transfer and no transfer both pair
+    the pass with the default's level, as no transfer over the plain default
+    settings does, since the default's level already carries that head.
+    """
+    around(29)
+    config        = PipelineConfig(heads={GAUGE: Head(source=HeadSource.FES)})
+    plain, fes, _ = swept(29, config=config, grid=TRANSFERRED).residuals["residual"]
+
+    assert fes == plain == swept(29, grid=TRANSFERRED).residuals["residual"][0]
 
 
 @mark.parametrize(
@@ -334,14 +414,14 @@ def test_gomofs_pairs_the_pass_with_the_level_moved_by_its_water_where_it_reache
     """
     Asserts that GoMOFS, holding one wet cell `north` degrees north of the
     gauge whose fields set the water there at 0.4 m around the pass, pairs
-    the pass with the gauge's own level plus that water less the water at
-    the gauge where the cell lies at the gauge, and with the default's level
-    where it lies about 1.1 km off, past `max_cell_distance_m`.
+    the pass with the gauge's own level plus that water less the water
+    at the gauge where the cell lies at the gauge, and with the default's
+    level where it lies about 1.1 km off, past `max_cell_distance_m`, as
+    `offshore` writes it.
     """
     around(29)
     stations = Catalog.shipped().stations.filter(col(KEY) == GAUGE)
     nowcasts = GomofsNowcasts.over(PipelineConfig(), GAUGE, stations)
-    nowcasts.directory.mkdir(parents=True)
     stations.select(
         col("latitude") + north,
         "longitude",
@@ -361,25 +441,11 @@ def test_gomofs_pairs_the_pass_with_the_level_moved_by_its_water_where_it_reache
     assert gomofs - plain == approx(shift)
 
 
-def test_a_transfer_the_default_reads_at_the_gauge_pairs_the_default_s_level():
-    """
-    Asserts that where the default settings already read the gauge's head
-    from FES2022, the tide-referenced transfer and no transfer both pair
-    the pass with the default's level, as no transfer over the plain default
-    settings does, since the default's level already carries that head.
-    """
-    around(29)
-    config        = PipelineConfig(heads={GAUGE: Head(source=HeadSource.FES)})
-    plain, fes, _ = swept(29, config=config, grid=TRANSFERRED).residuals["residual"]
-
-    assert fes == plain == swept(29, grid=TRANSFERRED).residuals["residual"][0]
-
-
 def test_gomofs_past_the_plain_radius_drops_a_gauge_it_does_not_reach():
     """
-    Asserts that where GoMOFS holds no cells around the gauge, its transfer
-    pairs the pass with the default's level at `plain_radius_m` and gives
-    the pass no residual at a radius past it.
+    Asserts that where GoMOFS does not reach the gauge, its transfer pairs
+    the pass with the default's level at `plain_radius_m` and gives the pass
+    no residual at a radius past it.
     """
     around(29)
     grid = Grid(
@@ -415,6 +481,20 @@ def test_the_sweep_step_names_a_run_whose_own_setting_the_grid_leaves_out(
 
     with raises(ValueError, match="grid.toml"):
         sweep(*scoring(PipelineConfig(radius_m=4_000), 29))
+
+
+def test_the_sweep_step_names_the_fetch_a_gauge_without_gomofs_cells_lacks():
+    """
+    Asserts that a scored gauge whose GoMOFS cells were never fetched
+    raises, naming the task that fetches them, rather than scoring the
+    GoMOFS transfer there as no transfer.
+    """
+    around(29)
+    stations = Catalog.shipped().stations
+    GomofsNowcasts.over(PipelineConfig(), GAUGE, stations).cells.unlink()
+
+    with raises(FileNotFoundError, match="mise run data:fetch:tides"):
+        swept(29, grid=TRANSFERRED)
 
 
 def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(

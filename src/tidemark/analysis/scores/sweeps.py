@@ -15,7 +15,7 @@ from typing          import Self
 
 from tidemark.analysis.geodesy.geoid        import GeoidGrid
 from tidemark.analysis.geodesy.realizations import FrameChange
-from tidemark.analysis.pipeline.config      import HeadSource, Level, Meters, PipelineConfig, Reduction
+from tidemark.analysis.pipeline.config      import HeadSource, Level, Meters, PipelineConfig, Reduction, Reference
 from tidemark.analysis.scores.grids         import Grid
 from tidemark.analysis.scores.heldout       import HeldOut
 from tidemark.analysis.tides.heads          import PASS_KEYS, Waters
@@ -161,14 +161,14 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     def level(self, setting: PipelineConfig) -> str | None:
         """
-        Names the column of `leveled` holding the level `setting` pairs
-        each pass with, its transfer's where the head it sets at the gauge
-        differs from the default's and the transfer sets water there, and
-        the default's `level_navd88` where the head is the default's or the
-        transfer sets no water at the gauge within `plain_radius_m`.
+        Names the level `setting` pairs each pass with, its transfer where
+        the head it sets at the gauge differs from the default's and the
+        transfer sets water there, and the default's `level_navd88` where
+        the head is the default's or the transfer sets no water at the gauge
+        within `plain_radius_m`.
 
         Returns:
-            The column, or none where the transfer sets no water at the
+            The level, or none where the transfer sets no water at the
             gauge and `setting` reads past `plain_radius_m`, since a level
             with no head pairs pixels whose tide differs from the gauge's,
             so the setting gives the gauge no residual.
@@ -186,24 +186,15 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def leveled(self, taken: DataFrame) -> DataFrame:
         """
         Reads the level each pass of `taken`, the samples a selection keeps,
-        pairs with under each transfer, the gauge's own plus the median over
-        the pass's samples of the water the transfer sets at each less the
-        water it sets at the gauge, beside the default's `level_navd88`.
+        pairs with under the default, `level_navd88`, beside the gauge's own
+        and the water each transfer sets at the gauge.
 
         Returns:
-            One row per pass in the order of `taken`, NaN or empty under a
-            transfer setting no water at the pass.
+            One row per pass in the order of `taken`.
         """
         return taken.group_by(KEYS, maintain_order=True).agg(
-            col("level_navd88").first(),
-            *(
-                (
-                    col("gauge_navd88").first()
-                    + col(TRANSFERS[source]).median()
-                    - col(f"gauge_{source}").first()
-                ).alias(source)
-                for source in self.transfers
-            )
+            col("level_navd88", "gauge_navd88").first(),
+            *(col(f"gauge_{source}").first() for source in self.transfers)
         )
 
     @classmethod
@@ -358,6 +349,14 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         the selection's radius, clipping them once for each clip among
         `members` and reducing them once for each reduction under it.
 
+        A transfer's head reduces the water it sets at each sample the clip
+        keeps, through the same reduction, less the water it sets at the
+        gauge. Where every kept sample holds the water, that equals taking
+        each sample's own water off its height before reducing, for every
+        reduction but the median, which is not linear. A pass none of whose
+        kept samples holds the water, or whose gauge the transfer sets none
+        at, gives that transfer no residual.
+
         Args:
             members: Each setting of the selection, beside its place.
 
@@ -390,8 +389,13 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         if taken.is_empty():
             return
 
-        keys, stack = Gathered.stacked(taken, KEYS)
-        leveled     = self.leveled(taken)
+        keys, stack = Gathered.stacked(
+            taken,
+            KEYS,
+            Reference.NAVD88,
+            *(TRANSFERS[source] for source in self.transfers)
+        )
+        leveled = self.leveled(taken)
 
         def clip(entry: tuple[int, PipelineConfig]) -> float:
             """
@@ -412,18 +416,28 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             for _, reductions in groupby(sorted(clipped, key=reduction), key=reduction):
                 reducing = list(reductions)
                 chosen   = reducing[0][1]
-                centers  = (
+                reduced  = (
                     stacked.nearest(NEAREST)
                     if chosen.reduction is Reduction.LINEAR
                     else stacked
-                ).center(chosen)
+                )
+                centers = reduced.center(chosen)
+                used    = {self.level(laid) for _, laid in reducing}
+                levels  = {"level_navd88": leveled["level_navd88"].to_numpy()} | {
+                    source:
+                        leveled["gauge_navd88"].to_numpy()
+                        + reduced.beside(TRANSFERS[source]).center(chosen)
+                        - leveled[f"gauge_{source}"].to_numpy()
+                    for source in self.transfers
+                    if source in used
+                }
 
                 for setting, laid in reducing:
                     if (level := self.level(laid)) is None:
                         continue
 
                     yield keys.with_columns(
-                        residual = centers - leveled[level].to_numpy(),
+                        residual = centers - levels[level],
                         setting  = lit(setting, Int64)
                     ).filter(col("residual").is_not_nan())
 

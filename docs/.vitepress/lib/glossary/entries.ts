@@ -234,10 +234,10 @@ const TERMS: Record<string, Entry> = {
 
   'tide-referenced transfer': {
     aliases    : ['tide-referenced transfers'],
-    definition : 'Moving a pass’s height to a gauge by the median tide a tide model gives its '
-               + 'pixels less the tide the gauge’s own record predicts at the pass’s instant. Pixels '
-               + 'farther out then stand in for those beside the gauge without the tide between them '
-               + 'biasing the height.',
+    definition : 'Moving a pass’s height to a gauge by the tide a tide model gives its pixels, '
+               + 'reduced the way the height is, less the tide the gauge’s own record predicts at '
+               + 'the pass’s instant. Pixels farther out then stand in for those beside the gauge '
+               + 'without the tide between them biasing the height.',
     href       : pageRoute('methods', 'tuning')
   },
 

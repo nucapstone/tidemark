@@ -6,8 +6,8 @@ for each low-cost gauge whose fit it measures against NOAA's constants, the
 """
 
 from datetime import UTC, datetime
-from polars   import DataFrame
-from pytest   import MonkeyPatch
+from polars   import DataFrame, LazyFrame, col
+from pytest   import MonkeyPatch, approx
 from types    import SimpleNamespace
 
 from tidemark.analysis.pipeline.config import Head, HeadSource, PipelineConfig, Span
@@ -116,7 +116,9 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_a_pixel_source(
     Asserts that `heads` keeps the pixels of each gauge whose head reads
     EC2015, FES2022, or GoMOFS and of no gauge read from NOAA, and hands
     `Heads` the predictions, the series, and GoMOFS's levels by their
-    stations, and each pass's keys beside its time.
+    stations, each pass's keys beside its time, and the pixels in the order
+    the `heights` step reads them, moved onto NAVD 88 through the frame
+    change and the geoid, whose stand-in here adds 28 m.
     """
     kept  : list[object]      = []
     given : dict[str, object] = {}
@@ -142,13 +144,31 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_a_pixel_source(
 
     monkeypatch.setattr(steps, "Heads", stub)
 
+    pixels = LazyFrame(
+        {
+            "cycle_number"     : [2, 1],
+            "height_ellipsoid" : [-28.0, -27.5],
+            "latitude"         : [43.6, 43.6],
+            "longitude"        : [-70.2, -70.2],
+            "pass_number"      : [2, 2],
+            "station"          : [JORDAN, JORDAN],
+            "time"             : [datetime(2025, 8, 1, tzinfo=UTC)] * 2
+        }
+    )
     taken = SimpleNamespace(
         record = SimpleNamespace(
             taken = lambda config, stations, paths: kept.extend(
                 stations["station"]
-            ) or "pixels"
+            ) or pixels
         ),
         paths = []
+    )
+    geoid = SimpleNamespace(
+        record = SimpleNamespace(
+            to_navd88 = lambda frame: frame.with_columns(
+                height_navd88 = col("height_nad83") + 28.0
+            )
+        )
     )
     heights = DataFrame(
         {
@@ -164,6 +184,7 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_a_pixel_source(
     result = steps.heads(
         config      = config,
         ec2015      = SimpleNamespace(record="database"),
+        geoid       = geoid,
         gomofs      = [SimpleNamespace(record=SimpleNamespace(station=FORE))],
         heights     = heights,
         predictions = [SimpleNamespace(record=SimpleNamespace(station="8423898"))],
@@ -174,7 +195,10 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_a_pixel_source(
 
     assert result == "frame"
     assert kept == [JORDAN, FORE, BATH]
-    assert given["pixels"] == "pixels"
+    assert given["pixels"].select(
+        "cycle_number",
+        moved = col("height_navd88") - col("frame_shift") - col("height_ellipsoid")
+    ).collect().rows() == [(1, approx(28.0)), (2, approx(28.0))]
     assert given["config"] is config
     assert given["database"] == "database"
     assert given["stations"] is stations

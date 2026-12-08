@@ -18,27 +18,30 @@ to the gauge's level.
 from hamilton.function_modifiers import cache
 from polars import col
 
-from tidemark.analysis.matchup.frames    import Matched
-from tidemark.analysis.matchup.pairing   import gathered
-from tidemark.analysis.pipeline.config   import HeadSource, PipelineConfig
-from tidemark.analysis.pipeline.graph    import checked
-from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
-from tidemark.analysis.tides.databases   import TidalDatabase
-from tidemark.analysis.tides.fits        import Tide
-from tidemark.analysis.tides.frames      import ConstituentFrame, GapFrame, HeadFrame, OutageFrame, ReferenceFrame
-from tidemark.analysis.tides.frames      import ReferenceSchema, Referenced, ShortenedFrame, ShortenedSchema
-from tidemark.analysis.tides.heads       import Heads, PASS_KEYS, Waters, fitted, predicted, synthesized
-from tidemark.analysis.tides.references  import ReferenceCheck
-from tidemark.sources.gauges.catalog     import Catalog
-from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
-from tidemark.sources.gauges.harmonics   import Harmonics
-from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
-from tidemark.sources.gauges.predictions import CoopsPredictions
-from tidemark.sources.gauges.ratings     import Ratings
-from tidemark.sources.gauges.series      import CoopsSeries, GaugeSeries
-from tidemark.sources.storage.store      import Snapshot
-from tidemark.sources.swot.frames        import PassHeightFrame
-from tidemark.sources.swot.samples       import Samples
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.realizations import FrameChange
+from tidemark.analysis.matchup.frames       import Matched
+from tidemark.analysis.matchup.pairing      import gathered
+from tidemark.analysis.pipeline.config      import HeadSource, PipelineConfig, Reference
+from tidemark.analysis.pipeline.graph       import checked
+from tidemark.analysis.pipeline.schemas     import Branch, Operation, Process, Split
+from tidemark.analysis.tides.databases      import TidalDatabase
+from tidemark.analysis.tides.fits           import Tide
+from tidemark.analysis.tides.frames         import ConstituentFrame, GapFrame, HeadFrame, OutageFrame, ReferenceFrame
+from tidemark.analysis.tides.frames         import ReferenceSchema, Referenced, ShortenedFrame, ShortenedSchema
+from tidemark.analysis.tides.heads          import Heads, PASS_KEYS, Waters, fitted, predicted, synthesized
+from tidemark.analysis.tides.references     import ReferenceCheck
+from tidemark.sources.gauges.catalog        import Catalog
+from tidemark.sources.gauges.frames         import KEY, Placement, StationFrame
+from tidemark.sources.gauges.harmonics      import Harmonics
+from tidemark.sources.gauges.nowcasts       import GomofsNowcasts
+from tidemark.sources.gauges.predictions    import CoopsPredictions
+from tidemark.sources.gauges.ratings        import Ratings
+from tidemark.sources.gauges.series         import CoopsSeries, GaugeSeries
+from tidemark.sources.storage.store         import Snapshot
+from tidemark.sources.swot.frames           import PassHeightFrame
+from tidemark.sources.swot.heights          import Gathered
+from tidemark.sources.swot.samples          import Samples
 
 
 @Process(
@@ -302,23 +305,30 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                     name       = "FES",
                     operations = (
                         Operation(
-                            does = "Keep the samples each pass reduces to its height",
-                            runs     = (Samples.taken,),
-                            settings = ("radius_m", "min_samples")
+                            does = (
+                                "Keep the samples each pass reduces to its height, "
+                                "moved onto the reference as the height moves them"
+                            ),
+                            runs = (
+                                Samples.taken, FrameChange.to_nad83, GeoidGrid.to_navd88
+                            ),
+                            settings = ("radius_m", "min_samples", "reference")
                         ),
                         Operation(
                             does = (
                                 "Fit the tide to the gauge's own readings over the "
-                                "days its passes span, and take the median FES2022 "
-                                "tide over the pass's pixels less the fitted "
-                                "short-period tide at the gauge about its mean"
+                                "days its passes span, and reduce the FES2022 tide "
+                                "over the pixels the pass's height keeps the way "
+                                "the height reduces, less the fitted short-period "
+                                "tide at the gauge about its mean"
                             ),
                             runs = (
-                                Heads.fes, Waters.transferred, Waters.gauged,
-                                Waters.watered, Waters.tide,
-                                Tide.solved, Tide.tidal
+                                Heads.fes, Heads.transferred, Waters.gauged,
+                                Waters.watered, Waters.tide, Tide.solved,
+                                Tide.tidal, Gathered.clipped,
+                                Gathered.beside, Gathered.center
                             ),
-                            settings = ("heads",)
+                            settings = ("heads", "clip_deviations", "reduction")
                         )
                     )
                 ),
@@ -326,25 +336,35 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                     name       = "GoMOFS",
                     operations = (
                         Operation(
-                            does = "Keep the samples each pass reduces to its height",
-                            runs     = (Samples.taken,),
-                            settings = ("radius_m", "min_samples")
+                            does = (
+                                "Keep the samples each pass reduces to its height, "
+                                "moved onto the reference as the height moves them"
+                            ),
+                            runs = (
+                                Samples.taken, FrameChange.to_nad83, GeoidGrid.to_navd88
+                            ),
+                            settings = ("radius_m", "min_samples", "reference")
                         ),
                         Operation(
                             does = (
                                 "Refuse a gauge whose nearest wet cell of GoMOFS's "
                                 "grid lies past the farthest distance allowed, "
                                 "interpolate GoMOFS's hourly water level to the "
-                                "pass's instant, and take its median over the cells "
-                                "nearest the pass's pixels less its value at the cell "
-                                "nearest the gauge"
+                                "pass's instant, and reduce it over the cells nearest "
+                                "the pixels the pass's height keeps the way the "
+                                "height reduces, less its value at the cell nearest "
+                                "the gauge"
                             ),
                             runs = (
-                                Heads.gomofs, Waters.transferred, Waters.refused,
-                                Waters.gauged, Waters.watered,
-                                GomofsNowcasts.nearest, GomofsNowcasts.levels
+                                Heads.gomofs, Heads.transferred, Waters.refused,
+                                Waters.gauged, Waters.watered, GomofsNowcasts.nearest,
+                                GomofsNowcasts.levels, Gathered.clipped,
+                                Gathered.beside, Gathered.center
                             ),
-                            settings = ("heads", "max_cell_distance_m")
+                            settings = (
+                                "heads", "max_cell_distance_m",
+                                "clip_deviations", "reduction"
+                            )
                         )
                     )
                 )
@@ -361,6 +381,7 @@ def shortened(checks: Referenced) -> ShortenedFrame:
 def heads(
     config      : PipelineConfig,
     ec2015      : Snapshot[TidalDatabase],
+    geoid       : Snapshot[GeoidGrid],
     gomofs      : list[Snapshot[GomofsNowcasts]],
     heights     : PassHeightFrame,
     predictions : list[Snapshot[CoopsPredictions]],
@@ -373,12 +394,17 @@ def heads(
     how far the water the pass's pixels see stands above the water at the
     gauge at the pass's instant, from the source each names, as `Heads` sets
     out. The pixels of a pass are the samples `Samples.taken` keeps for it,
-    which its height reduces.
+    which its height reduces, in the order the `heights` step reads them,
+    each moved onto the reference the settings name as that step moves it,
+    so a head read from `FES` or `GOMOFS` clips the pixels its height clips.
 
     Args:
-        config: The settings naming each gauge's head, and the radius, the
-                conditions, and the fewest samples the pixels are kept by.
+        config: The settings naming each gauge's head, the radius, the
+                conditions, and the fewest samples the pixels are kept by,
+                and the reference, the clip, and the reduction a head read
+                from `FES` or `GOMOFS` reduces them through.
         ec2015: The snapshot of the EC2015 tidal database.
+        geoid: The snapshot of the GEOID18 grid.
         gomofs: The snapshot of GoMOFS's water level around each gauge a
                 head read from GoMOFS reads.
         heights: The height each pass gives at each gauge.
@@ -399,20 +425,28 @@ def heads(
                     GoMOFS names a gauge farther from GoMOFS's water than
                     `max_cell_distance_m`.
     """
-    return Heads(
-        config   = config,
-        database = ec2015.record,
-        nowcasts = {each.record.station: each.record for each in gomofs},
-        passes   = heights.select(KEY, *PASS_KEYS, "time"),
-        pixels   = samples.record.taken(
-            config,
-            stations.filter(
-                col(KEY).is_in(
-                    config.headed(HeadSource.EC2015, HeadSource.FES, HeadSource.GOMOFS)
+    headed = config.headed(HeadSource.EC2015, HeadSource.FES, HeadSource.GOMOFS)
+    pixels = samples.record.taken(
+        config,
+        stations.filter(col(KEY).is_in(headed)),
+        samples.paths
+    ).sort(KEY, *PASS_KEYS, "time", "latitude", "longitude")
+
+    if headed and config.reference is Reference.NAVD88:
+        pixels = geoid.record.to_navd88(
+            FrameChange().to_nad83(
+                pixels.collect(engine="streaming").with_columns(
+                    height_itrf2014 = "height_ellipsoid"
                 )
-            ),
-            samples.paths
-        ),
+            )
+        ).lazy()
+
+    return Heads(
+        config      = config,
+        database    = ec2015.record,
+        nowcasts    = {each.record.station: each.record for each in gomofs},
+        passes      = heights.select(KEY, *PASS_KEYS, "time"),
+        pixels      = pixels,
         predictions = {each.record.station: each.record for each in predictions},
         series      = {each.record.station: each.record for each in series},
         stations    = stations

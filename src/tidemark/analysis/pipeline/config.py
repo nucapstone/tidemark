@@ -271,13 +271,14 @@ class HeadSource(StrEnum):
     record, carries each to every pixel of a pass by the ratio of the EC2015
     constants of Szpilka and colleagues at the pixel and at the gauge, and
     takes the median of the tide that gives at each pixel's own instant,
-    less the fitted tide at the gauge at the pass's instant. `FES` takes
-    the median over a pass's pixels of the FES2022 ocean tide the product
-    gives each, less its load tide, less the short-period tide the gauge's
-    own harmonic fit predicts there at the pass's instant. `GOMOFS` takes
-    the median over a pass's pixels of the water level NOAA's Gulf of Maine
-    Operational Forecast System nowcasts at each pixel's nearest wet cell
-    less the one it nowcasts at the gauge's, both at the pass's instant.
+    less the fitted tide at the gauge at the pass's instant. `FES` reduces
+    the FES2022 ocean tide the product gives each pixel, less its load tide,
+    over the pixels the pass's clip keeps through the pass's own reduction,
+    less the short-period tide the gauge's own harmonic fit predicts there
+    at the pass's instant. `GOMOFS` reduces the same way the water level
+    NOAA's Gulf of Maine Operational Forecast System nowcasts at each
+    pixel's nearest wet cell, less the one it nowcasts at the gauge's, both
+    at the pass's instant.
     """
 
     EC2015 = auto()

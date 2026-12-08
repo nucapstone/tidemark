@@ -24,6 +24,7 @@ from tidemark.sources.gauges.frames      import Instant, KEY, SeriesSchema, Stat
 from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.series      import GaugeSeries
+from tidemark.sources.swot.heights       import Gathered
 
 PASS_KEYS = ["cycle_number", "pass_number"]
 """
@@ -90,22 +91,6 @@ class Waters(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
         return cell, distance
 
-    @staticmethod
-    def difference(passes: DataFrame, pixels: DataFrame) -> DataFrame:
-        """
-        Reads each pass's head as the median of `water` over its `pixels`
-        less the `gauge` `passes` holds for it.
-
-        Returns:
-            Each pass's keys beside its head in meters.
-        """
-        return (
-            pixels.group_by(PASS_KEYS)
-                  .agg(col("water").median())
-                  .join(passes, on=PASS_KEYS)
-                  .select(*PASS_KEYS, head=col("water") - col("gauge"))
-        )
-
     def gauged(
         self,
         source  : Literal[HeadSource.FES, HeadSource.GOMOFS],
@@ -157,10 +142,14 @@ class Waters(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def reaches(self, station: str) -> bool:
         """
-        Tells whether GoMOFS reaches the gauge `station` names, its
-        directory holding cells around the gauge that `refused` accepts.
+        Tells whether GoMOFS reaches the gauge `station` names, as `refused`
+        reads it.
+
+        Raises:
+            FileNotFoundError: When the directory holds no GoMOFS cells
+                               around the gauge.
         """
-        return self.nowcasts[station].cells.is_file() and self.refused(station) is None
+        return self.refused(station) is None
 
     def refused(self, station: str) -> str | None:
         """
@@ -214,26 +203,6 @@ class Waters(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             )
 
         return tide
-
-    def transferred(
-        self,
-        pixels  : DataFrame,
-        source  : Literal[HeadSource.FES, HeadSource.GOMOFS],
-        station : str
-    ) -> DataFrame:
-        """
-        Reads each pass's head at `station` as the median over its `pixels`
-        of the water `watered` sets there under `source`, less the water
-        `gauged` sets at the gauge, leaving out each pass either sets no
-        water at.
-
-        Returns:
-            Each pass's keys beside its head in meters.
-        """
-        return self.difference(
-            self.gauged(source, station),
-            self.watered(pixels, source, station)
-        ).filter(col("head").is_not_nan())
 
     def watered(
         self,
@@ -297,9 +266,11 @@ class Heads(Waters):
 
     pixels: InstanceOf[LazyFrame]
     """
-    The samples each pass at each gauge reduces to its height, each one's
-    keys beside its instant, its position, and its FES2022 ocean tide,
-    which a head read from `EC2015`, `FES`, or `GOMOFS` reads.
+    The samples each pass at each gauge reduces to its height, in the order
+    the height reads them, each one's keys beside its instant, its position,
+    its distance from the gauge and its parts east and north, its random
+    error, its height on the reference the settings name, and its FES2022
+    ocean tide, which a head read from `EC2015`, `FES`, or `GOMOFS` reads.
     """
 
     predictions: frozendict[str, CoopsPredictions]
@@ -382,15 +353,7 @@ class Heads(Waters):
             longitude = pixels["longitude"].to_numpy()
         )
 
-        return self.difference(
-            passes.with_columns(
-                gauge = synthesized(
-                    constants = ours,
-                    fit       = fit,
-                    names     = shared,
-                    times     = passes["time"]
-                )
-            ),
+        return (
             pixels.with_columns(
                 water = synthesized(
                     constants = ours * there[:, columns] / gauge[:, columns],
@@ -399,6 +362,20 @@ class Heads(Waters):
                     times     = pixels["time"]
                 )
             )
+            .group_by(PASS_KEYS)
+            .agg(col("water").median())
+            .join(
+                passes.with_columns(
+                    gauge = synthesized(
+                        constants = ours,
+                        fit       = fit,
+                        names     = shared,
+                        times     = passes["time"]
+                    )
+                ),
+                on = PASS_KEYS
+            )
+            .select(*PASS_KEYS, head=col("water") - col("gauge"))
         )
 
     def fes(self, head: Head, station: str) -> DataFrame:
@@ -413,11 +390,7 @@ class Heads(Waters):
             ValueError: When the gauge's readings over the days its passes
                         span are too short to fit.
         """
-        return self.transferred(
-            self.sampled(station, "tide_fes"),
-            HeadSource.FES,
-            station
-        )
+        return self.transferred(HeadSource.FES, station, "tide_fes")
 
     def gomofs(self, head: Head, station: str) -> DataFrame:
         """
@@ -439,11 +412,7 @@ class Heads(Waters):
             ValueError: When the gauge's nearest wet cell lies farther from
                         it than `max_cell_distance_m`.
         """
-        return self.transferred(
-            self.sampled(station, "latitude", "longitude"),
-            HeadSource.GOMOFS,
-            station
-        )
+        return self.transferred(HeadSource.GOMOFS, station, "latitude", "longitude")
 
     def noaa(self, head: Head, station: str) -> DataFrame:
         """
@@ -483,6 +452,66 @@ class Heads(Waters):
             self.pixels.filter(col(KEY) == station)
                 .select(*PASS_KEYS, *columns)
                 .collect(engine="streaming")
+        )
+
+    def transferred(
+        self,
+        source   : Literal[HeadSource.FES, HeadSource.GOMOFS],
+        station  : str,
+        *columns : str
+    ) -> DataFrame:
+        """
+        Reads each pass's head at `station` as the water `watered` sets at
+        each of its pixels under `source`, reduced over the pixels the clip
+        keeps through the reduction `config` names, as the pass's height
+        reduces, less the water `gauged` sets at the gauge, leaving out each
+        pass either sets no water at.
+
+        The clip keeps the pixels the height keeps, since it reads their
+        heights on the reference, so the head reads the water where the
+        height was read. Where every kept pixel holds the water, the head
+        equals taking each pixel's own water off its height before reducing,
+        for every reduction but the median, which is not linear.
+
+        Args:
+            source: The source the water is read from.
+            station: The gauge's key in the station catalog.
+            columns: The columns of `pixels` `watered` reads under `source`.
+
+        Returns:
+            Each pass's keys beside its head in meters.
+        """
+        keys, stack = Gathered.stacked(
+            self.watered(
+                self.sampled(
+                    station,
+                    "distance",
+                    "east",
+                    "north",
+                    "sample_uncertainty",
+                    "time",
+                    self.config.reference.column,
+                    *columns
+                ),
+                source,
+                station
+            ),
+            PASS_KEYS,
+            self.config.reference,
+            "water"
+        )
+
+        return (
+            keys.with_columns(
+                water = (
+                    stack.clipped(self.config)
+                         .beside("water")
+                         .center(self.config)
+                )
+            )
+            .join(self.gauged(source, station), on=PASS_KEYS)
+            .select(*PASS_KEYS, head=col("water") - col("gauge"))
+            .filter(col("head").is_not_nan())
         )
 
 

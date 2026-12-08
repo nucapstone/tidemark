@@ -2,9 +2,11 @@
 Pins the head of each pass, covering the head NOAA's predicted tides give,
 the head EC2015 carries from a gauge's fitted constants to each pixel, the
 head GoMOFS's water level gives between the pixels' cells and the gauge's,
-the fitted days a pass may not fall inside, a gauge NOAA does not operate,
-a gauge too far from GoMOFS's water, the readings a QARTOD test failed that
-the fit leaves out, and the stations whose predictions a fetch keeps.
+the clip and the reduction the FES2022 and GoMOFS heads share with a pass's
+height, the fitted days a pass may not fall inside, a gauge NOAA does not
+operate, a gauge too far from GoMOFS's water, the readings a QARTOD test
+failed that the fit leaves out, and the stations whose predictions a fetch
+keeps.
 """
 
 from common.series   import saved, utc
@@ -13,12 +15,12 @@ from common.tides    import TIDED, astronomical, tidal
 from copy            import deepcopy
 from datetime        import date, datetime, timedelta
 from numpy           import arange, array, deg2rad, exp, mean, median, sqrt
-from polars          import DataFrame, LazyFrame, Series
-from pytest          import MonkeyPatch, approx, fixture, raises
+from polars          import DataFrame, LazyFrame, Series, lit
+from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 from time_machine    import travel
 from utide           import reconstruct
 
-from tidemark.analysis.pipeline.config   import Head, HeadSource, PipelineConfig, Span
+from tidemark.analysis.pipeline.config   import Head, HeadSource, PipelineConfig, Reduction, Span
 from tidemark.analysis.tides.databases   import Mesh, TidalDatabase
 from tidemark.analysis.tides.heads       import Heads, fitted, predicted
 from tidemark.sources.gauges.frames      import KEY, QartodFlag
@@ -150,8 +152,8 @@ def modeled(heads: Heads) -> Heads:
                     minutes = 15
                 )
             ),
-            "pixels"   : LazyFrame(
-                {
+            "pixels"   : reducible(
+                columns = {
                     "longitude"    : [-68.8] * 4,
                     "pass_number"  : [7] * 4,
                     KEY            : [TIDED] * 4,
@@ -177,8 +179,8 @@ def detided(heads: Heads) -> Heads:
             "passes" : heads.passes.with_columns(
                 time = Series([utc(2025, 6, 10, 3), LATER])
             ),
-            "pixels" : LazyFrame(
-                {
+            "pixels" : reducible(
+                columns = {
                     "pass_number"  : [7] * 4,
                     KEY            : [TIDED] * 4,
                     "cycle_number" : [1, 1, 1, 2],
@@ -186,6 +188,23 @@ def detided(heads: Heads) -> Heads:
                 }
             )
         }
+    )
+
+
+def reducible(columns: dict[str, list[object]]) -> LazyFrame:
+    """
+    Sets `columns`, three pixels on the first pass and one on the second,
+    beside what a pass's height reduces from, the pixels of each pass 100,
+    200, and 300 m east of the gauge, each at 10 cm on NAVD 88 with an error
+    of a centimeter.
+    """
+    return LazyFrame(columns).with_columns(
+        distance           = Series([100.0, 200.0, 300.0, 100.0]),
+        east               = Series([100.0, 200.0, 300.0, 100.0]),
+        height_navd88      = lit(0.1),
+        north              = lit(0.0),
+        sample_uncertainty = lit(0.01),
+        time               = lit(LATER)
     )
 
 
@@ -286,6 +305,55 @@ def test_fes_takes_the_pixels_median_tide_less_the_gauge_s_about_its_mean(
     """
     assert detided.frame.select("cycle_number", "head", "source").rows() == [
         (1, approx(0.4 - tide_at(utc(2025, 6, 10, 3)), abs=0.01), "fes")
+    ]
+
+
+@mark.parametrize(
+    ("settings", "heights"),
+    [
+        param({"reduction": Reduction.NEAREST}, [0.1] * 4, id="nearest"),
+        param({"clip_deviations": 3.0}, [0.1, 9.0, 0.1, 0.1], id="clipped median")
+    ]
+)
+def test_fes_reduces_the_tide_as_the_pass_s_height_reduces(
+    detided  : Heads,
+    heights  : list[float],
+    settings : dict[str, object]
+):
+    """
+    Asserts that FES2022's head reduces the tide over the pixels the pass's
+    height keeps through the height's own reduction, so the nearest pixel's
+    tide under `NEAREST`, and under a clip emptying the second pixel's
+    height, the median of the tide the first pixel alone holds, in place of
+    the median of both.
+    """
+    reduced = detided.model_copy(
+        update = {
+            "config" : detided.config.model_copy(update=settings),
+            "pixels" : detided.pixels.with_columns(height_navd88=Series(heights))
+        }
+    )
+
+    assert reduced.frame.select("cycle_number", "head").rows() == [
+        (1, approx(0.2 - tide_at(utc(2025, 6, 10, 3)), abs=0.01))
+    ]
+
+
+def test_gomofs_reduces_the_level_as_the_pass_s_height_reduces(modeled: Heads):
+    """
+    Asserts that GoMOFS's head under `NEAREST` is the level at the cell
+    nearest the pixel nearest the gauge, 1.25 m a quarter of the way from
+    03:00 to 04:00, less the level at the gauge's, rather than the median
+    over the pass's pixels.
+    """
+    nearest = modeled.model_copy(
+        update = {
+            "config": modeled.config.model_copy(update={"reduction": Reduction.NEAREST})
+        }
+    )
+
+    assert nearest.frame.select("cycle_number", "head").rows() == [
+        (1, approx(1.25 - 0.2))
     ]
 
 

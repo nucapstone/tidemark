@@ -717,7 +717,7 @@
         "name" : "heads",
 
         "says":
-            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.taken` keeps for it, which its height reduces",
+            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.taken` keeps for it, which its height reduces, in the order the `heights` step reads them, each moved onto the reference the settings name as that step moves it, so a head read from `FES` or `GOMOFS` clips the pixels its height clips",
 
         "process": {
             "named": false,
@@ -786,59 +786,28 @@
                             "operations" : [
                                 {
                                     "does"     :
-                                        "Keep the samples each pass reduces to its height",
+                                        "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
                                     "items"    : [],
-                                    "runs"     : ["Samples.taken"],
+                                    "runs"     : [
+                                        "Samples.taken", "FrameChange.to_nad83",
+                                        "GeoidGrid.to_navd88"
+                                    ],
                                     "settings" : [
                                         {"default": 5000, "name": "radius_m"},
-                                        {"default": 5, "name": "min_samples"}
+                                        {"default": 5, "name": "min_samples"},
+                                        {"default": "navd88", "name": "reference"}
                                     ]
                                 },
                                 {
                                     "does"     :
-                                        "Fit the tide to the gauge's own readings over the days its passes span, and take the median FES2022 tide over the pass's pixels less the fitted short-period tide at the gauge about its mean",
+                                        "Fit the tide to the gauge's own readings over the days its passes span, and reduce the FES2022 tide over the pixels the pass's height keeps the way the height reduces, less the fitted short-period tide at the gauge about its mean",
                                     "items"    : [],
                                     "runs"     : [
-                                        "Heads.fes", "Waters.transferred",
+                                        "Heads.fes", "Heads.transferred",
                                         "Waters.gauged", "Waters.watered",
                                         "Waters.tide", "Tide.solved",
-                                        "Tide.tidal"
-                                    ],
-                                    "settings" : [{
-                                        "name"    : "heads",
-                                        "default" : {
-                                            "NWLON_8419870": {
-                                                "fitted"  : null,
-                                                "source"  : "noaa",
-                                                "station" : "8423898"
-                                            }
-                                        }
-                                    }]
-                                }
-                            ]
-                        },
-                        {
-                            "name"       : "GoMOFS",
-                            "operations" : [
-                                {
-                                    "does"     :
-                                        "Keep the samples each pass reduces to its height",
-                                    "items"    : [],
-                                    "runs"     : ["Samples.taken"],
-                                    "settings" : [
-                                        {"default": 5000, "name": "radius_m"},
-                                        {"default": 5, "name": "min_samples"}
-                                    ]
-                                },
-                                {
-                                    "does"     :
-                                        "Refuse a gauge whose nearest wet cell of GoMOFS's grid lies past the farthest distance allowed, interpolate GoMOFS's hourly water level to the pass's instant, and take its median over the cells nearest the pass's pixels less its value at the cell nearest the gauge",
-                                    "items"    : [],
-                                    "runs"     : [
-                                        "Heads.gomofs", "Waters.transferred",
-                                        "Waters.refused", "Waters.gauged",
-                                        "Waters.watered", "GomofsNowcasts.nearest",
-                                        "GomofsNowcasts.levels"
+                                        "Tide.tidal", "Gathered.clipped",
+                                        "Gathered.beside", "Gathered.center"
                                     ],
                                     "settings" : [
                                         {
@@ -851,7 +820,54 @@
                                                 }
                                             }
                                         },
-                                        {"default": 700, "name": "max_cell_distance_m"}
+                                        {"default": null, "name": "clip_deviations"},
+                                        {"default": "median", "name": "reduction"}
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "name"       : "GoMOFS",
+                            "operations" : [
+                                {
+                                    "does"     :
+                                        "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Samples.taken", "FrameChange.to_nad83",
+                                        "GeoidGrid.to_navd88"
+                                    ],
+                                    "settings" : [
+                                        {"default": 5000, "name": "radius_m"},
+                                        {"default": 5, "name": "min_samples"},
+                                        {"default": "navd88", "name": "reference"}
+                                    ]
+                                },
+                                {
+                                    "does"     :
+                                        "Refuse a gauge whose nearest wet cell of GoMOFS's grid lies past the farthest distance allowed, interpolate GoMOFS's hourly water level to the pass's instant, and reduce it over the cells nearest the pixels the pass's height keeps the way the height reduces, less its value at the cell nearest the gauge",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Heads.gomofs", "Heads.transferred",
+                                        "Waters.refused", "Waters.gauged",
+                                        "Waters.watered", "GomofsNowcasts.nearest",
+                                        "GomofsNowcasts.levels", "Gathered.clipped",
+                                        "Gathered.beside", "Gathered.center"
+                                    ],
+                                    "settings" : [
+                                        {
+                                            "name"    : "heads",
+                                            "default" : {
+                                                "NWLON_8419870": {
+                                                    "fitted"  : null,
+                                                    "source"  : "noaa",
+                                                    "station" : "8423898"
+                                                }
+                                            }
+                                        },
+                                        {"default": 700, "name": "max_cell_distance_m"},
+                                        {"default": null, "name": "clip_deviations"},
+                                        {"default": "median", "name": "reduction"}
                                     ]
                                 }
                             ]
@@ -878,8 +894,8 @@
         },
 
         "reads": [
-            "ec2015", "gomofs", "heights", "predictions",
-            "samples", "series", "stations"
+            "ec2015", "geoid", "gomofs", "heights",
+            "predictions", "samples", "series", "stations"
         ]
     },
     {
