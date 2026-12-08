@@ -127,9 +127,10 @@ def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():
         DataFrame({"elevation": [ELEVATIONS["C"]], "station": ["C"]}),
         resamples = 5,
         seed      = 1
-    ).row(0, named=True)
+    ).filter(col("station") == "C").row(0, named=True)
 
     assert held["passes"] == 10
+    assert held["elevation"] == approx(ELEVATIONS["C"], abs=0.02)
 
 
 def test_a_gauge_sharing_no_pass_is_not_held_out(network: Network):
