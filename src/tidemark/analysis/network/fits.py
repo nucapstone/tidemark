@@ -17,7 +17,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg  import spsolve
 from typing               import NamedTuple
 
-from tidemark.analysis.network.medians import LEVEL, weighted_median
+from tidemark.analysis.network.medians import TAILS, weighted_median
 from tidemark.sources.gauges.frames    import KEY
 
 FREEDOM = 4
@@ -34,8 +34,8 @@ offset near zero, which leaves a pass crossing one gauge a solution.
 
 RIDGE_TILT = 0.1
 """
-The standard deviation in meters a kilometer of the weak prior holding each
-pass's tilt near zero.
+The standard deviation in meters per kilometer of the weak prior holding
+each pass's tilt near zero.
 """
 
 RIDGE_ELEVATION = 1_000.0
@@ -212,7 +212,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 resamples
             )]
         )
-        low, high = quantile(draws, [(1 - LEVEL) / 2, (1 + LEVEL) / 2], axis=0)
+        low, high = quantile(draws, TAILS, axis=0)
 
         return self.shown(elevation=self.solve()[:size], high=high, low=low)
 
@@ -258,8 +258,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         Returns:
             One row per gauge a pass beside another gauge reaches, holding
-            `station`, `elevation`, `low`, `high`, `reference`, and `covered`,
-            whether the reference falls inside the interval.
+            `station`, `elevation`, `low`, `high`, `reference`, `passes`, and
+            `covered`, whether the reference falls inside the interval.
         """
         system = self.system
         size   = len(system.stations)
@@ -287,10 +287,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     for _ in range(resamples)
                 ]
             )
-            low, high = quantile(
-                draws[isfinite(draws)],
-                [(1 - LEVEL) / 2, (1 + LEVEL) / 2]
-            )
+            low, high = quantile(draws[isfinite(draws)], TAILS)
             rows.append(
                 {
                     KEY         : station,

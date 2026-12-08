@@ -84,6 +84,25 @@ def network() -> Network:
     return Network(priors=priors, rows=frame)
 
 
+def test_a_held_out_gauge_without_a_reference_has_no_coverage(network: Network):
+    """
+    Asserts a gauge missing from the references reads `None` for `reference`
+    and `covered`, while a gauge with one reads whether it falls inside
+    the interval.
+    """
+    held = network.held_out(
+        DataFrame({"elevation": [ELEVATIONS["C"]], "station": ["C"]}),
+        resamples = 20,
+        seed      = 1
+    )
+    rows = {row["station"]: row for row in held.iter_rows(named=True)}
+
+    assert rows["C"]["reference"] == ELEVATIONS["C"]
+    assert rows["C"]["covered"] is not None
+    assert rows["D"]["reference"] is None
+    assert rows["D"]["covered"] is None
+
+
 def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
     network: Network
 ):

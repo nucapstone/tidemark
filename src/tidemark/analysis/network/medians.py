@@ -19,6 +19,11 @@ LEVEL = 0.95
 The coverage of each interval the baseline and the curves state.
 """
 
+TAILS = [(1 - LEVEL) / 2, (1 + LEVEL) / 2]
+"""
+The quantiles bounding an interval of `LEVEL` coverage.
+"""
+
 
 BASELINE = {
     "high"   : float,
@@ -40,11 +45,14 @@ CURVE = {
     "order"    : str,
     KEY        : str
 }
+"""
+The columns of the curves `Medians.curves` returns.
+"""
 
 
 class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    Each gauge's pass residuals, which #164 computes, in time order.
+    Each gauge's pass residuals, in time order.
     """
 
     residuals: InstanceOf[DataFrame]
@@ -87,7 +95,7 @@ class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
             low, high = quantile(
                 weighted_median(values[draws], weights[draws]),
-                [(1 - LEVEL) / 2, (1 + LEVEL) / 2]
+                TAILS
             )
             rows.append(
                 {
@@ -163,7 +171,7 @@ class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Sets out one point of a curve, the estimate the draws' median gives
         where none is passed, and their interval.
         """
-        low, high = quantile(draws, [(1 - LEVEL) / 2, (1 + LEVEL) / 2])
+        low, high = quantile(draws, TAILS)
 
         return {
             "order"    : order,
@@ -188,8 +196,3 @@ def weighted_median(values: NDArray, weights: NDArray) -> NDArray:
         sum(cumulative < cumulative[..., -1:] / 2, axis=-1, keepdims=True),
         axis = -1
     )[..., 0]
-
-
-"""
-The columns of the curves `Medians.curves` returns.
-"""
