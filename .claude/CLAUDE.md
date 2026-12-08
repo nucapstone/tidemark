@@ -295,6 +295,7 @@ No two `docs/` trees collide, in that `.claude/docs/` holds the agent references
 |---|---|---|
 | `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
+| `aqua:suzuki-shunsuke/pinact` | `5.0.2` | The Action pinner `lock:lift` reads and moves each pinned commit and its version comment through, held to the same release window |
 | `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
 | `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
 | `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |

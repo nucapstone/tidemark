@@ -30,7 +30,7 @@ runs:
         echo "version=$version" >> "$GITHUB_OUTPUT"
 
     - name : Install mise tools
-      uses : jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d
+      uses : jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
       with:
         cache_max_age_days : '0'
         cache_save         : ${{ inputs.save == 'true' }}
@@ -54,7 +54,7 @@ runs:
 
     - name : Restore Bun's package cache
       if   : ${{ steps.entry.outputs.key != '' && inputs.save != 'true' }}
-      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key          : ${{ steps.entry.outputs.key }}
         path         : ${{ steps.entry.outputs.path }}
@@ -62,7 +62,7 @@ runs:
 
     - name : Restore Bun's package cache and save it at the end of the job
       if   : ${{ steps.entry.outputs.key != '' && inputs.save == 'true' }}
-      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key          : ${{ steps.entry.outputs.key }}
         path         : ${{ steps.entry.outputs.path }}
@@ -85,7 +85,7 @@ runs:
 
     - name : Restore uv's cache
       if   : ${{ steps.wheels.outputs.key != '' && inputs.save != 'true' }}
-      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key          : ${{ steps.wheels.outputs.key }}
         path         : ${{ steps.wheels.outputs.path }}
@@ -93,7 +93,7 @@ runs:
 
     - name : Restore uv's cache and save it at the end of the job
       if   : ${{ steps.wheels.outputs.key != '' && inputs.save == 'true' }}
-      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key          : ${{ steps.wheels.outputs.key }}
         path         : ${{ steps.wheels.outputs.path }}
@@ -110,21 +110,21 @@ runs:
 
     - name : Restore Chromium's cache
       if   : ${{ steps.chromium.outputs.key != '' && inputs.save != 'true' }}
-      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key  : ${{ steps.chromium.outputs.key }}
         path : .cache/playwright
 
     - name : Restore Chromium's cache and save it at the end of the job
       if   : ${{ steps.chromium.outputs.key != '' && inputs.save == 'true' }}
-      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key  : ${{ steps.chromium.outputs.key }}
         path : .cache/playwright
 
     - name : Restore the preview cards an earlier build drew, and save them at the end of the job
       if   : ${{ contains(inputs.caches, 'previews') }}
-      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key          : previews-${{ runner.os }}-${{ github.sha }}
         path         : .cache/previews

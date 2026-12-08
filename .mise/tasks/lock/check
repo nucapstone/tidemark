@@ -1,15 +1,16 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `bunfig.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml`, `bunfig.toml`, and `.mise/config.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
 window=$(
   python -c '
 import re, tomllib
 uv = tomllib.load(open("pyproject.toml", "rb"))["tool"]["uv"].get("exclude-newer")
 bun = tomllib.load(open("bunfig.toml", "rb")).get("install", {}).get("minimumReleaseAge")
+mise = tomllib.load(open(".mise/config.toml", "rb")).get("settings", {}).get("minimum_release_age")
 days = re.fullmatch(r"P(\d+)D", str(uv))
-if not days or int(days[1]) * 86400 != bun:
-    print(f"pyproject.toml sets exclude-newer at {uv} and bunfig.toml sets minimumReleaseAge at {bun} seconds, so set both to the same number of days")
+if not days or int(days[1]) * 86400 != bun or f"{days[1]}d" != mise:
+    print(f"pyproject.toml sets exclude-newer at {uv}, bunfig.toml sets minimumReleaseAge at {bun} seconds, and .mise/config.toml sets minimum_release_age at {mise}, so set all three to the same number of days")
 '
 )
 [[ -z "$window" ]] || { echo "$window" >&2; exit 1; }

@@ -286,7 +286,7 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
 
 
 @mark.parametrize(
-    "file, pattern, replacement, uv, bun",
+    "file, pattern, replacement, uv, bun, mise",
     [
         param(
             "bunfig.toml",
@@ -294,6 +294,7 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
             "86400",
             "P3D",
             "86400",
+            "3d",
             id = "a shorter site window"
         ),
         param(
@@ -302,29 +303,42 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
             '"P1D"',
             "P1D",
             "259200",
+            "3d",
             id = "a shorter uv window"
+        ),
+        param(
+            ".mise/config.toml",
+            'minimum_release_age = "3d"',
+            'minimum_release_age = "1d"',
+            "P3D",
+            "259200",
+            "1d",
+            id = "a shorter mise window"
         )
     ]
 )
-def test_two_release_windows_that_differ_fail_the_task_naming_both_files(
+def test_release_windows_that_differ_fail_the_task_naming_the_three_files(
     audited     : Copy,
     bun         : str,
     file        : str,
+    mise        : str,
     pattern     : str,
     replacement : str,
     uv          : str
 ):
     """
-    Pins that the task fails where the window `pyproject.toml` sets and the
-    one `bunfig.toml` sets differ, naming both files and the two windows.
+    Pins that the task fails where the windows `pyproject.toml`,
+    `bunfig.toml`, and `.mise/config.toml` set differ, naming the three
+    files and their windows.
     """
     audited.drift(file, pattern, replacement)
     ran = checked(audited)
 
     assert ran.returncode == 1
     assert ran.stderr == (
-        f"pyproject.toml sets exclude-newer at {uv} and bunfig.toml sets "
-        f"minimumReleaseAge at {bun} seconds, so set both to the same number "
+        f"pyproject.toml sets exclude-newer at {uv}, bunfig.toml sets "
+        f"minimumReleaseAge at {bun} seconds, and .mise/config.toml sets "
+        f"minimum_release_age at {mise}, so set all three to the same number "
         "of days\n"
     )
 
