@@ -31,10 +31,11 @@ The standard deviation in meters of the weak prior holding each pass's
 offset near zero, which leaves a pass crossing one gauge a solution.
 """
 
-RIDGE_TILT = 0.1
+RIDGE_TILT = 0.0004
 """
-The standard deviation in meters per kilometer of the weak prior holding
-each pass's tilt near zero.
+The standard deviation in meters per kilometer of the prior holding each
+pass's tilt near zero, 2 cm across 50 km, which keeps a pass crossing one
+fixed gauge from taking its tilt from gauges no anchor reaches.
 """
 
 RIDGE_ELEVATION = 1_000.0
@@ -237,9 +238,9 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         Returns:
             One row per gauge whose passes beside other gauges reach an anchor
-            without it, holding
-            `station`, `elevation`, `low`, `high`, `reference`, `passes`, and
-            `covered`, whether the reference falls inside the interval.
+            without it, holding `station`, `elevation`, `low`, `high`,
+            `reference`, `passes`, and `covered`, whether the reference falls
+            inside the interval.
         """
         system = self.system
         size   = len(system.stations)

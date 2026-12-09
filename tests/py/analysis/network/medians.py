@@ -31,6 +31,10 @@ def passes(count: int = 30) -> Medians:
 
 
 def test_the_baseline_discounts_a_pass_of_large_spread():
+    """
+    Asserts the pass 5 m off, its spread 50 m, leaves the median at the
+    other passes' 0.1 m, inside its interval.
+    """
     row = passes().baseline(resamples=200, seed=1).row(0, named=True)
 
     assert row["passes"] == 30
@@ -68,6 +72,10 @@ def test_the_baseline_weights_each_pass_by_its_spread_and_reading_error():
 
 
 def test_the_curves_narrow_as_passes_are_taken():
+    """
+    Asserts the curves run in time and in random order up to the last pass,
+    and the random-order interval narrows from the first pass to the last.
+    """
     curves = passes(12).curves(orderings=20, resamples=50, seed=1)
     widths = (
         (
@@ -84,6 +92,56 @@ def test_the_curves_narrow_as_passes_are_taken():
                        .to_list()
     ) == ["random", "time"]
     assert widths[-1] < widths[0]
+
+
+def test_the_random_curve_takes_the_median_of_the_orderings():
+    """
+    Asserts the random-order estimate after one pass is the median of the
+    first passes the orderings draw, 1 where 11 of the 20 passes read 1.
+    """
+    medians = Medians(
+        residuals = DataFrame(
+            {
+                "residual"   : [0.0] * 9 + [1.0] * 11,
+                "spread"     : [0.1] * 20,
+                "station"    : "G",
+                "tide_error" : [0.0] * 20,
+                "time"       : range(20)
+            }
+        )
+    )
+    first = (
+        medians.curves(orderings=401, resamples=5, seed=1)
+               .filter((col("order") == "random") & (col("n") == 1))
+               .row(0, named=True)
+    )
+
+    assert first["estimate"] == 1.0
+
+
+def test_the_random_curve_weights_each_pass_as_the_baseline_does():
+    """
+    Asserts every random ordering, once it takes all five passes, reads the
+    two passes read exactly over the three whose readings err by a meter.
+    """
+    medians = Medians(
+        residuals = DataFrame(
+            {
+                "spread"     : [0.01] * 5,
+                "time"       : range(5),
+                "station"    : "G",
+                "residual"   : [0.0, 0.0, 0.0, 1.0, 1.0],
+                "tide_error" : [1.0, 1.0, 1.0, None, None]
+            }
+        )
+    )
+    last = (
+        medians.curves(orderings=5, resamples=5, seed=1)
+               .filter((col("order") == "random") & (col("n") == 5))
+               .row(0, named=True)
+    )
+
+    assert (last["estimate"], last["low"], last["high"]) == (1.0, 1.0, 1.0)
 
 
 def test_the_time_curve_reads_the_earliest_passes_first():
@@ -112,6 +170,10 @@ def test_the_time_curve_reads_the_earliest_passes_first():
 
 
 def test_the_weighted_median_follows_the_heaviest_values():
+    """
+    Asserts the median moves to a value holding most of the weight, and
+    takes the middle value along the last axis where the weights are equal.
+    """
     assert weighted_median(array([1.0, 2.0, 3.0]), array([1.0, 1.0, 5.0])) == 3.0
     assert weighted_median(array([[3.0, 1.0, 2.0]]), array([[1.0, 1.0, 1.0]]))[0] == 2.0
 

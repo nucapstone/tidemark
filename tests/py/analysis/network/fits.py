@@ -146,6 +146,50 @@ def test_a_gauge_sharing_no_pass_is_not_held_out(network: Network):
     assert "F" not in held["station"].to_list()
 
 
+def test_a_held_out_anchor_reads_its_elevation_from_the_rest():
+    """
+    Asserts each anchor held out reads its elevation from the other anchor
+    and the target beside it on every pass, whatever passes the target
+    shares with a gauge no anchor crosses.
+    """
+    rng    = default_rng(5)
+    across = {
+        "A" : -50.0,
+        "B" : 40.0,
+        "C" : 10.0,
+        "G" : -20.0
+    }
+    rows = []
+
+    for index in range(40):
+        offset = 0.3 + rng.normal(0, 0.02)
+
+        for station in ("A", "B", "C") if index < 10 else ("C", "G"):
+            rows.append(
+                {
+                    "cross_track"  : across[station],
+                    "cycle_number" : index,
+                    "level"        : {**ELEVATIONS, "G": 3.0}[station] + offset,
+                    "pass_number"  : 1,
+                    "scale"        : 0.01,
+                    "station"      : station
+                }
+            )
+
+    references = DataFrame(
+        {"elevation": [ELEVATIONS[one] for one in ANCHORS], "station": list(ANCHORS)}
+    )
+    held = Network(
+        priors = references.with_columns(anchor=True, sigma=0.01),
+        rows   = DataFrame(rows)
+    ).held_out(references, resamples=5, seed=1).filter(col("station").is_in(ANCHORS))
+
+    assert held["elevation"].to_list() == approx(
+        [ELEVATIONS[one] for one in held["station"]],
+        abs = 0.02
+    )
+
+
 def test_a_held_out_gauge_without_a_reference_has_no_coverage(network: Network):
     """
     Asserts a gauge missing from the references reads `None` for `reference`
@@ -163,6 +207,53 @@ def test_a_held_out_gauge_without_a_reference_has_no_coverage(network: Network):
     assert rows["C"]["covered"] is not None
     assert rows["D"]["reference"] is None
     assert rows["D"]["covered"] is None
+
+
+def test_a_pass_stated_uncertain_moves_no_elevation():
+    """
+    Asserts the passes at `C` whose `scale` states a meter, two in three
+    and each 0.1 m high, leave its fitted and held-out elevations where the
+    passes stated to a centimeter put them.
+    """
+    rng  = default_rng(9)
+    rows = []
+
+    for index in range(60):
+        offset = rng.normal(0, 0.05)
+
+        for station, cross in {"A": -50.0, "B": 40.0, "C": 10.0}.items():
+            loose = station == "C" and index % 3 > 0
+            rows.append(
+                {
+                    "cross_track"  : cross,
+                    "cycle_number" : index,
+                    "level"        : ELEVATIONS[station] + offset + 0.1 * loose,
+                    "pass_number"  : 1,
+                    "scale"        : 1.0 if loose else 0.01,
+                    "station"      : station
+                }
+            )
+
+    network = Network(
+        priors = DataFrame(
+            {
+                "station"   : list(ANCHORS),
+                "elevation" : [ELEVATIONS[one] for one in ANCHORS],
+                "anchor"    : True,
+                "sigma"     : 0.01
+            }
+        ),
+        rows = DataFrame(rows)
+    )
+    fitted = network.fit(resamples=5, seed=1).filter(col("station") == "C")
+    held   = network.held_out(
+        DataFrame({"elevation": [ELEVATIONS["C"]], "station": ["C"]}),
+        resamples = 5,
+        seed      = 1
+    ).filter(col("station") == "C")
+
+    assert fitted["elevation"][0] == approx(ELEVATIONS["C"], abs=0.02)
+    assert held["elevation"][0] == approx(ELEVATIONS["C"], abs=0.02)
 
 
 def test_a_prior_that_is_no_anchor_places_no_gauge(network: Network):
@@ -205,6 +296,11 @@ def test_a_reference_outside_the_interval_is_not_covered(network: Network):
 def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
     network: Network
 ):
+    """
+    Asserts each placed gauge reads its elevation to a centimeter, inside
+    its interval, while `F`, which no anchor reaches, is not placed and
+    reads no elevation.
+    """
     fitted = network.fit(resamples=20, seed=1).sort("station")
 
     for row in fitted.filter(col("placed")).iter_rows(named=True):
@@ -218,6 +314,10 @@ def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
 
 
 def test_the_held_out_elevation_is_read_from_the_rest(network: Network):
+    """
+    Asserts each target held out reads its elevation to 2 cm from the rest
+    of the network, inside its interval.
+    """
     held = network.held_out(
         DataFrame(
             {"station": list(ELEVATIONS), "elevation": list(ELEVATIONS.values())}
@@ -274,7 +374,7 @@ def test_the_tilt_is_fitted_across_the_swath():
     rows = []
 
     for index in range(30):
-        offset, tilt = rng.normal(0, 0.05), rng.normal(0, 0.01)
+        offset, tilt = rng.normal(0, 0.05), 0.0008 * (-1) ** index
 
         for station, cross in across.items():
             rows.append(
@@ -285,7 +385,7 @@ def test_the_tilt_is_fitted_across_the_swath():
                     "scale"        : 0.01,
                     "level": ELEVATIONS[station] + offset + tilt * cross + rng.normal(
                         0,
-                        0.01
+                        0.001
                     ),
                     "station": station
                 }
