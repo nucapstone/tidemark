@@ -28,6 +28,7 @@ export interface Operation {
  */
 export interface Process {
   fetched    : readonly string[]
+  named?     : boolean
   operations : readonly (Operation | Split)[]
   summary    : string
 }

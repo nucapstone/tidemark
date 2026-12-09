@@ -221,6 +221,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   compared        : () => <network.ElevationsCompared />,
   crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
+  corrections     : ({ words }) => <findings.CorrectionsFilter>{{ default: words }}</findings.CorrectionsFilter>,
   credits         : ({ words }) => <Credits>{{ default: words }}</Credits>,
   cycle           : () => <NetworkCycle />,
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,

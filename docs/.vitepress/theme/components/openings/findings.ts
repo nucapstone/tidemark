@@ -39,6 +39,12 @@ export const LanesFilter = defineAsyncComponent(async () =>
 export const LooksKept = defineAsyncComponent(async () =>
   (await import('../findings/looks.tsx')).LooksKept)
 /**
+ * The page of corrections tried, loaded apart from the page holding it, since
+ * it carries every correction and the studies that prompted it.
+ */
+export const CorrectionsFilter = defineAsyncComponent(async () =>
+  (await import('../findings/corrections.tsx')).Corrections)
+/**
  * Coverage's figure of the looks held through the cycles, loaded apart from
  * the page holding it, since it carries every gauge's part in every cycle.
  */

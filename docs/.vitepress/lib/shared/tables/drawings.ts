@@ -122,6 +122,18 @@ const MONTHS = [6, 30, 54, 78, 102, 126, 150]
 const monthly = (from: number, to: number): number => mean(svg.sampled(from, to, 1, level), ([, y]) => y)! - 20
 
 /**
+ * The air's temperature through a day and a night, between the highest and
+ * the lowest reading NOAA expects at a station.
+ */
+const warmth = (x: number): number => 45 + 14 * Math.sin(x / 22)
+
+/**
+ * Where a reading along `warmth` is taken, the one past the highest expected
+ * reading flagged.
+ */
+const [READINGS, FLAGGED] = [range(14, 160, 14), 98]
+
+/**
  * A drawing of one row of a table, its marks painted as every drawing's are.
  */
 const row = (children: readonly string[]): string =>
@@ -160,6 +172,12 @@ const SAMPLE = row([
  * and one cycle's look at a gauge, each but the distance ringed.
  */
 export const ROWS: Readonly<Record<string, string>> = {
+  AirSchema         : row([
+    ...[22, 68].map(y => svg.el('path', { class: paint.of('tick-top'), d: svg.level(y, 8, W - 8) })),
+    ...READINGS.filter(x => x !== FLAGGED).map(x => svg.circle([x, warmth(x)], 2.8, { class: paint.of('bead') })),
+    svg.circle([FLAGGED, 12], 4.4, { class: paint.of('target') }),
+    one([FLAGGED, 12], 8)
+  ]),
   CountSchema       : row([...shore(), ...[25, 18, 11].map(r => svg.circle([80, 54], r, { class: paint.of('edge') })), ...pin([80, 54])]),
   CycleSchema       : row([
     svg.el('path', { class: paint.of('rail'), d: svg.level(50, 8, W - 8) }),

@@ -14,7 +14,7 @@ from common.graphs   import built
 from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
-from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
+from polars          import DataFrame, Datetime, Int64, LazyFrame, col, concat, duration, int_range, lit, select
 from polars.testing  import assert_frame_equal
 from pytest          import MonkeyPatch, approx, fixture, mark, raises
 from unittest.mock   import MagicMock
@@ -972,6 +972,22 @@ def test_the_reduction_the_settings_name_reduces_each_pass():
     assert median["height_ellipsoid"].item() == approx(-26.96)
 
 
+@mark.usefixtures("converted")
+def test_the_levels_the_settings_name_decide_which_samples_a_pass_reads():
+    """
+    Asserts that a pass whose two levels each keep enough samples reads
+    Level 3 by default and Level 2 where the settings name Level 2 alone,
+    and gives no height where they name only a level keeping too few.
+    """
+    surrounding(9, Level.L3)
+    surrounding(9, Level.L2)
+
+    assert reduced()["product"].to_list() == [Level.L3]
+    assert reduced(levels=[Level.L2])["product"].to_list() == [Level.L2]
+    assert reduced(levels=[Level.L2, Level.L3])["product"].to_list() == [Level.L2]
+    assert reduced(levels=[Level.L3], min_samples=10).is_empty()
+
+
 @mark.usefixtures("data")
 def test_no_samples_file_gives_no_height_and_no_selection():
     """
@@ -1034,6 +1050,30 @@ def test_nearby_keeps_the_samples_within_the_radius_beside_their_distance():
     assert nearby[KEY].unique().to_list() == [GAUGE]
     assert nearby.sort("distance")["distance"].to_list() == approx(
         [500.0 * (k + 1) for k in range(10)]
+    )
+
+
+@mark.usefixtures("data")
+@mark.parametrize("level", list(Level))
+def test_gathering_samples_read_further_out_gives_what_nearby_reads(level: Level):
+    """
+    Asserts that `Samples.gathered` reads the samples `Samples.near` reads
+    at a wider radius, narrowed to the search radius, as `nearby` reads them
+    at that radius, beside each column it is handed to keep.
+    """
+    surrounding(12, level)
+    config   = PipelineConfig()
+    snapshot = taken(config)
+    wider    = snapshot.record.near(8_000, Catalog.shipped().stations, snapshot.paths)
+
+    assert_frame_equal(
+        snapshot.record.gathered(
+            config,
+            wider.filter(col("distance") <= config.radius_m),
+            "coastline_distance"
+        ).collect().drop("coastline_distance"),
+        near(config).collect(),
+        check_row_order = False
     )
 
 
