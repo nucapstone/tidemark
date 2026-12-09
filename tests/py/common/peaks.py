@@ -45,9 +45,9 @@ passes `matched` sets over each gauge span too.
 
 def baseline() -> int:
     """
-    Resets the largest resident set a Linux process has held to the one it
-    holds now, since a process started by a fork begins with its parent's
-    largest, which hides any growth under what the parent held.
+    Resets the largest resident set a Linux process has held to the one
+    it holds now, so the growth `peak` reads after it leaves out what the
+    interpreter held while it started and set up the program's inputs.
 
     Returns:
         The largest resident set from here on, as `peak` reads it.
