@@ -53,9 +53,9 @@
 
         "steps": [
             "catalog", "crossings", "distances", "ec2015", "geoid", "gnss",
-            "ground_tracks", "heads", "heights", "hourly", "neighbors", "pairings",
-            "pairs", "parts", "predictions", "ratings", "residuals", "samples",
-            "screens", "series", "stations", "traces", "tracks"
+            "gomofs", "ground_tracks", "heads", "heights", "hourly", "neighbors",
+            "pairings", "pairs", "parts", "predictions", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "traces", "tracks"
         ],
 
         "tables": [
