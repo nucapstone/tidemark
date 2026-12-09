@@ -22,17 +22,58 @@ from common.tasks    import ManifestWriter
 from contextlib      import chdir
 from datetime        import UTC, date, datetime
 from fnmatch         import fnmatch
-from numpy           import array, nan
 from pathlib         import Path
 from polars          import DataFrame, Int64
 from pydantic        import TypeAdapter, ValidationError
-from pytest          import approx, mark, param, raises
-from scipy.special   import ndtri
+from pytest          import MonkeyPatch, mark, param, raises
 
+from tidemark.analysis.pipeline        import config
 from tidemark.analysis.pipeline.config import Box, Days, Head, HeadSource, Height, Level, Names, PipelineConfig, Quality
 from tidemark.analysis.pipeline.config import Reduction, Reference, Span, Surface, Uncertainty, Variant, read, to_kebab
 from tidemark.analysis.pipeline.config import written
+from tidemark.sources.storage.store    import Store
 from tidemark.sources.swot.frames      import PassHeightSchema, SampleSchema
+
+
+@mark.usefixtures("data")
+def test_the_weighted_reduction_reading_level_3_is_refused():
+    """
+    Asserts that the weighted reduction is refused wherever `levels` names
+    Level 3, whose samples state no random error, and kept on Level 2 alone.
+    """
+    assert PipelineConfig(levels=[Level.L2], reduction=Reduction.WEIGHTED).levels == [
+        Level.L2
+    ]
+
+    with raises(ValidationError, match="reads Level 2 alone"):
+        PipelineConfig(reduction=Reduction.WEIGHTED)
+
+
+@mark.usefixtures("data")
+def test_a_level_named_twice_is_refused():
+    """
+    Asserts that `levels` naming one level twice is reported, while each
+    order of the two levels is kept.
+    """
+    assert PipelineConfig(levels=[Level.L2, Level.L3]).levels == [Level.L2, Level.L3]
+
+    with raises(ValidationError, match="name a level twice"):
+        PipelineConfig(levels=[Level.L2, Level.L2])
+
+
+@mark.usefixtures("data")
+def test_a_cross_track_window_holding_no_sample_is_refused():
+    """
+    Asserts that a cross-track window whose outer edge sits on or inside its
+    inner edge is reported, while one that opens is kept.
+    """
+    assert PipelineConfig(
+        max_cross_track_m = 60_000,
+        min_cross_track_m = 10_000
+    ).max_cross_track_m == 60_000
+
+    with raises(ValidationError, match="holds no sample"):
+        PipelineConfig(max_cross_track_m=10_000, min_cross_track_m=10_000)
 
 
 @mark.usefixtures("data")
@@ -61,6 +102,11 @@ def test_a_coast_distance_reaching_the_radius_is_refused():
             },
             "leaves out `station`",
             id = "both"
+        ),
+        param(
+            {"source": HeadSource.GOMOFS, "station": "8423898"},
+            "GOMOFS leaves out `station`",
+            id = "gomofs"
         )
     ]
 )
@@ -70,10 +116,12 @@ def test_a_head_naming_what_its_source_does_not_read_is_refused(
 ):
     """
     Asserts that a head read from NOAA has to name its station, one read
-    from EC2015 its fitted days, and neither the other's, and that the
-    default is the one the field declares.
+    from EC2015 its fitted days, and neither the other's, that one read
+    from GoMOFS names neither, and that the default is the one the field
+    declares.
     """
     assert PipelineConfig().heads == PipelineConfig.model_fields["heads"].default
+    assert Head(source=HeadSource.GOMOFS).station is None
 
     with raises(ValidationError, match=match):
         Head.model_validate(given)
@@ -290,15 +338,48 @@ def test_refuses_a_key_the_model_does_not_declare(manifest: ManifestWriter):
         PipelineConfig()
 
 
-def test_the_clipped_median_drops_a_height_past_two_deviations():
+@mark.usefixtures("data")
+def test_a_file_is_parsed_once_however_many_models_read_it(
+    manifest    : ManifestWriter,
+    monkeypatch : MonkeyPatch
+):
     """
-    Asserts that the clipped reduction drops the height further than two
-    deviations from the median before taking the median of the rest.
+    Asserts that building a model again reads the table already parsed.
     """
-    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0])
+    parsed = []
+    source = config.PyprojectTomlConfigSettingsSource
+    monkeypatch.setattr(
+        config,
+        "PyprojectTomlConfigSettingsSource",
+        lambda cls, path: (parsed.append(path), source(cls, path))[1]
+    )
+    manifest("[tool.tidemark]\nradius-m = 250\n")
 
-    assert Reduction.CLIPPED.kept(heights).tolist() == [True] * 5 + [False]
-    assert Reduction.CLIPPED.center(heights) == approx(0.0)
+    assert PipelineConfig().radius_m == PipelineConfig().radius_m == 250
+    assert len(parsed)               == 1
+
+
+@mark.usefixtures("data")
+def test_a_clone_at_another_path_is_read_for_its_own_file(
+    manifest    : ManifestWriter,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a process pointed at another clone reads that clone's
+    `pyproject.toml` rather than the table parsed for the first.
+    """
+    manifest("[tool.tidemark]\nradius-m = 250\n")
+    assert PipelineConfig().radius_m == 250
+
+    other = tmp_path / "other"
+    other.mkdir()
+    (
+        other / "pyproject.toml"
+    ).write_text("[tool.tidemark]\nradius-m = 300\n", encoding="utf-8")
+    monkeypatch.setattr(Store, "repository", classmethod(lambda cls: other))
+
+    assert PipelineConfig().radius_m == 300
 
 
 @mark.usefixtures("data")
@@ -317,17 +398,6 @@ def test_the_file_is_read_from_the_install_record(
 
     with chdir(elsewhere):
         assert PipelineConfig().radius_m == 375
-
-
-def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
-    """
-    Asserts that the deviation is the median distance of the heights from
-    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
-    it was.
-    """
-    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
-        1 / ndtri(0.75)
-    )
 
 
 @mark.parametrize(
@@ -357,7 +427,7 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
 
 def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
     """
-    Asserts that `headed` lists each gauge whose head reads the source it is
+    Asserts that `headed` lists each gauge whose head reads any source it is
     given and no gauge another source reads.
     """
     config = PipelineConfig(
@@ -372,6 +442,10 @@ def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
 
     assert config.headed(HeadSource.NOAA) == ["NWLON_8419870"]
     assert config.headed(HeadSource.EC2015) == ["NWLON_8418150"]
+    assert config.headed(HeadSource.EC2015, HeadSource.NOAA) == [
+        "NWLON_8419870", "NWLON_8418150"
+    ]
+    assert config.headed(HeadSource.GOMOFS) == []
 
 
 @mark.parametrize("variant", list(Variant))
@@ -450,17 +524,6 @@ def test_each_uncertainty_names_a_column_of_the_heights_table(uncertainty: Uncer
     assert uncertainty.column in PassHeightSchema.columns()
 
 
-def test_the_median_keeps_every_height_and_takes_their_median():
-    """
-    Asserts that the median reduction keeps every height that holds a value
-    and takes the median of all of them, an outlier included.
-    """
-    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0, nan])
-
-    assert Reduction.MEDIAN.kept(heights).tolist() == [True] * 6 + [False]
-    assert Reduction.MEDIAN.center(heights) == approx(0.005)
-
-
 @mark.usefixtures("data")
 def test_surfaces_out_of_sorted_order_are_refused():
     """
@@ -511,20 +574,6 @@ def test_the_surfaces_are_every_meaning_the_surface_flag_declares():
     meanings the product's surface classification flag declares.
     """
     assert {*Surface} == {*FLAGS["ancillary_surface_classification_flag"].split()}
-
-
-@mark.parametrize("reduction", list(Reduction))
-def test_a_reduction_reads_each_row_of_heights_on_its_own(reduction: Reduction):
-    """
-    Asserts that a reduction handed rows of heights, as the bootstrap hands
-    it every resample at once, reduces each row as it reduces that row
-    alone.
-    """
-    rows = array([[0.0, 0.01, -0.01, 0.02, -0.02, 5.0], [1.0, 1.1, 0.9, 1.2, 0.8, 1.0]])
-
-    assert reduction.center(rows).tolist() == approx(
-        [float(reduction.center(row)) for row in rows]
-    )
 
 
 @mark.parametrize(

@@ -12,14 +12,15 @@ from collections.abc   import Mapping
 from cyclopts          import Parameter
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
-from numpy             import isfinite, nan, nanmedian, ndarray, where
+from functools         import cache
+from math              import inf
 from numpy.random      import Generator, default_rng
+from pathlib           import Path
 from polars            import Expr, String, col, lit
 from pydantic          import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 from pydantic_core     import to_jsonable_python
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
-from scipy.stats               import median_abs_deviation
 from tomlkit import inline_table
 from tomllib import loads
 from typing  import Annotated, NamedTuple, Self
@@ -242,10 +243,13 @@ class Head(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     @model_validator(mode="after")
     def the_source_names_what_it_reads(self) -> Self:
         """
-        Raises where `NOAA` names no station or `EC2015` no fitted span, and
-        where a head names what its source does not read.
+        Raises where `NOAA` names no station or `EC2015` no fitted span,
+        and where a head names what its source does not read, as `GOMOFS`
+        reads neither.
         """
-        reads = {HeadSource.EC2015: "fitted", HeadSource.NOAA: "station"}[self.source]
+        reads = {HeadSource.EC2015: "fitted", HeadSource.NOAA: "station"}.get(
+            self.source
+        )
 
         for name in ("fitted", "station"):
             if (getattr(self, name) is None) is (name == reads):
@@ -267,10 +271,14 @@ class HeadSource(StrEnum):
     record, carries each to every pixel of a pass by the ratio of the EC2015
     constants of Szpilka and colleagues at the pixel and at the gauge, and
     takes the median of the tide that gives at each pixel's own instant,
-    less the fitted tide at the gauge at the pass's instant.
+    less the fitted tide at the gauge at the pass's instant. `GOMOFS` takes
+    the median over a pass's pixels of the water level NOAA's Gulf of Maine
+    Operational Forecast System nowcasts at each pixel's nearest wet cell
+    less the one it nowcasts at the gauge's, both at the pass's instant.
     """
 
     EC2015 = auto()
+    GOMOFS = auto()
     NOAA   = auto()
 
 
@@ -312,51 +320,39 @@ class Level(StrEnum):
 class Reduction(StrEnum):
     """
     Names how the samples of one pass at one gauge reduce to one height,
-    each member marking the samples it keeps through `kept` and taking their
-    median through `center`.
+    which `Gathered.center` in `tidemark.sources.swot.heights` computes.
 
-    Lichtman and colleagues, Rong and colleagues, and Vega-Gimenez and
-    colleagues each take the median of the samples around a gauge on a pass.
-    `CLIPPED` first drops every sample further than two standard deviations
-    from that median, reading the standard deviation through `deviation`, as
-    Bazzi and colleagues filtered each acquisition before comparing it with
-    a gauge.
+    `MEDIAN` takes their median, as Lichtman and colleagues, Rong and
+    colleagues, and Vega-Gimenez and colleagues each do around a gauge on
+    a pass. `MEAN` takes their mean. `NEAREST` takes the sample nearest
+    the gauge, and `INVERSE_DISTANCE` weights each sample by the inverse
+    square of its distance from the gauge, the two ways Fan and colleagues
+    read SWOT at a gauge, though they state no power for the distance.
+    `LINEAR` interpolates the samples linearly to the gauge across their
+    Delaunay triangulation, where Hay and colleagues interpolated the 2 km
+    grid bilinearly to each buoy, and gives no height where the gauge lies
+    outside the samples. `GAUSSIAN` weights each sample by a Gaussian of its
+    distance whose standard deviation is half the search radius, so a sample
+    at the edge of the radius weighs e⁻² of one at the gauge, a width no
+    comparison with a gauge sets and this project chose. `WEIGHTED` weights
+    each sample by the inverse square of the random error the product states
+    for it, and so reads Level 2 alone, since Level 3 states none. `PLANE`
+    fits a plane to the samples by least squares and reads its height at the
+    gauge, giving none where the samples lie on one line, which leaves the
+    plane's tilt across that line unfixed, or where the gauge's leverage,
+    the first diagonal element of the inverse of the design's Gram matrix,
+    exceeds one, since the plane's height at the gauge then varies more than
+    a single sample's does.
     """
 
-    CLIPPED = auto()
-    MEDIAN  = auto()
-
-    def center(self, heights: ndarray) -> ndarray:
-        """
-        Takes the median along the last axis of the heights `kept` keeps.
-        """
-        return nanmedian(where(self.kept(heights), heights, nan), axis=-1)
-
-    @staticmethod
-    def deviation(heights: ndarray) -> ndarray:
-        """
-        Reads the standard deviation of the heights along the last axis as
-        their median absolute deviation scaled by 1/Φ⁻¹(3/4), about 1.4826,
-        the scaling Bazzi and colleagues apply and scipy names `normal`,
-        which equals the standard deviation of normally distributed heights
-        while one outlier barely moves it.
-        """
-        return median_abs_deviation(heights, axis=-1, nan_policy="omit", scale="normal")
-
-    def kept(self, heights: ndarray) -> ndarray:
-        """
-        Marks each height along the last axis the reduction keeps, meaning
-        every height that holds a value, and for `CLIPPED` only those within
-        two standard deviations of their median.
-        """
-        held = isfinite(heights)
-
-        if self is Reduction.MEDIAN:
-            return held
-
-        middle = nanmedian(heights, axis=-1, keepdims=True)
-
-        return held & (abs(heights - middle) <= 2 * self.deviation(heights)[..., None])
+    GAUSSIAN         = auto()
+    INVERSE_DISTANCE = auto()
+    LINEAR           = auto()
+    MEAN             = auto()
+    MEDIAN           = auto()
+    NEAREST          = auto()
+    PLANE            = auto()
+    WEIGHTED         = auto()
 
 
 class Reference(StrEnum):
@@ -519,6 +515,18 @@ class Variant(StrEnum):
         return 8 if self is Variant.UNSMOOTHED else 1
 
 
+@cache
+def _pyproject(
+    path         : Path,
+    settings_cls : type[BaseSettings]
+) -> PyprojectTomlConfigSettingsSource:
+    """
+    Parses the `pyproject.toml` at `path` once for each settings class and
+    returns that parse to every model built after.
+    """
+    return PyprojectTomlConfigSettingsSource(settings_cls, path)
+
+
 class PipelineConfig(
     BaseSettings,
     alias_generator             = to_kebab,
@@ -535,6 +543,20 @@ class PipelineConfig(
     setting in `pyproject.toml`, so a single run can change one setting
     without editing the file. The model is frozen, so a step reading the
     settings cannot move a value another step has already read.
+    """
+
+    clip_deviations: Annotated[float, Field(gt=0)] | None = None
+    """
+    The most standard deviations a sample's height may sit from the median
+    of its pass's samples at one gauge for the reduction to keep it, each
+    standard deviation read as the median absolute deviation of those
+    heights scaled by 1/Φ⁻¹(3/4), about 1.4826, or none to keep every
+    sample. Bazzi and colleagues dropped every sample past two standard
+    deviations read this way before comparing an acquisition with a gauge,
+    and Lichtman and colleagues every sample of a pass past three median
+    absolute deviations, about two standard deviations over normally
+    distributed heights, whereas Vega-Gimenez and colleagues filtered
+    outliers at 3.5 median absolute deviations.
     """
 
     collection_short_name: Identifier = "SWOT_L2_LR_SSH_D"
@@ -648,13 +670,38 @@ class PipelineConfig(
     repeats the samples on the shorter side span.
     """
 
+    levels: Annotated[list[Level], Field(min_length=1)] = [Level.L3, Level.L2]
+    """
+    The levels of product a pass's height is read from, in the order a pass
+    takes them, each pass reading the first that keeps `min_samples` usable
+    samples, by default Level 3 ahead of Level 2, whereas Level 2 alone
+    reads every pass from the level whose samples state their random error.
+    """
+
+    max_cell_distance_m: Meters = 700
+    """
+    The farthest in meters from a gauge the nearest wet cell of GoMOFS's
+    grid sits for a head read from GoMOFS to read the water there, 700 by
+    default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge
+    whose water the grid leaves dry, up a river or inside a harbor, is
+    refused rather than read off water the grid does reach.
+    """
+
+    max_cross_track_m: Meters | None = None
+    """
+    The farthest in meters from the satellite's nadir track a usable sample
+    lies, or none to keep a sample however far out the product declares it
+    valid. JPL's `SWOT Science Data Products User Handbook`, JPL D-109532,
+    gives each half swath as the 50 km from 10 to 60 km beside the track.
+    """
+
     max_deviations: Annotated[float, Field(gt=0)] = 3.0
     """
     The most standard deviations a pass's residual may sit from the median
     of every residual at its gauge for the comparison to keep the pass, 3
     by default, each standard deviation read as the median absolute
     deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the
-    `clipped` reduction reads one. Lichtman and colleagues counted a
+    `clip_deviations` setting reads one. Lichtman and colleagues counted a
     difference between SWOT and a gauge an outlier past three median
     absolute deviations, once its slope with the water level came out.
     """
@@ -666,6 +713,20 @@ class PipelineConfig(
     out every sample on the land side, where the coastline's negative
     distances hold the rivers upstream of their mouths, and zero keeps every
     sample.
+    """
+
+    min_cross_track_m: Meters = 0
+    """
+    The nearest in meters to the satellite's nadir track a usable sample
+    lies, 0 by default, which keeps every sample however near the track.
+    """
+
+    min_pass_share: Annotated[float, Field(gt=0, le=1)] = 0.5
+    """
+    The least share of the passes the default setting keeps at each gauge
+    a sweep scores that another setting keeps there to be scored at all,
+    half by default, so a setting keeping a few passes at a gauge cannot
+    win on the chance their residuals fall close together.
     """
 
     min_passes: Annotated[int, Field(ge=2)] = 4
@@ -682,10 +743,18 @@ class PipelineConfig(
     The fewest usable samples a level keeps of one pass at one gauge for
     that pass to give a height, by default 5 and at least 2, since one
     sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
-    three give an unstable one. A pass whose Level 3
-    samples fall short takes its Level 2 samples, and one whose Level 2
-    samples fall short as well gives no height. `tidemark measure` reads
-    it per pass at one gauge, for every row and every quality band.
+    three give an unstable one. A pass whose first level in `levels` falls
+    short takes the next, and one whose every level falls short gives no
+    height. `tidemark measure` reads it per pass at one gauge, for every
+    row and every quality band.
+    """
+
+    open_anchors: Names = ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]
+    """
+    The anchors on the open coast, by default Eastport, Cutler, and Bar
+    Harbor, on which a sweep chooses a setting apart from the one chosen
+    on every anchor, as it does at the tidal-river gauges `spread_gauges`
+    names.
     """
 
     quality_flag: Quality = Quality.GOOD
@@ -726,15 +795,47 @@ class PipelineConfig(
     """
     The resamples the bootstrap draws of each pass's samples, and of the
     whole passes on either side of a known change for a jump's interval,
-    1,000 by default and at least 2, since the standard error of one
+    and of whole days for each term of the air temperature fit, 1,000 by
+    default and at least 2, since the standard error of one
     resample is undefined.
+    """
+
+    scored_anchors: Names = [
+        "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
+        "NWLON_8418150", "NWLON_8419870"
+    ]
+    """
+    The anchors a setting of the height is scored on, each held out in turn
+    and the setting chosen on the rest, by default the five NOAA stations,
+    Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums
+    NOAA surveys.
+    """
+
+    screen_deviations: Annotated[float, Field(gt=0)] = 10.0
+    """
+    The most standard deviations the difference between an ultrasonic
+    gauge and its reference at one instant may sit from the median of every
+    such difference for the air temperature fit to keep the instant, 10 by
+    default, each standard deviation read as `Gathered.deviation` in
+    `tidemark.sources.swot.heights` reads one.
     """
 
     seed: Annotated[int, Field(ge=0)] = 0
     """
     The seed the random draws of the bootstrap, of each jump's resamples,
-    and of the stretches the anchors hide start from, so a run draws the
-    same resamples every time.
+    of the stretches the anchors hide, and of the air temperature fit's
+    days start from, so a run draws the same resamples every time.
+    """
+
+    spread_gauges: Names = [
+        "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
+        "Hohonu_tide_Machias_ultrasonic"
+    ]
+    """
+    The gauges on tidal rivers a setting of the height is scored on apart
+    from the anchors, by the spread of their residuals beside their datum,
+    since an error in a gauge's survey moves only their mean, by default
+    Bath and the two sensors at Machias.
     """
 
     surfaces: Surfaces = [Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN]
@@ -769,21 +870,44 @@ class PipelineConfig(
     than the time between two readings.
     """
 
-    def drawn(self, cycle: int, number: int, station: str) -> Generator:
+    def across(self, distance: Expr) -> Expr:
         """
-        Starts the generator the bootstrap of one pass at one gauge draws
-        from, seeded with `seed`, the cycle, the pass, and the gauge's key,
-        so a run draws the same resamples for every pass whatever other
-        passes it reduces.
+        Marks each sample whose `distance` from the nadir track, negative
+        on the track's left, falls between `min_cross_track_m` and
+        `max_cross_track_m` on either side.
         """
-        return default_rng([self.seed, cycle, number, *station.encode()])
+        return distance.abs().is_between(
+            self.min_cross_track_m,
+            inf if self.max_cross_track_m is None else self.max_cross_track_m
+        )
 
-    def headed(self, source: "HeadSource") -> list[str]:
+    def drawn(self, *numbers: int, station: str) -> Generator:
         """
-        Lists the gauges whose head `heads` reads from `source`.
+        Starts the generator a bootstrap at one gauge draws from, seeded
+        with `seed`, any `numbers` such as a pass's cycle and number, and
+        the gauge's key, so a run draws the same resamples for each whatever
+        else it reduces.
+        """
+        return default_rng([self.seed, *numbers, *station.encode()])
+
+    @model_validator(mode="after")
+    def each_level_is_named_once(self) -> Self:
+        """
+        Raises where `levels` names a level twice, since a pass takes the
+        first level that keeps enough samples and a second mention of it
+        would never be reached.
+        """
+        if len(set(self.levels)) < len(self.levels):
+            raise ValueError(f"the levels {self.levels} name a level twice")
+
+        return self
+
+    def headed(self, *sources: "HeadSource") -> list[str]:
+        """
+        Lists the gauges whose head `heads` reads from any of `sources`.
         """
         return [
-            station for station, head in self.heads.items() if head.source is source
+            station for station, head in self.heads.items() if head.source in sources
         ]
 
     def seaward(self, distance: Expr) -> Expr:
@@ -819,10 +943,7 @@ class PipelineConfig(
         """
         return (
             init_settings,
-            PyprojectTomlConfigSettingsSource(
-                settings_cls,
-                Store.repository() / "pyproject.toml"
-            )
+            _pyproject(Store.repository() / "pyproject.toml", settings_cls)
         )
 
     @model_validator(mode="after")
@@ -842,6 +963,23 @@ class PipelineConfig(
         return self
 
     @model_validator(mode="after")
+    def the_cross_track_window_opens(self) -> Self:
+        """
+        Raises where the farthest a sample may lie from the nadir track is
+        no farther than the nearest, since no sample lies in such a window.
+        """
+        if (
+            self.max_cross_track_m     is not None
+            and self.max_cross_track_m     <= self.min_cross_track_m
+        ):
+            raise ValueError(
+                f"a cross-track window from {self.min_cross_track_m} m to "
+                f"{self.max_cross_track_m} m holds no sample"
+            )
+
+        return self
+
+    @model_validator(mode="after")
     def the_radius_sits_inside_the_reach(self) -> Self:
         """
         Raises where the search radius reaches past the distance the fetch
@@ -851,6 +989,20 @@ class PipelineConfig(
             raise ValueError(
                 f"a search radius of {self.radius_m} m reaches past the "
                 f"{reach} m a fetch keeps around each gauge"
+            )
+
+        return self
+
+    @model_validator(mode="after")
+    def the_weighted_reduction_reads_level_2_alone(self) -> Self:
+        """
+        Raises where the `weighted` reduction would read Level 3, whose
+        samples state no random error to weigh them by, so a pass Level 3
+        covers would give no height while the passes Level 2 covers would.
+        """
+        if self.reduction is Reduction.WEIGHTED and Level.L3 in self.levels:
+            raise ValueError(
+                "the weighted reduction reads Level 2 alone, so `levels` is `l2`"
             )
 
         return self

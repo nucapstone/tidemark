@@ -16,7 +16,8 @@ from tidemark.site.docs.holdings        import Holding, Holdings, Kept, anchored
 from tidemark.site.docs.outputs         import Region, Table
 from tidemark.site.docs.records         import Columns, Records
 from tidemark.sources.gauges.catalog    import Catalog
-from tidemark.sources.gauges.frames     import MeansSchema, QartodFlag, SeriesSchema, StationSchema, TableSchema
+from tidemark.sources.gauges.frames     import AirSchema, MeansSchema, QartodFlag, SeriesSchema, StationSchema
+from tidemark.sources.gauges.frames     import TableSchema
 from tidemark.sources.gauges.series     import CoopsSeries
 from tidemark.sources.swot.frames       import SampleSchema, TrackSchema
 from tidemark.sources.swot.schedule     import Schedule
@@ -634,22 +635,24 @@ def test_the_samples_columns_name_how_each_level_holds_them(
     assert column.get("held") == held
 
 
-def test_the_series_columns_set_the_means_under_their_own_file():
+def test_the_series_columns_set_the_means_and_the_air_under_their_own_files():
     """
-    Asserts the gauge series' columns open on the series' own table, then
-    the monthly means a NOAA station's fetch records, under the file holding
-    them and the sentence their schema opens on.
+    Asserts the gauge series' columns open on the series' own table,
+    then the monthly means a NOAA station's fetch records, then its air
+    temperature, each under the file holding it and the sentence its schema
+    opens on.
     """
     joined = SHIPPED.joined(holding("series").page)
 
-    columns, heading, said, means = holding("series").sections(joined).split("\n\n")
-
-    assert (columns, heading, said, means) == (
+    assert holding("series").sections(joined).split("\n\n") == [
         Columns(joined=joined, model=SeriesSchema).table,
         f"{'#' * 3} `{CoopsSeries.means_name}`",
         DeclaredStep.summarized(MeansSchema.__doc__) + ".",
-        Columns(joined=joined, model=MeansSchema).table
-    )
+        Columns(joined=joined, model=MeansSchema).table,
+        f"{'#' * 3} `{CoopsSeries.air_name}`",
+        DeclaredStep.summarized(AirSchema.__doc__) + ".",
+        Columns(joined=joined, model=AirSchema).table
+    ]
 
 
 def test_the_series_is_built_from_every_service_supplying_a_row_of_the_catalog(
