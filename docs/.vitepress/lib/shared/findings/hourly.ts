@@ -30,7 +30,7 @@ export function bandedHours(from: number, to: number, count: number): Bands {
     const high = HOURLY.high[span]
     const at   = Math.round((HOURLY.first + (span + 0.5) * HOURLY.every * 36e5 - from) / (to - from) * (count - 1))
     const band = bands[at]
-    if (low === null || high === null || at < 0 || at >= count) return
+    if (low === null || typeof high !== 'number' || at < 0 || at >= count) return
     if (band) [band[0], band[1]] = [Math.min(band[0], low), Math.max(band[1], high)]
     else bands[at] = [low, high]
   })
