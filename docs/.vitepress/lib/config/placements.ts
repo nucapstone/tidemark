@@ -104,6 +104,10 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Jump at Each Change', draw: 'jumps'  }
   ],
 
+  [sectionPage('findings', 'corrections')]: [
+    { draw: 'corrections', region: 'corrections-table' }
+  ],
+
   [sectionPage('findings', 'tides')]: [
     { draw: 'tide-check', region: 'tides-checked' },
     { draw: 'tide-short', region: 'tides-short' },
