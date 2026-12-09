@@ -1,5 +1,6 @@
 import { mount }        from '@vue/test-utils'
 
+import type { Laid }      from '../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
 import { AnalysisGraph } from '../../../../docs/.vitepress/theme/components/analysis/graph.tsx'
 
 /**
@@ -33,4 +34,16 @@ export async function opening(): Promise<ReturnType<typeof mount>> {
   const drawn = mount(AnalysisGraph, { attachTo: document.body })
   await controls(drawn, 'Expand')[0]!.trigger('click')
   return drawn
+}
+
+/**
+ * The first step `plan` lays between two others in its column, so a move up
+ * or down that column has room either way.
+ */
+export function between(plan: Laid): string {
+  return plan.steps.find(({ name }) => {
+    const { x, y } = plan.at.get(name)!
+    const column   = [...plan.at.values()].filter(seat => seat.x === x)
+    return column.some(seat => seat.y < y) && column.some(seat => seat.y > y)
+  })!.name
 }
