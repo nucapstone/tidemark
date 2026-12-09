@@ -313,6 +313,54 @@ def test_a_change_reruns_the_tests_reading_it(
     assert passed(suite.root, "-n", workers) == selected
 
 
+@mark.parametrize("change", [{}, {"README.md": "r\n"}], ids=["unchanged", "unread"])
+@mark.parametrize("workers", ["0"])
+def test_a_run_over_a_tree_reaching_no_test_starts_no_pytest_once_one_passed(
+    change : Mapping[str, str],
+    suite  : Repository
+):
+    """
+    Pins that a run the task starts with no arguments records the tree it
+    collects nothing from, so the next run over that tree reads the record
+    and starts no `pytest`.
+    """
+    suite.written(change)
+    ran(suite.root, PYTHON)
+    second = ran(suite.root, PYTHON)
+
+    assert (
+        "test session starts" in second.stdout,
+        "0 files changed since the last passing run" in second.stdout,
+        second.returncode
+    ) == (False, True, 0)
+
+
+@mark.parametrize("workers", ["0"])
+def test_a_passing_run_with_arguments_leaves_a_failed_test_to_the_next_run(
+    suite: Repository
+):
+    """
+    Pins that a run given arguments keeps no stamp of the record of
+    `pytest-testmon`, so a plain run after it still takes a test the record
+    holds as failing.
+    """
+    suite.written(
+        {
+            "tests/test_bystander.py" : "def test_nothing(): assert False\n",
+            "tests/test_reader.py"    : "def test_read(): assert False\n"
+        }
+    )
+    ran(suite.root, PYTHON)
+    suite.written({"tests/test_reader.py": SUITE["tests/test_reader.py"]})
+    ran(suite.root, PYTHON, "-k", "read")
+    plain = ran(suite.root, PYTHON)
+
+    assert (
+        "FAILED tests/test_bystander.py" in plain.stdout,
+        plain.returncode
+    ) == (True, 1)
+
+
 @mark.parametrize(
     ("tracked", "base"),
     [param(False, "HEAD^1", id="parent"), param(True, "HEAD~2", id="origin")]

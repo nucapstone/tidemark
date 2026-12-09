@@ -16,7 +16,8 @@ from subprocess      import check_output
 from sys             import modules
 from types           import ModuleType, SimpleNamespace
 
-from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, staged, stamped, written
+from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, hashed, staged, stamped
+from tidemark.tooling.repo.reads import written
 
 BLOB = "bd2c89c15cf5290bc8b5e0d71f071132864134c3"
 """
@@ -752,6 +753,29 @@ def test_a_run_collects_nothing_only_where_the_tree_and_testmon_hold(
         None,
         None
     )
+
+
+def test_a_run_collects_nothing_only_where_the_tree_holds_each_ignored_file(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that an ignored file whose content changed since the record starts
+    the run, which an unchanged one leaves skipped.
+    """
+    file = tmp_path / ".env"
+    data = tmp_path / "data"
+    file.write_text("A=1\n", encoding="utf-8")
+    data.write_text("one", encoding="utf-8")
+    record.ignored = hashed([".env"], tmp_path)
+    record.stamps  = stamped([".env"], tmp_path)
+    record.testmon = stamped(["data"], tmp_path)["data"]
+    same           = {"root": tmp_path, "testmon": data, "tree": record.tree}
+    results        = [record.idle(**same)]
+    file.write_text("A=22\n", encoding="utf-8")
+    results.append(record.idle(**same))
+
+    assert [result is None for result in results] == [False, True]
 
 
 def test_a_run_with_no_record_says_why_without_the_header(project: Pytester):

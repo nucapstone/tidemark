@@ -808,10 +808,10 @@ class Selector:
     What the run collects beside the tests `pytest-testmon` selects.
     """
 
-    began: tuple[int, int] | None = None
+    bare: bool = False
     """
-    The size and the modification time in nanoseconds the record of
-    `pytest-testmon` held when the run began.
+    Whether the task started the run with no further arguments, the one
+    run whose pass leaves `pytest-testmon` selecting no test.
     """
 
     deselected: set[int] = field(default_factory=set)
@@ -880,6 +880,16 @@ class Selector:
             return not (self.lost or self.narrowed)
 
         return self.selection.modules <= self.whole
+
+    @property
+    def passed(self) -> bool:
+        """
+        Whether the run took every test it had to and left none failing, or
+        collected none, which leaves `pytest-testmon` no test to select.
+        """
+        return self.complete and self.status in {
+            ExitCode.NO_TESTS_COLLECTED, ExitCode.OK
+        }
 
     @property
     def whole(self) -> set[str]:
@@ -957,7 +967,7 @@ class Selector:
                 "lost"  : sorted(self.lost),
                 "taken" : sorted(self.taken)
             }
-        elif exitstatus == ExitCode.OK and self.complete:
+        elif self.passed:
             listener = config.pluginmanager.get_plugin("reads-listener")
             self.kept.write_text(
                 (
@@ -994,21 +1004,13 @@ class Selector:
     def pytest_unconfigure(self, config: Config):
         """
         Stamps the record of `pytest-testmon` into the record once it
-        has written its own, where this run kept the record, or collected
-        nothing from a tree the record holds with the stamp it began on.
+        has written its own, where a run the task started with no further
+        arguments passed or collected nothing.
         """
         record = Ledger.read(self.kept)
         data   = self.kept.with_suffix("")
-        idle   = (
-            self.status == ExitCode.NO_TESTS_COLLECTED
-            and not (self.filtered or self.narrowed)
-            and record         is not None
-            and record.testmon     == self.began
-            and record.tree        == self.tree
-        )
-        passed = self.status == ExitCode.OK and self.complete
 
-        if record and not hasattr(config, "workerinput") and (idle or passed):
+        if record and self.bare and self.passed and not hasattr(config, "workerinput"):
             stamp = stamped([data.name], data.parent).get(data.name)
             self.kept.write_text(
                 record.model_copy(update={"testmon": stamp}).model_dump_json(),
@@ -1151,6 +1153,11 @@ def pytest_addoption(parser: Parser):
     """
     group = parser.getgroup("reads", "the record of the files each test reads")
     group.addoption(
+        "--bare",
+        action = "store_true",
+        help   = "Whether the task started the run with no further arguments"
+    )
+    group.addoption(
         "--reads",
         help = "Where the record of the files each test reads is kept",
         type = Path
@@ -1268,9 +1275,8 @@ def pytest_configure(config: Config):
     else:
         record   = Ledger.read(config.option.reads)
         tree     = staged(config.option.staged, root)
-        data     = Path(config.option.reads).with_suffix("")
         selector = Selector(
-            began    = stamped([data.name], data.parent).get(data.name),
+            bare     = config.option.bare,
             filtered = config.option.markexpr != configured(config) or any(
                 entry.partition("=")[0] == "addopts"
                 for entry in config.option.override_ini or ()
