@@ -188,3 +188,20 @@ def test_a_directory_holding_every_year_of_another_datum_lags(
     CoopsPredictions(datum=Datum.MLLW, station=FORT_POINT).fetch()
 
     assert CoopsPredictions(station=FORT_POINT).lags(utc(2023, 1, 1))
+
+
+@travel("2023-06-01")
+def test_a_directory_of_this_request_lacking_a_year_lags(
+    data        : object,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a directory recording the station's request but lacking a
+    year of `years` lags a release, which may hold that year.
+    """
+    answered(monkeypatch)
+    predicted = CoopsPredictions(station=FORT_POINT)
+    predicted.fetch()
+    predicted.path(2022).unlink()
+
+    assert predicted.lags(utc(2023, 1, 1))

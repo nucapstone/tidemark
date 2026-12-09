@@ -838,9 +838,10 @@ def seeded(
     """
     Writes the seed of `series`, every one a series or the predicted tide
     of the same source, from the tar their `pack` names, as `Pack.seed`
-    sets out. Taken from the newest release carrying that tar, it takes what
-    each of them that lags the release lacks, as `RequestedSeries.lags` and
-    `RequestedSeries.seed` set out, and taken from `release`, it takes what
+    sets out. Taken from the newest release carrying that tar, it takes
+    what each of them that lags the release lacks, as `RequestedSeries.lags`
+    and `RequestedSeries.seed` or `CoopsPredictions.lags` and
+    `CoopsPredictions.seed` set out, and taken from `release`, it takes what
     each of them lacks.
     """
     return partial(
@@ -1152,16 +1153,17 @@ def tides(
     cut from NCEI's archive to the box around the gauge's reach into
     `data/gauges/gomofs/`.
 
-    The database downloads where the directory does not hold its cut yet, or
-    under `--refresh` in any case, and is kept only once its SHA-256 digest
-    matches the one it first gave. Each station's predictions first seed
-    from the newest release the repository has published that carries them,
-    printing a line naming the release or a notice naming why it seeded
-    none, and download for each year its directory still does not hold. The
-    database stays local, since a release carries none of it. Each gauge's
-    GoMOFS fields download for the hours on either side of each look the
-    pass schedule lists there that the fetched passes hold, wherever its
-    directory does not hold them and NCEI's archive does.
+    The database downloads where the directory does not hold its cut yet,
+    or under `--refresh` in any case, and is kept only once its SHA-256
+    digest matches the one it first gave. Where `--refresh` is not set, each
+    station's predictions first seed from the newest release the repository
+    has published that carries them, printing a line naming the release
+    or a notice naming why it seeded none, and download for each year its
+    directory still does not hold. The database stays local, since a release
+    carries none of it. Each gauge's GoMOFS fields download for the hours on
+    either side of each look the pass schedule lists there that the fetched
+    passes hold, wherever its directory does not hold them and NCEI's
+    archive does.
 
     Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger
     naming the cut's nodes, each station's years, and each gauge's hours,
