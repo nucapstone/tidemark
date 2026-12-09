@@ -32,6 +32,7 @@ from unittest.mock      import Mock, call
 
 from tidemark.analysis.geodesy.geoid     import GeoidGrid
 from tidemark.analysis.geodesy.motion    import MidasTable
+from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.site.citations.licenses    import Licensing
 from tidemark.site.citations.schemas     import Bibliography
 from tidemark.sources.gauges.catalog     import Catalog
@@ -192,6 +193,24 @@ def altered(store: Store, tar: Tar, **fields: object):
     path.write_text(dumps(loads(path.read_text(encoding="utf-8")) | fields))
 
 
+def carrying_the_parts(filled: Store, released: Releasing, tmp_path: Path):
+    """
+    Serves a release whose Level 3 tar holds the parts `filled` wrote.
+    """
+    pack = Pack.SWOT_L3_UNSMOOTHED
+
+    released(
+        carried = {
+            pack: tarred(
+                pack,
+                AvisoSubset.over().directory,
+                directory = tmp_path,
+                root      = filled.root
+            )
+        }
+    )
+
+
 @mark.parametrize("each", list(Pack))
 def test_each_holder_fingerprints_every_file_its_tar_packs(each: Pack, filled: Store):
     """
@@ -213,24 +232,6 @@ def test_each_holder_fingerprints_every_file_its_tar_packs(each: Pack, filled: S
             if path.name != "manifest.json"
         },
         manifest = Store.manifest(holder.directory).read_text(encoding="utf-8")
-    )
-
-
-def carrying_the_parts(filled: Store, released: Releasing, tmp_path: Path):
-    """
-    Serves a release whose Level 3 tar holds the parts `filled` wrote.
-    """
-    pack = Pack.SWOT_L3_UNSMOOTHED
-
-    released(
-        carried = {
-            pack: tarred(
-                pack,
-                AvisoSubset.over().directory,
-                directory = tmp_path,
-                root      = filled.root
-            )
-        }
     )
 
 
@@ -266,6 +267,17 @@ def stamps(store: Store) -> dict[str, tuple[int, int]]:
     }
 
 
+def test_a_pack_carries_each_level_3_part_with_what_the_pipeline_adds(filled: Store):
+    """
+    Asserts that a pack adds what `AvisoSubset.added` names to the part a
+    fetch cut, so the tar it writes holds no part as the fetch cut it.
+    """
+    assert invoke("pack").code == 0
+    assert AvisoSubset.unmodified(
+        [filled.packs / "swot-l3-unsmoothed-012.tar.zst"]
+    ) == []
+
+
 @mark.parametrize(
     "largest",
     [param(Release.largest, id="whole"), param(64, id="in pieces")]
@@ -292,15 +304,21 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     )
 
 
-def test_a_pack_carries_each_level_3_part_with_what_the_pipeline_adds(filled: Store):
+def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
+    filled: Store
+):
     """
-    Asserts that a pack adds what `AvisoSubset.added` names to the part a
-    fetch cut, so the tar it writes holds no part as the fetch cut it.
+    Asserts that a pack keeping every tar as it stands still removes a file
+    beside them that no record keeps, such as a piece past a tar's count.
     """
-    assert invoke("pack").code == 0
-    assert AvisoSubset.unmodified(
-        [filled.packs / "swot-l3-unsmoothed-012.tar.zst"]
-    ) == []
+    invoke("pack")
+    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
+    result = invoke("pack")
+
+    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
+        {pack.asset for pack in Pack},
+        sorted([*PACKED, *RECORDS, Release.notice])
+    )
 
 
 @mark.parametrize("pack", Pack)
@@ -321,23 +339,6 @@ def test_the_notice_sets_the_cut_every_holder_of_a_tar_s_files_declares(
     assert f"## {pack.asset}\n\n{credit.cut}\n" in (
         filled.packs / Release.notice
     ).read_text(encoding="utf-8")
-
-
-def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
-    filled: Store
-):
-    """
-    Asserts that a pack keeping every tar as it stands still removes a file
-    beside them that no record keeps, such as a piece past a tar's count.
-    """
-    invoke("pack")
-    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
-    result = invoke("pack")
-
-    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
-        {pack.asset for pack in Pack},
-        sorted([*PACKED, *RECORDS, Release.notice])
-    )
 
 
 def test_a_pack_pins_each_file_an_earlier_release_carries_to_that_release(
@@ -434,6 +435,33 @@ def test_a_pack_that_cannot_read_the_releases_writes_no_tar(
     assert not filled.packs.exists()
 
 
+def test_a_second_pack_adds_only_to_a_part_that_needs_it(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a pack over parts already holding what the pipeline adds
+    adds nothing to them, and one over a further part adds to that part
+    alone.
+    """
+    assert invoke("pack").code == 0
+
+    further = AvisoSubset.over().directory / PART.replace("_012_", "_013_")
+    level3(further)
+    original = AvisoSubset.derive
+    added    = []
+
+    monkeypatch.setattr(
+        AvisoSubset,
+        "derive",
+        lambda *given: (added.append(given[-1]), original(*given))
+    )
+
+    assert invoke("pack").code == 0
+    assert invoke("pack").code == 0
+    assert added == [[further]]
+
+
 @mark.parametrize(
     "written, files",
     [
@@ -500,33 +528,6 @@ def test_each_tar_is_recorded_beside_what_it_was_packed_from(asset: str, filled:
     )
 
 
-def test_a_second_pack_adds_only_to_a_part_that_needs_it(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that a pack over parts already holding what the pipeline adds
-    adds nothing to them, and one over a further part adds to that part
-    alone.
-    """
-    assert invoke("pack").code == 0
-
-    further = AvisoSubset.over().directory / PART.replace("_012_", "_013_")
-    level3(further)
-    original = AvisoSubset.derive
-    added    = []
-
-    monkeypatch.setattr(
-        AvisoSubset,
-        "derive",
-        lambda *given: (added.append(given[-1]), original(*given))
-    )
-
-    assert invoke("pack").code == 0
-    assert invoke("pack").code == 0
-    assert added == [[further]]
-
-
 def test_a_second_pack_leaves_the_cached_notice_of_the_first_under_its_digest(
     filled      : Store,
     monkeypatch : MonkeyPatch,
@@ -583,6 +584,24 @@ def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
     monkeypatch.setattr(Tar, "write", writing)
 
     assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
+
+
+def test_no_tar_is_held_for_predictions_no_head_reads(monkeypatch: MonkeyPatch):
+    """
+    Asserts that `holders` leaves out the predicted tide's tar where no
+    head reads a NOAA station, so a pack takes no credit from a tar with
+    no record.
+    """
+    monkeypatch.setattr(
+        import_module("tidemark.tooling.cli.pack"),
+        "PipelineConfig",
+        lambda: PipelineConfig(heads={})
+    )
+
+    held = holders(Catalog.shipped())
+
+    assert Pack.COOPS_PREDICTIONS not in held
+    assert all(held.values())
 
 
 def test_pack_clears_every_tar_and_piece_an_earlier_pack_left(filled: Store):

@@ -59,12 +59,13 @@ type Holder = (
 def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     """
     Groups every record whose files a tar packs under the tar's `Pack`, in
-    the order `Pack` declares them, meaning the station catalog's recorded
-    service answers, the OpenStreetMap coastline, each gauge's series, the
-    predicted tide at each station the default heads read, the GEOID18 grid,
-    NGL's table, the fetch of each SWOT Level 2 file `Subset.packs` names a
-    tar for, and the fetch of the Level 3 file, around every gauge `catalog`
-    holds.
+    the order `Pack` declares them, leaving out a tar no record fills, such
+    as the predicted tide where no head reads NOAA, meaning the station
+    catalog's recorded service answers, the OpenStreetMap coastline, each
+    gauge's series, the predicted tide at each station the default heads
+    read, the GEOID18 grid, NGL's table, the fetch of each SWOT Level 2
+    file `Subset.packs` names a tar for, and the fetch of the Level 3 file,
+    around every gauge `catalog` holds.
     """
     held = [
         Responses(),
@@ -80,7 +81,11 @@ def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
         AvisoSubset.over(catalog)
     ]
 
-    return {each: [holder for holder in held if holder.pack is each] for each in Pack}
+    return {
+        each: holding
+        for each in Pack
+        if (holding := [holder for holder in held if holder.pack is each])
+    }
 
 
 def ledgered(
