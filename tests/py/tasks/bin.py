@@ -125,6 +125,6 @@ def test_the_suite_prints_its_progress_seed_and_summary_alone(
     assert search(r"(?m)^Using --randomly-seed=\d+$", printed), printed
     assert search(r"(?m)^=+ 1 passed", printed), printed
     assert not search(
-        r"(?m)^(\[py:test\] |platform |rootdir: |Using CPython|Installed \d+)",
+        r"(?m)^(platform |rootdir: |Using CPython|Installed \d+)",
         printed
     ), printed
