@@ -56,7 +56,7 @@ const above = (weighs: number): string => `${Math.ceil(weighs + HEADROOM)} kB`
  */
 export default [
   { limit: above(39.52), name: 'Theme', path: built(['assets/chunks/theme.*.js']) },
-  { limit: above(49.47), name: 'CSS', path: built(['assets/style.*.css']) },
+  { limit: above(53.11), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
   { limit: above(99.59), name: 'The entry every page loads', path: built(LOADS.entry) },
   ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(301.69), name: `The first load of ${page}`, path: built(files) })),

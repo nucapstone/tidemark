@@ -17,7 +17,7 @@ Both levels give a sea surface height above the ellipsoid, with the ocean tide a
 
 No Level 3 file carries the solid Earth tide or the pole tide, so the Level 2 height takes out the first and the part of the second that moves the ground, and the two heights hold the same terms. Both heights then take out the permanent tide, which puts them on the tide-free system of the gauge survey. These corrections hold under the default `height` of `tide-free-height`, whereas `ssh-karin` or `ssh-karin-2` reads the Level 2 variable with the crossover correction added, and with the solid Earth, pole, and load tides left in, on the mean tide system, while a Level 3 height is rebuilt under every setting. Each term below separates a SWOT height from the gauge's reading, beside whether the gauge reads it and what $h_S$, the height a pass reduces to, does with it.
 
-<!-- tidemark-corrections -->
+<!-- tidemark-heights-corrections -->
 
 | **Term** | **In a Gauge Reading** | **In $h_S$** | **Reason** |
 |---|---|---|---|
@@ -37,7 +37,7 @@ No Level 3 file carries the solid Earth tide or the pole tide, so the Level 2 he
 | Solid Earth tide | No | Backs out | The body tide moves the ground and the gauge together, so the gauge reads none of it, and the Level 3 anomaly already leaves it out |
 | Wet troposphere | No | Substitutes | Near the coast, land in the radiometer's view spoils its reading of the water vapor that delays the radar, where a weather model's correction kept more valid measurements[^gomezenri2026], and of the 894 passes at the six anchors 823 keep five samples of `ssh_karin_2` within the radius against 264 of `ssh_karin`, where the 264 passes both keep differ by 0.5 cm in the median against a spread of 2.4 cm, so $h_S$ reads `ssh_karin_2`, and the `height` setting reads either product height in its place. `ssh_karin_2` also swaps the sea state bias, since `ssh_karin` takes `rad_wet_tropo_cor` and `sea_state_bias_cor` where `ssh_karin_2` takes `model_wet_tropo_cor` and `sea_state_bias_cor_2` (§4.1.3) |
 
-<!-- /tidemark-corrections -->
+<!-- /tidemark-heights-corrections -->
 
 ## Selecting the Samples
 
