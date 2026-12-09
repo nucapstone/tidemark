@@ -50,6 +50,20 @@ for (const width of WIDTHS) {
       await expect(page.locator('figure svg.tk-slide')).toHaveAttribute('aria-label', 'One Number, Read Two Ways')
     })
 
+    test('draws the figure at the beat of the moment', async ({ page }) => {
+      await opened(page, PAGE, width)
+      await loaded(page)
+      await page.getByRole('button', { name: /^3\. /u }).click()
+      const status = page.locator('figcaption [aria-live]')
+      await page.getByRole('button', { name: 'Next beat' }).click()
+      await expect(status).toHaveText(/, beat \d+$/u)
+      const beat  = Number(/\d+$/u.exec(await status.innerText())![0])
+      const parts = await page.locator('figure svg.tk-slide').evaluate(svg => [...svg.querySelectorAll<SVGElement>('[data-at]:not([data-until])')]
+        .map(part => [Number(part.dataset['at']), part.classList.contains('on')] as const))
+      expect(parts.length).toBeGreaterThan(0)
+      expect(parts.filter(([at, on]) => on !== at <= beat)).toEqual([])
+    })
+
     test('opens a shared address at its moment', async ({ page }) => {
       await opened(page, `${PAGE}#t=${STUDIES}`, width)
       await loaded(page)

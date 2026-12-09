@@ -131,12 +131,12 @@ const LINES = 3
 export const talk: Drawing = ([x, y, w, h], { letters: { caps, said }, pen }) => {
   const frame  = h * 0.5
   const strip  = y + frame + 30
-  const centre = [x + w / 2, y + frame / 2] as const
+  const center = [x + w / 2, y + frame / 2] as const
   const reach  = chapters(RECORDING, []).map(({ at, end }) => [at, end] as const)
   return [
     tile([x, y, w, frame], pen.tile, pen.faint, 14),
     svg.el('path', {
-      d    : svg.trail([[centre[0] - 22, centre[1] - 28], [centre[0] + 30, centre[1]], [centre[0] - 22, centre[1] + 28]]) + 'Z',
+      d    : svg.trail([[center[0] - 22, center[1] - 28], [center[0] + 30, center[1]], [center[0] - 22, center[1] + 28]]) + 'Z',
       fill : pen.ink
     }),
     ...reach.map(([from, to], index) => tile(
