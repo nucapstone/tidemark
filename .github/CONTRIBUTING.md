@@ -161,7 +161,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
-| `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, each dependency in `package.json` and `docs/kit/package.json` pins an exact version, and no published advisory names a version `uv.lock`, a task script's lockfile, `bun.lock`, or `.mise/config.toml` pins |
+| `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, each dependency in `docs/package.json`, `docs/kit/package.json`, and `tests/site/package.json` pins an exact version, and no published advisory names a version `uv.lock`, a task script's lockfile, `docs/bun.lock`, or `.mise/config.toml` pins |
 | `🦈 Audit` | `mise vet` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region and file `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/tooling/repo/` |
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
