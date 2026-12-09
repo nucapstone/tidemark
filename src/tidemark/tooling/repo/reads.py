@@ -23,7 +23,7 @@ from pydantic       import BaseModel, Field, ValidationError
 from pytest         import CallInfo, Collector, Config, ExitCode, FixtureDef, Item, Module, Parser, Session, StashKey
 from pytest         import TestReport, hookimpl
 from subprocess     import check_output
-from sys            import _getframe, addaudithook, argv, modules, stdlib_module_names
+from sys            import _getframe, addaudithook, argv, exit, modules, stdlib_module_names
 from traceback      import walk_stack
 from types          import CodeType, FrameType, FunctionType
 from typing         import ClassVar, Literal, Self
@@ -267,7 +267,7 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
             The selection, or `None` where anything changed.
         """
         stamp = stamped([testmon.name], testmon.parent).get(testmon.name)
-        if self.tree != tree or self.testmon != stamp:
+        if stamp is None or self.tree != tree or self.testmon != stamp:
             return None
         selection = self.selected(root, tree)
 

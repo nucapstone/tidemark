@@ -361,6 +361,17 @@ def test_a_passing_run_with_arguments_leaves_a_failed_test_to_the_next_run(
     ) == (True, 1)
 
 
+@mark.parametrize("workers", ["0"])
+def test_a_run_given_arguments_starts_pytest_over_an_unchanged_tree(suite: Repository):
+    """
+    Pins that a run the task starts with arguments starts `pytest` where a
+    plain run over the same tree starts none.
+    """
+    ran(suite.root, PYTHON)
+
+    assert "test session starts" in ran(suite.root, PYTHON, "--testmon-noselect").stdout
+
+
 @mark.parametrize(
     ("tracked", "base"),
     [param(False, "HEAD^1", id="parent"), param(True, "HEAD~2", id="origin")]

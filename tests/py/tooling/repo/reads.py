@@ -778,6 +778,21 @@ def test_a_run_collects_nothing_only_where_the_tree_holds_each_ignored_file(
     assert [result is None for result in results] == [False, True]
 
 
+def test_a_run_starts_where_pytest_testmon_keeps_no_record(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that a record no plain run stamped starts the run where
+    `pytest-testmon` keeps no record either.
+    """
+    assert record.idle(
+        root    = tmp_path,
+        testmon = tmp_path / "data",
+        tree    = record.tree
+    ) is None
+
+
 def test_a_run_with_no_record_says_why_without_the_header(project: Pytester):
     """
     Pins that `--no-header` leaves the line saying why every test runs.
