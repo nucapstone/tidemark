@@ -111,7 +111,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | Each talk's build | `.cache/presentations/` | `Talk.built` in `tidemark.site.docs.talks` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/config/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
-| The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
+| The headless Chromium shell, Firefox, and WebKit `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
 | Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | Each release file a pack pins or a seed or a replay downloads, under its SHA-256, removed by a seed only where it no longer reads as its digest, and otherwise kept until a roll publishes a release where neither `packs.json`, that of a tag a replay in the roll's checkout keeps, that in the working tree of any worktree of the clone, nor that `origin/main` holds once the roll fetches it pins it | `.cache/releases/` beside the git directory every worktree shares | `Release.cache` in `tidemark.sources.storage.releases` |
