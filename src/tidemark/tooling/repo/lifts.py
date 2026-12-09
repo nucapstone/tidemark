@@ -29,7 +29,7 @@ from re         import Pattern, compile, escape, finditer, fullmatch
 from rich.box   import MARKDOWN
 from rich.table import Table
 from rich.text  import Text
-from subprocess import check_output, run
+from subprocess import CalledProcessError, check_output, run
 from tomlkit    import TOMLDocument, dumps as written, parse
 from typing     import ClassVar, Self
 
@@ -250,22 +250,37 @@ class Actions(Manager):
         """
         Runs `pinact run --update` in `cwd` under the window
         `.mise/config.toml` sets, with the token `gh` holds, and returns
-        what it printed on standard error, where `--diff` prints its diff.
+        what it printed on standard error, where `--diff` prints its diff
+        and exits 1 whenever the diff holds a change.
+
+        Raises:
+            CalledProcessError: Where `pinact` fails, which `--diff` does
+                                only where it prints no change.
         """
-        return run(
+        done = run(
             [
                 "pinact", "run", "--update", "--min-age",
                 str(Tools.window()),
                 *arguments
             ],
             capture_output = True,
-            check          = True,
             cwd            = cwd,
             env            = environ | {
                 "GITHUB_TOKEN": check_output(["gh", "auth", "token"], text=True).strip()
             },
             text = True
-        ).stderr
+        )
+        if done.returncode and not (
+            "--diff" in arguments and Actions.moved.search(done.stderr)
+        ):
+            raise CalledProcessError(
+                done.returncode,
+                done.args,
+                done.stdout,
+                done.stderr
+            )
+
+        return done.stderr
 
     @classmethod
     def read(cls) -> Self:

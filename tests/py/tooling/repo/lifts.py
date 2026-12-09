@@ -436,7 +436,8 @@ def test_the_action_report_names_each_repository_pinact_would_move(fp: FakeProce
     """
     fp.register(
         [*PINACT, "--diff"],
-        stderr = (
+        returncode = 1,
+        stderr     = (
             ".github/workflows/ci.yml:62\n"
             f"-         uses : actions/cache/restore@{PINNED} # v6.0.0\n"
             f"+         uses : actions/cache/restore@{TARGET} # v6.1.0\n"
@@ -473,6 +474,18 @@ def test_the_action_report_names_no_lift_where_pinact_prints_no_diff(fp: FakePro
     fp.register([*PINACT, "--diff"])
 
     assert Actions.read().lifts == ()
+
+
+@mark.usefixtures("windowed")
+def test_the_action_report_raises_where_pinact_fails_printing_no_diff(fp: FakeProcess):
+    """
+    Asserts that a `pinact` exit of 1 beside no change in its diff raises,
+    since `--diff` exits 1 on a change alone.
+    """
+    fp.register([*PINACT, "--diff"], returncode=1, stderr="ERRO bad token\n")
+
+    with raises(CalledProcessError):
+        Actions.read()
 
 
 @mark.parametrize(
