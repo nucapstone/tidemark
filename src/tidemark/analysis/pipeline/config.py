@@ -813,7 +813,7 @@ class PipelineConfig(
 
     screen_deviations: Annotated[float, Field(gt=0)] = 10.0
     """
-    The most standard deviations the difference between an ultrasonic
+    The most standard deviations the difference between a low-cost
     gauge and its reference at one instant may sit from the median of every
     such difference for the air temperature fit to keep the instant, 10 by
     default, each standard deviation read as `Gathered.deviation` in

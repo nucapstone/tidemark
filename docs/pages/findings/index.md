@@ -1,6 +1,6 @@
 # Findings
 
-The pages in this section set out which passes cover each gauge and what ***Tidemark*** has found by comparing the Surface Water and Ocean Topography (SWOT) satellite with the gauges, meaning how far SWOT sits from each gauge once both read on NAVD 88, how widely SWOT's errors spread under the conditions a pass meets near the coast, where a gauge's own published level sets its residuals far from zero, how far SWOT less the gauge moves across each known change, and how closely the tide fit matches the constants NOAA publishes at its own stations.
+The pages in this section set out which passes cover each gauge and what ***Tidemark*** has found by comparing the Surface Water and Ocean Topography (SWOT) satellite with the gauges, meaning how far SWOT sits from each gauge once both read on NAVD 88, how widely SWOT's errors spread under the conditions a pass meets near the coast, where a gauge's own published level sets its residuals far from zero, how far SWOT less the gauge moves across each known change, how closely the tide fit matches the constants NOAA publishes at its own stations, and how far a low-cost gauge's reading follows the air temperature.
 
 [Summary](summary.md) answers the question [Background](../background/index.md#the-question) sets out, whether the passes over a gauge set its sensor elevation as closely as a field survey does, from the offsets and spreads the pages below hold, and closes on what the answer cannot show.
 
@@ -13,6 +13,8 @@ The pages in this section set out which passes cover each gauge and what ***Tide
 [Jumps at Known Changes](jumps.md) measures how far SWOT less the gauge moves across each switch in how SWOT's passes were processed and each change to a gauge's sensor, with an interval from resampling whole passes.
 
 [Corrections That Did Not Hold](corrections.md) records each correction tried against the comparison, the question it asked, what was tried, and what it found, as a verdict of failed, still open, no verdict, or held, grouped by what it went after and set against the error bar of the anchors.
+
+[The Air Temperature Error](temperature.md) measures how far the ultrasonic gauge at Machias moves against the radar beside it with the air temperature, the hour, and the season, and sets each low-cost gauge against its nearest NOAA station, with the radar at Machias as the check on that route.
 
 [The Tide at Each Gauge](tides.md) checks the tide fit at the NOAA stations against the constants NOAA publishes, measures the error a record as short as a low-cost gauge's adds to each constituent, and sets the tide's reading of a gauge across a gap beside the straight line between two readings.
 

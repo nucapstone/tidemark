@@ -1,7 +1,7 @@
 """
 Declares the tables the air temperature fit computes, which `tidemark run`
 writes under `data/runs/` and `tidemark compare` ships. `SensitivitySchema`
-holds each term of the fit of an ultrasonic gauge's error against the air
+holds each term of the fit of a low-cost gauge's error against the air
 temperature, the hour of day, and the season, `SizeSchema` the daily and the
 seasonal size of that error across every reading and at the instants SWOT
 passes, and `CorrectionSchema` the share of a correction recomputing the
@@ -30,11 +30,11 @@ slope, the two halves of the daily and the annual harmonic, and the trend.
 def reference_key() -> object:
     """
     Declares the column naming the gauge or the NOAA station whose readings
-    an ultrasonic gauge's readings are differenced against.
+    a low-cost gauge's readings are differenced against.
     """
     return Field(
         description = (
-            "The gauge or NOAA station read beside the ultrasonic gauge, named "
+            "The gauge or NOAA station read beside the low-cost gauge, named "
             "as the station catalog files it"
         )
     )
@@ -42,11 +42,11 @@ def reference_key() -> object:
 
 class SensitivitySchema(TableSchema):
     """
-    The sensitivity table, one row for each term at each ultrasonic gauge,
-    fitting the gauge's readings less the reference's against the air
-    temperature at a NOAA station, the hour of day, the season, and a step
-    at each sensor change by least squares, with an interval from resampling
-    whole days.
+    The sensitivity table, one row for each term at each low-cost gauge and
+    reference, fitting the gauge's readings less the reference's against
+    the air temperature at a NOAA station, the hour of day, the season, and
+    a step at each sensor change by least squares, with an interval from
+    resampling whole days.
     """
 
     air_station: str = Field(
@@ -81,32 +81,46 @@ class SensitivitySchema(TableSchema):
         ),
         in_range = {"max_value": 1, "min_value": 0}
     )
-    reference     : str   = reference_key()
-    residual_rmsd : float = Field(
+    reference            : str   = reference_key()
+    reference_distance_m : float = Field(
+        description = (
+            "The great-circle distance in meters between the gauge and the "
+            "reference, from the positions the station catalog holds"
+        ),
+        ge = 0
+    )
+    residual_rmsd: float = Field(
         description = "The root-mean-square difference in meters the whole fit leaves",
         ge          = 0
+    )
+    sensor: str = Field(
+        description = (
+            "The gauge's sensor type where the station catalog holds one, "
+            "empty where no source states it"
+        ),
+        nullable = True
     )
     station : str = catalog_key()
     term    : str = Field(description="The term the row reports", isin=TERMS)
 
     class Config:
         """
-        Refuses a second row for one term at one gauge.
+        Refuses a second row for one term at one gauge and reference.
         """
 
-        unique = [KEY, "term"]
+        unique = [KEY, "reference", "term"]
 
 
 class SizeSchema(TableSchema):
     """
-    The sizes table, one row for each ultrasonic gauge and the instants its
-    error is measured at, every paired reading or the readings nearest each
-    pass, so the share of the error that averaging over passes removes is
-    read off the two rows. The offset and the spread read the difference
-    with the step at each sensor change taken out, the daily size the part
-    of it the fit gives the hour and the air temperature within each day,
-    and the seasonal size the part it gives the annual harmonic and each
-    day's mean of the air temperature's part.
+    The sizes table, one row for each low-cost gauge, reference, and the
+    instants its error is measured at, every paired reading or the readings
+    nearest each pass, so the share of the error that averaging over passes
+    removes is read off the two rows. The offset and the spread read the
+    difference with the step at each sensor change taken out, the daily size
+    the part of it the fit gives the hour and the air temperature within
+    each day, and the seasonal size the part it gives the annual harmonic
+    and each day's mean of the air temperature's part.
     """
 
     daily: float = Field(
@@ -160,18 +174,20 @@ class SizeSchema(TableSchema):
 
     class Config:
         """
-        Refuses a second row for one set of instants at one gauge.
+        Refuses a second row for one set of instants at one gauge and
+        reference.
         """
 
-        unique = [KEY, "sampled"]
+        unique = [KEY, "reference", "sampled"]
 
 
 class CorrectionSchema(TableSchema):
     """
-    The correction table, one row for each ultrasonic gauge, setting the
-    error a sensor measuring the distance at the mean air temperature's
-    speed of sound would carry against the difference the gauge's readings
-    show, and the spread left once that error is taken out.
+    The correction table, one row for each low-cost gauge and reference
+    whose sensor elevation is known, setting the error a sensor measuring
+    the distance at the mean air temperature's speed of sound would carry
+    against the difference the gauge's readings show, and the spread left
+    once that error is taken out.
     """
 
     corrected_rmsd: float = Field(
@@ -191,6 +207,27 @@ class CorrectionSchema(TableSchema):
             "changes from its published series rather than a survey"
         ),
         ge = 0
+    )
+    fitted_share: float = Field(
+        description = (
+            "The least-squares slope of the difference on the full correction "
+            "beside the air temperature, the hour, the season, the trend, and "
+            "a step at each sensor change, which reads the share from how the "
+            "difference grows with the distance down to the water rather than "
+            "from its slope on the air temperature alone"
+        )
+    )
+    fitted_share_high: float = Field(
+        description = (
+            "The high end of the 95% interval of the fitted share that "
+            "resampling whole days gives"
+        )
+    )
+    fitted_share_low: float = Field(
+        description = (
+            "The low end of the 95% interval of the fitted share that "
+            "resampling whole days gives"
+        )
     )
     mean_air_celsius: float = Field(
         description = (
@@ -238,10 +275,10 @@ class CorrectionSchema(TableSchema):
 
     class Config:
         """
-        Refuses a second row for one gauge.
+        Refuses a second row for one gauge and reference.
         """
 
-        unique = [KEY]
+        unique = [KEY, "reference"]
 
 
 CorrectionFrame  = DataFrame[CorrectionSchema]
@@ -251,9 +288,8 @@ SizeFrame        = DataFrame[SizeSchema]
 
 class Warmed(TypedDict):
     """
-    The sensitivity, the sizes, and the correction one read of each
-    ultrasonic gauge's series gives, which the analysis graph splits into a
-    step apiece.
+    The sensitivity, the sizes, and the correction one read of each pair's
+    series give, which the analysis graph splits into a step apiece.
     """
 
     correction: CorrectionFrame

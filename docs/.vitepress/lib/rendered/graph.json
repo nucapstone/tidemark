@@ -233,12 +233,12 @@
         "name" : "correction",
 
         "says":
-            "Measures the share of a correction recomputing the speed of sound from the air temperature that the ultrasonic gauge's error carries",
+            "Measures the share of a correction recomputing the speed of sound from the air temperature that each low-cost gauge's error carries",
 
         "process": {
             "named"      : false,
             "summary"    :
-                "Stores the share of the full speed of sound correction the ultrasonic gauge's error carries, as a table with one row per gauge.",
+                "Stores the share of the full speed of sound correction each low-cost gauge's error carries, as a table with one row per gauge and reference.",
             "fetched"    : [],
             "operations" : []
         },
@@ -246,10 +246,12 @@
         "promises": {
             "model"     : "CorrectionSchema",
             "sentences" : [
-                "No two rows share a `station`", "`corrected_rmsd` is 0 or more",
-                "`distance_m` is 0 or more", "`rmsd` is 0 or more",
+                "No two rows share the same `station` and `reference`",
+                "`corrected_rmsd` is 0 or more",
+                "`distance_m` is 0 or more",
+                "`rmsd` is 0 or more",
                 "No column is ever empty",
-                "It carries exactly its 10 columns, each of its declared type"
+                "It carries exactly its 13 columns, each of its declared type"
             ]
         },
 
@@ -1951,12 +1953,12 @@
         "name" : "sensitivity",
 
         "says":
-            "Sets out each term of the fit of the ultrasonic gauge's error against the air temperature, the hour of day, and the season",
+            "Sets out each term of the fit of each low-cost gauge's error against the air temperature, the hour of day, and the season",
 
         "process": {
             "named"      : false,
             "summary"    :
-                "Stores each term of the fit of the ultrasonic gauge's error against the air temperature, the hour, and the season, as a table with one row per term and gauge.",
+                "Stores each term of the fit of each low-cost gauge's error against the air temperature, the hour, and the season, as a table with one row per term, gauge, and reference.",
             "fetched"    : [],
             "operations" : []
         },
@@ -1964,12 +1966,13 @@
         "promises": {
             "model"     : "SensitivitySchema",
             "sentences" : [
-                "No two rows share the same `station` and `term`",
+                "No two rows share the same `station`, `reference`, and `term`",
                 "`explained` lies between 0 and 1",
+                "`reference_distance_m` is 0 or more",
                 "`residual_rmsd` is 0 or more",
                 "`term` is `air`, `hour_cosine`, `hour_sine`, `season_cosine`, `season_sine`, or `trend`",
-                "No column is ever empty",
-                "It carries exactly its 9 columns, each of its declared type"
+                "Only `sensor` may be empty",
+                "It carries exactly its 11 columns, each of its declared type"
             ]
         },
 
@@ -2038,12 +2041,12 @@
         "name" : "sizes",
 
         "says":
-            "Measures the daily and the seasonal size of the ultrasonic gauge's error across every reading and at the instants SWOT passes over it",
+            "Measures the daily and the seasonal size of each low-cost gauge's error across every reading and at the instants SWOT passes over it",
 
         "process": {
             "named"      : false,
             "summary"    :
-                "Stores the daily and the seasonal size of the ultrasonic gauge's fitted error across every reading and at the passes, as a table with one row per gauge and set of instants.",
+                "Stores the daily and the seasonal size of each low-cost gauge's fitted error across every reading and at the passes, as a table with one row per gauge, reference, and set of instants.",
             "fetched"    : [],
             "operations" : []
         },
@@ -2051,7 +2054,7 @@
         "promises": {
             "model"     : "SizeSchema",
             "sentences" : [
-                "No two rows share the same `station` and `sampled`",
+                "No two rows share the same `station`, `reference`, and `sampled`",
                 "`daily` is 0 or more",
                 "`readings` is 0 or more",
                 "`rmsd` is 0 or more",
@@ -2400,17 +2403,34 @@
         "promises" : null,
 
         "says":
-            "Differences the Machias ultrasonic series against the radar series beside it, which reads the distance to the water without sound, over the days the ultrasonic series holds, and reads that difference beside the air temperature at Cutler Farris Wharf, the nearest NOAA station. Where the fetch kept either Machias series, Cutler's water levels, or Cutler's air temperature not at all, each table is empty",
+            "Differences the Machias ultrasonic series against the radar series beside it, which reads the distance to the water without sound, beside the air temperature at Cutler Farris Wharf, and differences each low-cost gauge the lab keeps, the Machias radar among them, against the nearest NOAA station holding an air temperature, beside that station's air temperature, once each series' fitted tide is out. A pair whose series the fetch did not keep, whose tide `Warming.between` cannot fit, or whose paired readings span less than `Warming.shortest` gives no rows",
 
         "process": {
             "named": false,
 
             "summary":
-                "Differences the Machias ultrasonic gauge against the radar gauge beside it, reads that difference beside the air temperature at Cutler Farris Wharf, and fits it against the air temperature, the hour of day, and the season.",
+                "Differences the Machias ultrasonic gauge against the radar gauge beside it, and each low-cost gauge against its nearest NOAA station once both tides are out, and fits each difference against the station's air temperature, the hour of day, and the season.",
 
             "fetched": [],
 
             "operations": [
+                {
+                    "does"     :
+                        "Pair the Machias ultrasonic gauge with the radar beside the air temperature at Cutler Farris Wharf, and each low-cost gauge the lab keeps, the radar among them, with the nearest NOAA station holding an air temperature",
+                    "items"    : [],
+                    "runs"     : ["nearest", "located"],
+                    "settings" : []
+                },
+                {
+                    "does"     :
+                        "Take each gauge's fitted tide less the station's out of their difference, both left without S1, SA, and SSA, after leaving out each reading a dry-bed gauge takes at its bed",
+                    "items"    : [],
+                    "runs"     : ["Warming.between", "Tide.predicted"],
+                    "settings" : [{
+                        "name"    : "dry_beds",
+                        "default" : ["Hohonu_tide_Fore_River_Portland_ME"]
+                    }]
+                },
                 {
                     "does"     :
                         "Pair the six-minute means of both series at each instant both keep beside an air temperature no NOAA check flagged, leave out each day a sensor change spans, and drop each difference further from the median than the screen's deviations",
@@ -2420,16 +2440,18 @@
                 },
                 {
                     "does"     :
-                        "Read the sensor's elevation from the level the ultrasonic gauge reports where it measures no distance, apart on each side of each of its sensor changes",
+                        "Read the sensor's elevation from the level the gauge reports where it measures no distance, apart on each side of each of its sensor changes, leaving it empty where the gauge reports no such level",
                     "items"    : [],
                     "runs"     : ["Warming.paired_from"],
                     "settings" : []
                 },
                 {
                     "does"     :
-                        "Fit the difference against the air temperature, the hour, the season, a trend, and a step at each sensor change, with an interval from resampling whole days",
+                        "Fit the difference against the air temperature, the hour, the season, a trend, and a step at each sensor change, with an interval from resampling whole days, wherever the paired readings span a year, the period of the seasonal term",
                     "items"    : [],
-                    "runs"     : ["Warming.sensitivity", "Warming.fitted"],
+                    "runs"     : [
+                        "Warming.between", "Warming.sensitivity", "Warming.fitted"
+                    ],
                     "settings" : [
                         {"default": 1000, "name": "resamples"},
                         {"default": 0, "name": "seed"}
@@ -2444,7 +2466,7 @@
                 },
                 {
                     "does"     :
-                        "Measure the share of a correction recomputing the speed of sound from the air temperature that the difference carries",
+                        "Measure the share of a correction recomputing the speed of sound from the air temperature that the difference carries, beside the trend and the steps and again beside the whole fit, wherever the sensor's elevation is known",
                     "items"    : [],
                     "runs"     : ["Warming.correction"],
                     "settings" : [
@@ -2455,6 +2477,6 @@
             ]
         },
 
-        "reads": ["heights", "series"]
+        "reads": ["heights", "ratings", "series", "stations"]
     }
 ]

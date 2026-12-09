@@ -6,7 +6,7 @@ out, and each instant's time from the nearest predicted high water, for the
 steps in `tidemark.analysis.tides.steps` to read.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime        import timedelta
 from numpy           import concatenate
 from polars          import DataFrame, Series, col, datetime_ranges, duration, lit
@@ -43,6 +43,15 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     station: str
     """
     The key the station catalog files the gauge under.
+    """
+
+    radiational: ClassVar[tuple[str, ...]] = ("S1", "SA", "SSA")
+    """
+    The constituents whose periods match the day and the year of the
+    weather, the solar daily S1, the annual SA, and the semiannual SSA,
+    which the NOAA Tide and Current Glossary counts among the radiational
+    tides and says mostly reflect yearly meteorological variations
+    influencing sea level.
     """
 
     shortest: ClassVar[timedelta] = timedelta(hours=354.37)
@@ -127,17 +136,28 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                     .alias("high_water_minutes")
         )
 
-    def predicted(self, times: Series) -> Series:
+    def predicted(self, times: Series, *, leaving: Collection[str] = ()) -> Series:
         """
         Predicts the gauge's tide at each of `times` through
         `utide.reconstruct`, adding the fit's mean and trend to every
         constituent whose signal-to-noise ratio reaches 2, the function's
-        default, over at most `slice` instants at a time.
+        own default, as `utide.solve` reports that ratio, over at most
+        `slice` instants at a time.
+
+        Args:
+            times: The instants to predict at.
+            leaving: The constituents left out of the prediction, by name.
 
         Returns:
             The tide in meters above the datum the fit's readings sit on.
         """
+        fit      = self.coefficients
         instants = times.cast(Instant).to_numpy()
+        kept     = [
+            name
+            for name, ratio in zip(fit.name, fit.SNR, strict=True)
+            if ratio >= 2 and name not in leaving
+        ]
 
         return Series(
             "tide",
@@ -145,7 +165,8 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 [
                     reconstruct(
                         instants[start : start + self.slice],
-                        self.coefficients,
+                        fit,
+                        constit = kept,
                         verbose = False
                     ).h
                     for start in range(0, instants.size, self.slice)
@@ -220,6 +241,16 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         times = values["time"]
 
         return not times.is_empty() and times.max() - times.min() >= cls.shortest
+
+
+def bed_level(readings: DataFrame) -> float:
+    """
+    Reads the level a dry bed sets on a gauge from its `readings`, the 95th
+    percentile of its lowest reading on each day.
+    """
+    return readings.group_by(col("time").dt.date()).agg(
+        col("navd88_meters").min()
+    )["navd88_meters"].quantile(0.95)
 
 
 def hourly_means(readings: DataFrame) -> DataFrame:

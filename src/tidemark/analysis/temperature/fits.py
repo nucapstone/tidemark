@@ -1,41 +1,47 @@
 """
-Holds `Warming`, the difference between an ultrasonic gauge's readings and
-a reference reading the same water beside a NOAA station's air temperature,
+Holds `Warming`, the difference between a low-cost gauge's readings and a
+reference reading the same water beside a NOAA station's air temperature,
 with the fit of that difference against the air temperature, the hour of
 day, and the season, its size across every reading and at the passes, and
 the correction recomputing the speed of sound from the air temperature, for
 the steps in `tidemark.analysis.temperature.steps` to read.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime        import datetime, timedelta
 from functools       import cached_property
 from numpy           import array, column_stack, cos, ndarray, ones_like, pi, sin, sqrt
 from numpy.linalg    import lstsq
-from polars          import DataFrame, Float64, Int64, Series, all_horizontal, col, concat, lit, when
+from polars          import DataFrame, Float64, Int64, Series, String, all_horizontal, col, concat, date_range, lit
+from polars          import when
 from pydantic        import BaseModel, InstanceOf
 from scipy.stats     import bootstrap
-from typing          import Self
+from typing          import Any, ClassVar, Self
 
-from tidemark.analysis.matchup.changes    import Change
-from tidemark.analysis.pipeline.config    import PipelineConfig
-from tidemark.analysis.temperature.frames import TERMS
+from tidemark.analysis.geodesy.sphere     import Position
+from tidemark.analysis.matchup.changes    import Change, Changes
+from tidemark.analysis.pipeline.config    import PipelineConfig, Span
+from tidemark.analysis.temperature.frames import CorrectionSchema, TERMS
+from tidemark.analysis.tides.fits         import Tide, bed_level
 from tidemark.sources.gauges.frames       import AirFrame, KEY, SeriesFrame, SeriesSchema
 from tidemark.sources.gauges.schemas      import CoopsStretch
+from tidemark.sources.gauges.series       import GaugeSeries
 from tidemark.sources.swot.heights        import Gathered
+from tidemark.sources.swot.schemas        import Reach
 
 
 class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One ultrasonic gauge's readings less a reference's at each six-minute
+    One low-cost gauge's readings less a reference's at each six-minute
     instant both keep, beside the air temperature a NOAA station read at
     that instant.
 
-    The reference reads the water without sound, a radar sensor at the same
-    site or a NOAA station's level less its fitted tide, so the difference
-    carries the ultrasonic sensor's own error plus whatever the two disagree
-    on for other reasons, which the intercept, the trend, and a step at each
-    sensor change absorb.
+    The reference is a radar sensor at the same site or a NOAA station,
+    whose water level sensor the station catalog names as acoustic or
+    microwave, and its tide and the gauge's come out of the difference, so
+    the difference carries the gauge's own error less any the reference's
+    sensor carries, plus whatever the two disagree on for other reasons,
+    which the intercept, the trend, and a step at each sensor change absorb.
     """
 
     air_station: str
@@ -46,15 +52,16 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     paired: InstanceOf[DataFrame]
     """
     One row per six-minute instant both series keep and the screen passes,
-    holding `time`, `difference` in meters, `air_celsius`, the ultrasonic
+    holding `time`, `difference` in meters, `air_celsius`, the
     gauge's `navd88_meters`, and `sensor_navd88`, the elevation in meters
-    above NAVD 88 of the ultrasonic sensor in place at that instant, read
+    above NAVD 88 of the gauge's sensor in place at that instant, empty
+    where the gauge reports no level with no distance, read
     from the gauge's published series rather than a survey.
     """
 
     reference: str
     """
-    The gauge or NOAA station the ultrasonic gauge is differenced against.
+    The gauge or NOAA station the gauge is differenced against.
     """
 
     screened: int
@@ -64,13 +71,20 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     station: str
     """
-    The ultrasonic gauge, as the station catalog files it.
+    The low-cost gauge, as the station catalog files it.
     """
 
     changes: tuple[Change, ...] = ()
     """
     The sensor changes at either gauge, each fit as a step in the
     difference from the day after its last day.
+    """
+
+    shortest: ClassVar[timedelta] = timedelta(days=365.2422)
+    """
+    The shortest span of paired readings `between` fits, one tropical year,
+    the period of the annual harmonic in `design`, which the Rayleigh
+    criterion of 1 takes to separate that harmonic from the trend.
     """
 
     @cached_property
@@ -155,8 +169,8 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @cached_property
     def difference(self) -> ndarray:
         """
-        Reads the ultrasonic gauge's level less the reference's at each
-        paired instant, in meters.
+        Reads the gauge's level less the reference's at each paired instant,
+        in meters.
         """
         return self.paired["difference"].to_numpy()
 
@@ -222,17 +236,95 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             }
         )
 
+    @classmethod
+    def between(
+        cls,
+        config : PipelineConfig,
+        held   : Mapping[str, GaugeSeries],
+        pair   : Mapping[str, Any]
+    ) -> Self | None:
+        """
+        Reads the gauge and the reference `pair` names over the days the
+        gauge's series holds and pairs them as `paired_from` does, beside
+        the air temperature at the station `pair` names under `air_station`.
+
+        Where the reference is that same station, the difference takes
+        out both fitted tides, each fit as `Tide.solved` fits it from the
+        series' kept readings over those days, and a gauge `dry_beds` names
+        leaves out each reading at or below `bed_level` before both the fit
+        and the pairing.
+
+        Args:
+            config: The settings naming the gauges reading a dry bed and the
+                    screen's width.
+            held: Each gauge's series, by its key.
+            pair: One row of `nearest` or `located`, holding `station`,
+                  `reference`, `air_station`, and both latitudes.
+
+        Returns:
+            The paired readings, or `None` where either tide spans less than
+            `Tide.shortest` or the paired readings span less than `shortest`.
+        """
+        key, reference = pair[KEY], pair["reference"]
+        extent         = held[key].ranges.extent
+        span           = Span(extent.first.date(), extent.last.date())
+        gauge          = held[key].frame(span)
+        theirs         = held[reference].frame(span)
+        tides          = None
+
+        if key in config.dry_beds:
+            gauge = gauge.filter(
+                col("navd88_meters") > bed_level(gauge.filter(SeriesSchema.kept()))
+            )
+        if reference == pair["air_station"]:
+            tides = tuple(
+                Tide.solved(
+                    latitude = latitude,
+                    readings = frame.filter(SeriesSchema.kept()),
+                    station  = station
+                )
+                for frame, latitude, station in (
+                    (gauge, pair["latitude"], key),
+                    (theirs, pair["reference_latitude"], reference)
+                )
+            )
+
+            if None in tides:
+                return None
+
+        warmed = cls.paired_from(
+            air       = held[pair["air_station"]].air.frame(),
+            changes   = Changes.shipped().touching(key, reference),
+            config    = config,
+            gauge     = gauge,
+            reference = theirs,
+            tides     = tides
+        )
+        times = warmed.paired["time"]
+
+        return warmed if times.max() - times.min() >= cls.shortest else None
+
     def correction(self, config: PipelineConfig) -> DataFrame:
         """
-        Measures the share of the full correction the difference carries, as
-        the slope of the difference on it beside an intercept, a trend, and
-        a step at each of `changes`, and the spread of the difference with
-        those steps taken out, before and after the full correction.
+        Measures the share of the full correction the difference carries,
+        as the slope of the difference on it beside an intercept, a trend,
+        and a step at each of `changes`, and again beside every column of
+        `design`, and the spread of the difference with those steps taken
+        out, before and after the full correction. Where the sensor's
+        elevation is unknown at any paired instant, the distance and so the
+        correction are unknown, and the table holds no row.
 
         Args:
             config: The settings naming the resamples and the seed.
         """
-        mean   = self.air.mean()
+        if self.paired["sensor_navd88"].has_nulls():
+            return CorrectionSchema.empty()
+
+        mean = self.air.mean()
+        whole, whole_low, whole_high = self.fitted(
+            config,
+            column_stack([self.design, self.physics])
+        )
         design = column_stack(
             [
                 self.design[:, 0],
@@ -244,15 +336,18 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return DataFrame(
             {
-                "mean_air_celsius" : mean,
-                "corrected_rmsd"   : (self.stepped - self.physics).std(),
-                "distance_m"       : self.distances.mean(),
-                "reference"        : self.reference,
-                "rmsd"             : self.stepped.std(),
-                "share"            : share[1],
-                "share_high"       : high[1],
-                "share_low"        : low[1],
-                KEY                : self.station,
+                "fitted_share"      : whole[-1],
+                "corrected_rmsd"    : (self.stepped - self.physics).std(),
+                "distance_m"        : self.distances.mean(),
+                "fitted_share_high" : whole_high[-1],
+                "fitted_share_low"  : whole_low[-1],
+                "mean_air_celsius"  : mean,
+                "reference"         : self.reference,
+                "rmsd"              : self.stepped.std(),
+                "share"             : share[1],
+                "share_high"        : high[1],
+                "share_low"         : low[1],
+                KEY                 : self.station,
                 "slope_m_per_celsius": self.distances.mean() * (
                     self.sound(mean + 1) / self.sound(mean) - 1
                 )
@@ -263,7 +358,7 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         self,
         config : PipelineConfig,
         design : ndarray
-    ) -> tuple[ndarray, ndarray]:
+    ) -> tuple[ndarray, ndarray, ndarray]:
         """
         Fits the difference on the columns of `design` by least squares
         and resamples whole days with replacement for the 95% percentile
@@ -296,48 +391,50 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def paired_from(
         cls,
-        air        : AirFrame,
-        config     : PipelineConfig,
-        reference  : SeriesFrame,
-        ultrasonic : SeriesFrame,
+        air       : AirFrame,
+        config    : PipelineConfig,
+        gauge     : SeriesFrame,
+        reference : SeriesFrame,
         *,
-        changes    : Iterable[Change] = ()
+        changes   : Iterable[Change]         = (),
+        tides     : tuple[Tide, Tide] | None = None
     ) -> Self:
         """
         Pairs the six-minute mean of each series' kept readings at each
         instant both hold with the air temperature read at that instant,
         keeping only an air temperature none of NOAA's three range and
         rate checks flagged, leaves out every reading on a day `changes`
-        spans before rounding its instant, then drops each instant whose
+        spans before rounding its instant, takes the gauge's tide less the
+        reference's out of each difference where `tides` holds both, each
+        predicted without `Tide.radiational`, then drops each instant whose
         difference sits further from the median than the standard deviations
         `screen_deviations` names, each read as `Gathered.deviation` reads
         one.
 
-        The sensor's elevation is the level the ultrasonic gauge reports
-        where its sensor measures no distance, as `SeriesSchema.no_distance`
-        finds it, read apart between each of the ultrasonic gauge's own
-        changes, and a sensor raised or replaced sets a new elevation for
-        each reading after it.
+        The sensor's elevation is the level the gauge reports where its
+        sensor measures no distance, as `SeriesSchema.no_distance` finds
+        it, read apart between each of the gauge's own changes, and a sensor
+        raised or replaced sets a new elevation for each reading after
+        it. Between two changes where the gauge reports no such level, the
+        elevation stays empty.
 
         Args:
             config: The settings naming the screen's width.
             changes: The sensor changes at either gauge.
+            tides: The gauge's fitted tide and the reference's.
 
         Raises:
-            ValueError: When the ultrasonic series reports the level of no
-                        reading that measured no distance between two of
-                        its changes that a paired instant falls between,
-                        or the two series share no instant beside an air
+            ValueError: When the two series share no instant beside an air
                         temperature.
         """
         changes = tuple(changes)
-        station = ultrasonic[KEY][0]
+        station = gauge[KEY][0]
         spanned = [
-            change.days.start + timedelta(days=day)
+            day
             for change in changes
-            for day in range((change.days.end - change.days.start).days + 1)
+            for day in date_range(change.days.start, change.days.end, eager=True)
         ]
-        # Counts the ultrasonic gauge's own changes each reading falls after.
+        # Counts the gauge's own changes each reading falls after.
         era = sum(
             (
                 (col("time").dt.date() > change.days.end).cast(Int64)
@@ -347,11 +444,11 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             lit(0, Int64)
         ).alias("era")
         sensors = (
-            ultrasonic.filter(~col("time").dt.date().is_in(spanned))
-                      .with_columns(era)
-                      .filter(SeriesSchema.no_distance().over("era"))
-                      .group_by("era")
-                      .agg(sensor_navd88=col("navd88_meters").max())
+            gauge.filter(~col("time").dt.date().is_in(spanned))
+                 .with_columns(era)
+                 .filter(SeriesSchema.no_distance().over("era"))
+                 .group_by("era")
+                 .agg(sensor_navd88=col("navd88_meters").max())
         )
 
         mine, theirs = (
@@ -363,7 +460,7 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                      .group_by(col("time").dt.round(CoopsStretch.step))
                      .agg(col("navd88_meters").mean())
             )
-            for frame in (ultrasonic, reference)
+            for frame in (gauge, reference)
         )
         joined = (
             mine.join(theirs, on="time", suffix="_reference")
@@ -395,12 +492,13 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 f"{station} and {reference[KEY][0]} share no instant beside an "
                 f"air temperature {air[KEY][0]} read"
             )
-        if joined["sensor_navd88"].has_nulls():
-            unknown = joined.filter(col("sensor_navd88").is_null())["time"]
-            raise ValueError(
-                f"{station} reports no level for a reading with no distance from "
-                f"{unknown.min():%Y-%m-%d} to {unknown.max():%Y-%m-%d}, so the "
-                f"sensor's elevation is unknown"
+        if tides is not None:
+            gauge_tide, reference_tide = (
+                tide.predicted(joined["time"], leaving=Tide.radiational)
+                for tide in tides
+            )
+            joined = joined.with_columns(
+                col("difference") - (gauge_tide - reference_tide)
             )
 
         median = joined["difference"].median()
@@ -520,3 +618,73 @@ class Warming(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         HRXL-MaxSonar-WR datasheet gives, from 331.3 m/s at 0 degrees.
         """
         return 331.3 + 0.6 * celsius
+
+
+def located(pairs: DataFrame, stations: DataFrame) -> DataFrame:
+    """
+    Places each pair of `pairs`, a gauge's `station` key beside the
+    `reference` it is differenced against, from the positions `stations`
+    holds, the great-circle distance taken on the sphere `Reach` measures a
+    reach on.
+
+    Returns:
+        The pairs beside the `latitude` of the gauge and of the reference,
+        `reference_distance_m`, and the gauge's catalog `sensor`.
+    """
+    return (
+        pairs.join(stations.select(KEY, "sensor", "latitude", "longitude"), on=KEY)
+             .join(
+                 stations.select(
+                     col(KEY, "latitude", "longitude").name.prefix("reference_")
+                 ),
+                 left_on  = "reference",
+                 right_on = "reference_station"
+             )
+             .with_columns(
+                 reference_distance_m = Reach.RADIUS * Position(
+                     col("latitude"),
+                     col("longitude")
+                 ).separation(
+                     Position(col("reference_latitude"), col("reference_longitude"))
+                 )
+             )
+             .drop("longitude", "reference_longitude")
+    )
+
+
+def nearest(
+    aired    : Iterable[str],
+    gauges   : Iterable[str],
+    stations : DataFrame
+) -> DataFrame:
+    """
+    Pairs each low-cost gauge of `gauges`, a gauge `stations` marks as no
+    anchor, with the nearest NOAA station of `aired`, ties going to the
+    station key that sorts first.
+
+    Args:
+        aired: The NOAA stations whose air temperature the fetch holds.
+        gauges: The gauges the fetch holds and the lab keeps.
+        stations: Every gauge the catalog holds, its position, whether it is
+                  an anchor, and its sensor.
+
+    Returns:
+        One row per gauge, as `located` places it.
+    """
+    return (
+        located(
+            pairs = stations.filter(~col("anchor"), col(KEY).is_in(list(gauges)))
+                            .select(KEY)
+                            .join(
+                                DataFrame(
+                                    {"reference": list(aired)},
+                                    schema = {"reference": String}
+                                ),
+                                how = "cross"
+                            ),
+            stations = stations
+        )
+        .sort(KEY, "reference_distance_m", "reference")
+        .group_by(KEY, maintain_order=True)
+        .first()
+    )
