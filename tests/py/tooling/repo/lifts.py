@@ -476,6 +476,21 @@ def test_the_action_report_names_no_lift_where_pinact_prints_no_diff(fp: FakePro
     assert Actions.read().lifts == ()
 
 
+def test_the_action_report_holds_pinact_to_the_window_the_mise_config_sets(
+    fp   : FakeProcess,
+    tree : TreeWriter
+):
+    """
+    Asserts that `pinact` takes its `--min-age` from the days
+    `minimum_release_age` in `.mise/config.toml` sets.
+    """
+    fp.register(["gh", "auth", "token"], stdout="secret\n")
+    tree(".mise/config.toml", '[settings]\nminimum_release_age = "7d"\n')
+    fp.register(["pinact", "run", "--update", "--min-age", "7", "--diff"])
+
+    assert Actions.read().lifts == ()
+
+
 @mark.usefixtures("windowed")
 def test_the_action_report_raises_where_pinact_fails_printing_no_diff(fp: FakeProcess):
     """
