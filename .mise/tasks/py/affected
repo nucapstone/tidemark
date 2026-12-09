@@ -10,6 +10,10 @@ index=$TESTMON_DATAFILE.index
 mkdir -p "${TESTMON_DATAFILE%/*}"
 staged_from_disk "$index"
 
+if (( ! $# )) && "$MISE_PROJECT_ROOT/.venv/bin/python" -m tidemark.tooling.repo.reads "$TESTMON_DATAFILE.reads" "$index"; then
+  exit 0
+fi
+
 pytest \
   -p tidemark.tooling.repo.reads \
   --reads="$TESTMON_DATAFILE.reads" \

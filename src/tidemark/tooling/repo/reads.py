@@ -23,7 +23,7 @@ from pydantic       import BaseModel, Field, ValidationError
 from pytest         import CallInfo, Collector, Config, ExitCode, FixtureDef, Item, Module, Parser, Session, StashKey
 from pytest         import TestReport, hookimpl
 from subprocess     import check_output
-from sys            import _getframe, addaudithook, modules, stdlib_module_names
+from sys            import _getframe, addaudithook, argv, modules, stdlib_module_names
 from traceback      import walk_stack
 from types          import CodeType, FrameType, FunctionType
 from typing         import ClassVar, Literal, Self
@@ -235,6 +235,12 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     still holding both.
     """
 
+    testmon: tuple[int, int] | None = None
+    """
+    The size and the modification time in nanoseconds the record of
+    `pytest-testmon` held once the run that kept this record ended.
+    """
+
     @property
     def standing(self) -> dict[str, Reads]:
         """
@@ -243,6 +249,32 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
         modules = self.readings.modules
 
         return {path: modules[path] for path in modules.keys() & self.tree.keys()}
+
+    def idle(
+        self,
+        *,
+        root    : Path,
+        testmon : Path,
+        tree    : Mapping[str, str]
+    ) -> Selection | None:
+        """
+        Finds a run that would collect nothing, where `tree` and each file
+        read outside it match the record, and the record of `pytest-testmon`
+        at `testmon` is as the passing run left it, so no test failed or was
+        left out since.
+
+        Returns:
+            The selection, or `None` where anything changed.
+        """
+        stamp = stamped([testmon.name], testmon.parent).get(testmon.name)
+        if self.tree != tree or self.testmon != stamp:
+            return None
+        selection = self.selected(root, tree)
+
+        if selection.reason or selection.modules or selection.changed:
+            return None
+
+        return selection
 
     def kept(self, readings: Readings, root: Path, whole: Collection[str]) -> Self:
         """
@@ -915,11 +947,14 @@ class Selector:
             }
         elif exitstatus == ExitCode.OK and self.complete:
             listener = config.pluginmanager.get_plugin("reads-listener")
+            data     = self.kept.with_suffix("")
+            testmon  = stamped([data.name], data.parent).get(data.name)
             self.kept.write_text(
                 (
                     (self.record or Ledger(tree={}))
                     .model_copy(update={"tree": self.tree})
                     .kept(self.received | listener.readings, self.root, self.whole)
+                    .model_copy(update={"testmon": testmon})
                     .model_dump_json()
                 ),
                 encoding = "utf-8"
@@ -1019,6 +1054,29 @@ def hashed(paths: Collection[str], root: Path) -> dict[str, str]:
             strict = True
         )
     ) if files else {}
+
+
+def main(arguments: list[str]) -> int:
+    """
+    Prints what a run of `py:affected` takes where it would collect nothing,
+    from the record at the first argument and the index at the second, so
+    the task starts no `pytest`.
+
+    Returns:
+        0 where the run would collect nothing, and 1 where it must start.
+    """
+    kept, index = map(Path, arguments)
+    root        = Path.cwd().resolve()
+    record      = Ledger.read(kept)
+    idle        = record and record.idle(
+        root    = root,
+        testmon = kept.with_suffix(""),
+        tree    = staged(index, root)
+    )
+    if idle:
+        print(idle.message)
+
+    return 0 if idle else 1
 
 
 def matched(globs: Collection[str], paths: Collection[str]) -> bool:
@@ -1204,3 +1262,7 @@ def pytest_configure(config: Config):
         config.option.testmon_noselect    = True
 
     config.pluginmanager.register(selector, "reads-selector")
+
+
+if __name__ == "__main__":
+    exit(main(argv[1:]))

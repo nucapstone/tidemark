@@ -720,6 +720,40 @@ def test_a_recorder_outside_any_key_hears_nothing(listener: Listener):
     assert listener.readings.modules["tests/case.py"].started == set()
 
 
+def test_a_run_collects_nothing_only_where_the_tree_and_testmon_hold(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that an unchanged tree beside the record `pytest-testmon` left at
+    the passing run skips the run, and that a change to the tree or to that
+    record starts it.
+    """
+    data = tmp_path / "data"
+    data.write_text("one", encoding="utf-8")
+    kept = record.model_copy(update={"testmon": stamped(["data"], tmp_path)["data"]})
+    same = {"root": tmp_path, "testmon": data}
+
+    skipped, moved = (
+        kept.idle(tree=tree, **same)
+        for tree in (kept.tree, kept.tree | {"docs/page.md": "100644 m"})
+    )
+    data.write_text("two!", encoding="utf-8")
+
+    assert (
+        skipped and skipped.message,
+        kept.idle(tree=kept.tree, **same),
+        moved
+    ) == (
+        (
+            "reads: 0 files changed since the last passing run reach 0 test "
+            "modules, 0 of them starting a process"
+        ),
+        None,
+        None
+    )
+
+
 def test_a_run_with_no_record_says_why_without_the_header(project: Pytester):
     """
     Pins that `--no-header` leaves the line saying why every test runs.
