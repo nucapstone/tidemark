@@ -320,6 +320,32 @@ def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
     ]
 
 
+def test_a_dataset_publishing_other_columns_and_no_reading_keeps_every_reading(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the
+    first three days of June, whose dataset now publishes a flag column
+    `manifest.json` does not record and whose answer holds no reading, keeps
+    all three readings and counts none as added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(ErddapRecord, erddap_info(flagged=True), erddap_nothing())
+
+    assert bath.fetch(refresh=True).added == 0
+    assert (
+        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        .sort()
+        .to_list()
+    ) == [0.2, 0.3, 0.5]
+
+
 def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits(
     answering : Answering,
     bath      : ErddapSeries,

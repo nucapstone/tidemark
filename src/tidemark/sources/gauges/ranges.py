@@ -548,7 +548,7 @@ class ErddapRanges(Ranges):
         serving a day does not remove its readings, leaving empty each
         column of `request` that `held` lacks and dropping each column it
         names that `request` does not. An answer holding no reading is left
-        as it is, for `keep` to set aside.
+        as it is where the directory holds a range, for `keep` to set aside.
 
         Returns:
             How many readings it added.
@@ -556,7 +556,7 @@ class ErddapRanges(Ranges):
         Raises:
             ArrowInvalid: When the answer is not Parquet.
         """
-        if not Extent.read(partial).rows:
+        if not Extent.read(partial).rows and self.held:
             return 0
 
         answer = read_parquet(partial)
