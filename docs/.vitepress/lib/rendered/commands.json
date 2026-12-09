@@ -280,18 +280,552 @@
                     "readings"   : {}
                 }
             ],
-            [{
-                "accepts"    : "No value",
-                "default"    : null,
-                "flag"       : true,
-                "help"       : "Download the database again, replacing the cut held.",
-                "left"       : "Off",
-                "name"       : "--refresh",
-                "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
-            }],
+            [
+                {
+                    "accepts"    : "A number",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The most standard deviations a sample's height may sit from the median of its pass's samples at one gauge for the reduction to keep it, each standard deviation read as the median absolute deviation of those heights scaled by 1/Φ⁻¹(3/4), about 1.4826, or none to keep every sample. Bazzi and colleagues dropped every sample past two standard deviations read this way before comparing an acquisition with a gauge, and Lichtman and colleagues every sample of a pass past three median absolute deviations, about two standard deviations over normally distributed heights, whereas Vega-Gimenez and colleagues filtered outliers at 3.5 median absolute deviations.",
+                    "left"       : "Optional",
+                    "name"       : "--clip-deviations",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : "SWOT_L2_LR_SSH_D",
+                    "flag"       : false,
+                    "help"       :
+                        "The Earthdata name of the SWOT data collection every pass is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product, Version D`, which holds all four files the mission writes for each pass and lists passes that the collection of each file alone leaves out.",
+                    "left"       : "Default `SWOT_L2_LR_SSH_D`",
+                    "name"       : "--collection-short-name",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "default"    : "expert",
+                    "flag"       : false,
+                    "help"       :
+                        "The file of the four the collection holds that a Level 2 fetch reads for every pass ahead of the Unsmoothed file, or the Unsmoothed file alone where this setting names it, and from whose parts the `tracks` step reads each nadir track. The default is the Expert file, which carries every variable of the Basic and WindWave files beside the terms of each correction applied to it.",
+                    "left"       : "Default `expert`",
+                    "name"       : "--collection-variant",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text",
+                    "default"    : "D",
+                    "flag"       : false,
+                    "help"       :
+                        "The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries.",
+                    "left"       : "Default `D`",
+                    "name"       : "--collection-version",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : "['Hohonu_tide_Fore_River_Portland_ME']",
+                    "flag"       : false,
+                    "help"       :
+                        "The gauges whose sensor reads the bed rather than the water at low tide, each named by its key in the station catalog, by default Fore River at Portland, whose readings level off near the same height at every low tide, spring and neap alike. A tide fit leaves out each reading of such a gauge at or below its floor, the 95th percentile of its daily lowest readings, and a pass where the fitted tide reaches no higher than the floor takes no tide reading.",
+                    "left"       : "Default `['Hohonu_tide_Fore_River_Portland_ME']`",
+                    "name"       : "--dry-beds",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "A number, any number of times",
+                    "default" : "[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]",
+                    "flag"    : false,
+                    "help"    :
+                        "The length in hours of each stretch of readings the anchors hide to measure how far the tide's reading misses across a gap that long, from half an hour, about as long as the window between two readings, to two weeks.",
+                    "left"    : "Default `[0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336]`",
+                    "name"    : "--gap-hours",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "500",
+                    "flag"       : false,
+                    "help"       :
+                        "The stretches of each length in `gap_hours` hidden at each anchor.",
+                    "left"       : "Default `500`",
+                    "name"       : "--gap-trials",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "25000",
+                    "flag"       : false,
+                    "help"       :
+                        "The distance in meters from a gauge within which its land motion is read from the GNSS station whose vertical rate NGL measures with the smallest uncertainty, 25,000 meters by default, among the stations whose series spans `gnss_span_years`. A gauge with no such station inside the distance reads the nearest one beyond it. NGL's long-running stations along the Maine coast agree on one vertical rate within their uncertainties, so the most certain station near a gauge stands for the land beneath it as well as the nearest does.",
+                    "left"       : "Default `25000`",
+                    "name"       : "--gnss-radius-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "3.0",
+                    "flag"       : false,
+                    "help"       :
+                        "The fewest years a GNSS station's series spans for its vertical rate to be read, 3 by default, the shortest span over which the MIDAS estimator NGL computes each rate with tolerates one step in the series, such as an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552, derive, whereas a step in a shorter series can bias the rate without bound, a figure derived for a series without gaps. MIDAS pairs readings a year apart wherever the series allows, so a signal repeating each year leaves the rate unbiased.",
+                    "left"       : "Default `3.0`",
+                    "name"       : "--gnss-span-years",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Settings, each under its key",
+
+                    "default":
+                        "{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}",
+
+                    "flag": false,
+
+                    "help":
+                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
+
+                    "left":
+                        "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
+
+                    "name"       : "--heads",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "One of `ssh-karin`, `ssh-karin-2`",
+                    "default"    : "ssh-karin-2",
+                    "flag"       : false,
+                    "help"       :
+                        "The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast.",
+                    "left"       : "Default `ssh-karin-2`",
+                    "name"       : "--height",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["ssh-karin", "ssh-karin-2"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "4",
+                    "flag"       : false,
+                    "help"       :
+                        "The most repeats of SWOT's 21-day orbit each window around a known change holds when `tidemark measure` measures the jump the change makes, 4 by default and from 1 to 12, so every track is crossed about as often on either side of the change. A window shortens to the whole repeats the samples on the shorter side span.",
+                    "left"       : "Default `4`",
+                    "name"       : "--jump-cycles",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "default"    : "[l3, l2]",
+                    "flag"       : false,
+                    "help"       :
+                        "The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error.",
+                    "left"       : "Default `[l3, l2]`",
+                    "name"       : "--levels",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["l2", "l3"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "700",
+                    "flag"       : false,
+                    "help"       :
+                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
+                    "left"       : "Default `700`",
+                    "name"       : "--max-cell-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The farthest in meters from the satellite's nadir track a usable sample lies, or none to keep a sample however far out the product declares it valid. JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, gives each half swath as the 50 km from 10 to 60 km beside the track.",
+                    "left"       : "Optional",
+                    "name"       : "--max-cross-track-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "3.0",
+                    "flag"       : false,
+                    "help"       :
+                        "The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clip_deviations` setting reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out.",
+                    "left"       : "Default `3.0`",
+                    "name"       : "--max-deviations",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "1",
+                    "flag"       : false,
+                    "help"       :
+                        "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, 1 by default, the least whole distance that leaves out every sample on the land side, where the coastline's negative distances hold the rivers upstream of their mouths, and zero keeps every sample.",
+                    "left"       : "Default `1`",
+                    "name"       : "--min-coast-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "0",
+                    "flag"       : false,
+                    "help"       :
+                        "The nearest in meters to the satellite's nadir track a usable sample lies, 0 by default, which keeps every sample however near the track.",
+                    "left"       : "Default `0`",
+                    "name"       : "--min-cross-track-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "0.5",
+                    "flag"       : false,
+                    "help"       :
+                        "The least share of the passes the default setting keeps at each gauge a sweep scores that another setting keeps there to be scored at all, half by default, so a setting keeping a few passes at a gauge cannot win on the chance their residuals fall close together.",
+                    "left"       : "Default `0.5`",
+                    "name"       : "--min-pass-share",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "4",
+                    "flag"       : false,
+                    "help"       :
+                        "The fewest passes a row of the findings tables rests on, each holding at least `min_samples` samples at one gauge, and the fewest each window around a known change holds for a jump, 4 by default, the fewest passes any gauge held in the project's comparison of the High Rate pixel cloud with Level 2 and Level 3 Unsmoothed.",
+                    "left"       : "Default `4`",
+                    "name"       : "--min-passes",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "5",
+                    "flag"       : false,
+                    "help"       :
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose first level in `levels` falls short takes the next, and one whose every level falls short gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
+                    "left"       : "Default `5`",
+                    "name"       : "--min-samples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "Text, any number of times",
+                    "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
+                    "flag"    : false,
+
+                    "help":
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
+
+                    "name"       : "--open-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "One of `bad`, `degraded`, `good`, `suspect`",
+                    "default" : "good",
+                    "flag"    : false,
+
+                    "help":
+                        "A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use.",
+
+                    "left"       : "Default `good`",
+                    "name"       : "--quality-flag",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["bad", "degraded", "good", "suspect"],
+
+                    "readings": {
+                        "bad": "A flag of 2³¹ or more, which JPL D-56407 reads as bad.",
+                        "degraded" :
+                            "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
+                        "good"     :
+                            "A flag of 0, the band the mission's user handbook, JPL D-109532, names as the one a reader would normally use.",
+                        "suspect"  :
+                            "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."
+                    }
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "5000",
+                    "flag"       : false,
+                    "help"       :
+                        "A search radius in meters around a gauge, 5,000 meters by default.",
+                    "left"       : "Default `5000`",
+                    "name"       : "--radius-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "50000",
+                    "flag"       : false,
+                    "help"       :
+                        "The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 2 km grid, bounding `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km.",
+                    "left"       : "Default `50000`",
+                    "name"       : "--reach-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts":
+                        "One of `gaussian`, `inverse-distance`, `linear`, `mean`, `median`, `nearest`, `plane`, `weighted`",
+
+                    "default" : "median",
+                    "flag"    : false,
+
+                    "help":
+                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
+
+                    "left"       : "Default `median`",
+                    "name"       : "--reduction",
+                    "positional" : false,
+                    "required"   : false,
+
+                    "choices": [
+                        "gaussian", "inverse-distance", "linear", "mean",
+                        "median", "nearest", "plane", "weighted"
+                    ],
+
+                    "readings": {}
+                },
+                {
+                    "accepts" : "One of `ellipsoid`, `navd88`",
+                    "default" : "navd88",
+                    "flag"    : false,
+
+                    "help":
+                        "A height reference, NAVD 88 by default, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures from mean lower low water.",
+
+                    "left"       : "Default `navd88`",
+                    "name"       : "--reference",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["ellipsoid", "navd88"],
+
+                    "readings": {
+                        "ellipsoid" :
+                            "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
+                        "navd88"    :
+                            "NAVD 88, the datum every gauge series reads on, Bar Harbor's through the offset the station catalog measures."
+                    }
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "1000",
+                    "flag"       : false,
+                    "help"       :
+                        "The resamples the bootstrap draws of each pass's samples, and of the whole passes on either side of a known change for a jump's interval, and of whole days for each term of the air temperature fit, 1,000 by default and at least 2, since the standard error of one resample is undefined.",
+                    "left"       : "Default `1000`",
+                    "name"       : "--resamples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
+
+                    "flag": false,
+
+                    "help":
+                        "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
+
+                    "name"       : "--scored-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "10.0",
+                    "flag"       : false,
+                    "help"       :
+                        "The most standard deviations the difference between an ultrasonic gauge and its reference at one instant may sit from the median of every such difference for the air temperature fit to keep the instant, 10 by default, each standard deviation read as `Gathered.deviation` in `tidemark.sources.swot.heights` reads one.",
+                    "left"       : "Default `10.0`",
+                    "name"       : "--screen-deviations",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "0",
+                    "flag"       : false,
+                    "help"       :
+                        "The seed the random draws of the bootstrap, of each jump's resamples, of the stretches the anchors hide, and of the air temperature fit's days start from, so a run draws the same resamples every time.",
+                    "left"       : "Default `0`",
+                    "name"       : "--seed",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
+
+                    "flag": false,
+
+                    "help":
+                        "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+
+                    "left":
+                        "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
+
+                    "name"       : "--spread-gauges",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts":
+                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times",
+
+                    "default" : "[continental-water, open-ocean]",
+                    "flag"    : false,
+
+                    "help":
+                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
+
+                    "left"       : "Default `[continental-water, open-ocean]`",
+                    "name"       : "--surfaces",
+                    "positional" : false,
+                    "required"   : false,
+
+                    "choices": [
+                        "aquatic-vegetation", "continental-ice-snow",
+                        "continental-water", "floating-ice",
+                        "land", "open-ocean",
+                        "salted-basin"
+                    ],
+
+                    "readings": {}
+                },
+                {
+                    "accepts"    : "One of `analytic`, `bootstrap`, `swot`",
+                    "default"    : "bootstrap",
+                    "flag"       : false,
+                    "help"       :
+                        "The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way.",
+                    "left"       : "Default `bootstrap`",
+                    "name"       : "--uncertainty",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["analytic", "bootstrap", "swot"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "50000",
+                    "flag"       : false,
+                    "help"       :
+                        "The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km.",
+                    "left"       : "Default `50000`",
+                    "name"       : "--unsmoothed-reach-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "30",
+                    "flag"       : false,
+                    "help"       :
+                        "The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart, since an interpolation across a longer gap spans an outage rather than the time between two readings.",
+                    "left"       : "Default `30`",
+                    "name"       : "--window-minutes",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "No value",
+                    "default" : null,
+                    "flag"    : true,
+                    "help"    : "Download the database again, replacing the cut held.",
+                    "left"    : "Off",
+                    "name"    : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
             [{
                 "accepts"    : "No value",
                 "default"    : null,
@@ -446,10 +980,23 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The names of the steps to compute, or none for every step.",
+                        "The names of the steps to compute, or none for every step but the sweep and the tables reading it.",
                     "left"       : "Optional",
                     "name"       : "STEPS",
                     "positional" : true,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The most standard deviations a sample's height may sit from the median of its pass's samples at one gauge for the reduction to keep it, each standard deviation read as the median absolute deviation of those heights scaled by 1/Φ⁻¹(3/4), about 1.4826, or none to keep every sample. Bazzi and colleagues dropped every sample past two standard deviations read this way before comparing an acquisition with a gauge, and Lichtman and colleagues every sample of a pass past three median absolute deviations, about two standard deviations over normally distributed heights, whereas Vega-Gimenez and colleagues filtered outliers at 3.5 median absolute deviations.",
+                    "left"       : "Optional",
+                    "name"       : "--clip-deviations",
+                    "positional" : false,
                     "required"   : false,
                     "choices"    : [],
                     "readings"   : {}
@@ -562,7 +1109,7 @@
                     "accepts": "Settings, each under its key",
 
                     "default":
-                        "frozendict({'NWLON_8419870': Head(source=<HeadSource.NOAA: 'noaa'>, fitted=None, station='8423898')})",
+                        "{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}",
 
                     "flag": false,
 
@@ -570,7 +1117,7 @@
                         "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
 
                     "left":
-                        "Default `frozendict({'NWLON_8419870': Head(source=<HeadSource.NOAA: 'noaa'>, fitted=None, station='8423898')})`",
+                        "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
 
                     "name"       : "--heads",
                     "positional" : false,
@@ -605,11 +1152,50 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `l2`, `l3`, any number of times",
+                    "default"    : "[l3, l2]",
+                    "flag"       : false,
+                    "help"       :
+                        "The levels of product a pass's height is read from, in the order a pass takes them, each pass reading the first that keeps `min_samples` usable samples, by default Level 3 ahead of Level 2, whereas Level 2 alone reads every pass from the level whose samples state their random error.",
+                    "left"       : "Default `[l3, l2]`",
+                    "name"       : "--levels",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["l2", "l3"],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "700",
+                    "flag"       : false,
+                    "help"       :
+                        "The farthest in meters from a gauge the nearest wet cell of GoMOFS's grid sits for a head read from GoMOFS to read the water there, 700 by default, the spacing of that grid NOAA's GoMOFS page gives, so a gauge whose water the grid leaves dry, up a river or inside a harbor, is refused rather than read off water the grid does reach.",
+                    "left"       : "Default `700`",
+                    "name"       : "--max-cell-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The farthest in meters from the satellite's nadir track a usable sample lies, or none to keep a sample however far out the product declares it valid. JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, gives each half swath as the 50 km from 10 to 60 km beside the track.",
+                    "left"       : "Optional",
+                    "name"       : "--max-cross-track-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A number",
                     "default"    : "3.0",
                     "flag"       : false,
                     "help"       :
-                        "The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clipped` reduction reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out.",
+                        "The most standard deviations a pass's residual may sit from the median of every residual at its gauge for the comparison to keep the pass, 3 by default, each standard deviation read as the median absolute deviation of those residuals scaled by 1/Φ⁻¹(3/4), about 1.4826, as the `clip_deviations` setting reads one. Lichtman and colleagues counted a difference between SWOT and a gauge an outlier past three median absolute deviations, once its slope with the water level came out.",
                     "left"       : "Default `3.0`",
                     "name"       : "--max-deviations",
                     "positional" : false,
@@ -625,6 +1211,32 @@
                         "A distance in meters out to sea from the OpenStreetMap coastline that a usable sample keeps, 1 by default, the least whole distance that leaves out every sample on the land side, where the coastline's negative distances hold the rivers upstream of their mouths, and zero keeps every sample.",
                     "left"       : "Default `1`",
                     "name"       : "--min-coast-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "0",
+                    "flag"       : false,
+                    "help"       :
+                        "The nearest in meters to the satellite's nadir track a usable sample lies, 0 by default, which keeps every sample however near the track.",
+                    "left"       : "Default `0`",
+                    "name"       : "--min-cross-track-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "0.5",
+                    "flag"       : false,
+                    "help"       :
+                        "The least share of the passes the default setting keeps at each gauge a sweep scores that another setting keeps there to be scored at all, half by default, so a setting keeping a few passes at a gauge cannot win on the chance their residuals fall close together.",
+                    "left"       : "Default `0.5`",
+                    "name"       : "--min-pass-share",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -648,9 +1260,26 @@
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
-                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose first level in `levels` falls short takes the next, and one whose every level falls short gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts" : "Text, any number of times",
+                    "default" : "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']",
+                    "flag"    : false,
+
+                    "help":
+                        "The anchors on the open coast, by default Eastport, Cutler, and Bar Harbor, on which a sweep chooses a setting apart from the one chosen on every anchor, as it does at the tidal-river gauges `spread_gauges` names.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320']`",
+
+                    "name"       : "--open-anchors",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -707,17 +1336,26 @@
                     "readings"   : {}
                 },
                 {
-                    "accepts"    : "One of `clipped`, `median`",
-                    "default"    : "median",
-                    "flag"       : false,
-                    "help"       :
+                    "accepts":
+                        "One of `gaussian`, `inverse-distance`, `linear`, `mean`, `median`, `nearest`, `plane`, `weighted`",
+
+                    "default" : "median",
+                    "flag"    : false,
+
+                    "help":
                         "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
+
                     "left"       : "Default `median`",
                     "name"       : "--reduction",
                     "positional" : false,
                     "required"   : false,
-                    "choices"    : ["clipped", "median"],
-                    "readings"   : {}
+
+                    "choices": [
+                        "gaussian", "inverse-distance", "linear", "mean",
+                        "median", "nearest", "plane", "weighted"
+                    ],
+
+                    "readings": {}
                 },
                 {
                     "accepts" : "One of `ellipsoid`, `navd88`",
@@ -745,9 +1383,42 @@
                     "default"    : "1000",
                     "flag"       : false,
                     "help"       :
-                        "The resamples the bootstrap draws of each pass's samples, and of the whole passes on either side of a known change for a jump's interval, 1,000 by default and at least 2, since the standard error of one resample is undefined.",
+                        "The resamples the bootstrap draws of each pass's samples, and of the whole passes on either side of a known change for a jump's interval, and of whole days for each term of the air temperature fit, 1,000 by default and at least 2, since the standard error of one resample is undefined.",
                     "left"       : "Default `1000`",
                     "name"       : "--resamples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']",
+
+                    "flag": false,
+
+                    "help":
+                        "The anchors a setting of the height is scored on, each held out in turn and the setting chosen on the rest, by default the five NOAA stations, Eastport, Cutler, Bar Harbor, Portland, and Seavey Island, whose datums NOAA surveys.",
+
+                    "left":
+                        "Default `['NWLON_8410140', 'NWLON_8411060', 'NWLON_8413320', 'NWLON_8418150', 'NWLON_8419870']`",
+
+                    "name"       : "--scored-anchors",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "10.0",
+                    "flag"       : false,
+                    "help"       :
+                        "The most standard deviations the difference between an ultrasonic gauge and its reference at one instant may sit from the median of every such difference for the air temperature fit to keep the instant, 10 by default, each standard deviation read as `Gathered.deviation` in `tidemark.sources.swot.heights` reads one.",
+                    "left"       : "Default `10.0`",
+                    "name"       : "--screen-deviations",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -758,9 +1429,29 @@
                     "default"    : "0",
                     "flag"       : false,
                     "help"       :
-                        "The seed the random draws of the bootstrap, of each jump's resamples, and of the stretches the anchors hide start from, so a run draws the same resamples every time.",
+                        "The seed the random draws of the bootstrap, of each jump's resamples, of the stretches the anchors hide, and of the air temperature fit's days start from, so a run draws the same resamples every time.",
                     "left"       : "Default `0`",
                     "name"       : "--seed",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts": "Text, any number of times",
+
+                    "default":
+                        "['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']",
+
+                    "flag": false,
+
+                    "help":
+                        "The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias.",
+
+                    "left":
+                        "Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']`",
+
+                    "name"       : "--spread-gauges",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -951,14 +1642,14 @@
             "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
             "Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.",
             "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.",
-            "Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, and NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`.",
+            "Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`, and the water level GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut from NCEI's archive to the box around the gauge's reach into `data/gauges/gomofs/`.",
             "Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.",
             "Logs in to NASA Earthdata, or names the source that already supplies a login.",
             "Logs in to USGS with a Water Data API key, which raises the API's hourly limit on requests, or names the source that already supplies one.",
             "Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.",
             "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release spans, one for each source and, for each SWOT file, one beside one for each cycle, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
             "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, D turns the dark scheme off and on, and `--slide 7.2` opens the talk at the second beat of its seventh slide, as `#7.2` after the address does.",
-            "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
+            "Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
             "Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.",
             "Updates the data and the tables the package ships for the open issue `--issue` names, running each step below once the one before it succeeds."
         ],

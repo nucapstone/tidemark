@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                   from '@vue/test-utils'
-import { expect, it, vi }          from 'vitest'
-import { type VNode, h, nextTick } from 'vue'
+import { mount }                    from '@vue/test-utils'
+import { afterAll, expect, it, vi } from 'vitest'
+import { type VNode, h, nextTick }  from 'vue'
 
 // A still is drawn outside any page, its addresses joined onto the site's root.
 vi.mock('vitepress', async original => ({
@@ -9,6 +9,11 @@ vi.mock('vitepress', async original => ({
   useData  : () => ({ frontmatter: { value: {} } }),
   withBase : (path: string) => path
 }))
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('vitepress')
+})
 
 import { PassHeights }    from '../../../../../docs/.vitepress/theme/components/heights/heights.tsx'
 import type { Stilled }   from '../../../../../docs/.vitepress/theme/components/reproduce/previews.tsx'

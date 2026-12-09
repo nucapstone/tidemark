@@ -27,9 +27,15 @@ from tidemark.sources.services.schemas import Fetched
 
 pytestmark = mark.reads(".mise", "docs/public/bootstrap.toml", "docs/public/start")
 
-INSTALLED = "2026.11.12 macos-arm64 (2026-11-21)"
+INSTALLED = f"{MISE['min_version']} macos-arm64 (2026-11-21)"
 """
-The line the `mise` stand-in in `fixtures/stand-in.sh` prints for `--version`.
+The line the `mise` stand-in in `fixtures/stand-in.sh` prints for `--version`,
+which `started` passes it as `STAND_IN_VERSION`.
+"""
+YEAR, MONTH, PATCH = map(int, MISE["min_version"].split("."))
+"""
+The parts of the pinned `mise` version, from which the cases build the older
+and newer versions they hold it against.
 """
 PUBLIC = ROOT / "docs/public"
 """
@@ -143,10 +149,11 @@ def started(placed: Placer, shell: str, tmp_path: Path) -> Starting:
             [shell, str(script), *argv],
             encoding = "utf-8",
             env      = {
-                "CALLS"  : str(calls),
-                "HOME"   : str(home),
-                "LC_ALL" : "C.UTF-8",
-                "PATH"   : f"{folder}:{tools}"
+                "CALLS"            : str(calls),
+                "HOME"             : str(home),
+                "LC_ALL"           : "C.UTF-8",
+                "PATH"             : f"{folder}:{tools}",
+                "STAND_IN_VERSION" : INSTALLED
             } | ({"HOLD": str(hold)} if interrupt else {}) | posed,
             start_new_session = True,
             stderr            = PIPE,
@@ -304,11 +311,12 @@ def test_the_setup_installs_before_it_replays_on_the_terminal():
 @mark.parametrize(
     "found, replaced",
     [
-        param("2026.11.11", True, id="older"),
-        param("2026.9.0", True, id="older-minor"),
+        param(f"{YEAR - 1}.{MONTH}.{PATCH}", True, id="older"),
+        param(f"{YEAR}.{MONTH}.{PATCH - 1}", True, id="older-patch"),
+        param(f"{YEAR}.{MONTH - 1}.{PATCH + 20}", True, id="older-minor"),
         param(None, True, id="broken"),
         param(MISE["min_version"], False, id="same"),
-        param("2026.11.13", False, id="newer")
+        param(f"{YEAR}.{MONTH}.{PATCH + 1}", False, id="newer")
     ]
 )
 def test_a_run_replaces_only_an_older_mise(
@@ -361,7 +369,7 @@ def test_a_failed_install_keeps_the_older_mise(started: Starting, tmp_path: Path
     one installs into the temporary folder and moves over it only once
     installed.
     """
-    text = held("2026.11.8", tmp_path / "home dir")
+    text = held(f"{YEAR - 1}.{MONTH}.{PATCH}", tmp_path / "home dir")
 
     assert started(FAILS="mise --version").returncode != 0
     assert (tmp_path / "home dir/.local/bin/mise").read_text(encoding="utf-8") == text

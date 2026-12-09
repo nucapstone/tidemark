@@ -35,7 +35,7 @@ export const Seeded = defineComponent({
           name={<Who side='release'>{`Release ${props.tag}`}</Who>}
           unpacking={unpacking}
         />
-        <Shrunk class='seed-shelf' tall={0.78}>
+        <Shrunk class='seed-shelf'>
           {h(
             props.shelf,
             { blocks: cloned.blocks, shares: shares.value, stamped: CLONE.unpacked },

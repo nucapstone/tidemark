@@ -78,7 +78,8 @@ class Graph(BaseModel, extra="forbid"):
 
     config  : PipelineConfig
     modules : tuple[str, ...] = (
-        "tidemark.analysis.matchup.steps", "tidemark.analysis.tides.steps",
+        "tidemark.analysis.matchup.steps", "tidemark.analysis.scores.steps",
+        "tidemark.analysis.temperature.steps", "tidemark.analysis.tides.steps",
         "tidemark.sources.gauges.steps", "tidemark.sources.swot.steps"
     )
     progress : InstanceOf[Computing] | None = None
@@ -164,6 +165,16 @@ class Graph(BaseModel, extra="forbid"):
             for variable in variables
             if not variable.is_external_input and variable.name not in hidden
         ]
+
+    @cached_property
+    def defaults(self) -> list[str]:
+        """
+        Names each step a run computes when it names none, meaning every
+        step the graph declares but each one `named` matches.
+        """
+        steps = {step.name: step for step in self.shape}
+
+        return [name for name in self.declared if not self.named(steps[name], steps)]
 
     @cached_property
     def driver(self) -> Driver:
@@ -414,7 +425,7 @@ class Graph(BaseModel, extra="forbid"):
         overrides : Mapping[str, object] | None = None
     ) -> dict[str, object]:
         """
-        Computes the steps `wanted` names, or every step the graph declares
+        Computes the steps `wanted` names, or each step `defaults` names
         when it names none, and returns each result under the name of the
         step that produced it, writing each of those tables `saved` names
         into the run's directory.
@@ -425,7 +436,7 @@ class Graph(BaseModel, extra="forbid"):
                        it stands in for, which Hamilton hands every step
                        reading that step in place of computing it.
         """
-        steps = list(wanted) or self.declared
+        steps = list(wanted) or self.defaults
         logger.debug("Computing {}", ", ".join(steps) or "no step")
         results = self.driver.execute(
             [*steps, *(self.saved[step].id for step in steps if step in self.saved)],
@@ -498,6 +509,19 @@ class Graph(BaseModel, extra="forbid"):
                     )
                 ] * self.recorded
             ]
+        )
+
+    def named(self, step: DeclaredStep, steps: Mapping[str, DeclaredStep]) -> bool:
+        """
+        Tells whether a run computes `step` only where it names it, since
+        its process sets `named` or it reads a step whose process does.
+
+        Args:
+            step: The step whose reads are followed.
+            steps: Every step the graph declares, by name.
+        """
+        return (step.process is not None and step.process.named) or any(
+            self.named(steps[read], steps) for read in step.reads
         )
 
     @classmethod

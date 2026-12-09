@@ -12,7 +12,7 @@ paragraphs the statistics page sets out.
 
 from collections.abc import Iterable
 from pathlib         import Path
-from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal
+from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal, when
 from typing          import Self
 
 from tidemark.analysis.geodesy.sphere    import Position
@@ -833,7 +833,8 @@ class Comparison(ComparedTables):
             88 offset from, under `operator` and `mark`, the kilometers
             between them, under `apart`, and how far
             `gap` lies from the median residual with its sign turned, under
-            `matched`.
+            `matched`, taking the `gap` after the step for the side before
+            it, since the residuals level that side onto it.
         """
         labels = (
             self.named(catalog)
@@ -901,7 +902,20 @@ class Comparison(ComparedTables):
                      ).separation(
                          Position(col("neighbor_latitude"), col("neighbor_longitude"))
                      ),
-                     matched = (col("gap") + col("median")).abs()
+                     matched = (
+                         (
+                             when(col("side") == "before")
+                             .then(
+                                 (
+                                     col("gap").filter(col("side") == "after")
+                                               .first()
+                                               .over(KEY)
+                                 )
+                             )
+                             .otherwise(col("gap"))
+                         )
+                         + col("median")
+                     ).abs()
                  )
                  .drop(
                      "latitude",
@@ -1010,34 +1024,22 @@ class Comparison(ComparedTables):
         """
         Writes the paragraph the statistics page sets out each gauge whose
         level stepped in: the day it stepped and by how much, the mean of
-        the gauge's level less the neighbor's on either side, the first
-        day of its passes, the hours its readings fail QARTOD's tests,
-        and the passes on either side beside the median and the standard
-        deviation of their residuals. The passes show the same step where
-        their medians move against the levels' mean by no more than the
-        wider standard deviation, and the step makes up most of the standard
-        deviation the table gives the gauge where the variance of the
-        residuals about each side's own mean comes to less than half its
-        square.
+        the gauge's level less the neighbor's on either side, the first day
+        of its passes, the hours its readings fail QARTOD's tests, and the
+        passes on either side beside the median and the standard deviation
+        of their residuals, which level the readings before the step onto
+        the level after it by that difference of the means.
 
         Args:
             catalog: The station catalog naming each gauge.
             neighbors: Each gauge set beside a neighbor.
         """
-        named = self.named(catalog)
         sides = self.sides(catalog, neighbors)
 
         def written(entry: Neighbor) -> str:
             before, after = sides.filter(col(KEY) == entry.station).to_dicts()
             drop          = before["gap"] - after["gap"]
             moved         = after["median"] - before["median"]
-            total         = named.filter(col(KEY) == entry.station)["deviation"].item()
-            pooled        = (
-                (before["passes"] - 1) * before["deviation"] ** 2
-                + (after["passes"] - 1) * after["deviation"] ** 2
-            ) / (before["passes"] + after["passes"] - 2)
-            same = abs(moved - drop) <= max(before["deviation"], after["deviation"])
-            step = "the same step" if same else f"a step of {self.said(abs(moved))} cm"
 
             return (
                 f"{before['located']} sat the same way above NAVD 88 until "
@@ -1048,17 +1050,15 @@ class Comparison(ComparedTables):
                 f"{before['start']} until the step "
                 f"and {self.said(after['gap'])} cm after it, and its readings between "
                 f"{entry.shifted:%H:%M} and {entry.settled:%H:%M} UTC on "
-                f"{entry.shifted:%Y-%m-%d} fail QARTOD tests. The passes show "
-                f"{step}, "
-                f"a median residual of {self.said(before['median'])} cm over the "
-                f"{before['passes']} passes the screen keeps before it and "
-                f"{self.said(after['median'])} cm over the {after['passes']} after it, "
-                f"with a standard deviation of {self.said(before['deviation'])} and "
-                f"{self.said(after['deviation'])} cm on either side. The bias the "
-                f"table gives {before['place']} therefore averages the residuals on "
-                f"either side of the step, and the step makes up "
-                f"{'most' if pooled < total**2 / 2 else 'part'} of its standard "
-                f"deviation."
+                f"{entry.shifted:%Y-%m-%d} fail QARTOD tests. The residuals "
+                f"level each reading before the step onto the level after it, "
+                f"{'down' if drop > 0 else 'up'} by {self.said(abs(drop))} cm, "
+                f"which leaves a median residual of {self.said(before['median'])} cm "
+                f"over the {before['passes']} passes the screen keeps before the step "
+                f"and {self.said(after['median'])} cm over the {after['passes']} "
+                f"after it, {self.said(abs(moved))} cm apart, with a standard "
+                f"deviation of {self.said(before['deviation'])} and "
+                f"{self.said(after['deviation'])} cm on either side."
             )
 
         return "\n\n".join(

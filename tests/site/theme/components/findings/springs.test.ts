@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, test, vi } from 'vitest'
+import { afterAll, describe, expect, test, vi } from 'vitest'
 
 import { Springs, useSprung } from '../../../../../docs/.vitepress/theme/components/findings/springs.ts'
 
@@ -11,6 +11,11 @@ vi.mock('@vueuse/core', () => ({
     return { pause: frames.pause, resume: frames.resume }
   }
 }))
+
+// A worker shares its modules across files, so the mock, which stands in for the whole package, goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('@vueuse/core')
+})
 
 describe('the springs of one drawing', () => {
   test('starts a new key at its target and a known one where it stands', () => {

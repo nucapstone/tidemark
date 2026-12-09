@@ -10,11 +10,12 @@ from cyclopts        import App, Group, Parameter
 from datetime        import date
 from enum            import StrEnum, auto
 from pytest          import Config, MonkeyPatch, fixture, mark, param, raises
-from re              import MULTILINE, findall
+from re              import MULTILINE, findall, search
+from tomllib         import loads
 from types           import MappingProxyType
 from typing          import Annotated
 
-from tidemark.analysis.pipeline.config import Quality, Reference
+from tidemark.analysis.pipeline.config import PipelineConfig, Quality, Reference
 from tidemark.site.docs.commands       import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
 from tidemark.site.docs.outputs        import Output
 from tidemark.site.docs.repository     import Tasks
@@ -291,6 +292,30 @@ def test_every_subcommand_the_app_carries_works_an_example():
 
     assert read.subcommands
     assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
+
+
+def test_no_default_the_page_shows_prints_as_a_python_repr():
+    """
+    Asserts that no option of any subcommand shows a default naming a class
+    or an enum member, as the repr of a model or a mapping does, and that
+    the `--heads` default reads back through `tomllib` as the setting's own
+    default, so a reader can pass it back as a value.
+    """
+    options = [
+        option
+        for one in Commands.read(app, []).subcommands
+        for option in one.options
+    ]
+    reprs = [
+        (option.name, option.default)
+        for option in options
+        if option.default and search(r"\w\(|<\w+\.", option.default)
+    ]
+    shown = next(option.default for option in options if option.name == "--heads")
+    read  = PipelineConfig(heads=loads(f"heads = {shown}")["heads"])
+
+    assert reprs == []
+    assert read.heads == PipelineConfig.model_fields["heads"].default
 
 
 def test_the_commands_page_heads_every_subcommand_and_states_it_once(
