@@ -808,6 +808,12 @@ class Selector:
     What the run collects beside the tests `pytest-testmon` selects.
     """
 
+    began: tuple[int, int] | None = None
+    """
+    The size and the modification time in nanoseconds the record of
+    `pytest-testmon` held when the run began.
+    """
+
     deselected: set[int] = field(default_factory=set)
     """
     The identity of each test another plugin deselected.
@@ -843,6 +849,11 @@ class Selector:
     record: Ledger | None = None
     """
     The record of the last passing run, where one is kept.
+    """
+
+    status: int | None = None
+    """
+    The exit status the run ended on, once it ends.
     """
 
     taken: set[str] = field(default_factory=set)
@@ -939,7 +950,8 @@ class Selector:
         from the controlling process, and hands the modules a worker of
         `pytest-xdist` collected to that process.
         """
-        config = session.config
+        config      = session.config
+        self.status = exitstatus
         if hasattr(config, "workerinput"):
             config.workeroutput |= {
                 "lost"  : sorted(self.lost),
@@ -947,14 +959,11 @@ class Selector:
             }
         elif exitstatus == ExitCode.OK and self.complete:
             listener = config.pluginmanager.get_plugin("reads-listener")
-            data     = self.kept.with_suffix("")
-            testmon  = stamped([data.name], data.parent).get(data.name)
             self.kept.write_text(
                 (
                     (self.record or Ledger(tree={}))
                     .model_copy(update={"tree": self.tree})
                     .kept(self.received | listener.readings, self.root, self.whole)
-                    .model_copy(update={"testmon": testmon})
                     .model_dump_json()
                 ),
                 encoding = "utf-8"
@@ -980,6 +989,31 @@ class Selector:
             self.received |= Readings.model_validate(output["reads"])
         self.lost.update(output.get("lost", ()))
         self.taken.update(output.get("taken", ()))
+
+    @hookimpl(trylast=True)
+    def pytest_unconfigure(self, config: Config):
+        """
+        Stamps the record of `pytest-testmon` into the record once it
+        has written its own, where this run kept the record, or collected
+        nothing from a tree the record holds with the stamp it began on.
+        """
+        record = Ledger.read(self.kept)
+        data   = self.kept.with_suffix("")
+        idle   = (
+            self.status == ExitCode.NO_TESTS_COLLECTED
+            and not (self.filtered or self.narrowed)
+            and record         is not None
+            and record.testmon     == self.began
+            and record.tree        == self.tree
+        )
+        passed = self.status == ExitCode.OK and self.complete
+
+        if record and not hasattr(config, "workerinput") and (idle or passed):
+            stamp = stamped([data.name], data.parent).get(data.name)
+            self.kept.write_text(
+                record.model_copy(update={"testmon": stamp}).model_dump_json(),
+                encoding = "utf-8"
+            )
 
 
 def cached(values: Collection[object]) -> Generator[_lru_cache_wrapper]:
@@ -1234,7 +1268,9 @@ def pytest_configure(config: Config):
     else:
         record   = Ledger.read(config.option.reads)
         tree     = staged(config.option.staged, root)
+        data     = Path(config.option.reads).with_suffix("")
         selector = Selector(
+            began    = stamped([data.name], data.parent).get(data.name),
             filtered = config.option.markexpr != configured(config) or any(
                 entry.partition("=")[0] == "addopts"
                 for entry in config.option.override_ini or ()
