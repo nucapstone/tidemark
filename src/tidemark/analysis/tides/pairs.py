@@ -6,7 +6,6 @@ across gaps of each length at the anchors, for the `pairings` step in
 """
 
 from collections.abc import Iterable, Mapping
-from numpy.random    import default_rng
 from polars          import DataFrame, Float64, col, concat, lit
 from pydantic        import BaseModel, InstanceOf
 from typing          import NamedTuple, Self
@@ -100,7 +99,7 @@ class TidePairs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             trials       = reading.trials(
                 count = config.gap_trials,
                 gaps  = config.gap_hours,
-                rng   = default_rng([config.seed, *pairing.station.encode()])
+                rng   = config.drawn(station=pairing.station)
             ).with_columns(station=lit(pairing.station))
             if placed[pairing.station].anchor else None
         )

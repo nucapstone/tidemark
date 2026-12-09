@@ -35,7 +35,7 @@ describe('what the package writes for the drawing', () => {
       'tidemark fetch geoid'  : ['geoid'],
       'tidemark fetch gnss'   : ['gnss'],
       'tidemark fetch swot'   : ['parts', 'samples'],
-      'tidemark fetch tides'  : ['ec2015', 'predictions']
+      'tidemark fetch tides'  : ['ec2015', 'gomofs', 'predictions']
     })
   })
 })
@@ -273,6 +273,12 @@ describe('the steps a run computes', () => {
   it('runs every step the plate holds where no step is named', () => {
     const plan = analysis.laid(graphs.CHAIN)
     expect(analysis.runOf(plan)).toStrictEqual(plan.columns.flat().map(step => step.name))
+  })
+
+  it('leaves out a step computed only where a run names it, and each step reading it, where no step is named', () => {
+    const steps = [...graphs.CHAIN.filter(step => step.name !== 'joined'), { kind: 'table', name: 'joined', process: { fetched: [], named: true, operations: [], summary: '' }, reads: ['left', 'right'], says: 'Returns the join' }] satisfies analysis.Step[]
+    expect(analysis.runOf(analysis.laid(steps)).toSorted()).toStrictEqual(['left', 'right', 'source'])
+    expect(analysis.runOf(analysis.laid(steps), 'fitted')).toContain('joined')
   })
 })
 

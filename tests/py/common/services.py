@@ -60,6 +60,7 @@ K22_OFFSET = Offset(
     route         = Route.MARK,
     uncertainty_m = 0.018
 )
+AIR           = "Air Temperature"
 PRELIMINARY   = "Preliminary 6-Minute Water Level"
 VDATUM_OFFSET = Offset(meters=-1.812, route=Route.VDATUM, uncertainty_m=0.117)
 VERIFIED      = "Verified 6-Minute Water Level"
@@ -372,6 +373,25 @@ def usgs_feature(
             "vertical_datum"       : datum
         }
     }
+
+
+def coops_air(*readings: tuple[str, float | None], flags: str = "0,0,0") -> Answered:
+    """
+    Builds the CSV the CO-OPS Data API answers a six-minute air temperature
+    query with, one row for each `(time, celsius)` pair, its three flags as
+    `flags` writes them, and its temperature left blank where it is `None`.
+
+    Returns:
+        That answer, which beneath its header carries the line the Data API
+        writes where no reading matches, where `readings` holds none.
+    """
+    return coops_table(
+        header = "Date Time, Air Temperature, X, N, R ",
+        rows   = [
+            f"{time},{'' if celsius is None else celsius},{flags}"
+            for time, celsius in readings
+        ]
+    )
 
 
 def coops_harmonics(

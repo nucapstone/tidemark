@@ -2,19 +2,21 @@
 Pins how `Gathered` reduces the usable samples of one pass at one gauge,
 covering the height and spread it reads, the instants and distances it
 summarizes, each uncertainty it states and the count of independent samples
-each reads, the reduction and the uncertainty the settings name, and the
-columns it leaves empty for a level stating no random error.
+each reads, the reduction and the uncertainty the settings name, the columns
+it leaves empty for a level stating no random error, and the padded stack of
+every pass a sweep reduces at once.
 """
 
 from dataclasses   import fields, replace
 from math          import pi, sqrt
 from numpy         import arange, array, exp, full, hypot, isnan, nan, nanmedian, stack
 from numpy.random  import default_rng
+from polars        import DataFrame, Datetime, col, lit
 from pytest        import approx, mark
 from scipy.special import ndtri
 from scipy.stats   import bootstrap
 
-from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference, Uncertainty
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Reduction, Reference, Uncertainty
 from tidemark.sources.swot.heights     import Gathered
 
 pytestmark = mark.usefixtures("data")
@@ -230,7 +232,9 @@ def test_each_reduction_reads_a_symmetric_plane_at_its_center(reduction: Reducti
     Asserts that each reduction reads a plane sampled evenly around the
     gauge at the plane's height above the gauge.
     """
-    assert grid(PLANE).center(PipelineConfig(reduction=reduction)) == approx(1.0)
+    assert grid(PLANE).center(
+        PipelineConfig(levels=[Level.L2], reduction=reduction)
+    ) == approx(1.0)
 
 
 def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
@@ -283,6 +287,21 @@ def test_the_instants_run_from_the_first_kept_sample_to_the_last():
     assert row["time_start"] == 1_000_000
     assert row["time_end"] == 1_700_000
     assert row["time"] == 1_350_000
+
+
+def test_the_nearest_keeps_the_held_samples_nearest_the_gauge():
+    """
+    Asserts that `nearest` keeps the given count of samples holding a
+    height, nearest the gauge first, passing over a nearer one whose height
+    is empty, and fills a stack holding fewer with NaN.
+    """
+    heights    = [*PLANE]
+    heights[4] = nan
+    kept       = grid(heights).nearest(5)
+
+    assert kept.distances.tolist() == approx([250.0] * 4 + [hypot(250.0, 250.0)])
+    assert not isnan(kept.heights).any()
+    assert isnan(grid([nan] * 6 + PLANE[6:]).nearest(5).heights[3:]).all()
 
 
 def test_the_nearest_sample_ignores_an_empty_height():
@@ -416,19 +435,6 @@ def test_the_row_records_the_median_of_each_term_beside_the_height():
     assert {"frame_shift", "geoid_height", "height_navd88"}.isdisjoint(ellipsoid)
 
 
-def test_the_same_seed_draws_the_same_bootstrap():
-    """
-    Asserts that two reductions seeded alike state the same bootstrap
-    uncertainty, so a run reproduces its own rows.
-    """
-    config = PipelineConfig()
-
-    assert (
-        gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
-        == gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
-    )
-
-
 @mark.parametrize("reduction", list(Reduction))
 def test_a_reduction_reads_each_stack_of_samples_on_its_own(reduction: Reduction):
     """
@@ -436,7 +442,7 @@ def test_a_reduction_reads_each_stack_of_samples_on_its_own(reduction: Reduction
     hands it every resample at once, reduces each stack as it reduces that
     stack alone.
     """
-    config  = PipelineConfig(reduction=reduction)
+    config  = PipelineConfig(levels=[Level.L2], reduction=reduction)
     samples = grid(PLANE), grid([height + 5 for height in reversed(PLANE)])
     stacked = Gathered(
         terms = {},
@@ -449,6 +455,59 @@ def test_a_reduction_reads_each_stack_of_samples_on_its_own(reduction: Reduction
 
     assert stacked.center(config).tolist() == approx(
         [float(sample.center(config)) for sample in samples]
+    )
+
+
+@mark.parametrize("reduction", list(Reduction))
+def test_a_padded_stack_reduces_each_pass_as_that_pass_alone(reduction: Reduction):
+    """
+    Asserts that `stacked` reads two passes of nine and five samples into
+    one stack padded with NaN, and that each reduction reads each row of it
+    as it reads that pass's samples alone, the padding included as samples
+    whose height, distance, and position are all empty.
+    """
+    config = PipelineConfig(levels=[Level.L2], reduction=reduction)
+    passes = grid(PLANE), grid([height + 5 for height in reversed(PLANE)]).nearest(5)
+    frame  = DataFrame(
+        [
+            {
+                "cycle_number"       : 1,
+                "distance"           : sample.distances[index],
+                "east"               : sample.east[index],
+                "height_navd88"      : sample.heights[index],
+                "north"              : sample.north[index],
+                "pass_number"        : number,
+                "sample_uncertainty" : sample.errors[index],
+                "time"               : int(sample.instants[index])
+            }
+            for number, sample in enumerate(passes)
+            for index in range(len(sample.heights))
+        ]
+    ).with_columns(
+        col("time").cast(Datetime("us", "UTC")),
+        station = lit("NWLON_8418150")
+    )
+
+    keys, stack = Gathered.stacked(frame, ["station", "cycle_number", "pass_number"])
+
+    assert keys["pass_number"].to_list() == [0, 1]
+    assert stack.heights.shape == (2, 9)
+    assert isnan(stack.heights[1, 5:]).all()
+    assert stack.center(config).tolist() == approx(
+        [float(sample.center(config)) for sample in passes]
+    )
+
+
+def test_the_same_seed_draws_the_same_bootstrap():
+    """
+    Asserts that two reductions seeded alike state the same bootstrap
+    uncertainty, so a run reproduces its own rows.
+    """
+    config = PipelineConfig()
+
+    assert (
+        gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
+        == gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
     )
 
 
@@ -476,7 +535,7 @@ def test_the_weighted_mean_reads_the_product_s_random_error():
     states none.
     """
     heights = [1.0] * 4 + [2.0] + [1.0] * 4
-    config  = PipelineConfig(reduction=Reduction.WEIGHTED)
+    config  = PipelineConfig(levels=[Level.L2], reduction=Reduction.WEIGHTED)
 
     assert grid(heights, [0.01] * 4 + [0.02] + [0.01] * 4).center(config) == approx(
         (8 * 1.0 + 2.0 / 4) / (8 + 1 / 4)

@@ -205,15 +205,17 @@ class Process(BaseModel, extra="forbid", frozen=True):
     """
     What a step does in plain words, meaning a summary of what it computes,
     the operations it runs in order, side by side where it splits by level
-    or by file, and each `tidemark fetch` subcommand writing a directory the
-    step takes a snapshot of.
+    or by file, each `tidemark fetch` subcommand writing a directory the
+    step takes a snapshot of, and whether a run computes the step only where
+    it names it.
 
     A step declares its process by taking the record as a decorator, which
     sets it on the function as `process`, where `DeclaredStep.of` reads it.
     """
 
     summary    : str
-    fetched    : tuple[str, ...]               = ()
+    fetched    : tuple[str, ...] = ()
+    named      : bool            = False
     operations : tuple[Operation | Split, ...] = ()
 
     def __call__[F: Callable[..., Any]](self, step: F) -> F:

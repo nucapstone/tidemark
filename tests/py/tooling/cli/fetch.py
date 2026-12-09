@@ -5,8 +5,9 @@ prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
 the closing each of the two prints once it fetches or keeps, the stations
-`tides` fetches the predictions of, its closing and the refusal it names,
-and the code digests the samples record of each case reads.
+`tides` fetches the predictions of and the gauges it fetches GoMOFS's water
+level around, its closing and the refusals it names, and the code digests
+the samples record of each case reads.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -31,6 +32,7 @@ from rich.style         import Style
 from shutil             import rmtree
 from threading          import Barrier
 from time_machine       import TimeMachineFixture
+from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
 
 from tidemark.analysis.geodesy.coast     import Coastline
@@ -40,8 +42,9 @@ from tidemark.analysis.pipeline.config   import PipelineConfig, Variant
 from tidemark.analysis.tides.databases   import TidalDatabase
 from tidemark.site.identity.terminal     import Notice, Unit
 from tidemark.sources.gauges.catalog     import Catalog
-from tidemark.sources.gauges.exceptions  import Unreferenced
+from tidemark.sources.gauges.exceptions  import Misdated, Unreferenced
 from tidemark.sources.gauges.frames      import Instant, KEY
+from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.ranges      import Extent, Range
 from tidemark.sources.gauges.schemas     import UsgsLocation
@@ -49,8 +52,10 @@ from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, Fetch
 from tidemark.sources.services.schemas   import Fetched
 from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
+from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.origins       import Origins
 from tidemark.sources.swot.samples       import Sampling
+from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Granule, Listing, Subset
 from tidemark.tooling.cli                import fetch, login
 from tidemark.tooling.cli.fetch          import estimated
@@ -59,7 +64,6 @@ pytestmark = [
     mark.reads("pyproject.toml"),
     mark.usefixtures("shelved")
 ]
-
 type Asked     = tuple[str, bool]
 type Carrying  = Callable[..., None]
 type Searching = Callable[..., None]
@@ -254,6 +258,30 @@ def ngl(answering: Answering):
             content = MEYA.encode(),
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )
+    )
+
+
+@fixture
+def scheduled(data: Store, monkeypatch: MonkeyPatch):
+    """
+    Stands in for the tidal database, which writes a cut of one node, for
+    each station's predictions, which download no year, and for the shipped
+    pass schedule, whose looks read `looks`, so a tides fetch reaches only
+    the GoMOFS fetch a case sets.
+    """
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
+    monkeypatch.setattr(
+        Schedule,
+        "shipped",
+        classmethod(lambda cls: SimpleNamespace(looks="looks"))
     )
 
 
@@ -1695,12 +1723,14 @@ def test_fetch_names_how_long_a_station_takes_past_a_week_behind_or_under_refres
     estimate once its newest reading is more than a week old, and under
     `--refresh` whatever it holds, which also reads no release.
     """
+    portland = catalog.series("NWLON_8418150")[0]
     saved_levels(
         answering,
         whole_month(2025, 6),
-        catalog.series("NWLON_8418150")[0],
+        portland,
         ("2025-06-01 00:00", 1.0, "v")
     )
+    portland.air.ranges.prepare(portland.air.request)
     time_machine.move_to(utc(2025, 6, day, 0, 0, 1), tick=False)
 
     assert estimate(invoke("fetch", "gauges", *flags, "NWLON_8418150")) == line
@@ -1841,12 +1871,14 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     downloads no tar and prints no seed line, the station also sitting
     within a week of now.
     """
+    portland = catalog.series("NWLON_8418150")[0]
     saved_levels(
         answering,
         whole_month(2025, 6),
-        catalog.series("NWLON_8418150")[0],
+        portland,
         ("2025-06-01 00:00", 1.0, "v")
     )
+    portland.air.ranges.prepare(portland.air.request)
     time_machine.move_to(utc(2025, 6, 3), tick=False)
     tar = tmp_path / Pack.COOPS.asset
     tar.write_bytes(b"tar")
@@ -2331,6 +2363,35 @@ def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
     assert [each.args for each in asked.call_args_list] == [("8418150",), ("8418230",)]
 
 
+@mark.usefixtures("scheduled")
+def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a `--heads` naming a head read from GoMOFS has `tidemark
+    fetch tides` fetch GoMOFS's levels around that gauge alone, over the
+    looks the shipped schedule lists, and close on `Fetched` beside a row
+    for the gauge.
+    """
+    asked = []
+    monkeypatch.setattr(
+        GomofsNowcasts,
+        "fetch",
+        lambda self, looks: asked.append((self.station, looks)) or 2
+    )
+
+    fetched = invoke(
+        "fetch",
+        "tides",
+        "--heads",
+        '{NWLON_8413320 = {source = "gomofs"}}'
+    )
+
+    assert (fetched.code, fetched.output.split()[0]) == (0, "Fetched")
+    assert asked == [("NWLON_8413320", "looks")]
+    assert "NWLON_8413320" in fetched.output
+
+
 @mark.parametrize(
     "flag, setting",
     [
@@ -2377,6 +2438,36 @@ def test_a_tides_fetch_the_server_refuses_names_the_task(monkeypatch: MonkeyPatc
         MagicMock(side_effect=HTTPError("503 Server Error"))
     )
     refused = invoke("fetch", "tides")
+
+    assert refused.code == 1
+    assert refused.reported.endswith("· mise run data:fetch:tides")
+
+
+@mark.parametrize(
+    "error",
+    [
+        param(Truncated("cut short"), id="cut short"),
+        param(Misdated("holds another instant"), id="another instant")
+    ]
+)
+@mark.usefixtures("scheduled")
+def test_a_tides_fetch_gomofs_refuses_names_the_task(
+    error       : Exception,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark fetch tides` exits 1 naming the task to run again
+    where a GoMOFS answer stays cut short past the last retry or a GoMOFS
+    file holds another instant than its name reads.
+    """
+    monkeypatch.setattr(GomofsNowcasts, "fetch", MagicMock(side_effect=error))
+
+    refused = invoke(
+        "fetch",
+        "tides",
+        "--heads",
+        '{NWLON_8413320 = {source = "gomofs"}}'
+    )
 
     assert refused.code == 1
     assert refused.reported.endswith("· mise run data:fetch:tides")

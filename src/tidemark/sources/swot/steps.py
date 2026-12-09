@@ -591,10 +591,12 @@ def gnss() -> Snapshot[MidasTable]:
             over = "by level"
         ),
         Operation(
-            does =
-                "Use Level 3 where enough pixels remain, else Level 2, else no height",
+            does = (
+                "Use the first level the settings name where enough pixels remain, "
+                "Level 3 ahead of Level 2 by default, else no height"
+            ),
             runs     = (Samples.taken,),
-            settings = ("min_samples",)
+            settings = ("levels", "min_samples")
         ),
         Operation(
             does = (
@@ -664,10 +666,11 @@ def heights(
 ) -> PassHeightFrame:
     """
     Reduces each pass at each gauge to one height on the reference the
-    settings name from the one level `Samples.taken` keeps, and to none
-    where neither level keeps `min_samples` usable samples, beside the
-    stream the level's product was processed in and where the gauge sits
-    across the pass, so no row mixes two levels or two streams.
+    settings name, read from the samples of the first level `levels` names
+    that keeps `min_samples` usable samples, Level 3 ahead of Level 2 by
+    default, and not at all where no level does, beside the stream the
+    level's product was processed in and where the gauge sits across the
+    pass, so no row mixes two levels or two streams.
 
     On NAVD 88, each sample's height above the WGS 84 ellipsoid is read
     as its height in ITRF2014, as `FrameChange` sets out. Before the pass
@@ -740,7 +743,7 @@ def heights(
         if (
             reduced := Gathered.read(part, config.reference).reduced(
                 config,
-                config.drawn(cycle, number, station)
+                config.drawn(cycle, number, station=station)
             )
         ) is not None
     ]

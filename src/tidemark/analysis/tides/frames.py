@@ -171,8 +171,10 @@ class HeadSchema(PassSchema):
             "gauge at the pass's instant, in meters"
         )
     )
-    source  : str = Field(description="Where the head is read from, `noaa` or `ec2015`")
-    station : str = catalog_key()
+    source: str = Field(
+        description = "Where the head is read from, `noaa`, `ec2015`, or `gomofs`"
+    )
+    station: str = catalog_key()
 
     class Config:
         """

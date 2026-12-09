@@ -1,9 +1,9 @@
 """
 Pins the `checks` step of the tide fit, covering the record length it sets
-for each low-cost gauge whose fit it measures against NOAA's constants,
-and the `modeled` step, covering the fitted tide less the FES tide at each
-gauge, and the `heads` step, covering the gauges whose pixels it reads and
-what it hands `Heads`.
+for each low-cost gauge whose fit it measures against NOAA's constants, the
+`modeled` step, covering the fitted tide less the FES tide at each gauge,
+the `heads` step, covering the gauges whose pixels it reads and what it
+hands `Heads`, and the `gomofs` step, covering the gauges it snapshots.
 """
 
 from datetime import UTC, datetime
@@ -128,13 +128,36 @@ def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
     ]
 
 
-def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015(
+def test_the_gomofs_step_snapshots_each_gauge_read_from_gomofs(data: object):
+    """
+    Asserts that `gomofs` snapshots GoMOFS's levels around each gauge whose
+    head reads GoMOFS and around no other.
+    """
+    config = PipelineConfig(
+        heads = {
+            FORE : Head(source=HeadSource.GOMOFS),
+            NOAA : Head(source=HeadSource.NOAA, station="8423898")
+        }
+    )
+    stations = DataFrame(
+        {
+            "latitude"  : [43.6, 43.66],
+            "longitude" : [-70.3, -70.25],
+            "station"   : [FORE, NOAA]
+        }
+    )
+
+    assert [each.record.station for each in steps.gomofs(config, stations)] == [FORE]
+
+
+def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomofs(
     monkeypatch: MonkeyPatch
 ):
     """
     Asserts that `heads` keeps the pixels of each gauge whose head reads
-    EC2015 and of no gauge read from NOAA, and hands `Heads` the predictions
-    and the series by their stations, and each pass's keys beside its time.
+    EC2015 or GoMOFS and of no gauge read from NOAA, and hands `Heads` the
+    predictions, the series, and GoMOFS's levels by their stations, and each
+    pass's keys beside its time.
     """
     kept  : list[object]      = []
     given : dict[str, object] = {}
@@ -144,6 +167,7 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015(
                 fitted = Span(datetime(2025, 6, 1).date(), datetime(2025, 7, 1).date()),
                 source = HeadSource.EC2015
             ),
+            FORE   : Head(source=HeadSource.GOMOFS),
             NOAA   : Head(source=HeadSource.NOAA, station="8423898")
         }
     )
@@ -180,6 +204,7 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015(
     result = steps.heads(
         config      = config,
         ec2015      = SimpleNamespace(record="database"),
+        gomofs      = [SimpleNamespace(record=SimpleNamespace(station=FORE))],
         heights     = heights,
         predictions = [SimpleNamespace(record=SimpleNamespace(station="8423898"))],
         samples     = taken,
@@ -188,7 +213,7 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015(
     )
 
     assert result == "frame"
-    assert kept == [JORDAN]
+    assert kept == [JORDAN, FORE]
     assert given["pixels"] == "pixels"
     assert given["config"] is config
     assert given["database"] == "database"
@@ -196,3 +221,4 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015(
     assert given["passes"].columns == ["station", "cycle_number", "pass_number", "time"]
     assert list(given["predictions"]) == ["8423898"]
     assert list(given["series"]) == [JORDAN]
+    assert list(given["nowcasts"]) == [FORE]
