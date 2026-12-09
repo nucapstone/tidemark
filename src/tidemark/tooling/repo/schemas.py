@@ -395,10 +395,10 @@ class Parity(BaseModel, extra="forbid", frozen=True):
         ]
 
 
-class Registry(BaseModel, extra="forbid", frozen=True):
+class Registry(BaseModel, extra="ignore", frozen=True):
     """
     The label registry as the `labels` array of `.github/settings.toml`
-    holds it, which is an array of label rows and nothing besides.
+    holds it, which ignores the file's other tables.
     """
 
     file: ClassVar[Path] = Path(".github", "settings.toml")
@@ -432,9 +432,7 @@ class Registry(BaseModel, extra="forbid", frozen=True):
         settings = tree.parsed(cls.file) if tree else loads(
             cls.file.read_text(encoding="utf-8")
         )
-        return cls.model_validate(
-            {key: table for key, table in settings.items() if key == "labels"}
-        )
+        return cls.model_validate(settings)
 
 
 class Frontmatter(BaseModel, extra="forbid", frozen=True):

@@ -1,6 +1,7 @@
 """
 Pins that the label check names every row of the registry that fails the
-parse in one call, running it over a scratch copy of the files it reads.
+parse in one call, and a settings file with no labels array, running it over
+a scratch copy of the files it reads.
 """
 
 from common.audit import Copy
