@@ -3,4 +3,4 @@
 #MISE description = "Install the headless Chromium, Firefox, and WebKit Playwright Test runs under .cache/playwright/, at the release package.json pins"
 #MISE dir         = "docs"
 
-../node_modules/.bin/playwright install chromium-headless-shell firefox webkit > /dev/null
+../node_modules/.bin/playwright install ${CI:+--with-deps} chromium-headless-shell firefox webkit > /dev/null

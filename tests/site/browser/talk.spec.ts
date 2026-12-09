@@ -56,8 +56,8 @@ for (const width of WIDTHS) {
       await page.getByRole('button', { name: /^3\. /u }).click()
       const status = page.locator('figcaption [aria-live]')
       await page.getByRole('button', { name: 'Next beat' }).click()
-      await expect(status).toHaveText(/, beat \d+$/u)
-      const beat  = Number(/\d+$/u.exec(await status.innerText())![0])
+      await expect(status).toHaveText('One Number, Read Two Ways, beat 2')
+      const beat  = Number(/\d+$/u.exec(await status.innerText())![0]) - 1
       const parts = await page.locator('figure svg.tk-slide').evaluate(svg => [...svg.querySelectorAll<SVGElement>('[data-at]:not([data-until])')]
         .map(part => [Number(part.dataset['at']), part.classList.contains('on')] as const))
       expect(parts.length).toBeGreaterThan(0)
