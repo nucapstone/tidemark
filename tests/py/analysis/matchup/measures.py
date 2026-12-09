@@ -33,16 +33,15 @@ from tidemark.sources.storage.store     import Snapshot
 
 pytestmark = mark.reads("src/tidemark")
 
-BOUND = 0.7
+BOUND = 0.85
 WELLS = "Hohonu_tide_Wells_ME"
 """
 `BOUND` is the largest share of what a read holding the samples near 160
 gauges at once grows by that `Measure.over` may grow by reading them one
 gauge at a time on the same Polars pool. It sits near the midpoint between
-0.45, the most that read reached, and 0.98, the least a read holding every
-column of every gauge's samples at once reached, over five runs at each of
-1, 4, 10, and 16 threads on a 10-core Mac on Polars 2.1.0, while a read
-holding only the columns `Measure.over` reads reached 0.906 to 0.927.
+0.713, the most that read reached over 14 runs, and 1.10, what it reached
+in one run with `Measure.over` collecting the terms of every gauge at once,
+on a 32-core host, where the pool alone takes about 1.3 GB.
 `WELLS` is a second gauge a pass crosses beside Bath.
 """
 

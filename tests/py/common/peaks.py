@@ -3,8 +3,9 @@ Holds `crowded`, which writes a samples file of many gauges, `read`, which
 reads the samples of every gauge such a file holds through `Measure.over`
 one gauge at a time, as the measurements step reads them, `held`, which
 reads them all at once, `gauged`, which saves the series of many gauges,
+`kept`, which pairs them holding every gauge's readings at once,
 `matched`, which pairs the passes over such gauges through the pairings
-step, and `growth`, which runs `read`, `held`, or `matched` in a fresh
+step, and `growth`, which runs `read`, `held`, `kept`, or `matched` in a fresh
 interpreter, so the tests bounding the memory each step holds read the
 growth of that interpreter alone.
 """
@@ -22,7 +23,9 @@ from polars   import DataFrame, concat, lit, scan_parquet
 from resource import RUSAGE_SELF, getrusage
 from sys      import platform
 from types    import SimpleNamespace
+from typing   import Any
 
+from tidemark.analysis.matchup           import steps
 from tidemark.analysis.matchup.measures  import Measure
 from tidemark.analysis.matchup.neighbors import Neighbors
 from tidemark.analysis.matchup.steps     import pairings
@@ -119,37 +122,41 @@ def held(samples: str):
     print(peak())
 
 
+def kept(gauges: int, root: str):
+    """
+    Runs `matched` while keeping every frame `ErddapSeries.frame` returns,
+    so each gauge's readings stay held until the last gauge's are read.
+    """
+    frame    = ErddapSeries.frame
+    readings = []
+
+    def keep(*args, **kwargs):
+        readings.append(frame(*args, **kwargs))
+        return readings[-1]
+
+    ErddapSeries.frame = keep
+    matched(gauges, root)
+
+
 def matched(gauges: int, root: str):
     """
     Pairs two passes over each of the first `gauges` gauges whose series
     `gauged` saved under the store rooted at `root` through the pairings
-    step, and prints the largest resident set before and after.
+    step one gauge at a time, so the largest resident set follows what the
+    step holds rather than how many gauges the host's cores read at once, and
+    prints the largest resident set before and after.
     """
-    Store.repository = classmethod(lambda _: Path(root))
-    stations         = [f"Gauge_{each}" for each in range(gauges)]
-    first            = utc(2025, 6, 1, 6)
-    last             = first + timedelta(days=DAYS - 1)
-    heights          = DataFrame(
+    steps.gathered = lambda *, gauges, read: [read(each) for each in gauges]
+    arguments      = placed(gauges, root)
+    stations       = DataFrame(
         {
-            "cycle_number"       : 1,
-            "height_navd88_2010" : 0.0,
-            "pass_number"        : [1] * gauges + [2] * gauges,
-            "time"               : [first] * gauges + [last] * gauges,
-            KEY: stations * 2
+            "anchor"   : False,
+            "latitude" : 44.0,
+            KEY: [snapshot.record.station for snapshot in arguments["series"]]
         }
     )
     print(peak())
-
-    pairings(
-        config    = PipelineConfig(),
-        heads     = HEADLESS,
-        heights   = heights,
-        neighbors = Neighbors(neighbors=[]),
-        ratings   = Ratings(ratings=[]),
-        series   = [Snapshot.of(ErddapSeries(station=station)) for station in stations],
-        stations = DataFrame({"anchor": False, "latitude": 44.0, KEY: stations})
-    )
-
+    pairings(neighbors=Neighbors(neighbors=[]), stations=stations, **arguments)
     print(peak())
 
 
@@ -164,6 +171,34 @@ def peak() -> int:
     on Linux.
     """
     return getrusage(RUSAGE_SELF).ru_maxrss * (1 if platform == "darwin" else 1024)
+
+
+def placed(gauges: int, root: str) -> dict[str, Any]:
+    """
+    Points the store at `root` and sets two passes over each of the first
+    `gauges` gauges whose series `gauged` saved there, as the arguments the
+    pairings step takes beside its neighbors and stations.
+    """
+    Store.repository = classmethod(lambda _: Path(root))
+    stations         = [f"Gauge_{each}" for each in range(gauges)]
+    first            = utc(2025, 6, 1, 6)
+    last             = first + timedelta(days=DAYS - 1)
+
+    return {
+        "config"  : PipelineConfig(),
+        "heads"   : HEADLESS,
+        "heights" : DataFrame(
+            {
+                "cycle_number"       : 1,
+                "height_navd88_2010" : 0.0,
+                "pass_number"        : [1] * gauges + [2] * gauges,
+                "time"               : [first] * gauges + [last] * gauges,
+                KEY: stations * 2
+            }
+        ),
+        "ratings" : Ratings(ratings=[]),
+        "series"  : [Snapshot.of(ErddapSeries(station=each)) for each in stations]
+    }
 
 
 def read(samples: str):
