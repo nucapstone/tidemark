@@ -45,7 +45,7 @@ Of the 17 targets, 10 sit within 5 cm of the median anchor offset, 8 of them wit
 | [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 0.5 | 3.4 | Yes | Yes |
 | [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 4.5 | 2.3 | Yes | Yes |
 | [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | −78.8 | 3.6 | No | Yes |
-| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −48.8 | 7.6 | No | No |
+| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −47.3 | 4.7 | No | Yes |
 
 <!-- /tidemark-summary-table -->
 

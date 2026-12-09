@@ -123,10 +123,11 @@ describe('running the line', () => {
     expect(line.stages()).toMatchObject({ anchors: 'out', catalog: 'now', cycles: 'due', tracks: 'due' })
   })
 
-  test('runs every step the graph declares where nothing is typed, as the command does', async () => {
+  test('runs every step the graph declares but those a run names where nothing is typed, as the command does', async () => {
     const line = graph()
     await line.ret()
-    expect(Object.values(line.stages())).not.toContain('out')
+    expect(Object.entries(line.stages()).filter(([, stage]) => stage === 'out').map(([name]) => name).toSorted())
+      .toStrictEqual(analysis.STEPS.map(step => step.name).filter(name => analysis.named(name)).toSorted())
   })
 
 })

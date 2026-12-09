@@ -1,9 +1,10 @@
 """
 Pins the head of each pass, covering the head NOAA's predicted tides give,
 the head EC2015 carries from a gauge's fitted constants to each pixel, the
-fitted days a pass may not fall inside, a gauge NOAA does not operate, the
-readings a QARTOD test failed that the fit leaves out, and the stations
-whose predictions a fetch keeps.
+head GoMOFS's water level gives between the pixels' cells and the gauge's,
+the fitted days a pass may not fall inside, a gauge NOAA does not operate,
+a gauge too far from GoMOFS's water, the readings a QARTOD test failed that
+the fit leaves out, and the stations whose predictions a fetch keeps.
 """
 
 from common.series   import saved, utc
@@ -21,8 +22,10 @@ from tidemark.analysis.pipeline.config   import Head, HeadSource, PipelineConfig
 from tidemark.analysis.tides.databases   import Mesh, TidalDatabase
 from tidemark.analysis.tides.heads       import Heads, fitted, predicted
 from tidemark.sources.gauges.frames      import KEY, QartodFlag
+from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
 from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.ranges      import Range
+from tidemark.sources.swot.schemas       import Reach
 
 FITTED = Span(date(2025, 6, 1), date(2025, 7, 15))
 LATER  = utc(2025, 7, 25, 3)
@@ -83,6 +86,7 @@ def heads(data: object, monkeypatch: MonkeyPatch) -> Heads:
             heads = {TIDED: Head(fitted=FITTED, source=HeadSource.EC2015)}
         ),
         database = TidalDatabase(box=(-71.0, 43.0, -68.0, 45.0)),
+        nowcasts = {},
         passes   = DataFrame(
             {
                 KEY            : [TIDED] * 2,
@@ -109,6 +113,53 @@ def heads(data: object, monkeypatch: MonkeyPatch) -> Heads:
         predictions = {},
         series      = {TIDED: series},
         stations    = DataFrame(PLACE)
+    )
+
+
+@fixture
+def modeled(heads: Heads) -> Heads:
+    """
+    Sets the head of the gauge `heads` passes over on GoMOFS, beside two
+    kinds of grid cell, one 556 m north of the gauge and one beside each
+    pixel, and the fields at 03:00 and 04:00 on the first pass's day alone,
+    with a pass at 03:15 on each day.
+    """
+    nowcasts = GomofsNowcasts(
+        reach   = Reach(gauges=((43.9, -69.8),), meters=50_000),
+        station = TIDED
+    )
+    nowcasts.directory.mkdir(parents=True)
+    DataFrame(
+        {
+            "column"    : [1, 1, 1, 0],
+            "latitude"  : [43.79, 43.8, 43.81, 43.905],
+            "longitude" : [-68.8, -68.8, -68.8, -69.8],
+            "row"       : [1, 2, 3, 0]
+        }
+    ).write_parquet(nowcasts.cells)
+
+    for hour, zeta in ((3, [1.0, 2.0, 3.0, 0.1]), (4, [2.0, 2.0, 7.0, 0.5])):
+        DataFrame({"zeta": zeta}).write_parquet(nowcasts.path(utc(2025, 7, 25, hour)))
+
+    return heads.model_copy(
+        update = {
+            "config"   : PipelineConfig(heads={TIDED: Head(source=HeadSource.GOMOFS)}),
+            "nowcasts" : {TIDED: nowcasts},
+            "passes"   : heads.passes.with_columns(
+                time = Series([LATER, LATER + timedelta(days=1)]) + timedelta(
+                    minutes = 15
+                )
+            ),
+            "pixels"   : LazyFrame(
+                {
+                    "longitude"    : [-68.8] * 4,
+                    "pass_number"  : [7] * 4,
+                    KEY            : [TIDED] * 4,
+                    "cycle_number" : [1, 1, 1, 2],
+                    "latitude"     : [43.791, 43.801, 43.809, 43.8]
+                }
+            )
+        }
     )
 
 
@@ -181,6 +232,35 @@ def test_ec2015_refuses_a_pass_inside_the_days_it_fits(heads: Heads):
         inside.frame
 
 
+def test_gomofs_refuses_a_gauge_farther_from_its_water_than_the_setting(modeled: Heads):
+    """
+    Asserts that a gauge whose nearest wet cell lies past
+    `max_cell_distance_m` raises, naming the gauge and the distance.
+    """
+    farther = modeled.model_copy(
+        update = {
+            "config": modeled.config.model_copy(update={"max_cell_distance_m": 500})
+        }
+    )
+
+    with raises(ValueError, match=f"{TIDED} sits 556 m from GoMOFS's nearest wet cell"):
+        farther.frame
+
+
+def test_gomofs_takes_the_pixels_median_level_less_the_gauge_s_at_the_instant(
+    modeled: Heads
+):
+    """
+    Asserts that GoMOFS's head is the median over the pass's pixels of the
+    level at each one's nearest cell less the level at the gauge's, both a
+    quarter of the way from 03:00 to 04:00, and that a pass whose fields the
+    directory lacks takes no head.
+    """
+    assert modeled.frame.select("cycle_number", "head", "source").rows() == [
+        (1, approx(2.0 - 0.2), "gomofs")
+    ]
+
+
 def test_noaa_refuses_a_gauge_noaa_does_not_operate(heads: Heads):
     """
     Asserts that a head read from NOAA at a gauge with no CO-OPS identifier
@@ -220,6 +300,7 @@ def test_noaa_takes_the_named_station_s_tide_less_the_gauge_s(
     noaa = Heads(
         config   = PipelineConfig(),
         database = TidalDatabase(box=(-71.0, 43.0, -68.0, 45.0)),
+        nowcasts = {},
         passes   = DataFrame(
             {
                 "cycle_number" : [1],

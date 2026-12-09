@@ -232,9 +232,9 @@ One pass of the Level 3 Unsmoothed product as AVISO's THREDDS catalog lists it, 
 
 | **Field** | **Holds** | **Meaning** |
 |---|---|---|
+| `path` | text | *The path the catalog gives the file as the `urlPath` of its `dataset`, which follows the server's `fileServer` and `dodsC` services alike* |
 | `cycle_number` | whole number | *The cycle the pass belongs to, which the file's name carries as the handbook spells it (§3.3)* |
 | `pass_number` | whole number | *The pass within its cycle, which the file's name carries after its cycle* |
-| `path` | text | *The path the catalog gives the pass's file as the `urlPath` of its `dataset`, which follows the server's `fileServer` and `dodsC` services alike* |
 | `stream` | `Temporality` | *The directory the catalog lists the file under, `forward` or `reproc`* |
 
 <!-- /tidemark-records -->

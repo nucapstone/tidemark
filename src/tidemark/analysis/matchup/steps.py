@@ -33,7 +33,7 @@ from tidemark.analysis.tides.frames      import HeadFrame, READ
 from tidemark.analysis.tides.pairs       import TidePairs
 from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
 from tidemark.sources.gauges.ratings     import Ratings
-from tidemark.sources.gauges.series      import GaugeSeries
+from tidemark.sources.gauges.series      import GaugeSeries, fetched
 from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.swot.frames        import GroundTrackFrame, PassHeightFrame
 from tidemark.sources.swot.samples       import Samples
@@ -233,24 +233,20 @@ def hourly(
         pairs: Each pass paired with the gauge's level at its instant.
         series: The snapshot of each gauge's series.
     """
-    fetched = {
-        snapshot.record.station: snapshot.record
-        for snapshot in series
-        if snapshot.paths
-    }
+    held   = fetched(series)
     passes = pairs.partition_by(KEY, as_dict=True, include_key=False)
 
     levels = gathered(
         read = lambda entry: entry.leveled(
             passes         = passes[(entry.station,)],
-            series         = fetched,
+            series         = held,
             window_minutes = config.window_minutes
         ),
         gauges = [
             entry
             for entry in neighbors.neighbors
             if (entry.station,)                 in passes
-            and {entry.neighbor, entry.station} <= fetched.keys()
+            and {entry.neighbor, entry.station} <= held.keys()
         ]
     )
 
@@ -540,6 +536,16 @@ def departures(measurements: Measured) -> DepartureFrame:
         ),
         Operation(
             does = (
+                "At each gauge whose published level stepped, add to each reading "
+                "before the step how far the gauge's hourly level moved against its "
+                "neighbor's across it, leaving out the hours between the step and "
+                "the last reading QARTOD fails"
+            ),
+            runs     = (Neighbors.offsets, Pairing.screened),
+            settings = ("window_minutes",)
+        ),
+        Operation(
+            does = (
                 "Estimate the gauge level at the moment of the pass by drawing a "
                 "straight line between the reading just before the pass and the "
                 "reading just after it, then add the pass's head where the gauge's "
@@ -580,12 +586,13 @@ def departures(measurements: Measured) -> DepartureFrame:
     )
 )
 def pairings(
-    config   : PipelineConfig,
-    heads    : HeadFrame,
-    heights  : PassHeightFrame,
-    ratings  : Ratings,
-    series   : list[Snapshot[GaugeSeries]],
-    stations : StationFrame
+    config    : PipelineConfig,
+    heads     : HeadFrame,
+    heights   : PassHeightFrame,
+    neighbors : Neighbors,
+    ratings   : Ratings,
+    series    : list[Snapshot[GaugeSeries]],
+    stations  : StationFrame
 ) -> Matched:
     """
     Pairs each pass over every gauge the lab keeps with the gauge's level
@@ -593,7 +600,8 @@ def pairings(
     the gauge, reads the gauge there from its own fitted tide as well, and
     counts the readings each screen removes from each gauge's series over
     the days its passes span, reading each series once for all three and
-    several gauges at a time.
+    several gauges at a time, except that the series of a gauge whose level
+    stepped and its neighbor's are read once more to measure the step.
 
     The screens count every reading of a gauge the lab does not trust and,
     at every other gauge, each reading a QARTOD test failed and each other
@@ -608,6 +616,8 @@ def pairings(
         heads: The head of each pass at each gauge `PipelineConfig.heads`
                names.
         heights: The height each pass gives at each gauge.
+        neighbors: Each gauge set beside a neighbor, naming the instant each
+                   stepped gauge's level shifted.
         ratings: The lab's rating of each gauge.
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds, its latitude and whether it
@@ -619,7 +629,14 @@ def pairings(
             pairing.pairs, pairing.removed, pairing.station,
             TidePairs.fitted(config, pairing, placed)
         ),
-        gauges = Pairing.over(config, heads, heights, ratings, series)
+        gauges = Pairing.over(
+            config,
+            heads,
+            heights,
+            ratings,
+            series,
+            neighbors.offsets(heights, fetched(series), config.window_minutes)
+        )
     )
     tides = TidePairs.joined(fit for *_, fit in gauges)
     keys  = [KEY, "cycle_number", "pass_number"]

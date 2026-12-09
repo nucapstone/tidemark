@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { centimeters } from '../../../../../docs/.vitepress/lib/shared/common/lengths.ts'
 import * as found      from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
@@ -16,6 +16,11 @@ vi.mock('../../../../../docs/.vitepress/lib/shared/findings/traces.ts', async or
       return passes.map(trace => Object.assign(structuredClone(trace), { screened: trace.residual > middle }))
     }
   }
+})
+
+// A worker shares its modules across files, so each mock goes once the file ends.
+afterAll(() => {
+  vi.doUnmock('../../../../../docs/.vitepress/lib/shared/findings/traces.ts')
 })
 
 describe('the One Gauge, Pass by Pass card', () => {

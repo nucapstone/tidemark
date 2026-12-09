@@ -11,7 +11,11 @@ constituents, how far the tide's reading misses across gaps of each length at
 the anchors, each pass too far from a reading to pair beside the tide's reading 
 of the gauge, and the fit at each NOAA station set against the constants NOAA   
 publishes, over NOAA's years and over stretches as long as each low-cost gauge's
-record.                                                                         
+record. It rebuilds the air temperature fit as well, meaning each term of the   
+fit of an ultrasonic gauge's error against the air temperature, the hour, and   
+the season, the daily and the seasonal size of that error across every reading  
+and at the passes, and the share of the full speed of sound correction that     
+error carries.                                                                  
 
 A table is read back from the analysis graph's cache as tidemark run reads a    
 step back. A rebuild closes on the folder it wrote beside the time the command  
