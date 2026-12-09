@@ -1,7 +1,8 @@
 """
 Holds the ranges a gauge's directory under `data/gauges/` keeps, one
-file for each, as `Range`, beside `Extent`, how many readings files hold,
-`Ranges`, the bookkeeping every source shares, `ErddapRanges`, the joins,
+file for each, as `Range`, beside `Extent`, how many readings files
+hold, `Ranges`, the bookkeeping every source shares, `AirRanges`, the
+months of a NOAA station's air temperature, `ErddapRanges`, the joins,
 tallies, and patches an ERDDAP gauge's ranges take, `UsgsRanges`, the
 ranges of a USGS gauge, none replacing another, and `Tally`, the stretch
 a tally counts readings over. `tidemark fetch gauges` writes them through
@@ -23,7 +24,7 @@ from typing          import ClassVar, Self
 from urllib.parse    import quote
 
 from tidemark.analysis.pipeline.config import Days
-from tidemark.sources.gauges.frames    import Instant, KEY, SeriesSchema
+from tidemark.sources.gauges.frames    import AirSchema, Instant, KEY, SeriesSchema, TableSchema
 from tidemark.sources.gauges.series    import ErddapRequest
 from tidemark.sources.storage.store    import Evidence, Replacement, Request, Store
 
@@ -296,6 +297,12 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     request every range answers.
     """
 
+    schema: ClassVar[type[TableSchema]] = SeriesSchema
+    """
+    The table each range holds the readings of, whose empty frame leads
+    every read of the ranges.
+    """
+
     directory: Path
 
     @property
@@ -435,8 +442,9 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Reads the files `ranges` names as one table, keeping each reading
         only where no range after its own in `ranges` covers its instant.
 
-        An empty series leads the table, so every column the schema declares
-        is present and an empty list of ranges reads as no reading at all.
+        An empty frame of `schema` leads the table, so every column it
+        declares is present and an empty list of ranges reads as no reading
+        at all.
 
         Args:
             ranges: The ranges to read, in the order they were fetched in.
@@ -446,7 +454,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         return concat(
             [
-                SeriesSchema.empty().lazy(),
+                self.schema.empty().lazy(),
                 *(
                     scan_parquet(self.directory / covered.name).remove(
                         self.superseded(order, ranges)
@@ -501,6 +509,15 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         it is whole.
         """
         return self.directory / f"{asked.name}{Store.incomplete}"
+
+
+class AirRanges(Ranges):
+    """
+    The ranges of one NOAA station's air temperature its `air` directory
+    holds, one calendar month to a file, which read as `AirSchema` declares.
+    """
+
+    schema: ClassVar[type[TableSchema]] = AirSchema
 
 
 class ErddapRanges(Ranges):

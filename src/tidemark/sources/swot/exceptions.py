@@ -1,16 +1,16 @@
 """
 Holds the exceptions a SWOT fetch raises, `Unserved` for a pass PO.DAAC's
-OPeNDAP service does not serve, `Truncated` for an answer AVISO's DAP2
-service cuts short, and `Unattributed` for a part kept without a global
+OPeNDAP service does not serve, `Truncated` for an answer a THREDDS server's
+DAP2 service cuts short, and `Unattributed` for a part kept without a global
 attribute the samples table reads.
 """
 
 
 class Truncated(Exception):
     """
-    Raised where AVISO's DAP2 service answers a `.dods` request with a body
-    ending before the data its DDS names, which `AvisoPass.refused` reads as
-    a refusal a later attempt may pass.
+    Raised where a THREDDS server's DAP2 service answers a `.dods`
+    request with a body ending before the data its DDS names, which
+    `Thredds.refused` reads as a refusal a later attempt may pass.
     """
 
 
