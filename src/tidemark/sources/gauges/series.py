@@ -826,7 +826,8 @@ class ErddapSeries(Series):
         Saves the ERDDAP's answer for the whole series up to `now`,
         with the columns `published` names, among the gauge's ranges, as
         `ErddapRanges.save` sets out, an answer holding no reading leaving
-        the readings held in place, and counts it new where it holds a
+        the readings held, which move under the columns `published` names
+        where those changed, and counts it new where it holds a
         reading past `last`, as `Extent.past` reads it.
         """
         answer = self.ranges.save(Range.whole(now), self.published) or Extent()

@@ -548,7 +548,8 @@ class ErddapRanges(Ranges):
         serving a day does not remove its readings, leaving empty each
         column of `request` that `held` lacks and dropping each column it
         names that `request` does not. An answer holding no reading is left
-        as it is where the directory holds a range, for `keep` to set aside.
+        as it is where the directory holds a reading, for `keep` to set
+        aside where the ranges hold readings inside the range asked.
 
         Returns:
             How many readings it added.
