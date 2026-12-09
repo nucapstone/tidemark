@@ -12,8 +12,8 @@ NOAA publishes and against them again over records as short as the low-cost
 gauges'. The `heads` step reads the head of each pass at each gauge
 `PipelineConfig.heads` names, from NOAA's predicted tides the `predictions`
 step snapshots, from the EC2015 tidal database the `ec2015` step snapshots,
-or from GoMOFS's water level the `gomofs` step snapshots, for the
-`pairings` and `measurements` steps to add to the gauge's level.
+or from GoMOFS's water level the `gomofs` step snapshots, for the `pairings`
+and `measurements` steps to add to the gauge's level.
 """
 
 from hamilton.function_modifiers import cache
