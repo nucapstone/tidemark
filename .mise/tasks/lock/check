@@ -125,23 +125,27 @@ while read -r advisory tool version; do
     }
     continue
   fi
-  patched=$(
+  path=/advisories/$advisory
+  [[ $advisory != CVE-* ]] || path="/advisories?cve_id=$advisory"
+  read=$(
     gh api \
       --jq '
-        [.vulnerabilities[] | select(.first_patched_version)]
-        | map("\(.package.name) to \(.first_patched_version)")
-        | join(", ")
+        (if type == "array" then first // error("no advisory") else . end)
+        | [.vulnerabilities[] | select(.first_patched_version)] as $patched
+        | "\(.ghsa_id) \($patched | map("\(.package.name) to \(.first_patched_version)") | join(", "))"
       ' \
-      "/advisories/$advisory"
+      "$path"
   ) || {
     echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml and mise audit reports against no pinned tool, from GitHub's API" >&2
     exit 1
   }
+  ghsa=${read%% *}
+  patched=${read#* }
   [[ -z "$patched" ]] || {
     echo "A release now patches $advisory, so delete it from AUDIT_IGNORE in .mise/config.toml and lift $patched" >&2
     exit 1
   }
-  set -- "$@" "--ignore=$advisory"
+  set -- "$@" "--ignore=$ghsa"
 done <<< "$entries"
 bun audit "$@"
 minimum=$(mise config get --file .mise/config.toml min_version)
