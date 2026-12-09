@@ -130,7 +130,11 @@ while read -r advisory tool version; do
   patched=$(
     gh api \
       --jq '
-        [(if type == "array" then .[] else . end).vulnerabilities[] | select(.first_patched_version)]
+        [
+          (if type == "array" then first // error("no advisory") else . end)
+          | .vulnerabilities[]
+          | select(.first_patched_version)
+        ]
         | map("\(.package.name) to \(.first_patched_version)")
         | join(", ")
       ' \

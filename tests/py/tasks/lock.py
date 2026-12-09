@@ -869,7 +869,9 @@ def test_each_loose_dependency_is_named_across_both_manifests(
     [
         param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", id="patched"),
         param(ADVISORY, 0, "lift", id="unpatched"),
-        param("CVE-2026-124249", 0, "lift", id="cve")
+        param("CVE-2024-4067", 1, "lift micromatch to 4.0.8", id="patched-cve"),
+        param("CVE-2026-124249", 0, "lift", id="cve"),
+        param("CVE-2000-0000", 1, "Could not read CVE-2000-0000", id="unknown-cve")
     ]
 )
 def test_the_task_reads_each_advisory_from_github(
