@@ -145,7 +145,7 @@ def test_a_seed_from_a_release_recording_another_request_takes_nothing(
 ):
     """
     Asserts that a release whose `manifest.json` records another datum than
-    the station is fetched with seeds no year.
+    the station's seeds no year.
     """
     answered(monkeypatch)
     CoopsPredictions(datum=Datum.MLLW, station=FORT_POINT).fetch()
