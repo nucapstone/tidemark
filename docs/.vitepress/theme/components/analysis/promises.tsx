@@ -15,6 +15,8 @@ import { hued }      from './card.tsx'
  * drawn in the link under the pointer. A tick reaches the whole height of the
  * rule as its button, so the tick itself grows inside a box that never
  * changes size, rising under the pointer and standing tallest while picked.
+ * The boxes share whatever width the turns leave, and a tick narrows to three
+ * fifths of its box where the rule holds more steps than fit at full width.
  * A card's band names the step heavy in the numerals beside the schema
  * quiet, over its promises, each after a tick in the celadon, and a foot
  * quiet and small naming where a broken promise stops the run.
@@ -31,14 +33,14 @@ const PARTS = tv({
     none   : 'm-0 flex-auto px-14.4 pt-11.2 pb-12.8 text-quiet',
     rule   : 'flex h-36 items-center gap-11.2',
     step   : 'font-numerals text-14.72 font-800 -tracking-0.01',
-    ticks  : 'flex h-34 flex-auto items-stretch',
+    ticks  : 'flex h-34 min-w-0 flex-auto items-stretch',
 
     mark: [
-      'block h-12 w-6 rounded-2 duration-move group-hover:h-16 group-on:h-22 motion-safe:transition-all',
+      'block h-12 w-6 max-w-3/5 rounded-2 duration-move group-hover:h-16 group-on:h-22 motion-safe:transition-all',
       'group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-link'
     ],
 
-    tick: 'group grid flex-1 cursor-pointer items-end justify-items-center pb-7',
+    tick: 'group grid min-w-0 flex-1 cursor-pointer items-end justify-items-center pb-7',
 
     turn: [
       'grid size-32 flex-none cursor-pointer place-items-center rounded-pill border-0 bg-elevated p-0 text-link',

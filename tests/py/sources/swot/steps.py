@@ -14,7 +14,7 @@ from common.graphs   import built
 from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
-from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
+from polars          import DataFrame, Datetime, Int64, LazyFrame, col, concat, duration, int_range, lit, select
 from polars.testing  import assert_frame_equal
 from pytest          import MonkeyPatch, approx, fixture, mark, raises
 from unittest.mock   import MagicMock
@@ -22,7 +22,7 @@ from unittest.mock   import MagicMock
 from tidemark.analysis.geodesy.motion       import MidasTable
 from tidemark.analysis.geodesy.realizations import FrameChange, decimal_year
 from tidemark.analysis.geodesy.sphere       import Position
-from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.analysis.pipeline.config      import Level, PipelineConfig, Reduction, Reference
 from tidemark.analysis.pipeline.graph       import Graph
 from tidemark.site.identity.logs            import pool
 from tidemark.sources.gauges.catalog        import Catalog
@@ -929,6 +929,65 @@ def test_a_pass_whose_levels_both_fall_short_gives_no_height():
     assert reduced(min_samples=4)["product"].to_list() == [Level.L3]
 
 
+@mark.usefixtures("converted")
+def test_a_pass_its_reduction_gives_no_height_leaves_no_row():
+    """
+    Asserts that a pass whose samples the reduction reduces to no height,
+    such as samples along one line under linear interpolation, gives no row,
+    and that the table keeps its columns.
+    """
+    surrounding(9, Level.L2)
+
+    heights = reduced(reduction=Reduction.LINEAR)
+
+    assert heights.is_empty()
+    assert heights.columns == PassHeightSchema.columns()
+
+
+@mark.usefixtures("converted")
+def test_the_cross_track_window_leaves_out_a_pass_whose_samples_lie_outside_it():
+    """
+    Asserts that samples 5 km from the nadir track give a height with no
+    window set and none once the window opens 10 km from the track.
+    """
+    surrounding(9, Level.L2, cross_track=5_000.0)
+
+    assert reduced().height == 1
+    assert reduced(min_cross_track_m=10_000).is_empty()
+
+
+@mark.usefixtures("converted")
+def test_the_reduction_the_settings_name_reduces_each_pass():
+    """
+    Asserts that the heights step reduces a pass the way the settings name,
+    the nearest sample reading the innermost sample's height where the
+    median reads the middle one's.
+    """
+    surrounding(9, Level.L2)
+
+    nearest = reduced(reduction=Reduction.NEAREST, reference=Reference.ELLIPSOID)
+    median  = reduced(reference=Reference.ELLIPSOID)
+
+    assert nearest["height_ellipsoid"].item() == approx(-27.0)
+    assert median["height_ellipsoid"].item() == approx(-26.96)
+
+
+@mark.usefixtures("converted")
+def test_the_levels_the_settings_name_decide_which_samples_a_pass_reads():
+    """
+    Asserts that a pass whose two levels each keep enough samples reads
+    Level 3 by default and Level 2 where the settings name Level 2 alone,
+    and gives no height where they name only a level keeping too few.
+    """
+    surrounding(9, Level.L3)
+    surrounding(9, Level.L2)
+
+    assert reduced()["product"].to_list() == [Level.L3]
+    assert reduced(levels=[Level.L2])["product"].to_list() == [Level.L2]
+    assert reduced(levels=[Level.L2, Level.L3])["product"].to_list() == [Level.L2]
+    assert reduced(levels=[Level.L3], min_samples=10).is_empty()
+
+
 @mark.usefixtures("data")
 def test_no_samples_file_gives_no_height_and_no_selection():
     """
@@ -991,6 +1050,30 @@ def test_nearby_keeps_the_samples_within_the_radius_beside_their_distance():
     assert nearby[KEY].unique().to_list() == [GAUGE]
     assert nearby.sort("distance")["distance"].to_list() == approx(
         [500.0 * (k + 1) for k in range(10)]
+    )
+
+
+@mark.usefixtures("data")
+@mark.parametrize("level", list(Level))
+def test_gathering_samples_read_further_out_gives_what_nearby_reads(level: Level):
+    """
+    Asserts that `Samples.gathered` reads the samples `Samples.near` reads
+    at a wider radius, narrowed to the search radius, as `nearby` reads them
+    at that radius, beside each column it is handed to keep.
+    """
+    surrounding(12, level)
+    config   = PipelineConfig()
+    snapshot = taken(config)
+    wider    = snapshot.record.near(8_000, Catalog.shipped().stations, snapshot.paths)
+
+    assert_frame_equal(
+        snapshot.record.gathered(
+            config,
+            wider.filter(col("distance") <= config.radius_m),
+            "coastline_distance"
+        ).collect().drop("coastline_distance"),
+        near(config).collect(),
+        check_row_order = False
     )
 
 
@@ -1081,8 +1164,9 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
         "product"         : Level.L2,
         "quality_removed" : 0.0,
         "samples"         : 8,
-        "usable"          : 6,
+        "track_removed"   : 0.0,
         "surface_removed" : approx(0.25),
+        "usable"          : 6,
         "usable_passes"   : 1,
         KEY               : GAUGE
     }
@@ -1090,6 +1174,29 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     assert level3["usable_passes"] == 0
     assert level3["coast_removed"] == 0.0
     assert level3["surface_removed"] is None
+    assert level3["track_removed"] == 0.0
+
+
+@mark.usefixtures("converted")
+def test_the_selection_reports_the_share_the_cross_track_window_removes():
+    """
+    Asserts that a cross-track window ending short of the samples, each 30
+    km from the nadir track, removes every sample at each level and leaves
+    no pass usable.
+    """
+    surrounding(4, Level.L3)
+    surrounding(4, Level.L2)
+    config = PipelineConfig(max_cross_track_m=20_000)
+
+    report = steps.selection(
+        config,
+        reduced(),
+        taken(config),
+        Catalog.shipped().stations
+    )
+
+    assert report["track_removed"].to_list() == [1.0, 1.0]
+    assert report["usable_passes"].to_list() == [0, 0]
 
 
 @mark.parametrize("level", list(Level))

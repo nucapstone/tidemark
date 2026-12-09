@@ -279,10 +279,27 @@ class Changes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         each processing change `samples` hold, as `Change.switched` reads
         them.
         """
-        path    = files("tidemark.analysis.matchup") / "tables" / "changes.toml"
-        shipped = cls.model_validate(loads(path.read_text()))
+        return cls(changes=[*Change.switched(samples), *cls.shipped().changes])
 
-        return cls(changes=[*Change.switched(samples), *shipped.changes])
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Reads the sensor changes the package ships in `changes.toml`.
+        """
+        path = files("tidemark.analysis.matchup") / "tables" / "changes.toml"
+
+        return cls.model_validate(loads(path.read_text()))
+
+    def touching(self, *stations: str) -> list[Change]:
+        """
+        Picks each sensor change that touches any of `stations`, in the
+        order the changes are held.
+        """
+        return [
+            change
+            for change in self.changes
+            if change.kind == Kind.SENSOR and set(change.stations) & set(stations)
+        ]
 
 
 def resampled(draws: int, random: Generator, side: DataFrame) -> ndarray:

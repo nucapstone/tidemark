@@ -1,11 +1,12 @@
 """
 Describes the station table the package ships as `stations.parquet`, the
 water level series each gauge publishes, and the verified monthly means
-a NOAA station's fetch records, so every read and write of each table is
-checked against one declaration of its columns, the type each one holds,
-and the values each one accepts. `Catalog` holds a station table this schema
-validated, and `tidemark catalog` writes one, whereas `load_series` returns
-a series and `tidemark fetch gauges` writes the means.
+a NOAA station's fetch records beside its air temperature, so every read
+and write of each table is checked against one declaration of its columns,
+the type each one holds, and the values each one accepts. `Catalog` holds
+a station table this schema validated, and `tidemark catalog` writes one,
+whereas `load_series` returns a series and `tidemark fetch gauges` writes
+the means.
 
 `QartodFlag` names the codes the QARTOD tests write beside the water surface
 elevation of each low-cost gauge that runs them, which every QARTOD column
@@ -762,6 +763,37 @@ class MeansSchema(TableSchema):
     time: Instant = Field(description="The month's first instant, in UTC")
 
 
+class AirSchema(TableSchema):
+    """
+    The air temperature one NOAA station records, one row per reading, as
+    NOAA's CO-OPS Data API gives its six-minute `air_temperature` product,
+    which the `air` directory beside the station's water levels holds, the
+    value staying empty where the API writes none.
+    """
+
+    air_celsius: float = Field(
+        description = "The air temperature at the station, in degrees Celsius",
+        nullable    = True
+    )
+    coops_maximum        : int     = exceeded("maximum expected air temperature")
+    coops_minimum        : int     = exceeded("minimum expected air temperature")
+    coops_rate_of_change : int     = exceeded("rate of change tolerance limit")
+    station              : str     = catalog_key()
+    time                 : Instant = Field(
+        coerce      = True,
+        description = "The instant the reading was taken, in UTC"
+    )
+
+    class Config:
+        """
+        Fills the `station` key a file the fetch writes leaves out, so each
+        read of the readings carries the same columns.
+        """
+
+        add_missing_columns = True
+
+
+AirFrame      = DataFrame[AirSchema]
 HarmonicFrame = DataFrame[HarmonicSchema]
 SeriesFrame   = DataFrame[SeriesSchema]
 StationFrame  = DataFrame[StationSchema]

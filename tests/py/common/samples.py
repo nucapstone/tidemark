@@ -62,6 +62,7 @@ def sample(
     *,
     azimuth      : float    = 0.0,
     coast        : float    = 10_000.0,
+    cross_track  : float    = 30_000.0,
     cycle_number : int      = 29,
     error        : float    = 0.03,
     gauge        : Position = BAR_HARBOR,
@@ -81,23 +82,25 @@ def sample(
     A Level 3 sample carries `height` as its mean sea surface beside no
     anomaly and no correction, and takes `quality` as its `quality_flag`.
     Either level carries `load` as its load tide, which it takes out of
-    `height`, and `coast` as its distance to the OpenStreetMap coastline.
-    A Level 2 sample carries `height` as both of its heights beside no
-    crossover correction and no tide, and takes `quality` as the band of
-    both, `error` as its random error, `coast` as the distance to the coast
-    its file gives as well, and `surface` as its surface type.
+    `height`, `coast` as its distance to the OpenStreetMap coastline, and
+    `cross_track` as its distance from the nadir track. A Level 2 sample
+    carries `height` as both of its heights beside no crossover correction
+    and no tide, and takes `quality` as the band of both, `error` as its
+    random error, `coast` as the distance to the coast its file gives as
+    well, and `surface` as its surface type.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     shared = {
-        "coastline_distance" : coast,
-        "cycle_number"       : cycle_number,
-        "file"               : Variant.UNSMOOTHED,
-        "latitude"           : float(placed.latitude),
-        "level"              : level,
-        "load_tide_fes"      : load,
-        "longitude"          : float(placed.longitude),
-        "pass_number"        : pass_number,
-        "time"               : STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
+        "coastline_distance"   : coast,
+        "cross_track_distance" : cross_track,
+        "cycle_number"         : cycle_number,
+        "file"                 : Variant.UNSMOOTHED,
+        "latitude"             : float(placed.latitude),
+        "level"                : level,
+        "load_tide_fes"        : load,
+        "longitude"            : float(placed.longitude),
+        "pass_number"          : pass_number,
+        "time": STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
     }
 
     if level is Level.L3:

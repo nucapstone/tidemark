@@ -218,6 +218,12 @@ for (const width of WIDTHS) {
       await page.locator('.VPLocalNav').getByRole('button', { name: 'Menu' }).click()
       await expect(sidebar).toBeInViewport({ ratio: 1 })
     })
+
+  test(`the table promises’ rule of ticks keeps both turns inside its column at ${width} px`, async ({ page }) => {
+    await opened(page, '/methods/graph', width)
+    const rule = page.getByRole('group', { name: 'The step the card shows' })
+    expect(await rule.evaluate(row => row.scrollWidth - row.clientWidth), 'the rule runs past its column').toBe(0)
+  })
 }
 
 for (const width of WIDE) {
