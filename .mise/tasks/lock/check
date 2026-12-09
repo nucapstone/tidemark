@@ -125,14 +125,16 @@ while read -r advisory tool version; do
     }
     continue
   fi
+  path=/advisories/$advisory
+  [[ $advisory != CVE-* ]] || path="/advisories?cve_id=$advisory"
   patched=$(
     gh api \
       --jq '
-        [.vulnerabilities[] | select(.first_patched_version)]
+        [(if type == "array" then .[] else . end).vulnerabilities[] | select(.first_patched_version)]
         | map("\(.package.name) to \(.first_patched_version)")
         | join(", ")
       ' \
-      "/advisories/$advisory"
+      "$path"
   ) || {
     echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml and mise audit reports against no pinned tool, from GitHub's API" >&2
     exit 1

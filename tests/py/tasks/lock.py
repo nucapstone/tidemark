@@ -539,7 +539,8 @@ def test_a_tool_a_developer_pins_stays_out_of_the_audit(
     "ignored",
     [
         param([ADVISORY], id="one"),
-        param([ADVISORY, "GHSA-0000-0000-0000"], id="two")
+        param([ADVISORY, "GHSA-0000-0000-0000"], id="two"),
+        param([ADVISORY, "CVE-2026-0001"], id="cve")
     ]
 )
 def test_an_unpatched_advisory_is_ignored(
@@ -550,15 +551,20 @@ def test_an_unpatched_advisory_is_ignored(
 ):
     """
     Pins that the task reads each advisory `AUDIT_IGNORE` lists from
-    GitHub's API and, where none lists a patched release, passes each to
-    `bun audit` as an `--ignore`, leaving the audit's scope as it stands.
+    GitHub's API, a GHSA id through its own path and a CVE id through the
+    `cve_id` filter of the advisory list, and, where none lists a patched
+    release, passes each to `bun audit` as an `--ignore`, leaving the
+    audit's scope as it stands.
     """
     monkeypatch.setenv("AUDIT_IGNORE", " ".join(ignored))
 
     assert checked(audited).returncode == 0
     made = calls()
     assert [call.split()[-1] for call in made if call.startswith("gh ")] == [
-        f"/advisories/{advisory}" for advisory in ignored
+        f"/advisories?cve_id={advisory}"
+        if advisory.startswith("CVE-")
+        else f"/advisories/{advisory}"
+        for advisory in ignored
     ]
     assert " ".join(
         ["bun audit", *(f"--ignore={advisory}" for advisory in ignored)]
@@ -862,7 +868,8 @@ def test_each_loose_dependency_is_named_across_both_manifests(
     ("advisory", "status", "lifted"),
     [
         param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", id="patched"),
-        param(ADVISORY, 0, "lift", id="unpatched")
+        param(ADVISORY, 0, "lift", id="unpatched"),
+        param("CVE-2026-124249", 0, "lift", id="cve")
     ]
 )
 def test_the_task_reads_each_advisory_from_github(
