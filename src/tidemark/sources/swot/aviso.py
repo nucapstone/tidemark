@@ -1,6 +1,7 @@
 """
 Holds `AvisoPass` and `AvisoSubset`, the records a fetch of AVISO's SWOT
-Level 3 Unsmoothed product reads and keeps. `tidemark fetch swot l3`, which
+Level 3 Unsmoothed product reads and keeps, and `Thredds`, the base of every
+record a THREDDS Data Server answers with. `tidemark fetch swot l3`, which
 `mise run data:fetch:swot l3` runs, lists every pass on a track whose swath
 covers a gauge from AVISO's THREDDS catalog, requests the lines of each that
 cross the box around every gauge's reach through the server's DAP2 service,
@@ -56,7 +57,95 @@ THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
 
 
-class AvisoPass(Fetched):
+class Thredds(Fetched):
+    """
+    A record a THREDDS Data Server answers with for one file its catalog
+    lists, an intermediate base giving each record the address its file
+    answers at under the DAP2 service of the server a subclass names as
+    `service`.
+
+    Every such server is read the same way, so the catalog read beneath the
+    server's `catalog` service lives here once, beside `unpacked`, which
+    decodes a `.dods` answer through pydap in the attempt that sends it, so
+    one the server cuts short is sent again as a refused request is.
+    """
+
+    path: str
+    """
+    The path the catalog gives the file as the `urlPath` of its `dataset`,
+    which follows the server's `fileServer` and `dodsC` services alike.
+    """
+
+    @property
+    def address(self) -> str:
+        """
+        Names the address the server's DAP2 service answers for the file at,
+        under its `dodsC` service.
+        """
+        return f"{self.service}/dodsC/{self.path}"
+
+    @classmethod
+    def catalogued(cls, path: str) -> list[str]:
+        """
+        Reads the THREDDS catalog at `path` beneath the server's `catalog`
+        service.
+
+        Returns:
+            The `href` of each catalog it refers to, beside the `urlPath`
+            of each dataset it lists, in the order it lists them.
+        """
+        root = fromstring(
+            cls.answered(f"{cls.service}/catalog/{path}/catalog.xml").content
+        )
+
+        return [
+            reference
+            for element in root.iter()
+            if element.tag in (f"{THREDDS}catalogRef", f"{THREDDS}dataset")
+            and (reference := element.get(XLINK) or element.get("urlPath"))
+        ]
+
+    @classmethod
+    def refused(cls, error: BaseException) -> bool:
+        """
+        Reads whether `error` is a refusal a later attempt may pass, as
+        every record does, or a `.dods` answer `unpacked` finds cut short.
+        """
+        return super().refused(error) or isinstance(error, Truncated)
+
+    @staticmethod
+    def unpacked(response: Response) -> DatasetType:
+        """
+        Decodes the `.dods` answer `response` carries through pydap, reading
+        the DDS that opens it, which names each variable, and then the data
+        the DAP2 service writes after its `Data:` line.
+
+        Returns:
+            The variables, holding the data the answer carries.
+
+        Raises:
+            Truncated: When the answer ends before the data its DDS names,
+                       whether ahead of its `Data:` line or partway through
+                       the data, where the `StreamReader` pydap reads it
+                       through raises `StopIteration` once the bytes run
+                       out.
+        """
+        description, marker, data = response.content.partition(b"\nData:\n")
+
+        with suppress(StopIteration):
+            if marker:
+                answer      = dds_to_dataset(description.decode("ascii"))
+                answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+
+                return answer
+
+        raise Truncated(
+            f"{response.url} answered {len(response.content)} bytes, ending "
+            "before the data its DDS names"
+        )
+
+
+class AvisoPass(Thredds):
     """
     One pass of the Level 3 Unsmoothed product as AVISO's THREDDS catalog
     lists it, under one of the two directories the handbook names, `reproc`
@@ -66,13 +155,11 @@ class AvisoPass(Fetched):
     Every request carries the `tds-odatis.aviso.altimetry.fr` entry in
     `~/.netrc`, which `tidemark login aviso` saves, as `AvisoLogin.saved`
     reads it, and goes through the calling thread's session over HTTPS
-    alone, with pydap decoding each answer, where `unpacked` decodes a
-    `.dods` answer in the attempt that sends it, so one the server cuts
-    short is sent again as a refused request is. `pydap.client.open_url`
-    is never called, because pydap sends a request through a session of
-    its own, which takes only a bearer token from the one it is given and
-    retries a failed connection over plain HTTP, where `requests` would send
-    the login unencrypted.
+    alone, with pydap decoding each answer as `Thredds.unpacked` does.
+    `pydap.client.open_url` is never called, because pydap sends a request
+    through a session of its own, which takes only a bearer token from the
+    one it is given and retries a failed connection over plain HTTP, where
+    `requests` would send the login unencrypted.
     """
 
     folder: ClassVar[str] = (
@@ -91,27 +178,12 @@ class AvisoPass(Fetched):
     cycle.
     """
 
-    path: str
-    """
-    The path the catalog gives the pass's file as the `urlPath` of its
-    `dataset`, which follows the server's `fileServer` and `dodsC` services
-    alike.
-    """
-
     stream: Temporality
     """
     The directory the catalog lists the file under, `forward` or `reproc`.
     """
 
     service: ClassVar[str] = "https://tds-odatis.aviso.altimetry.fr/thredds"
-
-    @property
-    def address(self) -> str:
-        """
-        Names the address the server's DAP2 service answers for the pass at,
-        under its `dodsC` service.
-        """
-        return f"{self.service}/dodsC/{self.path}"
 
     @property
     def name(self) -> str:
@@ -153,27 +225,6 @@ class AvisoPass(Fetched):
             stride = Variant.UNSMOOTHED.stride,
             widths = {"": remote["latitude"].shape[1]}
         )
-
-    @classmethod
-    def catalogued(cls, path: str) -> list[str]:
-        """
-        Reads the THREDDS catalog at `path` beneath the server's `catalog`
-        service.
-
-        Returns:
-            The `href` of each catalog it refers to, beside the `urlPath`
-            of each dataset it lists, in the order it lists them.
-        """
-        root = fromstring(
-            cls.answered(f"{cls.service}/catalog/{path}/catalog.xml").content
-        )
-
-        return [
-            reference
-            for element in root.iter()
-            if element.tag in (f"{THREDDS}catalogRef", f"{THREDDS}dataset")
-            and (reference := element.get(XLINK) or element.get("urlPath"))
-        ]
 
     @staticmethod
     def copied(variable: BaseType) -> Variable:
@@ -309,14 +360,6 @@ class AvisoPass(Fetched):
 
         return self.decoded(answer["latitude"]), self.decoded(answer["longitude"])
 
-    @classmethod
-    def refused(cls, error: BaseException) -> bool:
-        """
-        Reads whether `error` is a refusal a later attempt may pass, as
-        every record does, or a `.dods` answer `unpacked` finds cut short.
-        """
-        return super().refused(error) or isinstance(error, Truncated)
-
     def requested(self, clauses: Iterable[str], remote: DatasetType) -> DatasetType:
         """
         Reads the variables `clauses` name, each beside the slice it takes,
@@ -405,37 +448,6 @@ class AvisoPass(Fetched):
                 "temporality"     : str(remote.attributes["temporality"])
             }
         ).isel(num_lines=slice(None if found.lines else 0))
-
-    @staticmethod
-    def unpacked(response: Response) -> DatasetType:
-        """
-        Decodes the `.dods` answer `response` carries through pydap, reading
-        the DDS that opens it, which names each variable, and then the data
-        the DAP2 service writes after its `Data:` line.
-
-        Returns:
-            The variables, holding the data the answer carries.
-
-        Raises:
-            Truncated: When the answer ends before the data its DDS names,
-                       whether ahead of its `Data:` line or partway through
-                       the data, where the `StreamReader` pydap reads it
-                       through raises `StopIteration` once the bytes run
-                       out.
-        """
-        description, marker, data = response.content.partition(b"\nData:\n")
-
-        with suppress(StopIteration):
-            if marker:
-                answer      = dds_to_dataset(description.decode("ascii"))
-                answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
-
-                return answer
-
-        raise Truncated(
-            f"{response.url} answered {len(response.content)} bytes, ending "
-            "before the data its DDS names"
-        )
 
 
 class AvisoSubset(Parts):

@@ -168,6 +168,19 @@ def test_a_window_shortens_to_the_repeats_the_shorter_side_spans(stepped: Steppe
     assert set(DataFrame(SWITCH.jumps(PipelineConfig(), samples))["days"]) == {42}
 
 
+def test_switched_reads_each_processing_change_the_samples_hold(stepped: Stepped):
+    """
+    Asserts that the samples' one switch from reprocessed to forward passes
+    reads as a change spanning the days from the last reprocessed pass to
+    the first forward one, and that the shipped sensor changes sit beside
+    it.
+    """
+    changes = Changes.read(stepped())
+
+    assert changes.changes[0] == SWITCH
+    assert {change.kind for change in changes.changes[1:]} == {Kind.SENSOR}
+
+
 @mark.parametrize(
     ("differences", "median"),
     [
@@ -217,14 +230,21 @@ def test_a_resample_draws_each_pass_whole(counts: list[int], median: float):
     assert resampled(2, Drawn(counts), side).tolist() == approx([median] * 2)
 
 
-def test_switched_reads_each_processing_change_the_samples_hold(stepped: Stepped):
+def test_the_shipped_sensor_changes_touching_a_gauge_are_those_naming_it():
     """
-    Asserts that the samples' one switch from reprocessed to forward passes
-    reads as a change spanning the days from the last reprocessed pass to
-    the first forward one, and that the shipped sensor changes sit beside
-    it.
+    Asserts that the sensor changes the package ships touching the Machias
+    ultrasonic gauge are the raising of both sensors alone, and that those
+    touching either Machias gauge add the radar's replacement.
     """
-    changes = Changes.read(stepped())
+    shipped = Changes.shipped()
 
-    assert changes.changes[0] == SWITCH
-    assert {change.kind for change in changes.changes[1:]} == {Kind.SENSOR}
+    assert [
+        change.name for change in shipped.touching("Hohonu_tide_Machias_ultrasonic")
+    ] == ["Both sensors raised"]
+    assert [
+        change.name
+        for change in shipped.touching(
+            "Hohonu_tide_Machias_radar",
+            "Hohonu_tide_Machias_ultrasonic"
+        )
+    ] == ["Both sensors raised", "Radar replaced"]
