@@ -441,7 +441,7 @@ def test_an_empty_cache_variable_leaves_the_cache_beside_the_data_root(
 @mark.parametrize(
     "named, saved",
     [
-        param((), 23, id="every step"),
+        param((), 26, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -678,12 +678,12 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     another table, and that a graph recording nothing saves none.
     """
     assert set(Graph.over(config, recorded=True).saved) == {
-        "chosen", "coasts", "constituents", "counts", "crossings", "cycles",
-        "departures", "distances", "gaps", "ground_tracks", "grouped",
-        "heads", "heights", "hourly", "jumps", "learning",
-        "looks", "outages", "pairs", "pick", "radii",
-        "references", "residuals", "scores", "screens", "selection",
-        "shortened", "spread_scores", "spreads", "traces", "transfers"
+        "chosen", "coasts", "constituents", "correction", "counts", "crossings",
+        "cycles", "departures", "distances", "gaps", "ground_tracks", "grouped",
+        "heads", "heights", "hourly", "jumps", "learning", "looks",
+        "outages", "pairs", "pick", "radii", "references", "residuals",
+        "scores", "screens", "selection", "sensitivity", "shortened",
+        "sizes", "spread_scores", "spreads", "traces", "transfers"
     }
     assert Graph.over(config).saved == {}
 
@@ -839,6 +839,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "chosen"        : ("sweep",),
         "coasts"        : ("samples", "stations"),
         "constituents"  : ("pairings",),
+        "correction"    : ("warming",),
         "counts"        : ("crossings", "stations"),
         "crossings"     : ("stations", "tracks"),
         "cycles"        : ("tracks",),
@@ -887,20 +888,21 @@ def test_the_shipped_graph_draws_its_own_steps():
         "scores"        : ("sweep",),
         "screens"       : ("pairings",),
         "selection"     : ("heights", "samples", "stations"),
+        "sensitivity"   : ("warming",),
         "series"        : ("catalog",),
         "shortened"     : ("checks",),
+        "sizes"         : ("warming",),
         "spread_scores" : ("sweep",),
         "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
-
-        "sweep": (
+        "sweep"         : (
             "geoid", "gomofs", "heights", "pairs", "samples", "series", "stations"
         ),
-
-        "targets"   : ("catalog",),
-        "traces"    : ("ground_tracks", "heights", "pairs"),
-        "tracks"    : ("parts",),
-        "transfers" : ("sweep",)
+        "targets"       : ("catalog",),
+        "traces"        : ("ground_tracks", "heights", "pairs"),
+        "tracks"        : ("parts",),
+        "transfers"     : ("sweep",),
+        "warming"       : ("heights", "series")
     }
 
 

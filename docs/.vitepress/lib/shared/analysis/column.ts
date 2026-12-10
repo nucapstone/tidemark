@@ -32,9 +32,11 @@ export function ended(
  * writing each top into `top`. A column with no pinned box sorts by each
  * box's target, packs each below the last at least `gap` apart, and shifts
  * the whole column by the mean of how far each box missed, so the column stays
- * centered on its targets. A pinned box holds the top its target sets, the
- * boxes below it pushed down and those above lifted clear, and the column
- * then pushed down wherever a box stands above `floor`.
+ * centered on its targets. A column holding a pin sorts by each box's top
+ * instead, the pinned box first where two tops tie, so a lane shorter than the
+ * box never sorts above it at one top. A pinned box holds the top its target
+ * sets, the boxes below it pushed down and those above lifted clear, and the
+ * column then pushed down wherever a box stands above `floor`.
  */
 export function settled(column: readonly string[], {
   floor,
@@ -53,9 +55,11 @@ export function settled(column: readonly string[], {
   targets : ReadonlyMap<string, number>
   top     : Map<string, number>
 }): void {
-  const sorted = column.toSorted((one, two) => targets.get(one)! - targets.get(two)! || order.get(one)! - order.get(two)!)
   const goal   = (name: string): number => targets.get(name)! - height(name) / 2
   const pinned = column.some(name => pins.has(name))
+  const sorted = pinned
+    ? column.toSorted((one, two) => goal(one) - goal(two) || Number(pins.has(two)) - Number(pins.has(one)) || order.get(one)! - order.get(two)!)
+    : column.toSorted((one, two) => targets.get(one)! - targets.get(two)! || order.get(one)! - order.get(two)!)
 
   sorted.reduce((bottom, name, index) => {
     const least = index > 0 ? bottom + gap(sorted[index - 1]!, name) : -Infinity

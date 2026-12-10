@@ -246,9 +246,10 @@ and the fields to.
 │ --resamples INT              The resamples the bootstrap draws of each       │
 │                              pass's samples, and of the whole passes on      │
 │                              either side of a known change for a jump's      │
-│                              interval, 1,000 by default and at least 2,      │
-│                              since the standard error of one resample is     │
-│                              undefined. [default: 1000]                      │
+│                              interval, and of whole days for each term of    │
+│                              the air temperature fit, 1,000 by default and   │
+│                              at least 2, since the standard error of one     │
+│                              resample is undefined. [default: 1000]          │
 │ --scored-anchors STR...      The anchors a setting of the height is scored   │
 │                              on, each held out in turn and the setting       │
 │                              chosen on the rest, by default the five NOAA    │
@@ -257,10 +258,19 @@ and the fields to.
 │                              surveys. [default: ['NWLON_8410140',            │
 │                              'NWLON_8411060', 'NWLON_8413320',               │
 │                              'NWLON_8418150', 'NWLON_8419870']]              │
+│ --screen-deviations FLOAT    The most standard deviations the difference     │
+│                              between an ultrasonic gauge and its reference   │
+│                              at one instant may sit from the median of every │
+│                              such difference for the air temperature fit to  │
+│                              keep the instant, 10 by default, each standard  │
+│                              deviation read as Gathered.deviation in         │
+│                              tidemark.sources.swot.heights reads one.        │
+│                              [default: 10.0]                                 │
 │ --seed INT                   The seed the random draws of the bootstrap, of  │
-│                              each jump's resamples, and of the stretches the │
-│                              anchors hide start from, so a run draws the     │
-│                              same resamples every time. [default: 0]         │
+│                              each jump's resamples, of the stretches the     │
+│                              anchors hide, and of the air temperature fit's  │
+│                              days start from, so a run draws the same        │
+│                              resamples every time. [default: 0]              │
 │ --spread-gauges STR...       The gauges on tidal rivers a setting of the     │
 │                              height is scored on apart from the anchors, by  │
 │                              the spread of their residuals beside their      │

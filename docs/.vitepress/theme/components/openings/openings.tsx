@@ -83,9 +83,7 @@ const TransferPanels = defineAsyncComponent(async () => (await import('../tuning
  * pages that set out the tables.
  */
 const TablePlate = defineAsyncComponent(async () => (await import('../tables/plate.tsx')).TablePlate)
-/**
- * The rail of the pass schedule's tables, loaded only on the schedule page.
- */
+/** The rail of the pass schedule's tables, loaded only on the schedule page. */
 const TableRail = defineAsyncComponent(async () => (await import('../tables/rail.tsx')).TableRail)
 /**
  * The inputs the comparison reads, loaded only on the front page, the one
@@ -223,6 +221,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   compared        : () => <network.ElevationsCompared />,
   crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
+  corrections     : ({ words }) => <findings.CorrectionsFilter>{{ default: words }}</findings.CorrectionsFilter>,
   credits         : ({ words }) => <Credits>{{ default: words }}</Credits>,
   cycle           : () => <NetworkCycle />,
   emblems         : ({ words }) => <Emblems>{{ default: words }}</Emblems>,
