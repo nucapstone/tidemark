@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount }         from '@vue/test-utils'
+import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 import { afterAll, describe, expect, vi } from 'vitest'
-import { h, nextTick }                    from 'vue'
+import { h }                              from 'vue'
+import { renderToString }                 from 'vue/server-renderer'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -27,7 +28,7 @@ import { HOLDINGS, PUBLISHERS, holdingOf }         from '../../../../../docs/.vi
 import * as clone                                  from '../../../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { FreshClone }                              from '../../../../../docs/.vitepress/theme/components/data/clone.tsx'
 import { cloned, overview, unpacking }             from '../../../common/front/front.ts'
-import { after, asking, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
+import { after, asking, holding, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
 
 Object.assign(site.frontmatter, overview)
 
@@ -40,15 +41,6 @@ const placed = (): VueWrapper => mount(FreshClone, { attachTo: document.body, sl
  * What the card sunk into the clone shows now.
  */
 const showing = (figure: VueWrapper) => figure.get('[aria-live] .tm-stack-now')
-
-/**
- * Waits for the stage to measure itself once the place reached has drawn, and
- * for the page to draw what it measured.
- */
-async function measured(): Promise<void> {
-  await nextTick()
-  await nextTick()
-}
 
 /**
  * The tile or the chip a reader reaches for `key`.
@@ -160,10 +152,10 @@ describe('the clone’s cards', () => {
   test('sets its card under the edge of the tile it describes, and no edge under a service', async () => {
     const figure = placed()
     await nodeOf(figure, 'passes').trigger('pointerenter')
-    await measured()
+    await flushPromises()
     expect(edgeOf(figure).attributes('data-side')).toBe('satellite')
     await nodeOf(figure, 'PO.DAAC').trigger('pointerenter')
-    await measured()
+    await flushPromises()
     expect(edgeOf(figure).attributes('data-off')).toBe('')
   })
 })
@@ -261,6 +253,23 @@ describe('pressing the strip', () => {
 })
 
 describe('holding the site’s drawings', () => {
+  test.each([
+    { by: 'the reader’s switch', pause: () => holding() }, { by: 'a preference for reduced motion', pause: () => asking('reduce') }
+  ])('shows no press while $by pauses the drawings, and each press once they play', async ({ pause }) => {
+    const figure  = placed()
+    const presses = () => [tarsOn(figure).length > 0, figure.findAll('button').some(one => one.text() === 'Unpack again')]
+    await pause()
+    const paused = presses()
+    await holding(false)
+    expect([paused, presses()]).toStrictEqual([[false, false], [true, true]])
+  })
+
+  test('renders every press for the server whatever the reader prefers, so the page hydrates as it was rendered', async () => {
+    await asking('reduce')
+    const rendered = await renderToString(h(FreshClone))
+    expect([/<button[^>]*title="[^"]+\.tar\.zst"/u.test(rendered), rendered.includes('Unpack again')]).toStrictEqual([true, true])
+  })
+
   test('keeps every tar lit, those off the shelf too, and every place filled once seen while the site’s drawings hold', async () => {
     await asking('reduce')
     const see    = seeing()
