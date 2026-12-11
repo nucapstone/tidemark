@@ -17,8 +17,8 @@ from subprocess   import CompletedProcess, check_output, run
 
 pytestmark = mark.reads(".mise")
 DRAWN      = (
-    "bun.lock", "docs/.vitepress/lib/a.ts", "docs/classroom/a.md",
-    "docs/kit/a.ts", "docs/pages/a.md", "package.json",
+    "docs/.vitepress/lib/a.ts", "docs/bun.lock", "docs/classroom/a.md",
+    "docs/kit/a.ts", "docs/package.json", "docs/pages/a.md",
     "src/tidemark/site/identity/fonts/a.ttf", "tests/site/a.ts"
 )
 FRESH = {
@@ -31,7 +31,7 @@ FRESH = {
 READS = {
     "gha:lint"       : {".mise/config.toml"},
     "py:cover"       : {".gitattributes", ".gitignore", "LICENSE.md"},
-    "site:axe"       : {"../bun.lock", "../package.json"},
+    "site:axe"       : {"bun.lock", "package.json"},
     "site:cover"     : {".gitignore"},
     "site:linkcheck" : {"../.mise/config.toml"},
     "site:reel"      : {
@@ -39,7 +39,7 @@ READS = {
         "kit/**"
     },
     "site:test"      : {".gitignore"},
-    "site:weigh"     : {"../bun.lock", "../package.json"}
+    "site:weigh"     : {"bun.lock", "package.json"}
 }
 SOURCES = (
     ".claude/a.py", ".mise/config.toml", "pyproject.toml",
@@ -47,7 +47,7 @@ SOURCES = (
 )
 TESTED = (
     ".claude/a.py", ".gitattributes", ".gitignore", ".github/a.yml", "CITATION.cff",
-    "LICENSE.md", "bun.lock", "bunfig.toml", "docs/a.md", "package.json",
+    "LICENSE.md", "docs/a.md", "docs/bun.lock", "docs/package.json",
     "pyproject.toml", "src/a.py", "tests/a.py", "uv.lock"
 )
 
@@ -117,7 +117,7 @@ def checkout(placed: Placer, tmp_path: Path) -> Path:
     (root / ".mise/config.toml").write_text(MISE, encoding="utf-8")
     for command in ("prose", "pytest"):
         placed(f'echo "{command} $*" >> calls\n', command)
-    vitest = root / "node_modules/.bin/vitest"
+    vitest = root / "docs/node_modules/.bin/vitest"
     vitest.parent.mkdir(exist_ok=True, parents=True)
     vitest.write_text(
         '#!/bin/sh\necho "vitest $*" >> calls\n'
