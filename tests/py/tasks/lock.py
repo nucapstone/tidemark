@@ -8,7 +8,9 @@ and fails to resolve no tool, and holds `docs/public/mise` to the installer
 finding from any of them fails the task and no run changes the lockfile. A
 dependency of the site's manifest or the kit's that pins no exact version
 fails the task too, named beside its line, as does an advisory `mise audit`
-reports against a tool `.mise/config.toml` pins. `bun audit` and the tool
+reports against a tool `.mise/config.toml` pins, or leaves one unchecked,
+which the call audits with the locked install off so no machine's lockfile
+leaves a tool unresolved. `bun audit` and the tool
 audit pass over an advisory `AUDIT_IGNORE` lists only while no release
 patches it.
 
@@ -51,7 +53,7 @@ type Calls = Callable[[], list[str]]
 # `ADVISORY` is the id a case lists in `AUDIT_IGNORE`.
 ADVISORY = "GHSA-fc5q-39xc-vjpf"
 # `AUDIT` is the tool audit's call, each tool `.mise/config.toml` pins at its version.
-AUDIT = "MISE_LOG_LEVEL=error mise audit --json -C / " + " ".join(
+AUDIT = "MISE_LOCKED=0 MISE_LOG_LEVEL=error mise audit --json -C / " + " ".join(
     f"{name}@{version}" for name, version in MISE["tools"].items()
 )
 CHECK = "mise lock --check"
@@ -65,7 +67,7 @@ LOCK     = "MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock --dry-run --json"
 MINIMUM  = "mise config get --file .mise/config.toml min_version"
 # `REPORTED` is the Python a case's audit report names, apart from the pin.
 # `NEWEST` audits 3.15.3, the release a case names as the newest Python.
-NEWEST = "MISE_LOG_LEVEL=error mise audit --json -C / python@3.15.3"
+NEWEST = "MISE_LOCKED=0 MISE_LOG_LEVEL=error mise audit --json -C / python@3.15.3"
 PRUNE  = (
     "which no config declares, so prune it with mise lock, or delete its "
     "section where mise lock keeps it"
@@ -105,17 +107,21 @@ def listing(
 
 def report(
     *advisories : tuple[str, list[str], list[str]],
-    tool        : str = "python",
-    version     : str = REPORTED
+    tool        : str       = "python",
+    unchecked   : Sequence[str] = (),
+    version     : str       = REPORTED
 ) -> str:
     """
     Returns what `mise audit --json` prints where it finds each of
     `advisories`, an ID, its aliases, and the versions that fix it, against
-    `tool` at `version`.
+    `tool` at `version`, and leaves each tool of `unchecked` unchecked.
     """
     return dumps(
         {
-            "unchecked"       : [],
+            "unchecked"       : [
+                {"tool": name, "version": version, "source": {"type": "mise.toml"}}
+                for name in unchecked
+            ],
             "vulnerabilities" : [
                 {
                     "aliases"  : aliases,
@@ -161,7 +167,7 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     then `PATCHED`, which stands for the packages and releases its `--jq`
     filter reads from an advisory.
     """
-    carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
+    carried = ("MISE_LOCKED", "MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
         'call="'
         + "".join(f"${{{variable}:+{variable}=${variable} }}" for variable in carried)
@@ -176,7 +182,7 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         '&& printf "%s" "$AUDIT_ERRORS" >&2 && case $AUDITED in '
         '*\\"id\\"*) exit 1 ;; esac\n'
         f'case $call in "{AUDIT}") ;; "mise latest "*) echo "$RELEASED" ;; '
-        '"MISE_LOG_LEVEL=error mise audit --json -C / "*) '
+        '"MISE_LOCKED=0 MISE_LOG_LEVEL=error mise audit --json -C / "*) '
         'printf "%s" "$NEWEST_AUDITED" && case $NEWEST_AUDITED in '
         '*\\"id\\"*) exit 1 ;; esac ;; esac\n'
         f'[ "$call" = "{GENERATE}" ] && cat "${{GENERATED:-docs/public/mise}}"\n'
@@ -559,6 +565,25 @@ def test_a_tool_the_audit_could_not_check_fails_the_task(
     ran = checked(audited)
 
     assert (ran.returncode, ran.stderr) == (1, f"{error}\n")
+    assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
+
+
+def test_a_tool_the_audit_leaves_unchecked_fails_the_task_naming_it(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task fails before reading any advisory from GitHub's API
+    where `mise audit` exits 0 and lists a pinned tool as unchecked, naming
+    each such tool and its version.
+    """
+    monkeypatch.setenv("AUDITED", report(unchecked=["gh", "node"]))
+    ran = checked(audited)
+
+    assert ran.returncode == 1
+    assert "mise audit left gh 3.15.2 unchecked" in ran.stderr
+    assert "mise audit left node 3.15.2 unchecked" in ran.stderr
     assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
 
 
@@ -986,7 +1011,7 @@ def test_the_newest_release_is_read_in_the_series_of_the_tool_reported(
     assert [call for call in made if "mise latest" in call or "mise audit" in call] == [
         AUDIT,
         f"mise latest {series}",
-        f"MISE_LOG_LEVEL=error mise audit --json -C / {tool}@{newest}"
+        f"MISE_LOCKED=0 MISE_LOG_LEVEL=error mise audit --json -C / {tool}@{newest}"
     ]
 
 
