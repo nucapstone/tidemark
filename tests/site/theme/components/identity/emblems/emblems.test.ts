@@ -11,8 +11,8 @@ import { Emblems }                           from '../../../../../../docs/.vitep
 import { optionsIn, pick, pickedIn, stepOn } from '../../../../common/harness/controls.ts'
 import { after, test }                       from '../../../../common/harness/mounting.ts'
 
-const LOGO  = palette.EMBLEMS['docs/assets/logo.svg'].size
-const TITLE = palette.EMBLEMS['docs/assets/title.svg'].size
+const LOGO  = palette.EMBLEMS['docs/assets/identity/logo.svg'].size
+const TITLE = palette.EMBLEMS['docs/assets/identity/title.svg'].size
 
 /**
  * The size the held mark is drawn at, as the style on it writes it.
@@ -37,9 +37,9 @@ const slider = (widget: VueWrapper): DOMWrapper<Element> => widget.find('[role=s
 describe('the window the marks are set in', () => {
   test.each([
     { at: 'the tab',            path: 'docs/public/favicon.svg', within: [0, 1] },
-    { at: 'the favorites',      path: 'docs/assets/touch.svg',   within: [2]    },
-    { at: 'the navigation bar', path: 'docs/assets/logo.svg',    within: [3]    },
-    { at: 'the page',           path: 'docs/assets/title.svg',   within: [4]    }
+    { at: 'the favorites',      path: 'docs/assets/identity/touch.svg',   within: [2]    },
+    { at: 'the navigation bar', path: 'docs/assets/identity/logo.svg',    within: [3]    },
+    { at: 'the page',           path: 'docs/assets/identity/title.svg',   within: [4]    }
   ] as const)('sets $path on $at at the size it rests at', ({ path, within }) => {
     const { shown, side } = palette.EMBLEMS[path].size
     const widget          = placed()
@@ -50,7 +50,7 @@ describe('the window the marks are set in', () => {
 
   test('marks a mark the pointer rests on in the window, until the pointer leaves it', async () => {
     const widget = placed()
-    const title  = widget.find(`img[src="${emblems.SOURCES['docs/assets/title.svg']}"]`)
+    const title  = widget.find(`img[src="${emblems.SOURCES['docs/assets/identity/title.svg']}"]`)
     await title.trigger('pointerenter')
     expect(title.attributes()).toHaveProperty('data-peeked')
     await title.trigger('pointerleave')
@@ -78,7 +78,7 @@ describe('the names beneath the window', () => {
   test('hold the spotlight on the mark picked by its name or clicked in the window', async () => {
     const widget = placed()
     await picking(widget, 'title.svg')
-    expect(widget.find(`img[src="${emblems.SOURCES['docs/assets/title.svg']}"]`).attributes()).toHaveProperty('data-held')
+    expect(widget.find(`img[src="${emblems.SOURCES['docs/assets/identity/title.svg']}"]`).attributes()).toHaveProperty('data-held')
     await widget.find(`img[src="${emblems.SOURCES['docs/public/favicon.svg']}"]`).trigger('click')
     expect(pickedIn(widget).text()).toBe('favicon.svg')
   })

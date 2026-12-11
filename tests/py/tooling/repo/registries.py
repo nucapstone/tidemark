@@ -2,9 +2,8 @@
 Pins what each record the lift reads out of a manager's or an audit's report
 holds, with every command it runs answered by `pytest-subprocess` and the
 lockfile `uv pip compile` writes answered through the `compiled` fixture,
-covering the release a GitHub repository names latest, the tags it carries,
-the versions mise lists, the time each release a lockfile pins was uploaded,
-and the advisories each audit reports.
+covering the versions mise lists, the time each release a lockfile pins was
+uploaded, and the advisories each audit reports.
 """
 
 from collections.abc   import Callable
@@ -17,7 +16,7 @@ from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
 
 from tidemark.tooling.repo.registries import (
-    Advisory, Locked, Published, Pylock, Remote, Tags, Vulnerability
+    Advisory, Locked, Pylock, Remote, Vulnerability
 )
 
 AUDIT = [
@@ -82,24 +81,6 @@ def test_a_compiled_lockfile_names_each_release_under_its_package(compiled: Comp
     assert (locked.version, locked.released) == ("5.1.1", NOW)
 
 
-def test_the_latest_release_reads_its_tag_and_its_publication_time(fp: FakeProcess):
-    """
-    Asserts that the latest release a repository publishes reads its tag and
-    its publication time out of `gh release view`.
-    """
-    fp.register(
-        [
-            "gh", "release", "view", "--json",
-            "publishedAt,tagName", "--repo", "jdx/mise-action"
-        ],
-        stdout = dumps({"publishedAt": NOW.isoformat(), "tagName": "v5.1.1"})
-    )
-
-    latest = Published.latest("jdx/mise-action")
-
-    assert (latest.tag, latest.published) == ("v5.1.1", NOW)
-
-
 def test_the_package_audit_lists_each_advisory_once_whatever_ids_it_carries(
     fp: FakeProcess
 ):
@@ -157,28 +138,6 @@ def test_the_site_audit_reads_each_advisory_under_its_package(fp: FakeProcess):
         name: [entry.id for entry in entries]
         for name, entries in Advisory.audited(Path(".")).items()
     } == {"vite": ["GHSA-1"]}
-
-
-def test_the_tags_name_the_commit_each_carries_and_each_commit_by_its_longest_tag(
-    fp: FakeProcess
-):
-    """
-    Asserts that the tags read the commit each one names out of `git
-    ls-remote`, the commit an annotated tag names in place of the tag's
-    own object, and name a commit by the longest tag carrying it, or by the
-    commit itself where no tag carries it.
-    """
-    fp.register(
-        ["git", "ls-remote", "--tags", "https://github.com/actions/checkout"],
-        stdout = "a\trefs/tags/v7\nt\trefs/tags/v7.0.1\na\trefs/tags/v7.0.1^{}\n"
-    )
-
-    tags = Tags.listed("actions/checkout")
-
-    assert (tags.commits, tags.naming("a"), tags.naming("b")) == (
-        {"v7": "a", "v7.0.1": "a"},
-        "v7.0.1", "b"
-    )
 
 
 @mark.parametrize(

@@ -13,13 +13,62 @@ export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 export OXLINT_TSGOLINT_PATH=docs/node_modules/.bin/tsgolint
 export SYNCKIT_TIMEOUT=120000
 
+config=docs/.vitepress/config/.oxlintrc.json
+canonical=better-tailwindcss/enforce-canonical-classes
+scratch=.cache/site-lint
+sources=(docs/.vitepress tests/site docs/classroom/presentations docs/kit)
+
+mkdir -p "$scratch"
+
+jq --arg rule "$canonical" --arg modules "$PWD/docs/node_modules" \
+  'del(.overrides[].rules[$rule]) | .jsPlugins |= map($modules + "/" + .)' \
+  "$config" > "$scratch/main.json"
+jq --arg rule "$canonical" --arg modules "$PWD/docs/node_modules" '{
+  categories : {correctness: "off"},
+  jsPlugins  : (.jsPlugins | map($modules + "/" + .)),
+  overrides  : [
+    .overrides[]
+    | select(.rules | has($rule))
+    | .rules |= {($rule): .[$rule]}
+  ],
+  settings
+}' "$config" > "$scratch/canonical.json"
+jq -e '.overrides | length > 0' "$scratch/canonical.json" > /dev/null
+
+environment=$({
+  docs/node_modules/.bin/oxlint --version
+  git ls-files -co --exclude-standard -- "$config" docs/bun.lock '*.css' | xargs cat
+} | shasum)
+
+scripts=$(git ls-files -co --exclude-standard -- "${sources[@]}" \
+  | grep -E '\.(c|m)?(j|t)sx?$|\.vue$' \
+  | grep -vxFf <(git ls-files --deleted -- "${sources[@]}") || true)
+hashes=$(git hash-object --stdin-paths <<< "$scripts")
+keys=$(paste -d ' ' <(echo "$hashes") <(echo "$scripts"))
+
+cache="$scratch/canonical-clean"
+known=/dev/null
+if [[ -f "$cache" && "$(head -n 1 "$cache")" == "$environment" ]]; then
+  known=$cache
+fi
+stale=()
+while IFS= read -r path; do
+  stale+=("$path")
+done < <(grep -vxFf "$known" <<< "$keys" | cut -d ' ' -f 2- || true)
+
 docs/node_modules/.bin/oxlint \
-  --config docs/.vitepress/config/.oxlintrc.json \
-  --type-aware \
+  --config "$scratch/main.json" \
   --format "$format" \
+  --type-aware \
   "$@" \
-  docs/.vitepress \
-  tests/site \
-  docs/classroom/presentations \
-  docs/kit
+  "${sources[@]}"
+
+if [[ -n "${stale[*]-}" ]]; then
+  docs/node_modules/.bin/oxlint \
+    --config "$scratch/canonical.json" \
+    --format "$format" \
+    "${stale[@]}"
+fi
+{ echo "$environment"; echo "$keys"; } > "$cache"
+
 docs/node_modules/.bin/stylelint --config docs/.vitepress/config/stylelint.json "$reporter" 'docs/{.vitepress/{lib,theme},kit}/**/*.css'

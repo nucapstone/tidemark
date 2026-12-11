@@ -77,6 +77,13 @@ def lifted(load_task: TaskLoader, monkeypatch: MonkeyPatch) -> tuple[ModuleType,
         param({"write": True}, 0, ["write"], ("cyclopts", "python"), id="write"),
         param({"trial": True}, 1, ["tried"], (), id="a failing trial"),
         param(
+            {"trial": True, "hold": ("python",)},
+            0,
+            ["tried"],
+            (),
+            id = "a passing trial alone"
+        ),
+        param(
             {"trial": True, "write": True},
             1,
             ["tried"],
