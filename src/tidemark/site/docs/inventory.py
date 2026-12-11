@@ -10,7 +10,7 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
-from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.comparison import Comparison, PORTLAND
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.graph     import Graph
@@ -95,6 +95,7 @@ class Outputs(RootModel[list[Output]]):
         example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
+        portland     = cache(lambda: catalog().series(PORTLAND)[0])
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
         summary      = cache(lambda: Summary.read(catalog(), comparison()))
@@ -295,6 +296,15 @@ class Outputs(RootModel[list[Output]]):
                 value   = lambda: comparison().traced
             ),
             Document.json(
+                command = "compare",
+                kept    = lambda: not portland().ranges.held,
+                name    = "levels",
+                page    = RENDERED / "levels.json",
+                steps   = tuple(Comparison.model_fields),
+                tables  = Comparison.destinations(),
+                value   = lambda: comparison().leveled(portland())
+            ),
+            Document.json(
                 command = "schedule",
                 name    = "schedule",
                 page    = RENDERED / "schedule.json",
@@ -479,6 +489,11 @@ class Outputs(RootModel[list[Output]]):
                     "stepped" : lambda: comparison().stepped(catalog(), neighbors()),
                     "tabled"  : lambda: comparison().statistic_tables(catalog())
                 }
+            ),
+            Region(
+                name     = "offsets-portland",
+                page     = Path("docs/pages/findings/offsets.md"),
+                rendered = lambda: comparison().portland(catalog())
             ),
             *Region.each(
                 Path("docs/pages/findings/jumps.md"),

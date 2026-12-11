@@ -1,15 +1,21 @@
-import { PAUSES, lerp }                            from '@tidemark/kit/drawing'
-import { useSettled }                              from '@tidemark/kit/motion'
-import { type VNode, Transition, defineComponent } from 'vue'
+import { PAUSES, lerp }                                      from '@tidemark/kit/drawing'
+import { useSettled }                                        from '@tidemark/kit/motion'
+import { type Ref, type VNode, Transition, defineComponent } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
 import { declared }    from '../../../lib/shared/identity/declared.ts'
 import { LOOK }        from '../../shared/drawn.tsx'
-import type { Family } from './page.ts'
 
 export { figureOf, footOf } from '../../shared/cards.tsx'
 export { pickOf }           from '../../shared/picks.ts'
 export { Facts }            from './facts.tsx'
+
+/**
+ * What a figure's layout reads of its column, whether it runs narrow.
+ */
+interface Column {
+  readonly narrow: Readonly<Ref<boolean>>
+}
 
 /**
  * The classes of a mark that travels to its new place along the site's
@@ -135,7 +141,7 @@ const Counted = defineComponent({
  * Stacks the number a figure leads with over its quiet lines, flush with the
  * column's start where it runs narrow and with its end elsewhere.
  */
-export const stacked = (family: Family, lead: VNode, lines: readonly VNode[]): VNode => (
+export const stacked = (family: Column, lead: VNode, lines: readonly VNode[]): VNode => (
   <div class={['grid min-w-0 content-start gap-4', family.narrow.value ? 'text-start' : 'text-end']} data-readout>
     {lead}{lines}
   </div>
@@ -148,7 +154,7 @@ export const stacked = (family: Family, lead: VNode, lines: readonly VNode[]): V
 export const readout = (
   value  : number,
   lines  : readonly string[],
-  family : Family,
+  family : Column,
   hue    = 'text-ink'
 ): VNode => stacked(
   family,
@@ -160,7 +166,7 @@ export const readout = (
  * Sets the readout over a figure's cards, at the column's end where it runs
  * wide.
  */
-export const head = (family: Family, shown: VNode): VNode =>
+export const head = (family: Column, shown: VNode): VNode =>
   <div class={family.narrow.value ? 'grid' : 'flex justify-end'}>{shown}</div>
 
 /**
@@ -184,7 +190,7 @@ export const cardOf = (name: string, value: string, body: VNode, foot: VNode | n
  * Sets two cards beside each other where the column runs wide, and one over
  * the other where it runs narrow.
  */
-export const pair = (family: Family, cards: readonly VNode[]): VNode => (
+export const pair = (family: Column, cards: readonly VNode[]): VNode => (
   <div class={['grid items-stretch gap-14', family.narrow.value ? 'grid-cols-1' : 'grid-cols-2']}>
     {cards}
   </div>
