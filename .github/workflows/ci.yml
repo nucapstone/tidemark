@@ -27,7 +27,7 @@ jobs:
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
     if              : &draft ${{ !github.event.pull_request.draft }}
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
-    runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
+    runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
     strategy:
