@@ -5,7 +5,7 @@
 source "$MISE_PROJECT_ROOT/.mise/tasks/repo/git.sh"
 
 base=$(branch_point)
-node_modules/.bin/vitest run \
+docs/node_modules/.bin/vitest run \
   --changed "$base" \
   --config docs/.vitepress/config/vitest.config.ts \
   "$@"

@@ -862,7 +862,7 @@
         "name" : "heights",
 
         "says":
-            "Reduces each pass at each gauge to one height on the reference the settings name, read from the samples of the first level `levels` names that keeps `min_samples` usable samples, Level 3 ahead of Level 2 by default, and not at all where no level does, beside where the gauge sits across the pass",
+            "Reduces each pass at each gauge to one height on the reference the settings name, once for each level `levels` names that keeps `min_samples` usable samples of it, and not at all where no level does, beside the stream the level's product was processed in and where the gauge sits across the pass, so no row mixes two levels or two streams",
 
         "process": {
             "named": false,
@@ -897,7 +897,7 @@
                                     "PipelineConfig.across"
                                 ],
                                 "settings" : [
-                                    {"default": "ssh_karin_2", "name": "height"},
+                                    {"default": "tide_free_height", "name": "height"},
                                     {"default": "good", "name": "quality_flag"},
                                     {
                                         "name"    : "surfaces",
@@ -999,7 +999,7 @@
         "promises": {
             "model"     : "PassHeightSchema",
             "sentences" : [
-                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
                 "`cross_track_distance`, where filled, lies between −60,000 and 60,000",
                 "`half_swath`, where filled, is `left` or `right`",
                 "`mad` is 0 or more",
@@ -1008,12 +1008,13 @@
                 "`sample_uncertainty`, where filled, is 0 or more",
                 "`samples` is 1 or more",
                 "`spread_excess`, where filled, is 0 or more",
+                "`stream`, where filled, is `forward` or `reproc`",
                 "`uncertainty`, where filled, is 0 or more",
                 "`uncertainty_analytic`, where filled, is 0 or more",
                 "`uncertainty_bootstrap`, where filled, is 0 or more",
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`cycle_number`, `pass_number`, `height_ellipsoid`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, and `time_start` are never empty",
-                "It carries exactly its 26 columns, each of its declared type"
+                "It carries exactly its 29 columns, each of its declared type"
             ]
         },
 
@@ -1248,7 +1249,7 @@
                                 "runs"     : ["Measure.over", "corrections"],
                                 "settings" : [
                                     {"default": 5000, "name": "radius_m"},
-                                    {"default": "ssh_karin_2", "name": "height"}
+                                    {"default": "tide_free_height", "name": "height"}
                                 ]
                             }]
                         },
@@ -1297,9 +1298,33 @@
             ]
         },
 
-        "reads": [
-            "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
-        ]
+        "reads": ["heads", "pairs", "ratings", "samples", "series", "stations"]
+    },
+    {
+        "kind" : "table",
+        "name" : "modeled",
+
+        "says":
+            "Sets each gauge's fitted tide at the instant of each pass it pairs with against the FES2022 tide the pass's kept samples carry, once for each pass as `PassHeightSchema.preferred` keeps it, giving the mean and the standard deviation of the difference at each gauge whose fit reads at least two passes, leaving out each pass whose kept samples carry no FES2022 tide",
+
+        "process": {
+            "named"      : false,
+            "summary"    :
+                "Sets each gauge's fitted tide at its passes against the FES2022 ocean tide the pass's kept samples carry, as a table with one row per gauge.",
+            "fetched"    : [],
+            "operations" : []
+        },
+
+        "promises": {
+            "model"     : "ModeledSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`deviation` is 0 or more",
+                "`passes` is 2 or more", "No column is ever empty",
+                "It carries exactly its 4 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["traces"]
     },
     {
         "kind"     : "object",
@@ -1347,9 +1372,11 @@
             "sentences" : [
                 "No two rows share the same `station`, `cycle_number`, and `pass_number`",
                 "`gap_minutes` is 0 or more",
+                "`product` is `l2` or `l3`",
+                "`stream`, where filled, is `forward` or `reproc`",
                 "`tide_error`, where filled, is 0 or more",
-                "Only `tide_error`, `tide_level_navd88`, and `residual` may be empty",
-                "It carries exactly its 9 columns, each of its declared type"
+                "Only `stream`, `tide_error`, `tide_level_navd88`, and `residual` may be empty",
+                "It carries exactly its 11 columns, each of its declared type"
             ]
         },
 
@@ -1472,11 +1499,13 @@
         "promises": {
             "model"     : "PairSchema",
             "sentences" : [
-                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
                 "`gap_minutes` is 0 or more",
+                "`product` is `l2` or `l3`",
+                "`stream`, where filled, is `forward` or `reproc`",
                 "`tide_error`, where filled, is 0 or more",
-                "Only `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
-                "It carries exactly its 13 columns, each of its declared type"
+                "Only `stream`, `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
+                "It carries exactly its 15 columns, each of its declared type"
             ]
         },
 
@@ -1689,7 +1718,7 @@
         "name" : "residuals",
 
         "says":
-            "Summarizes each gauge's residuals by the statistics the comparisons of SWOT with gauges report, each difference rounded to a tenth of a millimeter and the correlation to four places, over the passes the screen keeps, beside how many passes it keeps and how many it screens out, whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
+            "Summarizes each gauge's residuals on each product and stream apart by the statistics the comparisons of SWOT with gauges report, each difference rounded to a tenth of a millimeter and the correlation to four places, over the passes the screen keeps, beside how many passes it keeps and how many it screens out, whether the gauge is an anchor, the tier the lab rates it in, and whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis does",
 
         "process": {
             "named"      : false,
@@ -1723,21 +1752,24 @@
         "promises": {
             "model"     : "ResidualSchema",
             "sentences" : [
-                "No two rows share a `station`",
+                "No two rows share the same `station`, `product`, and `stream`",
                 "`correlation`, where filled, lies between −1 and 1",
                 "`deviation`, where filled, is 0 or more",
+                "`level_sigma`, where filled, is 0 or more",
                 "`mad` is 0 or more",
                 "`mean_absolute` is 0 or more",
                 "`passes` is 1 or more",
+                "`product` is `l2` or `l3`",
                 "`rmsd` is 0 or more",
                 "`screened` is 0 or more",
+                "`stream`, where filled, is `forward` or `reproc`",
                 "`tier` is `dropped`, `high`, `lower`, or `pending`",
-                "Only `correlation` and `deviation` may be empty",
-                "It carries exactly its 13 columns, each of its declared type"
+                "Only `correlation`, `deviation`, `level_sigma`, and `stream` may be empty",
+                "It carries exactly its 16 columns, each of its declared type"
             ]
         },
 
-        "reads": ["pairs", "ratings", "stations"]
+        "reads": ["heights", "pairs", "ratings", "stations"]
     },
     {
         "kind"     : "object",
@@ -1913,7 +1945,7 @@
                 "runs"     : ["Samples.nearby"],
                 "settings" : [
                     {"default": 5000, "name": "radius_m"},
-                    {"default": "ssh_karin_2", "name": "height"},
+                    {"default": "tide_free_height", "name": "height"},
                     {"default": "good", "name": "quality_flag"},
                     {
                         "name"    : "surfaces",
@@ -2337,7 +2369,7 @@
         "promises": {
             "model"     : "TraceSchema",
             "sentences" : [
-                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
                 "`cross_track_distance`, where filled, lies between −60,000 and 60,000",
                 "`half_swath`, where filled, is `left` or `right`",
                 "`mad` is 0 or more",
@@ -2346,14 +2378,15 @@
                 "`sample_uncertainty`, where filled, is 0 or more",
                 "`samples` is 1 or more",
                 "`spread_excess`, where filled, is 0 or more",
+                "`stream`, where filled, is `forward` or `reproc`",
                 "`uncertainty`, where filled, is 0 or more",
                 "`uncertainty_analytic`, where filled, is 0 or more",
                 "`uncertainty_bootstrap`, where filled, is 0 or more",
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`gap_minutes` is 0 or more",
                 "`tide_error`, where filled, is 0 or more",
-                "Only `cross_track_distance`, `frame_shift`, `geoid_height`, `gnss_station`, `half_swath`, `height_navd88`, `land_shift`, `rate_up_nad83`, `sample_uncertainty`, `spread_excess`, `uncertainty`, `uncertainty_analytic`, `uncertainty_bootstrap`, `uncertainty_swot`, `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
-                "It carries exactly its 36 columns, each of its declared type"
+                "`cycle_number`, `pass_number`, `height_ellipsoid`, `height_navd88_2010`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, `time_start`, `gap_minutes`, `gauge_navd88`, `level_navd88`, `residual`, `northbound`, and `screened` are never empty",
+                "It carries exactly its 39 columns, each of its declared type"
             ]
         },
 

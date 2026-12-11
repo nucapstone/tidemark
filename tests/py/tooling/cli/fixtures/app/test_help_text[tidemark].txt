@@ -16,9 +16,8 @@ surface heights against the water levels Maine's tide gauges record.
 │              Each definition sits on one line with a blank line between two  │
 │              of them, ready to paste beneath the text that cites it.         │
 │ clean        Removes every entry under data/ except data/provided/, which    │
-│              holds the stakeholder's files, data/runs/, which holds the      │
-│              record of each run, and .gitkeep, which keeps the directory in  │
-│              git.                                                            │
+│              holds the stakeholder's files, and data/runs/, which holds the  │
+│              record of each run.                                             │
 │ compare      Rebuilds the comparison of SWOT with the gauges the package     │
 │              ships from the passes tidemark fetch swot kept and the series   │
 │              tidemark fetch gauges kept, meaning the statistics of each      │

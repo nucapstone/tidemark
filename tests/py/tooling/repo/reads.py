@@ -24,6 +24,7 @@ The blob id git gives a file holding `A=1` and a newline.
 """
 
 pytestmark = mark.reads(
+    "src/tidemark/tooling/repo/objects.py",
     "src/tidemark/tooling/repo/reads.py",
     "src/tidemark/tooling/startup"
 )
