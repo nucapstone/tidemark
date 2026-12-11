@@ -574,7 +574,15 @@ def test_an_unpatched_advisory_is_ignored(
         for advisory in ignored
     ]
     assert " ".join(
-        ["bun audit --cwd docs", *(f"--ignore={advisory}" for advisory in ignored)]
+        [
+            "bun audit --cwd docs",
+            *(
+                f"--ignore=GHSA-{advisory}"
+                if advisory.startswith("CVE-")
+                else f"--ignore={advisory}"
+                for advisory in ignored
+            )
+        ]
     ) in made
 
 
@@ -908,7 +916,7 @@ def test_the_task_reads_each_advisory_from_github(
 
     assert ran.returncode == status
     assert (lifted in ran.stderr) == (status == 1)
-    assert (f"bun audit --cwd docs --ignore={advisory}" in calls()) == (status == 0)
+    assert (f"bun audit --cwd docs --ignore={ignored}" in calls()) == (status == 0)
 
 
 @mark.parametrize(
