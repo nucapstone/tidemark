@@ -231,12 +231,16 @@ class Pack(StrEnum):
     any other.
 
     `CATALOG` holds the service answers the station catalog was last rebuilt
-    from.
+    from, and `COOPS_PREDICTIONS` the predicted tide NOAA's CO-OPS Data API
+    gave at each harmonic station a head reads, leaving the EC2015 database
+    `data:fetch:tides` also keeps in `data/gauges/` out of every release,
+    since its terms state no right to redistribute it.
     """
 
     CATALOG            = auto()
     COAST              = auto()
     COOPS              = auto()
+    COOPS_PREDICTIONS  = "coops-predictions"
     ERDDAP             = auto()
     GEOID              = auto()
     GNSS               = auto()
@@ -307,6 +311,7 @@ class Pack(StrEnum):
             Pack.CATALOG            : ("catalog", Unit.RESPONSE),
             Pack.COAST              : ("OpenStreetMap", Unit.COASTLINE),
             Pack.COOPS              : ("NOAA", Unit.MONTH),
+            Pack.COOPS_PREDICTIONS  : ("NOAA prediction", Unit.YEAR),
             Pack.ERDDAP             : ("ERDDAP", Unit.RANGE),
             Pack.GEOID              : ("GEOID18", Unit.GRID),
             Pack.GNSS               : ("NGL", Unit.TABLE),
@@ -339,6 +344,7 @@ class Pack(StrEnum):
         task = {
             Pack.COAST              : "data:fetch:coast",
             Pack.COOPS              : "data:fetch:gauges",
+            Pack.COOPS_PREDICTIONS  : "data:fetch:tides",
             Pack.ERDDAP             : "data:fetch:gauges",
             Pack.GEOID              : "data:fetch:geoid",
             Pack.GNSS               : "data:fetch:gnss",
@@ -357,10 +363,9 @@ class Pack(StrEnum):
         writes it under `refresh`, into the waves `tidemark update` runs,
         each wave's commands at once and the waves in turn. The first wave
         holds every fetch of a tar `pooled` leaves out, each printing its
-        lines behind its task's name, beside `data:fetch:tides`, which fills
-        no tar, and each fetch of a `pooled` tar then runs alone, skipping
-        its dependencies, since the coastline each SWOT fetch cuts to runs
-        in the first.
+        lines behind its task's name, and each fetch of a `pooled` tar then
+        runs alone, skipping its dependencies, since the coastline each SWOT
+        fetch cuts to runs in the first.
 
         Returns:
             The waves in the order they run, each naming its commands in
@@ -387,9 +392,6 @@ class Pack(StrEnum):
                 *(("--skip-deps", [command]) for command in apart)
             ]
         ]
-        tides = "mise run --output=prefix data:fetch:tides"
-        waves[0][f"{tides} --refresh" if refresh else tides] = ()
-
         return waves
 
     def matching(self, names: Iterable[str]) -> list[str]:
