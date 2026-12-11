@@ -6,7 +6,7 @@ Each time the Surface Water and Ocean Topography (*SWOT*) satellite passes over 
 
 The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://doi.org/10.5067/SWOT-SSH-D) product, Version D[^swot2025], and the fetch reads two of the four files the archive publishes for each pass. The Expert file, on a 2 km grid, carries every variable of the Basic and WindWave files beside the terms of each correction, whereas the Unsmoothed file, on a grid of about 250 meters, keeps the heights KaRIn measures before they are smoothed onto the coarser grid. Beside them, the fetch reads AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, which AVISO [builds from the same Level 2 heights](#level-3-s-differences).
 
-The Expert file takes every pass, from the first the archive holds to the newest, whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within 20 km under `unsmoothed-reach-m`, the widest search radius the sweep's grid lists, where the 50 km of the 2 km file is a radius [The Moving Water](../studies/water.md#its-measured-size) reports. That grid holds 64 times as many samples as the 2 km one over the same water, so the narrower reach keeps the table small, which the fetch [keeps in one file per pass](#the-samples-table). The search radius `radius-m` can be no wider than either reach.
+The Expert file takes every pass, from the first the archive holds to the newest, whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within 10 km under `unsmoothed-reach-m`, the farthest from a gauge any reading of them takes a sample, where the 50 km of the 2 km file is a radius [The Moving Water](../studies/water.md#its-measured-size) reports. That grid holds 64 times as many samples as the 2 km one over the same water, so the narrower reach keeps the table small, which the fetch [keeps in one file per pass](#the-samples-table). The search radius `radius-m` can be no wider than either reach.
 
 The drawing paints one pass at Portland by each product's own values, Level 2's[^swot2025] in meters above the ellipsoid and Level 3's[^aviso2024] as the anomaly in centimeters, with one step of color the same height of water under both. A press on a product paints the map with its samples, and [`mise run docs:render`](../reproduce/tasks.md#docs) regenerates what it draws.
 
@@ -17,8 +17,8 @@ Each product the fetch reads, its grid, its reach, and the size of a part in meg
 | **Product** | **Served By** | **Grid** | **Reach** | **A Part** |
 |---|---|---|---|---|
 | Level 2 Expert | *PO.DAAC's OPeNDAP service* | 2 km | 50 km | *About 0.3 MB* |
-| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 20 km | *About 3.0 MB* |
-| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 20 km | *About 3.4 MB* |
+| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 10 km | *About 3.0 MB* |
+| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 10 km | *About 3.4 MB* |
 
 <!-- /tidemark-products -->
 

@@ -908,7 +908,7 @@ def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
         "swot-l3-unsmoothed.tar.zst"
     )
     assert result.unwrapped.endswith(
-        f"{ledger(fetched=1, listed=1, reach_km=20, samples=9)} "
+        f"{ledger(fetched=1, listed=1, reach_km=10, samples=9)} "
         "Read tidemark.fyi/data/swot"
     )
     assert read_parquet(Samples.over().tables).height == 9
@@ -1245,7 +1245,7 @@ def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_repro
     assert ledger(
         fetched  = 0,
         listed   = 1,
-        reach_km = 20,
+        reach_km = 10,
         replaced = 1,
         samples  = 9
     ) in result.unwrapped
@@ -1297,7 +1297,7 @@ def test_a_refresh_requests_every_pass_and_reads_no_release(
     assert ledger(
         fetched   = fetched,
         listed    = 1,
-        reach_km  = 20,
+        reach_km  = 10,
         refreshed = refreshed,
         samples   = 9
     ) in result.unwrapped

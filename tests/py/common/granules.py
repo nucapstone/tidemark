@@ -40,7 +40,7 @@ FLAGS      = {
     "height_cor_xover_qual" : "good suspect bad",
     "rain_flag"             : "no_rain probable_rain rain no_data"
 }
-LATITUDE  = [[41.0] * 5, [44.39] * 5, [44.45] * 5, [41.5] * 5]
+LATITUDE  = [[41.0] * 5, [44.39] * 5, [44.43] * 5, [41.5] * 5]
 LONGITUDE = [[291.8, 291.9, 291.7, 298.0, nan]] * 4
 NADIR     = {
     "longitude_nadir"  : [291.5] * 4,
@@ -392,7 +392,7 @@ def packed(
     `right`, with every line moved 14 degrees south where `remote` is set.
 
     Each group is four lines by five pixels over the Bar Harbor gauge. On
-    the second and third lines the first three pixels sit within 20 km of
+    the second and third lines the first three pixels sit within 10 km of
     it, the fourth sits far to the east, and the fifth has no position,
     whereas the first and last lines sit far to the south. Positions and
     one height are packed as whole numbers, longitudes run from 0 to 360,

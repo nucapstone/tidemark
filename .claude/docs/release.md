@@ -185,7 +185,7 @@ Each release spans one Zstandard tar for each source the analysis or a page read
 
 ### The Reach
 
-Each SWOT file keeps every pass within a reach of a gauge, the defaults `reach_m` and `unsmoothed_reach_m` hold in `tidemark.analysis.pipeline.config`. The 2 km files keep 50 km, the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km, and the 250 meter Unsmoothed files keep 20 km, the widest search radius the sweep's grid lists. The tars therefore carry every sample a search radius up to its file's reach reads, and `reach_m` stays at 50 km, since a narrower one would shrink the 2 km tars only by changing what the analysis can read.
+Each SWOT file keeps every pass within a reach of a gauge, the defaults `reach_m` and `unsmoothed_reach_m` hold in `tidemark.analysis.pipeline.config`. The 2 km files keep 50 km, the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km, and the 250 meter Unsmoothed files keep 10 km, the farthest any reading of them takes a sample from. The tars therefore carry every sample a search radius up to its file's reach reads, and `reach_m` stays at 50 km, since a narrower one would shrink the 2 km tars only by changing what the analysis can read.
 
 ### The Credits
 
