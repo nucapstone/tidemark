@@ -156,9 +156,10 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     `mise generate install-script` it prints the file `GENERATED` names,
     `docs/public/mise` where it names none, and as `gh` it runs the real
     `gh` where `LIVE` is set and otherwise prints the advisory's GHSA id,
-    the path's last segment with `GHSA-` before a CVE id, then `PATCHED`,
-    which stands for the packages and releases its `--jq` filter reads from
-    an advisory.
+    the path's last segment with `GHSA-` before a CVE id, then `LISTED`, the
+    count of packages the advisory lists (1 unless a case sets another),
+    then `PATCHED`, which stands for the packages and releases its `--jq`
+    filter reads from an advisory.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -182,7 +183,7 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         f'[ "${{0##*/}}" = gh ] && [ -n "$LIVE" ] && exec "{GH}" "$@"\n'
         '[ "${0##*/}" = gh ] && for last; do :; done && '
         "id=${last##*[/=]} && case $id in CVE-*) id=GHSA-$id ;; esac && "
-        'printf "%s %s" "$id" "$PATCHED"\n'
+        'printf "%s %s %s" "$id" "${LISTED:-1}" "$PATCHED"\n'
         "exit 0\n",
         "bun",
         "gh",
@@ -515,6 +516,30 @@ def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
     assert f"A release now patches {ADVISORY}, so delete it" in ran.stderr
     assert "from AUDIT_IGNORE in .mise/config.toml" in ran.stderr
     assert "lift picomatch to 4.0.8" in ran.stderr
+
+    for call in calls():
+        with subtests.test(call=call):
+            assert not call.startswith("bun audit")
+
+
+def test_an_advisory_listing_no_package_fails_the_task_naming_it(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch,
+    subtests    : Subtests
+):
+    """
+    Pins that the task fails before `bun audit` where an advisory
+    `AUDIT_IGNORE` lists names no package, since no release can patch it,
+    naming the entry.
+    """
+    monkeypatch.setenv("AUDIT_IGNORE", "CVE-2026-0001")
+    monkeypatch.setenv("LISTED", "0")
+    ran = checked(audited)
+
+    assert ran.returncode == 1
+    assert "CVE-2026-0001, which AUDIT_IGNORE lists" in ran.stderr
+    assert "lists no package" in ran.stderr
 
     for call in calls():
         with subtests.test(call=call):

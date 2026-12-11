@@ -88,7 +88,7 @@ run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d 
 timeout     = "5s"
 
 [env]
-AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf CVE-2026-124249" # A ReDoS in picomatch, reached only through the site's development tools, and the expired cookies `http.cookiejar` keeps in Python 3.15.2, neither with a release that fixes it
+AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf" # A ReDoS in picomatch, reached only through the site's development tools, with no release that fixes it
 BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 HOOKS_STATE_DIR           = "{{config_root}}/.cache/ledger"
 NODE_COMPILE_CACHE        = "{{config_root}}/.cache/node"

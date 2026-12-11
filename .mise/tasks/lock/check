@@ -132,7 +132,7 @@ while read -r advisory tool version; do
       --jq '
         (if type == "array" then first // error("no advisory") else . end)
         | [.vulnerabilities[] | select(.first_patched_version)] as $patched
-        | "\(.ghsa_id) \($patched | map("\(.package.name) to \(.first_patched_version)") | join(", "))"
+        | "\(.ghsa_id) \(.vulnerabilities | length) \($patched | map("\(.package.name) to \(.first_patched_version)") | join(", "))"
       ' \
       "$path"
   ) || {
@@ -140,7 +140,13 @@ while read -r advisory tool version; do
     exit 1
   }
   ghsa=${read%% *}
+  read=${read#* }
+  listed=${read%% *}
   patched=${read#* }
+  [[ $listed != 0 ]] || {
+    echo "$advisory, which AUDIT_IGNORE lists in .mise/config.toml, lists no package, so no release can patch it and its entry never expires: delete it" >&2
+    exit 1
+  }
   [[ -z "$patched" ]] || {
     echo "A release now patches $advisory, so delete it from AUDIT_IGNORE in .mise/config.toml and lift $patched" >&2
     exit 1
