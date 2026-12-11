@@ -14,10 +14,10 @@ import { Shelf }                  from './shelf.tsx'
  * the clone fills as its tars light, from empty once a reader first sees the
  * figure. Pressing a tar unpacks it and every tar after it again, so the
  * strip ends with every tar lit, and the strip's own press unpacks them all
- * again, while the strip takes no press where the site's drawings are
- * paused, since a press then changes nothing. Every place shows filled while the site's drawings hold and
- * before script runs. The overview's table of the data the project keeps,
- * which the figure stands over, stays folded shut beneath it.
+ * again. Where the site's drawings are paused the strip takes no press, since
+ * a press then changes nothing. Every place shows filled while the site's
+ * drawings hold and before script runs. The overview's table of the data the
+ * project keeps, which the figure stands over, stays folded shut beneath it.
  */
 export const FreshClone = defineComponent({
   name: 'FreshClone',

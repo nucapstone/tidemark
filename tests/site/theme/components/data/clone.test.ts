@@ -21,14 +21,13 @@ afterAll(() => {
 })
 
 import { DURATIONS, PAUSES } from '@tidemark/kit/drawing'
-import { useMotion }         from '@tidemark/kit/motion'
 
 import { GLOSSARY }                                from '../../../../../docs/.vitepress/lib/glossary/entries.ts'
 import { HOLDINGS, PUBLISHERS, holdingOf }         from '../../../../../docs/.vitepress/lib/shared/data/holdings.ts'
 import * as clone                                  from '../../../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { FreshClone }                              from '../../../../../docs/.vitepress/theme/components/data/clone.tsx'
 import { cloned, overview, unpacking }             from '../../../common/front/front.ts'
-import { after, asking, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
+import { after, asking, holding as hold, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
 
 Object.assign(site.frontmatter, overview)
 
@@ -212,7 +211,6 @@ describe('unpacking the clone once seen', () => {
     await after(unpacking.pace.beat * unpacking.total)
     expect([unlit(figure), emptied(figure)]).toStrictEqual([[], []])
   })
-
 })
 
 describe('a place partway unpacked', () => {
@@ -262,14 +260,12 @@ describe('pressing the strip', () => {
   })
 
   test('renders no button while the site’s drawings are paused, and restores each once they play', async () => {
-    const motion = useMotion()
-    motion.choice.value = 'paused'
-    const figure = placed()
-    const again  = () => figure.findAll('button').filter(one => one.text() === 'Unpack again').length
-    const paused = [tarsOn(figure).length, again()]
-    motion.choice.value = 'playing'
-    await nextTick()
-    expect([paused, tarsOn(figure).length > 0, again()]).toStrictEqual([[0, 0], true, 1])
+    const figure  = placed()
+    const presses = () => [tarsOn(figure).length > 0, figure.findAll('button').some(one => one.text() === 'Unpack again')]
+    await hold()
+    const paused = presses()
+    await hold(false)
+    expect([paused, presses()]).toStrictEqual([[false, false], [true, true]])
   })
 })
 
@@ -291,7 +287,6 @@ describe('holding the site’s drawings', () => {
     expect([noteOf(figure), emptied(figure)])
       .toStrictEqual([`${unpacking.count} of ${unpacking.count} tars unpacked`, []])
   })
-
 })
 
 describe('the figure', () => {
