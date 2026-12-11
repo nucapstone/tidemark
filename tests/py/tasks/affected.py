@@ -327,8 +327,10 @@ def test_the_site_run_takes_the_commit_the_branch_left_main_at(
     Pins that `vitest --changed` receives the merge base with `origin/main`
     where that ref stands, and the parent commit where it does not.
     """
-    (repository.root / "node_modules").mkdir(parents=True)
-    (repository.root / "node_modules/.bin").symlink_to(placed('echo "$*"\n', "vitest"))
+    (repository.root / "docs/node_modules").mkdir(parents=True)
+    (
+        repository.root / "docs/node_modules/.bin"
+    ).symlink_to(placed('echo "$*"\n', "vitest"))
     main = repository.committed({"docs/kit/a.ts": "1\n"})
     if tracked:
         repository.git("update-ref", "refs/remotes/origin/main", main)

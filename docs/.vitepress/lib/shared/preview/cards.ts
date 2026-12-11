@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { get, index, ls, put, rm } from 'cacache'
 
-import manifest                                  from '../../../../../package.json' with { type: 'json' }
+import manifest                                  from '../../../../package.json' with { type: 'json' }
 import { cacheDir }                              from '../site/paths.ts'
 import { Kit }                                   from './kit.ts'
 import * as preview                              from './preview.ts'
@@ -17,7 +17,7 @@ import { RENDITIONS, type Rendition, renditionAt } from './renditions.ts'
  * draws every card again.
  */
 const RENDERERS = (['satori', '@resvg/resvg-js', 'sharp'] as const)
-  .map(name => `${name}@${manifest.devDependencies[name]}`)
+  .map(name => `${name}@${manifest.catalog[name]}`)
   .join(' ')
 /**
  * What the key of the entry recording a build's cards opens on, ahead of the
