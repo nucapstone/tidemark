@@ -94,7 +94,6 @@ BUN_RELEASE_AGE           = "259200" # The seconds Bun holds a new release back 
 HOOKS_STATE_DIR           = "{{config_root}}/.cache/ledger"
 NODE_COMPILE_CACHE        = "{{config_root}}/.cache/node"
 NPM_CONFIG_IGNORE_SCRIPTS = "true"
-PLAYWRIGHT_BROWSERS_PATH  = "{{config_root}}/.cache/playwright"
 PROSE_CACHE_DIR           = "{{config_root}}/.cache/prose"
 PYTHONPYCACHEPREFIX       = "{{config_root}}/.cache/pycache"
 TESTMON_DATAFILE          = "{{config_root}}/.cache/testmon/data"

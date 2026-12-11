@@ -24,7 +24,7 @@ The figure below sets a row for each gauge along the coast, each change that mea
 
 <!-- tidemark-jumps-switched -->
 
-With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.6 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 22.7 cm across the switch, by between 5.9 and 46.4 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 14 to 36, and with the correction applied the jumps below leave zero outside their intervals:
+With each product's last correction applied, no switch from reprocessed to forward passes moves SWOT less the gauge across every gauge by more than 1.6 cm, and each 95% interval holds zero. With the correction left out, the Level 2 Unsmoothed heights drop by 22.5 cm across the switch, by between 6.2 and 46.1 cm, so the crossover correction of the forward passes takes up a step their uncorrected heights make. The jump at each gauge spreads wider, since its windows hold 4 to 16 passes where the windows across every gauge hold 14 to 36, and with the correction applied the jumps below leave zero outside their intervals:
 
 - 4.8 cm on Level 3 Unsmoothed at Cutler Farris Wharf, over 10 passes before and 11 after
 - −21.0 cm on Level 2 Unsmoothed at Maine Maritime Museum, Bath, over 5 passes before and 5 after
@@ -39,9 +39,9 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 | **Change** | **Product** | **From** | **To** | **Window** | **Passes** | **Applied** | **Left Out** |
 |---|---|---|---|---|---|---|---|
-| reproc to forward | Level 3 Unsmoothed | 2025-04-29 | 2025-05-05 | 84 days | 34 and 36 | 1.5 (−0.3 to 3.2) | −5.9 (−21.1 to 11.2) |
-| reproc to forward | Level 2 Unsmoothed | 2025-05-17 | 2025-05-26 | 84 days | 30 and 36 | 0.0 (−2.0 to 1.9) | −22.7 (−46.4 to −5.9) |
-| reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 14 and 19 | 1.6 (−1.5 to 3.7) | −4.4 (−43.6 to 27.1) |
+| reproc to forward | Level 3 Unsmoothed | 2025-04-29 | 2025-05-05 | 84 days | 34 and 36 | 1.4 (−0.4 to 3.1) | −6.3 (−21.5 to 10.9) |
+| reproc to forward | Level 2 Unsmoothed | 2025-05-17 | 2025-05-26 | 84 days | 30 and 36 | −0.0 (−2.1 to 1.8) | −22.5 (−46.1 to −6.2) |
+| reproc to forward | Level 2 Expert | 2025-05-17 | 2025-05-26 | 84 days | 14 and 19 | 1.6 (−1.5 to 3.7) | −4.4 (−43.6 to 27.0) |
 
 <!-- /tidemark-jumps-switches -->
 
@@ -53,7 +53,7 @@ With each product's last correction applied, no switch from reprocessed to forwa
 
 The change named *Both sensors raised* left zero inside each gauge's 95% interval with the crossover correction applied, the residual at Machias, radar on Level 2 Unsmoothed moving by 2.7 cm and the residual at Machias, ultrasonic on Level 2 Unsmoothed moving by −9.0 cm over 5 to 7 passes a side, whereas Level 3 Unsmoothed holds too few passes to reach `min-passes` on at least one side.
 
-The change named *Level dropped, cause unknown* left zero outside its gauge's 95% interval with the crossover correction applied, the residual at Town Pier, Jonesport on Level 2 Unsmoothed moving by 40.2 cm and the residual at Town Pier, Jonesport on Level 3 Unsmoothed moving by 41.0 cm over 5 to 12 passes a side.
+The change named *Level dropped, cause unknown* left zero outside its gauge's 95% interval with the crossover correction applied, the residual at Town Pier, Jonesport on Level 2 Unsmoothed moving by 40.6 cm and the residual at Town Pier, Jonesport on Level 3 Unsmoothed moving by 42.8 cm over 9 to 12 passes a side.
 
 <!-- /tidemark-jumps-raised -->
 
@@ -76,8 +76,8 @@ The switches agree with placing that step in the gauge, since each falls months 
 |---|---|---|---|---|---|---|---|---|
 | Both sensors raised | Machias, radar | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | 2.7 (−15.9 to 14.1) | 22.4 (−20.7 to 78.4) |
 | Both sensors raised | Machias, ultrasonic | Level 2 Unsmoothed | 2024-09-27 | 2024-10-02 | 84 days | 7 and 5 | −9.0 (−24.0 to 0.5) | 11.9 (−21.5 to 64.3) |
-| Level dropped, cause unknown | Town Pier, Jonesport | Level 3 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 6 and 12 | 41.0 (31.1 to 46.5) | 77.3 (−47.8 to 120.2) |
-| Level dropped, cause unknown | Town Pier, Jonesport | Level 2 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 5 and 10 | 40.2 (34.6 to 45.7) | 62.2 (−28.1 to 118.8) |
+| Level dropped, cause unknown | Town Pier, Jonesport | Level 3 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 10 and 12 | 42.8 (35.8 to 48.6) | 72.5 (−48.0 to 121.9) |
+| Level dropped, cause unknown | Town Pier, Jonesport | Level 2 Unsmoothed | 2025-10-20 | 2025-10-20 | 84 days | 9 and 10 | 40.6 (35.4 to 45.7) | 62.2 (−32.9 to 119.6) |
 
 <!-- /tidemark-jumps-sensors -->
 
