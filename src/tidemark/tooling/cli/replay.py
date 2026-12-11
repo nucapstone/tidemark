@@ -12,11 +12,11 @@ from tidemark.tooling.repo.replays import Replay
 
 
 def replay(
-    tag    : Annotated[str | None, Parameter(
+    tag   : Annotated[str | None, Parameter(
         help = "The release to replay, by its tag."
     )] = None,
     *,
-    check  : Annotated[bool, Parameter(
+    check : Annotated[bool, Parameter(
         help = (
             "Print the verdict and serve nothing, checking only that no other "
             "process holds a port the replay serves on."

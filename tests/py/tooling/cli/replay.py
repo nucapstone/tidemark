@@ -1,19 +1,19 @@
 """
-Pins the `tidemark replay` command, covering the steps it runs in turn under
-the variables naming the replay, the verdict it prints, and the sites it
-serves once every step passes, with every command answered by
+Pins the `tidemark replay` command, covering the steps it runs in turn
+under the variables naming the replay, the verdict it prints, and the
+sites it serves once every step passes, with every command answered by
 `pytest-subprocess` and the clone and the server stood in for, so no test
 clones, builds, or serves anything.
 """
 
-from common.cli                   import invoke
-from os                           import EX_TEMPFAIL
+from common.cli import invoke
+from os         import EX_TEMPFAIL
 from pytest                       import (
     CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param
 )
 from pytest_subprocess            import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
-from threading                    import Event
+from threading import Event
 
 from tidemark.tooling.cli.replay   import replay
 from tidemark.tooling.repo.replays import Replay
@@ -88,8 +88,8 @@ def stepping(
     named   : list[tuple[str, str]] | None = None
 ):
     """
-    Answers each step the task runs through `fp`, the step `failing` names
-    exiting 1, adding to `named` the directory and the tag each step's
+    Answers each step the command runs through `fp`, the step `failing`
+    names exiting 1, adding to `named` the directory and the tag each step's
     variables name the replay by.
     """
     for step in STEPS:
@@ -124,21 +124,22 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     tag     : str | None
 ):
     """
-    Asserts that the command prepares the clone, runs the seed while the clone
-    installs, then each other step in turn, each under the variables naming
-    the replay's directory and tag, stops at the first step that fails
-    exiting 1, and serves both sites once every step passes, exiting 75
-    where a port taken leaves it serving neither.
+    Asserts that the command prepares the clone, runs the seed while the
+    clone installs, then each other step in turn, each under the variables
+    naming the replay's directory and tag, stops at the first step that
+    fails exiting 1, and serves both sites once every step passes, exiting
+    75 where a port taken leaves it serving neither.
     """
     named = []
     stepping(fp, failing, named)
-    exited = replay(tag)
-    steps  = [call for call in fp.calls if call[:2] == ["mise", "run"]]
 
-    assert (exited, [call[2].removeprefix("site:replay:") for call in steps]) == (
-        status,
-        list(ran)
-    )
+    assert (
+        replay(tag),
+        [
+            call[2].removeprefix("site:replay:")
+            for call in fp.calls if call[:2] == ["mise", "run"]
+        ]
+    ) == (status, list(ran))
     assert asked == ["prepare", "install", *(["serve"] if failing is None else [])]
     assert set(named) == {(str(Replay(tag=tag).directory), tag or "")}
 
@@ -146,11 +147,11 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
 @mark.usefixtures("asked")
 def test_the_replay_installs_while_the_seed_runs(
     fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that the command installs the clone's toolchain and packages while
-    the seed still runs, rather than once it ends.
+    Asserts that the command installs the clone's toolchain and packages
+    while the seed still runs, rather than once it ends.
     """
     installed = Event()
     seeded    = []
@@ -159,6 +160,7 @@ def test_the_replay_installs_while_the_seed_runs(
         callback = lambda process: seeded.append(installed.wait(timeout=10))
     )
     stepping(fp)
+
     def install(replayed: Replay):
         """
         Stands in for the install, marking it done only once the seed has
@@ -179,6 +181,29 @@ def test_the_replay_installs_while_the_seed_runs(
 
     assert replay("1.1.0") == 0
     assert seeded == [True]
+
+
+@mark.usefixtures("asked")
+def test_the_replay_stops_at_a_failed_seed_exiting_1(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that the command runs no step after a seed that exits 1.
+    """
+    stepping(fp, "seed")
+
+    def exited(process: FakePopen, *raised: object):
+        """
+        Waits for the stand-in seed as its `with` block ends, as `Popen`
+        waits for its process there.
+        """
+        process.wait()
+
+    monkeypatch.setattr(FakePopen, "__exit__", exited)
+
+    assert replay("1.1.0") == 1
+    assert fp.call_count(["mise", "run", "site:replay:check"]) == 0
 
 
 @mark.parametrize(
@@ -223,10 +248,10 @@ def test_the_replay_prints_its_verdict_before_serving_and_exits_1_on_a_failed_ch
     verdict : str
 ):
     """
-    Asserts that once every step passes, the task prints whether every check
-    passed, naming each that failed and counting the differing files that
-    feed no visual, serves both sites whatever the checks found, and exits 1
-    where a check failed.
+    Asserts that once every step passes, the command prints whether every
+    check passed, naming each that failed and counting the differing files
+    that feed no visual, serves both sites whatever the checks found, and
+    exits 1 where a check failed.
     """
     stepping(fp)
 

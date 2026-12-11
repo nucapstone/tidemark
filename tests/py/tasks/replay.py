@@ -5,17 +5,11 @@ the sources of its build step, and the files its compare step names.
 
 from common.tasks import TaskLoader
 from json         import loads as parsed
-from os           import EX_TEMPFAIL
 from pathlib      import PurePosixPath
-from pytest            import (
-    CaptureFixture, Config, FixtureRequest, MonkeyPatch, fixture, mark, param
-)
-from pytest_subprocess            import FakeProcess
-from pytest_subprocess.fake_popen import FakePopen
-from subprocess import run
-from threading  import Event
-from tomllib    import loads
-from types      import ModuleType, SimpleNamespace
+from pytest       import CaptureFixture, Config, MonkeyPatch, mark, param
+from subprocess   import run
+from tomllib      import loads
+from types        import SimpleNamespace
 
 from tidemark.tooling.repo.replays import Compared, Differing, Replay
 
@@ -23,6 +17,7 @@ pytestmark = mark.reads(
     ".mise",
     lists = ["docs", "pyproject.toml", "src/tidemark/site/identity/fonts"]
 )
+
 
 def test_the_build_step_reruns_for_a_change_to_any_file_the_site_reads(
     pytestconfig: Config
