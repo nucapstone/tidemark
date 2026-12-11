@@ -474,7 +474,7 @@
                 "runs"     : ["TidalDatabase.over", "Snapshot.of"],
                 "settings" : [
                     {"default": 50000, "name": "reach_m"},
-                    {"default": 10000, "name": "unsmoothed_reach_m"}
+                    {"default": 20000, "name": "unsmoothed_reach_m"}
                 ]
             }]
         },
@@ -593,7 +593,7 @@
                         }
                     },
                     {"default": 50000, "name": "reach_m"},
-                    {"default": 10000, "name": "unsmoothed_reach_m"}
+                    {"default": 20000, "name": "unsmoothed_reach_m"}
                 ]
             }]
         },
@@ -1799,7 +1799,7 @@
                         },
                         {"default": "D", "name": "collection_version"},
                         {"default": 50000, "name": "reach_m"},
-                        {"default": 10000, "name": "unsmoothed_reach_m"}
+                        {"default": 20000, "name": "unsmoothed_reach_m"}
                     ]
                 },
                 {

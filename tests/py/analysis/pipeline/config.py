@@ -192,12 +192,12 @@ def test_a_radius_reaching_past_the_reach_is_refused(field: str):
 def test_the_default_reaches_keep_each_grid_within_the_distance_it_is_read():
     """
     Asserts that a fetch keeps the 2 km samples within 50 km and the 250
-    meter samples within 10 km of a gauge by default, with the default
+    meter samples within 20 km of a gauge by default, with the default
     radius inside both.
     """
     config = PipelineConfig()
 
-    assert (config.reach_m, config.unsmoothed_reach_m) == (50_000, 10_000)
+    assert (config.reach_m, config.unsmoothed_reach_m) == (50_000, 20_000)
     assert config.radius_m <= config.unsmoothed_reach_m
 
 

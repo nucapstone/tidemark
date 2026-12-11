@@ -77,7 +77,7 @@ MEYA = line(
     station   = "MEYA",
     up        = 0.0
 )
-REACHES = {Variant.EXPERT: 50, Variant.UNSMOOTHED: 10}
+REACHES = {Variant.EXPERT: 50, Variant.UNSMOOTHED: 20}
 
 
 @fixture

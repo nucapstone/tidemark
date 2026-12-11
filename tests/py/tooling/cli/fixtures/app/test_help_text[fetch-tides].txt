@@ -300,12 +300,11 @@ and the fields to.
 │                              on the 250 meter grid, meaning PO.DAAC's Level  │
 │                              2 Unsmoothed file and AVISO's Level 3           │
 │                              Unsmoothed product, bounding radius_m as well.  │
-│                              The default of 10,000 meters is the farthest    │
-│                              from a gauge that any reading of this product   │
-│                              takes a sample, the example's 10 km counting a  │
-│                              pass only where it held valid data within it,   │
-│                              so no sample past it is fetched or stored.      │
-│                              [default: 10000]                                │
+│                              The default of 20,000 meters is the widest      │
+│                              search radius the sweep's grid lists, so no     │
+│                              reading of this product takes a sample from     │
+│                              past it, and none is fetched or stored.         │
+│                              [default: 20000]                                │
 │ --window-minutes INT         The most minutes apart the gauge readings on    │
 │                              either side of a pass may sit for the pass to   │
 │                              take the level interpolated between them, by    │

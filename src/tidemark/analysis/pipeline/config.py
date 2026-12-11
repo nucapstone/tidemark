@@ -868,15 +868,14 @@ class PipelineConfig(
     the bootstrap's, which reads any reduction the same way.
     """
 
-    unsmoothed_reach_m: Meters = 10_000
+    unsmoothed_reach_m: Meters = 20_000
     """
     The distance in meters from a gauge within which a fetch keeps the SWOT
     samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2
     Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding
-    `radius_m` as well. The default of 10,000 meters is the farthest from a
-    gauge that any reading of this product takes a sample, the example's
-    10 km counting a pass only where it held valid data within it, so no
-    sample past it is fetched or stored.
+    `radius_m` as well. The default of 20,000 meters is the widest search
+    radius the sweep's grid lists, so no reading of this product takes a
+    sample from past it, and none is fetched or stored.
     """
 
     window_minutes: Annotated[int, Field(ge=1)] = 30
