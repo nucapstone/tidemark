@@ -487,7 +487,7 @@
                         "Do air pressure, wind, river flow, and the load of the tide on the crust explain what is left between the satellite and the gauge?",
 
                     "tried":
-                        "Added each term on its own, scored on cycles held back from any fit: the load of air pressure on the crust, the inverse barometer, wind setup, the velocity head of the current, friction along the river, a drag shared across gauges, the freshwater plume, and the load of the ocean tide under each gauge's sensor.",
+                        "Added each term on its own, scored on cycles held back from any fit: the load of air pressure on the crust, the inverse barometer, wind setup, the velocity head of the current, friction along the river, a drag shared across gauges, the freshwater plume, the sea state read from a buoy, and the load of the ocean tide under each gauge's sensor.",
 
                     "verdict": "failed",
 
@@ -1082,7 +1082,7 @@
                 },
                 {
                     "found":
-                        "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with gains of 0.64 and 0.69 cm.",
+                        "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with a gain of 0.64 cm at Bar Harbor and 0.69 cm at Portland.",
 
                     "key"  : "partner-gauges",
                     "link" : null,

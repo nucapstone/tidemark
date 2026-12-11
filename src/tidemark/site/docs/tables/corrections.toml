@@ -181,7 +181,7 @@ name     = "Weather, Loading, and Water Pushed Toward the Gauge"
 group    = "every"
 verdict  = "failed"
 question = "Do air pressure, wind, river flow, and the load of the tide on the crust explain what is left between the satellite and the gauge?"
-tried    = "Added each term on its own, scored on cycles held back from any fit: the load of air pressure on the crust, the inverse barometer, wind setup, the velocity head of the current, friction along the river, a drag shared across gauges, the freshwater plume, and the load of the ocean tide under each gauge's sensor."
+tried    = "Added each term on its own, scored on cycles held back from any fit: the load of air pressure on the crust, the inverse barometer, wind setup, the velocity head of the current, friction along the river, a drag shared across gauges, the freshwater plume, the sea state read from a buoy, and the load of the ocean tide under each gauge's sensor."
 why      = "Weather and river flow move the water between the satellite's pixels and the gauge in ways the tide tables leave out."
 found    = "None cleared its bar. Each gain fell short of its bar of 0.38 cm, and the sea state read from a buoy made Bar Harbor's datum worse. Retrying them on more data was closed for want of passes, since the pressure load alone would need about 711,000."
 
@@ -354,7 +354,7 @@ verdict  = "open"
 question = "If nearby gauges disagree with the satellite in the same way on one flyover, can that be subtracted at Portland and Bar Harbor?"
 tried    = "Took half the mean recent departure of five surveyed partner gauges on the same flyover and subtracted it at Portland and Bar Harbor."
 why      = "If neighbors show the same error on a flyover, it is not the gauge's, and it can be taken out."
-found    = "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with gains of 0.64 and 0.69 cm."
+found    = "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with a gain of 0.64 cm at Bar Harbor and 0.69 cm at Portland."
 figures  = [{ gauge = "NWLON_8413320", measure = "rmsd" }, { gauge = "NWLON_8418150", measure = "rmsd" }]
 
 [[corrections]]
