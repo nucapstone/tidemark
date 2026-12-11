@@ -66,7 +66,7 @@ export default defineConfig({
 
   webServer: {
     command : `mkdir -p .vitepress/dist/${FOLDER} && cp -n ${PLACEHOLDER} .vitepress/dist/${FOLDER}/${RECORDING.file}; `
-            + `../node_modules/.bin/vitepress serve --port ${port}`,
+            + `node_modules/.bin/vitepress serve --port ${port}`,
     cwd     : docsDir(import.meta.url),
     timeout : 180_000,
     url     : baseURL

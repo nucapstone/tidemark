@@ -26,6 +26,7 @@ from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.gauges.series       import GaugeSeries
 from tidemark.sources.storage.store       import Store
+from tidemark.sources.swot.frames         import Temporality
 
 
 @fixture(scope="session")
@@ -132,6 +133,8 @@ def paired(data: Store) -> Paired:
                     "cycle_number"       : [1] * len(passes),
                     "height_navd88_2010" : [height for _, height in passes],
                     "pass_number"        : list(range(len(passes))),
+                    "product"            : Level.L3,
+                    "stream"             : Temporality.REPROC,
                     "time"               : [utc(2025, 6, 1) + timedelta(
                         minutes = at
                     ) for at, _ in passes]

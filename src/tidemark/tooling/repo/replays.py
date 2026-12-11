@@ -432,9 +432,9 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def vite(self) -> Path:
         """
         Locates the `vite` launcher the clone's own `site:install` placed,
-        under the root `node_modules` in a clone holding the root manifest,
-        and under `docs/node_modules` in a clone of a release tagged while
-        the manifest sat in `docs/`.
+        under `docs/node_modules` in a clone holding the manifest in
+        `docs/`, and under the root `node_modules` in a clone of a release
+        tagged while the manifest sat at the root.
         """
         path = self.clone.path
 
@@ -442,12 +442,12 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             (
                 launcher
                 for launcher in (
-                    path / "node_modules" / ".bin" / "vite",
-                    path / "docs" / "node_modules" / ".bin" / "vite"
+                    path / "docs" / "node_modules" / ".bin" / "vite",
+                    path / "node_modules" / ".bin" / "vite"
                 )
                 if launcher.exists()
             ),
-            path / "node_modules" / ".bin" / "vite"
+            path / "docs" / "node_modules" / ".bin" / "vite"
         )
 
     def check(self) -> dict[Checked, Check]:
@@ -625,6 +625,7 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         else:
             clone = Clone.checkout(self.clone.path)
             store = Store()
+            (clone.path / "data").mkdir(exist_ok=True)
 
             if (runs := clone.path / "data" / store.runs.name).is_symlink():
                 runs.unlink()
