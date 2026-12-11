@@ -20,12 +20,12 @@ sources=(docs/.vitepress tests/site docs/classroom/presentations docs/kit)
 
 mkdir -p "$scratch"
 
-jq --arg rule "$canonical" \
-  'del(.overrides[].rules[$rule])' \
+jq --arg rule "$canonical" --arg modules "$PWD/docs/node_modules" \
+  'del(.overrides[].rules[$rule]) | .jsPlugins |= map($modules + "/" + .)' \
   "$config" > "$scratch/main.json"
-jq --arg rule "$canonical" '{
+jq --arg rule "$canonical" --arg modules "$PWD/docs/node_modules" '{
   categories : {correctness: "off"},
-  jsPlugins,
+  jsPlugins  : (.jsPlugins | map($modules + "/" + .)),
   overrides  : [
     .overrides[]
     | select(.rules | has($rule))
