@@ -16,6 +16,7 @@ from tidemark.analysis.tides.frames    import ConstituentSchema, OutageSchema, R
 from tidemark.analysis.tides.gaps      import Gaps
 from tidemark.analysis.tides.readings  import TidePair
 from tidemark.sources.gauges.frames    import KEY, Placement
+from tidemark.sources.swot.frames      import PassHeightSchema
 
 
 class Fit(NamedTuple):
@@ -134,15 +135,17 @@ class TidePairs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     def outages(self, window_minutes: int) -> DataFrame:
         """
-        Picks out each pass whose readings on either side sit further apart
-        than `window_minutes`, beside its height less the tide's reading of
-        the gauge.
+        Picks out each pass whose readings on either side sit
+        further apart than `window_minutes`, once at each gauge as
+        `PassHeightSchema.preferred` keeps it, beside its height less the
+        tide's reading of the gauge.
 
         Returns:
             The passes, as `OutageSchema` lays them out.
         """
         return (
-            self.read.filter(col("gap_minutes") > window_minutes)
+            PassHeightSchema.preferred(self.read)
+                .filter(col("gap_minutes") > window_minutes)
                      .with_columns(
                          residual = col("height_navd88_2010") - col("tide_level_navd88")
                      )

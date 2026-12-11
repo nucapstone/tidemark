@@ -35,6 +35,7 @@ from tidemark.site.identity.terminal      import documented
 from tidemark.site.identity.values        import Values
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.releases    import Release
+from tidemark.sources.swot.corrections    import Correction
 from tidemark.sources.swot.example        import Example
 from tidemark.sources.swot.products       import Products
 from tidemark.sources.swot.samples        import Samples
@@ -446,6 +447,11 @@ class Outputs(RootModel[list[Output]]):
                 "comparison-",
                 {"outlined": Comparison.outlined}
             ),
+            Region(
+                name     = "heights-corrections",
+                page     = Path("docs/pages/methods/heights.md"),
+                rendered = Correction.tabled
+            ),
             Document.json(
                 command = "compare",
                 name    = "corrections",
@@ -515,6 +521,7 @@ class Outputs(RootModel[list[Output]]):
                     "checked"  : lambda: tides().checked(catalog()),
                     "matched"  : lambda: tides().matched(catalog()),
                     "missed"   : lambda: tides().missed,
+                    "modeled"  : lambda: tides().differed(catalog()),
                     "short"    : lambda: tides().short(catalog()),
                     "unpaired" : lambda: tides().unpaired
                 }
