@@ -1,6 +1,6 @@
 # The Recorded Talk
 
-The talk the team gave about ***Tidemark*** plays here as it was recorded, from this site's own pages and with nothing loaded from a video host. It holds a chapter for each of its slides, and beside the recording it draws the figure the slide shows, from the module the slide itself reads, so a reader can stop the talk and handle a figure that moves on its own in the recording. The slides themselves are the ones [`tidemark present`](../reproduce/commands.md) plays from a clone of the repository.
+The talk the team gave about ***Tidemark*** plays here as it was recorded, from this site's own pages and with nothing loaded from a video host. It holds a chapter for each of its slides, and beside the recording it draws the figure the slide shows, from the module the slide itself reads, so a reader can stop the talk and handle a figure that moves on its own in the recording. The talk holds the findings as of `2.0.0`, so a later release's findings are not in it. The slides themselves are the ones [`tidemark present`](../reproduce/commands.md) plays from a clone of the repository.
 
 ## Watching the Talk
 
