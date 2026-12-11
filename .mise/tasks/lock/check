@@ -1,15 +1,15 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `bunfig.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `.mise/config.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
 
 window=$(
   python -c '
 import re, tomllib
 uv = tomllib.load(open("pyproject.toml", "rb"))["tool"]["uv"].get("exclude-newer")
-bun = tomllib.load(open("bunfig.toml", "rb")).get("install", {}).get("minimumReleaseAge")
+bun = tomllib.load(open(".mise/config.toml", "rb"))["env"].get("BUN_RELEASE_AGE")
 days = re.fullmatch(r"P(\d+)D", str(uv))
-if not days or int(days[1]) * 86400 != bun:
-    print(f"pyproject.toml sets exclude-newer at {uv} and bunfig.toml sets minimumReleaseAge at {bun} seconds, so set both to the same number of days")
+if not days or str(int(days[1]) * 86400) != bun:
+    print(f"pyproject.toml sets exclude-newer at {uv} and .mise/config.toml sets BUN_RELEASE_AGE at {bun} seconds, so set both to the same number of days")
 '
 )
 [[ -z "$window" ]] || { echo "$window" >&2; exit 1; }
@@ -30,9 +30,9 @@ loose=$(
       | add
       | fromjson
       | to_entries
-      | map(select(.key | endswith("ependencies")).value | objects | to_entries[])
+      | map(select(.key | endswith("ependencies") or . == "catalog").value | objects | to_entries[])
       | unique[] as {$key, $value}
-      | select($value | test("^(workspace:\\*|\\d+\\.\\d+\\.\\d+(-[\\w.-]+)?)$") | not)
+      | select($value | test("^(workspace:\\*|catalog:|\\d+\\.\\d+\\.\\d+(-[\\w.-]+)?)$") | not)
       | first(
           (
             $lines[]
@@ -47,11 +47,12 @@ loose=$(
         )
       | "\(.file):\(.line) declares \($key) at \($value), so pin one exact version"
     ' \
-    package.json \
-    docs/kit/package.json
+    docs/package.json \
+    docs/kit/package.json \
+    tests/site/package.json
 )
 [[ -z "$loose" ]] || { echo "$loose" >&2; exit 1; }
-frozen=$(bun install --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
+frozen=$(bun install --cwd docs --minimum-release-age="$BUN_RELEASE_AGE" --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
 pinned=$(
   python -c '
 import tomllib
@@ -125,25 +126,29 @@ while read -r advisory tool version; do
     }
     continue
   fi
-  patched=$(
+  path=/advisories/$advisory
+  [[ $advisory != CVE-* ]] || path="/advisories?cve_id=$advisory"
+  read=$(
     gh api \
       --jq '
-        [.vulnerabilities[] | select(.first_patched_version)]
-        | map("\(.package.name) to \(.first_patched_version)")
-        | join(", ")
+        (if type == "array" then first // error("no advisory") else . end)
+        | [.vulnerabilities[] | select(.first_patched_version)] as $patched
+        | "\(.ghsa_id) \($patched | map("\(.package.name) to \(.first_patched_version)") | join(", "))"
       ' \
-      "/advisories/$advisory"
+      "$path"
   ) || {
     echo "Could not read $advisory, which AUDIT_IGNORE lists in .mise/config.toml and mise audit reports against no pinned tool, from GitHub's API" >&2
     exit 1
   }
+  ghsa=${read%% *}
+  patched=${read#* }
   [[ -z "$patched" ]] || {
     echo "A release now patches $advisory, so delete it from AUDIT_IGNORE in .mise/config.toml and lift $patched" >&2
     exit 1
   }
-  set -- "$@" "--ignore=$advisory"
+  set -- "$@" "--ignore=$ghsa"
 done <<< "$entries"
-bun audit "$@"
+bun audit --cwd docs "$@"
 minimum=$(mise config get --file .mise/config.toml min_version)
 installer=$(mise generate install-script --version "$minimum")
 diff docs/public/mise <(printf '%s\n' "$installer") >&2 || {

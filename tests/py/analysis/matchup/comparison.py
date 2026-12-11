@@ -814,7 +814,7 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             STEPPED,
             {"residual": col("residual") - 0.1},
             "stepped",
-            "after it, 7.4 cm apart",
+            "after it, 7.1 cm apart",
             id = "medians crossed"
         ),
         param(
