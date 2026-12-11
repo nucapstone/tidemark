@@ -91,10 +91,11 @@ def test_the_middle_is_the_median_over_the_anchors_whose_datum_is_trusted(
     median residual of every anchor the comparison does not mark uncertain,
     which leaves out the anchor whose datum reaches past its spread.
     """
-    anchors = Comparison.shipped().residuals.filter(col("anchor") & ~col("uncertain"))
+    shipped = Comparison.shipped().summaries
+    anchors = shipped.filter(col("anchor") & ~col("uncertain"))
 
     assert summary.middle == anchors["median"].median() * 100
-    assert anchors.height < Comparison.shipped().residuals.filter("anchor").height
+    assert anchors.height < shipped.filter("anchor").height
 
 
 def test_the_targets_sentence_counts_the_offsets_and_the_spreads_within_the_goal(
@@ -144,7 +145,7 @@ def test_the_targets_table_lists_each_target_by_label_beside_its_offset_and_spre
     tenth with a true minus sign, then whether each falls within the goal.
     """
     table   = Table.read(summary.table)
-    shipped = Comparison.shipped().residuals.filter(~col("anchor"))
+    shipped = Comparison.shipped().summaries.filter(~col("anchor"))
     figures = {
         station: (median * 100 - summary.middle, mad * 100)
         for station, median, mad in shipped.select(KEY, "median", "mad").iter_rows()

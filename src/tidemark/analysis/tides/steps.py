@@ -5,27 +5,29 @@ split out of the one read of every gauge's series the `pairings` step in
 `tidemark.analysis.matchup.steps` gives: each gauge's fitted constituents,
 how far the tide's reading misses across gaps of each length at the anchors,
 and each pass the window between two readings leaves unpaired beside the
-tide's reading of the gauge. The `checks` step reads each NOAA station's
-series once to set the fit against the constants NOAA publishes and against
-them again over records as short as the low-cost gauges'. The `heads` step
-reads the head of each pass at each gauge `PipelineConfig.heads` names, from
-NOAA's predicted tides the `predictions` step snapshots, from the EC2015
-tidal database the `ec2015` step snapshots, or from GoMOFS's water level the
-`gomofs` step snapshots, for the `pairings` and `measurements` steps to add
-to the gauge's level.
+tide's reading of the gauge. The `modeled` step sets each gauge's fitted
+tide against the FES2022 ocean tide at its passes, and the `checks` step
+reads each NOAA station's series once to set the fit against the constants
+NOAA publishes and against them again over records as short as the low-cost
+gauges'. The `heads` step reads the head of each pass at each gauge
+`PipelineConfig.heads` names, from NOAA's predicted tides the `predictions`
+step snapshots, from the EC2015 tidal database the `ec2015` step snapshots,
+or from GoMOFS's water level the `gomofs` step snapshots, for the `pairings`
+and `measurements` steps to add to the gauge's level.
 """
 
 from hamilton.function_modifiers import cache
-from polars import col
+from polars import Int64, col
 
-from tidemark.analysis.matchup.frames    import Matched
+from tidemark.analysis.matchup.frames    import Matched, TraceFrame
 from tidemark.analysis.matchup.pairing   import gathered
 from tidemark.analysis.pipeline.config   import HeadSource, PipelineConfig
 from tidemark.analysis.pipeline.graph    import checked
 from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
 from tidemark.analysis.tides.databases   import TidalDatabase
-from tidemark.analysis.tides.frames      import ConstituentFrame, GapFrame, HeadFrame, OutageFrame, ReferenceFrame
-from tidemark.analysis.tides.frames      import ReferenceSchema, Referenced, ShortenedFrame, ShortenedSchema
+from tidemark.analysis.tides.frames      import ConstituentFrame, GapFrame, HeadFrame, ModeledFrame, ModeledSchema
+from tidemark.analysis.tides.frames      import OutageFrame, ReferenceFrame, ReferenceSchema, Referenced, ShortenedFrame
+from tidemark.analysis.tides.frames      import ShortenedSchema
 from tidemark.analysis.tides.heads       import Heads, fitted, predicted, synthesized
 from tidemark.analysis.tides.references  import ReferenceCheck
 from tidemark.sources.gauges.catalog     import Catalog
@@ -36,7 +38,7 @@ from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.ratings     import Ratings
 from tidemark.sources.gauges.series      import CoopsSeries, GaugeSeries, fetched
 from tidemark.sources.storage.store      import Snapshot
-from tidemark.sources.swot.frames        import PassHeightFrame
+from tidemark.sources.swot.frames        import PassHeightFrame, PassHeightSchema
 from tidemark.sources.swot.samples       import Samples
 
 
@@ -75,6 +77,41 @@ def gaps(pairings: Matched) -> GapFrame:
                   series gives.
     """
     return pairings["gaps"]
+
+
+@Process(
+    summary = (
+        "Sets each gauge's fitted tide at its passes against the FES2022 ocean tide "
+        "the pass's kept samples carry, as a table with one row per gauge."
+    )
+)
+@checked
+def modeled(traces: TraceFrame) -> ModeledFrame:
+    """
+    Sets each gauge's fitted tide at the instant of each pass it pairs with
+    against the FES2022 tide the pass's kept samples carry, once for each
+    pass as `PassHeightSchema.preferred` keeps it, giving the mean and the
+    standard deviation of the difference at each gauge whose fit reads at
+    least two passes, leaving out each pass whose kept samples carry no
+    FES2022 tide.
+
+    Args:
+        traces: Each pair beside the heights table's row for its pass.
+    """
+    difference = col("tide_navd88") - col("tide_fes")
+
+    return (
+        PassHeightSchema.preferred(traces)
+              .group_by(KEY)
+              .agg(
+                  deviation = difference.std(),
+                  offset    = difference.mean(),
+                  passes    = difference.count().cast(Int64)
+              )
+              .filter(col("passes") >= 2)
+              .select(ModeledSchema.columns())
+              .sort(KEY)
+    )
 
 
 @Process(

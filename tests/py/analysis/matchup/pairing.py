@@ -15,11 +15,12 @@ from polars         import DataFrame, Float64, Int64, String
 from pytest         import approx, mark, param
 
 from tidemark.analysis.matchup.pairing import Pairing, headed
-from tidemark.analysis.pipeline.config import Head, HeadSource, PipelineConfig
+from tidemark.analysis.pipeline.config import Head, HeadSource, Level, PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, QartodFlag
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot, Store
+from tidemark.sources.swot.frames      import Temporality
 
 pytestmark = mark.reads("src/tidemark")
 
@@ -44,6 +45,8 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
             "cycle_number"       : [1],
             "height_navd88_2010" : [1.0],
             "pass_number"        : [0],
+            "product"            : [Level.L3],
+            "stream"             : [Temporality.REPROC],
             KEY    : [BATH],
             "time" : [utc(2025, 6, 1, 0, 0)]
         }
@@ -209,8 +212,10 @@ def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
         "height_navd88_2010" : 1.0,
         "level_navd88"       : approx(0.2),
         "pass_number"        : 0,
+        "product"            : Level.L3,
         "residual"           : approx(0.8),
         "station"            : BATH,
+        "stream"             : Temporality.REPROC,
         "time"               : None
     }
 
@@ -241,6 +246,8 @@ def test_over_levels_a_gauge_across_the_step_it_is_given(data: Store):
     """
     heights = DataFrame(
         {
+            "product"            : [Level.L3] * 2,
+            "stream"             : [Temporality.REPROC] * 2,
             "cycle_number"       : [1, 1],
             "height_navd88_2010" : [1.0, 1.0],
             "pass_number"        : [0, 0],
@@ -278,6 +285,8 @@ def test_over_pairs_a_gauge_with_the_heads_of_its_own_passes(data: Store):
             "cycle_number"       : [1],
             "height_navd88_2010" : [1.0],
             "pass_number"        : [0],
+            "product"            : [Level.L3],
+            "stream"             : [Temporality.REPROC],
             KEY    : [BATH],
             "time" : [utc(2025, 6, 1, 0, 2)]
         }

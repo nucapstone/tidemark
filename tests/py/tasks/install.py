@@ -1,15 +1,15 @@
 """
 Pins when `site:install` runs `bun`, running the task through `mise run
---skip-tools` over a scratch checkout holding the task and the files its
-`sources` name, all written an hour before the first run, behind a stand-in
-for `bun` that records each call in the checkout and makes `node_modules/`
-as an install does, so no case reaches the registry.
+--skip-tools` over a scratch checkout holding the task and the files
+its `sources` name, all written an hour before the first run, behind
+a stand-in for `bun` that records each call in the checkout and makes
+`docs/node_modules/` as an install does, so no case reaches the registry.
 """
 
 from collections.abc import Callable
 from common.hooks    import ROOT
 from common.tasks    import Placer
-from os              import utime
+from os              import environ, utime
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
 from shutil          import copy, copytree
@@ -19,9 +19,16 @@ from time            import time
 pytestmark = mark.reads(".mise")
 
 INSTALLED = [
-    "install --frozen-lockfile --ignore-scripts --silent", "prune --silent"
+    (
+        "install --cwd docs --minimum-release-age=259200 --frozen-lockfile "
+        "--ignore-scripts --silent"
+    ),
+    "prune --cwd docs --silent"
 ]
-SOURCES = ("bun.lock", "docs/kit/package.json", "package.json")
+SOURCES = (
+    "docs/bun.lock", "docs/kit/package.json",
+    "docs/package.json", "tests/site/package.json"
+)
 
 
 @fixture
@@ -39,6 +46,7 @@ def checkout(placed: Placer, tmp_path: Path) -> Path:
     task     = root / ".mise/tasks/site/install"
     hour_ago = time() - 3600
     (root / "docs/kit").mkdir(parents=True)
+    (root / "tests/site").mkdir(parents=True)
     task.parent.mkdir(parents=True)
     copy(ROOT / ".mise/tasks/site/install", task)
     for path in map(root.joinpath, SOURCES):
@@ -48,7 +56,7 @@ def checkout(placed: Placer, tmp_path: Path) -> Path:
 
     placed(
         'echo "$*" >> calls\n'
-        "mkdir -p node_modules\n"
+        "mkdir -p docs/node_modules\n"
         '[ "$1" != "${FAILS:-}" ]\n',
         "bun"
     )
@@ -98,6 +106,7 @@ def run_install(checkout: Path, *words: str) -> CompletedProcess[str]:
         ["mise", "run", "--skip-tools", *words, "site:install"],
         capture_output = True,
         cwd            = checkout,
+        env            = {**environ, "BUN_RELEASE_AGE": "259200"},
         text           = True
     )
 
@@ -128,7 +137,7 @@ def test_a_failed_prune_runs_again_on_the_next_run(
     "change, words",
     [param(changing(source), [], id=source) for source in SOURCES] + [
         param(
-            lambda checkout: (checkout / "node_modules").rename(
+            lambda checkout: (checkout / "docs/node_modules").rename(
                 checkout.parent / "moved"
             ),
             [],
@@ -152,7 +161,7 @@ def test_the_install_runs_again_once_a_source_or_its_output_changes(
     """
     Asserts that a run after an install that passed installs again
     once a manifest, the lockfile, or the task file is written, once
-    `node_modules/` is missing, or under `--force`.
+    `docs/node_modules/` is missing, or under `--force`.
     """
     run_install(checkout)
     change(checkout)
@@ -163,8 +172,8 @@ def test_the_install_runs_again_once_a_source_or_its_output_changes(
 
 def test_a_second_run_with_nothing_changed_installs_nothing(checkout: Path):
     """
-    Asserts that a run after an install that passed, with neither manifest,
-    the lockfile, nor `node_modules/` changed since, runs no `bun` command
+    Asserts that a run after an install that passed, with no manifest, the
+    lockfile, nor `docs/node_modules/` changed since, runs no `bun` command
     and exits 0.
     """
     run_install(checkout)
