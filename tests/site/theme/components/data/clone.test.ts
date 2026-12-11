@@ -21,6 +21,7 @@ afterAll(() => {
 })
 
 import { DURATIONS, PAUSES } from '@tidemark/kit/drawing'
+import { useMotion }         from '@tidemark/kit/motion'
 
 import { GLOSSARY }                                from '../../../../../docs/.vitepress/lib/glossary/entries.ts'
 import { HOLDINGS, PUBLISHERS, holdingOf }         from '../../../../../docs/.vitepress/lib/shared/data/holdings.ts'
@@ -260,6 +261,16 @@ describe('pressing the strip', () => {
     expect(noteOf(figure)).toBe(`0 of ${unpacking.count} tars unpacked`)
   })
 
+  test('renders no button while the site’s drawings are paused, and restores each once they play', async () => {
+    const motion = useMotion()
+    motion.choice.value = 'paused'
+    const figure = placed()
+    const again  = () => figure.findAll('button').filter(one => one.text() === 'Unpack again').length
+    const paused = [tarsOn(figure).length, again()]
+    motion.choice.value = 'playing'
+    await nextTick()
+    expect([paused, tarsOn(figure).length > 0, again()]).toStrictEqual([[0, 0], true, 1])
+  })
 })
 
 describe('holding the site’s drawings', () => {
