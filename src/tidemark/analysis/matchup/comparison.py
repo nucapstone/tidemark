@@ -18,7 +18,7 @@ from typing          import Self
 from tidemark.analysis.geodesy.sphere    import Position
 from tidemark.analysis.matchup.frames    import HourlyFrame, ResidualFrame, ScreenFrame, TraceFrame
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
-from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.config   import Level, PipelineConfig
 from tidemark.analysis.pipeline.graph    import Graph
 from tidemark.analysis.pipeline.promises import Promises
 from tidemark.site.docs.outputs          import Bullets, Table
@@ -29,6 +29,7 @@ from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.series      import Series
 from tidemark.sources.storage.store      import Snapshot
 from tidemark.sources.storage.tables     import Tables
+from tidemark.sources.swot.frames        import Temporality
 from tidemark.sources.swot.origins       import Digests, Origins
 from tidemark.sources.swot.samples       import Samples
 from tidemark.sources.swot.schedule      import Schedule
@@ -151,6 +152,25 @@ class Comparison(ComparedTables):
     traces    : TraceFrame
 
     @property
+    def chosen(self) -> DataFrame:
+        """
+        Picks the product and stream each gauge's figures and sentences
+        read, Level 3 wherever the residuals summarize it, then the one
+        whose screen keeps the most passes, then the reprocessed stream.
+        """
+        return (
+            self.residuals.sort(
+                col("product") == Level.L3,
+                "passes",
+                col("stream") == Temporality.REPROC,
+                descending = True,
+                nulls_last = True
+            )
+            .unique(KEY, keep="first", maintain_order=True)
+            .select(KEY, "product", "stream")
+        )
+
+    @property
     def ledger(self) -> Sheet:
         """
         Lists each table as the ledger `tidemark compare` closes on, naming
@@ -163,7 +183,10 @@ class Comparison(ComparedTables):
                 "hour at a gauge",
                 f"{self.hourly[KEY].n_unique():,} gauges beside a neighbor"
             ),
-            "residuals" : ("gauge", f"{self.residuals['passes'].sum():,} passes"),
+            "residuals" : (
+                "product and stream at a gauge",
+                f"{self.residuals['passes'].sum():,} passes"
+            ),
             "screens"   : (
                 "screen",
                 f"{self.screens['removed'].sum():,} readings removed"
@@ -183,7 +206,7 @@ class Comparison(ComparedTables):
         pass paired there, each once and in order, and how many of its
         passes the screen keeps.
         """
-        return self.traces.group_by(KEY).agg(
+        return self.passes.group_by(KEY).agg(
             kept = (
                 col("screened").not_()
                                .sum()
@@ -193,13 +216,40 @@ class Comparison(ComparedTables):
         )
 
     @property
+    def passes(self) -> DataFrame:
+        """
+        Keeps each pass of the traces read from the product and stream
+        `chosen` picks at its gauge.
+        """
+        return self.traces.join(
+            self.chosen,
+            how         = "semi",
+            nulls_equal = True,
+            on          = [KEY, "product", "stream"]
+        )
+
+    @property
+    def summaries(self) -> DataFrame:
+        """
+        Keeps each gauge's row of the residuals for the product and stream
+        `chosen` picks there.
+        """
+        return self.residuals.join(
+            self.chosen,
+            how         = "semi",
+            nulls_equal = True,
+            on          = [KEY, "product", "stream"]
+        )
+
+    @property
     def traced(self) -> dict[str, object]:
         """
         Writes what the site's findings figures draw of each pass at each
-        gauge, every step its height took to NAVD 88, the gauge's level, the
-        residual, and the height's uncertainty in centimeters, beside the
-        instant to the minute, the cycle, the pass, the product, whether the
-        satellite flew north, and whether the screen sets the pass aside.
+        gauge, every step its height took to NAVD 88, the gauge's level,
+        the residual, and the height's uncertainty in centimeters, beside
+        the instant to the minute, the cycle, the pass, the product and its
+        stream, whether the satellite flew north, and whether the screen
+        sets the pass aside.
 
         Returns:
             Each column under its name in `passes`, one value per pass at a
@@ -211,7 +261,7 @@ class Comparison(ComparedTables):
             "level_navd88", "residual", "uncertainty"
         )
         passes = (
-            self.traces.sort(KEY, "time")
+            self.passes.sort(KEY, "time")
             .select(
                 KEY,
                 "cycle_number",
@@ -219,6 +269,7 @@ class Comparison(ComparedTables):
                 "pass_number",
                 "product",
                 "screened",
+                "stream",
                 (col(centimeters) * 100).round(1),
                 col("time").dt.strftime("%Y-%m-%dT%H:%MZ")
             )
@@ -371,15 +422,17 @@ class Comparison(ComparedTables):
         draw, one entry for each gauge the residuals summarize, in
         centimeters to a tenth and the correlation to a thousandth, beside
         the label the site gives it and the uncertainty of its NAVD 88
-        offset, and the most minutes apart the readings around a pass may
-        sit for the pass to pair. A statistic undefined at a gauge is none.
+        offset, each product and stream the residuals summarize at each
+        gauge, and the most minutes apart the readings around a pass may sit
+        for the pass to pair. A statistic undefined at a gauge is none.
 
         Args:
             catalog: The station catalog naming each gauge.
 
         Returns:
-            The entries under `gauges`, ordered by their key, and the
-            default `window_minutes` under `window`.
+            The entries under `gauges`, ordered by their key, each
+            product and stream's under `pairs`, and the default
+            `window_minutes` under `window`.
         """
         gauges = (
             self.named(catalog)
@@ -415,7 +468,23 @@ class Comparison(ComparedTables):
                 .to_dicts()
         )
 
-        return {"gauges": gauges, "window": PipelineConfig().window_minutes}
+        pairs = (
+            self.residuals.select(
+                KEY,
+                "anchor",
+                (col("median") * 100).round(1),
+                "product",
+                "stream",
+                "uncertain"
+            )
+            .to_dicts()
+        )
+
+        return {
+            "gauges" : gauges,
+            "pairs"  : pairs,
+            "window" : PipelineConfig().window_minutes
+        }
 
     def dropped(self, catalog: Catalog, neighbors: Neighbors) -> str:
         """
@@ -453,26 +522,33 @@ class Comparison(ComparedTables):
         largest RMSD at an anchor with its sign turned, from the lowest
         bias up, beside whether a neighbor accounts for it, under `traced`,
         meaning the gauge is set beside a neighbor and on each side of its
-        record the gauge's level less the neighbor's lies within that RMSD
-        of the median residual with its sign turned.
+        record the gauge's level less the neighbor's, less the neighbor's
+        own median residual, lies within the largest standard deviation of
+        an anchor's residuals of the median residual with its sign turned.
 
         Args:
             catalog: The station catalog naming each gauge.
             neighbors: Each gauge set beside a neighbor.
         """
-        named  = self.named(catalog)
-        bound  = named.filter("anchor")["rmsd"].max()
-        traced = (
+        named   = self.named(catalog)
+        anchors = named.filter("anchor")
+        traced  = (
             (
                 self.sides(catalog, neighbors)
                     .group_by(KEY)
-                    .agg(traced=(col("matched") <= bound).all())
+                    .agg(
+                        traced = (
+                            (col("matched") <= anchors["deviation"].max())
+                            .fill_null(False)
+                            .all()
+                        )
+                    )
                     .filter("traced")
             )[KEY]
         )
 
         return (
-            named.filter(~col("anchor"), col("bias") < -bound)
+            named.filter(~col("anchor"), col("bias") < -anchors["rmsd"].max())
                  .with_columns(traced=col(KEY).is_in(traced))
                  .sort("bias")
         )
@@ -520,22 +596,28 @@ class Comparison(ComparedTables):
             f"{Bullets(items=placed.filter(many == most)['listed'].to_list())}"
         )
 
-    def named(self, catalog: Catalog) -> DataFrame:
+    def named(self, catalog: Catalog, *, every: bool = False) -> DataFrame:
         """
-        Sets each gauge's summary, every difference in centimeters,
-        beside the uncertainty of its NAVD 88 offset in centimeters, under
-        `offset`, and the label the site gives it, under `label`, ordered by
-        the gauge's key. The label is the place the catalog names the gauge
-        by without its state, beside its sensor where another gauge the
-        residuals summarize shares the place. A sentence names the gauge by
-        that place's first part, under `place`, or by the whole place with
-        its town set after an "in", under `located`.
+        Sets each gauge's summary, or under `every` its summary of
+        each product and stream the residuals hold, every difference
+        in centimeters, beside the uncertainty of its NAVD 88 offset in
+        centimeters, under `offset`, and the label the site gives it, under
+        `label`, ordered by the gauge's key. The label is the place the
+        catalog names the gauge by without its state, beside its sensor
+        where another gauge the residuals summarize shares the place. A
+        sentence names the gauge by that place's first part, under `place`,
+        or by the whole place with its town set after an "in", under
+        `located`.
 
         Args:
             catalog: The station catalog naming each gauge.
+            every: Whether to keep every product and stream of each gauge
+                   rather than the one `chosen` picks.
         """
+        summaries = self.residuals if every else self.summaries
+
         return (
-            self.residuals.join(catalog.labeled(self.residuals[KEY]), on=KEY)
+            summaries.join(catalog.labeled(summaries[KEY]), on=KEY)
             .join(
                 catalog.stations.select(KEY, offset="navd88_offset_uncertainty_m"),
                 on = KEY
@@ -652,8 +734,9 @@ class Comparison(ComparedTables):
             f"apart from the targets, and traces each target whose bias sits {FAR} "
             "to the gauge's own published level where a neighboring gauge "
             "accounts for it, meaning on each side of the gauge's record its level "
-            "less the neighbor's lies within the largest anchor RMSD of its median "
-            "residual with the sign turned. Rebuild the table with "
+            "less the neighbor's lies, less the neighbor's own median residual, "
+            "within the largest anchor standard deviation of its median residual "
+            "with the sign turned. Rebuild the table with "
             "[`mise run data:compare`]"
             "(../reproduce/tasks.md#data), and that page's tables follow it "
             "through `mise run docs:render`."
@@ -836,9 +919,9 @@ class Comparison(ComparedTables):
             `matched`, taking the `gap` after the step for the side before
             it, since the residuals level that side onto it.
         """
+        named  = self.named(catalog)
         labels = (
-            self.named(catalog)
-                .select(KEY, "label", "located", "place")
+            named.select(KEY, "label", "located", "place")
                 .join(
                     catalog.stations.select(
                         KEY,
@@ -876,7 +959,7 @@ class Comparison(ComparedTables):
         )
         passes = (
             neighbors.sided(
-                self.traces.filter(~col("screened")).select(KEY, "time", "residual")
+                self.passes.filter(~col("screened")).select(KEY, "time", "residual")
             )
             .group_by(KEY, "side")
             .agg(
@@ -894,6 +977,11 @@ class Comparison(ComparedTables):
                          col("*").exclude(KEY).name.prefix("neighbor_")
                      ),
                      on = "neighbor"
+                 )
+                 .join(
+                     named.select(neighbor=KEY, neighbor_median="median"),
+                     how = "left",
+                     on  = "neighbor"
                  )
                  .with_columns(
                      apart = Reach.RADIUS / 1000 * Position(
@@ -920,6 +1008,7 @@ class Comparison(ComparedTables):
                  .drop(
                      "latitude",
                      "longitude",
+                     "neighbor_median",
                      "neighbor_latitude",
                      "neighbor_longitude"
                  )
@@ -970,12 +1059,14 @@ class Comparison(ComparedTables):
     def statistics(self, anchor: bool, catalog: Catalog) -> str:
         """
         Writes the statistics of each anchor's residuals, or of each
-        target's, as a table of one row for each gauge in the order of its
-        label, the label linking to the offsets page opened on the gauge,
-        the passes the screen keeps and those it screens out beside every
-        difference in centimeters to a tenth and the correlation to a
-        thousandth, each with a true minus sign, a cell left empty where the
-        statistic is undefined.
+        target's, as a table of one row for each product and stream at
+        each gauge, Level 3 before Level 2, the reprocessed stream before
+        the forward one, then in the order of the gauge's label, the label
+        linking to the offsets page opened on the gauge, the passes the
+        screen keeps and those it screens out beside every difference in
+        centimeters to a tenth and the correlation to a thousandth, each
+        with a true minus sign, a cell left empty where the statistic is
+        undefined.
 
         Args:
             anchor: Whether the table covers the anchors or the targets.
@@ -990,20 +1081,30 @@ class Comparison(ComparedTables):
             ("MAD", "mad", 1),
             ("Correlation", "correlation", 3)
         ]
-        gauges = (
-            self.named(catalog)
+        products = {Level.L2: "Level 2", Level.L3: "Level 3"}
+        streams  = {Temporality.FORWARD: "Forward", Temporality.REPROC: "Reprocessed"}
+        gauges   = (
+            self.named(catalog, every=True)
                 .filter(col("anchor") == anchor)
-                .sort("label")
+                .sort(
+                    col("product") == Level.L3,
+                    col("stream") == Temporality.REPROC,
+                    "label",
+                    descending = [True, True, False],
+                    nulls_last = True
+                )
         )
 
         return str(
             Table(
                 headers = [
-                    "Gauge", "Passes", "Screened",
+                    "Product", "Stream", "Gauge", "Passes", "Screened",
                     *(header for header, _, _ in shown)
                 ],
                 rows = [
                     [
+                        products[gauge["product"]],
+                        streams.get(gauge["stream"], ""),
                         f"[{gauge['label']}](offsets.md?gauge={gauge[KEY]})",
                         str(gauge["passes"]),
                         str(gauge["screened"]),

@@ -161,12 +161,12 @@ def test_the_package_holds_a_talk_in_each_folder_holding_a_page(talk: Talk):
     assert [named.name for named in Talk.named()] == ["0.9", "1.0"]
 
 
-def test_the_vite_command_sits_in_the_node_modules_at_the_repository_root(talk: Talk):
+def test_the_vite_command_sits_in_the_node_modules_of_the_docs_folder(talk: Talk):
     """
     Asserts that the Vite command a build runs is the launcher the site's
-    install places under the repository root.
+    install places under `docs/`.
     """
-    assert talk.vite == talk.root / "node_modules" / ".bin" / "vite"
+    assert talk.vite == talk.root / "docs" / "node_modules" / ".bin" / "vite"
 
 
 @mark.parametrize(
