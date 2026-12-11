@@ -38,11 +38,11 @@ TOOL = (
 def linted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Linter:
     """
     Builds a scratch repository holding three scripts, a configuration, and
-    the two stand-ins under `node_modules/.bin`, and returns a runner of the
+    the two stand-ins under `docs/node_modules/.bin`, and returns a runner of the
     task from its root.
     """
     for name in ("oxlint", "stylelint"):
-        stand = tmp_path / "node_modules/.bin" / name
+        stand = tmp_path / "docs/node_modules/.bin" / name
         stand.parent.mkdir(exist_ok=True, parents=True)
         stand.write_text(TOOL)
         stand.chmod(0o755)
