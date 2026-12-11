@@ -5,8 +5,7 @@ build is out of date and then serves on this machine, beside `Stop`, the
 place in a talk the browser opens it at.
 """
 
-from hashlib    import sha256
-from json       import loads
+from json       import dumps, loads
 from pathlib    import Path
 from pydantic   import BaseModel, Field
 from re         import fullmatch
@@ -15,6 +14,7 @@ from typing     import ClassVar, Self
 
 from tidemark.site.identity.terminal import Failure, Item, Sheet
 from tidemark.sources.storage.store  import Store
+from tidemark.tooling.repo.objects   import hashed
 
 
 class Stop(BaseModel, extra="forbid", frozen=True):
@@ -62,8 +62,8 @@ class Talk(BaseModel, extra="forbid", frozen=True):
     `.cache/presentations/` into a folder of the same name, which holds
     `read.json`, every file the build read or can inline by its path from
     the repository's root, as the package's Vite configuration lists them,
-    `read.sha256`, the digest of those files once the build finished, and
-    `slides.json`, the beats of each slide by name, in order.
+    `read.ids.json`, the blob id of each of those files once the build
+    finished, and `slides.json`, the beats of each slide by name, in order.
     """
 
     name: str
@@ -96,29 +96,6 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         return self.root / self.package / "config" / "vite.config.ts"
 
     @property
-    def digest(self) -> str | None:
-        """
-        Hashes every file the last build read, each by its path and its
-        bytes, in the order `read.json` lists them, a file gone since
-        counting as empty.
-
-        Returns:
-            The SHA-256 digest in hexadecimal, or `None` where no build has
-            listed what it read.
-        """
-        if not self.listing.is_file():
-            return None
-
-        hashed = sha256()
-
-        for name in self.files:
-            path = self.root / name
-            hashed.update(name.encode())
-            hashed.update(path.read_bytes() if path.is_file() else b"")
-
-        return hashed.hexdigest()
-
-    @property
     def files(self) -> list[str]:
         """
         Lists every file the last build read or can inline, by its path from
@@ -132,6 +109,14 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         Locates the talk's own folder, which holds its page.
         """
         return self.root / self.package / self.name
+
+    @property
+    def ids(self) -> dict[str, str]:
+        """
+        Gives each file the last build read the blob id `git hash-object`
+        computes for it, a file gone since holding none.
+        """
+        return hashed(self.files, self.root)
 
     @property
     def ledger(self) -> Sheet:
@@ -178,21 +163,27 @@ class Talk(BaseModel, extra="forbid", frozen=True):
     def stale(self) -> bool:
         """
         Tells whether the talk needs building, where no whole build stands
-        or a file the last build read has changed since.
+        or a file the last build read has changed or gone since.
         """
-        parts = (self.built / "index.html", self.outline, self.stamp)
-
-        return (
-            not all(part.is_file() for part in parts)
-            or self.stamp.read_text(encoding="utf-8") != self.digest
+        parts = (
+            self.built / "index.html",
+            self.listing, self.outline, self.stamp
         )
+
+        if not all(part.is_file() for part in parts):
+            return True
+
+        try:
+            return loads(self.stamp.read_text(encoding="utf-8")) != self.ids
+        except ValueError:
+            return True
 
     @property
     def stamp(self) -> Path:
         """
-        Locates the digest the last build recorded of every file it read.
+        Locates the blob ids the last build recorded of every file it read.
         """
-        return self.built / "read.sha256"
+        return self.built / "read.ids.json"
 
     @property
     def vite(self) -> Path:
@@ -206,7 +197,7 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         """
         Builds the talk with Vite under the package's configuration, from
         `docs/`, with the site's packages installed there, and records the
-        digest of every file the build read once it succeeds.
+        blob id of every file the build read once it succeeds.
 
         Returns:
             The finished build, its output held for a failure to print.
@@ -214,7 +205,7 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         built = self.invoked("build")
 
         if not built.returncode:
-            self.stamp.write_text(self.digest or "", encoding="utf-8")
+            self.stamp.write_text(dumps(self.ids), encoding="utf-8")
 
         return built
 
