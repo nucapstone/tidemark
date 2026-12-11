@@ -87,7 +87,7 @@ A published draft skips every check but the last, since the run goes straight to
 7. Uploads each pinned file the draft does not carry under its digest, as `Packs.differing` names them, linked under its own name out of `.cache/releases/`, beside `site.tar`, so a file listing another digest or none, or in another state, is replaced, and a file the draft already carries whole stays. Four `gh release upload --clobber` processes run at once over HTTP/1.1, each taking about a quarter of the bytes, as `Upload.shares` splits the files
 8. Where a process fails, waits a jittered backoff, reads the draft again, trying again where the read itself fails, and uploads only the files the draft still lacks under their digest, `site.tar` under the digest of the downloaded copy, stopping after the tenth attempt or where the release is no longer the draft
 
-It records nothing on the draft beyond those files and the site, meaning no stamp asset, no label, and no text in the body beyond the line `gha:cut` opens the notes on, which names `mise run site:replay -- <version>`. The draft's target stays `main` as `🌊 Draft` sets it until the roll publishes the draft at the commit it read, as Main's Commit below sets out.
+It records nothing on the draft beyond those files and the site, meaning no stamp asset, no label, and no text in the body beyond the line `gha:cut` opens the notes on, which names `tidemark replay <version>`. The draft's target stays `main` as `🌊 Draft` sets it until the roll publishes the draft at the commit it read, as Main's Commit below sets out.
 
 ### The Refusals
 

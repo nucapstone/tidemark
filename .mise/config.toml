@@ -129,7 +129,7 @@ depends     = ["setup:install"]
 description = "Install the tools and the site's dependencies, then replay the release `--replay` names"
 quiet       = true
 raw         = true
-run         = "{% if usage.replay %}mise run site:replay {{ usage.replay }}{% endif %}"
+run         = "{% if usage.replay %}tidemark replay {{ usage.replay }}{% endif %}"
 usage       = 'flag "--replay <tag>" help="The release tag to replay once the setup finishes"'
 
 [tasks."setup:install"]

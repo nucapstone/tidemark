@@ -752,6 +752,33 @@ Open the talk at the second beat of its seventh slide:
 tidemark present 1.0 --slide 7.2
 ```
 
+### `tidemark replay`
+
+Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs the step `site:replay:seed` while the clone installs its toolchain and packages, then the steps `site:replay:check`, `site:replay:build`, and `site:replay:compare`, each skipped where its outputs are current, prints whether every check passed, naming each that failed, beside how many differing files feed no visual, and then serves the rebuild beside the release's site, where a release carries one.
+
+Exits 1 where a step fails or a check failed, and 75, the `EX_TEMPFAIL` of `sysexits.h`, where another process holds a port the replay serves on.
+
+```console
+tidemark replay [OPTIONS] [ARGS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `TAG` | Text | Optional | *The release to replay, by its tag* |
+| `--check` | No value | Off | *Print the verdict and serve nothing, checking only that no other process holds a port the replay serves on* |
+
+Replay a release, then serve its rebuild beside its site:
+
+```bash
+tidemark replay 1.2.0
+```
+
+Replay the working tree's changes and print the verdict, serving nothing:
+
+```bash
+tidemark replay --check
+```
+
 ### `tidemark run`
 
 Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.
