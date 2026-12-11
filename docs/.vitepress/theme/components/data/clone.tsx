@@ -1,5 +1,5 @@
 import { everyValue } from '@tidemark/kit/chrome'
-import { useData } from 'vitepress'
+import { useData }   from 'vitepress'
 import { type VNode, defineComponent, ref } from 'vue'
 
 import { useUnpack }              from '../../../lib/shared/data/unpack.ts'
@@ -16,9 +16,8 @@ import { Shelf }                  from './shelf.tsx'
  * again. Where the site's drawings are paused a press steps at once to the
  * state its tar leaves, and the strip's own press to the state the first tar
  * leaves. Every place shows filled while the site's drawings hold and before
- * script runs. The
- * overview's table of the data the project keeps, which the figure stands
- * over, stays folded shut beneath it.
+ * script runs. The overview's table of the data the project keeps, which the
+ * figure stands over, stays folded shut beneath it.
  */
 export const FreshClone = defineComponent({
   name: 'FreshClone',
