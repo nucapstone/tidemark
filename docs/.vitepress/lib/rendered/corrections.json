@@ -23,7 +23,7 @@
                         "A gauge on a tidal river can sit a long way from a model's datum, as a measured offset at Bath 32 cm below VDatum's shows.",
 
                     "figures":
-                        ["Maine Maritime Museum, Bath has a median offset of 7.1 cm over its 83 passes, cycles 1 to 59"],
+                        ["Maine Maritime Museum, Bath has a median offset of 13.4 cm over its 30 passes, cycles 1 to 59"],
 
                     "studies": ["baranes2026"]
                 },
@@ -47,7 +47,7 @@
                         "Friction and the shape of the channel shape the tide upriver, and a measured level carries both, where a prediction cannot.",
 
                     "figures":
-                        ["Maine Maritime Museum, Bath has an RMSD of 20.1 cm over its 83 passes, cycles 1 to 59"],
+                        ["Maine Maritime Museum, Bath has an RMSD of 23.4 cm over its 30 passes, cycles 1 to 59"],
 
                     "studies": ["baranes2026"]
                 },
@@ -254,7 +254,7 @@
                         "If Seavey Island's problem was geometry, other gauges with offshore pixels might share it.",
 
                     "figures":
-                        ["Portland has an RMSD of 7.5 cm over its 166 passes, cycles 1 to 59"],
+                        ["Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 59"],
 
                     "studies": []
                 },
@@ -827,8 +827,8 @@
                     "why": "A sixth anchor should shrink the standard error directly.",
 
                     "figures": [
-                        "Saco River at Camp Ellis near Saco has a median offset of 3.5 cm over its 164 passes, cycles 1 to 59",
-                        "Saco River at Camp Ellis near Saco has a median absolute deviation of 3.4 cm over its 164 passes, cycles 1 to 59"
+                        "Saco River at Camp Ellis near Saco has a median offset of 9.0 cm over its 80 passes, cycles 1 to 59",
+                        "Saco River at Camp Ellis near Saco has a median absolute deviation of 4.3 cm over its 80 passes, cycles 1 to 59"
                     ],
 
                     "studies": []
@@ -945,7 +945,7 @@
                         "An anchor that moves shifts the datum of every gauge measured against it, with nothing in the record to show it.",
 
                     "figures":
-                        ["Cutler Farris Wharf has a median offset of 2.0 cm over its 138 passes, cycles 1 to 59"],
+                        ["Cutler Farris Wharf has a median offset of 3.4 cm over its 71 passes, cycles 1 to 59"],
 
                     "studies": []
                 },
@@ -967,7 +967,7 @@
                     "why"     : "Each was a plausible fix for one gauge.",
 
                     "figures":
-                        ["Eastport has a median offset of 1.4 cm over its 115 passes, cycles 1 to 59"],
+                        ["Eastport has a median offset of 4.3 cm over its 57 passes, cycles 1 to 59"],
 
                     "studies": []
                 },
@@ -1100,8 +1100,8 @@
                         "If neighbors show the same error on a flyover, it is not the gauge's, and it can be taken out.",
 
                     "figures": [
-                        "Bar Harbor has an RMSD of 5.2 cm over its 167 passes, cycles 1 to 59",
-                        "Portland has an RMSD of 7.5 cm over its 166 passes, cycles 1 to 59"
+                        "Bar Harbor has an RMSD of 6.3 cm over its 87 passes, cycles 1 to 60",
+                        "Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 59"
                     ],
 
                     "studies": []

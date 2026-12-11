@@ -117,11 +117,18 @@ anything.
 │                              at the mouth. [default: {NWLON_8419870 =        │
 │                              {source = "noaa", station = "8423898"}}]        │
 │ --height CHOICE              The sea surface height a selection reads from a │
-│                              Level 2 file, by default ssh_karin_2, whose     │
-│                              weather model leaves no void where the          │
-│                              radiometer reads land, the height Hay and       │
-│                              colleagues read beside the coast. [choices:     │
-│                              ssh-karin, ssh-karin-2] [default: ssh-karin-2]  │
+│                              Level 2 file, by default tide_free_height, the  │
+│                              water surface elevation rebuilt from            │
+│                              ssh_karin_2, whose weather model leaves no void │
+│                              where the radiometer reads land, the height Hay │
+│                              and colleagues read beside the coast, whereas   │
+│                              ssh_karin and ssh_karin_2 read the product's    │
+│                              height with the crossover correction applied,   │
+│                              and with the solid Earth, pole, and load tides  │
+│                              left in, on the mean tide system, and a Level 3 │
+│                              height is rebuilt under every setting.          │
+│                              [choices: ssh-karin, ssh-karin-2,               │
+│                              tide-free-height] [default: tide-free-height]   │
 │ --jump-cycles INT            The most repeats of SWOT's 21-day orbit each    │
 │                              window around a known change holds when         │
 │                              tidemark measure measures the jump the change   │
@@ -194,12 +201,11 @@ anything.
 │                              height, by default 5 and at least 2, since one  │
 │                              sample has no spread, which                     │
 │                              scipy.stats.bootstrap refuses, and two or three │
-│                              give an unstable one. A pass whose first level  │
-│                              in levels falls short takes the next, and one   │
-│                              whose every level falls short gives no height.  │
-│                              tidemark measure reads it per pass at one       │
-│                              gauge, for every row and every quality band.    │
-│                              [default: 5]                                    │
+│                              give an unstable one. A level that falls short  │
+│                              gives its pass no height, and a pass whose      │
+│                              every level falls short gives none. tidemark    │
+│                              measure reads it per pass at one gauge, for     │
+│                              every row and every quality band. [default: 5]  │
 │ --open-anchors STR...        The anchors on the open coast, by default       │
 │                              Eastport, Cutler, and Bar Harbor, on which a    │
 │                              sweep chooses a setting apart from the one      │
