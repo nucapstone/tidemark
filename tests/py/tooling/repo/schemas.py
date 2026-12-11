@@ -206,7 +206,7 @@ def test_the_registry_admits_a_label_it_declares_and_refuses_another():
     """
     assert Registry.admits("⛵ tooling") == "⛵ tooling"
 
-    with raises(ValueError, match="labels.toml"):
+    with raises(ValueError, match="settings.toml"):
         Registry.admits("⛵ tools")
 
 

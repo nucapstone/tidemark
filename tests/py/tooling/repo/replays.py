@@ -1108,16 +1108,15 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
 
 
 @mark.usefixtures("data")
-def test_a_replay_of_the_working_tree_links_the_store_into_a_clone_with_no_data(
+def test_a_replay_of_the_working_tree_makes_the_data_folder_neither_holds(
     monkeypatch: MonkeyPatch
 ):
     """
-    Asserts that a replay of the working tree creates its clone's `data/`
-    where the checkout holds none, as a clone does with no placeholder file
-    in that folder, before linking each entry of the local store into it.
+    Asserts that a replay of the working tree prepares its clone over a
+    checkout holding no `data/`, making the clone's.
     """
     replay = Replay(tag=None)
-    (Store().root / "swot").mkdir()
+    Store().root.rmdir()
     replay.clone.path.mkdir(parents=True)
     monkeypatch.setattr(
         Clone,
@@ -1128,7 +1127,7 @@ def test_a_replay_of_the_working_tree_links_the_store_into_a_clone_with_no_data(
 
     replay.prepare()
 
-    assert (replay.clone.path / "data" / "swot").is_symlink()
+    assert (replay.clone.path / "data").is_dir()
 
 
 @mark.usefixtures("data", "dated")

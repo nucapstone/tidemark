@@ -19,7 +19,7 @@ Every comparison starts from where a gauge is and what its readings are measured
 | **Field** | **What Filing Sets** | **Rule** |
 |---|---|---|
 | `title` | `--title` | Sentence case, every code token backticked, and within the title limit under The Checks a Spec Takes |
-| `labels` | One `--label` flag apiece | Names from `.github/labels.toml` verbatim, one per domain the work touches, so a spec often carries two (*a catalog of gauges and their datums takes both `🛟 gauges` and `🌐 geodesy`*). A spec whose work fixes a defect or ends in a finding takes `🦞 bug` or `✨ discovery` beside its domain labels |
+| `labels` | One `--label` flag apiece | Names from `.github/settings.toml` verbatim, one per domain the work touches, so a spec often carries two (*a catalog of gauges and their datums takes both `🛟 gauges` and `🌐 geodesy`*). A spec whose work fixes a defect or ends in a finding takes `🦞 bug` or `✨ discovery` beside its domain labels |
 | `depends` | One blocking edge apiece, wired through `gh issue edit --add-blocked-by` per `.claude/docs/issue-deps.md` | Issue numbers, or the slug of a spec not yet filed, which filing maps to the number `gh issue create` returns, and these entries record what a spec waits on |
 
 The colons align across the block, and these fields are the whole set. A spec carries no `status`, `owner`, `milestone`, or `reviewer`, because the milestone is set at filing time from the one open milestone and the assignee from whichever teammate takes the issue, and a PR body has no frontmatter at all.
@@ -76,7 +76,7 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 
 | **Check** | **Flags** |
 |---|---|
-| Frontmatter | A block that does not read as YAML, a field other than `title`, `labels`, and `depends`, a label absent from `.github/labels.toml`, and a `depends` entry that is neither an issue number nor a kebab-case slug |
+| Frontmatter | A block that does not read as YAML, a field other than `title`, `labels`, and `depends`, a label absent from `.github/settings.toml`, and a `depends` entry that is neither an issue number nor a kebab-case slug |
 | Title | More words than the title limit, a code span counting as one, since the pull request that closes the issue and its squash commit on `main` carry the title whole |
 | Lead | More words than the lead limit before `### Requirements`, or across the whole body where no such section appears, which is the lint's reading of the cap near 150 words under The Spec Lead, with a code span counting as one word and a fenced block, a link's address, and a footnote definition counting as none |
 | Requirements | A `### Requirements` section holding fewer than three numbered requirements |

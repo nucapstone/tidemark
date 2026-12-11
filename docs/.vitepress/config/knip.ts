@@ -29,7 +29,8 @@ export default defineConfig({
     kit              : { tailwind: false },
     '../tests/site'  : {
       entry              : ['**/*.test.ts'],
-      // The suite serves the sheet `katex/dist/katex.min.css` names, which the site's plugins import and no test does.
+      // `shared/drawing/letters.test.ts` reads `katex/dist/katex.css` through `createRequire().resolve`, which knip
+      // does not follow.
       ignoreDependencies : ['katex'],
       vitest             : false
     }
