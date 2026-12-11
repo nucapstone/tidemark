@@ -907,7 +907,8 @@ def test_each_loose_dependency_is_named_across_both_manifests(
         param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", "", id="patched"),
         param(ADVISORY, 0, "lift", ADVISORY, id="unpatched"),
         param("CVE-2024-4067", 1, "lift micromatch to 4.0.8", "", id="patched-cve"),
-        param("CVE-2026-124249", 0, "lift", "GHSA-chc2-vx2q-cwqf", id="cve"),
+        param("CVE-2026-112366", 0, "lift", ADVISORY, id="unpatched-cve"),
+        param("CVE-2026-124249", 1, "lists no package", "", id="no-package"),
         param("CVE-2000-0000", 1, "Could not read CVE-2000-0000", "", id="unknown-cve")
     ]
 )
@@ -925,8 +926,9 @@ def test_the_task_reads_each_advisory_from_github(
     under the login the account running the suite keeps in `gh`'s default
     configuration directory, fails the task naming the release that patches
     a patched advisory, read by its GHSA id or its CVE id, passes an
-    unpatched one to `bun audit` as an `--ignore` by its GHSA id, and fails
-    the task naming a CVE id that matches no advisory.
+    unpatched one to `bun audit` as an `--ignore` by its GHSA id, fails the
+    task naming an advisory that lists no package, and fails the task naming
+    a CVE id that matches no advisory.
     """
     monkeypatch.setenv("AUDIT_IGNORE", advisory)
     monkeypatch.setenv(
