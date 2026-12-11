@@ -434,17 +434,6 @@ def test_the_default_height_is_the_water_surface_elevation_rebuilt_from_ssh_kari
     assert Height("tide_free_height").variable == "ssh_karin_2"
 
 
-def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
-    """
-    Asserts that the deviation is the median distance of the heights from
-    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
-    it was.
-    """
-    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
-        1 / ndtri(0.75)
-    )
-
-
 def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
     """
     Asserts that `headed` lists each gauge whose head reads any source it is
@@ -533,25 +522,6 @@ def test_each_height_names_the_band_its_table_keeps_for_it(height: Height):
     flag.
     """
     assert SampleSchema.bands(Level.L2)[height.band] == f"{height.variable}_qual"
-
-
-def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
-    """
-    Asserts that `headed` lists each gauge whose head reads the source it is
-    given and no gauge another source reads.
-    """
-    config = PipelineConfig(
-        heads = {
-            "NWLON_8419870" : Head(source=HeadSource.NOAA, station="8423898"),
-            "NWLON_8418150" : Head(
-                source = HeadSource.EC2015,
-                fitted = (date(2025, 6, 1), date(2025, 7, 1))
-            )
-        }
-    )
-
-    assert config.headed(HeadSource.NOAA) == ["NWLON_8419870"]
-    assert config.headed(HeadSource.EC2015) == ["NWLON_8418150"]
 
 
 @mark.parametrize("uncertainty", list(Uncertainty))

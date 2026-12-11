@@ -441,7 +441,7 @@ def test_an_empty_cache_variable_leaves_the_cache_beside_the_data_root(
 @mark.parametrize(
     "named, saved",
     [
-        param((), 26, id="every step"),
+        param((), 27, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -865,9 +865,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "learning" : ("heights", "pick", "sweep"),
         "looks"    : ("crossings", "cycles"),
 
-        "measurements": (
-            "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
-        ),
+        "measurements": ("heads", "pairs", "ratings", "samples", "series", "stations"),
 
         "modeled"   : ("traces",),
         "neighbors" : (),

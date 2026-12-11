@@ -432,21 +432,33 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return usable.join(
             (
-                usable.group_by(*keys, "product")
-                      .len()
-                      .filter(
-                          col("len") >= config.min_samples,
-                          col("product").is_in(config.levels)
-                      )
-                      .sort(
-                          col("product").replace_strict(
-                              {level: rank for rank, level in enumerate(config.levels)}
-                          )
-                      )
-                      .unique(keys, keep="first", maintain_order=True)
-                      .select(*keys, "product")
+                Samples.sufficient(config, usable)
+                       .sort(
+                           col("product").replace_strict(
+                               {level: rank for rank, level in enumerate(config.levels)}
+                           )
+                       )
+                       .unique(keys, keep="first", maintain_order=True)
             ),
             on = [*keys, "product"]
+        )
+
+    @staticmethod
+    def sufficient(config: PipelineConfig, usable: LazyFrame) -> LazyFrame:
+        """
+        Lists each pass at each gauge beside each level `levels` names that
+        keeps `min_samples` of the samples of `usable`.
+        """
+        keys = [KEY, "cycle_number", "pass_number", "product"]
+
+        return (
+            usable.group_by(keys)
+                  .len()
+                  .filter(
+                      col("len") >= config.min_samples,
+                      col("product").is_in(config.levels)
+                  )
+                  .select(keys)
         )
 
     @staticmethod
@@ -780,19 +792,20 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     ) -> LazyFrame:
         """
         Keeps the usable samples `nearby` gathers that each pass at each
-        gauge reduces to its height, those of the first level `levels` names
-        that keeps `min_samples` of them, and none where no level does.
+        gauge reduces to a height, those of each level `levels` names that
+        keeps `min_samples` of them, and none where no level does.
 
         Args:
             config: The settings naming the radius, every condition, the
-                    levels in the order a pass takes them, and the fewest
-                    samples.
+                    levels, and the fewest samples.
             stations: Every gauge the catalog holds.
             tables: The samples files to read.
         """
-        return self.chosen(
-            config,
-            self.nearby(config, stations, tables, usable=True)
+        usable = self.nearby(config, stations, tables, usable=True).filter("usable")
+
+        return usable.join(
+            self.sufficient(config, usable),
+            on = [KEY, "cycle_number", "pass_number", "product"]
         )
 
     def unstaged(self, recorded: Mapping[Parts, Mapping[str, str]]) -> list[str]:

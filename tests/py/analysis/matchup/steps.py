@@ -618,6 +618,8 @@ def test_the_pairings_level_a_stepped_gauge_before_its_step():
                 "cycle_number"       : [1, 1],
                 "height_navd88_2010" : [1.0, 1.0],
                 "pass_number"        : [0, 0],
+                "product"            : [Level.L3] * 2,
+                "stream"             : [Temporality.REPROC] * 2,
                 KEY    : [BATH, neighbor],
                 "time" : [utc(2025, 6, 1, 0, 10)] * 2
             }

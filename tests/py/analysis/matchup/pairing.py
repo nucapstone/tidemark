@@ -249,6 +249,8 @@ def test_over_levels_a_gauge_across_the_step_it_is_given(data: Store):
             "cycle_number"       : [1, 1],
             "height_navd88_2010" : [1.0, 1.0],
             "pass_number"        : [0, 0],
+            "product"            : [Level.L3] * 2,
+            "stream"             : [Temporality.REPROC] * 2,
             KEY    : [BATH, "other"],
             "time" : [utc(2025, 6, 1, 0, 2)] * 2
         }
@@ -283,6 +285,8 @@ def test_over_pairs_a_gauge_with_the_heads_of_its_own_passes(data: Store):
             "cycle_number"       : [1],
             "height_navd88_2010" : [1.0],
             "pass_number"        : [0],
+            "product"            : [Level.L3],
+            "stream"             : [Temporality.REPROC],
             KEY    : [BATH],
             "time" : [utc(2025, 6, 1, 0, 2)]
         }

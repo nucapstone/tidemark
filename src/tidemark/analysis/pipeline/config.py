@@ -761,10 +761,10 @@ class PipelineConfig(
     The fewest usable samples a level keeps of one pass at one gauge for
     that pass to give a height, by default 5 and at least 2, since one
     sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
-    three give an unstable one. A pass whose first level in `levels` falls
-    short takes the next, and one whose every level falls short gives no
-    height. `tidemark measure` reads it per pass at one gauge, for every
-    row and every quality band.
+    three give an unstable one. A level that falls short gives its pass no
+    height, and a pass whose every level falls short gives none.
+    `tidemark measure` reads it per pass at one gauge, for every row and
+    every quality band.
     """
 
     open_anchors: Names = ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]

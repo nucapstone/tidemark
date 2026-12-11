@@ -620,6 +620,26 @@ class SampleSchema(PartSchema):
         """
         return col(distance).reinterpret(dtype=Int64) < 0
 
+    @staticmethod
+    def rebuilt(config: PipelineConfig, level: Level) -> Expr:
+        """
+        Reads the height above the ellipsoid of each sample of `level` as
+        `selected` reads it: Level 2 from the height `config` names,
+        rebuilt through `Correction.rebuilt` where that is
+        `tide_free_height` and given the crossover correction alone
+        elsewhere, and Level 3 from `ssha_unfiltered`.
+        """
+        if level is Level.L3:
+            return Correction.rebuilt(col("ssha_unfiltered"), level)
+
+        given = col(config.height.variable)
+
+        return (
+            Correction.rebuilt(given, level)
+            if config.height is Height.TIDE_FREE_HEIGHT
+            else given + Correction.CROSSOVER.added(level)
+        )
+
     @classmethod
     def selected(cls, config: PipelineConfig, level: Level) -> list[Expr]:
         """
@@ -656,12 +676,6 @@ class SampleSchema(PartSchema):
         """
         match level:
             case Level.L2:
-                given  = col(config.height.variable)
-                height = (
-                    Correction.rebuilt(given, level)
-                    if config.height is Height.TIDE_FREE_HEIGHT
-                    else given + Correction.CROSSOVER.added(level)
-                )
                 measures = [
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
@@ -674,7 +688,6 @@ class SampleSchema(PartSchema):
                     )
                 ]
             case Level.L3:
-                height   = Correction.rebuilt(col("ssha_unfiltered"), level)
                 measures = [
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
@@ -683,7 +696,7 @@ class SampleSchema(PartSchema):
 
         return [
             lit(level).alias("product"),
-            height.alias("height_ellipsoid"),
+            cls.rebuilt(config, level).alias("height_ellipsoid"),
             Correction.modeled(level).alias("tide_fes"),
             *measures,
             config.seaward(col("coastline_distance")).alias("coast"),

@@ -7,11 +7,11 @@ const [ANCHORS, TARGETS, FAR] = ridges.GROUPS
 
 const named = (label: string): ridges.Ridge => ridges.RIDGES.find(gauge => gauge.label.startsWith(label))!
 
+const measured = (gauge: (typeof GAUGES)[number]): boolean => gauge.bias !== null && gauge.deviation !== null
+
 describe('the ridges', () => {
   it('draws every gauge holding a bias and a spread, each over the passes the screen keeps', () => {
-    expect(ridges.RIDGES.map(gauge => gauge.station)).toStrictEqual(
-      GAUGES.filter(gauge => gauge.bias !== null && gauge.deviation !== null).map(gauge => gauge.station)
-    )
+    expect(ridges.RIDGES.map(gauge => gauge.station)).toStrictEqual(GAUGES.filter(measured).map(gauge => gauge.station))
     for (const gauge of ridges.RIDGES) {
       expect(gauge.kept).toHaveLength(gauge.passes)
       expect(gauge.kept).toStrictEqual(gauge.kept.toSorted((a, b) => a - b))
