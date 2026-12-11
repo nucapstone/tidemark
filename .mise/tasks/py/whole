@@ -12,6 +12,7 @@ staged_from_disk "$index"
 pytest \
   -p tidemark.tooling.repo.reads \
   --reads="$TESTMON_DATAFILE.reads" \
+  --bare \
   --staged="$index" \
   --testmon-noselect \
   || [ $? -eq 1 ]
