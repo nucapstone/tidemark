@@ -567,13 +567,13 @@
         "promises" : null,
 
         "says":
-            "Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps under `data/gauges/gomofs/` around each gauge a head read from GoMOFS reads, on every run",
+            "Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps under `data/gauges/gomofs/` around each gauge `PipelineConfig.nowcasted` names, on every run",
 
         "process": {
             "named": false,
 
             "summary":
-                "Records a checksum of GoMOFS's water level around each gauge a head reads it at, so the heads step reruns when new hours arrive.",
+                "Records a checksum of GoMOFS's water level around each gauge a head reads it at and each gauge the sweep scores, so the heads and sweep steps rerun when new hours arrive.",
 
             "fetched": ["tidemark fetch tides"],
 
@@ -593,6 +593,20 @@
                         }
                     },
                     {"default": 50000, "name": "reach_m"},
+                    {
+                        "name"    : "scored_anchors",
+                        "default" : [
+                            "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
+                            "NWLON_8418150", "NWLON_8419870"
+                        ]
+                    },
+                    {
+                        "name"    : "spread_gauges",
+                        "default" : [
+                            "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
+                            "Hohonu_tide_Machias_ultrasonic"
+                        ]
+                    },
                     {"default": 50000, "name": "unsmoothed_reach_m"}
                 ]
             }]
@@ -730,7 +744,7 @@
         "name" : "heads",
 
         "says":
-            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.taken` keeps for it, which its height reduces",
+            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.referenced` reads for it, as the `heights` step reads the samples its height reduces, so a head read from `FES` or `GOMOFS` clips the pixels its height clips. No sample is read where no head reads from EC2015, FES, or GoMOFS",
 
         "process": {
             "named": false,
@@ -770,7 +784,7 @@
                                     "does"     :
                                         "Keep the samples each pass reduces to its height",
                                     "items"    : [],
-                                    "runs"     : ["Samples.taken"],
+                                    "runs"     : ["Samples.referenced"],
                                     "settings" : [
                                         {"default": 5000, "name": "radius_m"},
                                         {"default": 5, "name": "min_samples"}
@@ -795,25 +809,32 @@
                             ]
                         },
                         {
-                            "name"       : "GoMOFS",
+                            "name"       : "FES",
                             "operations" : [
                                 {
                                     "does"     :
-                                        "Keep the samples each pass reduces to its height",
+                                        "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
                                     "items"    : [],
-                                    "runs"     : ["Samples.taken"],
+                                    "runs"     : [
+                                        "Samples.referenced", "FrameChange.to_nad83",
+                                        "GeoidGrid.to_navd88"
+                                    ],
                                     "settings" : [
                                         {"default": 5000, "name": "radius_m"},
-                                        {"default": 5, "name": "min_samples"}
+                                        {"default": 5, "name": "min_samples"},
+                                        {"default": "navd88", "name": "reference"}
                                     ]
                                 },
                                 {
                                     "does"     :
-                                        "Refuse a gauge whose nearest wet cell of GoMOFS's grid lies past the farthest distance allowed, interpolate GoMOFS's hourly water level to the pass's instant, and take its median over the cells nearest the pass's pixels less its value at the cell nearest the gauge",
+                                        "Fit the tide to the gauge's own readings over the days its passes span, and reduce the FES2022 tide over the pixels the pass's height keeps the way the height reduces, less the fitted short-period tide at the gauge about its mean",
                                     "items"    : [],
                                     "runs"     : [
-                                        "Heads.gomofs", "GomofsNowcasts.nearest",
-                                        "GomofsNowcasts.levels"
+                                        "Heads.fes", "Heads.transferred",
+                                        "Waters.gauged", "Waters.watered",
+                                        "Waters.tide", "Tide.solved",
+                                        "Tide.tidal", "Gathered.clipped",
+                                        "Gathered.beside", "Gathered.center"
                                     ],
                                     "settings" : [
                                         {
@@ -826,7 +847,54 @@
                                                 }
                                             }
                                         },
-                                        {"default": 700, "name": "max_cell_distance_m"}
+                                        {"default": null, "name": "clip_deviations"},
+                                        {"default": "median", "name": "reduction"}
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "name"       : "GoMOFS",
+                            "operations" : [
+                                {
+                                    "does"     :
+                                        "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Samples.referenced", "FrameChange.to_nad83",
+                                        "GeoidGrid.to_navd88"
+                                    ],
+                                    "settings" : [
+                                        {"default": 5000, "name": "radius_m"},
+                                        {"default": 5, "name": "min_samples"},
+                                        {"default": "navd88", "name": "reference"}
+                                    ]
+                                },
+                                {
+                                    "does"     :
+                                        "Refuse a gauge whose nearest wet cell of GoMOFS's grid lies past the farthest distance allowed, interpolate GoMOFS's hourly water level to the pass's instant, and reduce it over the cells nearest the pixels the pass's height keeps the way the height reduces, less its value at the cell nearest the gauge",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Heads.gomofs", "Heads.transferred",
+                                        "Waters.refused", "Waters.gauged",
+                                        "Waters.watered", "GomofsNowcasts.nearest",
+                                        "GomofsNowcasts.levels", "Gathered.clipped",
+                                        "Gathered.beside", "Gathered.center"
+                                    ],
+                                    "settings" : [
+                                        {
+                                            "name"    : "heads",
+                                            "default" : {
+                                                "NWLON_8419870": {
+                                                    "fitted"  : null,
+                                                    "source"  : "noaa",
+                                                    "station" : "8423898"
+                                                }
+                                            }
+                                        },
+                                        {"default": 700, "name": "max_cell_distance_m"},
+                                        {"default": null, "name": "clip_deviations"},
+                                        {"default": "median", "name": "reduction"}
                                     ]
                                 }
                             ]
@@ -853,8 +921,8 @@
         },
 
         "reads": [
-            "ec2015", "gomofs", "heights", "predictions",
-            "samples", "series", "stations"
+            "ec2015", "geoid", "gomofs", "heights",
+            "predictions", "samples", "series", "stations"
         ]
     },
     {
@@ -2201,7 +2269,7 @@
             "named": true,
 
             "summary":
-                "Works out one SWOT water height per pass at each scored gauge under every setting the sweep's grid writes down, and its residual against the gauge's level. A run computes it only where it names it, since it takes about an hour.",
+                "Works out one SWOT water height per pass at each scored gauge under every setting the sweep's grid writes down, and its residual against the gauge's level. A run computes it only where it names it, since it takes hours.",
 
             "fetched": [],
 
@@ -2210,7 +2278,7 @@
                     "does"     :
                         "Gather the pixels within the widest radius of each anchor and each gauge scored by its spread, once, and move each onto NAVD 88",
                     "items"    : [],
-                    "runs"     : ["Sweep.read", "Grid.shipped"],
+                    "runs"     : ["Sweep.read", "Grid.shipped", "Grid.settings"],
                     "settings" : [
                         {
                             "name"    : "scored_anchors",
@@ -2229,6 +2297,16 @@
                     ]
                 },
                 {
+                    "does"     :
+                        "Fit the tide to each gauge's own readings for the FES2022 transfer, and read GoMOFS's water level at each pixel and at the gauge where GoMOFS reaches it",
+                    "items"    : [],
+                    "runs"     : [
+                        "Waters.gauged", "Waters.watered", "Waters.reaches",
+                        "Waters.refused", "Waters.tide", "Tide.tidal"
+                    ],
+                    "settings" : [{"default": 700, "name": "max_cell_distance_m"}]
+                },
+                {
                     "does"  :
                         "For each setting but its clip and its reduction, keep the pixels the heights step would keep, and stack every pass the default run pairs",
                     "items" : [],
@@ -2236,16 +2314,21 @@
                     "settings": []
                 },
                 {
-                    "does"  :
-                        "Clip and reduce every pass of the stack at once under each clip and reduction, interpolating linearly across the 50 pixels nearest the gauge, and subtract the level the default run pairs it with",
-                    "items" : [],
-                    "runs": ["Gathered.clipped", "Gathered.nearest", "Gathered.center"],
-                    "settings": []
+                    "does"     :
+                        "Clip and reduce every pass of the stack at once under each clip and reduction, interpolating linearly across the 50 pixels nearest the gauge, and subtract the level the default run pairs it with, or under a transfer the gauge's own level plus the median water the transfer sets over the pass's pixels less the water it sets at the gauge",
+                    "items"    : [],
+                    "runs"     : [
+                        "Gathered.clipped", "Gathered.nearest", "Gathered.center",
+                        "Sweep.leveled", "Sweep.level"
+                    ],
+                    "settings" : []
                 }
             ]
         },
 
-        "reads": ["geoid", "heights", "pairs", "samples", "stations"]
+        "reads": [
+            "geoid", "gomofs", "heights", "pairs", "samples", "series", "stations"
+        ]
     },
     {
         "kind" : "table",
@@ -2393,6 +2476,48 @@
         },
 
         "reads": ["parts"]
+    },
+    {
+        "kind" : "table",
+        "name" : "transfers",
+
+        "says":
+            "Finds the best setting under each transfer at each radius, as `Pick.transfers` sets out",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores the setting of least network score under each transfer at each radius the sweep's grid reads beside it.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Read each setting's radius and transfer off the grid, and keep the least network score under each transfer at each radius",
+                "items"    : [],
+                "runs"     : ["Pick.laid", "Grid.transfer", "Pick.transfers"],
+                "settings" : []
+            }]
+        },
+
+        "promises": {
+            "model"     : "TransferSchema",
+            "sentences" : [
+                "No two rows share the same `transfer` and `radius_m`",
+                "`deviation`, where filled, is 0 or more",
+                "`error` is 0 or more",
+                "`passes` is 1 or more",
+                "`rms` is 0 or more",
+                "`setting` is 0 or more",
+                "`radius_m` is 1 or more",
+                "`transfer` is `fes`, `gomofs`, or `none`",
+                "Only `deviation` may be empty",
+                "It carries exactly its 9 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["sweep"]
     },
     {
         "kind"     : "object",

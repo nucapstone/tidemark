@@ -118,8 +118,9 @@ class HeldOut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         and every gauge `spread_gauges` names, at least `min_pass_share` of
         the passes the default setting keeps there.
         """
-        gauges = [*self.config.scored_anchors, *self.config.spread_gauges]
-        counts = self.residuals.filter(col(KEY).is_in(gauges)).group_by(
+        counts = self.residuals.filter(
+            col(KEY).is_in(self.config.scored_gauges)
+        ).group_by(
             "setting",
             KEY
         ).len()

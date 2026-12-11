@@ -71,6 +71,50 @@ def grid(heights: list[float], errors: list[float] | None = None) -> Gathered:
     )
 
 
+def test_a_carried_column_reduces_over_the_samples_the_clip_keeps():
+    """
+    Asserts that `beside` reads a column the stack carries in place of the
+    heights over the samples the clip keeps, leaving out the water beside
+    the one height the clip empties, and that `nearest` narrows the column
+    to the samples it keeps of the heights.
+    """
+    config = PipelineConfig(clip_deviations=3.0, reduction=Reduction.MEAN)
+    frame  = DataFrame(
+        {
+            "cycle_number"       : [1] * 5,
+            "north"              : [0.0] * 5,
+            "pass_number"        : [7] * 5,
+            "sample_uncertainty" : [0.01] * 5,
+            "station"            : ["NWLON_8418150"] * 5,
+            "time"               : [0] * 5,
+            "distance"           : [400.0, 300.0, 200.0, 100.0, 50.0],
+            "east"               : [400.0, 300.0, 200.0, 100.0, 50.0],
+            "height_navd88"      : [0.1, 0.1, 0.1, 0.1, 9.0],
+            "water"              : [1.0, 2.0, 3.0, 4.0, 100.0]
+        }
+    ).with_columns(col("time").cast(Datetime("us", "UTC")))
+
+    _, stack = Gathered.stacked(
+        frame,
+        ["station", "cycle_number", "pass_number"],
+        Reference.NAVD88,
+        "water"
+    )
+    clipped = stack.clipped(config)
+
+    assert (
+        clipped.beside("water")
+               .center(config)
+               .tolist()
+    ) == approx([2.5])
+    assert (
+        clipped.nearest(2)
+               .beside("water")
+               .center(config)
+               .tolist()
+    ) == approx([3.5])
+
+
 def test_a_level_stating_no_random_error_leaves_its_columns_empty():
     """
     Asserts that samples carrying no random error leave the product's own
@@ -126,6 +170,24 @@ def test_linear_interpolation_gives_no_height_across_samples_on_one_line():
     assert isnan(line.center(PipelineConfig(reduction=Reduction.LINEAR)))
 
 
+@mark.parametrize("held", [0, 2])
+def test_linear_interpolation_gives_no_height_from_fewer_than_three_samples(held: int):
+    """
+    Asserts that linear interpolation gives no height where fewer than three
+    samples hold a value, as where no kept pixel holds a transfer's water,
+    since they span no triangle.
+    """
+    samples        = grid(PLANE)
+    heights        = samples.heights.copy()
+    heights[held:] = nan
+
+    assert isnan(
+        replace(samples, heights=heights).center(
+            PipelineConfig(reduction=Reduction.LINEAR)
+        )
+    )
+
+
 def test_linear_interpolation_gives_no_height_off_the_samples():
     """
     Asserts that linear interpolation gives no height where the gauge lies
@@ -139,6 +201,19 @@ def test_linear_interpolation_gives_no_height_off_the_samples():
         PipelineConfig(reduction=Reduction.LINEAR),
         default_rng(0)
     ) is None
+
+
+@mark.parametrize("uncertainty", list(Uncertainty))
+def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
+    uncertainty: Uncertainty
+):
+    """
+    Asserts that the uncertainty the row names as the height's own is the
+    one the settings name.
+    """
+    row = gathered().reduced(PipelineConfig(uncertainty=uncertainty), default_rng(0))
+
+    assert row["uncertainty"] == row[uncertainty.column]
 
 
 def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples():
@@ -159,19 +234,6 @@ def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples()
     )
 
     assert row["uncertainty_bootstrap"] == approx(2 * plain.standard_error)
-
-
-@mark.parametrize("uncertainty", list(Uncertainty))
-def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
-    uncertainty: Uncertainty
-):
-    """
-    Asserts that the uncertainty the row names as the height's own is the
-    one the settings name.
-    """
-    row = gathered().reduced(PipelineConfig(uncertainty=uncertainty), default_rng(0))
-
-    assert row["uncertainty"] == row[uncertainty.column]
 
 
 def test_the_bootstrap_leaves_out_each_resample_giving_no_height():
@@ -200,24 +262,6 @@ def test_the_clip_empties_a_height_past_its_deviations():
     assert grid(heights).clipped(PipelineConfig()).heights.tolist() == heights
 
 
-def test_the_clip_leaves_an_outlier_out_of_every_column():
-    """
-    Asserts that a sample the clip drops counts toward neither the height,
-    the count, the distance, the instants, nor the median of a term the
-    conversion to NAVD 88 adds.
-    """
-    row = gathered(heights=[*HEIGHTS, 5.0]).reduced(
-        PipelineConfig(clip_deviations=2),
-        default_rng(0)
-    )
-
-    assert row["height_navd88"] == approx(-27.0)
-    assert row["height_ellipsoid"] == approx(-56.1)
-    assert row["samples"] == 8
-    assert row["mean_distance"] == approx(450.0)
-    assert row["time_end"] == 1_700_000
-
-
 # Each height is 1 m plus 1 mm for each meter east and 2 mm for each meter
 # north of the gauge, a plane every reduction reading position recovers.
 PLANE = [1.0 + 0.001 * east + 0.002 * north for north in (
@@ -234,6 +278,24 @@ def test_each_reduction_reads_a_symmetric_plane_at_its_center(reduction: Reducti
     assert grid(PLANE).center(
         PipelineConfig(levels=[Level.L2], reduction=reduction)
     ) == approx(1.0)
+
+
+def test_the_clip_leaves_an_outlier_out_of_every_column():
+    """
+    Asserts that a sample the clip drops counts toward neither the height,
+    the count, the distance, the instants, nor the median of a term the
+    conversion to NAVD 88 adds.
+    """
+    row = gathered(heights=[*HEIGHTS, 5.0]).reduced(
+        PipelineConfig(clip_deviations=2),
+        default_rng(0)
+    )
+
+    assert row["height_navd88"] == approx(-27.0)
+    assert row["height_ellipsoid"] == approx(-56.1)
+    assert row["samples"] == 8
+    assert row["mean_distance"] == approx(450.0)
+    assert row["time_end"] == 1_700_000
 
 
 def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
@@ -383,25 +445,6 @@ def test_the_plane_reads_the_gauge_off_samples_on_one_side():
     assert shifted.center(PipelineConfig(reduction=Reduction.MEAN)) == approx(1.4)
 
 
-def test_the_row_records_the_median_of_each_term_beside_the_height():
-    """
-    Asserts that the row on NAVD 88 carries the median over the kept
-    samples of the frame change, the geoid height, and the height above the
-    ellipsoid, and that a row on the ellipsoid carries the height alone.
-    """
-    navd88    = gathered().reduced(PipelineConfig(), default_rng(0))
-    ellipsoid = replace(gathered(), terms={}).reduced(
-        PipelineConfig(reference=Reference.ELLIPSOID),
-        default_rng(0)
-    )
-
-    assert {name: navd88[name] for name in Reference.NAVD88.terms} == approx(
-        {"frame_shift": 1.1, "geoid_height": -28.0, "height_ellipsoid": -56.1}
-    )
-    assert ellipsoid["height_ellipsoid"] == approx(-27.0)
-    assert {"frame_shift", "geoid_height", "height_navd88"}.isdisjoint(ellipsoid)
-
-
 @mark.parametrize("reduction", list(Reduction))
 def test_a_reduction_reads_each_stack_of_samples_on_its_own(reduction: Reduction):
     """
@@ -455,7 +498,11 @@ def test_a_padded_stack_reduces_each_pass_as_that_pass_alone(reduction: Reductio
         station = lit("NWLON_8418150")
     )
 
-    keys, stack = Gathered.stacked(frame, ["station", "cycle_number", "pass_number"])
+    keys, stack = Gathered.stacked(
+        frame,
+        ["station", "cycle_number", "pass_number"],
+        Reference.NAVD88
+    )
 
     assert keys["pass_number"].to_list() == [0, 1]
     assert stack.heights.shape == (2, 9)
@@ -463,6 +510,25 @@ def test_a_padded_stack_reduces_each_pass_as_that_pass_alone(reduction: Reductio
     assert stack.center(config).tolist() == approx(
         [float(sample.center(config)) for sample in passes]
     )
+
+
+def test_the_row_records_the_median_of_each_term_beside_the_height():
+    """
+    Asserts that the row on NAVD 88 carries the median over the kept
+    samples of the frame change, the geoid height, and the height above the
+    ellipsoid, and that a row on the ellipsoid carries the height alone.
+    """
+    navd88    = gathered().reduced(PipelineConfig(), default_rng(0))
+    ellipsoid = replace(gathered(), terms={}).reduced(
+        PipelineConfig(reference=Reference.ELLIPSOID),
+        default_rng(0)
+    )
+
+    assert {name: navd88[name] for name in Reference.NAVD88.terms} == approx(
+        {"frame_shift": 1.1, "geoid_height": -28.0, "height_ellipsoid": -56.1}
+    )
+    assert ellipsoid["height_ellipsoid"] == approx(-27.0)
+    assert {"frame_shift", "geoid_height", "height_navd88"}.isdisjoint(ellipsoid)
 
 
 def test_the_same_seed_draws_the_same_bootstrap():

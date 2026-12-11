@@ -8,8 +8,9 @@ score at each anchor held out, its spread at each gauge scored apart, and
 the setting chosen for each anchor on the others, and the `pick` step picks
 the setting a sweep keeps as the default. The `grouped` step sets each
 anchor's setting chosen within its group beside the network's, the `radii`
-step the smallest radius each gauge scored apart takes, and the `learning`
-step the learning curves of the picked setting.
+step the smallest radius each gauge scored apart takes, the `transfers` step
+the best setting under each transfer at each radius, and the `learning` step
+the learning curves of the picked setting.
 """
 
 from tidemark.analysis.geodesy.geoid    import GeoidGrid
@@ -19,12 +20,16 @@ from tidemark.analysis.pipeline.graph   import checked
 from tidemark.analysis.pipeline.schemas import Operation, Process
 from tidemark.analysis.scores.curves    import Curves
 from tidemark.analysis.scores.frames    import ChosenFrame, GroupFrame, LearningFrame, PickFrame, RadiusFrame
-from tidemark.analysis.scores.frames    import ScoreFrame, SpreadScoreFrame
+from tidemark.analysis.scores.frames    import ScoreFrame, SpreadScoreFrame, TransferFrame
 from tidemark.analysis.scores.grids     import Grid
 from tidemark.analysis.scores.heldout   import HeldOut
 from tidemark.analysis.scores.picks     import Pick
 from tidemark.analysis.scores.sweeps    import KEYS, NEAREST, Sweep
+from tidemark.analysis.tides.fits       import Tide
+from tidemark.analysis.tides.heads      import Waters
 from tidemark.sources.gauges.frames     import StationFrame
+from tidemark.sources.gauges.nowcasts   import GomofsNowcasts
+from tidemark.sources.gauges.series     import GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame
 from tidemark.sources.swot.heights      import Gathered
@@ -36,8 +41,7 @@ from tidemark.sources.swot.samples      import Samples
     summary = (
         "Works out one SWOT water height per pass at each scored gauge under every "
         "setting the sweep's grid writes down, and its residual against the gauge's "
-        "level. A run computes it only where it names it, since it takes about an "
-        "hour."
+        "level. A run computes it only where it names it, since it takes hours."
     ),
     operations = (
         Operation(
@@ -45,8 +49,20 @@ from tidemark.sources.swot.samples      import Samples
                 "Gather the pixels within the widest radius of each anchor and each "
                 "gauge scored by its spread, once, and move each onto NAVD 88"
             ),
-            runs     = (Sweep.read, Grid.shipped),
+            runs     = (Sweep.read, Grid.shipped, Grid.settings),
             settings = ("scored_anchors", "spread_gauges")
+        ),
+        Operation(
+            does = (
+                "Fit the tide to each gauge's own readings for the FES2022 transfer, "
+                "and read GoMOFS's water level at each pixel and at the gauge where "
+                "GoMOFS reaches it"
+            ),
+            runs = (
+                Waters.gauged, Waters.watered, Waters.reaches,
+                Waters.refused, Waters.tide, Tide.tidal
+            ),
+            settings = ("max_cell_distance_m",)
         ),
         Operation(
             does = (
@@ -60,18 +76,25 @@ from tidemark.sources.swot.samples      import Samples
                 "Clip and reduce every pass of the stack at once under each clip and "
                 f"reduction, interpolating linearly across the {NEAREST} pixels "
                 "nearest the gauge, and subtract the level the default run pairs "
-                "it with"
+                "it with, or under a transfer the gauge's own level plus the "
+                "median water the transfer sets over the pass's pixels less the "
+                "water it sets at the gauge"
             ),
-            runs = (Gathered.clipped, Gathered.nearest, Gathered.center)
+            runs = (
+                Gathered.clipped, Gathered.nearest, Gathered.center,
+                Sweep.leveled, Sweep.level
+            )
         )
     )
 )
 def sweep(
     config   : PipelineConfig,
     geoid    : Snapshot[GeoidGrid],
+    gomofs   : list[Snapshot[GomofsNowcasts]],
     heights  : PassHeightFrame,
     pairs    : PairFrame,
     samples  : Snapshot[Samples],
+    series   : list[Snapshot[GaugeSeries]],
     stations : StationFrame
 ) -> HeldOut:
     """
@@ -83,10 +106,13 @@ def sweep(
     Args:
         config: The settings each setting lays its values over.
         geoid: The snapshot of the GEOID18 grid.
-        heights: The height each pass gives at each gauge, carrying its
-                 land motion.
+        gomofs: The snapshot of GoMOFS's water level around each gauge
+                `PipelineConfig.nowcasted` names.
+        heights: The height each pass gives at each gauge, carrying its land
+                 motion and its instant.
         pairs: Each pass paired with its gauge's level.
         samples: The snapshot of the samples table.
+        series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds.
     """
     return Sweep.scored(
@@ -94,8 +120,10 @@ def sweep(
         geoid.record,
         Grid.shipped(),
         heights,
+        frozendict((each.record.station, each.record) for each in gomofs),
         pairs,
         samples,
+        frozendict((each.record.station, each.record) for each in series),
         stations
     )
 
@@ -283,6 +311,33 @@ def learning(
         instants = heights.select(*KEYS, "time"),
         setting  = pick["setting"][0]
     ).frame
+
+
+@Process(
+    summary = (
+        "Stores the setting of least network score under each transfer at each "
+        "radius the sweep's grid reads beside it."
+    ),
+    operations = (
+        Operation(
+            does = (
+                "Read each setting's radius and transfer off the grid, and keep the "
+                "least network score under each transfer at each radius"
+            ),
+            runs = (Pick.laid, Grid.transfer, Pick.transfers)
+        ),
+    )
+)
+@checked
+def transfers(sweep: HeldOut) -> TransferFrame:
+    """
+    Finds the best setting under each transfer at each radius, as
+    `Pick.transfers` sets out.
+
+    Args:
+        sweep: The residuals of every setting at every scored gauge.
+    """
+    return Pick(grid=Grid.shipped(), held=sweep).transfers
 
 
 @Process(

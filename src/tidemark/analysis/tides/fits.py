@@ -8,11 +8,11 @@ steps in `tidemark.analysis.tides.steps` to read.
 
 from collections.abc import Iterable
 from datetime        import timedelta
-from numpy           import concatenate
+from numpy           import concatenate, ndarray, where
 from polars          import DataFrame, Series, col, datetime_ranges, duration, lit
 from pydantic        import BaseModel, InstanceOf
 from typing          import ClassVar, Self
-from utide           import reconstruct, solve
+from utide           import reconstruct, solve, ut_constants
 from utide.utilities import Bunch
 
 from tidemark.sources.gauges.frames import Instant
@@ -81,6 +81,20 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 "phase_ci"     : fit.g_ci
             }
         ).with_columns(station=lit(self.station))
+
+    @property
+    def long_period(self) -> ndarray:
+        """
+        Marks each constituent the fit keeps that is long-period, its first
+        Doodson number, the species counting its cycles in a lunar day, zero
+        in the table of constituents UTide reads from Foreman (1977), which
+        covers SA, SSA, MSM, MM, MSF, and MF beside Z0, the mean, which
+        `constit="auto"` never picks.
+
+        Returns:
+            One flag per constituent, in the order of `coefficients`.
+        """
+        return ut_constants.const.doodson[self.coefficients.aux.lind, 0] == 0
 
     def phased(self, times: Series) -> Series:
         """
@@ -220,6 +234,31 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         times = values["time"]
 
         return not times.is_empty() and times.max() - times.min() >= cls.shortest
+
+    def tidal(self, times: Series) -> Series:
+        """
+        Predicts the gauge's short-period tide at each of `times` as
+        `predicted` does, with the fit's mean and trend held at zero, so
+        the tide reads about the level the gauge's water sits at, as a tide
+        model's does, and the amplitude of each `long_period` constituent
+        held at zero, so the tide holds the diurnal and faster constituents
+        alone.
+
+        Returns:
+            The tide in meters about the fit's mean.
+        """
+        fit = self.coefficients
+
+        return self.model_copy(
+            update = {
+                "coefficients": Bunch(
+                    fit,
+                    A     = where(self.long_period, 0.0, fit.A),
+                    mean  = 0.0,
+                    slope = 0.0
+                )
+            }
+        ).predicted(times)
 
 
 def hourly_means(readings: DataFrame) -> DataFrame:

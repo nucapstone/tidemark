@@ -334,6 +334,31 @@ def test_a_level_3_height_adds_back_every_correction_its_anomaly_removed():
 
 
 @mark.parametrize(
+    ("level", "surface", "tide"),
+    [
+        param(Level.L2, "open_ocean", approx(0.49), id="level 2 over the ocean"),
+        param(Level.L2, "continental_water", None, id="level 2 over a river"),
+        param(Level.L3, "open_ocean", approx(0.49), id="level 3")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_sample_carries_the_fes_tide_without_its_load_tide(
+    level   : Level,
+    surface : str,
+    tide    : object
+):
+    """
+    Asserts that a sample of either level carries as `tide_fes` its ocean
+    tide of 0.5 m less its load tide of 1 cm, and that a Level 2 sample
+    whose surface type reads neither open ocean nor floating ice carries
+    none, since its `ocean_tide_fes` holds the load tide alone there.
+    """
+    frame = DataFrame([sample(-27.0, level, load=0.01, surface=surface, tide=0.49)])
+
+    assert selected(frame)["tide_fes"] == tide
+
+
+@mark.parametrize(
     ("band", "setting", "kept"),
     [
         ("good", Quality.GOOD, True),

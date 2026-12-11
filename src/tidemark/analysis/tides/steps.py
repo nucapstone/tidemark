@@ -18,26 +18,30 @@ to the gauge's level.
 from hamilton.function_modifiers import cache
 from polars import col
 
-from tidemark.analysis.matchup.frames    import Matched
-from tidemark.analysis.matchup.pairing   import gathered
-from tidemark.analysis.pipeline.config   import HeadSource, PipelineConfig
-from tidemark.analysis.pipeline.graph    import checked
-from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
-from tidemark.analysis.tides.databases   import TidalDatabase
-from tidemark.analysis.tides.frames      import ConstituentFrame, GapFrame, HeadFrame, OutageFrame, ReferenceFrame
-from tidemark.analysis.tides.frames      import ReferenceSchema, Referenced, ShortenedFrame, ShortenedSchema
-from tidemark.analysis.tides.heads       import Heads, fitted, predicted, synthesized
-from tidemark.analysis.tides.references  import ReferenceCheck
-from tidemark.sources.gauges.catalog     import Catalog
-from tidemark.sources.gauges.frames      import KEY, Placement, StationFrame
-from tidemark.sources.gauges.harmonics   import Harmonics
-from tidemark.sources.gauges.nowcasts    import GomofsNowcasts
-from tidemark.sources.gauges.predictions import CoopsPredictions
-from tidemark.sources.gauges.ratings     import Ratings
-from tidemark.sources.gauges.series      import CoopsSeries, GaugeSeries, fetched
-from tidemark.sources.storage.store      import Snapshot
-from tidemark.sources.swot.frames        import PassHeightFrame
-from tidemark.sources.swot.samples       import Samples
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.realizations import FrameChange
+from tidemark.analysis.matchup.frames       import Matched
+from tidemark.analysis.matchup.pairing      import gathered
+from tidemark.analysis.pipeline.config      import HeadSource, PipelineConfig
+from tidemark.analysis.pipeline.graph       import checked
+from tidemark.analysis.pipeline.schemas     import Branch, Operation, Process, Split
+from tidemark.analysis.tides.databases      import TidalDatabase
+from tidemark.analysis.tides.fits           import Tide
+from tidemark.analysis.tides.frames         import ConstituentFrame, GapFrame, HeadFrame, OutageFrame, ReferenceFrame
+from tidemark.analysis.tides.frames         import ReferenceSchema, Referenced, ShortenedFrame, ShortenedSchema
+from tidemark.analysis.tides.heads          import Heads, PASS_KEYS, Waters, fitted, predicted, synthesized
+from tidemark.analysis.tides.references     import ReferenceCheck
+from tidemark.sources.gauges.catalog        import Catalog
+from tidemark.sources.gauges.frames         import KEY, Placement, StationFrame
+from tidemark.sources.gauges.harmonics      import Harmonics
+from tidemark.sources.gauges.nowcasts       import GomofsNowcasts
+from tidemark.sources.gauges.predictions    import CoopsPredictions
+from tidemark.sources.gauges.ratings        import Ratings
+from tidemark.sources.gauges.series         import CoopsSeries, GaugeSeries, fetched
+from tidemark.sources.storage.store         import Snapshot
+from tidemark.sources.swot.frames           import PassHeightFrame, SampleSchema
+from tidemark.sources.swot.heights          import Gathered
+from tidemark.sources.swot.samples          import Samples
 
 
 @Process(
@@ -277,7 +281,7 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                     operations = (
                         Operation(
                             does = "Keep the samples each pass reduces to its height",
-                            runs     = (Samples.taken,),
+                            runs     = (Samples.referenced,),
                             settings = ("radius_m", "min_samples")
                         ),
                         Operation(
@@ -294,27 +298,71 @@ def shortened(checks: Referenced) -> ShortenedFrame:
                     )
                 ),
                 Branch(
+                    name       = "FES",
+                    operations = (
+                        Operation(
+                            does = (
+                                "Keep the samples each pass reduces to its height, "
+                                "moved onto the reference as the height moves them"
+                            ),
+                            runs = (
+                                Samples.referenced, FrameChange.to_nad83,
+                                GeoidGrid.to_navd88
+                            ),
+                            settings = ("radius_m", "min_samples", "reference")
+                        ),
+                        Operation(
+                            does = (
+                                "Fit the tide to the gauge's own readings over the "
+                                "days its passes span, and reduce the FES2022 tide "
+                                "over the pixels the pass's height keeps the way "
+                                "the height reduces, less the fitted short-period "
+                                "tide at the gauge about its mean"
+                            ),
+                            runs = (
+                                Heads.fes, Heads.transferred, Waters.gauged,
+                                Waters.watered, Waters.tide, Tide.solved,
+                                Tide.tidal, Gathered.clipped,
+                                Gathered.beside, Gathered.center
+                            ),
+                            settings = ("heads", "clip_deviations", "reduction")
+                        )
+                    )
+                ),
+                Branch(
                     name       = "GoMOFS",
                     operations = (
                         Operation(
-                            does = "Keep the samples each pass reduces to its height",
-                            runs     = (Samples.taken,),
-                            settings = ("radius_m", "min_samples")
+                            does = (
+                                "Keep the samples each pass reduces to its height, "
+                                "moved onto the reference as the height moves them"
+                            ),
+                            runs = (
+                                Samples.referenced, FrameChange.to_nad83,
+                                GeoidGrid.to_navd88
+                            ),
+                            settings = ("radius_m", "min_samples", "reference")
                         ),
                         Operation(
                             does = (
                                 "Refuse a gauge whose nearest wet cell of GoMOFS's "
                                 "grid lies past the farthest distance allowed, "
                                 "interpolate GoMOFS's hourly water level to the "
-                                "pass's instant, and take its median over the cells "
-                                "nearest the pass's pixels less its value at the cell "
-                                "nearest the gauge"
+                                "pass's instant, and reduce it over the cells nearest "
+                                "the pixels the pass's height keeps the way the "
+                                "height reduces, less its value at the cell nearest "
+                                "the gauge"
                             ),
                             runs = (
-                                Heads.gomofs, GomofsNowcasts.nearest,
-                                GomofsNowcasts.levels
+                                Heads.gomofs, Heads.transferred, Waters.refused,
+                                Waters.gauged, Waters.watered, GomofsNowcasts.nearest,
+                                GomofsNowcasts.levels, Gathered.clipped,
+                                Gathered.beside, Gathered.center
                             ),
-                            settings = ("heads", "max_cell_distance_m")
+                            settings = (
+                                "heads", "max_cell_distance_m",
+                                "clip_deviations", "reduction"
+                            )
                         )
                     )
                 )
@@ -331,6 +379,7 @@ def shortened(checks: Referenced) -> ShortenedFrame:
 def heads(
     config      : PipelineConfig,
     ec2015      : Snapshot[TidalDatabase],
+    geoid       : Snapshot[GeoidGrid],
     gomofs      : list[Snapshot[GomofsNowcasts]],
     heights     : PassHeightFrame,
     predictions : list[Snapshot[CoopsPredictions]],
@@ -342,13 +391,18 @@ def heads(
     Reads the head of each pass at each gauge `PipelineConfig.heads` names,
     how far the water the pass's pixels see stands above the water at the
     gauge at the pass's instant, from the source each names, as `Heads` sets
-    out. The pixels of a pass are the samples `Samples.taken` keeps for it,
-    which its height reduces.
+    out. The pixels of a pass are the samples `Samples.referenced` reads
+    for it, as the `heights` step reads the samples its height reduces, so
+    a head read from `FES` or `GOMOFS` clips the pixels its height clips. No
+    sample is read where no head reads from EC2015, FES, or GoMOFS.
 
     Args:
-        config: The settings naming each gauge's head, and the radius, the
-                conditions, and the fewest samples the pixels are kept by.
+        config: The settings naming each gauge's head, the radius, the
+                conditions, and the fewest samples the pixels are kept by,
+                and the reference, the clip, and the reduction a head read
+                from `FES` or `GOMOFS` reduces them through.
         ec2015: The snapshot of the EC2015 tidal database.
+        geoid: The snapshot of the GEOID18 grid.
         gomofs: The snapshot of GoMOFS's water level around each gauge a
                 head read from GoMOFS reads.
         heights: The height each pass gives at each gauge.
@@ -362,22 +416,28 @@ def heads(
         FileNotFoundError: Where a head reads a predicted tide, the tidal
                            database, or GoMOFS's cells `tidemark fetch
                            tides` has not fetched.
-        ValueError: Where a head read from NOAA names a gauge NOAA does not
-                    operate, one read from EC2015 fits days a pass falls
-                    inside, or one read from GoMOFS names a gauge farther
-                    from GoMOFS's water than `max_cell_distance_m`.
+        ValueError: Where a head read from NOAA names a gauge NOAA does
+                    not operate, one read from EC2015 fits days a pass
+                    falls inside, one read from FES names a gauge whose
+                    readings are too short to fit, or one read from
+                    GoMOFS names a gauge farther from GoMOFS's water than
+                    `max_cell_distance_m`.
     """
+    headed = config.headed(HeadSource.EC2015, HeadSource.FES, HeadSource.GOMOFS)
+
     return Heads(
         config   = config,
         database = ec2015.record,
         nowcasts = {each.record.station: each.record for each in gomofs},
-        passes   = heights.select(KEY, "cycle_number", "pass_number", "time"),
-        pixels   = samples.record.taken(
-            config,
-            stations.filter(
-                col(KEY).is_in(config.headed(HeadSource.EC2015, HeadSource.GOMOFS))
-            ),
-            samples.paths
+        passes   = heights.select(KEY, *PASS_KEYS, "time"),
+        pixels   = (
+            samples.record.referenced(
+                config,
+                geoid.record,
+                stations.filter(col(KEY).is_in(headed)),
+                samples.paths
+            ).lazy()
+            if headed else SampleSchema.empty().lazy()
         ),
         predictions = {each.record.station: each.record for each in predictions},
         series      = {each.record.station: each.record for each in series},
@@ -416,12 +476,16 @@ def ec2015(catalog: Catalog, config: PipelineConfig) -> Snapshot[TidalDatabase]:
     fetched = ("tidemark fetch tides",),
     summary = (
         "Records a checksum of GoMOFS's water level around each gauge a head reads "
-        "it at, so the heads step reruns when new hours arrive."
+        "it at and each gauge the sweep scores, so the heads and sweep steps rerun "
+        "when new hours arrive."
     ),
     operations = (
         Operation(
             runs     = (GomofsNowcasts.over, Snapshot.of),
-            settings = ("heads", "reach_m", "unsmoothed_reach_m")
+            settings = (
+                "heads", "reach_m", "scored_anchors",
+                "spread_gauges", "unsmoothed_reach_m"
+            )
         ),
     )
 )
@@ -432,17 +496,17 @@ def gomofs(
 ) -> list[Snapshot[GomofsNowcasts]]:
     """
     Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps
-    under `data/gauges/gomofs/` around each gauge a head read from GoMOFS
-    reads, on every run.
+    under `data/gauges/gomofs/` around each gauge `PipelineConfig.nowcasted`
+    names, on every run.
 
     Args:
-        config: The settings naming each gauge's head and the reach of each
-                grid.
+        config: The settings naming each gauge's head, the gauges a sweep
+                scores, and the reach of each grid.
         stations: Every gauge the catalog holds.
     """
     return [
         Snapshot.of(GomofsNowcasts.over(config, station, stations))
-        for station in config.headed(HeadSource.GOMOFS)
+        for station in config.nowcasted
     ]
 
 

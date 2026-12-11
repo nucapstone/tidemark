@@ -3,9 +3,10 @@ Holds `Pick`, which picks the setting of the height a sweep keeps as the
 default, the cheapest setting whose network score sits within one standard
 error of the best and that leaves no scored gauge's score or datum worse
 than the current default's beyond its own standard error, and names each
-choice whose values never leave that margin, and finds the smallest radius
-each gauge scored apart takes, for the `pick` and `radii` steps `tidemark
-run` computes where a run names them.
+choice whose values never leave that margin, finds the smallest radius each
+gauge scored apart takes, and finds the best setting under each transfer at
+each radius, for the `pick`, `radii`, and `transfers` steps `tidemark run`
+computes where a run names them.
 """
 
 from functools import cached_property
@@ -154,6 +155,23 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         ).select(*index, "variable", gap=col("value") - col("value_default"))
 
     @cached_property
+    def laid(self) -> DataFrame:
+        """
+        Reads the radius and the transfer of each setting the grid yields,
+        as `Grid.transfer` names the transfer.
+        """
+        return DataFrame(
+            [
+                {
+                    "radius_m" : chosen.radius_m,
+                    "setting"  : setting,
+                    "transfer" : self.grid.transfer(places)
+                }
+                for setting, (places, chosen) in enumerate(self.settings)
+            ]
+        )
+
+    @cached_property
     def margin(self) -> float:
         """
         Reads the margin a setting's network score sits within, the best
@@ -191,13 +209,7 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             One row per gauge, its `radius_m`, that setting and its spread,
             the least spread, and the margin, each spread in meters.
         """
-        held  = self.held
-        radii = DataFrame(
-            [
-                {"radius_m": chosen.radius_m, "setting": setting}
-                for setting, (_, chosen) in enumerate(self.settings)
-            ]
-        )
+        held = self.held
         bars = (
             held.spreads.sort("spread", "setting")
                 .unique(KEY, keep="first")
@@ -207,7 +219,7 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return (
             held.spreads.join(bars, on=KEY)
                 .filter(col("spread") <= col("margin"))
-                .join(radii, on="setting")
+                .join(self.laid.drop("transfer"), on="setting")
                 .sort(KEY, "radius_m", "spread", "setting")
                 .unique(KEY, keep="first", maintain_order=True)
                 .select(KEY, "best_spread", "margin", "radius_m", "setting", "spread")
@@ -232,6 +244,25 @@ class Pick(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             self.places.filter(setting=self.chosen)
                 .drop("setting")
                 .row(0, named=True)
+        )
+
+    @property
+    def transfers(self) -> DataFrame:
+        """
+        Finds, under each transfer at each radius the grid reads beside it,
+        the setting of least network score among those `covered` keeps.
+
+        Returns:
+            One row per transfer and radius, the setting's network score
+            row beside its radius and its transfer, ordered by transfer and
+            radius.
+        """
+        return (
+            self.held.network.join(self.laid, on="setting")
+                .sort("rms", "setting")
+                .unique(["transfer", "radius_m"], keep="first")
+                .drop(KEY)
+                .sort("transfer", "radius_m")
         )
 
     def harmless(self, setting: int) -> bool:

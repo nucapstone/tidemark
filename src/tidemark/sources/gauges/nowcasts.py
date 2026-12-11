@@ -21,6 +21,7 @@ from datetime        import UTC, datetime, timedelta
 from functools       import cached_property
 from more_itertools  import consume
 from numpy           import asarray, column_stack, cos, full, nan, ndarray, nonzero, radians
+from operator        import attrgetter
 from pathlib         import Path
 from polars          import DataFrame, Float32, Int64, Series, col, concat, datetime_ranges, read_parquet
 from pydap.model     import DatasetType
@@ -103,6 +104,32 @@ class GomofsField(Thredds):
             raise Misdated(f"{self.address} holds {instant} rather than {self.time}")
 
         return asarray(answer["zeta"].data)[0]
+
+    @classmethod
+    def first(cls, times: Series) -> Self | None:
+        """
+        Finds the earliest field the catalog lists in the month the earliest
+        of `times` falls in, which every gauge's fetch over the same looks
+        finds alike.
+
+        Returns:
+            The field, or `None` where `times` is empty or the catalog lists
+            no field that month.
+        """
+        if times.is_empty():
+            return None
+
+        month = (
+            times.cast(Instant)
+                 .dt.truncate("1mo")
+                 .min()
+        )
+
+        return min(
+            cls.listed(month),
+            key     = attrgetter("time"),
+            default = None
+        )
 
     def grid(self) -> tuple[ndarray, ndarray, ndarray]:
         """
@@ -308,7 +335,13 @@ class GomofsNowcasts(Request):
         Writes each hour `wanted` gives for the looks at the gauge among
         `looks` that the fetched passes hold, wherever the directory does
         not hold it yet and the catalog lists it, all at once, and the cells
-        the first such hour's file reads where the directory holds none.
+        where the directory holds none.
+
+        The cells come from the first such hour's file, or, where
+        the catalog lists none of the gauge's hours, from the field
+        `GomofsField.first` finds among every look the fetched passes hold.
+        Every field shares one grid, so `nearest` measures even a gauge no
+        look reaches.
 
         Returns:
             The hours written.
@@ -321,14 +354,12 @@ class GomofsNowcasts(Request):
                        `Fetched.patience` stops sending it again.
         """
         Store.prepare(self.directory, self)
-        times   = looks.filter(col("seen") & (col(KEY) == self.station))["time"]
+        seen    = looks.filter(col("seen"))
+        times   = seen.filter(col(KEY) == self.station)["time"]
         lacking = [hour for hour in self.wanted(times) if not self.path(hour).is_file()]
 
-        if not lacking:
-            return 0
-
         # A field sits in the folder of its cycle's month, up to six hours later.
-        hours  = Series(lacking)
+        hours  = Series(lacking, dtype=Instant)
         months = (
             concat([hours, hours + timedelta(hours=6)])
             .dt.truncate("1mo")
@@ -340,12 +371,12 @@ class GomofsNowcasts(Request):
             for listed in Fetched.sent(months, GomofsField.listed)
             for field in listed
         }
+        found = [served[hour] for hour in lacking if hour in served]
 
-        if not (found := [served[hour] for hour in lacking if hour in served]):
-            return 0
-
-        if not self.cells.is_file():
-            self.keep(*found[0].grid())
+        if not self.cells.is_file() and (
+            field := found[0] if found else GomofsField.first(seen["time"])
+        ):
+            self.keep(*field.grid())
 
         consume(Fetched.sent(found, self.save))
 

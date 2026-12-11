@@ -338,6 +338,30 @@ class RadiusSchema(TableSchema):
         unique = [KEY]
 
 
+class TransferSchema(DepartureSchema):
+    """
+    The transfers table, one row for each transfer at each radius the
+    sweep's grid reads beside it, the setting of least network score among
+    those the coverage floor keeps, scored across every anchor at once.
+    """
+
+    radius_m : int = Field(description="The radius the setting reads, in meters", ge=1)
+    transfer : str = Field(
+        description = (
+            "The transfer the setting reads, `fes` for the tide-referenced transfer, "
+            "`gomofs` for the model-difference one, and `none` for neither"
+        ),
+        isin = ["fes", "gomofs", "none"]
+    )
+
+    class Config:
+        """
+        Refuses a second row for one transfer at one radius.
+        """
+
+        unique = ["transfer", "radius_m"]
+
+
 ChosenFrame      = DataFrame[ChosenSchema]
 GroupFrame       = DataFrame[GroupSchema]
 LearningFrame    = DataFrame[LearningSchema]
@@ -345,3 +369,4 @@ PickFrame        = DataFrame[PickSchema]
 RadiusFrame      = DataFrame[RadiusSchema]
 ScoreFrame       = DataFrame[ScoreSchema]
 SpreadScoreFrame = DataFrame[SpreadScoreSchema]
+TransferFrame    = DataFrame[TransferSchema]

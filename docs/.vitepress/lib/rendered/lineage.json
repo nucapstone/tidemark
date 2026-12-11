@@ -387,5 +387,22 @@
             "src/tidemark/analysis/matchup/tables/screens.parquet",
             "src/tidemark/analysis/matchup/tables/traces.parquet"
         ]
+    },
+
+    "tuning.json": {
+        "command"   : "tune",
+        "responses" : 0,
+        "parts"     : {},
+
+        "steps": [
+            "catalog", "crossings", "ec2015", "geoid", "gnss", "gomofs", "heads",
+            "heights", "neighbors", "pairings", "pairs", "parts", "pick", "predictions",
+            "ratings", "samples", "series", "stations", "sweep", "tracks", "transfers"
+        ],
+
+        "tables": [
+            "src/tidemark/analysis/scores/tables/pick.parquet",
+            "src/tidemark/analysis/scores/tables/transfers.parquet"
+        ]
     }
 }

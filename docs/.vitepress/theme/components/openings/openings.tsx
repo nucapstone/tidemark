@@ -76,14 +76,14 @@ const DataKey = defineAsyncComponent(async () => (await import('../tables/keyed.
  * the window the comparison pairs a pass within.
  */
 const PairingWindow = defineAsyncComponent(async () => (await import('../pairing/pairing.tsx')).PairingWindow)
+/** The panels of each transfer's best score at every radius, loaded only on the tuning page. */
+const TransferPanels = defineAsyncComponent(async () => (await import('../tuning/transfers.tsx')).TransferPanels)
 /**
  * The plate opening the section that sets out one table, loaded only on the
  * pages that set out the tables.
  */
 const TablePlate = defineAsyncComponent(async () => (await import('../tables/plate.tsx')).TablePlate)
-/**
- * The rail of the pass schedule's tables, loaded only on the schedule page.
- */
+/** The rail of the pass schedule's tables, loaded only on the schedule page. */
 const TableRail = defineAsyncComponent(async () => (await import('../tables/rail.tsx')).TableRail)
 /**
  * The inputs the comparison reads, loaded only on the front page, the one
@@ -247,6 +247,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   lanes           : ({ words }) => <FetchLanes>{{ default: words }}</FetchLanes>,
   offset          : ({ words }) => <NavdOffset>{{ default: words }}</NavdOffset>,
   pairing         : () => <PairingWindow />,
+  transfers       : () => <TransferPanels />,
   palette         : ({ words }) => <Palette>{{ default: words }}</Palette>,
   'pass-lanes'    : ({ words }) => <findings.PassLanes>{{ default: words }}</findings.PassLanes>,
   'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,

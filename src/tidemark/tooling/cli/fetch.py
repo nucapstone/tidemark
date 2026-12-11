@@ -29,7 +29,7 @@ from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.geodesy.exceptions import Unverified
 from tidemark.analysis.geodesy.geoid      import GeoidGrid
 from tidemark.analysis.geodesy.motion     import MidasTable
-from tidemark.analysis.pipeline.config    import HeadSource, Level, PipelineConfig, Variant
+from tidemark.analysis.pipeline.config    import Level, PipelineConfig, Variant
 from tidemark.analysis.tides.databases    import TidalDatabase
 from tidemark.analysis.tides.heads        import predicted
 from tidemark.site.identity.logs          import pool
@@ -1147,11 +1147,12 @@ def tides(
     Fetches what each gauge's head reads into `data/gauges/`, as the
     `heads` setting names them: the EC2015 tidal database Szpilka and
     colleagues computed, cut to the box around every gauge's reach into
-    `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each
-    harmonic station a head read from NOAA reads, each year from SWOT's
-    launch on into `data/gauges/predictions/`, and the water level GoMOFS
-    nowcasts each hour around each gauge a head read from GoMOFS reads,
-    cut from NCEI's archive to the box around the gauge's reach into
+    `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at
+    each harmonic station a head read from NOAA reads, each year from
+    SWOT's launch on into `data/gauges/predictions/`, and the water level
+    GoMOFS nowcasts each hour around each gauge a head read from GoMOFS
+    reads and each gauge the sweep scores, whose GoMOFS transfer reads
+    it, cut from NCEI's archive to the box around the gauge's reach into
     `data/gauges/gomofs/`.
 
     The database downloads where the directory does not hold its cut yet, or
@@ -1206,7 +1207,7 @@ def tides(
     ]
     nowcasts = [
         GomofsNowcasts.over(settings, station, catalog)
-        for station in settings.headed(HeadSource.GOMOFS)
+        for station in settings.nowcasted
     ]
     looks = Schedule.shipped().looks if nowcasts else None
 
