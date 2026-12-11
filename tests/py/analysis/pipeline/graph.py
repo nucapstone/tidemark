@@ -441,7 +441,7 @@ def test_an_empty_cache_variable_leaves_the_cache_beside_the_data_root(
 @mark.parametrize(
     "named, saved",
     [
-        param((), 26, id="every step"),
+        param((), 27, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -681,7 +681,7 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
         "chosen", "coasts", "constituents", "correction", "counts", "crossings",
         "cycles", "departures", "distances", "gaps", "ground_tracks", "grouped",
         "heads", "heights", "hourly", "jumps", "learning", "looks",
-        "outages", "pairs", "pick", "radii", "references",
+        "modeled", "outages", "pairs", "pick", "radii", "references",
         "residuals", "scores", "screens", "selection", "sensitivity",
         "shortened", "sizes", "spread_scores", "spreads", "traces"
     }
@@ -865,10 +865,9 @@ def test_the_shipped_graph_draws_its_own_steps():
         "learning" : ("heights", "pick", "sweep"),
         "looks"    : ("crossings", "cycles"),
 
-        "measurements": (
-            "heads", "pairs", "ratings", "residuals", "samples", "series", "stations"
-        ),
+        "measurements": ("heads", "pairs", "ratings", "samples", "series", "stations"),
 
+        "modeled"   : ("traces",),
         "neighbors" : (),
         "outages"   : ("pairings",),
 
@@ -883,7 +882,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "radii"         : ("sweep",),
         "ratings"       : (),
         "references"    : ("checks",),
-        "residuals"     : ("pairs", "ratings", "stations"),
+        "residuals"     : ("heights", "pairs", "ratings", "stations"),
         "samples"       : ("catalog",),
         "scores"        : ("sweep",),
         "screens"       : ("pairings",),

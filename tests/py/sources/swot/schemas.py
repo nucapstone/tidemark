@@ -661,18 +661,75 @@ def test_a_granule_reads_its_pass_out_of_the_listing():
 
 
 @mark.parametrize(
-    ("flag", "waves"),
-    [param(0, 2.5, id="good"), param(1, None, id="suspect")]
+    ("name", "masked", "flag", "kept"),
+    [
+        param(
+            "height_cor_xover",
+            "height_cor_xover_qual",
+            0,
+            True,
+            id = "crossover-good"
+        ),
+        param(
+            "height_cor_xover",
+            "height_cor_xover_qual",
+            1,
+            False,
+            id = "crossover-suspect"
+        ),
+        param(
+            "height_cor_xover",
+            "height_cor_xover_qual",
+            2,
+            False,
+            id = "crossover-bad"
+        ),
+        param(
+            "ocean_tide_fes",
+            "ancillary_surface_classification_flag",
+            0,
+            True,
+            id = "tide-open-ocean"
+        ),
+        param(
+            "ocean_tide_fes",
+            "ancillary_surface_classification_flag",
+            1,
+            False,
+            id = "tide-land"
+        ),
+        param(
+            "ocean_tide_fes",
+            "ancillary_surface_classification_flag",
+            2,
+            False,
+            id = "tide-continental-water"
+        ),
+        param(
+            "ocean_tide_fes",
+            "ancillary_surface_classification_flag",
+            5,
+            True,
+            id = "tide-floating-ice"
+        ),
+        param("swh_karin", "swh_karin_qual", 0, True, id="waves-good"),
+        param("swh_karin", "swh_karin_qual", 1, False, id="waves-suspect")
+    ]
 )
-def test_a_read_keeps_the_wave_height_only_where_its_flag_reads_good(
+def test_a_read_keeps_a_masked_column_only_where_its_flag_admits_it(
     subset : Subset,
     flag   : int,
-    waves  : float | None
+    kept   : bool,
+    masked : str,
+    name   : str
 ):
     """
-    Asserts that `SampleSchema.masks` pairs `swh_karin` with
-    `swh_karin_qual`, and that a read keeps each sample's wave height where
-    that flag reads 0 and leaves it empty where it reads anything else.
+    Asserts that `SampleSchema.masks` pairs each masked column with its
+    flag, and that a read of the Expert file keeps the column where the flag
+    reads a value it admits and leaves it empty where the flag reads any
+    other, the crossover correction and the wave height where it reads good
+    and the ocean tide where it reads a surface JPL D-56407 computes the
+    ocean's terms over (§4.3.5).
     """
     with open_dataset(
         whole(subset.directory / "pass.nc"),
@@ -680,12 +737,14 @@ def test_a_read_keeps_the_wave_height_only_where_its_flag_reads_good(
     ) as granule:
         flagged = granule.load()
 
-    flagged["swh_karin"].values[:]      = 2.5
-    flagged["swh_karin_qual"].values[:] = flag
+    flagged[name].values[:]   = 2.5
+    flagged[masked].values[:] = flag
     flagged.to_netcdf(subset.directory / "flagged.nc", engine="netcdf4")
 
-    assert SampleSchema.masks(Level.L2, *Held) == {"swh_karin": "swh_karin_qual"}
-    assert set(subset.read(subset.directory / "flagged.nc")["swh_karin"]) == {waves}
+    assert SampleSchema.masks(Level.L2, *Held)[name] == masked
+    assert set(subset.read(subset.directory / "flagged.nc")[name]) == {
+        2.5 if kept else None
+    }
 
 
 @mark.usefixtures("archive")
@@ -1717,6 +1776,32 @@ def test_an_unsmoothed_part_takes_its_corrections_from_the_nearest_expert_sample
     assert samples.columns == SampleSchema.columns()
     assert (samples.height, left.height, samples["dac"].null_count()) == (12, 6, 0)
     assert left["dac"].to_list() == left["cross_track_distance"].to_list()
+
+
+@mark.usefixtures("archive")
+def test_an_unsmoothed_sample_takes_no_ocean_tide_from_an_expert_cell_over_land(
+    smoothed : Subset,
+    subset   : Subset
+):
+    """
+    Asserts that a sample of an Unsmoothed part takes the ocean tide of
+    the Expert cell nearest it where the Expert file reads that cell as
+    open ocean or floating ice and none where it reads it as land, whatever
+    surface the Unsmoothed file gives the sample itself.
+    """
+    path = parted(listed(214)[0], subset)
+
+    with open_dataset(path, engine="netcdf4") as expert:
+        classed = expert.load()
+
+    classed["ancillary_surface_classification_flag"].values[:] = [0, 1, 5]
+    classed.to_netcdf(path, engine="netcdf4")
+
+    left = smoothed.read(
+        parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    ).filter(col("ssh_karin_2") < 20)
+
+    assert left["ocean_tide_fes"].is_null().to_list() == [False, True, False] * 2
 
 
 @mark.usefixtures("archive")

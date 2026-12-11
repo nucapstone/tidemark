@@ -23,9 +23,9 @@ function installed(at: string, license: string, text?: string): Record<string, s
 
 const COPIED = {
   'docs/.vitepress/lib/rendered/.gitkeep': '',
-  ...installed('node_modules/@iconify-json/simple-icons', 'CC0-1.0'),
-  ...installed('node_modules/katex', 'MIT', 'MIT License\n\nCopyright (c) 2013 Khan\n\nThe above copyright notice.\n'),
-  ...installed('node_modules/tailwindcss', 'MIT', 'Copyright (c) Tailwind Labs, Inc.\nCOPYRIGHT HOLDERS BE LIABLE\n')
+  ...installed('docs/node_modules/@iconify-json/simple-icons', 'CC0-1.0'),
+  ...installed('docs/node_modules/katex', 'MIT', 'MIT License\n\nCopyright (c) 2013 Khan\n\nThe above copyright notice.\n'),
+  ...installed('docs/node_modules/tailwindcss', 'MIT', 'Copyright (c) Tailwind Labs, Inc.\nCOPYRIGHT HOLDERS BE LIABLE\n')
 }
 
 /**

@@ -178,7 +178,7 @@ describe('one gauge’s card', () => {
         ['Gauge', found.centimeters(trace.level)],
         ['SWOT − Gauge', signed(trace.residual)],
         ['Gauge’s offset', signed(OPENED.usual)],
-        ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
+        [found.anchorNamed(trace), signed(found.anchorOffsetOf(trace))]
       ]
     })
   })

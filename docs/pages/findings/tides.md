@@ -1,6 +1,6 @@
 # The Tide at Each Gauge
 
-The tide makes up most of a Maine gauge's water level, so separating it from the rest of the record gives a reading of the gauge at a pass instant that no outage between two readings interrupts. ***Tidemark*** fits each gauge's tide from its own record by harmonic analysis through [UTide](https://pypi.org/project/UTide/), whose documentation, Codiga's report, sets out its method for a series with gaps[^codiga2011], and [The Tide's Reading](../methods/residuals.md#the-tide-s-reading) sets out the fit and the reading it gives. This page checks the fit at the NOAA stations against the constants NOAA publishes, measures the error a record as short as a low-cost gauge's adds, and sets the tide's reading across a gap beside the straight line between two readings. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates every table here, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each number.
+The tide makes up most of a Maine gauge's water level, so separating it from the rest of the record gives a reading of the gauge at a pass instant that no outage between two readings interrupts. ***Tidemark*** fits each gauge's tide from its own record by harmonic analysis through [UTide](https://pypi.org/project/UTide/), whose documentation, Codiga's report, sets out its method for a series with gaps[^codiga2011], and [The Tide's Reading](../methods/residuals.md#the-tide-s-reading) sets out the fit and the reading it gives. This page checks the fit at the NOAA stations against the constants NOAA publishes, measures the error a record as short as a low-cost gauge's adds, sets the tide's reading across a gap beside the straight line between two readings, and sets the fit against the FES tide at each pass. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates every table here, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each number.
 
 ## The Tide's Constituents
 
@@ -74,16 +74,16 @@ How far a fit over each gauge's record length departs from NOAA's amplitude, the
 
 | **Gauge** | **Days** | **Stretches** | **K1** | **M2** | **N2** | **O1** | **S2** |
 |---|---|---|---|---|---|---|---|
-| Lindsey Brook, Rockland | 77 | 23 | 27.0 | 20.3 | 48.4 | 7.4 | 45.1 |
-| Rockland Public Landing, Rockland | 77 | 23 | 27.0 | 20.3 | 48.4 | 7.4 | 45.1 |
+| Lindsey Brook, Rockland | 79 | 23 | 26.4 | 19.6 | 49.4 | 6.6 | 43.8 |
+| Rockland Public Landing, Rockland | 79 | 23 | 26.4 | 19.6 | 49.4 | 6.6 | 43.8 |
 | Fort Popham, Phippsburg | 266 | 6 | 4.0 | 13.6 | 11.0 | 3.0 | 9.7 |
-| Apprenticeshop, Rockland | 299 | 6 | 3.0 | 10.3 | 10.9 | 2.4 | 7.7 |
+| Apprenticeshop, Rockland | 301 | 6 | 3.2 | 10.2 | 11.0 | 2.6 | 7.6 |
 | Damariscotta River, East Boothbay | 404 | 4 | 2.6 | 8.8 | 11.0 | 1.9 | 2.7 |
 | Kennebunkport | 504 | 3 | 2.6 | 10.4 | 10.4 | 2.1 | 3.0 |
-| Stonington Harbor | 539 | 3 | 2.8 | 9.1 | 10.7 | 2.0 | 2.5 |
-| Jordan's Pier, Milbridge | 549 | 3 | 2.1 | 9.5 | 10.3 | 2.0 | 2.8 |
-| Town Pier, Jonesport | 599 | 3 | 1.9 | 8.2 | 10.7 | 1.7 | 2.4 |
-| Port Clyde, St. George | 1,084 | 1 | 1.2 | 3.8 | 8.0 | 1.3 | 2.1 |
+| Jordan's Pier, Milbridge | 552 | 3 | 2.1 | 9.4 | 10.3 | 1.9 | 2.8 |
+| Stonington Harbor | 552 | 3 | 2.1 | 9.4 | 10.3 | 1.9 | 2.8 |
+| Town Pier, Jonesport | 602 | 3 | 2.0 | 8.2 | 10.7 | 1.7 | 2.3 |
+| Port Clyde, St. George | 1,122 | 1 | 1.0 | 3.2 | 7.6 | 1.1 | 1.7 |
 | Machias, radar | 1,131 | 1 | 0.9 | 3.1 | 7.5 | 1.0 | 1.5 |
 | Machias, ultrasonic | 1,131 | 1 | 0.9 | 3.1 | 7.5 | 1.0 | 1.5 |
 | Fore River, Portland | 1,146 | 1 | 0.8 | 3.4 | 7.2 | 1.1 | 1.5 |
@@ -96,16 +96,16 @@ The same departure in NOAA's phase lag, in degrees.
 
 | **Gauge** | **Days** | **Stretches** | **K1** | **M2** | **N2** | **O1** | **S2** |
 |---|---|---|---|---|---|---|---|
-| Lindsey Brook, Rockland | 77 | 23 | 12.2 | 0.9 | 7.9 | 3.2 | 8.7 |
-| Rockland Public Landing, Rockland | 77 | 23 | 12.2 | 0.9 | 7.9 | 3.2 | 8.7 |
+| Lindsey Brook, Rockland | 79 | 23 | 11.6 | 0.9 | 7.7 | 3.0 | 8.9 |
+| Rockland Public Landing, Rockland | 79 | 23 | 11.6 | 0.9 | 7.7 | 3.0 | 8.9 |
 | Fort Popham, Phippsburg | 266 | 6 | 1.6 | 0.4 | 1.3 | 1.6 | 1.2 |
-| Apprenticeshop, Rockland | 299 | 6 | 1.4 | 0.3 | 1.3 | 1.6 | 0.9 |
+| Apprenticeshop, Rockland | 301 | 6 | 1.3 | 0.3 | 1.2 | 1.5 | 0.9 |
 | Damariscotta River, East Boothbay | 404 | 4 | 1.2 | 0.2 | 1.1 | 0.9 | 0.5 |
 | Kennebunkport | 504 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
-| Stonington Harbor | 539 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
-| Jordan's Pier, Milbridge | 549 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
-| Town Pier, Jonesport | 599 | 3 | 1.0 | 0.1 | 1.1 | 1.1 | 0.6 |
-| Port Clyde, St. George | 1,084 | 1 | 0.7 | 0.1 | 0.9 | 0.8 | 0.4 |
+| Jordan's Pier, Milbridge | 552 | 3 | 1.1 | 0.2 | 1.1 | 1.1 | 0.6 |
+| Stonington Harbor | 552 | 3 | 1.1 | 0.2 | 1.1 | 1.1 | 0.6 |
+| Town Pier, Jonesport | 602 | 3 | 1.0 | 0.1 | 1.1 | 1.1 | 0.6 |
+| Port Clyde, St. George | 1,122 | 1 | 0.7 | 0.1 | 0.8 | 0.9 | 0.4 |
 | Machias, radar | 1,131 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.3 |
 | Machias, ultrasonic | 1,131 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.3 |
 | Fore River, Portland | 1,146 | 1 | 0.6 | 0.1 | 0.8 | 0.9 | 0.4 |
@@ -127,14 +127,14 @@ The comparison pairs a pass with the gauge's level interpolated along a straight
 | 30 min | 2,995 | 1.2 | 1.7 |
 | 1 h | 2,996 | 1.4 | 4.0 |
 | 2 h | 2,998 | 1.8 | 13.1 |
-| 3 h | 2,999 | 2.2 | 27.4 |
-| 6 h | 2,997 | 3.5 | 89.7 |
-| 12 h | 2,995 | 6.4 | 184.0 |
-| 1 d | 3,000 | 7.3 | 180.3 |
-| 2 d | 2,998 | 9.5 | 176.0 |
-| 4 d | 3,000 | 10.8 | 164.5 |
-| 7 d | 3,000 | 12.6 | 147.0 |
-| 14 d | 3,000 | 13.1 | 175.6 |
+| 3 h | 2,999 | 2.2 | 27.2 |
+| 6 h | 2,997 | 3.5 | 89.3 |
+| 12 h | 2,995 | 6.4 | 183.7 |
+| 1 d | 3,000 | 7.3 | 179.5 |
+| 2 d | 2,998 | 9.6 | 175.8 |
+| 4 d | 3,000 | 11.0 | 164.1 |
+| 7 d | 3,000 | 12.4 | 147.0 |
+| 14 d | 3,000 | 13.0 | 176.3 |
 
 <!-- /tidemark-tides-missed -->
 
@@ -146,10 +146,50 @@ A pass whose readings on either side sit further apart than the window pairs wit
 
 <!-- tidemark-tides-unpaired -->
 
-The window between two readings leaves 91 passes unpaired, and the tide reads the gauge at 89 of them. Of those, 24 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.9 cm, whereas each of the rest spans a longer gap and takes no error.
+The window between two readings leaves 96 passes unpaired, and the tide reads the gauge at 94 of them. Of those, 24 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.9 cm, whereas each of the rest spans a longer gap and takes no error.
 
 <!-- /tidemark-tides-unpaired -->
+
+## Against the FES Tide
+
+The height a pass gives keeps the ocean tide, so setting it against the gauge needs no tide model, whereas moving a pixel's height onto the gauge would read the tide from the FES2022 model the SWOT product carries. The global models missed the tide in Bass Strait by a standard deviation of 59 to 76 mm, more toward the coast[^hay2025], and FES2022 lagged the observed high water in the Severn[^lichtman2025]. We set the tide fitted from each gauge's own record, at the instant of each pass the gauge pairs with, against the FES ocean tide without its load tide, the median over the samples the pass keeps. The mean difference, in centimeters, holds the gauge's mean level above NAVD 88, which the fit keeps and the FES tide leaves out, so the standard deviation of the difference, in millimeters, measures how far the two depart over the passes paired with the gauge, screened and unscreened alike, and a sample over the product's land cells holds no ocean tide and takes no part.
+
+<!-- tidemark-tides-modeled -->
+
+| **Gauge** | **Passes** | **Mean** | **Standard Deviation** |
+|---|---|---|---|
+| Apprenticeshop, Rockland | 58 | 3.6 | 72.0 |
+| Bar Harbor | 170 | 4.5 | 60.3 |
+| Cape Neddick River at Shore Road, York | 146 | −0.6 | 60.8 |
+| Chebeague Island | 112 | 6.5 | 67.1 |
+| Cutler Farris Wharf | 139 | 3.9 | 109.4 |
+| Damariscotta River, East Boothbay | 39 | −4.1 | 77.2 |
+| Department of Marine Resources, Boothbay Harbor | 113 | 4.2 | 52.6 |
+| Eastport | 117 | 7.3 | 116.6 |
+| Fore River, Portland | 148 | 10.6 | 209.5 |
+| Fort Popham, Phippsburg | 26 | 7.6 | 96.5 |
+| Jordan's Pier, Milbridge | 93 | 77.7 | 71.1 |
+| Kennebunkport | 73 | 4.9 | 55.8 |
+| Lindsey Brook, Rockland | 15 | 257.7 | 965.5 |
+| Machias, radar | 86 | 7.2 | 138.3 |
+| Machias, ultrasonic | 92 | 5.5 | 137.4 |
+| Maine Maritime Museum, Bath | 73 | 16.3 | 493.0 |
+| Port Clyde, St. George | 199 | 4.1 | 54.5 |
+| Portland | 168 | 2.0 | 57.2 |
+| Rockland Public Landing, Rockland | 16 | 5.1 | 72.2 |
+| Saco River at Camp Ellis near Saco | 169 | 1.4 | 61.5 |
+| Seavey Island | 114 | 3.3 | 133.3 |
+| Stonington Harbor | 51 | 84.9 | 68.4 |
+| Town Pier, Jonesport | 80 | 52.0 | 87.7 |
+
+<!-- /tidemark-tides-modeled -->
+
+The standard deviation stays near the Bass Strait range at most gauges on open water, and reaches several decimeters where the gauge's tide departs from the tide at the samples a few kilometers away, at the gauges up the Kennebec and Machias rivers, and at Lindsey Brook, whose fit reads almost no tide. Fore River reaches 210.8 mm a few kilometers from Portland's 58.0 mm, a difference neither the river nor the fit yet accounts for.
 
 [^codiga2011]: Codiga 2011. "Unified Tidal Analysis and Prediction Using the UTide Matlab Functions." <https://doi.org/10.13140/RG.2.1.3761.2008>
 
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
+
+[^hay2025]: Hay et al. 2025. "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia." *Earth and Space Science* 12(8): e2025EA004326. <https://doi.org/10.1029/2025EA004326>
+
+[^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>

@@ -13,7 +13,7 @@ audit pass over an advisory `AUDIT_IGNORE` lists only while no release
 patches it.
 
 A relock resolves the release of a package older than the window
-`pyproject.toml` and `bunfig.toml` set, rather than the one inside it,
+`pyproject.toml` and `.mise/config.toml` set, rather than the one inside it,
 through the real `uv` and `bun` against an index and a registry a loopback
 server answers. Each other case runs the task over the scratch copy the
 `audited` fixture makes, behind stand-ins for `bun`, `gh`, `mise`, and
@@ -155,8 +155,10 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     prints `NEWEST_AUDITED`, exiting 1 where it names an advisory, on
     `mise generate install-script` it prints the file `GENERATED` names,
     `docs/public/mise` where it names none, and as `gh` it runs the real
-    `gh` where `LIVE` is set and otherwise prints `PATCHED`, which stands
-    for the packages and releases its `--jq` filter reads from an advisory.
+    `gh` where `LIVE` is set and otherwise prints the advisory's GHSA id,
+    the path's last segment with `GHSA-` before a CVE id, then `PATCHED`,
+    which stands for the packages and releases its `--jq` filter reads from
+    an advisory.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -178,7 +180,9 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         '*\\"id\\"*) exit 1 ;; esac ;; esac\n'
         f'[ "$call" = "{GENERATE}" ] && cat "${{GENERATED:-docs/public/mise}}"\n'
         f'[ "${{0##*/}}" = gh ] && [ -n "$LIVE" ] && exec "{GH}" "$@"\n'
-        '[ "${0##*/}" = gh ] && printf "%s" "$PATCHED"\n'
+        '[ "${0##*/}" = gh ] && for last; do :; done && '
+        "id=${last##*[/=]} && case $id in CVE-*) id=GHSA-$id ;; esac && "
+        'printf "%s %s" "$id" "$PATCHED"\n'
         "exit 0\n",
         "bun",
         "gh",
@@ -206,15 +210,15 @@ def test_a_dependency_escaping_its_name_fails_the_task_at_the_first_line(
     holds a loose dependency's name as JSON prints it, rather than passing.
     """
     audited.drift(
-        "package.json",
-        r'"@types/culori"(\s*): "[^"]+"',
-        r'"@types\\/culori"\1: "^4"'
+        "docs/package.json",
+        r'"@types/d3-random"(\s*): "[^"]+"',
+        r'"@types\\/d3-random"\1: "^4"'
     )
     ran = checked(audited)
 
     assert (ran.returncode, ran.stderr) == (
         1,
-        "package.json:1 declares @types/culori at ^4, "
+        "docs/package.json:1 declares @types/d3-random at ^4, "
         "so pin one exact version\n"
     )
 
@@ -228,18 +232,18 @@ def test_a_dependency_split_from_its_version_fails_the_task_naming_its_line(
     where its version sits on the line after.
     """
     audited.drift(
-        "package.json",
+        "docs/package.json",
         r'"culori"(\s*): "[^"]+"',
         r'"culori"\1:\n            "^4"'
     )
     ran         = checked(audited)
     ahead, _, _ = (
-        audited.root / "package.json"
+        audited.root / "docs/package.json"
     ).read_text(encoding="utf-8").partition('"culori"')
 
     assert (ran.returncode, ran.stderr) == (
         1,
-        f"package.json:{ahead.count("\n") + 1} declares culori at ^4, "
+        f"docs/package.json:{ahead.count("\n") + 1} declares culori at ^4, "
         "so pin one exact version\n"
     )
 
@@ -250,9 +254,10 @@ def test_a_dependency_split_from_its_version_fails_the_task_naming_its_line(
         param("docs/kit/package.json", "tailwind-variants", "*", id="kit-direct"),
         param("docs/kit/package.json", "@types/d3-ease", "3.x", id="kit-inline"),
         param("docs/kit/package.json", "@vueuse/core", "~15", id="kit-peer"),
-        param("package.json", "culori", "^4", id="site-range"),
-        param("package.json", "vue", "latest", id="site-tag"),
-        param("package.json", "vitest", "5.0.3 || 6", id="site-union")
+        param("docs/package.json", "culori", "^4", id="site-range"),
+        param("docs/package.json", "vue", "latest", id="site-tag"),
+        param("docs/package.json", "vitest", "5.0.3 || 6", id="site-union"),
+        param("tests/site/package.json", "vitest", "^5", id="suite-range")
     ]
 )
 def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
@@ -289,9 +294,9 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
     "file, pattern, replacement, uv, bun",
     [
         param(
-            "bunfig.toml",
-            "259200",
-            "86400",
+            ".mise/config.toml",
+            '"259200"',
+            '"86400"',
             "P3D",
             "86400",
             id = "a shorter site window"
@@ -315,16 +320,17 @@ def test_two_release_windows_that_differ_fail_the_task_naming_both_files(
     uv          : str
 ):
     """
-    Pins that the task fails where the window `pyproject.toml` sets and the
-    one `bunfig.toml` sets differ, naming both files and the two windows.
+    Pins that the task fails where the window `pyproject.toml` sets and
+    the one `.mise/config.toml` sets differ, naming both files and the two
+    windows.
     """
     audited.drift(file, pattern, replacement)
     ran = checked(audited)
 
     assert ran.returncode == 1
     assert ran.stderr == (
-        f"pyproject.toml sets exclude-newer at {uv} and bunfig.toml sets "
-        f"minimumReleaseAge at {bun} seconds, so set both to the same number "
+        f"pyproject.toml sets exclude-newer at {uv} and .mise/config.toml sets "
+        f"BUN_RELEASE_AGE at {bun} seconds, so set both to the same number "
         "of days\n"
     )
 
@@ -364,15 +370,15 @@ def test_a_loose_dependency_an_override_repeats_is_named_once(
     no dependency.
     """
     for _ in range(2):
-        audited.drift("package.json", r'"vue"(\s*): "3[^"]+"', r'"vue"\1: "^3"')
+        audited.drift("docs/package.json", r'"vue"(\s*): "3[^"]+"', r'"vue"\1: "^3"')
     ran         = checked(audited)
     ahead, _, _ = (
-        audited.root / "package.json"
+        audited.root / "docs/package.json"
     ).read_text(encoding="utf-8").partition('"^3"')
 
     assert (ran.returncode, ran.stderr) == (
         1,
-        f"package.json:{ahead.count("\n") + 1} declares vue at ^3, "
+        f"docs/package.json:{ahead.count("\n") + 1} declares vue at ^3, "
         "so pin one exact version\n"
     )
 
@@ -382,7 +388,7 @@ def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
     Pins that a range in the `overrides` of the site's manifest passes the
     task, since that table declares no dependency.
     """
-    audited.drift("package.json", r'"fflate"(\s*): "', r'"fflate"\1: "^')
+    audited.drift("docs/package.json", r'"fflate"(\s*): "', r'"fflate"\1: "^')
 
     assert checked(audited).returncode == 0
     assert calls()[-1] == INSTALL
@@ -391,7 +397,7 @@ def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
 @mark.parametrize(
     "failing",
     [
-        param("bun audit", id="site"),
+        param("bun audit --cwd docs", id="site"),
         param(AUDIT, id="tools"),
         param(CHECK, id="check"),
         param(GENERATE, id="installer"),
@@ -539,7 +545,8 @@ def test_a_tool_a_developer_pins_stays_out_of_the_audit(
     "ignored",
     [
         param([ADVISORY], id="one"),
-        param([ADVISORY, "GHSA-0000-0000-0000"], id="two")
+        param([ADVISORY, "GHSA-0000-0000-0000"], id="two"),
+        param([ADVISORY, "CVE-2026-0001"], id="cve")
     ]
 )
 def test_an_unpatched_advisory_is_ignored(
@@ -550,18 +557,31 @@ def test_an_unpatched_advisory_is_ignored(
 ):
     """
     Pins that the task reads each advisory `AUDIT_IGNORE` lists from
-    GitHub's API and, where none lists a patched release, passes each to
-    `bun audit` as an `--ignore`, leaving the audit's scope as it stands.
+    GitHub's API, a GHSA id through its own path and a CVE id through the
+    `cve_id` filter of the advisory list, and, where none lists a patched
+    release, passes each to `bun audit` as an `--ignore` by its GHSA id,
+    leaving the audit's scope as it stands.
     """
     monkeypatch.setenv("AUDIT_IGNORE", " ".join(ignored))
 
     assert checked(audited).returncode == 0
     made = calls()
     assert [call.split()[-1] for call in made if call.startswith("gh ")] == [
-        f"/advisories/{advisory}" for advisory in ignored
+        f"/advisories?cve_id={advisory}"
+        if advisory.startswith("CVE-")
+        else f"/advisories/{advisory}"
+        for advisory in ignored
     ]
     assert " ".join(
-        ["bun audit", *(f"--ignore={advisory}" for advisory in ignored)]
+        [
+            "bun audit --cwd docs",
+            *(
+                f"--ignore=GHSA-{advisory}"
+                if advisory.startswith("CVE-")
+                else f"--ignore={advisory}"
+                for advisory in ignored
+            )
+        ]
     ) in made
 
 
@@ -843,8 +863,8 @@ def test_each_loose_dependency_is_named_across_both_manifests(
     """
     loose = [
         ("docs/kit/package.json", "d3-ease"),
-        ("package.json", "culori"),
-        ("package.json", "vitest")
+        ("docs/package.json", "culori"),
+        ("docs/package.json", "vitest")
     ]
     for manifest, package in loose:
         audited.drift(manifest, rf'"{package}"(\s*): "', rf'"{package}"\1: "^')
@@ -859,16 +879,20 @@ def test_each_loose_dependency_is_named_across_both_manifests(
 
 @mark.network
 @mark.parametrize(
-    ("advisory", "status", "lifted"),
+    ("advisory", "status", "lifted", "ignored"),
     [
-        param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", id="patched"),
-        param(ADVISORY, 0, "lift", id="unpatched")
+        param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", "", id="patched"),
+        param(ADVISORY, 0, "lift", ADVISORY, id="unpatched"),
+        param("CVE-2024-4067", 1, "lift micromatch to 4.0.8", "", id="patched-cve"),
+        param("CVE-2026-124249", 0, "lift", "GHSA-chc2-vx2q-cwqf", id="cve"),
+        param("CVE-2000-0000", 1, "Could not read CVE-2000-0000", "", id="unknown-cve")
     ]
 )
 def test_the_task_reads_each_advisory_from_github(
     advisory    : str,
     audited     : Copy,
     calls       : Calls,
+    ignored     : str,
     lifted      : str,
     monkeypatch : MonkeyPatch,
     status      : int
@@ -877,8 +901,9 @@ def test_the_task_reads_each_advisory_from_github(
     Asserts that the task's `--jq` filter, run through the real `gh`
     under the login the account running the suite keeps in `gh`'s default
     configuration directory, fails the task naming the release that patches
-    a patched advisory, and passes an unpatched one to `bun audit` as an
-    `--ignore`.
+    a patched advisory, read by its GHSA id or its CVE id, passes an
+    unpatched one to `bun audit` as an `--ignore` by its GHSA id, and fails
+    the task naming a CVE id that matches no advisory.
     """
     monkeypatch.setenv("AUDIT_IGNORE", advisory)
     monkeypatch.setenv(
@@ -890,7 +915,7 @@ def test_the_task_reads_each_advisory_from_github(
 
     assert ran.returncode == status
     assert (lifted in ran.stderr) == (status == 1)
-    assert (f"bun audit --ignore={advisory}" in calls()) == (status == 0)
+    assert (f"bun audit --cwd docs --ignore={ignored}" in calls()) == (status == 0)
 
 
 @mark.parametrize(
@@ -972,9 +997,18 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     assert (made[0], made[-1]) == ("uv audit --locked", INSTALL)
     assert sorted(made) == sorted(
         [
-            "bun audit", "bun install --dry-run --frozen-lockfile", AUDIT,
-            CHECK, GENERATE, INSTALL,
-            LOCK, MINIMUM, "uv audit --locked",
+            "bun audit --cwd docs",
+            (
+                "bun install --cwd docs --minimum-release-age=259200 "
+                "--dry-run --frozen-lockfile"
+            ),
+            AUDIT,
+            CHECK,
+            GENERATE,
+            INSTALL,
+            LOCK,
+            MINIMUM,
+            "uv audit --locked",
             *(f"uv audit --locked --script {script}" for script in scripts)
         ]
     )
@@ -1099,16 +1133,16 @@ def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
 ):
     """
     Pins that the resolvers `relock` runs, given the window `pyproject.toml`
-    and `bunfig.toml` set, lock a package served at one release older than
-    the window and one inside it at the older release, in `uv.lock` and in
-    `bun.lock` alike.
+    and `.mise/config.toml` set, lock a package served at one release older
+    than the window and one inside it at the older release, in `uv.lock` and
+    in `bun.lock` alike.
     """
     window = loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
         "tool"
     ]["uv"]["exclude-newer"]
-    age = loads((ROOT / "bunfig.toml").read_text(encoding="utf-8"))[
-        "install"
-    ]["minimumReleaseAge"]
+    age = loads((ROOT / ".mise/config.toml").read_text(encoding="utf-8"))[
+        "env"
+    ]["BUN_RELEASE_AGE"]
     (tmp_path / "uv").mkdir()
     (tmp_path / "bun").mkdir()
     (tmp_path / "uv/pyproject.toml").write_text(
@@ -1122,16 +1156,17 @@ def test_a_relock_resolves_the_release_older_than_the_window_for_uv_and_bun(
         '{"name": "demo", "dependencies": {"pkg": "*"}}',
         encoding = "utf-8"
     )
-    (tmp_path / "bun/bunfig.toml").write_text(
-        f'[install]\nminimumReleaseAge = {age}\nregistry = "{registry}/"\n',
-        encoding = "utf-8"
-    )
     monkeypatch.setenv("BUN_INSTALL_CACHE_DIR", str(tmp_path / "bun-cache"))
     monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
 
     run([which("uv"), "lock", "--no-locked"], check=True, cwd=tmp_path / "uv")
     run(
-        [which("bun"), "install", "--lockfile-only"],
+        [
+            which("bun"),
+            "install", "--lockfile-only",
+            f"--minimum-release-age={age}",
+            f"--registry={registry}/"
+        ],
         check = True,
         cwd   = tmp_path / "bun"
     )

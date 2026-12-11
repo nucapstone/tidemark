@@ -15,7 +15,7 @@ from pandera.typing.polars import DataFrame
 from typing                import TypedDict
 
 from tidemark.sources.gauges.frames import Instant, KEY, TableSchema, catalog_key
-from tidemark.sources.swot.frames   import PassSchema
+from tidemark.sources.swot.frames   import PassSchema, produced, streamed
 
 CHECKED = ["K1", "M2", "N2", "O1", "S2"]
 """
@@ -111,9 +111,9 @@ class GapSchema(TableSchema):
 class TideReadSchema(PassSchema):
     """
     The columns every table reading a gauge from its tide at a pass carries,
-    one row for each pass at each gauge, beside the gap between the readings
-    on either side and the tide's reading of the gauge at the pass's
-    instant.
+    one row for each pass at each gauge and each level its height was read
+    from, beside the gap between the readings on either side and the tide's
+    reading of the gauge at the pass's instant.
     """
 
     gap_minutes: float = Field(
@@ -127,7 +127,9 @@ class TideReadSchema(PassSchema):
             "land's motion is taken out"
         )
     )
+    product    : str   = produced()
     station    : str   = catalog_key()
+    stream     : str   = streamed()
     tide_error : float = Field(
         description = (
             "The error in meters of the tide's reading, the root-mean-square miss "
@@ -150,10 +152,10 @@ class TideReadSchema(PassSchema):
 
     class Config:
         """
-        Refuses a second row for one pass at one gauge.
+        Refuses a second row for one level at one pass at one gauge.
         """
 
-        unique = [KEY, "cycle_number", "pass_number"]
+        unique = [KEY, "cycle_number", "pass_number", "product"]
 
 
 class HeadSchema(PassSchema):
@@ -185,15 +187,55 @@ class HeadSchema(PassSchema):
 class OutageSchema(TideReadSchema):
     """
     The outages table, one row for each pass at each gauge the lab keeps
-    whose readings on either side sit further apart than the window, beside
-    the tide's reading of the gauge at the pass's instant.
+    whose readings on either side sit further apart than the window, its
+    Level 3 height where it holds one, beside the tide's reading of the
+    gauge at the pass's instant.
     """
+
+    class Config:
+        """
+        Refuses a second row for one pass at one gauge.
+        """
+
+        unique = [KEY, "cycle_number", "pass_number"]
 
     residual: float = Field(
         description =
             "The pass's height less the tide's reading of the gauge, in meters",
         nullable = True
     )
+
+
+class ModeledSchema(TableSchema):
+    """
+    The modeled table, one row for each gauge whose fitted tide reads at
+    least two of the passes it pairs with, setting that tide at each pass's
+    instant against the FES2022 ocean tide the pass's kept samples carry.
+    """
+
+    deviation: float = Field(
+        description = (
+            "The standard deviation in meters over the passes of the fitted tide "
+            "less the FES tide"
+        ),
+        ge = 0
+    )
+    offset: float = Field(
+        description = (
+            "The mean in meters over the passes of the fitted tide less the FES "
+            "tide, which holds the mean level above NAVD 88 the fit keeps and the "
+            "FES tide leaves out"
+        )
+    )
+    passes  : int = Field(description="The passes the gauge's fitted tide reads", ge=2)
+    station : str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
 
 
 class ReferenceSchema(TableSchema):
@@ -300,6 +342,7 @@ class ShortenedSchema(TableSchema):
 
 ConstituentFrame = DataFrame[ConstituentSchema]
 GapFrame         = DataFrame[GapSchema]
+ModeledFrame     = DataFrame[ModeledSchema]
 HeadFrame        = DataFrame[HeadSchema]
 OutageFrame      = DataFrame[OutageSchema]
 ReferenceFrame   = DataFrame[ReferenceSchema]
