@@ -55,6 +55,17 @@ surface heights against the water levels Maine's tide gauges record.
 │              each slide's beats, F fills the screen, D turns the dark scheme │
 │              off and on, and --slide 7.2 opens the talk at the second beat   │
 │              of its seventh slide, as #7.2 after the address does.           │
+│ replay       Replays the release tag names, or the working tree's changes    │
+│              where it names none, in a clone of the tag kept under           │
+│              .cache/replay/, or in a clone over the local store where no tag │
+│              is given. Prepares the clone, runs the step site:replay:seed    │
+│              while the clone installs its toolchain and packages, then the   │
+│              steps site:replay:check, site:replay:build, and                 │
+│              site:replay:compare, each skipped where its outputs are         │
+│              current, prints whether every check passed, naming each that    │
+│              failed, beside how many differing files feed no visual, and     │
+│              then serves the rebuild beside the release's site, where a      │
+│              release carries one.                                            │
 │ run          Computes every analysis step but the sweep of the height's      │
 │              settings and the tables reading it, which a run computes only   │
 │              where it names them, or only the steps named on the command     │

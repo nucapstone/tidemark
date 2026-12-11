@@ -83,6 +83,34 @@ def test_the_replay_answers_to_its_alias(pytestconfig: Config):
 
 
 @mark.parametrize(
+    "path, line",
+    [
+        param(
+            ".mise/tasks/site/replay/_default",
+            'tidemark replay "$@"',
+            id = "site:replay"
+        ),
+        param(
+            ".mise/config.toml",
+            "tidemark replay {{ usage.replay }}",
+            id = "setup"
+        )
+    ]
+)
+def test_each_task_hands_its_tag_to_the_command(
+    line         : str,
+    path         : str,
+    pytestconfig : Config
+):
+    """
+    Asserts that `site:replay` forwards its arguments to `tidemark replay`
+    and `setup --replay` its tag, since a task dropping either replays the
+    working tree in place of the release.
+    """
+    assert line in (pytestconfig.rootpath / path).read_text(encoding="utf-8")
+
+
+@mark.parametrize(
     "differ, printed",
     [
         param(None, "", id="no release"),
