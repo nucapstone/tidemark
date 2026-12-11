@@ -246,11 +246,11 @@ def test_over_levels_a_gauge_across_the_step_it_is_given(data: Store):
     """
     heights = DataFrame(
         {
+            "product"            : [Level.L3] * 2,
+            "stream"             : [Temporality.REPROC] * 2,
             "cycle_number"       : [1, 1],
             "height_navd88_2010" : [1.0, 1.0],
             "pass_number"        : [0, 0],
-            "product"            : [Level.L3] * 2,
-            "stream"             : [Temporality.REPROC] * 2,
             KEY    : [BATH, "other"],
             "time" : [utc(2025, 6, 1, 0, 2)] * 2
         }

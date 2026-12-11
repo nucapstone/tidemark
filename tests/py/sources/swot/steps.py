@@ -985,7 +985,9 @@ def test_the_levels_the_settings_name_decide_which_samples_a_pass_reads():
 
     assert reduced()["product"].to_list() == [Level.L2, Level.L3]
     assert reduced(levels=[Level.L2])["product"].to_list() == [Level.L2]
-    assert reduced(levels=[Level.L2, Level.L3])["product"].to_list() == [Level.L2, Level.L3]
+    assert reduced(
+        levels = [Level.L2, Level.L3]
+    )["product"].to_list() == [Level.L2, Level.L3]
     assert reduced(levels=[Level.L3], min_samples=10).is_empty()
 
 

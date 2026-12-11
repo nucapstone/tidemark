@@ -665,8 +665,8 @@ def heights(
     stations  : StationFrame
 ) -> PassHeightFrame:
     """
-    Reduces each pass at each gauge to one height on the reference the
-    settings name, once for each level `levels` names that keeps
+    Reduces each pass at each gauge to one height on the reference
+    the settings name, once for each level `levels` names that keeps
     `min_samples` usable samples of it, and not at all where no level does,
     beside the stream the level's product was processed in and where the
     gauge sits across the pass, so no row mixes two levels or two streams.

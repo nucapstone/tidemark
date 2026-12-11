@@ -624,10 +624,10 @@ class SampleSchema(PartSchema):
     def rebuilt(config: PipelineConfig, level: Level) -> Expr:
         """
         Reads the height above the ellipsoid of each sample of `level` as
-        `selected` reads it: Level 2 from the height `config` names,
-        rebuilt through `Correction.rebuilt` where that is
-        `tide_free_height` and given the crossover correction alone
-        elsewhere, and Level 3 from `ssha_unfiltered`.
+        `selected` reads it: Level 2 from the height `config` names, rebuilt
+        through `Correction.rebuilt` where that is `tide_free_height` and
+        given the crossover correction alone elsewhere, and Level 3 from
+        `ssha_unfiltered`.
         """
         if level is Level.L3:
             return Correction.rebuilt(col("ssha_unfiltered"), level)

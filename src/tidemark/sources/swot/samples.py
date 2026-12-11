@@ -444,24 +444,6 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @staticmethod
-    def sufficient(config: PipelineConfig, usable: LazyFrame) -> LazyFrame:
-        """
-        Lists each pass at each gauge beside each level `levels` names that
-        keeps `min_samples` of the samples of `usable`.
-        """
-        keys = [KEY, "cycle_number", "pass_number", "product"]
-
-        return (
-            usable.group_by(keys)
-                  .len()
-                  .filter(
-                      col("len") >= config.min_samples,
-                      col("product").is_in(config.levels)
-                  )
-                  .select(keys)
-        )
-
-    @staticmethod
     def conditions(config: PipelineConfig, level: Level) -> Expr:
         """
         Reads whether each sample of `level` meets the quality, surface,
@@ -776,6 +758,24 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 }
 
         return alike
+
+    @staticmethod
+    def sufficient(config: PipelineConfig, usable: LazyFrame) -> LazyFrame:
+        """
+        Lists each pass at each gauge beside each level `levels` names that
+        keeps `min_samples` of the samples of `usable`.
+        """
+        keys = [KEY, "cycle_number", "pass_number", "product"]
+
+        return (
+            usable.group_by(keys)
+                  .len()
+                  .filter(
+                      col("len") >= config.min_samples,
+                      col("product").is_in(config.levels)
+                  )
+                  .select(keys)
+        )
 
     def table(self, path: Path) -> Path:
         """

@@ -199,9 +199,9 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
 ):
     """
     Asserts that the targets `far` picks out are those whose bias sits
-    further below zero than the RMSD at any anchor, from the lowest bias up,
-    and that a neighbor accounts for the bias at the brook alone in the shipped
-    comparison.
+    further below zero than the RMSD at any anchor, from the lowest bias
+    up, and that a neighbor accounts for the bias at the brook alone in the
+    shipped comparison.
     """
     far = comparison.far(catalog, neighbors)
 
