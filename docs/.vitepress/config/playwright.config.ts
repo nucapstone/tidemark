@@ -49,7 +49,7 @@ export default defineConfig({
   },
 
   webServer: {
-    command : `../node_modules/.bin/vitepress serve --port ${port}`,
+    command : `node_modules/.bin/vitepress serve --port ${port}`,
     cwd     : docsDir(import.meta.url),
     timeout : 180_000,
     url     : baseURL

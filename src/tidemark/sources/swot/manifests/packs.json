@@ -1,11 +1,11 @@
 {
-    "parts"  : "5e54fa9f992aea2c89d4a44c86912ac51fef1e57636ddf76281b014160b51680",
+    "parts"  : "0c9199e47159a2ebf8b64c34997367c651142ba897a11b90ff8e3d31d136c9de",
     "assets" : {
         "NOTICE.md": {
             "digest"  :
-                "sha256:adccb0037eb0dc47ac886614c7c3a2dafd015ed18f6109aca6476d14f7bf9531",
+                "sha256:3558269e3ca08314930d40936a648655e9af23ffe63ec6dfc30c635a7d938806",
             "release" : null,
-            "size"    : 29987
+            "size"    : 29808
         },
 
         "catalog.tar.zst": {
@@ -24,16 +24,16 @@
 
         "coops.tar.zst": {
             "digest"  :
-                "sha256:7e621453c954baf20860d9f257bcff9aa23559dcdba80924c8193f04d6add702",
+                "sha256:fde2f3cb4ece157e22bc9fd6c4cda4e91140ca58b4081ee18eab8b5a3c07bd46",
             "release" : null,
-            "size"    : 32871950
+            "size"    : 32873592
         },
 
         "erddap.tar.zst": {
             "digest"  :
-                "sha256:9e398f2b3babb421d6bb2de3f4d672aa87dc5a66295ab45b9399decbcec808c4",
+                "sha256:7490acfed92a16d834abff12ab96f285589ddd85a02b7d24705026869aaa7d2c",
             "release" : null,
-            "size"    : 88719047
+            "size"    : 89039167
         },
 
         "geoid.tar.zst": {
@@ -46,7 +46,7 @@
         "gnss.tar.zst": {
             "digest"  :
                 "sha256:ed1ff29af0613c88cb132a9e8145142d78162752a4533ed3b8c068197f61cba3",
-            "release" : null,
+            "release" : "1.5.0",
             "size"    : 1987025
         },
 
@@ -458,7 +458,7 @@
 
         "swot-expert-059.tar.zst": {
             "digest"  :
-                "sha256:b37163e8fd2097b26cde9fb64cdf2c070a6cd3cad261b2a7c3fcc2cfce50a806",
+                "sha256:54fcfe855927bcc473dd262032d5e060ffabe6efaf32c35a30afeece3f4efe2b",
             "release" : null,
             "size"    : 1579107
         },
@@ -1319,408 +1319,408 @@
 
         "swot-l3-unsmoothed-001.tar.zst": {
             "digest"  :
-                "sha256:441dbc8b06816544739707edb491e75fe0a27df8286b43e252e0dd81671d5c00",
-            "release" : "1.4.0",
-            "size"    : 31164695
+                "sha256:b6a8bb5a0b83c784e081e99e3949425e3752f464b14d34a04b4823c6dcb66cdf",
+            "release" : null,
+            "size"    : 19601792
         },
 
         "swot-l3-unsmoothed-002.tar.zst": {
             "digest"  :
-                "sha256:aec62ab833dbca15534e307a6c11faeaca9f867017d7cedd910d5eb28ae3152a",
-            "release" : "1.4.0",
-            "size"    : 45815270
+                "sha256:07716beba8f732efa65b00bdbe48939cdbaa4d9595896eb687027753d093fb1b",
+            "release" : null,
+            "size"    : 28954539
         },
 
         "swot-l3-unsmoothed-003.tar.zst": {
             "digest"  :
-                "sha256:4f75537944dfd271aa2c7b1e59f7f1bc8434f16e4db9282f0aebef55cb3922cc",
-            "release" : "1.4.0",
-            "size"    : 45566501
+                "sha256:684b5e514f69d2c69437d8f58cb1e2591217f6c10da565546189b0261edf7e86",
+            "release" : null,
+            "size"    : 28567901
         },
 
         "swot-l3-unsmoothed-004.tar.zst": {
             "digest"  :
-                "sha256:7b9e5166c66ba16b537662d92727d6992b9bd83ca636239e15fc7d494f35410e",
-            "release" : "1.4.0",
-            "size"    : 34964724
+                "sha256:13a8588e6b55ac70a390223fb177beaa0775de2d35bca9f0d7a1d012fcd5a6fe",
+            "release" : null,
+            "size"    : 21978332
         },
 
         "swot-l3-unsmoothed-005.tar.zst": {
             "digest"  :
-                "sha256:cd7caafeb370a2350346ef34cac66e6f1bfac314a6afee70187f076878ec1613",
-            "release" : "1.4.0",
-            "size"    : 46091418
+                "sha256:5f13f65f3d4b7adc65a875a8822a1fe727bef6267b3e4cda2bcf2482790c91fd",
+            "release" : null,
+            "size"    : 29051472
         },
 
         "swot-l3-unsmoothed-006.tar.zst": {
             "digest"  :
-                "sha256:35d6f22c4c5ed313396ffd6ab911ec268856f66331570f122187f194b935ec6a",
-            "release" : "1.4.0",
-            "size"    : 40799022
+                "sha256:250ed3b60d6d9ca5a90f632112bbb11563612705cdb772e7aa613a8aea8ff48e",
+            "release" : null,
+            "size"    : 25832428
         },
 
         "swot-l3-unsmoothed-007.tar.zst": {
             "digest"  :
-                "sha256:482cc058f0dc4d3ed543ce118d763d02970dd0c8d4d17e840f73b366a5a15b2d",
-            "release" : "1.4.0",
-            "size"    : 38865183
+                "sha256:22851109b3fb626ecb389df6545ee2d8d7ea918f88e29d86af7a9c038e88f97d",
+            "release" : null,
+            "size"    : 24381475
         },
 
         "swot-l3-unsmoothed-008.tar.zst": {
             "digest"  :
-                "sha256:9e6408f1435100585d3fa34c4cc5149f41dd735025800bf9d3edc8a7d6ce2d28",
-            "release" : "1.4.0",
-            "size"    : 27776548
+                "sha256:f01d3831cf4b442b821a0ad1f946790984a688b7ae61903553bf935b03fcbc58",
+            "release" : null,
+            "size"    : 17531707
         },
 
         "swot-l3-unsmoothed-009.tar.zst": {
             "digest"  :
-                "sha256:aa67d762ac4f472a30ebe89838c783df02984acbf173f18d68e8a12b810c5911",
-            "release" : "1.4.0",
-            "size"    : 46291470
+                "sha256:a35fc9738dada0601fb708fb9589005bbef2d10c2b5fbc1f6d27c1618c3cd07e",
+            "release" : null,
+            "size"    : 29214898
         },
 
         "swot-l3-unsmoothed-010.tar.zst": {
             "digest"  :
-                "sha256:fcf510fa82d0fb45c556cab6e8a482c4631181f5455da2dfa754fc9cafb14cae",
-            "release" : "1.4.0",
-            "size"    : 45999996
+                "sha256:4efa70a2e5180ea9f8b7245b175fef27744c1fac406d9957427d7d68cbb3f091",
+            "release" : null,
+            "size"    : 28954549
         },
 
         "swot-l3-unsmoothed-011.tar.zst": {
             "digest"  :
-                "sha256:5b442de58b6edc24e0f91b922be0d1a590116e14fd31dceb2f854ac230401a2b",
-            "release" : "1.4.0",
-            "size"    : 42320819
+                "sha256:f9a49cf8652ad88ece094ad3f06e58e005a485d69b80be9afa45bf9ea2be2235",
+            "release" : null,
+            "size"    : 26836341
         },
 
         "swot-l3-unsmoothed-012.tar.zst": {
             "digest"  :
-                "sha256:8a66a4c0b344056c3b2935701a39b40bfa1188729d0eafbf877eb85995f3468e",
-            "release" : "1.4.0",
-            "size"    : 35285031
+                "sha256:f9f3cae50984777aa6399368e7a558be664c9b656604cd547d19bc4a79e7a1f0",
+            "release" : null,
+            "size"    : 22484219
         },
 
         "swot-l3-unsmoothed-013.tar.zst": {
             "digest"  :
-                "sha256:b0a0c9e49cbefbc319f25eb2435e04450be5c2c296a9530a034888e24480fe0f",
-            "release" : "1.4.0",
-            "size"    : 46225575
+                "sha256:6a6b3ab8911f25274e37d7edc1c3c4b81b44b857d004e756f3eb4da6f8d81d8b",
+            "release" : null,
+            "size"    : 29235515
         },
 
         "swot-l3-unsmoothed-014.tar.zst": {
             "digest"  :
-                "sha256:2a9f718b0cb3e48368c9fd704f46344c9bd0436e9cdc16c02bc983a4f16cc085",
-            "release" : "1.4.0",
-            "size"    : 45723693
+                "sha256:25a2120273602bd870a245bc214eefcdafb7dad98df946d350cdc9862cd1cee6",
+            "release" : null,
+            "size"    : 28724016
         },
 
         "swot-l3-unsmoothed-015.tar.zst": {
             "digest"  :
-                "sha256:0839f19ae55b89d4450b9b98b8a67f27ccaf198350d41e9c896b926645b4fcd9",
-            "release" : "1.4.0",
-            "size"    : 45800863
+                "sha256:15f2d5e24325b69f18e7e4b408fca0fc2d558662c04ab422e1d7eeaa3926a779",
+            "release" : null,
+            "size"    : 28833912
         },
 
         "swot-l3-unsmoothed-016.tar.zst": {
             "digest"  :
-                "sha256:4de6fc642f40d3dd95085b09a6e9aeea1313150879d5f51144a5186a947825fb",
-            "release" : "1.4.0",
-            "size"    : 45815801
+                "sha256:aeaf1133b4ea498da01a16ea01fd91b73b8aa89963b412d260ad6f65502bffdc",
+            "release" : null,
+            "size"    : 28992473
         },
 
         "swot-l3-unsmoothed-017.tar.zst": {
             "digest"  :
-                "sha256:db9b85098f7346b394bbb33ebdc768a7c08a98ac2f94bb5324f7250df8c3079e",
-            "release" : "1.4.0",
-            "size"    : 43876822
+                "sha256:b7be67d6ec4d175503be97779f32591dd3d67d3504a0cb5e61218689d062649b",
+            "release" : null,
+            "size"    : 27683041
         },
 
         "swot-l3-unsmoothed-018.tar.zst": {
             "digest"  :
-                "sha256:8c4c6cfc79e4b9bebb629dd27fb5ef5f8c8aaef69e91569458eb6cfcb0997c69",
-            "release" : "1.4.0",
-            "size"    : 45534480
+                "sha256:745d3179335fd6a486ff1c9d250361913be5e540abe291ccc4d128f0f41ce2ed",
+            "release" : null,
+            "size"    : 28543381
         },
 
         "swot-l3-unsmoothed-019.tar.zst": {
             "digest"  :
-                "sha256:65ab1529354276fec8c9c19565467411b0ee7a9cbfb8375d646f0a2844fb147a",
-            "release" : "1.4.0",
-            "size"    : 46128458
+                "sha256:0fcd990b4e6080e897a0c124b3824a456c423f80bd39537a68ed604134abf741",
+            "release" : null,
+            "size"    : 29072028
         },
 
         "swot-l3-unsmoothed-020.tar.zst": {
             "digest"  :
-                "sha256:684287d17c1e77e09f018ee0576e802146512c650bf6bc92c2412aa971715ab7",
-            "release" : "1.4.0",
-            "size"    : 45914190
+                "sha256:d6b2ad5c12549bd73a31f45739840a9271d422acfb7d4d4a742d93965d0b1cb7",
+            "release" : null,
+            "size"    : 28903213
         },
 
         "swot-l3-unsmoothed-021.tar.zst": {
             "digest"  :
-                "sha256:b1ae252810d25ea7b2a54aa90b5292d1d06d6b539d5ac48698439f050ac847c0",
-            "release" : "1.4.0",
-            "size"    : 32385188
+                "sha256:9f3989690249aeeb3c0a77b5badce729dc511d72e005174ef81c94fb47a01bd3",
+            "release" : null,
+            "size"    : 20478702
         },
 
         "swot-l3-unsmoothed-022.tar.zst": {
             "digest"  :
-                "sha256:eec06ddc942d0689a430277b01a84a8429829836dc5897d81f2fb39f0d8ead30",
-            "release" : "1.4.0",
-            "size"    : 40862432
+                "sha256:0fb50a296583d3e3f8767becc08740d074a5d53a188bfc29055a0b7f80daedac",
+            "release" : null,
+            "size"    : 25899622
         },
 
         "swot-l3-unsmoothed-023.tar.zst": {
             "digest"  :
-                "sha256:5f0d140126d1e50f014d9c241875d24146f815e2a0f5963b6642d86b6f17c4d9",
-            "release" : "1.4.0",
-            "size"    : 40865102
+                "sha256:3abbd0bc2495818479e92d662ea305c4b0920ddb6459327826c190ed3c435957",
+            "release" : null,
+            "size"    : 25929167
         },
 
         "swot-l3-unsmoothed-024.tar.zst": {
             "digest"  :
-                "sha256:7abcf1dd25e42ad816c725a587d1c565aa9d517f53766a302e0954210d08cf28",
-            "release" : "1.4.0",
-            "size"    : 46065388
+                "sha256:860564ce9e6c96730ec4d79e96fb8eb97fe1a212432f930850229f10ae2bd07e",
+            "release" : null,
+            "size"    : 29061810
         },
 
         "swot-l3-unsmoothed-025.tar.zst": {
             "digest"  :
-                "sha256:dbc6ff98197a30458eab827ffc1f58efca6324b438b800abb62b4732aa342881",
-            "release" : "1.4.0",
-            "size"    : 46417680
+                "sha256:2c03f343e9e31b10b38cce2925926aad6128ce9db9c3da053f8dc8c331648dd2",
+            "release" : null,
+            "size"    : 29426488
         },
 
         "swot-l3-unsmoothed-026.tar.zst": {
             "digest"  :
-                "sha256:16dd8b54ccc16b982d7655417fc636ab912bff537560b6369dba5ae72387fda1",
-            "release" : "1.4.0",
-            "size"    : 36729310
+                "sha256:228d91de3b5993382f5625a1f3e67b18cf8334bd5c7a4963ba7d7886900b3ab3",
+            "release" : null,
+            "size"    : 23472081
         },
 
         "swot-l3-unsmoothed-027.tar.zst": {
             "digest"  :
-                "sha256:2f572273d2e64aec22e6027bc39dd8cf7819182031b4f5aec94b943f4ba9e8f0",
-            "release" : "1.4.0",
-            "size"    : 45911844
+                "sha256:7fb5ba99f12c85cb07b2c3781109806d02257fa910087be496efeec5e8708954",
+            "release" : null,
+            "size"    : 28897325
         },
 
         "swot-l3-unsmoothed-028.tar.zst": {
             "digest"  :
-                "sha256:e40d613f8a46b900555a708167e91bcbd7e18a3f3e9152e99a0a8e8ec339d4f0",
-            "release" : "1.4.0",
-            "size"    : 46919056
+                "sha256:eee34939828e3fe67570b131bff38ec97d600e8664bb7d662a6f29f011865f3e",
+            "release" : null,
+            "size"    : 29852068
         },
 
         "swot-l3-unsmoothed-029.tar.zst": {
             "digest"  :
-                "sha256:c26505816cea79e845e61a2595eecd5602e4235c93e8e7b4df0660e3b7cf29e0",
-            "release" : "1.4.0",
-            "size"    : 46151817
+                "sha256:74a1e091344e3c09931607b6412993ca062ad0951cec47e85a73431af628e188",
+            "release" : null,
+            "size"    : 29303568
         },
 
         "swot-l3-unsmoothed-030.tar.zst": {
             "digest"  :
-                "sha256:adc11d61a2f187efe61de431f5b0ce0ba870d0f52c426ff4257aea2cd1be5e1b",
-            "release" : "1.4.0",
-            "size"    : 44707312
+                "sha256:4339c57ff2c8a3320cb84f7facd3ad6fe8eef12069c3fd7f7614522d5ed2fc17",
+            "release" : null,
+            "size"    : 28419180
         },
 
         "swot-l3-unsmoothed-031.tar.zst": {
             "digest"  :
-                "sha256:f10fe15c9885a6011f98b5e5f2c70ca53b89fd7b1b3f5cd14cbef7e37ce9cb49",
-            "release" : "1.4.0",
-            "size"    : 40026593
+                "sha256:edf7951980357ccf9018cdb73769259ecce05a15b9a179301d51905c0d2a44df",
+            "release" : null,
+            "size"    : 25197858
         },
 
         "swot-l3-unsmoothed-032.tar.zst": {
             "digest"  :
-                "sha256:d38ad6f38d054cdd1ed40a3a0440f6634e652e621182b56afe995456e7028fb6",
-            "release" : "1.4.0",
-            "size"    : 47129099
+                "sha256:8892c26ff799fa07ce4617f81cadc1fa0dfb18d602ded8fd0cda3b830cbb0e40",
+            "release" : null,
+            "size"    : 30226782
         },
 
         "swot-l3-unsmoothed-033.tar.zst": {
             "digest"  :
-                "sha256:911070faf7f8c989efbe37348fb2abc1876338067aedc01a548aafe95f2bad9a",
-            "release" : "1.4.0",
-            "size"    : 47356473
+                "sha256:d2cbbecb7d846a1f49789d2f0eb5293df846ba64b65d77cb8b7ca9e14eb48275",
+            "release" : null,
+            "size"    : 30475319
         },
 
         "swot-l3-unsmoothed-034.tar.zst": {
             "digest"  :
-                "sha256:73b9c472081b05c75a5306521262df3ec2f6a6c082216a6e0359bdc82f83972b",
-            "release" : "1.4.0",
-            "size"    : 47900131
+                "sha256:43d3a7bdb8d4f9bdc8591e333df1e4f3627e22cf8924557a90f87f8f18f6e992",
+            "release" : null,
+            "size"    : 30945579
         },
 
         "swot-l3-unsmoothed-035.tar.zst": {
             "digest"  :
-                "sha256:fe5e549b17decd7069bc0aeeaea8098c49915676c496b62219afc0183e04990c",
-            "release" : "1.4.0",
-            "size"    : 47320269
+                "sha256:4a134578fae6796befa9597fd605bb9336df4c79deb907f57475d3e32bb7b494",
+            "release" : null,
+            "size"    : 30341643
         },
 
         "swot-l3-unsmoothed-036.tar.zst": {
             "digest"  :
-                "sha256:965ee8002f67b3ec0fa357cd6aed641e176e1f192c3fbf3c5cf4a66d1aec7f24",
-            "release" : "1.4.0",
-            "size"    : 47477613
+                "sha256:1f5cc58f55479420544c55aad192780b2486cec1e452bafb23a9bb45f1e4901e",
+            "release" : null,
+            "size"    : 30543828
         },
 
         "swot-l3-unsmoothed-037.tar.zst": {
             "digest"  :
-                "sha256:2da8ab0e402319d0a544f88215301bb141005c87ecad62ffebfc94cf99abcc94",
-            "release" : "1.4.0",
-            "size"    : 40239239
+                "sha256:af5dc857751c61ad7f892d30fbf10d05c86545a09b5d38d7d9d35e5659134422",
+            "release" : null,
+            "size"    : 25949126
         },
 
         "swot-l3-unsmoothed-038.tar.zst": {
             "digest"  :
-                "sha256:55470f5d10ef1724fc8fc11103a7031ec6533197f5944b12eba9e95bd2330c22",
-            "release" : "1.4.0",
-            "size"    : 47666979
+                "sha256:c5d78f0c6a072fd2c80b38b8c9920947543758ffaf8db625d63d8f0611e46a2f",
+            "release" : null,
+            "size"    : 30688223
         },
 
         "swot-l3-unsmoothed-039.tar.zst": {
             "digest"  :
-                "sha256:64578fe66205dc0a7c236072435550b370a21a100c2be5a07a2538ee5a0e121b",
-            "release" : "1.4.0",
-            "size"    : 46993838
+                "sha256:19f4f5be14d18f1d2e3e2f0a52cf54a2151010d6abec831b068370d9986c4890",
+            "release" : null,
+            "size"    : 30250317
         },
 
         "swot-l3-unsmoothed-040.tar.zst": {
             "digest"  :
-                "sha256:6978dc1ad96d16199b8567fddece176c1ea3cb9aceddf2484ff197214e919240",
-            "release" : "1.4.0",
-            "size"    : 47692186
+                "sha256:0d127eae3944a81b4feb152f15aca2c9daf24ed0bdced3e381ded709a4807fd4",
+            "release" : null,
+            "size"    : 30616887
         },
 
         "swot-l3-unsmoothed-041.tar.zst": {
             "digest"  :
-                "sha256:40bbdd4b992026aab520d573d07f5ecca56c274e493c6b18d798dd8d7bc87f91",
-            "release" : "1.4.0",
-            "size"    : 48526700
+                "sha256:ac48015ddedac16daf16da370e4c6137a9e088064ebabed9db939c908f27dd21",
+            "release" : null,
+            "size"    : 31535668
         },
 
         "swot-l3-unsmoothed-042.tar.zst": {
             "digest"  :
-                "sha256:2e82934fdc9e4dbf55d53cac8a970e8e63b96ea81e37e6be9de0f9dd82e941cc",
-            "release" : "1.4.0",
-            "size"    : 47860882
+                "sha256:8da2cc8e52d958cb430234588f6a298112e307ede5344545d21b6a28d7d0777a",
+            "release" : null,
+            "size"    : 30885286
         },
 
         "swot-l3-unsmoothed-043.tar.zst": {
             "digest"  :
-                "sha256:9d3df6d97b97526fd9cfc48b531704c53e5a9595821cc187358e8d3f1b3b6555",
-            "release" : "1.4.0",
-            "size"    : 43153765
+                "sha256:bd814ffd05c75f51679310d8160fe5f6ea0c0ac94e0dfd84bfc4aa2b9f4b9ffa",
+            "release" : null,
+            "size"    : 27902860
         },
 
         "swot-l3-unsmoothed-044.tar.zst": {
             "digest"  :
-                "sha256:868d9c21bcb11d50949481cf838d7c2c274bc0ff7d3564d24ea043a18e0fa3ea",
-            "release" : "1.4.0",
-            "size"    : 47950277
+                "sha256:1105c8b796ce1c78f953a45980ca3cfa5d1aa2a25253ad9409835f01ef761bd8",
+            "release" : null,
+            "size"    : 30945875
         },
 
         "swot-l3-unsmoothed-045.tar.zst": {
             "digest"  :
-                "sha256:f2cfb00de9fb1c945f6400b17050d2cccabc153bf8ba477ddfb5a89a1da08b40",
-            "release" : "1.4.0",
-            "size"    : 48481389
+                "sha256:f47554c4d70bd28d827d1f4c71e2ad4964a1401ee2a50c7326bfc4c85b743b79",
+            "release" : null,
+            "size"    : 31458696
         },
 
         "swot-l3-unsmoothed-046.tar.zst": {
             "digest"  :
-                "sha256:2d2de9561a9e896dc0497c81fbe167688f15fe928d1c898e5816600d2ccf16b7",
-            "release" : "1.4.0",
-            "size"    : 48448282
+                "sha256:cdcf956fd9b93ab94cad7225cd29ec01ffaa25449f0de5b4c6bba260432ae029",
+            "release" : null,
+            "size"    : 31307115
         },
 
         "swot-l3-unsmoothed-047.tar.zst": {
             "digest"  :
-                "sha256:d9c13e808b38dd635acffe20792fcabdeecbd3d36740fbcac5f9bc631119e2c4",
-            "release" : "1.4.0",
-            "size"    : 48045839
+                "sha256:d1184351ba1324e78dfd293896432a3cfdefa21b26a5a852638822590c6ef67f",
+            "release" : null,
+            "size"    : 31109489
         },
 
         "swot-l3-unsmoothed-048.tar.zst": {
             "digest"  :
-                "sha256:2f2acd2fd8ba890838270dd4636af3bd3d11b6a5538eaeaa225e3d8c1055be49",
-            "release" : "1.4.0",
-            "size"    : 48157571
+                "sha256:a1fe0c72c32ceb0524095cb4d52dcfe7f8100bfdee5bd6ac920efd30f74192dd",
+            "release" : null,
+            "size"    : 31183121
         },
 
         "swot-l3-unsmoothed-049.tar.zst": {
             "digest"  :
-                "sha256:e3d8b5fa5650b2066a6029eca2625c71282c6a2403260a389483690d815adcf5",
-            "release" : "1.4.0",
-            "size"    : 48098189
+                "sha256:896add1438af5b32017b4696b270a791f5f9096ebea07a1a29ba7e3f63724289",
+            "release" : null,
+            "size"    : 31118562
         },
 
         "swot-l3-unsmoothed-050.tar.zst": {
             "digest"  :
-                "sha256:d6063961b280f33bbace0ba25fcd6c454f2c31e403540c10c66c60f6300f3d89",
-            "release" : "1.4.0",
-            "size"    : 45565379
+                "sha256:43ec578407711380ed01372651444e0d7a27525f99b3487502b7686741920a72",
+            "release" : null,
+            "size"    : 29157247
         },
 
         "swot-l3-unsmoothed-051.tar.zst": {
             "digest"  :
-                "sha256:7f5c8395bad90d988c589fce4086d909e27ba4cf611364f77b5d8dffe9d7e1b4",
-            "release" : "1.4.0",
-            "size"    : 42457959
+                "sha256:591b0bb0286a8bf198aa062a267e597c5ad57b86fa71685877180587bcd99fff",
+            "release" : null,
+            "size"    : 27200955
         },
 
         "swot-l3-unsmoothed-052.tar.zst": {
             "digest"  :
-                "sha256:fc1d6de56d59d660c1ed31b999d8e1cd50bb7b1af0e7313d2963c0092d32d88b",
-            "release" : "1.4.0",
-            "size"    : 47374681
+                "sha256:e26c434db2ee77701d820182ac124b24781107294c7f6a897aa3d190cd129042",
+            "release" : null,
+            "size"    : 30455317
         },
 
         "swot-l3-unsmoothed-053.tar.zst": {
             "digest"  :
-                "sha256:f436ff4fd01ce35a408c76726b32e433afcfde8c5f231f6b15229643f9af1169",
-            "release" : "1.4.0",
-            "size"    : 47296397
+                "sha256:6814894d216a15ee974a699c11ea5357d0ad0356339e2c9286a3952301f41257",
+            "release" : null,
+            "size"    : 30288491
         },
 
         "swot-l3-unsmoothed-054.tar.zst": {
             "digest"  :
-                "sha256:1b5edc8ab3bf9741318d6b80d1ce3aafc7c042f063f9c39d650130ab047342bd",
-            "release" : "1.4.0",
-            "size"    : 46976421
+                "sha256:35f8b0288fbd5dd0770e3369153ef62d3c2714dd35bf3e5734f9e74de2ecf766",
+            "release" : null,
+            "size"    : 30364329
         },
 
         "swot-l3-unsmoothed-055.tar.zst": {
             "digest"  :
-                "sha256:cacab12858a84966a49b6aea5a7bec46c3a2ff993c8dd63ce148d843791f43f8",
-            "release" : "1.4.0",
-            "size"    : 47484207
+                "sha256:fb2782ff4aeafca7f2353206b448759cfc8d7d2f09c23d5c8b31f994faa57839",
+            "release" : null,
+            "size"    : 30567852
         },
 
         "swot-l3-unsmoothed-056.tar.zst": {
             "digest"  :
-                "sha256:ef8e12c4ca78adbd27e2fb2db36d7603a9405ff2b6788000f3e356496e793e06",
-            "release" : "1.4.0",
-            "size"    : 47914897
+                "sha256:c910cf36650a467fed831fc8852d6021e9fcd405df279e04c29fa2cbe0c66535",
+            "release" : null,
+            "size"    : 30923698
         },
 
         "swot-l3-unsmoothed-057.tar.zst": {
             "digest"  :
-                "sha256:3c823bc0c215d3fc1fe1396d3dd53b07d65ed7d9b7c9cbbfb42ea914ddd8ca7c",
-            "release" : "1.4.0",
-            "size"    : 47303718
+                "sha256:37e6bf455e2a0cff00fd0aa63bdca507d04b75142a04742238d359e958b76830",
+            "release" : null,
+            "size"    : 30360995
         },
 
         "swot-l3-unsmoothed-058.tar.zst": {
             "digest"  :
-                "sha256:9414cf0ec49a00362c530d71f92bbab10d09b4e2725cf420fd5109762cb07caf",
+                "sha256:23c48fdc0e8c11e68deec1f15ac4491a36ad2620b944d187db9c61c029da838c",
             "release" : null,
-            "size"    : 47781361
+            "size"    : 30784993
         },
 
         "swot-l3-unsmoothed.tar.zst": {
@@ -2138,9 +2138,9 @@
 
         "swot-unsmoothed-059.tar.zst": {
             "digest"  :
-                "sha256:3cb02dc568002f11c52206d853047d9d8e0a5b0dd5965e1b9f78871079029009",
+                "sha256:bf3dbc3b52904d36a73cf8bb2135c00a4887b341ff05737cd092caaa463553cb",
             "release" : null,
-            "size"    : 41642734
+            "size"    : 41642735
         },
 
         "swot-unsmoothed-405.tar.zst": {
@@ -2999,9 +2999,9 @@
 
         "usgs.tar.zst": {
             "digest"  :
-                "sha256:5b6c9c269ba524f51c06cede76afc10f78b9a61871eb22a61e90f2e96085e3fb",
+                "sha256:6646359012cf7c48a842822756eb703a3eab8a4b7412e9af805786b4f399fad6",
             "release" : null,
-            "size"    : 13042992
+            "size"    : 13053409
         }
     }
 }

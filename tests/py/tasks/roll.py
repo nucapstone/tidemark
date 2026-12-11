@@ -44,7 +44,7 @@ type Answerer = Callable[..., list[str]]
 type Records  = tuple[Path, Path]
 type Roller   = Callable[..., None]
 ITEMS         = [99, 64]
-LOCKS         = (".mise/mise.lock", "bun.lock", "uv.lock")
+LOCKS         = (".mise/mise.lock", "docs/bun.lock", "uv.lock")
 MERGED        = [
     {
         "number"       : 61,
