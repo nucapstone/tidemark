@@ -18,24 +18,25 @@ from datetime           import UTC, datetime, timedelta
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
+from os                 import environ
 from packaging.requirements import Requirement
 from packaging.utils        import canonicalize_name
 from packaging.version      import InvalidVersion, Version
 from pathlib                import Path
 from pydantic               import BaseModel
 from pydantic_core          import from_json
-from re         import finditer
+from re         import Pattern, compile, escape, finditer, fullmatch
 from rich.box   import MARKDOWN
 from rich.table import Table
 from rich.text  import Text
-from subprocess import check_output, run
+from subprocess import CalledProcessError, check_output, run
 from tomlkit    import TOMLDocument, dumps as written, parse
 from typing     import ClassVar, Self
 
 from tidemark.tooling.repo.checks     import Check
 from tidemark.tooling.repo.clones     import Clone
 from tidemark.tooling.repo.pins       import ParityCheck
-from tidemark.tooling.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
+from tidemark.tooling.repo.registries import Advisory, Pylock, Remote, Vulnerability
 from tidemark.tooling.repo.tree       import Tree
 
 
@@ -148,23 +149,6 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return any(current < Version(fix) <= newest for fix in vulnerability.fixes)
 
 
-class ActionLift(Lift):
-    """
-    The actions of one GitHub repository a workflow pins by commit, beside
-    the commit the tag of the repository's latest release names.
-    """
-
-    pinned: str
-    """
-    The commit every workflow step using the repository's actions pins.
-    """
-
-    target: str
-    """
-    The commit the latest release's tag names.
-    """
-
-
 class Attempt(BaseModel, extra="forbid", frozen=True):
     """
     One lift tried in a scratch clone, beside the lift it held back, if
@@ -244,64 +228,89 @@ class Manager(BaseModel, extra="forbid", frozen=True):
 class Actions(Manager):
     """
     The third-party actions each workflow and the composite action pin
-    by commit, one lift per repository, beside the latest release the
-    repository publishes, each commit named by a tag it carries.
+    by commit, one lift per repository, read through `pinact run --update
+    --diff`, which names each pin a newer release past the window replaces,
+    and written through `pinact run --update`, which moves the commit and
+    the version comment beside it together.
+    """
+
+    home: ClassVar[str] = ".github"
+
+    moved: ClassVar[Pattern[str]] = compile(
+        r"(?m)^-\s*uses\s*:\s*(?P<name>[^@\s]+)@\S+ # (?P<old>\S+)\n"
+        r"\+\s*uses\s*:\s*\S+@\S+ # (?P<new>\S+)$"
+    )
+    """
+    One pin in the diff `pinact` prints, naming the action and the version
+    comment before and after.
     """
 
     @staticmethod
-    def lifted(pinned: str, repository: str) -> ActionLift | None:
+    def pinact(*arguments: str, cwd: Path = Path()) -> str:
         """
-        Builds the lift of the actions of `repository` from the commit
-        `pinned` to the commit its latest release's tag names, or nothing
-        where the two are one commit.
-        """
-        latest = Published.latest(repository)
-        tags   = Tags.listed(repository)
-        target = tags.commits[latest.tag]
-        if target == pinned:
-            return None
+        Runs `pinact run --update` in `cwd` under the window
+        `.mise/config.toml` sets, with the token `gh` holds, and returns
+        what it printed on standard error, where `--diff` prints its diff
+        and exits 1 whenever the diff holds a change.
 
-        return ActionLift(
-            current  = tags.naming(pinned),
-            home     = ".github",
-            name     = repository,
-            newest   = latest.tag,
-            pinned   = pinned,
-            released = latest.published,
-            target   = target
+        Raises:
+            CalledProcessError: Where `pinact` fails, which `--diff` does
+                                only where it prints no change.
+        """
+        done = run(
+            [
+                "pinact", "run", "--update", "--min-age",
+                str(Tools.window()),
+                *arguments
+            ],
+            capture_output = True,
+            cwd            = cwd,
+            env            = environ | {
+                "GITHUB_TOKEN": check_output(["gh", "auth", "token"], text=True).strip()
+            },
+            text = True
         )
+        if done.returncode and not (
+            "--diff" in arguments and Actions.moved.search(done.stderr)
+        ):
+            raise CalledProcessError(
+                done.returncode,
+                done.args,
+                done.stdout,
+                done.stderr
+            )
+
+        return done.stderr
 
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the commit each repository's actions are pinned to out of
-        every workflow step, then each repository's tags and latest release.
+        Reads the pins `pinact` would move, one lift for each repository.
         """
         pins = {
-            ("/".join(action.split("/")[:2]), commit)
-            for _, step in Tree().workflow_steps
-            for action, at, commit in [step.get("uses", "").partition("@")]
-            if at
+            "/".join(found["name"].split("/")[:2]): found
+            for found in cls.moved.finditer(cls.pinact("--diff"))
         }
-        return cls.built(
-            items = sorted(pins),
-            work  = lambda pin: cls.lifted(pinned=pin[1], repository=pin[0])
+        return cls(
+            lifts = tuple(
+                Lift(
+                    current = found["old"],
+                    home    = cls.home,
+                    name    = name,
+                    newest  = found["new"]
+                )
+                for name, found in sorted(pins.items())
+            )
         )
 
     def write(self, root: Path):
         """
-        Replaces each pinned commit with its target in every workflow and
-        composite action manifest naming it.
+        Moves the pins of each repository a lift names, which leaves each
+        held repository where it stands.
         """
-        tree = Tree()
-        for path in [*tree.workflows, *tree.manifests]:
-            home     = root / path
-            original = home.read_text(encoding="utf-8")
-            text     = original
-            for lift in self.lifts:
-                text = text.replace(f"@{lift.pinned}", f"@{lift.target}")
-            if text != original:
-                home.write_text(text, encoding="utf-8")
+        if self.lifts:
+            names = "|".join(escape(lift.name) for lift in self.lifts)
+            self.pinact("--include", f"^(?:{names})(?:/|$)", cwd=root)
 
 
 class Packages(Manager):
@@ -732,20 +741,42 @@ class Tools(Manager):
         named to it as that release of mise, then dates each newest release.
         """
         floor    = Tree().parsed(cls.home)["min_version"]
-        outdated = cls.outdated("--local") | cls.outdated(f"{cls.floor}@{floor}")
+        outdated = cls.outdated("--no-global") | cls.outdated(f"{cls.floor}@{floor}")
         return cls.built(sorted(outdated.items()), lambda pair: cls.lifted(*pair))
+
+    @classmethod
+    def window(cls) -> int:
+        """
+        Reads the days `minimum_release_age` in `.mise/config.toml` holds a
+        release back for, which mise applies to every lift it reports.
+        """
+        return int(
+            fullmatch(
+                r"(\d+)d",
+                Tree().parsed(cls.home)["settings"]["minimum_release_age"]
+            )[1]
+        )
 
     def write(self, root: Path):
         """
-        Writes the newest mise as the floor and each other newest
-        release into the `[tools]` table, and the newest `uv` into
+        Writes the newest mise as the floor, and locks each other tool at
+        its newest release through `mise lock`, which moves the pin in the
+        `[tools]` table with its lockfile entry, then the newest `uv` into
         `required-version` as well.
         """
         newest = {lift.name: lift.newest for lift in self.lifts}
-        with edited(root / self.home) as config:
-            if floor := newest.pop(self.floor, None):
+        if floor := newest.pop(self.floor, None):
+            with edited(root / self.home) as config:
                 config["min_version"] = floor
-            config["tools"].update(newest)
+        if newest:
+            run(
+                [
+                    "mise", "lock",
+                    *(f"{name}@{version}" for name, version in newest.items())
+                ],
+                check = True,
+                cwd   = root
+            )
         if "uv" in newest:
             with edited(root / "pyproject.toml") as manifest:
                 manifest["tool"]["uv"]["required-version"] = f"=={newest['uv']}"
@@ -932,16 +963,15 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def write(self, root: Path):
         """
         Writes every lift into the checkout at `root` in the managers'
-        order, then locks the tools the lift pins, installs them,
-        re-resolves every lockfile through `lock:sync`, and renders each
-        file `docs:render` writes or lays out, `package.json` among them.
-        That render keeps the pin table in `.claude/CLAUDE.md` current,
-        writing the version of each tool the lift moved.
+        order, then installs the tools the lift pins, re-resolves every
+        lockfile through `lock:sync`, and renders each file `docs:render`
+        writes or lays out, `package.json` among them. That render keeps
+        the pin table in `.claude/CLAUDE.md` current, writing the version of
+        each tool the lift moved.
         """
         for manager in self.found:
             manager.write(root)
         for argv in (
-            ["mise", "lock"],
             ["mise", "install"],
             ["mise", "run", "lock:sync"],
             ["mise", "run", "docs:render"]
