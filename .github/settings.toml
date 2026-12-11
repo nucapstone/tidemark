@@ -32,3 +32,119 @@ secret_scanning_push_protection = { status = "enabled" }
 [workflow]
 can_approve_pull_request_reviews = false
 default_workflow_permissions     = "read"
+
+[[labels]]
+color       = "5069ad"
+description = "SWOT product access, pass geometry, and pixel selection"
+name        = "🛰️ swot"
+
+[[labels]]
+color       = "7db3e0"
+description = "Tide gauge records, station catalog, and quality control"
+name        = "🛟 gauges"
+
+[[labels]]
+color       = "e3c3a3"
+description = "The elevation estimator, its uncertainty, and the fit against the gauge record"
+name        = "🧭 model"
+
+[[labels]]
+color       = "e8c840"
+description = "Matchup, the error budget, and the figures that show them"
+name        = "🌗 analysis"
+
+[[labels]]
+color       = "999999"
+description = "Vertical datums, geoid models, and the tide and atmospheric corrections"
+name        = "🌐 geodesy"
+
+[[labels]]
+color       = "4b8488"
+description = "Run order, caching, and the subcommands that expose the stages"
+name        = "⛴️ pipeline"
+
+[[labels]]
+color       = "c08597"
+description = "README, docstrings, methods writeups, and the published pages"
+name        = "🐚 docs"
+
+[[labels]]
+color       = "8cc5a3"
+description = "Docs-site infrastructure and theming"
+name        = "🏝️ site"
+
+[[labels]]
+color       = "e6e6ff"
+description = "Packaging, dependencies, CI, and release plumbing"
+name        = "⛵ tooling"
+
+[[labels]]
+color       = "8a80cb"
+description = "Work the project carries for the course rather than for the research"
+name        = "🐟 classroom"
+
+[[labels]]
+color       = "e8876f"
+description = "Wrong output or a broken run, in any domain"
+name        = "🦞 bug"
+
+[[labels]]
+color       = "233112"
+description = "Work that ends in a finding rather than a change to the code"
+name        = "✨ discovery"
+
+[rulesets.main]
+bypass_actors = []
+enforcement   = "active"
+name          = "main branch protection"
+target        = "branch"
+
+[rulesets.main.conditions.ref_name]
+exclude = []
+include = ["refs/heads/main"]
+
+[[rulesets.main.rules]]
+type = "pull_request"
+
+[rulesets.main.rules.parameters]
+allowed_merge_methods                           = ["squash"]
+dismiss_stale_reviews_on_push                   = false
+require_code_owner_review                       = false
+require_extra_approval_for_unattributed_changes = true
+require_last_push_approval                      = false
+required_approving_review_count                 = 0
+required_reviewers                              = []
+required_review_thread_resolution               = false
+
+[[rulesets.main.rules]]
+type = "required_linear_history"
+
+[[rulesets.main.rules]]
+type = "deletion"
+
+[[rulesets.main.rules]]
+type = "required_status_checks"
+
+[rulesets.main.rules.parameters]
+do_not_enforce_on_create             = false
+required_status_checks               = [{ context = "⚓ All Clear", integration_id = 15368 }]
+strict_required_status_checks_policy = true
+
+[[rulesets.main.rules]]
+type = "non_fast_forward"
+
+[rulesets.tags]
+bypass_actors = []
+enforcement   = "active"
+name          = "release tag protection"
+target        = "tag"
+
+[rulesets.tags.conditions.ref_name]
+exclude = []
+include = ["~ALL"]
+
+[[rulesets.tags.rules]]
+type = "update"
+
+[[rulesets.tags.rules]]
+type = "deletion"
