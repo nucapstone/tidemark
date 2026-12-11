@@ -30,6 +30,8 @@ from typing         import ClassVar, Literal, Self
 from urllib.parse   import urlsplit
 from urllib.request import url2pathname
 
+from tidemark.tooling.repo.objects import hashed
+
 
 class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
@@ -1066,30 +1068,6 @@ def entries(tree: Collection[str]) -> set[str]:
         *tree,
         *(str(folder) for path in tree for folder in PurePosixPath(path).parents)
     } - {"."}
-
-
-def hashed(paths: Collection[str], root: Path) -> dict[str, str]:
-    """
-    Gives each file among `paths` in the checkout at `root` the blob id `git
-    hash-object` computes for it, in one call.
-
-    Returns:
-        The blob id of each path holding a file, keyed by its path.
-    """
-    files = sorted(path for path in paths if (root / path).is_file())
-
-    return dict(
-        zip(
-            files,
-            check_output(
-                ["git", "hash-object", "--stdin-paths"],
-                cwd   = root,
-                input = "\n".join(files),
-                text  = True
-            ).split(),
-            strict = True
-        )
-    ) if files else {}
 
 
 def main(arguments: list[str]) -> int:
