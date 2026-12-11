@@ -7,6 +7,7 @@ import { nextTick }                         from 'vue'
 import * as gauges                                 from '../../../../../docs/.vitepress/lib/shared/findings/gauges.ts'
 import * as found                                  from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
 import { PageFilter }                              from '../../../../../docs/.vitepress/theme/components/findings/filter.tsx'
+import { capsWidth }                               from '../../../../../docs/.vitepress/theme/components/findings/key.tsx'
 import { PASS, STATION }                           from '../../../../../docs/.vitepress/theme/shared/picks.ts'
 import { mounted, test }                           from '../../../common/findings/page.ts'
 import { FRAME, after, asking, facing, observing } from '../../../common/harness/mounting.ts'
@@ -90,6 +91,15 @@ describe('the page filter key', () => {
     await nextTick()
     expect([opened, words(), longest.name.length > found.dayOf(found.OPENS).length])
       .toStrictEqual([`width: ${9 * found.dayOf(found.OPENS).length}px;`, opened, true])
+  })
+
+  test('measures on the stand-in its own test sets, whatever stand-in an earlier test measured on', () => {
+    void facing()
+    for (const per of [9, 7]) {
+      const pen = { font: '', measureText: (words: string) => ({ width: words.length * per }) }
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
+      expect(capsWidth(`order probe ${per}`)).toBe(per * 'order probe 0'.length)
+    }
   })
 })
 
