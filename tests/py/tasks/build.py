@@ -50,8 +50,8 @@ def test_the_task_builds_or_holds_the_built_site_to_the_commit(
 
     docs = tmp_path / "docs"
     docs.mkdir()
-    (tmp_path / "node_modules").mkdir()
-    (tmp_path / "node_modules/.bin").symlink_to(placed('echo "$@"\n', "vitepress"))
+    (docs / "node_modules").mkdir()
+    (docs / "node_modules/.bin").symlink_to(placed('echo "$@"\n', "vitepress"))
 
     if built:
         stamp = docs / ".vitepress/dist/commit"

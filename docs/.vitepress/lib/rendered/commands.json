@@ -419,16 +419,16 @@
                     "readings"   : {}
                 },
                 {
-                    "accepts"    : "One of `ssh-karin`, `ssh-karin-2`",
-                    "default"    : "ssh-karin-2",
-                    "flag"       : false,
-                    "help"       :
-                        "The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast.",
-                    "left"       : "Default `ssh-karin-2`",
-                    "name"       : "--height",
+                    "accepts" : "One of `ssh-karin`, `ssh-karin-2`, `tide-free-height`",
+                    "default" : "tide-free-height",
+                    "flag"    : false,
+                    "help"    :
+                        "The sea surface height a selection reads from a Level 2 file, by default `tide_free_height`, the water surface elevation rebuilt from `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast, whereas `ssh_karin` and `ssh_karin_2` read the product's height with the crossover correction applied, and with the solid Earth, pole, and load tides left in, on the mean tide system, and a Level 3 height is rebuilt under every setting.",
+                    "left"    : "Default `tide-free-height`",
+                    "name"    : "--height",
                     "positional" : false,
                     "required"   : false,
-                    "choices"    : ["ssh-karin", "ssh-karin-2"],
+                    "choices"    : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
                     "readings"   : {}
                 },
                 {
@@ -553,7 +553,7 @@
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
-                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose first level in `levels` falls short takes the next, and one whose every level falls short gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A level that falls short gives its pass no height, and a pass whose every level falls short gives none. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
@@ -1153,16 +1153,16 @@
                     "readings"   : {}
                 },
                 {
-                    "accepts"    : "One of `ssh-karin`, `ssh-karin-2`",
-                    "default"    : "ssh-karin-2",
-                    "flag"       : false,
-                    "help"       :
-                        "The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast.",
-                    "left"       : "Default `ssh-karin-2`",
-                    "name"       : "--height",
+                    "accepts" : "One of `ssh-karin`, `ssh-karin-2`, `tide-free-height`",
+                    "default" : "tide-free-height",
+                    "flag"    : false,
+                    "help"    :
+                        "The sea surface height a selection reads from a Level 2 file, by default `tide_free_height`, the water surface elevation rebuilt from `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast, whereas `ssh_karin` and `ssh_karin_2` read the product's height with the crossover correction applied, and with the solid Earth, pole, and load tides left in, on the mean tide system, and a Level 3 height is rebuilt under every setting.",
+                    "left"    : "Default `tide-free-height`",
+                    "name"    : "--height",
                     "positional" : false,
                     "required"   : false,
-                    "choices"    : ["ssh-karin", "ssh-karin-2"],
+                    "choices"    : ["ssh-karin", "ssh-karin-2", "tide-free-height"],
                     "readings"   : {}
                 },
                 {
@@ -1287,7 +1287,7 @@
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
-                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose first level in `levels` falls short takes the next, and one whose every level falls short gives no height. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A level that falls short gives its pass no height, and a pass whose every level falls short gives none. `tidemark measure` reads it per pass at one gauge, for every row and every quality band.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
@@ -1661,7 +1661,7 @@
             "Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.",
             "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the USGS Water Data API.",
             "Prints the footnote definition citing each study or data product named by its key in `src/tidemark/site/citations/tables/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
-            "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.",
+            "Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, and `data/runs/`, which holds the record of each run.",
             "Rebuilds the comparison of SWOT with the gauges the package ships from the passes `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning the statistics of each gauge's residuals and the passes behind them beside the lab's rating of the gauge, and the readings each screen removes from each gauge's series.",
             "Prints how many times GitHub has served the tars of AVISO's Level 3 Unsmoothed product each published release carries, one row per release, newest first, through `gh`, writing nothing. The tars a release carries, one for each cycle and each in pieces where it is large, count as the most served of their files, and a release carrying no such tar, as one whose tars earlier releases carry, prints no row.",
             "Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to the box around every gauge, which each SWOT sample's distance to the coast is measured from.",

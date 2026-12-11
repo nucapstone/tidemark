@@ -6,7 +6,7 @@
 #MISE quiet       = true
 
 if [[ -z "${SITE_BUILT:-}" ]]; then
-  ../node_modules/.bin/vitepress build "$@"
+  node_modules/.bin/vitepress build "$@"
   exit
 fi
 
