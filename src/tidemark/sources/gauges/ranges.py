@@ -562,11 +562,11 @@ class ErddapRanges(Ranges):
     ) -> int:
         """
         Adds to the answer to `asked` that `partial` holds each reading the
-        directory holds inside `asked`, or each reading of `stored` where
-        it is given, on a day the answer holds no reading for, since the
-        ERDDAP no longer serving a day does not remove its readings, leaving
-        empty each column of `request` that the readings lack and dropping
-        each column they hold that `request` does not name. An answer holding
+        directory holds inside `asked`, or each reading of `stored` where it
+        is given, on a day the answer holds no reading for, since the ERDDAP
+        no longer serving a day does not remove its readings, leaving empty
+        each column of `request` that the readings lack and dropping each
+        column they hold that `request` does not name. An answer holding
         no reading is left as it is where the directory holds a range, for
         `keep` to set aside.
 
@@ -588,9 +588,12 @@ class ErddapRanges(Ranges):
         )
 
         if not absent.is_empty():
-            concat([answer, absent], how="diagonal_relaxed").sort("time").select(
-                request.variables
-            ).write_parquet(partial)
+            (
+                concat([answer, absent], how="diagonal_relaxed")
+                .sort("time")
+                .select(request.variables)
+                .write_parquet(partial)
+            )
 
         return absent.height
 
@@ -761,7 +764,8 @@ class ErddapRanges(Ranges):
         for, as a range the directory holds, once `prepare` has readied
         the directory for it, as `keep` sets out, with the readings `carry`
         adds, which come from the directory as it stood before `prepare`
-        where `manifest.json` records other columns and `prepare` empties it.
+        where `manifest.json` records other columns and `prepare` empties
+        it.
 
         Returns:
             How many readings the answer holds, those `carry` added aside, and
@@ -775,7 +779,11 @@ class ErddapRanges(Ranges):
         """
         stored = (
             None if Store.matches(self.directory, request)
-            else self.inside(asked).collect().lazy()
+            else (
+                self.inside(asked)
+                .collect()
+                .lazy()
+            )
         )
 
         self.prepare(request)
