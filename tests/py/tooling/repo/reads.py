@@ -17,8 +17,7 @@ from sys             import modules
 from types           import ModuleType, SimpleNamespace
 
 from tidemark.tooling.repo.objects import hashed
-from tidemark.tooling.repo.reads   import Ledger, Listener, Readings, Reads, Selection, Selector, staged, stamped
-from tidemark.tooling.repo.reads import written
+from tidemark.tooling.repo.reads   import Ledger, Listener, Readings, Reads, Selection, Selector, staged, stamped, written
 
 BLOB = "bd2c89c15cf5290bc8b5e0d71f071132864134c3"
 """
