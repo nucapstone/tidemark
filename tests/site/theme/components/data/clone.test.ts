@@ -256,10 +256,10 @@ describe('holding the site’s drawings', () => {
     { by: 'the reader’s switch', pause: () => holding() }, { by: 'a preference for reduced motion', pause: () => asking('reduce') }
   ])('steps a press at once to the pressed tar’s state while $by pauses the drawings', async ({ pause }) => {
     const figure  = placed()
-    const at      = unpacking.tars.findIndex(one => one.place === clone.FETCHED[1]!.key)
-    const lit     = () => [tarsOn(figure).map(one => one.attributes('data-done') === ''), noteOf(figure), emptied(figure), vi.getTimerCount()]
-    await pause()
-    const stood   = await tarsOn(figure)[at]!.trigger('click').then(lit)
+    const at      = unpacking.tars.findIndex(one => one.tars > 1)
+    const timers  = await pause().then(() => vi.getTimerCount())
+    const lit     = () => [tarsOn(figure).map(one => one.attributes('data-done') === ''), noteOf(figure), emptied(figure), vi.getTimerCount() - timers]
+    const stood  = await tarsOn(figure)[at]!.trigger('click').then(lit)
     await figure.findAll('button').find(one => one.text() === 'Unpack again')!.trigger('click')
     expect([stood, lit()]).toStrictEqual([at, 0].map(end => [unpacking.tars.map((_, index) => index <= end), `${unpacking.unpacked(unpacking.starts[end]! + unpacking.beats[end]!)} of ${unpacking.count} tars unpacked`, clone.FETCHED.map(one => one.key).filter(key => !unpacking.shares(unpacking.starts[end]! + unpacking.beats[end]!)[key]), 0]))
   })
