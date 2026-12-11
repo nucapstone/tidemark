@@ -112,7 +112,7 @@ export function dataFound(visual: Stamped, replayed: Replayed | null): Found {
 const none = (datum: Datum): Found => ({
   mark : 'none',
   says : `No replay ran beside this build, so nothing has rebuilt \`${datum}\` or compared the files it feeds yet, `
-       + 'which `mise run site:replay -- <tag>` does for a release.',
+       + 'which `tidemark replay <tag>` does for a release.',
   word : 'Not replayed'
 })
 
