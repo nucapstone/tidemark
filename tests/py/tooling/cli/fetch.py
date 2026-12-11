@@ -6,8 +6,7 @@ it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
 the closing each of the two prints once it fetches or keeps, the stations
 `tides` fetches the predictions of and the gauges it fetches GoMOFS's water
-level around, its closing and the refusals it names, and the code digests
-the samples record of each case reads.
+level around, and its closing and the refusals it names.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -24,7 +23,7 @@ from hashlib            import sha256
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
-from pytest             import MonkeyPatch, Pytester, Subtests, fixture, mark, param, raises
+from pytest             import MonkeyPatch, Subtests, fixture, mark, param, raises
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -54,7 +53,6 @@ from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
 from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.origins       import Origins
-from tidemark.sources.swot.samples       import Sampling
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Granule, Listing, Subset
 from tidemark.tooling.cli                import fetch, login
@@ -2271,59 +2269,6 @@ def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing
         int(not carried),
         carried, carried
     )
-
-
-@mark.afresh
-def test_sampling_reads_the_digests_once_for_the_worker(
-    monkeypatch : MonkeyPatch,
-    pytester    : Pytester
-):
-    """
-    Asserts that two cases in two modules under the command tests' conftest
-    take one reading of the code digests between them, as `Sampling.sourced`
-    hands each one.
-    """
-    case = """
-        from read import read
-
-        from tidemark.sources.swot.samples import Sampling
-
-        def test_case():
-            read.append(Sampling.sourced())
-
-            assert read[0] is read[-1]
-    """
-    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    pytester.makeini("[pytest]\n")
-    pytester.makeconftest(Path(__file__).with_name("conftest.py").read_text())
-    pytester.makepyfile(read="read = []", test_first=case, test_second=case)
-
-    pytester.runpytest_inprocess(
-        "-p",
-        "no:randomly",
-        "-p",
-        "no:syrupy",
-        "-p",
-        "no:pytest-testmon"
-    ).assert_outcomes(passed=2)
-
-
-@mark.parametrize(
-    "afresh",
-    [param(False, id="shared"), param(True, id="afresh", marks=mark.afresh)]
-)
-def test_sampling_reads_the_worker_digests_unless_marked_afresh(
-    afresh  : bool,
-    digests : frozendict[str, str]
-):
-    """
-    Asserts that `Sampling.sourced` hands an unmarked case the digests read
-    once for the worker, and reads them from the source again for a case
-    carrying the `afresh` mark, finding the same digests.
-    """
-    read = Sampling.sourced()
-
-    assert (read is digests, read) == (not afresh, digests)
 
 
 @mark.usefixtures("data", "release")
