@@ -11,15 +11,13 @@ from scipy.spatial import KDTree
 from statistics    import fmean
 from typing        import ClassVar, Self
 
-from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Variant
 from tidemark.site.docs.outputs        import Table
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.swot.example     import Example
-from tidemark.sources.swot.frames      import GOOD
+from tidemark.sources.swot.frames      import GOOD, SampleSchema
 from tidemark.sources.swot.samples     import Samples
-from tidemark.sources.swot.schemas     import Reach
 
 
 class Spots(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -248,38 +246,32 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         if cls.STATION not in example.stations:
             return None
 
-        catalog     = catalog or Catalog.shipped()
-        config      = PipelineConfig()
-        pictured    = example.document(catalog, cls.STATION)
-        station     = catalog.stations.filter(col(KEY) == cls.STATION)
-        table       = Samples.over(catalog, config)
-        north, east = (
-            Reach.RADIUS * angle
-            for angle in Position(
-                *station.select("latitude", "longitude").row(0)
-            ).track_offsets(0.0, Position(col("latitude"), col("longitude")))
-        )
-        around = (
+        catalog  = catalog or Catalog.shipped()
+        config   = PipelineConfig()
+        pictured = example.document(catalog, cls.STATION)
+        station  = catalog.stations.filter(col(KEY) == cls.STATION)
+        table    = Samples.over(catalog, config)
+        around   = (
             table.near(Example.RADIUS, station, table.tables)
                  .filter(
                      cycle_number = pictured["cycle"],
                      pass_number  = pictured["number"]
                  )
-                 .with_columns(east=east, north=north)
                  .sort("time", "cross_track_distance")
                  .collect(engine="streaming")
         )
-        water = col("ancillary_surface_classification_flag").is_in(config.surfaces)
-        band  = col(config.height.band).is_in(config.quality_flag.admitted)
-        held  = {
+        water  = col("ancillary_surface_classification_flag").is_in(config.surfaces)
+        band   = col(config.height.band).is_in(config.quality_flag.admitted)
+        level2 = SampleSchema.rebuilt(config, Level.L2)
+        held   = {
             fetch: around.filter(fetch.rows, kept).select(
                 "east",
                 "north",
                 value = value
             ).drop_nulls()
             for fetch, value, kept in (
-                (table.expert, config.height, water),
-                (table.unsmoothed, config.height, water & band),
+                (table.expert, level2, water),
+                (table.unsmoothed, level2, water & band),
                 (table.level3, "ssha_unfiltered", col("quality_flag").is_in(GOOD))
             )
         }

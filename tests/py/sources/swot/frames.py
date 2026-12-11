@@ -296,41 +296,87 @@ def test_a_table_missing_a_declared_column_fails_its_schema():
 
 
 @mark.usefixtures("data")
-def test_a_level_2_height_adds_the_crossover_and_takes_out_both_tides():
+def test_a_level_2_height_adds_the_crossover_and_takes_out_the_tides_of_the_crust():
     """
-    Asserts that a Level 2 height adds the crossover correction to the
-    height the settings name and takes out the solid Earth tide and the pole
-    tide, which the product leaves in it.
+    Asserts that $h_S$, the default height, adds the crossover correction
+    to `ssh_karin_2` and takes out the solid Earth tide, the body pole tide,
+    and the permanent tide, 30.14 mm at 45 degrees north, which the product
+    leaves in it, whereas `ssh_karin` and `ssh_karin_2` add the crossover
+    correction alone.
     """
     frame = DataFrame([sample(-27.0, Level.L2)]).with_columns(
         height_cor_xover = lit(0.05),
+        latitude         = lit(45.0),
         pole_tide        = lit(0.002),
         solid_earth_tide = lit(0.1),
-        ssh_karin        = lit(-30.0)
+        ssh_karin        = lit(-30.0),
+        ssh_karin_2      = lit(-27.0)
     )
 
-    assert selected(frame)["height_ellipsoid"] == approx(-27.0 + 0.05 - 0.1 - 0.002)
-    assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(
-        -30.0 + 0.05 - 0.1 - 0.002
+    assert selected(frame)["height_ellipsoid"] == approx(
+        -27.0 + 0.05 - 0.1 - 0.0009493 + 0.03014375
     )
+    assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(
+        -29.95
+    )
+    assert selected(frame, height=Height.SSH_KARIN_2)["height_ellipsoid"] == approx(
+        -26.95
+    )
+
+
+@mark.parametrize("height", list(Height))
+@mark.usefixtures("data")
+def test_a_level_2_sample_without_a_good_crossover_correction_has_no_height(
+    height: Height
+):
+    """
+    Asserts that a Level 2 sample whose crossover correction a read left
+    empty has no height under any `height` setting.
+    """
+    frame = DataFrame([sample(-27.0, Level.L2)]).with_columns(
+        height_cor_xover = lit(None, Float64)
+    )
+
+    assert selected(frame, height=height)["height_ellipsoid"] is None
 
 
 @mark.usefixtures("data")
 def test_a_level_3_height_adds_back_every_correction_its_anomaly_removed():
     """
     Asserts that a Level 3 height adds the mean sea surface, the ocean tide,
-    the atmosphere's effect, and the internal tide back onto the anomaly.
+    the atmosphere's effect, and the internal tide back onto the anomaly,
+    and takes out the permanent tide, 30.14 mm at 45 degrees north.
     """
     frame = DataFrame([sample(-27.0, Level.L3)]).with_columns(
         dac             = lit(0.03),
         internal_tide   = lit(0.01),
+        latitude        = lit(45.0),
+        mss             = lit(-27.0),
         ocean_tide      = lit(1.5),
         ssha_unfiltered = lit(0.2)
     )
 
     assert selected(frame)["height_ellipsoid"] == approx(
-        -27.0 + 0.2 + 1.5 + 0.03 + 0.01
+        -27.0 + 0.2 + 1.5 + 0.03 + 0.01 + 0.03014375
     )
+
+
+@mark.usefixtures("data")
+@mark.parametrize(
+    ("level", "ocean"),
+    [(Level.L2, "ocean_tide_fes"), (Level.L3, "ocean_tide")]
+)
+def test_a_sample_carries_the_fes_tide_without_its_load_tide(level: Level, ocean: str):
+    """
+    Asserts that a sample of either level carries as `tide_fes` the ocean
+    tide its level holds less the load tide.
+    """
+    frame = DataFrame([sample(-27.0, level)]).with_columns(
+        load_tide_fes = lit(0.01),
+        **{ocean: lit(0.5)}
+    )
+
+    assert selected(frame)["tide_fes"] == approx(0.49)
 
 
 @mark.parametrize(
@@ -386,6 +432,39 @@ def test_a_level_3_sample_is_good_at_the_values_the_handbook_keeps(
     assert row["surface"] is None
     assert row["sample_uncertainty"] is None
     assert row["product"] == Level.L3
+
+
+@mark.parametrize(
+    ("distance", "settings", "kept"),
+    [
+        param(5_000.0, {}, True, id="no window"),
+        param(
+            -5_000.0,
+            {"min_cross_track_m": 10_000},
+            False,
+            id = "inside the inner edge"
+        ),
+        param(-10_000.0, {"min_cross_track_m": 10_000}, True, id="on the inner edge"),
+        param(60_000.0, {"max_cross_track_m": 60_000}, True, id="on the outer edge"),
+        param(-61_000.0, {"max_cross_track_m": 60_000}, False, id="past the outer edge")
+    ]
+)
+@mark.parametrize("level", list(Level))
+@mark.usefixtures("data")
+def test_the_cross_track_condition_keeps_a_sample_inside_the_window_on_either_side(
+    distance : float,
+    kept     : bool,
+    level    : Level,
+    settings : dict[str, int]
+):
+    """
+    Asserts that the cross-track condition keeps a sample of either level
+    whose distance from the nadir track, on either side of it, falls within
+    the window, its edges included, and every sample where no window is set.
+    """
+    frame = DataFrame([sample(-27.0, level, cross_track=distance)])
+
+    assert selected(frame, **settings)["track"] is kept
 
 
 @mark.parametrize(

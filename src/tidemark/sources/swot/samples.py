@@ -36,6 +36,7 @@ from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.storage.store    import Fingerprint, Request, Snapshot, Source, Store
 from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.corrections import Correction, OCEANIC
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.schemas     import Parts, Reach, Subset
 
@@ -141,6 +142,7 @@ class Sampling(Request):
         "tidemark.sources.swot.frames:PartSchema.held",
         "tidemark.sources.swot.frames:PartSchema.masks",
         "tidemark.sources.swot.frames:PartSchema.stored",
+        "tidemark.sources.swot.frames:PartSchema.unmasked",
         "tidemark.sources.swot.frames:PassSchema",
         "tidemark.sources.swot.frames:SampleSchema",
         "tidemark.sources.swot.schemas:Parts",
@@ -389,7 +391,9 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Sets each Level 3 sample of `near` beside the median of each of
         `columns` over the Level 2 Expert samples of `near` sharing its
         `keys`, in place of its own, so a Level 3 sample whose pass the
-        Expert fetch never kept holds none.
+        Expert fetch never kept holds none. The pole tide is the median of
+        the samples over the ocean alone, the only ones whose `pole_tide`
+        holds the ocean's part, and is empty where none lies over it.
         """
         return (
             near.filter(self.level3.rows)
@@ -398,7 +402,14 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     (
                         near.filter(self.expert.rows)
                             .group_by(keys)
-                            .agg(col(*columns).median())
+                            .agg(
+                                (
+                                    col(name).filter(OCEANIC)
+                                    if name == Correction.POLE_TIDE.column
+                                    else col(name)
+                                ).median()
+                                for name in columns
+                            )
                     ),
                     how = "left",
                     on  = keys
@@ -406,16 +417,46 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @staticmethod
+    def chosen(config: PipelineConfig, gathered: LazyFrame) -> LazyFrame:
+        """
+        Keeps the usable samples of `gathered` as `taken` does, those of the
+        first level `levels` names that keeps `min_samples` of them.
+
+        Args:
+            config: The settings naming the levels in the order a pass takes
+                    them, and the fewest samples.
+            gathered: The samples `gathered` reads under `usable`.
+        """
+        keys   = [KEY, "cycle_number", "pass_number"]
+        usable = gathered.filter("usable")
+
+        return usable.join(
+            (
+                Samples.sufficient(config, usable)
+                       .sort(
+                           col("product").replace_strict(
+                               {level: rank for rank, level in enumerate(config.levels)}
+                           )
+                       )
+                       .unique(keys, keep="first", maintain_order=True)
+            ),
+            on = [*keys, "product"]
+        )
+
+    @staticmethod
     def conditions(config: PipelineConfig, level: Level) -> Expr:
         """
-        Reads whether each sample of `level` meets the quality, coast,
-        and surface conditions, as `SampleSchema.selected` reads each one,
-        from columns the samples files hold, a condition the level carries
-        nothing for keeping the sample.
+        Reads whether each sample of `level` meets the quality, surface,
+        coast, and cross-track conditions, as `SampleSchema.selected` reads
+        each one, from columns the samples files hold, a condition the level
+        carries nothing for keeping the sample.
         """
-        *_, quality, coast, surface = SampleSchema.selected(config, level)
+        *_, quality, surface, coast, track = SampleSchema.selected(config, level)
 
-        return all_horizontal(quality, coast.fill_null(True), surface.fill_null(True))
+        return all_horizontal(
+            quality,
+            *(condition.fill_null(True) for condition in (surface, coast, track))
+        )
 
     @classmethod
     def folder(cls) -> Path:
@@ -429,6 +470,67 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             `update` has created it yet.
         """
         return Store().directory(Source.SWOT) / "samples"
+
+    def gathered(
+        self,
+        config   : PipelineConfig,
+        near     : LazyFrame,
+        *carried : str,
+        usable   : bool = False
+    ) -> LazyFrame:
+        """
+        Reads each Level 3 and Level 2 Unsmoothed sample of `near` as
+        `nearby` does, keeping each of `carried` beside them, so a frame
+        read once at a wider radius gives the samples of each narrower one.
+
+        Args:
+            config: The settings naming every condition.
+            near: The samples near each gauge, as `near` reads them.
+            carried: The columns of `near` each sample keeps.
+            usable: Whether to read only the samples the conditions keep.
+        """
+        rows = {Level.L2: self.unsmoothed.rows, Level.L3: self.level3.rows}
+
+        if usable:
+            rows = {
+                level: kept & self.conditions(config, level)
+                for level, kept in rows.items()
+            }
+
+        keys     = [KEY, "cycle_number", "pass_number"]
+        gathered = {
+            Level.L3 : self.carrying(
+                keys,
+                near.filter(rows[Level.L3] | self.expert.rows),
+                "load_tide_fes",
+                "pole_tide"
+            ),
+            Level.L2 : near.filter(rows[Level.L2])
+        }
+
+        return concat(
+            [
+                rows.select(
+                    *keys,
+                    "time",
+                    "latitude",
+                    "longitude",
+                    "distance",
+                    "east",
+                    "north",
+                    *carried,
+                    *SampleSchema.selected(config, level),
+                    SampleSchema.streamed(level)
+                )
+                for level, rows in gathered.items()
+            ]
+        ).with_columns(col("quality").fill_null(False)).with_columns(
+            usable = all_horizontal(
+                col("height_ellipsoid").is_not_null(),
+                "quality",
+                col("coast", "surface", "track").fill_null(True)
+            )
+        )
 
     def holds(self, path: Path, stamp: Mapping[str, str]) -> bool:
         """
@@ -468,9 +570,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         tables   : Iterable[Path]
     ) -> LazyFrame:
         """
-        Reads every sample of `tables` within `meters` of a gauge beside the
-        gauge's key and its distance in meters, measured as `Reach` measures
-        a reach, one row for each gauge a sample sits near.
+        Reads every sample of `tables` within `meters` of a gauge beside
+        the gauge's key and its distance in meters, measured as `Reach`
+        measures a reach, and how far east and north of the gauge it sits,
+        as `Position.track_offsets` splits the angle toward it along true
+        north, one row for each gauge a sample sits near.
 
         The files are read through one scan, and each sample is joined, on
         the cell of a grid holding it, to every gauge in that cell or one
@@ -494,9 +598,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             step collects it, holding no row where `tables` names no file.
         """
         north_south, east_west = Reach.spans(stations["latitude"], meters)
-        north = col("latitude")
-        east  = col("longitude")
-        cells = {
+        north         = col("latitude")
+        east          = col("longitude")
+        gauge         = Position(col("gauge_latitude"), col("gauge_longitude"))
+        along, across = gauge.track_offsets(0.0, Position(north, east))
+        cells         = {
             "band"  : (north // north_south).cast(Int64),
             "strip" : (east // east_west).cast(Int64)
         }
@@ -528,11 +634,13 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             .join(gauges.lazy(), build_side="force_right", on=list(cells))
             .drop(*cells)
             .with_columns(
-                distance = Reach.RADIUS * Position(north, east).separation(
-                    Position(col("gauge_latitude"), col("gauge_longitude"))
-                )
+                distance = Reach.RADIUS * Position(north, east).separation(gauge)
             )
             .filter(col("distance") <= meters)
+            .with_columns(
+                east  = Reach.RADIUS * across,
+                north = Reach.RADIUS * along
+            )
         )
 
     def nearby(
@@ -546,16 +654,20 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Gathers every Level 3 and Level 2 Unsmoothed sample of `tables`
         within `radius_m` of a gauge, as `SampleSchema.selected` reads each
-        level, marking each sample that meets every condition as usable.
+        level beside the stream `SampleSchema.streamed` reads its pass as
+        processed in, marking each sample that meets every condition as
+        usable.
 
         A condition a level carries nothing for, such as the surface type
         on Level 3, leaves its column empty and keeps the sample, whereas
-        a sample with no height or no quality is never usable. Each Level
-        3 sample takes as `load_tide_fes` the median load tide of the Level
-        2 Expert samples of its pass within `radius_m` of its gauge, so a
-        Level 3 sample whose pass the Expert fetch never kept has no height.
-        The files are read through the one scan `near` makes, and the
-        samples stay lazy, so each step reading them scans the files itself.
+        a sample with no height or no quality is never usable. Each Level 3
+        sample takes as `load_tide_fes` and `pole_tide` the median load and
+        pole tides `carrying` reads from the Level 2 Expert samples of its
+        pass within `radius_m` of its gauge, so a Level 3 sample whose pass
+        the Expert fetch never kept, or kept over land alone there, has no
+        height. The files are read through the one scan `near` makes, and
+        the samples stay lazy, so each step reading them scans the files
+        itself.
 
         Under `usable`, the scan of each level leaves out each sample that
         fails the quality, coast, or surface condition, as `conditions`
@@ -568,43 +680,10 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     of the samples table lists.
             usable: Whether to read only the samples those conditions keep.
         """
-        rows = {Level.L2: self.unsmoothed.rows, Level.L3: self.level3.rows}
-
-        if usable:
-            rows = {
-                level: kept & self.conditions(config, level)
-                for level, kept in rows.items()
-            }
-
-        keys     = [KEY, "cycle_number", "pass_number"]
-        near     = self.near(config.radius_m, stations, tables)
-        gathered = {
-            Level.L3 : self.carrying(
-                keys,
-                near.filter(rows[Level.L3] | self.expert.rows),
-                "load_tide_fes"
-            ),
-            Level.L2 : near.filter(rows[Level.L2])
-        }
-
-        return concat(
-            [
-                rows.select(
-                    *keys,
-                    "time",
-                    "latitude",
-                    "longitude",
-                    "distance",
-                    *SampleSchema.selected(config, level)
-                )
-                for level, rows in gathered.items()
-            ]
-        ).with_columns(col("quality").fill_null(False)).with_columns(
-            usable = all_horizontal(
-                col("height_ellipsoid").is_not_null(),
-                "quality",
-                col("coast", "surface").fill_null(True)
-            )
+        return self.gathered(
+            config,
+            self.near(config.radius_m, stations, tables),
+            usable = usable
         )
 
     @classmethod
@@ -680,6 +759,24 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return alike
 
+    @staticmethod
+    def sufficient(config: PipelineConfig, usable: LazyFrame) -> LazyFrame:
+        """
+        Lists each pass at each gauge beside each level `levels` names that
+        keeps `min_samples` of the samples of `usable`.
+        """
+        keys = [KEY, "cycle_number", "pass_number", "product"]
+
+        return (
+            usable.group_by(keys)
+                  .len()
+                  .filter(
+                      col("len") >= config.min_samples,
+                      col("product").is_in(config.levels)
+                  )
+                  .select(keys)
+        )
+
     def table(self, path: Path) -> Path:
         """
         Locates the samples file of the part at `path`, named for the part,
@@ -695,29 +792,20 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     ) -> LazyFrame:
         """
         Keeps the usable samples `nearby` gathers that each pass at each
-        gauge reduces to its height, its Level 3 samples wherever they
-        number `min_samples`, its Level 2 samples wherever those number as
-        many instead, and none otherwise.
+        gauge reduces to a height, those of each level `levels` names that
+        keeps `min_samples` of them, and none where no level does.
 
         Args:
-            config: The settings naming the radius, every condition, and the
-                    fewest samples.
+            config: The settings naming the radius, every condition, the
+                    levels, and the fewest samples.
             stations: Every gauge the catalog holds.
             tables: The samples files to read.
         """
-        keys   = [KEY, "cycle_number", "pass_number"]
         usable = self.nearby(config, stations, tables, usable=True).filter("usable")
 
         return usable.join(
-            (
-                usable.group_by(*keys, "product")
-                      .len()
-                      .filter(col("len") >= config.min_samples)
-                      .sort(col("product") == Level.L3, descending=True)
-                      .unique(keys, keep="first", maintain_order=True)
-                      .select(*keys, "product")
-            ),
-            on = [*keys, "product"]
+            self.sufficient(config, usable),
+            on = [KEY, "cycle_number", "pass_number", "product"]
         )
 
     def unstaged(self, recorded: Mapping[Parts, Mapping[str, str]]) -> list[str]:

@@ -18,6 +18,7 @@ from types           import CodeType
 
 from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, Variant
+from tidemark.sources.swot.corrections import Correction
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.samples     import Samples
 from tidemark.sources.swot.schemas     import Reach
@@ -25,7 +26,13 @@ from tidemark.sources.swot.schemas     import Reach
 SHARED = ("cycle_number", "latitude", "longitude", "pass_number", "time")
 """
 The columns a Level 3 sample shares with the Level 2 Expert sample its load
-tide comes from.
+and pole tides come from.
+"""
+
+TIDES = ("load_tide_fes", "ocean_tide_fes", "pole_tide")
+"""
+The tides a Level 3 sample takes from that Expert sample, of which
+`ocean_tide_fes` tells an Expert sample over the ocean from one over land.
 """
 
 
@@ -33,9 +40,9 @@ def kept(level: Level, samples: Iterable[dict[str, object]]) -> list[Path]:
     """
     Writes `samples` of `level`, Level 2 ones as the Unsmoothed file's, into
     the samples folder under whichever data root the store points at, every
-    column the table declares and a sample leaves out held empty. Level
-    3 samples also write the Level 2 Expert samples their load tide comes
-    from, one at each Level 3 sample carrying its `load_tide_fes`.
+    column the table declares and a sample leaves out held empty. Level 3
+    samples also write the Level 2 Expert samples their load and pole tides
+    come from, one at each Level 3 sample carrying its `TIDES`.
 
     Returns:
         The path of each file it wrote, the Expert samples first.
@@ -47,12 +54,12 @@ def kept(level: Level, samples: Iterable[dict[str, object]]) -> list[Path]:
 
     return [
         written(
-            samples = posed.select(*SHARED, "load_tide_fes").with_columns(
+            samples = posed.select(*SHARED, *TIDES).with_columns(
                 file  = lit(Variant.EXPERT),
                 level = lit(Level.L2)
             )
         ),
-        written(posed.drop("load_tide_fes"))
+        written(posed.drop(TIDES))
     ]
 
 
@@ -62,62 +69,76 @@ def sample(
     *,
     azimuth      : float    = 0.0,
     coast        : float    = 10_000.0,
+    cross_track  : float    = 30_000.0,
     cycle_number : int      = 29,
     error        : float    = 0.03,
     gauge        : Position = BAR_HARBOR,
     load         : float    = 0.0,
     meters       : float    = 1_000.0,
+    ocean        : bool     = True,
     pass_number  : int      = 214,
+    pole         : float    = 0.0,
     quality      : str      = "good",
     seconds      : float    = 0.0,
-    surface      : str      = "open_ocean"
+    surface      : str      = "open_ocean",
+    **columns    : object
 ) -> dict[str, object]:
     """
     Poses one Unsmoothed sample of `level` measured `seconds` after the
     start of the pass and `meters` from `gauge` toward `azimuth` degrees,
     whose height above the ellipsoid comes to `height` once its level
-    rebuilds it.
+    rebuilds it, `pole` aside.
 
     A Level 3 sample carries `height` as its mean sea surface beside no
     anomaly and no correction, and takes `quality` as its `quality_flag`.
     Either level carries `load` as its load tide, which it takes out of
-    `height`, and `coast` as its distance to the OpenStreetMap coastline.
-    A Level 2 sample carries `height` as both of its heights beside no
-    crossover correction and no tide, and takes `quality` as the band of
-    both, `error` as its random error, `coast` as the distance to the coast
-    its file gives as well, and `surface` as its surface type.
+    `height` beside the permanent tide at the sample's latitude, `load`
+    again as the `ocean_tide_fes` holding its load tide, empty where
+    the sample is not over the `ocean`, `pole` as the pole tide `height`
+    leaves out, `coast` as its distance to the OpenStreetMap coastline, and
+    `cross_track` as its distance from the nadir track. A Level 2 sample
+    carries `height` as both of its heights beside no crossover correction
+    and no solid Earth tide, and takes `quality` as the band of both,
+    `error` as its random error, `coast` as the distance to the coast its
+    file gives as well, and `surface` as its surface type. Each of `columns`
+    sets one more column the sample carries.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
+    posed  = height + load - DataFrame({"latitude": [float(placed.latitude)]}).select(
+        Correction.PERMANENT_TIDE.added(level)
+    ).item()
     shared = {
-        "coastline_distance" : coast,
-        "cycle_number"       : cycle_number,
-        "file"               : Variant.UNSMOOTHED,
-        "latitude"           : float(placed.latitude),
-        "level"              : level,
-        "load_tide_fes"      : load,
-        "longitude"          : float(placed.longitude),
-        "pass_number"        : pass_number,
-        "time"               : STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
+        "coastline_distance"   : coast,
+        "cross_track_distance" : cross_track,
+        "cycle_number"         : cycle_number,
+        "file"                 : Variant.UNSMOOTHED,
+        "latitude"             : float(placed.latitude),
+        "level"                : level,
+        "load_tide_fes"        : load,
+        "longitude"            : float(placed.longitude),
+        "ocean_tide_fes"       : load if ocean else None,
+        "pass_number"          : pass_number,
+        "pole_tide"            : pole,
+        "time": STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
     }
 
     if level is Level.L3:
-        return shared | {
+        return shared | columns | {
             "dac"             : 0.0,
             "internal_tide"   : 0.0,
-            "mss"             : height + load,
+            "mss"             : posed,
             "ocean_tide"      : 0.0,
             "quality_flag"    : quality,
             "ssha_unfiltered" : 0.0
         }
 
-    return shared | {
+    return shared | columns | {
         "ancillary_surface_classification_flag": surface,
         "distance_to_coast"   : coast,
         "height_cor_xover"    : 0.0,
-        "pole_tide"           : 0.0,
         "solid_earth_tide"    : 0.0,
-        "ssh_karin"           : height + load,
-        "ssh_karin_2"         : height + load,
+        "ssh_karin"           : posed,
+        "ssh_karin_2"         : posed,
         "ssh_karin_2_quality" : quality,
         "ssh_karin_quality"   : quality,
         "ssh_karin_uncert"    : error

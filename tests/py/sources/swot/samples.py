@@ -784,12 +784,43 @@ def test_near_reads_each_sample_beside_each_gauge_within_the_distance_once(
     assert within.height >= len(azimuths) * len(positions)
     assert read.columns == [
         *SampleSchema.columns(),
-        KEY, "gauge_latitude", "gauge_longitude", "distance"
+        KEY, "gauge_latitude", "gauge_longitude", "distance", "east", "north"
     ]
     assert_frame_equal(
-        read.sort(read.columns),
-        within.select(read.columns).sort(read.columns),
+        read.drop("east", "north").sort(read.columns[:-2]),
+        within.select(read.columns[:-2]).sort(read.columns[:-2]),
         check_exact = True
+    )
+
+
+@mark.parametrize(
+    ("azimuth", "east", "north"),
+    [
+        param(0.0, 0.0, 1_000.0, id="north"),
+        param(90.0, 1_000.0, 0.0, id="east"),
+        param(180.0, 0.0, -1_000.0, id="south"),
+        param(-90.0, -1_000.0, 0.0, id="west")
+    ]
+)
+@mark.usefixtures("data")
+def test_near_splits_each_distance_east_and_north_of_its_gauge(
+    azimuth : float,
+    east    : float,
+    north   : float
+):
+    """
+    Asserts that a sample 1 km from its gauge toward each compass point lies
+    that far east or north of the gauge, and that its two parts recombine
+    into its distance.
+    """
+    tables = kept(Level.L2, [sample(0.0, Level.L2, azimuth=azimuth)])
+    read   = Samples.near(5_000, Catalog.shipped().stations, tables).collect()
+    near   = read.filter(col("distance") < 1_001)
+
+    assert near["east"].item() == approx(east, abs=0.5)
+    assert near["north"].item() == approx(north, abs=0.5)
+    assert (near["east"] ** 2 + near["north"] ** 2).sqrt().item() == approx(
+        near["distance"].item()
     )
 
 
@@ -813,8 +844,8 @@ def test_near_pairs_a_gauge_only_with_the_samples_beside_it(monkeypatch: MonkeyP
     Asserts that the join `Samples.near` reads through leaves out a sample
     more than twice the distance from a gauge in every direction, since the
     pairs it makes are what the step holds in memory. A separation reading
-    every pair as no distance apart stands in, so the filter on the distance
-    keeps each pair the join makes.
+    every pair as no distance apart, and no offset either way, stands in, so
+    the filter on the distance keeps each pair the join makes.
     """
     gauge  = Position(43.0, -68.0)
     tables = kept(
@@ -828,7 +859,12 @@ def test_near_pairs_a_gauge_only_with_the_samples_beside_it(monkeypatch: MonkeyP
     monkeypatch.setattr(
         samples,
         "Position",
-        MagicMock(**{"return_value.separation.return_value": lit(0.0)})
+        MagicMock(
+            **{
+                "return_value.separation.return_value"    : lit(0.0),
+                "return_value.track_offsets.return_value" : (lit(0.0), lit(0.0))
+            }
+        )
     )
     paired = (
         Samples.near(5_000, DataFrame([gauge]).with_row_index(KEY), tables)

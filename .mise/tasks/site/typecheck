@@ -11,7 +11,7 @@ if [[ -n "$components" ]]; then
   exit 1
 fi
 
-node_modules/.bin/tsc \
+docs/node_modules/.bin/tsc \
   --incremental \
   --noEmit \
   --project docs/.vitepress \

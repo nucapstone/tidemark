@@ -1,7 +1,8 @@
 """
 Holds the ranges a gauge's directory under `data/gauges/` keeps, one
-file for each, as `Range`, beside `Extent`, how many readings files hold,
-`Ranges`, the bookkeeping every source shares, `ErddapRanges`, the joins,
+file for each, as `Range`, beside `Extent`, how many readings files
+hold, `Ranges`, the bookkeeping every source shares, `AirRanges`, the
+months of a NOAA station's air temperature, `ErddapRanges`, the joins,
 tallies, and patches an ERDDAP gauge's ranges take, `UsgsRanges`, the
 ranges of a USGS gauge, none replacing another, and `Tally`, the stretch
 a tally counts readings over. `tidemark fetch gauges` writes them through
@@ -23,7 +24,7 @@ from typing          import ClassVar, Self
 from urllib.parse    import quote
 
 from tidemark.analysis.pipeline.config import Days
-from tidemark.sources.gauges.frames    import Instant, KEY, SeriesSchema
+from tidemark.sources.gauges.frames    import AirSchema, Instant, KEY, SeriesSchema, TableSchema
 from tidemark.sources.gauges.series    import ErddapRequest
 from tidemark.sources.storage.store    import Evidence, Replacement, Request, Store
 
@@ -296,6 +297,12 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     request every range answers.
     """
 
+    schema: ClassVar[type[TableSchema]] = SeriesSchema
+    """
+    The table each range holds the readings of, whose empty frame leads
+    every read of the ranges.
+    """
+
     directory: Path
 
     @property
@@ -435,8 +442,9 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Reads the files `ranges` names as one table, keeping each reading
         only where no range after its own in `ranges` covers its instant.
 
-        An empty series leads the table, so every column the schema declares
-        is present and an empty list of ranges reads as no reading at all.
+        An empty frame of `schema` leads the table, so every column it
+        declares is present and an empty list of ranges reads as no reading
+        at all.
 
         Args:
             ranges: The ranges to read, in the order they were fetched in.
@@ -446,7 +454,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         return concat(
             [
-                SeriesSchema.empty().lazy(),
+                self.schema.empty().lazy(),
                 *(
                     scan_parquet(self.directory / covered.name).remove(
                         self.superseded(order, ranges)
@@ -503,6 +511,15 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         return self.directory / f"{asked.name}{Store.incomplete}"
 
 
+class AirRanges(Ranges):
+    """
+    The ranges of one NOAA station's air temperature its `air` directory
+    holds, one calendar month to a file, which read as `AirSchema` declares.
+    """
+
+    schema: ClassVar[type[TableSchema]] = AirSchema
+
+
 class ErddapRanges(Ranges):
     """
     The ranges of one gauge's series the NERACOOS ERDDAP answered with,
@@ -535,6 +552,38 @@ class ErddapRanges(Ranges):
         )
 
         return joined if joined.long or len(recent) >= 30 else None
+
+    def carry(self, asked: Range, partial: Path, request: ErddapRequest) -> int:
+        """
+        Adds to the answer to `asked` that `partial` holds each reading the
+        directory holds inside `asked` on a day the answer holds no reading
+        for, since the ERDDAP no longer serving a day does not remove its
+        readings. An answer holding no reading is left as it is, for `keep`
+        to set aside.
+
+        Returns:
+            How many readings it added.
+
+        Raises:
+            ArrowInvalid: When the answer is not Parquet.
+        """
+        if not Extent.read(partial).rows:
+            return 0
+
+        answer = read_parquet(partial)
+        day    = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
+        absent = (
+            self.inside(asked)
+                .filter(~day.is_in(answer.select(day)["time"].implode()))
+                .collect()
+        )
+
+        if not absent.is_empty():
+            concat([answer, absent], how="diagonal_relaxed").sort("time").select(
+                request.variables
+            ).write_parquet(partial)
+
+        return absent.height
 
     def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
         """
@@ -596,9 +645,14 @@ class ErddapRanges(Ranges):
         Compares the ERDDAP's tally of each day or month of `wanted` with
         the one the directory's readings make.
 
+        A day or month the ERDDAP holds no reading for is left out however
+        many readings the directory holds there, since a source that stops
+        serving a stretch has not corrected it.
+
         Returns:
-            The first instant of each day or month whose count, or whose mean
-            of any column `request.averaged` names, differs, in order.
+            The first instant of each day or month the ERDDAP holds a reading
+            for whose count, or whose mean of any column `request.averaged`
+            names, differs, in order.
         """
         joined = request.tally(wanted, every).join(
             self.tally(every, request, wanted),
@@ -618,7 +672,9 @@ class ErddapRanges(Ranges):
             )
         )
 
-        return joined.filter(~same).sort("time")["time"].to_list()
+        return joined.filter(~same & col("count").is_not_null()).sort(
+            "time"
+        )["time"].to_list()
 
     def join(self, due: Range, request: ErddapRequest):
         """
@@ -693,12 +749,14 @@ class ErddapRanges(Ranges):
     def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
-        for, as a range the directory holds, once `prepare` has readied the
-        directory for it, as `keep` sets out.
+        for, as a range the directory holds, once `prepare` has readied
+        the directory for it, as `keep` sets out, with the readings `carry`
+        adds.
 
         Returns:
-            How many readings the answer holds and the instants of its first
-            and newest, or `None` where the answer was set aside.
+            How many readings the answer holds, those `carry` added aside, and
+            the instants of its first and newest, or `None` where the answer was
+            set aside.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -706,9 +764,12 @@ class ErddapRanges(Ranges):
                        `ErddapRequest.save` sets out.
         """
         self.prepare(request)
-        request.save(asked, self.unfinished(asked))
+        request.save(asked, partial := self.unfinished(asked))
+        carried = self.carry(asked, partial, request)
 
-        return self.keep(asked)
+        answer = self.keep(asked)
+
+        return answer and answer.model_copy(update={"rows": answer.rows - carried})
 
     def tally(self, every: Tally, request: ErddapRequest, wanted: Range) -> DataFrame:
         """

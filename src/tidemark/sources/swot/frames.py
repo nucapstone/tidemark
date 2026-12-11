@@ -18,31 +18,18 @@ quality band takes the name of the flag it is read from with `_qual` spelled
 out as `_quality`.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime        import timedelta
 from enum            import StrEnum, auto, nonmember
-from functools       import reduce
-from operator        import add, sub
 from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
-from polars                import Boolean, Expr, Float64, Int64, List, String, col, lit, when
+from polars                import Boolean, Expr, Float64, Int64, List, String, any_horizontal, col, lit, when
 from typing                import Any, Self
 
-from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
+from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig, Quality, Surface, Variant
 from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
+from tidemark.sources.swot.corrections import Correction
 from tidemark.sources.swot.exceptions  import Unattributed
-
-RESTORED = ("mss", "ocean_tide", "dac", "internal_tide")
-"""
-The terms a Level 3 height adds back to `ssha_unfiltered`, in the order they
-are added.
-"""
-
-CRUST = ("solid_earth_tide", "pole_tide", "load_tide_fes")
-"""
-The tides that move the crust a gauge stands on, which the Level 2 pass
-height and `surfaced` subtract in the order they are named.
-"""
 
 GOOD = ("good", "eclipse")
 """
@@ -175,17 +162,16 @@ def banded(flag: str) -> Any:
     )
 
 
-def carried(*, masked: str | None = None, **given: Any) -> Any:
+def carried(**given: Any) -> Any:
     """
-    Declares a column holding a term of a correction the Level 2 Expert file
-    holds as a variable, which an Unsmoothed sample takes from the Expert
-    sample nearest it, as `Subset.carried` finds it, and which stays empty
-    wherever the fetch kept no Expert part of the pass, or wherever the
-    Expert flag `masked` names reads anything but 0, the value JPL D-56407
-    names good (§4.2.3), with `given` naming the rest of what the column
-    declares.
+    Declares a column holding a term of a correction the Level 2 Expert
+    file holds as a variable, which an Unsmoothed sample takes from the
+    Expert sample nearest it, as `Subset.carried` finds it, and which stays
+    empty wherever the fetch kept no Expert part of the pass, or wherever
+    an Expert flag masks it, as `sourced` declares, with `given` naming the
+    rest of what the column declares.
     """
-    return sourced(Held.EXPERT, Level.L2, masked=masked, nullable=True, **given)
+    return sourced(Held.EXPERT, Level.L2, nullable=True, **given)
 
 
 def coastal() -> Any:
@@ -250,15 +236,22 @@ def numbered() -> Any:
     )
 
 
-def sourced(kind: Held, *levels: Level, masked: str | None = None, **given: Any) -> Any:
+def sourced(
+    kind    : Held,
+    *levels : Level,
+    admits  : tuple[int | str, ...] = (0,),
+    masked  : str | None            = None,
+    **given : Any
+) -> Any:
     """
     Declares a column whose value a granule of each of `levels` holds as
-    `kind`, kept only where the flag `masked` names reads good, with `given`
-    naming the rest of what the column declares.
+    `kind`, kept only where the flag `masked` names reads a value `admits`
+    lists, by default 0, the value JPL D-56407 names good in a bit mask
+    (§4.2.3), with `given` naming the rest of what the column declares.
     """
     return Field(
         metadata = {"held": dict.fromkeys(levels, kind)}
-        | ({"masked": masked} if masked else {}),
+        | ({"admits": admits, "masked": masked} if masked else {}),
         **given
     )
 
@@ -374,8 +367,9 @@ class PartSchema(PassSchema):
         """
         Lists what a part of `level` holds of the table's columns, the
         coordinates and then, in sorted order, each variable, the bit mask
-        each quality band is read from, and each column `kinds` names, which
-        is what a fetch requests and a read decodes.
+        each quality band is read from, each column `kinds` names, and each
+        flag masking a variable or one of those columns, which is what a
+        fetch requests and a read decodes.
         """
         return [
             *cls.held(Held.COORDINATE, level),
@@ -384,9 +378,29 @@ class PartSchema(PassSchema):
                     *cls.held(Held.VARIABLE, level),
                     *cls.bands(level).values(),
                     *(name for kind in kinds for name in cls.held(kind, level)),
-                    *cls.masks(level, *kinds).values()
+                    *cls.masks(level, Held.VARIABLE, *kinds).values()
                 }
             )
+        ]
+
+    @classmethod
+    def unmasked(cls, level: Level, names: Collection[str]) -> list[Expr]:
+        """
+        Expresses each column of `level` that a flag masks as its own
+        value wherever the flag reads one the column admits, and as nothing
+        elsewhere, for each such column that `names`, the variables a part
+        holds, lists beside its flag.
+        """
+        columns = cls.to_schema().columns
+
+        return [
+            when(
+                any_horizontal(
+                    col(flag) == admit for admit in columns[name].metadata["admits"]
+                )
+            ).then(col(name)).alias(name)
+            for name, flag in cls.masks(level, *Held).items()
+            if {flag, name} <= {*names}
         ]
 
 
@@ -462,10 +476,13 @@ class SampleSchema(PartSchema):
     )
     height_cor_xover: float = measured(
         Level.L2,
+        admits      = ("good",),
         description = (
             "The crossover correction in meters, which the product computes and "
-            "adds to no height"
-        )
+            "adds to no height, empty wherever `height_cor_xover_qual` does not "
+            "read good"
+        ),
+        masked = "height_cor_xover_qual"
     )
     internal_tide: float = measured(
         Level.L3,
@@ -510,10 +527,14 @@ class SampleSchema(PartSchema):
         )
     )
     ocean_tide_fes: float = carried(
+        admits      = (Surface.OPEN_OCEAN, Surface.FLOATING_ICE),
         description = (
             "The ocean tide in meters, including the short-period load tide and the "
-            "long-period equilibrium tide"
-        )
+            "long-period equilibrium tide, empty wherever the Expert file's "
+            "`ancillary_surface_classification_flag` reads neither open ocean nor "
+            "floating ice, since the product gives the load tide alone there"
+        ),
+        masked = "ancillary_surface_classification_flag"
     )
     pole_tide       : float = carried(description="The pole tide in meters")
     product_version : str   = sourced(
@@ -599,12 +620,33 @@ class SampleSchema(PartSchema):
         """
         return col(distance).reinterpret(dtype=Int64) < 0
 
+    @staticmethod
+    def rebuilt(config: PipelineConfig, level: Level) -> Expr:
+        """
+        Reads the height above the ellipsoid of each sample of `level` as
+        `selected` reads it: Level 2 from the height `config` names, rebuilt
+        through `Correction.rebuilt` where that is `tide_free_height` and
+        given the crossover correction alone elsewhere, and Level 3 from
+        `ssha_unfiltered`.
+        """
+        if level is Level.L3:
+            return Correction.rebuilt(col("ssha_unfiltered"), level)
+
+        given = col(config.height.variable)
+
+        return (
+            Correction.rebuilt(given, level)
+            if config.height is Height.TIDE_FREE_HEIGHT
+            else given + Correction.CROSSOVER.added(level)
+        )
+
     @classmethod
     def selected(cls, config: PipelineConfig, level: Level) -> list[Expr]:
         """
         Reads each sample of `level` as a selection reads it, naming the
-        level, the height, the sample's random error, and whether it meets
-        the quality, coast, and surface conditions `config` sets, each in
+        level, the height, the FES ocean tide `Correction.modeled` gives,
+        the sample's random error, and whether it meets the quality,
+        surface, coast, and cross-track conditions `config` sets, each in
         the column the heights table reads it from.
 
         Both levels read the coast from `coastline_distance`, which
@@ -614,31 +656,18 @@ class SampleSchema(PartSchema):
         distance of zero therefore keeps every sample, and one above zero
         keeps the samples at least that far out to sea.
 
-        On Level 2, the height is the one `config` names, with the
-        crossover correction added and the solid Earth tide, the pole tide,
-        and the load tide taken out. JPL D-56407 computes the crossover
-        correction without applying it to any height, and leaves the
-        three tides in `ssh_karin` and `ssh_karin_2`, taking them out
-        only from the anomaly, and over land keeping only the load tide in
-        `ocean_tide_fes` (§4.1.3). Each tide moves the ground a gauge stands
-        on, so the gauge records none of them. No Level 3 file carries the
-        solid Earth tide or the pole tide to add back, so the height holds
-        the terms the Level 3 height holds.
-
-        On Level 3, the height adds back to `ssha_unfiltered` the mean sea
-        surface, the ocean tide, the dynamic atmospheric correction, and
-        the internal tide, the terms the handbook's `comment` attributes
-        name as removed (§6.1). Rong and colleagues rebuilt the total water
-        level from this product by adding back the first three, and the
-        internal tide joins them since a gauge records the water's rise and
-        fall with it. The load tide then comes out, as the Level 2 height
-        takes it out, since `ocean_tide` holds the ocean tide and its load
-        tide summed (Table 5) and only AVISO's Technical file separates
-        the load tide (Table 6). `Samples.nearby` gives each sample the
-        load tide as `load_tide_fes`, which the Level 2 Expert file of the
-        same pass computes from the same FES2022 model. The file names no
-        ellipsoid for the sum, whereas it names its mean sea surface as
-        CNES_CLS_2025, which AVISO publishes above WGS 84. A sample counts
+        Level 2 reads the height `config` names, rebuilding it
+        through `Correction.rebuilt` from `ssh_karin_2` where that is
+        `tide_free_height` and adding the crossover correction alone
+        elsewhere, as JPL D-56407 directs (§4.1.8), and Level 3 rebuilds
+        its height the same way from `ssha_unfiltered`. `Samples.nearby`
+        gives each Level 3 sample the load tide as `load_tide_fes`, which
+        the Level 2 Expert file of the same pass computes from the same
+        FES2022 model, since only AVISO's Technical file separates the
+        load tide from `ocean_tide` (Table 6). The Level 3 file names no
+        ellipsoid for its sum, whereas it names its mean sea surface as
+        CNES_CLS_2025, which AVISO publishes above WGS 84 and whose sum
+        carries the level AVISO's calibration gives. A Level 3 sample counts
         as good at a `quality_flag` of `good` or `eclipse`, the values 0
         and 3 the handbook recommends keeping (§2.5), whatever band `config`
         names. The product carries no random error or surface type, so those
@@ -648,11 +677,6 @@ class SampleSchema(PartSchema):
         match level:
             case Level.L2:
                 measures = [
-                    reduce(
-                        sub,
-                        map(col, CRUST),
-                        col(config.height) + col("height_cor_xover")
-                    ).alias("height_ellipsoid"),
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
                         "quality"
@@ -665,10 +689,6 @@ class SampleSchema(PartSchema):
                 ]
             case Level.L3:
                 measures = [
-                    (
-                        reduce(add, map(col, ("ssha_unfiltered", *RESTORED)))
-                        - col("load_tide_fes")
-                    ).alias("height_ellipsoid"),
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
                     lit(None, Boolean).alias("surface")
@@ -676,9 +696,23 @@ class SampleSchema(PartSchema):
 
         return [
             lit(level).alias("product"),
+            cls.rebuilt(config, level).alias("height_ellipsoid"),
+            Correction.modeled(level).alias("tide_fes"),
             *measures,
-            config.seaward(col("coastline_distance")).alias("coast")
+            config.seaward(col("coastline_distance")).alias("coast"),
+            config.across(col("cross_track_distance")).alias("track")
         ]
+
+    @staticmethod
+    def streamed(level: Level) -> Expr:
+        """
+        Reads the stream each sample of `level` was processed in, from the
+        `crid` of a Level 2 granule as `Temporality.processed` reads it and
+        from the `temporality` of a Level 3 file.
+        """
+        crid = Temporality.processed(col("crid"))
+
+        return (crid if level is Level.L2 else col("temporality")).alias("stream")
 
 
 class TrackSchema(PartSchema):
@@ -978,6 +1012,9 @@ class ExampleSchema(PassSchema):
         description = "The distance in meters of the sample from the gauge",
         ge          = 0
     )
+    east: float = Field(
+        description = "How far the sample sits east of the gauge in meters"
+    )
     height_ellipsoid: float = Field(
         description = (
             "The sea surface height in meters above the WGS 84 ellipsoid, as a "
@@ -989,6 +1026,9 @@ class ExampleSchema(PassSchema):
     longitude : float = Field(
         description = "Where the sample sits in degrees east, from -180 to 180",
         in_range    = (-180, 180)
+    )
+    north: float = Field(
+        description = "How far the sample sits north of the gauge in meters"
     )
     quality: str = Field(
         description = "The quality band of the height",
@@ -1011,6 +1051,21 @@ def produced() -> Any:
     return Field(
         description = "The level of SWOT product the samples were read from",
         isin        = list(Level)
+    )
+
+
+def streamed() -> Any:
+    """
+    Declares the column naming the stream a pass's product was processed in.
+    """
+    return Field(
+        description = (
+            "The stream the pass's product was processed in, `reproc` for a "
+            "reprocessed pass and `forward` for one processed as it arrived, empty "
+            "where a Level 2 `crid` names neither"
+        ),
+        isin     = list(Temporality),
+        nullable = True
     )
 
 
@@ -1048,11 +1103,12 @@ def uncertain(description: str) -> Any:
 
 class PassHeightSchema(PassSchema):
     """
-    The heights table, one row for each pass at each gauge whose samples
-    within the search radius give a height, naming the level they were read
-    from, the height they reduce to, how widely they spread, how many there
-    are, every uncertainty of the height, and where the gauge sits across
-    the pass, beside what each step of the conversion to NAVD 88 adds.
+    The heights table, one row for each pass at each gauge and each level
+    whose samples within the search radius give a height, naming the level
+    they were read from and the stream its product was processed in, the
+    height they reduce to, how widely they spread, how many there are, every
+    uncertainty of the height, and where the gauge sits across the pass,
+    beside what each step of the conversion to NAVD 88 adds.
 
     Each spread, count, and uncertainty is that of the heights on the
     reference the settings name, and each column the conversion fills holds
@@ -1088,8 +1144,8 @@ class PassHeightSchema(PassSchema):
     height_ellipsoid : float = Field(
         description = (
             "The pass's sea surface height in meters above the WGS 84 ellipsoid, with "
-            "the tides and the atmosphere's effect left in and the solid Earth tide "
-            "and the pole tide taken out, the median over the kept samples"
+            "the ocean tide and the atmosphere's effect left in and each term "
+            "`Correction` backs out taken out, the median over the kept samples"
         )
     )
     height_navd88: float = converted(
@@ -1106,6 +1162,12 @@ class PassHeightSchema(PassSchema):
         description = (
             "The meters added to move the pass's height back to epoch 2010.0, for the "
             "land's motion beneath the gauge since then"
+        )
+    )
+    land_shift_sigma: float = converted(
+        description = (
+            "The uncertainty in meters of that shift, the uncertainty of the rate over "
+            "the years since epoch 2010.0"
         )
     )
     mad: float = Field(
@@ -1136,8 +1198,17 @@ class PassHeightSchema(PassSchema):
             "unexplained"
         )
     )
-    station : str     = catalog_key()
-    time    : Instant = Field(
+    station  : str   = catalog_key()
+    stream   : str   = streamed()
+    tide_fes : float = Field(
+        description = (
+            "The median of the FES2022 ocean tide in meters over the kept samples "
+            "holding one, without its load tide, empty where every kept sample lies "
+            "over the product's land cells"
+        ),
+        nullable = True
+    )
+    time: Instant = Field(
         description =
             "The median of the instants the kept samples were measured at, in UTC"
     )
@@ -1165,10 +1236,23 @@ class PassHeightSchema(PassSchema):
 
     class Config:
         """
-        Refuses a second row for one gauge and one pass of one cycle.
+        Refuses a second row for one level at one gauge and one pass of
+        one cycle.
         """
 
-        unique = [KEY, "cycle_number", "pass_number"]
+        unique = [KEY, "cycle_number", "pass_number", "product"]
+
+    @staticmethod
+    def preferred(frame: DataFrame) -> DataFrame:
+        """
+        Keeps one row of `frame` for each pass at each gauge, the row read
+        from Level 3 where it holds one and the Level 2 row otherwise.
+        """
+        return frame.sort(col("product") == Level.L3, descending=True).unique(
+            [KEY, "cycle_number", "pass_number"],
+            keep           = "first",
+            maintain_order = True
+        )
 
 
 class SelectionSchema(TableSchema):
@@ -1196,6 +1280,7 @@ class SelectionSchema(TableSchema):
     )
     station         : str   = catalog_key()
     surface_removed : float = share()
+    track_removed   : float = share()
     usable          : int   = Field(
         description = "The samples within the search radius that meet every condition",
         ge          = 0

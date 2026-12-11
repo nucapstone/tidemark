@@ -58,8 +58,8 @@ survey  = "benchmark"
 
 [[ratings]]
 station = "Hohonu_tide_Bath_ME"
-tier    = "lower"
-reason  = "Surveyed with a lower grade technique"
+tier    = "high"
+reason  = "Surveyed by the lab, which is confident in the survey"
 
 [[ratings]]
 station = "Hohonu_tide_Boothbay_Harbor_ME"

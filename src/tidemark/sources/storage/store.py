@@ -1078,6 +1078,14 @@ class Snapshot[R: BaseModel](
         return cls(fingerprint=record.fingerprint, record=record)
 
 
+@cache
+def _origin() -> str:
+    """
+    Reads the URL of the install record once for the life of the process.
+    """
+    return distribution("tidemark").origin.url
+
+
 class Store(BaseModel, extra="forbid"):
     """
     The repository's `data/` directory, under which each source keeps its
@@ -1175,13 +1183,16 @@ class Store(BaseModel, extra="forbid"):
     def clean(self):
         """
         Removes every entry under `data/` except `data/provided/`, which
-        holds the stakeholder's files, `data/runs/`, which holds the record
-        of each run, and `.gitkeep`, which keeps the directory in git.
+        holds the stakeholder's files, and `data/runs/`, which holds the
+        record of each run, doing nothing where `data/` does not exist yet.
 
         A symlinked entry is removed as a link, leaving what it points to
         in place.
         """
-        keep = {self.provided, self.root / ".gitkeep", self.runs}
+        if not self.root.is_dir():
+            return
+
+        keep = {self.provided, self.runs}
 
         for path in self.root.iterdir():
             if path in keep:
@@ -1403,7 +1414,7 @@ class Store(BaseModel, extra="forbid"):
             The repository root, which is what makes every directory below
             it resolve the same from any working directory.
         """
-        return Path.from_uri(distribution("tidemark").origin.url)
+        return Path.from_uri(_origin())
 
     @staticmethod
     def revisions(directory: Path) -> Path:
