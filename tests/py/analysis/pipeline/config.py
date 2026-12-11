@@ -425,6 +425,15 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
     assert flag.select(Quality.banded("flag")).item() == band
 
 
+def test_the_default_height_is_the_water_surface_elevation_rebuilt_from_ssh_karin_2():
+    """
+    Asserts that a selection reads $h_S$ by default, rebuilt from
+    `ssh_karin_2` and read in that height's quality band.
+    """
+    assert PipelineConfig().height == "tide_free_height"
+    assert Height("tide_free_height").variable == "ssh_karin_2"
+
+
 def test_the_gauges_headed_from_a_source_are_those_whose_head_reads_it():
     """
     Asserts that `headed` lists each gauge whose head reads any source it is
@@ -512,7 +521,7 @@ def test_each_height_names_the_band_its_table_keeps_for_it(height: Height):
     samples table keeps of Level 2, read from that height's own quality
     flag.
     """
-    assert SampleSchema.bands(Level.L2)[height.band] == f"{height}_qual"
+    assert SampleSchema.bands(Level.L2)[height.band] == f"{height.variable}_qual"
 
 
 @mark.parametrize("uncertainty", list(Uncertainty))

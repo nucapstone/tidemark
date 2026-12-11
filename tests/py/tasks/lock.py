@@ -155,8 +155,10 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     prints `NEWEST_AUDITED`, exiting 1 where it names an advisory, on
     `mise generate install-script` it prints the file `GENERATED` names,
     `docs/public/mise` where it names none, and as `gh` it runs the real
-    `gh` where `LIVE` is set and otherwise prints `PATCHED`, which stands
-    for the packages and releases its `--jq` filter reads from an advisory.
+    `gh` where `LIVE` is set and otherwise prints the advisory's GHSA id,
+    the path's last segment with `GHSA-` before a CVE id, then `PATCHED`,
+    which stands for the packages and releases its `--jq` filter reads from
+    an advisory.
     """
     carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
     folder  = placed(
@@ -178,7 +180,9 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
         '*\\"id\\"*) exit 1 ;; esac ;; esac\n'
         f'[ "$call" = "{GENERATE}" ] && cat "${{GENERATED:-docs/public/mise}}"\n'
         f'[ "${{0##*/}}" = gh ] && [ -n "$LIVE" ] && exec "{GH}" "$@"\n'
-        '[ "${0##*/}" = gh ] && printf "%s" "$PATCHED"\n'
+        '[ "${0##*/}" = gh ] && for last; do :; done && '
+        "id=${last##*[/=]} && case $id in CVE-*) id=GHSA-$id ;; esac && "
+        'printf "%s %s" "$id" "$PATCHED"\n'
         "exit 0\n",
         "bun",
         "gh",
@@ -541,7 +545,8 @@ def test_a_tool_a_developer_pins_stays_out_of_the_audit(
     "ignored",
     [
         param([ADVISORY], id="one"),
-        param([ADVISORY, "GHSA-0000-0000-0000"], id="two")
+        param([ADVISORY, "GHSA-0000-0000-0000"], id="two"),
+        param([ADVISORY, "CVE-2026-0001"], id="cve")
     ]
 )
 def test_an_unpatched_advisory_is_ignored(
@@ -552,18 +557,31 @@ def test_an_unpatched_advisory_is_ignored(
 ):
     """
     Pins that the task reads each advisory `AUDIT_IGNORE` lists from
-    GitHub's API and, where none lists a patched release, passes each to
-    `bun audit` as an `--ignore`, leaving the audit's scope as it stands.
+    GitHub's API, a GHSA id through its own path and a CVE id through the
+    `cve_id` filter of the advisory list, and, where none lists a patched
+    release, passes each to `bun audit` as an `--ignore` by its GHSA id,
+    leaving the audit's scope as it stands.
     """
     monkeypatch.setenv("AUDIT_IGNORE", " ".join(ignored))
 
     assert checked(audited).returncode == 0
     made = calls()
     assert [call.split()[-1] for call in made if call.startswith("gh ")] == [
-        f"/advisories/{advisory}" for advisory in ignored
+        f"/advisories?cve_id={advisory}"
+        if advisory.startswith("CVE-")
+        else f"/advisories/{advisory}"
+        for advisory in ignored
     ]
     assert " ".join(
-        ["bun audit --cwd docs", *(f"--ignore={advisory}" for advisory in ignored)]
+        [
+            "bun audit --cwd docs",
+            *(
+                f"--ignore=GHSA-{advisory}"
+                if advisory.startswith("CVE-")
+                else f"--ignore={advisory}"
+                for advisory in ignored
+            )
+        ]
     ) in made
 
 
@@ -861,16 +879,20 @@ def test_each_loose_dependency_is_named_across_both_manifests(
 
 @mark.network
 @mark.parametrize(
-    ("advisory", "status", "lifted"),
+    ("advisory", "status", "lifted", "ignored"),
     [
-        param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", id="patched"),
-        param(ADVISORY, 0, "lift", id="unpatched")
+        param("GHSA-952p-6rrq-rcjv", 1, "lift micromatch to 4.0.8", "", id="patched"),
+        param(ADVISORY, 0, "lift", ADVISORY, id="unpatched"),
+        param("CVE-2024-4067", 1, "lift micromatch to 4.0.8", "", id="patched-cve"),
+        param("CVE-2026-124249", 0, "lift", "GHSA-chc2-vx2q-cwqf", id="cve"),
+        param("CVE-2000-0000", 1, "Could not read CVE-2000-0000", "", id="unknown-cve")
     ]
 )
 def test_the_task_reads_each_advisory_from_github(
     advisory    : str,
     audited     : Copy,
     calls       : Calls,
+    ignored     : str,
     lifted      : str,
     monkeypatch : MonkeyPatch,
     status      : int
@@ -879,8 +901,9 @@ def test_the_task_reads_each_advisory_from_github(
     Asserts that the task's `--jq` filter, run through the real `gh`
     under the login the account running the suite keeps in `gh`'s default
     configuration directory, fails the task naming the release that patches
-    a patched advisory, and passes an unpatched one to `bun audit` as an
-    `--ignore`.
+    a patched advisory, read by its GHSA id or its CVE id, passes an
+    unpatched one to `bun audit` as an `--ignore` by its GHSA id, and fails
+    the task naming a CVE id that matches no advisory.
     """
     monkeypatch.setenv("AUDIT_IGNORE", advisory)
     monkeypatch.setenv(
@@ -892,7 +915,7 @@ def test_the_task_reads_each_advisory_from_github(
 
     assert ran.returncode == status
     assert (lifted in ran.stderr) == (status == 1)
-    assert (f"bun audit --cwd docs --ignore={advisory}" in calls()) == (status == 0)
+    assert (f"bun audit --cwd docs --ignore={ignored}" in calls()) == (status == 0)
 
 
 @mark.parametrize(
