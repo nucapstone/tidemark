@@ -11,4 +11,4 @@
 #MISE   ".vitepress/lib/**"
 #MISE ]
 
-../node_modules/.bin/size-limit --config .vitepress/config/size-limit.ts "$@"
+node_modules/.bin/size-limit --config .vitepress/config/size-limit.ts "$@"

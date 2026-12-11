@@ -1,6 +1,6 @@
 """
 Pins `Talk`, covering which folders the package holds a talk in, when a talk
-needs building, the digest a build records, the Vite commands it runs, and
+needs building, the blob ids a build records, the Vite commands it runs, and
 the stop it opens at, beside `Stop`, covering the forms a stop is written
 in.
 """
@@ -11,6 +11,8 @@ from pytest_subprocess import FakeProcess
 
 from tidemark.site.docs.talks        import Stop, Talk
 from tidemark.site.identity.terminal import Failure
+
+pytestmark = mark.reads()
 
 
 @fixture
@@ -52,7 +54,7 @@ def test_a_build_runs_vite_over_the_talk_into_its_build(built: Talk, fp: FakePro
     assert built.ledger.items[0].count == 1
 
 
-def test_a_build_that_fails_records_no_digest(fp: FakeProcess, talk: Talk):
+def test_a_build_that_fails_records_no_ids(fp: FakeProcess, talk: Talk):
     """
     Asserts that a build Vite fails records nothing, so the talk still needs
     building, and hands back what Vite printed.
@@ -66,14 +68,66 @@ def test_a_build_that_fails_records_no_digest(fp: FakeProcess, talk: Talk):
     assert talk.stale
 
 
+def test_a_build_with_unreadable_blob_ids_needs_building(built: Talk):
+    """
+    Asserts that a build whose recorded blob ids are not valid JSON needs
+    building again rather than failing.
+    """
+    built.stamp.write_text("{", encoding="utf-8")
+
+    assert built.stale
+
+
+@mark.parametrize("gone", ["index.html", "read.ids.json", "read.json", "slides.json"])
+def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
+    """
+    Asserts that a build whose page, whose list of files read, whose
+    recorded blob ids, or whose beats of each slide have gone needs building
+    again, however current the files it read.
+    """
+    assert not built.stale
+
+    (built.built / gone).unlink()
+
+    assert built.stale
+
+
+def test_a_file_gone_since_the_build_makes_the_talk_stale(fp: FakeProcess, talk: Talk):
+    """
+    Asserts that a file the last build read and that has gone since makes
+    the talk stale, that the file returning as it was makes it current
+    again, and that a talk no build has listed needs building.
+    """
+    building(
+        fp,
+        talk,
+        read = ["docs/classroom/presentations/1.0/index.html", "docs/gone.ts"]
+    )
+    gone  = talk.root / "docs" / "gone.ts"
+    moved = gone.with_suffix(".junk")
+    gone.write_bytes(b"export {}\n")
+    talk.build()
+
+    assert not talk.stale
+
+    gone.rename(moved)
+
+    assert talk.stale
+
+    moved.rename(gone)
+
+    assert not talk.stale
+    assert Talk(name="0.9").stale
+
+
 def test_a_talk_needs_building_until_a_build_records_what_it_read(
     fp   : FakeProcess,
     talk : Talk
 ):
     """
     Asserts that a talk with no build needs building, that a build which
-    succeeds records the digest of what it read, so the talk no longer needs
-    it, and that a change to any file it read makes it stale again.
+    succeeds records the blob id of each file it read, so the talk no longer
+    needs it, and that a change to any file it read makes it stale again.
     """
     assert talk.stale
     building(fp, talk)
@@ -84,43 +138,6 @@ def test_a_talk_needs_building_until_a_build_records_what_it_read(
     (talk.folder / "index.html").write_text("changed\n", encoding="utf-8")
 
     assert talk.stale
-
-
-@mark.parametrize("gone", ["index.html", "read.sha256", "slides.json"])
-def test_a_build_missing_a_part_needs_building(built: Talk, gone: str):
-    """
-    Asserts that a build whose page, whose recorded digest, or whose beats
-    of each slide have gone needs building again, however current the files
-    it read.
-    """
-    assert not built.stale
-
-    (built.built / gone).unlink()
-
-    assert built.stale
-
-
-def test_the_digest_reads_a_file_gone_as_empty(fp: FakeProcess, talk: Talk):
-    """
-    Asserts that a file the last build read and that has gone since counts
-    as empty, so its loss changes the digest as emptying it would, and that
-    a talk no build has listed holds no digest.
-    """
-    building(
-        fp,
-        talk,
-        read = ["docs/classroom/presentations/1.0/index.html", "docs/gone.ts"]
-    )
-    talk.build()
-    gone    = talk.root / "docs" / "gone.ts"
-    digests = [talk.digest]
-
-    for content in (b"", b"export {}\n"):
-        gone.write_bytes(content)
-        digests.append(talk.digest)
-
-    assert digests[0] == digests[1] != digests[2]
-    assert Talk(name="0.9").digest is None
 
 
 @mark.parametrize(
@@ -161,12 +178,12 @@ def test_the_package_holds_a_talk_in_each_folder_holding_a_page(talk: Talk):
     assert [named.name for named in Talk.named()] == ["0.9", "1.0"]
 
 
-def test_the_vite_command_sits_in_the_node_modules_at_the_repository_root(talk: Talk):
+def test_the_vite_command_sits_in_the_node_modules_of_the_docs_folder(talk: Talk):
     """
     Asserts that the Vite command a build runs is the launcher the site's
-    install places under the repository root.
+    install places under `docs/`.
     """
-    assert talk.vite == talk.root / "node_modules" / ".bin" / "vite"
+    assert talk.vite == talk.root / "docs" / "node_modules" / ".bin" / "vite"
 
 
 @mark.parametrize(

@@ -14,4 +14,4 @@
 #MISE   "../tests/site/common/**"
 #MISE ]
 
-../node_modules/.bin/playwright test --config .vitepress/config/playwright.config.ts "$@"
+node_modules/.bin/playwright test --config .vitepress/config/playwright.config.ts "$@"

@@ -266,15 +266,15 @@ class ParityCheck(Check):
     def faces(self) -> list[Parity]:
         """
         Pairs the Fontsource package each face the `Faces` record declares
-        with the one `package.json` pins under the same name, which the site
-        loads the face from.
+        with the one `docs/package.json` lists under `devDependencies` by
+        the same name, which the site loads the face from.
         """
-        pinned = self.site
+        pinned = self.tree.parsed("docs/package.json")["devDependencies"]
 
         return [
             Parity(
                 label = f"src/tidemark/site/identity/values.py Faces {kind} package ↔ "
-                "package.json",
+                "docs/package.json",
                 left    = face.package,
                 right   = face.package if face.package in pinned else "no such package",
                 subject = f"{kind} face package"
@@ -452,13 +452,13 @@ class ParityCheck(Check):
                 subject = "minijinja version"
             ),
             Parity(
-                label   = "package.json @vitest/coverage-v8 ↔ vitest",
+                label   = "docs/package.json @vitest/coverage-v8 ↔ vitest",
                 left    = self.site["@vitest/coverage-v8"],
                 right   = self.site["vitest"],
                 subject = "vitest version"
             ),
             Parity(
-                label   = "package.json @types/node ↔ .mise/config.toml node",
+                label   = "docs/package.json @types/node ↔ .mise/config.toml node",
                 left    = self.site["@types/node"].partition(".")[0],
                 right   = self.tree.tools["node"].partition(".")[0],
                 subject = "Node major version"
@@ -545,9 +545,12 @@ class ParityCheck(Check):
     @property
     def site(self) -> dict[str, str]:
         """
-        Reads every package `package.json` pins for the site.
+        Reads every package `docs/package.json` pins for the site, the
+        versions its `catalog` holds included.
         """
-        return self.tree.parsed("package.json")["devDependencies"]
+        manifest = self.tree.parsed("docs/package.json")
+
+        return manifest["devDependencies"] | manifest["catalog"]
 
     @staticmethod
     def exact(pin: requirements.Requirement) -> bool:

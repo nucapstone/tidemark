@@ -25,7 +25,7 @@
 #MISE   "!docs/public/terrain/**"
 #MISE ]
 
-node_modules/.bin/vitest run \
+docs/node_modules/.bin/vitest run \
   --config docs/.vitepress/config/vitest.config.ts \
   --update=all \
   tests/site/config/figures.test.ts \

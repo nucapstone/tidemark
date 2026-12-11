@@ -31,6 +31,12 @@ export interface Ringed {
 }
 
 /**
+ * The radius of a speck, in pixels, which a move that rounds to nothing takes
+ * and a ring of no spread keeps, so a speck always sits inside its ring.
+ */
+const SPECK = 1.5
+
+/**
  * Whether a move falls under the half millimeter the readout rounds to.
  */
 const stillOf = (move: number): boolean => Math.abs(move) < 0.05
@@ -48,7 +54,7 @@ export function ringsOf(width: number, height: number, scale: number): { inset: 
     const spot  = spots.find(one => one.station === moved.station)
     const still = stillOf(moved.move)
     return spot
-      ? [{ datum: radius(moved.datum ?? 0), dot: still ? 1.5 : radius(moved.move), moved, past: outgrows(moved), ring: radius(moved.spread), spot, still }]
+      ? [{ datum: radius(moved.datum ?? 0), dot: still ? SPECK : radius(moved.move), moved, past: outgrows(moved), ring: Math.max(SPECK, radius(moved.spread)), spot, still }]
       : []
   })
   return { inset: `translate(${PAD},${PAD})`, rings, shore }
