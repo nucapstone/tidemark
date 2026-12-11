@@ -2,7 +2,7 @@
     "corrections.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 924, "l2/unsmoothed": 924, "l3/unsmoothed": 505},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "crossings", "distances", "ec2015", "geoid", "gnss",
@@ -22,7 +22,7 @@
     "example.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -30,11 +30,11 @@
     "jumps.json": {
         "command"   : "measure",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "crossings", "departures", "ec2015", "geoid", "gnss",
-            "heads", "heights", "jumps", "measurements", "neighbors",
+            "gomofs", "heads", "heights", "jumps", "measurements", "neighbors",
             "pairings", "pairs", "parts", "predictions", "ratings",
             "samples", "series", "spreads", "stations", "tracks"
         ],
@@ -49,13 +49,13 @@
     "neighbors.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "crossings", "distances", "ec2015", "geoid", "gnss",
-            "ground_tracks", "heads", "heights", "hourly", "neighbors", "pairings",
-            "pairs", "parts", "predictions", "ratings", "residuals", "samples",
-            "screens", "series", "stations", "traces", "tracks"
+            "gomofs", "ground_tracks", "heads", "heights", "hourly", "neighbors",
+            "pairings", "pairs", "parts", "predictions", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "traces", "tracks"
         ],
 
         "tables": [
@@ -69,7 +69,7 @@
     "pass-8419317.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -77,7 +77,7 @@
     "pass-Greenstream_tide_ME_FPP.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -85,7 +85,7 @@
     "pass-Greenstream_tide_ME_RKL.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -93,7 +93,7 @@
     "pass-Hohonu_tide_Bath_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -101,7 +101,7 @@
     "pass-Hohonu_tide_Boothbay_Harbor_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -109,7 +109,7 @@
     "pass-Hohonu_tide_Cape_Neddick_River_York_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -117,7 +117,7 @@
     "pass-Hohonu_tide_Chebague_Island_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -125,7 +125,7 @@
     "pass-Hohonu_tide_East_Boothbay_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -133,7 +133,7 @@
     "pass-Hohonu_tide_Fore_River_Portland_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -141,7 +141,7 @@
     "pass-Hohonu_tide_Jordans_Pier_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -149,7 +149,7 @@
     "pass-Hohonu_tide_Kennebunkport_ME_KBT.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -157,7 +157,7 @@
     "pass-Hohonu_tide_ME_JON.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -165,7 +165,7 @@
     "pass-Hohonu_tide_Machias_radar.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -173,7 +173,7 @@
     "pass-Hohonu_tide_Machias_ultrasonic.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -181,7 +181,7 @@
     "pass-Hohonu_tide_Port_Clyde_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -189,7 +189,7 @@
     "pass-Hohonu_tide_Stonington_Harbor_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -197,7 +197,7 @@
     "pass-NWLON_8410140.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -205,7 +205,7 @@
     "pass-NWLON_8411060.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -213,7 +213,7 @@
     "pass-NWLON_8418150.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -221,7 +221,7 @@
     "pass-NWLON_8419870.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -229,7 +229,7 @@
     "pass-USGS_tide_Saco_ME.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -237,7 +237,7 @@
     "pass-brown_tide_ME_RLB.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -245,7 +245,7 @@
     "pass-brown_tide_ME_RPL.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -253,7 +253,7 @@
     "passes.json": {
         "command"   : "schedule",
         "responses" : 0,
-        "parts"     : {"l2/expert": 889},
+        "parts"     : {"l2/expert": 924},
 
         "steps": [
             "catalog", "counts", "crossings", "distances",
@@ -269,7 +269,7 @@
     "products.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -277,13 +277,13 @@
     "residuals.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "crossings", "distances", "ec2015", "geoid", "gnss",
-            "ground_tracks", "heads", "heights", "hourly", "neighbors", "pairings",
-            "pairs", "parts", "predictions", "ratings", "residuals", "samples",
-            "screens", "series", "stations", "traces", "tracks"
+            "gomofs", "ground_tracks", "heads", "heights", "hourly", "neighbors",
+            "pairings", "pairs", "parts", "predictions", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "traces", "tracks"
         ],
 
         "tables": [
@@ -297,7 +297,7 @@
     "schedule.json": {
         "command"   : "schedule",
         "responses" : 0,
-        "parts"     : {"l2/expert": 889},
+        "parts"     : {"l2/expert": 924},
 
         "steps": [
             "catalog", "counts", "crossings", "cycles", "distances",
@@ -316,11 +316,11 @@
     "spreads.json": {
         "command"   : "measure",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "crossings", "departures", "ec2015", "geoid", "gnss",
-            "heads", "heights", "jumps", "measurements", "neighbors",
+            "gomofs", "heads", "heights", "jumps", "measurements", "neighbors",
             "pairings", "pairs", "parts", "predictions", "ratings",
             "samples", "series", "spreads", "stations", "tracks"
         ],
@@ -343,7 +343,7 @@
     "talk.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
         "steps"     : ["catalog", "samples"],
         "tables"    : ["data/swot/samples"]
     },
@@ -351,13 +351,13 @@
     "tides.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "checks", "constituents", "crossings", "distances", "ec2015",
-            "gaps", "geoid", "gnss", "ground_tracks", "harmonics", "heads",
-            "heights", "modeled", "neighbors", "outages", "pairings", "pairs",
-            "parts", "predictions", "ratings", "references", "samples",
+            "gaps", "geoid", "gnss", "gomofs", "ground_tracks", "harmonics",
+            "heads", "heights", "modeled", "neighbors", "outages", "pairings",
+            "pairs", "parts", "predictions", "ratings", "references", "samples",
             "series", "shortened", "stations", "traces", "tracks"
         ],
 
@@ -374,13 +374,13 @@
     "traces.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 915, "l2/unsmoothed": 915, "l3/unsmoothed": 499},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "crossings", "distances", "ec2015", "geoid", "gnss",
-            "ground_tracks", "heads", "heights", "hourly", "neighbors", "pairings",
-            "pairs", "parts", "predictions", "ratings", "residuals", "samples",
-            "screens", "series", "stations", "traces", "tracks"
+            "gomofs", "ground_tracks", "heads", "heights", "hourly", "neighbors",
+            "pairings", "pairs", "parts", "predictions", "ratings", "residuals",
+            "samples", "screens", "series", "stations", "traces", "tracks"
         ],
 
         "tables": [
