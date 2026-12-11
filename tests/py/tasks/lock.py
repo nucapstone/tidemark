@@ -8,9 +8,9 @@ and fails to resolve no tool, and holds `docs/public/mise` to the installer
 finding from any of them fails the task and no run changes the lockfile. A
 dependency of the site's manifest or the kit's that pins no exact version
 fails the task too, named beside its line, as does an advisory `mise audit`
-reports against a tool `.mise/config.toml` pins, or leaves one unchecked,
-which the call audits with the locked install off so no machine's lockfile
-leaves a tool unresolved. `bun audit` and the tool
+reports against a tool `.mise/config.toml` pins, or a pinned tool it leaves
+unchecked, named with its version, and the audit runs with the locked
+install off, so no machine's lockfile leaves a tool unresolved. `bun audit` and the tool
 audit pass over an advisory `AUDIT_IGNORE` lists only while no release
 patches it.
 
@@ -147,8 +147,9 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     the calls they write, one line each.
 
     Each stand-in writes its name and arguments as one line, each run of
-    whitespace squeezed to a space, after whichever of `MISE_LOCKED_SCOPES`,
-    `MISE_LOG_LEVEL`, and `MISE_QUIET` the call carries. Where its
+    whitespace squeezed to a space, after whichever of `MISE_LOCKED`,
+    `MISE_LOCKED_SCOPES`, `MISE_LOG_LEVEL`, and `MISE_QUIET` the call
+    carries. Where its
     call matches the shell pattern `FAILING` holds, it writes the call
     to standard error and exits 1, running nothing else. On the dry
     run of `mise lock` it runs the shell command `LOCKING` holds, from
@@ -581,9 +582,13 @@ def test_a_tool_the_audit_leaves_unchecked_fails_the_task_naming_it(
     monkeypatch.setenv("AUDITED", report(unchecked=["gh", "node"]))
     ran = checked(audited)
 
-    assert ran.returncode == 1
-    assert "mise audit left gh 3.15.2 unchecked" in ran.stderr
-    assert "mise audit left node 3.15.2 unchecked" in ran.stderr
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        "mise audit left gh 3.15.2 unchecked, so name gh in .mise/config.toml "
+        "through a backend mise audit covers, such as aqua\n"
+        "mise audit left node 3.15.2 unchecked, so name node in "
+        ".mise/config.toml through a backend mise audit covers, such as aqua\n"
+    )
     assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
 
 

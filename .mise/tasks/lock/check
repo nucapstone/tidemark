@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `.mise/config.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise"
+#MISE description = "Verify every lockfile matches its manifest, `pyproject.toml` and `.mise/config.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, `mise audit` leaves no pinned tool unchecked, and `docs/public/mise` is the installer for the pinned mise"
 
 window=$(
   python -c '
@@ -75,7 +75,7 @@ audit() {
     --raw-output \
     '
       .unchecked
-      | map("mise audit left \(.tool) \(.version) unchecked, so no advisory is read against it: pin a release of it that mise audit covers\n")
+      | map("mise audit left \(.tool) \(.version) unchecked, so name \(.tool) in .mise/config.toml through a backend mise audit covers, such as aqua\n")
       | add // empty
       | halt_error
     ' \
