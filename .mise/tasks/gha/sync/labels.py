@@ -1,8 +1,8 @@
 #!/usr/bin/env -S uv run --exact --locked
 # MISE confirm     = "Create or update every label the registry declares on GitHub?"
-# MISE description = "Sync the GitHub labels to the registry at `.github/labels.toml`"
+# MISE description = "Sync the GitHub labels to the registry at `.github/settings.toml`"
 """
-Creates or updates every label `.github/labels.toml` declares, as the
+Creates or updates every label `.github/settings.toml` declares, as the
 `gha:sync:labels` task, on the repository `gh` resolves. The task reads the
 registry as a `Mirror` and the name of each label the repository carries
 through `gh label list`.

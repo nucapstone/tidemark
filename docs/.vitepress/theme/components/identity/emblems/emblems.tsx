@@ -103,7 +103,7 @@ function mark(path: Path, { drawn, grips, held, peeked, sizes }: Holding): VNode
         dragging : grips[held.value].dragging.value,
         held     : kept,
         peeked   : path === peeked.value,
-        touch    : path === 'docs/assets/touch.svg'
+        touch    : path === 'docs/assets/identity/touch.svg'
       }).mark()}
       data-held={flag(kept)}
       data-peeked={flag(path === peeked.value)}
@@ -173,9 +173,9 @@ const scene = (holding: Holding): VNode => (
   <BrowserWindow label='A browser window showing each mark where the site sets it'>
     {{
       icon  : () => mark('docs/public/favicon.svg', holding),
-      logo  : () => mark('docs/assets/logo.svg', holding),
-      title : () => mark('docs/assets/title.svg', holding),
-      touch : () => mark('docs/assets/touch.svg', holding)
+      logo  : () => mark('docs/assets/identity/logo.svg', holding),
+      title : () => mark('docs/assets/identity/title.svg', holding),
+      touch : () => mark('docs/assets/identity/touch.svg', holding)
     }}
   </BrowserWindow>
 )

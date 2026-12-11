@@ -12,7 +12,7 @@ A word that names what a command or a task does keeps that one meaning on every 
 
 ## Labels
 
-A label is one sea-and-tide emoji, a one-word name, a hex distinct from every existing label, and a one-line description, declared in `.github/labels.toml` and synced to the repository through `mise run gha:sync:labels`. The registry is the only place they are written down, and `gh label list --repo nucapstone/tidemark` shows the live set.
+A label is one sea-and-tide emoji, a one-word name, a hex distinct from every existing label, and a one-line description, declared in `.github/settings.toml` and synced to the repository through `mise run gha:sync:labels`. The registry is the only place they are written down, and `gh label list --repo nucapstone/tidemark` shows the live set.
 
 | **Part** | **Rule** |
 |---|---|

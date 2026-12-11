@@ -9,9 +9,10 @@ tidemark/
 ├── .claude/            The project instructions, the agent references under docs/, the
 │                       skills, the hook modules each editing tool call runs through, and
 │                       the advisory table and grammar query they read
-├── .github/            Workflows, the action manifest, the label registry, the release-notes
-│   │                   categories, the rulesets, the code owners, and the issue and
-│   │                   pull request templates a teammate filing in the browser starts from
+├── .github/            Workflows, the action manifest, the settings file holding the label
+│   │                   registry and the rulesets, the release-notes categories, the code
+│   │                   owners, and the issue and pull request templates a teammate filing
+│   │                   in the browser starts from
 │   ├── README.md       About, where to start, attribution
 │   └── CONTRIBUTING.md The path a change takes from issue to release
 ├── .gitattributes      Checks every text file out with LF line endings, and marks
@@ -173,7 +174,7 @@ A clone takes its code from git and its data from the release whose tag it check
 
 ## The README
 
-The README carries the opening a reader needs and the places on the site to start from, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
+The README carries the opening a reader needs and the places on the site to start from, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/identity/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
 2. **Where to Start**, three panes on one waterline for understanding, checking, and running the project, then one bullet per place to start, each a bold link to the page beside what it holds, ending on a link to `.github/CONTRIBUTING.md` for the workflow
