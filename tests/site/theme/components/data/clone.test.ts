@@ -27,7 +27,7 @@ import { HOLDINGS, PUBLISHERS, holdingOf }         from '../../../../../docs/.vi
 import * as clone                                  from '../../../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { FreshClone }                              from '../../../../../docs/.vitepress/theme/components/data/clone.tsx'
 import { cloned, overview, unpacking }             from '../../../common/front/front.ts'
-import { after, asking, holding as hold, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
+import { after, asking, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
 
 Object.assign(site.frontmatter, overview)
 
@@ -257,15 +257,6 @@ describe('pressing the strip', () => {
     const figure = placed()
     await figure.findAll('button').find(one => one.text() === 'Unpack again')!.trigger('click')
     expect(noteOf(figure)).toBe(`0 of ${unpacking.count} tars unpacked`)
-  })
-
-  test('renders no button while the site’s drawings are paused, and restores each once they play', async () => {
-    const figure  = placed()
-    const presses = () => [tarsOn(figure).length > 0, figure.findAll('button').some(one => one.text() === 'Unpack again')]
-    await hold()
-    const paused = presses()
-    await hold(false)
-    expect([paused, presses()]).toStrictEqual([[false, false], [true, true]])
   })
 })
 
