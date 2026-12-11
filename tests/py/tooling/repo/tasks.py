@@ -206,6 +206,47 @@ def test_the_sync_check_reads_the_lines_a_shell_runs(
 
 
 @mark.parametrize(
+    "line, message",
+    [
+        param(
+            "bun add --exact vue",
+            "resolves through bun without --minimum-release-age",
+            id = "add"
+        ),
+        param(
+            "bun outdated",
+            "resolves through bun without --minimum-release-age",
+            id = "outdated"
+        ),
+        param(
+            "bun update --lockfile-only",
+            "resolves through bun without --minimum-release-age",
+            id = "update"
+        ),
+        param(
+            "bun install --lockfile-only",
+            "resolves through bun without --minimum-release-age",
+            id = "install-behind-another-flag"
+        ),
+        param(
+            "bun update --minimum-release-age=259200", None, id = "aged-update"
+        ),
+        param("bun run build", None, id = "other-subcommand")
+    ]
+)
+def test_the_sync_check_holds_each_bun_resolution_to_a_release_age(
+    line    : str,
+    message : str | None
+):
+    """
+    Asserts that a `bun` call that adds, installs, updates, or lists
+    outdated packages is refused where it sets no `--minimum-release-age`,
+    and that one setting it, or one running another subcommand, passes.
+    """
+    assert SyncCheck().unsynced(line) == message
+
+
+@mark.parametrize(
     "stderr, message",
     [
         param("no config\n", "no config", id="error-on-stderr"),

@@ -172,9 +172,9 @@ def test_the_install_runs_again_once_a_source_or_its_output_changes(
 
 def test_a_second_run_with_nothing_changed_installs_nothing(checkout: Path):
     """
-    Asserts that a run after an install that passed, with no manifest, the
-    lockfile, nor `docs/node_modules/` changed since, runs no `bun` command
-    and exits 0.
+    Asserts that a run after an install that passed, with no manifest,
+    no lockfile, and no `docs/node_modules/` changed since, runs no `bun`
+    command and exits 0.
     """
     run_install(checkout)
 
