@@ -6,11 +6,11 @@ format=default
 reporter=--formatter=string
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
   format=github
-  reporter=--custom-formatter=node_modules/@csstools/stylelint-formatter-github/index.mjs
+  reporter=--custom-formatter=docs/node_modules/@csstools/stylelint-formatter-github/index.mjs
 fi
 
 export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
-export OXLINT_TSGOLINT_PATH=node_modules/.bin/tsgolint
+export OXLINT_TSGOLINT_PATH=docs/node_modules/.bin/tsgolint
 export SYNCKIT_TIMEOUT=120000
 
 config=docs/.vitepress/config/.oxlintrc.json
@@ -36,8 +36,8 @@ jq --arg rule "$canonical" '{
 jq -e '.overrides | length > 0' "$scratch/canonical.json" > /dev/null
 
 environment=$({
-  node_modules/.bin/oxlint --version
-  git ls-files -co --exclude-standard -- "$config" bun.lock '*.css' | xargs cat
+  docs/node_modules/.bin/oxlint --version
+  git ls-files -co --exclude-standard -- "$config" docs/bun.lock '*.css' | xargs cat
 } | shasum)
 
 scripts=$(git ls-files -co --exclude-standard -- "${sources[@]}" \
@@ -56,7 +56,7 @@ while IFS= read -r path; do
   stale+=("$path")
 done < <(grep -vxFf "$known" <<< "$keys" | cut -d ' ' -f 2- || true)
 
-node_modules/.bin/oxlint \
+docs/node_modules/.bin/oxlint \
   --config "$scratch/main.json" \
   --format "$format" \
   --type-aware \
@@ -64,11 +64,11 @@ node_modules/.bin/oxlint \
   "${sources[@]}"
 
 if [[ -n "${stale[*]-}" ]]; then
-  node_modules/.bin/oxlint \
+  docs/node_modules/.bin/oxlint \
     --config "$scratch/canonical.json" \
     --format "$format" \
     "${stale[@]}"
 fi
 { echo "$environment"; echo "$keys"; } > "$cache"
 
-node_modules/.bin/stylelint "$reporter" 'docs/{.vitepress/{lib,theme},kit}/**/*.css'
+docs/node_modules/.bin/stylelint --config docs/.vitepress/config/stylelint.json "$reporter" 'docs/{.vitepress/{lib,theme},kit}/**/*.css'

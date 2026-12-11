@@ -4,4 +4,4 @@
 #MISE description = "Serve docs/ with hot reloading for local editing"
 #MISE dir         = "docs"
 
-../node_modules/.bin/vitepress dev "$@"
+node_modules/.bin/vitepress dev "$@"
