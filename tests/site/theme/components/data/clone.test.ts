@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { afterAll, describe, expect, vi } from 'vitest'
-import { h }                              from 'vue'
-import { renderToString }                 from 'vue/server-renderer'
+import { type VueWrapper, flushPromises, mount, renderToString } from '@vue/test-utils'
+import { afterAll, describe, expect, vi }                        from 'vitest'
+import { h }                                                     from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -78,7 +77,7 @@ const unlit = (figure: VueWrapper) => tarsOn(figure).filter(one => one.attribute
 describe('the clone’s shelf', () => {
   test('stands every kind of data under its side’s instrument, the fetched before the shipped', () => {
     expect(placed().findAll('[data-tiles] > button').map(tile => tile.attributes('data-node')))
-      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(holding => holding.key)))
+      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(kind => kind.key)))
   })
 
   test('sets a chip out for every service, under the side it publishes for', () => {
@@ -89,7 +88,7 @@ describe('the clone’s shelf', () => {
 
   test('stamps each kind of data as shipped or fetched', () => {
     expect(placed().findAll('[data-tiles] > button').map(tile => tile.get('.tm-stamp').text()))
-      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(holding => clone.CLONE.stamped[`${holding.ships}`])))
+      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(kind => clone.CLONE.stamped[`${kind.ships}`])))
   })
 
   test('shows the first kind a fetch fills on the card at rest', () => {
@@ -136,10 +135,10 @@ describe('reaching a place or a service', () => {
 
 describe('the clone’s cards', () => {
   test('describes a kind of data by what it holds and how a clone holds it, leading to the page explaining it', () => {
-    const [holding] = HOLDINGS
-    const card      = placed().findAll('.tm-card-well').find(one => one.get('span').text() === holding!.name)!
+    const [kind] = HOLDINGS
+    const card    = placed().findAll('.tm-card-well').find(one => one.get('span').text() === kind!.name)!
     expect([card.get('[data-link="page"]').attributes('href'), card.get('[data-link="page"]').text(), card.get('div + p').text()])
-      .toStrictEqual([`/under/${holding!.page.replace(/\.md$/u, '')}`, holding!.title, `${holding!.holds}. ${holding!.held}.`.replaceAll('`', '')])
+      .toStrictEqual([`/under/${kind!.page.replace(/\.md$/u, '')}`, kind!.title, `${kind!.holds}. ${kind!.held}.`.replaceAll('`', '')])
   })
 
   test.each(PUBLISHERS.map(publisher => [publisher.key, publisher] as const))('describes %s in the glossary’s words beside what its data becomes, linking out to it', (key, publisher) => {
@@ -266,7 +265,7 @@ describe('holding the site’s drawings', () => {
 
   test('renders every press for the server whatever the reader prefers, so the page hydrates as it was rendered', async () => {
     await asking('reduce')
-    const rendered = await renderToString(h(FreshClone))
+    const rendered = await renderToString(FreshClone)
     expect([/<button[^>]*title="[^"]+\.tar\.zst"/u.test(rendered), rendered.includes('Unpack again')]).toStrictEqual([true, true])
   })
 
