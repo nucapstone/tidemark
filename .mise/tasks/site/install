@@ -1,9 +1,9 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Install the site's dependencies against the frozen lockfile, skipped while both manifests and the lockfile hold the contents of the last install"
-#MISE outputs     = ["node_modules/.installed"]
+#MISE description = "Install the site's dependencies against the frozen lockfile, skipped while every manifest and the lockfile hold the contents of the last install"
+#MISE outputs     = ["docs/node_modules/.installed"]
 #MISE quiet       = true
-#MISE sources     = ["bun.lock", "docs/kit/package.json", "package.json"]
+#MISE sources     = ["docs/bun.lock", "docs/kit/package.json", "docs/package.json", "tests/site/package.json"]
 
-bun install --frozen-lockfile --ignore-scripts --silent
-bun prune --silent
-touch node_modules/.installed
+bun install --cwd docs --minimum-release-age="$BUN_RELEASE_AGE" --frozen-lockfile --ignore-scripts --silent
+bun prune --cwd docs --silent
+touch docs/node_modules/.installed

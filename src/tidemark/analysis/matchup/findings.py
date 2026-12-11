@@ -122,9 +122,9 @@ class Findings(Tables):
         Writes the jumps across each change to a gauge's sensor at each
         gauge it touches, or across each switch in SWOT's processing
         over every gauge together, as a table of one row for each change
-        and product, the passes on either side beside the jump with the
-        product's last correction applied and left out, each as `labeled`
-        writes it beside its 95% interval.
+        and product, the passes on either side with the product's last
+        correction applied beside the jump with it applied and left out,
+        each as `labeled` writes it beside its 95% interval.
 
         Args:
             labels: The label the site gives each gauge, under `label`,
@@ -142,20 +142,20 @@ class Findings(Tables):
             .with_columns(
                 format("{} ({} to {})", "said_jump", "said_low", "said_high").alias(
                     "said"
-                ),
-                col("corrected").replace_strict(
-                    list(named.values()),
-                    list(named),
-                    return_dtype = String
                 )
             )
-            .pivot(
-                "corrected",
-                index = [
-                    "change", "label", "product", "start",
-                    "end", "days", "before", "after"
-                ],
-                values = "said"
+            .sort("corrected", descending=True)
+            .group_by("change", "label", "product", maintain_order=True)
+            .agg(
+                col("start", "end", "days", "before", "after").first(),
+                *(
+                    (
+                        col("said").filter(col("corrected") == applied)
+                                   .first()
+                                   .alias(header)
+                    )
+                    for header, applied in named.items()
+                )
             )
             .sort("start", "label", "product", descending=[False, False, True])
         )

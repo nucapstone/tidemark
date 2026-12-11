@@ -38,12 +38,12 @@ runs:
         version            : ${{ steps.mise.outputs.version }}
 
     - name  : Build the key and path of Bun's package cache
-      env   : { LOCK: "${{ hashFiles('bun.lock') }}" }
+      env   : { LOCK: "${{ hashFiles('docs/bun.lock') }}" }
       id    : entry
       if    : ${{ contains(inputs.caches, 'bun') }}
       shell : bash
       run   : |
-        [[ -n "$LOCK" ]] || { echo "::error::bun.lock is missing, and the cache key is built from its hash"; exit 1; }
+        [[ -n "$LOCK" ]] || { echo "::error::docs/bun.lock is missing, and the cache key is built from its hash"; exit 1; }
         installs=$(mise x -- bun pm cache) || installs=""
         [[ -n "$installs" ]] || { echo "::error::Bun's cache directory resolved to nothing, which would stop caching silently"; exit 1; }
         {
@@ -104,8 +104,8 @@ runs:
       if    : ${{ contains(inputs.caches, 'chromium') }}
       shell : bash
       run   : |
-        version=$(jq --raw-output '.devDependencies["@playwright/test"]' package.json)
-        [[ "$version" != null ]] || { echo "::error::package.json pins no @playwright/test, and the cache key is built from that pin"; exit 1; }
+        version=$(jq --raw-output '.catalog["@playwright/test"]' docs/package.json)
+        [[ "$version" != null ]] || { echo "::error::docs/package.json pins no @playwright/test, and the cache key is built from that pin"; exit 1; }
         echo "key=chromium-$RUNNER_OS-$version" >> "$GITHUB_OUTPUT"
 
     - name : Restore Chromium's cache
@@ -113,14 +113,14 @@ runs:
       uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key  : ${{ steps.chromium.outputs.key }}
-        path : .cache/playwright
+        path : ~/.cache/ms-playwright
 
     - name : Restore Chromium's cache and save it at the end of the job
       if   : ${{ steps.chromium.outputs.key != '' && inputs.save == 'true' }}
       uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key  : ${{ steps.chromium.outputs.key }}
-        path : .cache/playwright
+        path : ~/.cache/ms-playwright
 
     - name : Restore the preview cards an earlier build drew, and save them at the end of the job
       if   : ${{ contains(inputs.caches, 'previews') }}

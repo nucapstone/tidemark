@@ -36,10 +36,15 @@ DRY        = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
 LISTING  = ["mise", "tasks", "ls", FakeProcess.any()]
+AGE      = "--minimum-release-age=259200"
 MANIFEST = {
-    "devDependencies" : {"katex": "0.18.2", "vite": "8.3.0"},
+    "catalog"         : {"vite": "8.3.0"},
+    "devDependencies" : {"katex": "0.18.2", "vite": "catalog:"},
     "overrides"       : {"katex": "0.18.2"}
 }
+
+UPDATE = ["bun", "update", "--ignore-scripts", "--lockfile-only", AGE]
+
 NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
 OUTDATED = ["mise", "outdated", "--bump", "--json"]
 PINACT   = ["pinact", "run", "--update", "--min-age", "3"]
@@ -58,7 +63,8 @@ PIPED = (
     "| vite (dev)      | 8.3.0   | 8.3.0  | 8.3.3  |\n"
     "|---------------------------------------------|\n"
 )
-TARGET  = "b" * 40
+TARGET = "b" * 40
+
 COLORED = (
     "\x1b[1mbun outdated\x1b[0m\n"
     f"{BAR} \x1b[34mPackage\x1b[0m {BAR} Current {BAR} Update {BAR} Latest {BAR}\n"
@@ -335,15 +341,15 @@ def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one
 ):
     """
     Asserts that the site report lifts a package to the newest stable
-    release older than the window `bunfig.toml` sets, passing over a later
-    release inside it, and makes no lift of a package whose only newer
+    release older than the window `.mise/config.toml` sets, passing over a
+    later release inside it, and makes no lift of a package whose only newer
     release is inside it.
     """
     bar    = "\N{BOX DRAWINGS LIGHT VERTICAL}"
     aged   = (datetime.now(UTC) - timedelta(seconds=Site.window() + 3600)).isoformat()
     inside = (datetime.now(UTC) - timedelta(seconds=Site.window() - 3600)).isoformat()
     fp.register(
-        ["bun", "outdated"],
+        ["bun", "outdated", "--filter=!@tidemark/kit", AGE],
         stdout = f"{bar} Package {bar} Current {bar} Update {bar} Latest {bar}\n"
         f"{bar} vite {bar} 8.3.0 {bar} 8.3.3 {bar} 8.3.3 * {bar}\n"
         f"{bar} katex {bar} 0.18.2 {bar} 0.19.0 {bar} 0.19.0 {bar}\n"
@@ -812,7 +818,7 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
     and names each advisory the audit reports whose range leaves the latest
     release out.
     """
-    fp.register(["bun", "outdated"], stdout=drawn)
+    fp.register(["bun", "outdated", "--filter=!@tidemark/kit", AGE], stdout=drawn)
     monkeypatch.setattr(
         Advisory,
         "audited",
@@ -842,7 +848,7 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
         Lift(
             clears   = ("GHSA-1",),
             current  = "8.3.0",
-            home     = "package.json",
+            home     = "docs/package.json",
             name     = "vite",
             newest   = "8.3.3",
             released = NOW
@@ -858,7 +864,10 @@ def test_the_site_report_holds_no_lift_where_bun_outdated_draws_no_table(
     Asserts that output holding only the version line yields no lift and
     no error.
     """
-    fp.register(["bun", "outdated"], stdout="bun outdated v1.4.4\n")
+    fp.register(
+        ["bun", "outdated", "--filter=!@tidemark/kit", AGE],
+        stdout = "bun outdated v1.4.4\n"
+    )
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 
     assert Site.read().lifts == ()
@@ -880,7 +889,7 @@ def test_the_site_report_raises_where_the_table_holds_no_row(
     Asserts that a table drawing no row raises an error naming `bun
     outdated`.
     """
-    fp.register(["bun", "outdated"], stdout=drawn)
+    fp.register(["bun", "outdated", "--filter=!@tidemark/kit", AGE], stdout=drawn)
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 
     with raises(ValueError, match="`bun outdated`"):
@@ -906,7 +915,8 @@ def test_the_site_report_raises_where_the_table_holds_no_row(
                 )
             ),
             {
-                "devDependencies" : {"katex": "0.19.0", "vite": "8.3.3"},
+                "catalog"         : {"vite": "8.3.3"},
+                "devDependencies" : {"katex": "0.19.0", "vite": "catalog:"},
                 "overrides"       : {"katex": "0.19.0"}
             },
             1,
@@ -924,19 +934,19 @@ def test_the_site_write_pins_each_release_and_refreshes_the_lockfile_where_one_l
 ):
     """
     Asserts that the write pins each latest release exactly in
-    `package.json`, moves the `overrides` entry holding the same package
-    with it, and refreshes the lockfile through `bun update`, and that a
-    lift holding no site pin leaves the manifest as it stands and runs no
-    `bun update`, which would move the packages beneath the pins.
+    `docs/package.json`, in its `catalog` where one holds the package, moves
+    the `overrides` entry holding the same package with it, and refreshes
+    the lockfile through `bun update`, and that a lift holding no site pin
+    leaves the manifest as it stands and runs no `bun update`, which would
+    move the packages beneath the pins.
     """
-    manifest = tree("package.json", dumps(MANIFEST))
-    fp.register(["bun", "update", "--ignore-scripts", "--lockfile-only"])
-    Site(lifts=lifts).write(manifest.parent)
+    manifest = tree("docs/package.json", dumps(MANIFEST))
+    tree(".mise/config.toml", '[env]\nBUN_RELEASE_AGE = "259200"\n')
+    fp.register(UPDATE)
+    Site(lifts=lifts).write(manifest.parents[1])
 
     assert loads(manifest.read_text(encoding="utf-8")) == pinned
-    assert fp.call_count(
-        ["bun", "update", "--ignore-scripts", "--lockfile-only"]
-    ) == updates
+    assert fp.call_count(UPDATE) == updates
 
 
 def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():

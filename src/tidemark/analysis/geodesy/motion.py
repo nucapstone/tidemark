@@ -42,6 +42,12 @@ class Velocity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     The station's up velocity in meters a year in IGS20.
     """
 
+    rate_up_sigma: float | None = None
+    """
+    The uncertainty of that velocity in meters a year, or `None` in a record
+    written before a rebuild recorded one.
+    """
+
 
 class MidasTable(Dated):
     """
@@ -204,13 +210,17 @@ class MidasTable(Dated):
         return frozendict(
             {
                 row["gnss_station"]: Velocity(
-                    gauges  = tuple(row[KEY]),
-                    rate_up = row["rate_up"]
+                    gauges        = tuple(row[KEY]),
+                    rate_up       = row["rate_up"],
+                    rate_up_sigma = row["rate_up_sigma"]
                 )
                 for row in (
                     gauges.join(chosen, on=["latitude", "longitude"])
                           .group_by("gnss_station")
-                          .agg(col(KEY).sort(), col("rate_up").first())
+                          .agg(
+                              col(KEY).sort(),
+                              col("rate_up", "rate_up_sigma").first()
+                          )
                           .sort("gnss_station")
                           .iter_rows(named=True)
                 )
@@ -249,31 +259,47 @@ class MidasTable(Dated):
     def recalled(self, frame: DataFrame) -> DataFrame:
         """
         Sets beside each gauge of `frame` the station `velocities` records
-        for it and that station's up velocity, in place of the ones `chosen`
-        reads out of the table.
+        for it and that station's up velocity beside its uncertainty, in
+        place of the ones `chosen` reads out of the table.
 
         Args:
             frame: One row for each pass at each gauge, with the gauge's
                    key, `latitude`, and `longitude` in degrees.
 
         Returns:
-            One row for each position, beside `gnss_station` and `rate_up`,
-            however many gauges share it.
+            One row for each position, beside `gnss_station`, `rate_up`, and
+            `rate_up_sigma`, however many gauges share it.
         """
         recorded = DataFrame(
             [
-                {"gnss_station": name, "rate_up": velocity.rate_up, KEY: gauge}
+                {
+                    "gnss_station"  : name,
+                    "rate_up"       : velocity.rate_up,
+                    "rate_up_sigma" : velocity.rate_up_sigma,
+                    KEY             : gauge
+                }
                 for name, velocity in (self.velocities or {}).items()
                 for gauge in velocity.gauges
             ],
-            schema = {"gnss_station": String, "rate_up": Float64, KEY: String}
+            schema = {
+                "gnss_station"  : String,
+                "rate_up"       : Float64,
+                "rate_up_sigma" : Float64,
+                KEY             : String
+            }
         )
 
         return (
             frame.select(KEY, "latitude", "longitude")
                  .unique(maintain_order=True)
                  .join(recorded, how="left", maintain_order="left", on=KEY)
-                 .select("latitude", "longitude", "gnss_station", "rate_up")
+                 .select(
+                     "latitude",
+                     "longitude",
+                     "gnss_station",
+                     "rate_up",
+                     "rate_up_sigma"
+                 )
                  .unique(maintain_order=True)
         )
 
@@ -310,8 +336,10 @@ class MidasTable(Dated):
         Returns:
             The frame beside the columns `chosen` or `recalled` adds,
             `rate_up_nad83`, the land's rate in meters a year in NAD83(2011),
-            `land_shift`, the meters the motion adds, and `height_navd88_2010`,
-            the height in meters on NAVD 88 at `GeoidGrid.EPOCH`.
+            `land_shift`, the meters the motion adds, `land_shift_sigma`,
+            its uncertainty, the rate's own over the same years, and
+            `height_navd88_2010`, the height in meters on NAVD 88 at
+            `GeoidGrid.EPOCH`.
         """
         stations = self.chosen(
             config,
@@ -321,6 +349,7 @@ class MidasTable(Dated):
             latitude  = stations["latitude"].to_numpy(),
             longitude = stations["longitude"].to_numpy()
         )
+        years = decimal_year(col("time")) - GeoidGrid.EPOCH
 
         return (
             frame.join(
@@ -330,9 +359,8 @@ class MidasTable(Dated):
                 on             = ["latitude", "longitude"]
             )
             .with_columns(
-                land_shift = -col("rate_up_nad83") * (
-                    decimal_year(col("time")) - GeoidGrid.EPOCH
-                )
+                land_shift       = -col("rate_up_nad83") * years,
+                land_shift_sigma = col("rate_up_sigma") * years.abs()
             )
             .with_columns(height_navd88_2010=col("height_navd88") + col("land_shift"))
         )

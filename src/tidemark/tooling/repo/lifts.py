@@ -517,14 +517,14 @@ class Requirements(Manager):
 
 class Site(Manager):
     """
-    The packages `package.json` pins for the site, read through `bun
+    The packages `docs/package.json` pins for the site, read through `bun
     outdated`, which draws a table naming the latest release of each one
     that trails it. Each is moved to the newest release the window holds
     back no further, dated through `bun info`, and checked against the
     advisories `bun audit` reports.
     """
 
-    folder: ClassVar[Path] = Path()
+    folder: ClassVar[Path] = Path("docs")
 
     @classmethod
     def lifted(
@@ -537,11 +537,11 @@ class Site(Manager):
         """
         Builds the lift of the package `name` from `current` to the newest
         stable release no later than `newest` that is older than the window
-        `bunfig.toml` sets, dated through `bun info`, with each advisory
-        `audited` names against the package whose range leaves it out,
-        or nothing where no release inside that bound passes `current`.
-        A version PEP 440 cannot read is passed over, since npm's semver
-        allows one only with a prerelease tag.
+        `BUN_RELEASE_AGE` sets in `.mise/config.toml`, dated through `bun
+        info`, with each advisory `audited` names against the package whose
+        range leaves it out, or nothing where no release inside that bound
+        passes `current`. A version PEP 440 cannot read is passed over,
+        since npm's semver allows one only with a prerelease tag.
         """
         published = from_json(
             check_output(
@@ -584,17 +584,24 @@ class Site(Manager):
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the rows of the table `bun outdated` draws, in the ASCII form
-        a pipe receives and the box-drawing form a terminal receives, its
-        package, its current version, the newest its range admits, and its
-        latest release, without the ` *` Bun adds where `minimumReleaseAge`
-        holds the true latest back, beside the advisories `bun audit`
-        reports. Output holding nothing past the version line Bun prints
-        first yields no lift, and output holding more lines yet no row
-        raises an error naming `bun outdated`.
+        Reads the rows of the table `bun outdated` draws, in the
+        ASCII form a pipe receives and the box-drawing form a terminal
+        receives, its package, its current version, the newest its range
+        admits, and its latest release, without the ` *` Bun adds where
+        `--minimum-release-age` holds the true latest back, beside the
+        advisories `bun audit` reports. Output holding nothing past the
+        version line Bun prints first yields no lift, and output holding
+        more lines yet no row raises an error naming `bun outdated`.
         """
         drawn = Text.from_ansi(
-            check_output(["bun", "outdated"], cwd=cls.folder, text=True)
+            check_output(
+                [
+                    "bun", "outdated", "--filter=!@tidemark/kit",
+                    f"--minimum-release-age={cls.window()}"
+                ],
+                cwd  = cls.folder,
+                text = True
+            )
         ).plain.splitlines()
         audited = Advisory.audited(cls.folder)
         tabled  = [
@@ -621,20 +628,26 @@ class Site(Manager):
         )
 
     @classmethod
-    def window(cls) -> int:
+    def window(cls, root: Path = Path()) -> int:
         """
-        Reads the seconds `bunfig.toml` holds a release back for, which
-        Bun's `install.minimumReleaseAge` sets.
+        Reads the seconds the `.mise/config.toml` under `root` holds
+        a release back for, which its `BUN_RELEASE_AGE` sets for Bun's
+        `--minimum-release-age`.
         """
-        return parse(
-            (cls.folder / "bunfig.toml").read_text(encoding="utf-8")
-        )["install"]["minimumReleaseAge"]
+        return int(
+            parse(
+                (root / ".mise/config.toml").read_text(
+                    encoding = "utf-8"
+                )
+            )["env"]["BUN_RELEASE_AGE"]
+        )
 
     def write(self, root: Path):
         """
-        Writes each latest release into `package.json` as an exact pin, and
-        into the `overrides` entry holding the same package where one does,
-        then refreshes `bun.lock` through `bun update`, which moves each
+        Writes each latest release into `docs/package.json` as an exact
+        pin, in its `catalog` where the catalog holds the package, and into
+        the `overrides` entry holding the same package where one does, then
+        refreshes `docs/bun.lock` through `bun update`, which moves each
         package the lockfile resolves beneath the pins to the newest release
         its declared range admits. A lift holding no site pin writes neither
         file.
@@ -645,12 +658,16 @@ class Site(Manager):
         path     = root / self.folder / "package.json"
         manifest = from_json(path.read_text(encoding="utf-8"))
         for lift in self.lifts:
-            manifest["devDependencies"][lift.name] = lift.newest
+            held = lift.name in manifest["catalog"]
+            manifest["catalog" if held else "devDependencies"][lift.name] = lift.newest
             if lift.name in manifest.get("overrides", {}):
                 manifest["overrides"][lift.name] = lift.newest
         path.write_text(f"{dumps(manifest, indent=4)}\n", encoding="utf-8")
         run(
-            ["bun", "update", "--ignore-scripts", "--lockfile-only"],
+            [
+                "bun", "update", "--ignore-scripts", "--lockfile-only",
+                f"--minimum-release-age={self.window(root)}"
+            ],
             check = True,
             cwd   = root / self.folder
         )
