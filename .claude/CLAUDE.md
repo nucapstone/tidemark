@@ -206,7 +206,7 @@ Run the call-site sweep before changing any public-facing signature, so the chan
 
 ## Git Workflow
 
-All branches are created from `main` and merge back to `main` as one squash commit, which takes the PR title as its title and the PR body as its message, with GitHub appending the PR number (*`[12] Build the gauge catalog with positions and datums (#15)`*). `.github/settings.toml` declares the merge settings and `.github/rulesets/main.json` the protection on `main`, both applied by `mise run gha:sync:rulesets`. The worktree recipes and the push-and-open-PR recipe live in `.claude/docs/git-workflow.md`, and the recipes for reading a published asset back off GitHub at `.claude/docs/gh-retrieval.md`.
+All branches are created from `main` and merge back to `main` as one squash commit, which takes the PR title as its title and the PR body as its message, with GitHub appending the PR number (*`[12] Build the gauge catalog with positions and datums (#15)`*). `.github/settings.toml` declares the merge settings and its `[rulesets.main]` table the protection on `main`, both applied by `mise run gha:sync:rulesets`. The worktree recipes and the push-and-open-PR recipe live in `.claude/docs/git-workflow.md`, and the recipes for reading a published asset back off GitHub at `.claude/docs/gh-retrieval.md`.
 
 ### Branch Naming
 

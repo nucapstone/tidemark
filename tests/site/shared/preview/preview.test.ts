@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import touch from '../../../../docs/assets/touch.svg?raw'
+import touch from '../../../../docs/assets/identity/touch.svg?raw'
 
 import * as preview    from '../../../../docs/.vitepress/lib/shared/preview/preview.ts'
 import { PREVIEW }     from '../../../../docs/.vitepress/lib/shared/preview/schemas.ts'

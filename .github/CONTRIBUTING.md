@@ -59,7 +59,7 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 
 <!-- /tidemark-labels -->
 
-Labels live in `.github/labels.toml`, which `mise run gha:sync:labels` syncs to the repository and from which `mise run docs:render` writes the table above, so a label is added or renamed there, rather than in the settings page or in the table. An issue that is not finished by release day moves to the next milestone, rather than delaying the release.
+Labels live in `.github/settings.toml`, which `mise run gha:sync:labels` syncs to the repository and from which `mise run docs:render` writes the table above, so a label is added or renamed there, rather than in the settings page or in the table. An issue that is not finished by release day moves to the next milestone, rather than delaying the release.
 
 ---
 
