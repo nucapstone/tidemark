@@ -14,6 +14,7 @@ from tidemark.analysis.geodesy.motion     import MidasTable
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.pipeline.config    import Variant
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.identity.terminal      import relative
 from tidemark.sources.storage.store       import Fingerprint
@@ -40,12 +41,15 @@ A record of a gauge's readings, whose directory the store holds none of.
 @fixture
 def tided(compared: Path, rebuilding: Rebuilding) -> list[Origins | None]:
     """
-    Points the rebuild of the tide fit at the tide fit the package ships.
+    Points the rebuild of the tide fit and of the air temperature fit at the
+    fits the package ships.
 
     Returns:
         The record each rebuild of the tide fit was handed, as the rebuilds
         run.
     """
+    rebuilding(Temperature.shipped())
+
     return rebuilding(Tides.shipped())
 
 
@@ -215,14 +219,17 @@ def test_the_compare_check_of_the_tables_alone_reads_the_samples_as_they_stand(
                 handed.append((recorded, update)) or live
         )
     )
-    monkeypatch.setattr(
-        Tides,
-        "computed",
-        classmethod(
-            lambda cls, graph, recorded, *, update:
-                handed.append((recorded, update)) or Tides.shipped()
+
+    for record in (Temperature, Tides):
+        monkeypatch.setattr(
+            record,
+            "computed",
+            classmethod(
+                lambda cls, graph, recorded, *, update:
+                    handed.append((recorded, update)) or cls.shipped()
+            )
         )
-    )
+
     refused = invoke("compare", "--check", "--only", "tables")
 
     assert (refused.code, handed) == (1, [])
@@ -232,7 +239,7 @@ def test_the_compare_check_of_the_tables_alone_reads_the_samples_as_they_stand(
     part.unlink()
     result = invoke("compare", "--check", "--only", "tables")
 
-    assert (result.code, handed) == (dropped, [(recorded, False)] * 2)
+    assert (result.code, handed) == (dropped, [(recorded, False)] * 3)
     assert ("residuals holds" in result.output) == bool(dropped)
     assert Origins.shipped() == recorded
 
@@ -258,7 +265,7 @@ def test_the_compare_rebuild_of_the_tables_alone_records_the_digests_the_parts_k
     monkeypatch.setattr(Graph, "executed", property(lambda self: []))
     monkeypatch.setattr(MidasTable, "measured", lambda self, config, gauges: MEASURED)
 
-    for record in (Comparison, Tides):
+    for record in (Comparison, Temperature, Tides):
         monkeypatch.setattr(
             record,
             "computed",
@@ -279,7 +286,7 @@ def test_the_compare_rebuild_of_the_tables_alone_records_the_digests_the_parts_k
     part.unlink()
     result = invoke("compare", "--only", "tables")
 
-    assert (result.code, handed) == (0, [(Origins.shipped(), False)] * 2)
+    assert (result.code, handed) == (0, [(Origins.shipped(), False)] * 3)
     assert Origins.shipped().compare["swot/l2/unsmoothed"].digests == {
         "a.nc": Digests.read().root["swot/l2/unsmoothed"]["a.nc"]
     }
@@ -297,7 +304,8 @@ def test_the_compare_rebuild_as_two_shares_writes_every_table_as_one_rebuild_doe
     """
     tables = [
         *map(Comparison.destination, Comparison.model_fields),
-        *map(Tides.destination, Tides.model_fields)
+        *map(Tides.destination, Tides.model_fields),
+        *map(Temperature.destination, Temperature.model_fields)
     ]
 
     assert rebuilt("compare", tables, "parts", "tables") == rebuilt("compare", tables)
@@ -372,10 +380,8 @@ def test_the_compare_command_writes_only_when_it_is_not_checking(
     result = invoke("compare")
 
     assert result.output.split()[:2] == ["Wrote", relative(compared)]
-    assert (
-        f"residuals.parquet {len(residuals):,} gauge "
-        f"{residuals['passes'].sum():,} passes"
-    ) in result.unwrapped
+    assert f"residuals.parquet {len(residuals):,} product and" in result.unwrapped
+    assert f"{residuals['passes'].sum():,} passes stream at a gauge" in result.unwrapped
     assert (
         f"screens.parquet {len(shipped.screens):,} screen "
         f"{shipped.screens['removed'].sum():,} readings removed"

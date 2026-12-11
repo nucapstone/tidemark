@@ -74,6 +74,7 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 - [`means.parquet`](#means-parquet), the verified monthly mean of every month as the Data API gave it at the last fetch
 - `manifest.json`, naming the station, the datum, and the columns each month holds
 - `revisions.json`, each month a fetch replaced once NOAA verified it or revised its verified monthly mean, where a fetch has replaced any
+- An `air` directory, holding one Parquet file for each month of the Data API's six-minute `air_temperature` product in degrees Celsius beside a `manifest.json` of its own
 
 | **Fetch** | **Asks the Data API For** |
 |---|---|
@@ -86,6 +87,7 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 - NOAA reprocesses verified months after the fact, changing the verified monthly mean the Data API's `monthly_mean` product gives for up to 200 years in one request, so a rerun asks for that product once per station and compares each month's mean with the one `means.parquet` recorded, since a month's own six-minute mean differs from NOAA's, which averages hourly heights, by up to a few centimeters, most of all in a month with gaps.
 - Wells, which NOAA has [removed](stations.md#the-noaa-stations), keeps its readings from 2021 on preliminary, and its inventory lists nothing past its last reading, so a rerun asks for no month there.
 - At a station with nothing new, the fetch asks the Data API for the station's monthly means alone.
+- The fetch asks for the station's air temperature after its water levels, every month a stretch of air temperatures in the inventory reaches into on the first fetch and under `--refresh`, and otherwise each such month the `air` directory lacks or that holds a reading past its newest one, so a month of air temperature held before the newest reading is never read again short of `--refresh`, whatever NOAA revises in it.
 - A month the Data API holds no reading for is kept as an empty file wherever the station holds no reading in that month, so a rerun counts it as held, whereas an empty answer for a month holding readings is set aside, since it would otherwise read as their removal.
 
 ### The First Fetch
@@ -145,7 +147,7 @@ The stakeholder may provide a gauge's series as a file, above all for the months
 - An elevation the server wrote as its fill value, which marks a missing reading, reads as empty.
 - Every reading and every flag of one range stay, including two readings at one instant that differ.
 
-[`mise run docs:render`](../reproduce/tasks.md#docs) writes the table's columns below from `SeriesSchema`, and those of the monthly means a NOAA station's fetch records from `MeansSchema`.
+[`mise run docs:render`](../reproduce/tasks.md#docs) writes the table's columns below from `SeriesSchema`, those of the monthly means a NOAA station's fetch records from `MeansSchema`, and those of its air temperature from `AirSchema`.
 
 <!-- tidemark-tables-series -->
 
@@ -178,6 +180,19 @@ The verified monthly mean water levels NOAA's CO-OPS Data API gives for one NOAA
 |---|---|
 | `msl` | *The month's mean sea level, in meters above the station datum* |
 | `time` | *The month's first instant, in UTC* |
+
+### `air`
+
+The air temperature one NOAA station records, one row per reading, as NOAA's CO-OPS Data API gives its six-minute `air_temperature` product, which the `air` directory beside the station's water levels holds, the value staying empty where the API writes none.
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *A [shared key](index.md#the-shared-key) the tables join on* |
+| `air_celsius` | *The air temperature at the station, in degrees Celsius* |
+| `coops_maximum` | *The NOAA flag set to 1 where the reading exceeded the maximum expected air temperature* |
+| `coops_minimum` | *The NOAA flag set to 1 where the reading exceeded the minimum expected air temperature* |
+| `coops_rate_of_change` | *The NOAA flag set to 1 where the reading exceeded the rate of change tolerance limit* |
+| `time` | *The instant the reading was taken, in UTC* |
 
 <!-- /tidemark-tables-series -->
 

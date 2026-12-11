@@ -87,17 +87,18 @@ def test_run_closes_on_a_ledger_counting_only_the_steps_it_names(
 ):
     """
     Asserts that a run closes on a ledger whose computed steps count every
-    step it was asked for, every declared step where a reader names none,
-    so the ledger leaves out both the nodes Hamilton files around a checked
-    step and the upstream steps a named one pulled in behind it, above the
-    page that explains the record and the task that opens it.
+    step it was asked for, every step a run computes by default where a
+    reader names none, so the ledger leaves out both the nodes Hamilton
+    files around a checked step and the upstream steps a named one pulled
+    in behind it, above the page that explains the record and the task that
+    opens it.
     """
     result   = invoke("run", *named)
     reported = search(r"computed (\d+) step", result.unwrapped)
 
     assert result.code == 0
     assert reported
-    assert int(reported[1]) == len(named or Graph.over().declared)
+    assert int(reported[1]) == len(named or Graph.over().defaults)
     assert result.unwrapped.endswith(
         "Read tidemark.fyi/methods/graph Next mise run data:browse"
     )
@@ -117,10 +118,10 @@ def test_a_rerun_closes_on_a_ledger_counting_the_steps_it_read_back():
 
     assert result.code == 0
     assert search(r"computed (\d+) step", result.unwrapped)[1] == str(
-        len(set(graph.declared) - graph.reused)
+        len(set(graph.defaults) - graph.reused)
     )
     assert search(r"read back (\d+) step", result.unwrapped)[1] == str(
-        len(graph.reused & set(graph.declared))
+        len(graph.reused & set(graph.defaults))
     )
 
 

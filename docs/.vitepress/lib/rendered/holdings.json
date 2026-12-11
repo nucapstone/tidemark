@@ -382,6 +382,41 @@
                         },
                         {"holds": "The month's first instant, in UTC", "name": "time"}
                     ]
+                },
+                {
+                    "schema"  : "AirSchema",
+                    "codes"   : [],
+                    "columns" : [
+                        {
+                            "holds" :
+                                "Which gauge a row is about, named as the station catalog files it",
+                            "name"  : "station"
+                        },
+                        {
+                            "holds" :
+                                "The air temperature at the station, in degrees Celsius",
+                            "name"  : "air_celsius"
+                        },
+                        {
+                            "holds" :
+                                "The NOAA flag set to 1 where the reading exceeded the maximum expected air temperature",
+                            "name"  : "coops_maximum"
+                        },
+                        {
+                            "holds" :
+                                "The NOAA flag set to 1 where the reading exceeded the minimum expected air temperature",
+                            "name"  : "coops_minimum"
+                        },
+                        {
+                            "holds" :
+                                "The NOAA flag set to 1 where the reading exceeded the rate of change tolerance limit",
+                            "name"  : "coops_rate_of_change"
+                        },
+                        {
+                            "holds" : "The instant the reading was taken, in UTC",
+                            "name"  : "time"
+                        }
+                    ]
                 }
             ],
             [{
@@ -447,7 +482,7 @@
                     },
                     {
                         "holds" :
-                            "The crossover correction in meters, which the product computes and adds to no height",
+                            "The crossover correction in meters, which the product computes and adds to no height, empty wherever `height_cor_xover_qual` does not read good",
                         "name"  : "height_cor_xover",
                         "held"  : {"l2": "variable"}
                     },
@@ -496,7 +531,7 @@
                     },
                     {
                         "holds" :
-                            "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide",
+                            "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide, empty wherever the Expert file's `ancillary_surface_classification_flag` reads neither open ocean nor floating ice, since the product gives the load tide alone there",
                         "name"  : "ocean_tide_fes",
                         "held"  : {"l2": "expert"}
                     },
@@ -802,6 +837,16 @@
             "schema"  : "MeansSchema",
             "title"   : "means.parquet",
             "keys"    : []
+        },
+        {
+            "anchor"  : "air",
+            "code"    : true,
+            "columns" : 6,
+            "page"    : "data/series.md",
+            "row"     : "reading",
+            "schema"  : "AirSchema",
+            "title"   : "air",
+            "keys"    : ["station"]
         },
         {
             "anchor"  : "the-samples-table",

@@ -10,7 +10,7 @@ on:
       - .github/workflows/warm.yml
       - .mise/config.toml
       - .mise/mise.lock
-      - bun.lock
+      - docs/bun.lock
       - uv.lock
 
   workflow_dispatch:

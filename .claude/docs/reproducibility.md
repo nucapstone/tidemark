@@ -23,16 +23,14 @@ tidemark/
 ├── .gitignore          The venv, .cache/, and everything under data/
 ├── CITATION.cff        The citation, its authors, license, and repository address
 ├── LICENSE.md          The MIT License text
-├── bun.lock            The locked resolution the site's install reads
-├── bunfig.toml         The release-age window Bun holds a new release back for
-├── package.json        The site's manifest, with docs/kit as its workspace
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
 ├── data/               Fetched and stakeholder-provided inputs and the record of each
-│                       run, gitignored past its .gitkeep
+│                       run, gitignored and created by the first fetch or replay
 ├── docs/               The site, meaning the pages under pages/ with the committed
-│                       drawings under pages/figures/, the badge and logo assets, and
-│                       the site's own tooling
+│                       drawings under pages/figures/, the badge and logo assets, the
+│                       site's manifest and lockfile with docs/kit and tests/site as its
+│                       workspaces, and the site's own tooling
 ├── src/tidemark/       The namespace package, its subpackages in groups by subject, with
 │                       the annotated bibliography and the declaration of each license
 │                       and each source's terms beside the modules that read them
@@ -41,7 +39,7 @@ tidemark/
                         suite
 ```
 
-The repository root holds only the files a tool requires there, meaning the manifests and their lockfiles, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration beside the code it governs, in a `config/` folder where the tool's own setting reaches it, split per folder where that code spans several, so the site's `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/config/`, beside `tsconfig.json`, which stays for the reason `typescript-style.md` → One Folder per Feature gives, whereas a tool that reads a table of a manifest keeps its settings there, as the Python tools do in `pyproject.toml`'s `[tool.*]` tables and Stylelint does under its key of `package.json`.
+The repository root holds only the files a tool requires there, meaning the Python manifest and its lockfile, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration beside the code it governs, in a `config/` folder where the tool's own setting reaches it, split per folder where that code spans several, so the site's `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/config/`, with `stylelint.json` beside them and `tsconfig.json`, which stays for the reason `typescript-style.md` → One Folder per Feature gives, whereas a tool that reads a table of a manifest keeps its settings there, as the Python tools do in `pyproject.toml`'s `[tool.*]` tables.
 
 The package layout beneath `src/tidemark/` lives at `python-style.md` → Package Layout, and the suite's shape at `testing.md`.
 
@@ -111,7 +109,6 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | Each talk's build | `.cache/presentations/` | `Talk.built` in `tidemark.site.docs.talks` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/config/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
-| The headless Chromium `site:chromium` installs | `.cache/playwright/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
 | Playwright Test's output | `.cache/playwright-test/` | `outputDir` in `docs/.vitepress/config/playwright.config.ts` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | Each release file a pack pins or a seed or a replay downloads, under its SHA-256, removed by a seed only where it no longer reads as its digest, and otherwise kept until a roll publishes a release where neither `packs.json`, that of a tag a replay in the roll's checkout keeps, that in the working tree of any worktree of the clone, nor that `origin/main` holds once the roll fetches it pins it | `.cache/releases/` beside the git directory every worktree shares | `Release.cache` in `tidemark.sources.storage.releases` |
@@ -166,7 +163,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The OpenStreetMap coastline | osmdata's daily coastline split into lines in WGS 84, seeded from the newest release carrying it or downloaded and cut to the box around every gauge by `mise run data:fetch:coast`, which keeps the cut it holds and records the day of the OpenStreetMap data until `-- --refresh` replaces it | *None* | `data/coast/` |
 | The GEOID18 grid | PROJ's CDN, which serves NGS's model as the GeoTIFF PROJ reads, seeded from the newest release carrying it or downloaded by `mise run data:fetch:geoid` and checked against the SHA-256 digest PROJ's catalog records | *None* | `data/geoid/` |
 | The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, seeded from the newest release carrying it or downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
-| The tides each gauge's head reads | The EC2015 tidal database Szpilka and colleagues computed, downloaded once from the Dropbox link the ADCIRC tidal databases page gives, checked against the SHA-256 digest it first gave, and cut to the box around every gauge's reach, beside NOAA's six-minute predicted tide on MSL from the CO-OPS Data API at each harmonic station a head read from NOAA reads, each year from 2022, all through `mise run data:fetch:tides`, which keeps what it holds until `-- --refresh` downloads the database again | *None* | `data/gauges/` |
+| The tides each gauge's head reads | The EC2015 tidal database Szpilka and colleagues computed, downloaded once from the Dropbox link the ADCIRC tidal databases page gives, checked against the SHA-256 digest it first gave, and cut to the box around every gauge's reach, beside NOAA's six-minute predicted tide on MSL from the CO-OPS Data API at each harmonic station a head read from NOAA reads, each year from 2022, and beside the hourly water level GoMOFS nowcasts on either side of each look the shipped pass schedule lists as held at a gauge a head read from GoMOFS reads, cut from NCEI's THREDDS server with `pydap` decoding each DAP2 answer to the box around the gauge's reach, all through `mise run data:fetch:tides`, which keeps what it holds until `-- --refresh` downloads the database again | *None* | `data/gauges/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/py/<group>/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
 
@@ -189,7 +186,7 @@ The README carries the one line running the setup script and no other install st
 | **Never Committed** | **Why** | **Mechanism** |
 |---|---|---|
 | A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
-| Data | GitHub warns at 50 MB and blocks a file over 100 MB, a stakeholder's series must never sit in history, and the AVISO License forbids sharing an original, unmodified Level 3 file through a platform meant for onward mass distribution | *`data/` is gitignored past its `.gitkeep` and filled by tasks and by the record `tidemark run` keeps* |
+| Data | GitHub warns at 50 MB and blocks a file over 100 MB, a stakeholder's series must never sit in history, and the AVISO License forbids sharing an original, unmodified Level 3 file through a platform meant for onward mass distribution | *`data/` is gitignored and filled by tasks and by the record `tidemark run` keeps* |
 | A credential | Every login and key belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
 | Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
 | A paper's PDF | The DOI its entry in `src/tidemark/site/citations/tables/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |

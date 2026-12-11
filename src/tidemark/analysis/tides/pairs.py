@@ -6,7 +6,6 @@ across gaps of each length at the anchors, for the `pairings` step in
 """
 
 from collections.abc import Iterable, Mapping
-from numpy.random    import default_rng
 from polars          import DataFrame, Float64, col, concat, lit
 from pydantic        import BaseModel, InstanceOf
 from typing          import NamedTuple, Self
@@ -17,6 +16,7 @@ from tidemark.analysis.tides.frames    import ConstituentSchema, OutageSchema, R
 from tidemark.analysis.tides.gaps      import Gaps
 from tidemark.analysis.tides.readings  import TidePair
 from tidemark.sources.gauges.frames    import KEY, Placement
+from tidemark.sources.swot.frames      import PassHeightSchema
 
 
 class Fit(NamedTuple):
@@ -99,7 +99,7 @@ class TidePairs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             trials       = reading.trials(
                 count = config.gap_trials,
                 gaps  = config.gap_hours,
-                rng   = default_rng([config.seed, *pairing.station.encode()])
+                rng   = config.drawn(station=pairing.station)
             ).with_columns(station=lit(pairing.station))
             if placed[pairing.station].anchor else None
         )
@@ -135,15 +135,17 @@ class TidePairs(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     def outages(self, window_minutes: int) -> DataFrame:
         """
-        Picks out each pass whose readings on either side sit further apart
-        than `window_minutes`, beside its height less the tide's reading of
-        the gauge.
+        Picks out each pass whose readings on either side sit
+        further apart than `window_minutes`, once at each gauge as
+        `PassHeightSchema.preferred` keeps it, beside its height less the
+        tide's reading of the gauge.
 
         Returns:
             The passes, as `OutageSchema` lays them out.
         """
         return (
-            self.read.filter(col("gap_minutes") > window_minutes)
+            PassHeightSchema.preferred(self.read)
+                .filter(col("gap_minutes") > window_minutes)
                      .with_columns(
                          residual = col("height_navd88_2010") - col("tide_level_navd88")
                      )

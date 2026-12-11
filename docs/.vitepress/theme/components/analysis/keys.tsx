@@ -13,12 +13,12 @@ import { COLUMNS, LOOK, useColumn, useLayout } from '../../shared/drawn.tsx'
 const EVERY_RUN: ReadonlySet<string> = new Set(['catalog', 'geoid', 'gnss', 'parts', 'samples'])
 
 /**
- * Every step a key covers, in an order a run can take them, each after
- * everything it reads.
+ * Every step a key covers that a run naming no step computes, in an order a
+ * run can take them, each after everything it reads.
  */
 const ORDER = analysis.STEPS
   .map(step => step.name)
-  .filter(name => !EVERY_RUN.has(name))
+  .filter(name => !EVERY_RUN.has(name) && !analysis.named(name))
   .toSorted((one, two) => analysis.above(one).size - analysis.above(two).size || one.localeCompare(two))
 
 /** One change since the first run, by its name and the keyed steps it reaches. */
