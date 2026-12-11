@@ -70,6 +70,11 @@ const emptied = (figure: VueWrapper): (string | undefined)[] =>
 const tarsOn = (figure: VueWrapper) => figure.findAll('button[title$=".tar.zst"]')
 
 /**
+ * The strip's own press, which unpacks every tar again.
+ */
+const again = (figure: VueWrapper) => figure.findAll('button').find(one => one.text() === 'Unpack again')!
+
+/**
  * The tars of the strip not yet lit, those off the shelf included.
  */
 const unlit = (figure: VueWrapper) => tarsOn(figure).filter(one => one.attributes('data-done') === undefined)
@@ -246,7 +251,7 @@ describe('pressing the strip', () => {
 
   test('unpacks every tar again on the strip’s own press', async () => {
     const figure = placed()
-    await figure.findAll('button').find(one => one.text() === 'Unpack again')!.trigger('click')
+    await again(figure).trigger('click')
     expect(noteOf(figure)).toBe(`0 of ${unpacking.count} tars unpacked`)
   })
 })
@@ -254,13 +259,25 @@ describe('pressing the strip', () => {
 describe('holding the site’s drawings', () => {
   test.each([
     { by: 'the reader’s switch', pause: () => holding() }, { by: 'a preference for reduced motion', pause: () => asking('reduce') }
-  ])('shows no press while $by pauses the drawings, and each press once they play', async ({ pause }) => {
-    const figure  = placed()
-    const presses = () => [tarsOn(figure).length > 0, figure.findAll('button').some(one => one.text() === 'Unpack again')]
+  ])('steps a press at once to the pressed tar’s state while $by pauses the drawings', async ({ pause }) => {
+    const figure = placed()
     await pause()
-    const paused = presses()
+    const at = unpacking.tars.findIndex(one => one.place === clone.FETCHED[1]!.key)
+    await tarsOn(figure)[at]!.trigger('click')
+    const pressed = [tarsOn(figure).map(one => one.attributes('data-done') === ''), noteOf(figure), vi.getTimerCount()]
+    await again(figure).trigger('click')
+    expect([pressed, tarsOn(figure).map(one => one.attributes('data-done') === ''), vi.getTimerCount()]).toStrictEqual([
+      [unpacking.tars.map((_, index) => index <= at), `${unpacking.unpacked(unpacking.starts[at]! + unpacking.beats[at]!)} of ${unpacking.count} tars unpacked`, 0],
+      unpacking.tars.map((_, index) => index === 0), 0
+    ])
+  })
+
+  test('unpacks each press as before once the drawings play again', async () => {
+    const figure = placed()
+    await holding()
     await holding(false)
-    expect([paused, presses()]).toStrictEqual([[false, false], [true, true]])
+    await again(figure).trigger('click')
+    expect(noteOf(figure)).toBe(`0 of ${unpacking.count} tars unpacked`)
   })
 
   test('renders every press for the server whatever the reader prefers, so the page hydrates as it was rendered', async () => {
