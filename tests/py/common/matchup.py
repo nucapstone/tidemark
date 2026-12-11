@@ -45,6 +45,7 @@ TERMS          = {
     "load_tide_fes"    : 0.04,
     "mean_sea_surface_cnescls" : -28.0,
     "ocean_tide"               : 0.5,
+    "ocean_tide_fes"           : 0.5,
     "pass_number"              : 7,
     "pole_tide"                : 0.002,
     "product_version"          : "v3.0",
@@ -67,7 +68,14 @@ HEADLESS = HeadSchema.empty()
 The heads table holding no head, as `Pairing.over` and `Measure.over` read
 it where the settings name none.
 """
-UNSCREENED = DataFrame(schema={"cycle_number": int, "pass_number": int, KEY: str})
+UNSCREENED = DataFrame(
+    schema = {
+        "cycle_number" : int,
+        "level"        : str,
+        "pass_number"  : int,
+        KEY            : str
+    }
+)
 """
 The screen setting aside no pass at any gauge, as `Measure.over` reads it.
 """

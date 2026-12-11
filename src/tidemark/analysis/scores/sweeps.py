@@ -158,15 +158,17 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             stations: The gauges to read the samples of.
         """
         table   = samples.record
+        leading = ["time", "latitude", "longitude", "distance", "east", "north"]
         columns = {
             name
             for level in Level
             for expression in [
                 *SampleSchema.selected(config, level),
+                SampleSchema.streamed(level),
                 table.unsmoothed.rows, table.level3.rows, table.expert.rows
             ]
             for name in expression.meta.root_names()
-        }
+        } - {*KEYS, *leading}
         near = (
             table.near(
                 max(chosen.radius_m for chosen in settings),
@@ -186,12 +188,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             )
             .select(
                 *KEYS,
-                "time",
-                "latitude",
-                "longitude",
-                "distance",
-                "east",
-                "north",
+                *leading,
                 *sorted(columns | {"load_tide_fes"})
             )
             .collect(engine="streaming")

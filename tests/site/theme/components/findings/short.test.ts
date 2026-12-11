@@ -52,8 +52,8 @@ describe('the short records figure', () => {
   test('draws the gauge a reader presses, naming its hits from the highest', async () => {
     const widget = mount(ShortRecords)
     await tileOf(widget, 'Lindsey Brook').trigger('click')
-    expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook77d')
-    expect(saidIn(widget)).toMatch(/^Lindsey Brook, Rockland, 77 days of record, fit 23 times/u)
+    expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook79d')
+    expect(saidIn(widget)).toMatch(/^Lindsey Brook, Rockland, 79 days of record, fit 23 times/u)
     expect(wordsOf(widget, 'name')).toHaveLength(tides.WAVES.length)
   })
 
@@ -62,7 +62,7 @@ describe('the short records figure', () => {
     expect(largeIn(widget).findAll('[data-part=ghost]')).toStrictEqual([])
     expect(noteIn(widget)).toMatch(/^Point at a tile/u)
     await tileOf(widget, 'Port Clyde').trigger('pointerenter')
-    expect(noteIn(widget)).toBe('Dashed: Port Clyde, 1,084 days of record, beside the picked gauge.')
+    expect(noteIn(widget)).toBe('Dashed: Port Clyde, 1,122 days of record, beside the picked gauge.')
     await after(1)
     expect(largeIn(widget).findAll('[data-part=ghost]')).toHaveLength(tides.WAVES.length)
   })

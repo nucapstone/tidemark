@@ -1,8 +1,8 @@
 """
 Pins what the tide page sets out from the tide fit the package ships, the
 check against NOAA's constants, the departures over records as short as the
-low-cost gauges', the miss across each gap, and the passes the window leaves
-unpaired.
+low-cost gauges', the miss across each gap, the fit against the FES tide,
+and the passes the window leaves unpaired.
 """
 
 from itertools import batched
@@ -216,6 +216,29 @@ def test_the_unpaired_passes_count_those_the_tide_reads(errored: bool, tides: Ti
     assert f"leaves {len(outages):,} passes unpaired" in said
     assert f"Of those, {read['tide_error'].count():,} span" in said
     assert ("median error" in said) == errored
+
+
+def test_the_fes_check_lists_each_gauge_by_label(catalog: Catalog, tides: Tides):
+    """
+    Asserts that the table of the fit against the FES tide holds one row for
+    each gauge, ordered by its label, the mean difference in centimeters and
+    its standard deviation in millimeters beside the passes.
+    """
+    table = Table.read(tides.differed(catalog))
+    first = (
+        tides.modeled.join(catalog.labeled(tides.modeled[KEY]), on=KEY)
+             .sort("label")
+             .row(0, named=True)
+    )
+
+    assert table.headers == ["Gauge", "Passes", "Mean", "Standard Deviation"]
+    assert len(table.rows) == len(tides.modeled)
+    assert table.rows[0] == [
+        first["label"],
+        f"{first['passes']:,}",
+        Tides.said(first["offset"] * 100),
+        Tides.said(first["deviation"] * 1000)
+    ]
 
 
 def test_the_miss_lists_each_length_beside_the_straight_line(tides: Tides):
