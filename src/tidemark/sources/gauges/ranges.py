@@ -583,8 +583,8 @@ class ErddapRanges(Ranges):
         day    = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
         absent = (
             (self.inside(asked) if stored is None else stored)
-                .filter(~day.is_in(answer.select(day)["time"].implode()))
-                .collect()
+            .filter(~day.is_in(answer.select(day)["time"].implode()))
+            .collect()
         )
 
         if not absent.is_empty():
@@ -781,8 +781,8 @@ class ErddapRanges(Ranges):
             None if Store.matches(self.directory, request)
             else (
                 self.inside(asked)
-                .collect()
-                .lazy()
+                    .collect()
+                    .lazy()
             )
         )
 
