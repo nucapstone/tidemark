@@ -49,7 +49,7 @@
     "levels.json": {
         "command"   : "compare",
         "responses" : 0,
-        "parts"     : {"l2/expert": 924, "l2/unsmoothed": 924, "l3/unsmoothed": 505},
+        "parts"     : {"l2/expert": 927, "l2/unsmoothed": 927, "l3/unsmoothed": 507},
 
         "steps": [
             "catalog", "crossings", "distances", "ec2015", "geoid", "gnss",
