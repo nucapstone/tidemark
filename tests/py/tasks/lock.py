@@ -156,8 +156,8 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     `mise generate install-script` it prints the file `GENERATED` names,
     `docs/public/mise` where it names none, and as `gh` it runs the real
     `gh` where `LIVE` is set and otherwise prints the advisory's GHSA id,
-    the path's last segment with `GHSA-` before a CVE id, then `LISTED`, the
-    count of packages the advisory lists (1 unless a case sets another),
+    the path's last segment with `GHSA-` before a CVE id, then `LISTED`,
+    the count of packages the advisory lists (1 unless a case sets another),
     then `PATCHED`, which stands for the packages and releases its `--jq`
     filter reads from an advisory.
     """
@@ -522,30 +522,6 @@ def test_a_patched_advisory_fails_the_task_naming_the_entry_and_release(
             assert not call.startswith("bun audit")
 
 
-def test_an_advisory_listing_no_package_fails_the_task_naming_it(
-    audited     : Copy,
-    calls       : Calls,
-    monkeypatch : MonkeyPatch,
-    subtests    : Subtests
-):
-    """
-    Pins that the task fails before `bun audit` where an advisory
-    `AUDIT_IGNORE` lists names no package, since no release can patch it,
-    naming the entry.
-    """
-    monkeypatch.setenv("AUDIT_IGNORE", "CVE-2026-0001")
-    monkeypatch.setenv("LISTED", "0")
-    ran = checked(audited)
-
-    assert ran.returncode == 1
-    assert "CVE-2026-0001, which AUDIT_IGNORE lists" in ran.stderr
-    assert "lists no package" in ran.stderr
-
-    for call in calls():
-        with subtests.test(call=call):
-            assert not call.startswith("bun audit")
-
-
 def test_a_tool_a_developer_pins_stays_out_of_the_audit(
     audited : Copy,
     calls   : Calls
@@ -562,6 +538,26 @@ def test_a_tool_a_developer_pins_stays_out_of_the_audit(
 
     assert checked(audited).returncode == 0
     assert [call for call in calls() if "mise audit" in call] == [AUDIT]
+
+
+def test_a_tool_the_audit_could_not_check_fails_the_task(
+    audited     : Copy,
+    calls       : Calls,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the task fails before reading any advisory from GitHub's API
+    where `mise audit` exits 1 and writes an error, passing the error on,
+    though `AUDIT_IGNORE` accepts every advisory it reports.
+    """
+    error = "mise ERROR not checked, the version did not resolve: node@99.0.0"
+    monkeypatch.setenv("AUDIT_ERRORS", error)
+    monkeypatch.setenv("AUDIT_IGNORE", f"CVE-2026-0001 {ADVISORY}")
+    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], [])))
+    ran = checked(audited)
+
+    assert (ran.returncode, ran.stderr) == (1, f"{error}\n")
+    assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
 
 
 @mark.parametrize(
@@ -608,23 +604,26 @@ def test_an_unpatched_advisory_is_ignored(
     ) in made
 
 
-def test_a_tool_the_audit_could_not_check_fails_the_task(
+def test_an_accepted_tool_advisory_a_release_fixes_fails_the_task(
     audited     : Copy,
     calls       : Calls,
     monkeypatch : MonkeyPatch
 ):
     """
     Pins that the task fails before reading any advisory from GitHub's API
-    where `mise audit` exits 1 and writes an error, passing the error on,
-    though `AUDIT_IGNORE` accepts every advisory it reports.
+    once an advisory `AUDIT_IGNORE` lists against a pinned tool lists a
+    fixed version, naming the entry to delete and the version to lift the
+    tool to.
     """
-    error = "mise ERROR not checked, the version did not resolve: node@99.0.0"
-    monkeypatch.setenv("AUDIT_ERRORS", error)
-    monkeypatch.setenv("AUDIT_IGNORE", f"CVE-2026-0001 {ADVISORY}")
-    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], [])))
+    monkeypatch.setenv("AUDIT_IGNORE", f"{ADVISORY} CVE-2026-0001")
+    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], ["3.15.3"])))
     ran = checked(audited)
 
-    assert (ran.returncode, ran.stderr) == (1, f"{error}\n")
+    assert (ran.returncode, ran.stderr) == (
+        1,
+        "A release now patches CVE-2026-0001, so delete it from AUDIT_IGNORE in "
+        ".mise/config.toml and lift python to 3.15.3\n"
+    )
     assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
 
 
@@ -802,27 +801,28 @@ def test_an_accepted_tool_advisory_expires_once_the_newest_release_drops_it(
     assert any(call.startswith("gh ") for call in made) == (status == 0)
 
 
-def test_an_accepted_tool_advisory_a_release_fixes_fails_the_task(
+def test_an_advisory_listing_no_package_fails_the_task_naming_it(
     audited     : Copy,
     calls       : Calls,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    subtests    : Subtests
 ):
     """
-    Pins that the task fails before reading any advisory from GitHub's API
-    once an advisory `AUDIT_IGNORE` lists against a pinned tool lists a
-    fixed version, naming the entry to delete and the version to lift the
-    tool to.
+    Pins that the task fails before `bun audit` where an advisory
+    `AUDIT_IGNORE` lists names no package, since no release can patch it,
+    naming the entry.
     """
-    monkeypatch.setenv("AUDIT_IGNORE", f"{ADVISORY} CVE-2026-0001")
-    monkeypatch.setenv("AUDITED", report(("CVE-2026-0001", [], ["3.15.3"])))
+    monkeypatch.setenv("AUDIT_IGNORE", "CVE-2026-0001")
+    monkeypatch.setenv("LISTED", "0")
     ran = checked(audited)
 
-    assert (ran.returncode, ran.stderr) == (
-        1,
-        "A release now patches CVE-2026-0001, so delete it from AUDIT_IGNORE in "
-        ".mise/config.toml and lift python to 3.15.3\n"
-    )
-    assert not any(call.startswith(("bun audit", "gh ")) for call in calls())
+    assert ran.returncode == 1
+    assert "CVE-2026-0001, which AUDIT_IGNORE lists" in ran.stderr
+    assert "lists no package" in ran.stderr
+
+    for call in calls():
+        with subtests.test(call=call):
+            assert not call.startswith("bun audit")
 
 
 @mark.parametrize(
