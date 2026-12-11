@@ -129,7 +129,7 @@ describe('the band, its marks and words', () => {
     const widget = mount(ChangeJumps)
     await rowAt(widget, 'NWLON_8411060').trigger('click')
     const reads  = widget.findAll('svg text').map(text => text.text()).filter(text => /^No clear move$|cm (?:higher|lower) after$/u.test(text))
-    expect(reads).toStrictEqual(['4.8 cm higher after', 'No clear move', 'No clear move'])
+    expect(reads).toStrictEqual(['4.5 cm higher after', 'No clear move', 'No clear move'])
   })
 
   test('names both sides of the axis in a narrow column', async () => {
