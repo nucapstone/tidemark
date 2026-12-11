@@ -334,8 +334,7 @@ def test_release_windows_that_differ_fail_the_task_naming_the_three_files(
 ):
     """
     Pins that the task fails where the windows `pyproject.toml` and
-    `.mise/config.toml` set differ, naming both files and the three
-    windows.
+    `.mise/config.toml` set differ, naming both files and the three windows.
     """
     audited.drift(file, pattern, replacement)
     ran = checked(audited)
