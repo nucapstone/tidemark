@@ -31,7 +31,7 @@ jobs:
     name            : ${{ matrix.name }}
     env             : { CACHES: bun, GH_TOKEN: "${{ github.token }}", TOOLS: &tools "aqua:jqlang/jq aqua:lycheeverse/lychee bun gh node" }
     if              : &draft ${{ !github.event.pull_request.draft }}
-    runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
+    runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
     strategy:

@@ -10,6 +10,7 @@ import { type Drawing, rule } from '../frame/kit.ts'
 
 export { corrections }                   from './corrected.ts'
 export { cycles, lanes, looks }          from './coverage.ts'
+export { portland }                      from './portland.ts'
 export { ridges }                        from './ridged.ts'
 export { tideCheck, tideGaps, tideShort } from './tides.ts'
 
