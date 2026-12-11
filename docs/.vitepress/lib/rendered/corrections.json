@@ -587,7 +587,7 @@
                 },
                 {
                     "found":
-                        "None passed. The best weighted Level 3 about two to one over Level 2 and gained 0.25 cm at the anchors against the 0.37 it needed, while making two gauges' datums worse, close to what a fixed half-and-half blend gave. The Hodges-Lehmann estimate cut Portland's error by 0.07 cm and harmed no gauge, but it lost 0.01 cm across the anchors and was not one of the decided tests.",
+                        "None passed. The best weights favored Level 3 about two to one over Level 2 and gained 0.25 cm at the anchors against the 0.37 it needed, while making two gauges' datums worse, close to what a fixed half-and-half blend gave. The Hodges-Lehmann estimate cut Portland's error by 0.07 cm and harmed no gauge, but it lost 0.01 cm across the anchors and was not one of the decided tests.",
 
                     "key"  : "covariance-fusion",
                     "link" : null,

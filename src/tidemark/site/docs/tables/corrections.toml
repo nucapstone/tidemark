@@ -233,7 +233,7 @@ verdict  = "failed"
 question = "Can the satellite's readings near a gauge be combined better than by the plain median of one product's samples?"
 tried    = "Combined the Level 3 and Level 2 heights within 5 km, and the near and far halves of each one's disk, with weights from their estimated error covariance, shrunk toward a scaled identity. Also took, for each pass, whichever source had the smaller spread, and weighted the sources by error variances read from how they disagree with one another. Beside these ran two robust centers of the samples, the Hodges-Lehmann estimate and the geometric median of paired Level 3 and Level 2 samples."
 why      = "A median of one product leaves out the other readings at the same place and treats every sample's error as alike, while weights fitted to the errors use all of them."
-found    = "None passed. The best weighted Level 3 about two to one over Level 2 and gained 0.25 cm at the anchors against the 0.37 it needed, while making two gauges' datums worse, close to what a fixed half-and-half blend gave. The Hodges-Lehmann estimate cut Portland's error by 0.07 cm and harmed no gauge, but it lost 0.01 cm across the anchors and was not one of the decided tests."
+found    = "None passed. The best weights favored Level 3 about two to one over Level 2 and gained 0.25 cm at the anchors against the 0.37 it needed, while making two gauges' datums worse, close to what a fixed half-and-half blend gave. The Hodges-Lehmann estimate cut Portland's error by 0.07 cm and harmed no gauge, but it lost 0.01 cm across the anchors and was not one of the decided tests."
 
 [[corrections]]
 key      = "residual-trend"
