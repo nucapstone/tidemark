@@ -48,6 +48,7 @@ describe('the fresh clone while the site’s drawings are paused', () => {
 
   test('renders every press for the server whatever the reader prefers, so the page hydrates as it was rendered', async () => {
     await asking('reduce')
-    expect(await renderToString(h(FreshClone))).toContain('Unpack again')
+    const rendered = await renderToString(h(FreshClone))
+    expect([/<button[^>]*title="[^"]+\.tar\.zst"/u.test(rendered), rendered.includes('Unpack again')]).toStrictEqual([true, true])
   })
 })
