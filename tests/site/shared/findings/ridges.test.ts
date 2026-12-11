@@ -7,9 +7,11 @@ const [ANCHORS, TARGETS, FAR] = ridges.GROUPS
 
 const named = (label: string): ridges.Ridge => ridges.RIDGES.find(gauge => gauge.label.startsWith(label))!
 
+const measured = (gauge: (typeof GAUGES)[number]): boolean => gauge.bias !== null && gauge.deviation !== null
+
 describe('the ridges', () => {
   it('draws every gauge holding a bias and a spread, each over the passes the screen keeps', () => {
-    expect(ridges.RIDGES.map(gauge => gauge.station)).toStrictEqual(GAUGES.map(gauge => gauge.station))
+    expect(ridges.RIDGES.map(gauge => gauge.station)).toStrictEqual(GAUGES.filter(measured).map(gauge => gauge.station))
     for (const gauge of ridges.RIDGES) {
       expect(gauge.kept).toHaveLength(gauge.passes)
       expect(gauge.kept).toStrictEqual(gauge.kept.toSorted((a, b) => a - b))
@@ -17,7 +19,7 @@ describe('the ridges', () => {
   })
 
   it('sets the anchors apart, the targets beside them, and the targets far below zero on their own', () => {
-    expect(ridges.GROUPS.map(group => [group.key, group.gauges.length])).toStrictEqual([['anchors', 6], ['targets', 13], ['far', 4]])
+    expect(ridges.GROUPS.map(group => [group.key, group.gauges.length])).toStrictEqual([['anchors', 6], ['targets', 12], ['far', 4]])
     expect(ANCHORS!.gauges.every(gauge => gauge.anchor)).toBe(true)
     expect([...FAR!.gauges, ...TARGETS!.gauges].map(gauge => gauge.anchor)).not.toContain(true)
     expect(Math.max(...FAR!.gauges.map(gauge => gauge.bias))).toBeLessThan(ridges.FAR)
@@ -104,8 +106,8 @@ describe('what a row reads out', () => {
   it('gives every statistic of the gauge in words', () => {
     const gauge = named('Bar Harbor')
     expect(ridges.said(gauge)).toBe(
-      'Bar Harbor, anchor: bias +3.4 cm, standard deviation 4.0 cm, RMSD 5.2 cm, mean absolute 4.2 cm, '
-      + 'median +3.0 cm, MAD 2.6 cm, correlation 0.999, 167 passes, 2 screened'
+      'Bar Harbor, anchor: bias +5.4 cm, standard deviation 3.1 cm, RMSD 6.3 cm, mean absolute 5.6 cm, '
+      + 'median +5.3 cm, MAD 2.1 cm, correlation 1.000, 87 passes, 2 screened'
     )
   })
 
@@ -116,7 +118,7 @@ describe('what a row reads out', () => {
 
   it('says a statistic undefined where the gauge holds none', () => {
     expect(ridges.said({ ...named('Bar Harbor'), correlation: null, mean_absolute: null, rmsd: null })).toContain(
-      'RMSD undefined, mean absolute undefined, median +3.0 cm, MAD 2.6 cm, correlation undefined'
+      'RMSD undefined, mean absolute undefined, median +5.3 cm, MAD 2.1 cm, correlation undefined'
     )
   })
 })

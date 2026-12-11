@@ -20,6 +20,7 @@ from tidemark.site.citations.reports      import Reports
 from tidemark.site.citations.schemas      import Bibliography
 from tidemark.site.docs.captions          import Caption
 from tidemark.site.docs.commands          import Commands
+from tidemark.site.docs.corrections       import Corrections
 from tidemark.site.docs.holdings          import Holdings
 from tidemark.site.docs.kit               import Kit
 from tidemark.site.docs.lineage           import Lineage
@@ -34,6 +35,7 @@ from tidemark.site.identity.terminal      import documented
 from tidemark.site.identity.values        import Values
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.releases    import Release
+from tidemark.sources.swot.corrections    import Correction
 from tidemark.sources.swot.example        import Example
 from tidemark.sources.swot.products       import Products
 from tidemark.sources.swot.samples        import Samples
@@ -89,6 +91,7 @@ class Outputs(RootModel[list[Output]]):
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
+        corrections  = cache(Corrections.shipped)
         example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
@@ -434,6 +437,27 @@ class Outputs(RootModel[list[Output]]):
                 "comparison-",
                 {"outlined": Comparison.outlined}
             ),
+            Region(
+                name     = "heights-corrections",
+                page     = Path("docs/pages/methods/heights.md"),
+                rendered = Correction.tabled
+            ),
+            Document.json(
+                command = "compare",
+                name    = "corrections",
+                page    = RENDERED / "corrections.json",
+                steps   = tuple(Comparison.model_fields),
+                tables  = Comparison.destinations(),
+                value   = lambda: corrections().document(catalog(), comparison())
+            ),
+            *Region.each(
+                Path("docs/pages/findings/corrections.md"),
+                "corrections-",
+                {
+                    "bar"   : lambda: corrections().bar(catalog(), comparison()),
+                    "table" : lambda: corrections().table(catalog(), comparison())
+                }
+            ),
             *Region.each(
                 Path("docs/pages/findings/summary.md"),
                 "summary-",
@@ -482,6 +506,7 @@ class Outputs(RootModel[list[Output]]):
                     "checked"  : lambda: tides().checked(catalog()),
                     "matched"  : lambda: tides().matched(catalog()),
                     "missed"   : lambda: tides().missed,
+                    "modeled"  : lambda: tides().differed(catalog()),
                     "short"    : lambda: tides().short(catalog()),
                     "unpaired" : lambda: tides().unpaired
                 }

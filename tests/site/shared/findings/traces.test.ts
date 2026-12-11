@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import shipped      from '../../../../docs/.vitepress/lib/rendered/traces.json' with { type: 'json' }
 import { STATIONS } from '../../../../docs/.vitepress/lib/shared/gauges/map/stations.ts'
 import * as found   from '../../../../docs/.vitepress/lib/shared/findings/traces.ts'
-import { GAUGES }   from '../../../../docs/.vitepress/lib/shared/residuals/residuals.ts'
+import { GAUGES, PAIRS } from '../../../../docs/.vitepress/lib/shared/residuals/residuals.ts'
 
 /**
- * The anchors whose NAVD 88 offset the comparison trusts.
+ * The anchor pairs whose NAVD 88 offset the comparison trusts.
  */
-const TRUSTED = GAUGES.filter(gauge => gauge.anchor).filter(gauge => !gauge.uncertain)
+const TRUSTED = PAIRS.filter(pair => pair.anchor).filter(pair => !pair.uncertain)
 /**
  * Each gauge's latitude, which orders a crossing's gauges.
  */
@@ -48,8 +48,15 @@ describe('the statistics the figures read', () => {
       .toStrictEqual([1, -1])
   })
 
-  it('reads the median anchor offset over the anchors whose datum the comparison trusts', () => {
-    expect(found.ANCHOR_OFFSET).toBe(found.median(TRUSTED.map(gauge => gauge.median)))
+  it.for(['reproc', 'forward'])('reads the median anchor offset of %s passes over the anchors whose datum the comparison trusts', stream => {
+    const trace = { product: 'l3', stream }
+    expect(found.anchorOffsetOf(trace)).toBe(found.median(
+      TRUSTED.filter(pair => `${pair.product} ${pair.stream}` === `l3 ${stream}`).map(pair => pair.median)
+    ))
+  })
+
+  it('names the median anchor offset after the product and stream', () => {
+    expect(found.anchorNamed({ product: 'l3', stream: 'reproc' })).toBe('Median anchor offset, Level 3 reprocessed')
   })
 })
 
