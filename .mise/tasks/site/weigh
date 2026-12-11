@@ -4,8 +4,8 @@
 #MISE description = "Weigh the theme, the CSS, the sheet KaTeX ships, the entry every page loads, each page's first load, and each visual's data against their budgets"
 #MISE dir         = "docs"
 #MISE sources     = [
-#MISE   "../bun.lock",
-#MISE   "../package.json",
+#MISE   "bun.lock",
+#MISE   "package.json",
 #MISE   ".vitepress/config/**",
 #MISE   ".vitepress/dist/**",
 #MISE   ".vitepress/lib/**"

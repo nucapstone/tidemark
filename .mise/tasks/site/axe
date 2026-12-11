@@ -8,8 +8,8 @@
 #MISE   ".vitepress/config/**",
 #MISE   ".vitepress/dist/**",
 #MISE   ".vitepress/lib/**",
-#MISE   "../bun.lock",
-#MISE   "../package.json",
+#MISE   "bun.lock",
+#MISE   "package.json",
 #MISE   "../tests/site/browser/**",
 #MISE   "../tests/site/common/**"
 #MISE ]

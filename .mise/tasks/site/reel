@@ -7,8 +7,8 @@
 #MISE sources     = [
 #MISE   ".vitepress/lib/**",
 #MISE   ".vitepress/theme/tailwind/**",
-#MISE   "../bun.lock",
-#MISE   "../package.json",
+#MISE   "bun.lock",
+#MISE   "package.json",
 #MISE   "../src/tidemark/site/identity/fonts/**",
 #MISE   "kit/**"
 #MISE ]

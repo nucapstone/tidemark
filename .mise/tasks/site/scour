@@ -13,9 +13,8 @@
 #MISE   "!docs/.vitepress/.temp/**",
 #MISE   "!docs/.vitepress/dist/**",
 #MISE   "CITATION.cff",
-#MISE   "bun.lock",
-#MISE   "bunfig.toml",
-#MISE   "package.json",
+#MISE   "docs/bun.lock",
+#MISE   "docs/package.json",
 #MISE   "pyproject.toml",
 #MISE   "uv.lock"
 #MISE ]

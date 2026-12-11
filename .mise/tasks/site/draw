@@ -9,12 +9,12 @@
 #MISE   "docs/public/terrain/*"
 #MISE ]
 #MISE sources     = [
-#MISE   "bun.lock",
+#MISE   "docs/bun.lock",
 #MISE   "docs/.vitepress/**",
 #MISE   "docs/classroom/**",
 #MISE   "docs/kit/**",
 #MISE   "docs/pages/**",
-#MISE   "package.json",
+#MISE   "docs/package.json",
 #MISE   "src/tidemark/site/identity/fonts/**",
 #MISE   "tests/site/**",
 #MISE   "!docs/.vitepress/.temp/**",
