@@ -3,7 +3,7 @@ import { offset, plate, stations }        from './catalog.ts'
 import { coast }                          from './coast.ts'
 import { command }                        from './command.ts'
 import * as findings                      from './findings.ts'
-import { inputs, soundings }              from './front.ts'
+import { inputs, soundings, talk }        from './front.ts'
 import { pass, products, search, swath }  from './pass.ts'
 import { calendar, cycle, lattice, ring } from './schedule.ts'
 import { credits, keyed, rail }           from './tables.ts'
@@ -48,6 +48,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'spreads'         : findings.spread,
   'spread-rings'    : findings.rings,
   'swath'           : swath,
+  'talk'            : talk,
   'telescope'       : findings.telescope,
   'tide-check'      : findings.tideCheck,
   'tide-gaps'       : findings.tideGaps,

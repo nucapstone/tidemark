@@ -10,6 +10,8 @@ The pages in this section explain why a gauge's reading is unusable until its se
 
 [The Unsurveyed Gauge](network.md) starts from why a coastal flood forecast reaches so few Maine towns, explains what a low-cost gauge measures and what its survey supplies, and ends on what a satellite could change.
 
+[The Recorded Talk](talk.md) plays the team's talk on the project, a chapter for each slide, with the figure each slide shows drawn beside the recording.
+
 Once the problem is clear, [Data](../data/index.md) says where each kind of data the comparison reads comes from.
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>

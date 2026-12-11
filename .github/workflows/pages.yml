@@ -66,6 +66,13 @@ jobs:
         id   : total
         run  : mise run repo:tally -- --publish-to docs/public --reused "$RUNNER_TEMP/reused"
 
+      - name : Copy the talk's recording from its release into the site, held to its pinned digest
+        env  : { GH_TOKEN: "${{ github.token }}" }
+        run  : |
+          read -r release file sha256 < <(jq -r '[.release, .file, .sha256] | join(" ")' docs/.vitepress/lib/shared/talk/recording.json)
+          gh release download "$release" --clobber --dir docs/public/recording --pattern "$file" --repo "$GITHUB_REPOSITORY"
+          echo "$sha256  docs/public/recording/$file" | sha256sum --check --strict
+
       - name : Build the site
         env  : { GH_TOKEN: "${{ github.token }}", PUBLISHED: "${{ inputs.published }}" }
         run  : mise run site:build

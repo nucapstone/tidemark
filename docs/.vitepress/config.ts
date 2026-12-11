@@ -1,14 +1,23 @@
 import { defineConfig } from 'vitepress'
 
-import * as head                                                      from './lib/config/head.ts'
-import { buildNav, buildSidebar }                                     from './lib/config/navigation.ts'
-import { DEFERRED, KATEX, bundled, components, layered, stylesheets } from './lib/config/plugins.ts'
-import { liftedData }                                                 from './lib/config/sandbox.ts'
-import { type Themed, provenance, replayable, stampedOnce }           from './lib/config/visuals.ts'
-import { SITE_MARKDOWN, SITE_SEARCH }                                 from './lib/markdown/options.ts'
-import { PAGES_DIR, SITE_TITLE }                                      from './lib/shared/site/constants.ts'
-import { projectFacts }                                               from './lib/shared/site/manifest.ts'
-import * as paths                                                     from './lib/shared/site/paths.ts'
+import * as head                  from './lib/config/head.ts'
+import { buildNav, buildSidebar } from './lib/config/navigation.ts'
+import {
+  DEFERRED,
+  KATEX,
+  bundled,
+  components,
+  layered,
+  recorded,
+  stylesheets,
+  talkDefines
+} from './lib/config/plugins.ts'
+import { liftedData }                                       from './lib/config/sandbox.ts'
+import { type Themed, provenance, replayable, stampedOnce } from './lib/config/visuals.ts'
+import { SITE_MARKDOWN, SITE_SEARCH }                       from './lib/markdown/options.ts'
+import { PAGES_DIR, SITE_TITLE }                            from './lib/shared/site/constants.ts'
+import { projectFacts }                                     from './lib/shared/site/manifest.ts'
+import * as paths                                           from './lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
@@ -43,7 +52,11 @@ export default defineConfig<Themed>({
   },
 
   vite: {
-    plugins   : [...layered(), stylesheets(), components(), KATEX.plugin(), DEFERRED.plugin(), bundled(paths.docsDir(import.meta.url)), placed, weighed, served],
-    publicDir : paths.publicDir(import.meta.url)
+    plugins   : [
+      ...layered(), stylesheets(), components(), KATEX.plugin(), DEFERRED.plugin(), bundled(paths.docsDir(import.meta.url)),
+      placed, weighed, served, recorded(import.meta.url)
+    ],
+    publicDir : paths.publicDir(import.meta.url),
+    define    : talkDefines(import.meta.url)
   }
 })

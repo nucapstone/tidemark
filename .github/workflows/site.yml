@@ -132,6 +132,9 @@ jobs:
           - caches  : *browser
             command : mise run site:axe -- --project width
             name    : 📐 Widths
+          - caches  : *browser
+            command : mise run site:axe -- --project talk-chromium --project talk-firefox --project talk-webkit
+            name    : 🎞️ Talk
           - command : mise run site:weigh
             name    : 🪨 Ballast
 

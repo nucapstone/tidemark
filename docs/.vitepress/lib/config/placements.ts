@@ -25,6 +25,7 @@ export const IDENTITY = [
  * and each page setting out a table ends on the plates opening their sections.
  */
 const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
+  [sectionPage('background', 'talk')]    : [{ after: 'Watching the Talk', draw: 'talk' }],
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
