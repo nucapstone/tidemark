@@ -565,7 +565,7 @@
                 },
                 {
                     "found":
-                        "None passed. The stack of three estimates gained 0.49 cm against the 0.50 it needed and made one gauge's datum worse, and weighting the references by inverse variance lost 0.07 cm, since it moved the offset away from the median the score reads.",
+                        "None passed. The stack of three estimates gained 0.49 cm against the 0.50 it needed and made one gauge's datum worse, and weighting the references by inverse variance lost 0.07 cm, since it moved the offset away from the median the score reads. The blend of six centers did no better than random weights in either direction, the reported error did not follow how far a pass lands from the gauge, and the leveled network gained 0.07 cm against the 0.09 it needed while still making two anchors' datums and Kennebunkport worse.",
 
                     "key"  : "datum-estimates",
                     "link" : null,
@@ -575,7 +575,7 @@
                         "Can a gauge's datum offset be estimated better than by the plain median of its passes?",
 
                     "tried":
-                        "Shared offsets between gauges, took the mode, trimmed, winsorized, and weighted robustly, kriged the offsets over space, stacked three estimates, weighted the reference anchors by their inverse variance, and weighted passes by season, level, rate, slack water, and the balance of tracks, directions, and seasons, each fitted forward on earlier cycles.",
+                        "Shared offsets between gauges, took the mode, trimmed, winsorized, and weighted robustly, kriged the offsets over space, stacked three estimates, blended six estimates of each gauge's center with weights learned at the anchors, weighted the reference anchors by their inverse variance, weighted passes by the error the product reports for each, and by season, level, rate, slack water, and the balance of tracks, directions, and seasons, and leveled the gauges against one another from their differences on shared flyovers, leaving out gauges with large offsets and pairs with sudden jumps, each fitted forward on earlier cycles.",
 
                     "verdict": "failed",
 
@@ -603,6 +603,28 @@
 
                     "why":
                         "A median of one product leaves out the other readings at the same place and treats every sample's error as alike, while weights fitted to the errors use all of them.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "Over the whole record it gained about 0.2 cm at the anchors with no gauge made worse, but on the later cycles alone the gain was 0.01 cm once every reading at a corrected gauge was scored against the same reference, and two gauges' levels got worse. Adding a small, already-published correction to the Cutler gauge's level first left the later gain at 0.04 cm. The earlier gain came from pulling later passes back to the whole record's level rather than from a drift.",
+
+                    "key"  : "residual-trend",
+                    "link" : null,
+                    "name" : "A Slow Drift in Each Gauge's Error",
+
+                    "question":
+                        "Does a gauge's error against the satellite creep in one direction over time, as a sensor ages or its mount settles?",
+
+                    "tried":
+                        "Fitted a robust slope to each gauge's error over time on earlier cycles only, removed it only where the slope was clearly not zero, and pulled each slope toward the other gauges' typical slope.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A drifting gauge would carry a growing error that a fixed offset misses.",
 
                     "figures" : [],
                     "studies" : []
@@ -697,7 +719,7 @@
                 },
                 {
                     "found":
-                        "Every learner cut the error at the five anchor gauges by 0.2 to 0.4 cm on a 5.26 cm RMS, and none of the shuffled copies gained. The linear learners moved Eastport's datum to get there. The random forest and extra-trees gained 0.41 and 0.36 cm with every gauge held no worse, so those two stay open for a full test. None moved Machias or Bath beyond its uncertainty.",
+                        "With all 18 facts every learner cut the error at the five anchor gauges by 0.2 to 0.4 cm on a 5.26 cm RMS, and the linear learners moved Eastport's datum to get there. Without the three whole-record facts the random forest's gain fell from 0.41 to 0.24 cm and it moved the Bar Harbor datum, so it failed. Extra-trees kept a gain of 0.29 cm with every gauge held no worse, and its shuffled copy gained nothing, so it stays open for a full test.",
 
                     "key"  : "pass-conditions-learners",
                     "link" : null,
@@ -707,12 +729,34 @@
                         "Do the conditions on each pass, read before the gauge is, predict how far that pass will miss?",
 
                     "tried":
-                        "Fitted seven learners on the earlier cycles of every gauge together: lasso, ridge, elastic net, a random forest, extra-trees, nearest neighbors, and partial least squares. Each read 18 facts known at the pass, among them the sample count and spread, the distance across the swath, the predicted tide and its phase, wave height, air pressure, and the season, and the predicted miss was taken off the next cycle. A copy with each gauge's conditions shuffled in time ran beside each one.",
+                        "Fitted seven learners on the earlier cycles of every gauge together: lasso, ridge, elastic net, a random forest, extra-trees, nearest neighbors, and partial least squares, with a copy shuffling each gauge's conditions in time beside each one. The first version read 18 facts at the pass, but the predicted tide, its phase, and the land's motion each came from a fit over the gauge's or the GNSS station's whole record, later cycles included. Those were taken out, and the random forest and extra-trees were scored again on the 14 facts left: the sample count and spread, the distance across the swath and from the gauge, the gap between gauge readings, the frame change, wave height, air pressure, the atmosphere's effect on the water, and the season.",
 
                     "verdict": "open",
 
                     "why":
                         "Every accepted correction so far removes one fixed offset per gauge, and part of the miss that changes from pass to pass may follow the conditions on that pass.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "No curve helped. None moved the anchors or a test gauge by twice its uncertainty, and the curves on shuffled levels moved the Machias and Bath gauges about as much as the real ones did. The curve in the level relative to the tidal range made every test gauge worse and moved the anchors' datums off.",
+
+                    "key"  : "tide-level-curves",
+                    "link" : null,
+                    "name" : "Curves in the Tide Level",
+
+                    "question":
+                        "Does the error at a pass depend on how high the tide stands, in a way a straight line cannot follow?",
+
+                    "tried":
+                        "Fitted the residual against the tide level at the pass as a smooth curve, as a steadily rising or falling curve, as a curve for each gauge pulled toward the shared one, as a curve in the level relative to each gauge's tidal range, and as separate curves for the high-water and low-water halves. Each was fitted on the earlier cycles alone, with every gauge's own offset kept apart, and removed from the next cycle.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A gauge whose scale drifts near the top of its range, a sensor or harbor bottom that cuts off low water, or flats that the rising tide covers under the satellite's footprint would each make an error that bends with the level, which the earlier straight-line fits would average away.",
 
                     "figures" : [],
                     "studies" : []
@@ -1064,7 +1108,7 @@
                 },
                 {
                     "found":
-                        "The canceller gained 0.86 cm and the synthetic control 0.44, and no shuffle of the flyovers reached the canceller's gain in 9,999 tries. At gauges they were not fitted on, the beam gained 0.42 cm and cleared the transfer bar but not the strict one, while the synthetic control fell short (0.92 cm against 1.09). The cycles that would confirm them are not yet published.",
+                        "The canceller gained 0.86 cm and the synthetic control 0.44, and no shuffle of the flyovers reached the canceller's gain in 9,999 tries. At gauges they were not fitted on, the beam gained 0.42 cm and cleared the transfer bar but not the strict one, while the synthetic control fell short (0.92 cm against 1.09). The cycles that would confirm them are not yet published. Stacking five of these corrections with weights learned on earlier cycles cut the anchors' error from 5.32 to 4.78 cm and harmed no gauge, but a plain average of the same five cut it to 4.56 cm, so the learned weights add nothing, and since the five were chosen on these same cycles the gain stays a lead.",
 
                     "key"  : "same-overpass-forward",
                     "link" : null,
