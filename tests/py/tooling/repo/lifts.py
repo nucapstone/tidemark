@@ -44,6 +44,9 @@ MANIFEST = {
     "overrides"       : {"katex": "0.18.2"}
 }
 
+BUN_OUTDATED = [
+    "bun", "outdated", "--filter=tidemark", "--filter=@tidemark/site-tests", AGE
+]
 UPDATE = ["bun", "update", "--ignore-scripts", "--lockfile-only", AGE]
 
 NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
@@ -333,7 +336,7 @@ def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one
     aged   = (datetime.now(UTC) - timedelta(seconds=Site.window() + 3600)).isoformat()
     inside = (datetime.now(UTC) - timedelta(seconds=Site.window() - 3600)).isoformat()
     fp.register(
-        ["bun", "outdated", "--filter=!@tidemark/kit", AGE],
+        BUN_OUTDATED,
         stdout = f"{bar} Package {bar} Current {bar} Update {bar} Latest {bar}\n"
         f"{bar} vite {bar} 8.3.0 {bar} 8.3.3 {bar} 8.3.3 * {bar}\n"
         f"{bar} katex {bar} 0.18.2 {bar} 0.19.0 {bar} 0.19.0 {bar}\n"
@@ -761,7 +764,7 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
     and names each advisory the audit reports whose range leaves the latest
     release out.
     """
-    fp.register(["bun", "outdated", "--filter=!@tidemark/kit", AGE], stdout=drawn)
+    fp.register(BUN_OUTDATED, stdout=drawn)
     monkeypatch.setattr(
         Advisory,
         "audited",
@@ -807,10 +810,7 @@ def test_the_site_report_holds_no_lift_where_bun_outdated_draws_no_table(
     Asserts that output holding only the version line yields no lift and
     no error.
     """
-    fp.register(
-        ["bun", "outdated", "--filter=!@tidemark/kit", AGE],
-        stdout = "bun outdated v1.4.4\n"
-    )
+    fp.register(BUN_OUTDATED, stdout="bun outdated v1.4.4\n")
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 
     assert Site.read().lifts == ()
@@ -832,7 +832,7 @@ def test_the_site_report_raises_where_the_table_holds_no_row(
     Asserts that a table drawing no row raises an error naming `bun
     outdated`.
     """
-    fp.register(["bun", "outdated", "--filter=!@tidemark/kit", AGE], stdout=drawn)
+    fp.register(BUN_OUTDATED, stdout=drawn)
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 
     with raises(ValueError, match="`bun outdated`"):
@@ -890,6 +890,23 @@ def test_the_site_write_pins_each_release_and_refreshes_the_lockfile_where_one_l
 
     assert loads(manifest.read_text(encoding="utf-8")) == pinned
     assert fp.call_count(UPDATE) == updates
+
+
+def test_the_site_write_raises_where_a_lift_names_a_package_the_manifest_does_not_pin(
+    tree: TreeWriter
+):
+    """
+    Asserts that the write raises where a lift names a package
+    `docs/package.json` pins in neither its `catalog` nor its
+    `devDependencies`, as one the suite's own manifest pins would.
+    """
+    manifest = tree("docs/package.json", dumps(MANIFEST))
+    tree(".mise/config.toml", '[env]\nBUN_RELEASE_AGE = "259200"\n')
+
+    with raises(ValueError, match="holds no pin of is-even"):
+        Site(lifts=(lift(name="is-even", newest="1.0.0"),)).write(
+            manifest.parents[1]
+        )
 
 
 def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
