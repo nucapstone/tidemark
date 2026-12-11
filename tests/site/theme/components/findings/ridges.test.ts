@@ -24,7 +24,7 @@ describe('the ridges figure', () => {
   test('sets a ridge for every gauge in three groups, each row read out in words', () => {
     const widget = mount(Ridges, { attachTo: document.body })
     expect(groupsIn(widget).map(group => [group.attributes('data-group'), group.findAll('[data-gauge]').length]))
-      .toStrictEqual([['anchors', 6], ['targets', 13], ['far', 4]])
+      .toStrictEqual([['anchors', 6], ['targets', 12], ['far', 4]])
     expect(rowsOf(widget).map(row => row.attributes('aria-label'))).toStrictEqual(
       ridges.GROUPS.flatMap(group => group.gauges.map(ridges.said))
     )

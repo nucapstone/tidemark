@@ -63,16 +63,14 @@ export const traced: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
 export const crossing: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const traces = found.OPENS.traces
   const held   = traces.map(trace => found.clipped(trace.residual))
-  const [low, high] = [
-    Math.min(...held, 0, found.ANCHOR_OFFSET) - 5,
-    Math.max(...held, 0, found.ANCHOR_OFFSET) + 5
-  ]
+  const anchor = found.anchorOffsetOf(traces[0]!)
+  const [low, high] = [Math.min(...held, 0, anchor) - 5, Math.max(...held, 0, anchor) + 5]
   const xOf    = (index: number): number =>
     svg.lerp(x + 30, x + w - 30, traces.length === 1 ? 0.5 : index / (traces.length - 1))
   const yOf    = (value: number): number => svg.lerp(y + h - 50, y + 60, (value - low) / (high - low))
   return [
     svg.el('path', {
-      'd'                : svg.level(yOf(found.ANCHOR_OFFSET), x, x + w),
+      'd'                : svg.level(yOf(anchor), x, x + w),
       'stroke'           : pen.quiet,
       'stroke-dasharray' : '2 4',
       'stroke-width'     : 2
