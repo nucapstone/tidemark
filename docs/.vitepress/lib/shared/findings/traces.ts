@@ -7,7 +7,7 @@ import { centimeters }       from '../common/lengths.ts'
 import { LEVELS }            from '../command/sentences.ts'
 import { STATIONS }          from '../gauges/map/stations.ts'
 import { deviation, median } from '../heights/statistics.ts'
-import { GAUGES }            from '../residuals/residuals.ts'
+import { GAUGES, PAIRS }     from '../residuals/residuals.ts'
 
 export { centimeters, median }
 
@@ -60,7 +60,7 @@ export interface Stands {
  * what that step adds, beside the gauge's level, the residual, the height's
  * own uncertainty, the instant to the minute in UTC, the cycle, the pass, the
  * product it came from, the direction the satellite flew, and whether the
- * comparison's screen sets the pass aside at the gauge.
+ * comparison's screen sets the pass aside at the gauge, and the stream it flew in.
  */
 export interface Trace {
   readonly cycle       : number
@@ -77,6 +77,7 @@ export interface Trace {
   readonly residual    : number
   readonly screened    : boolean
   readonly station     : string
+  readonly stream      : string
   readonly time        : string
   readonly uncertainty : number
 }
@@ -116,6 +117,7 @@ export const TRACES: readonly Trace[] = shipped.passes.station.map((station, ind
   residual    : shipped.passes.residual[index]!,
   screened    : shipped.passes.screened[index]!,
   station,
+  stream      : shipped.passes.stream[index]!,
   time        : shipped.passes.time[index]!,
   uncertainty : shipped.passes.uncertainty[index]!
 }))
@@ -128,11 +130,20 @@ export function spreadOf(values: readonly number[]): Spread {
 }
 
 /**
- * The median anchor offset, the median over every anchor whose NAVD 88 offset
- * the comparison trusts of that anchor's median residual, in centimeters.
+ * The median anchor offset of each product and stream, the median over every
+ * anchor whose NAVD 88 offset the comparison trusts of that anchor's median
+ * residual for it, in centimeters.
  */
-export const ANCHOR_OFFSET =
-  median(GAUGES.filter(gauge => gauge.anchor && !gauge.uncertain).map(gauge => gauge.median))
+const ANCHOR_OFFSETS: ReadonlyMap<string, number> = new Map(
+  [...Map.groupBy(PAIRS.filter(pair => pair.anchor && !pair.uncertain), pair => `${pair.product} ${pair.stream}`)]
+    .map(([key, pairs]) => [key, median(pairs.map(pair => pair.median))])
+)
+
+/**
+ * The median anchor offset of the product and stream `trace` came from.
+ */
+export const anchorOffsetOf = (trace: Pick<Trace, 'product' | 'stream'>): number =>
+  ANCHOR_OFFSETS.get(`${trace.product} ${trace.stream}`)!
 
 /**
  * The Pearson correlation of `xs` with `ys`, and `NaN` where either holds no
@@ -239,6 +250,13 @@ export const passNamed = (trace: Trace): string => namedPass({ ...trace, heading
  */
 export const productOf = (trace: Pick<Trace, 'product'>): string =>
   LEVELS[trace.product]?.name ?? trace.product
+
+/**
+ * The words naming the median anchor offset of the product and stream a trace
+ * came from.
+ */
+export const anchorNamed = (trace: Pick<Trace, 'product' | 'stream'>): string =>
+  `Median anchor offset, ${productOf(trace)} ${trace.stream === 'reproc' ? 'reprocessed' : trace.stream}`
 
 /**
  * Rounds `trace`'s steps to tenths of a centimeter and stands each height on

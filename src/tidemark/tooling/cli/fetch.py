@@ -297,7 +297,10 @@ def gauges(
     the first month that differs on, with the readings it holds, fetches
     only the days that differ, and joins the files those fetches leave into
     one once they span 30 days or number 30. Under `--refresh`, it compares
-    the same tallies and then fetches the whole series again.
+    the same tallies and then fetches the whole series again. A day the
+    ERDDAP no longer holds any reading for keeps the readings the gauge
+    held, under `--refresh` as well, while a day it still answers replaces
+    them.
 
     Except under `--refresh`, it first reads through `gh`, with whichever
     login `gh` holds, the newest release the repository has published that
