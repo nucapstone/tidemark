@@ -541,8 +541,8 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
                 check       = ParityCheck,
                 message     = "no license or source: coops.tar.zst",
                 path        = "src/tidemark/site/citations/tables/licenses.toml",
-                pattern     = r'"catalog\.tar\.zst", "coops\.tar\.zst", ',
-                replacement = '"catalog.tar.zst", '
+                pattern     = r'"coops-predictions\.tar\.zst", "coops\.tar\.zst", ',
+                replacement = '"coops-predictions.tar.zst", '
             ),
             id = "asset-uncovered"
         ),

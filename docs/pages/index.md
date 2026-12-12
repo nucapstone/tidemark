@@ -1,5 +1,5 @@
 <div align="center">
-<img src="../assets/title.svg" alt="tidemark" width="640">
+<img src="../assets/identity/title.svg" alt="tidemark" width="640">
 </div>
 
 # Tidemark

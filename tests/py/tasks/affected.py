@@ -410,7 +410,9 @@ def mised(placed: Placer, repository: Repository) -> Repository:
     a task's `sources`, and places a `pytest` printing its arguments and
     exiting with the status in `STATUS`.
     """
-    for name in (".mise/lib/git.sh", ".mise/tasks/py/affected", ".mise/tasks/py/whole"):
+    for name in (
+        ".mise/tasks/repo/git.sh", ".mise/tasks/py/affected", ".mise/tasks/py/whole"
+    ):
         target = repository.root / name
         target.parent.mkdir(exist_ok=True, parents=True)
         copy2(ROOT / name, target)
@@ -452,7 +454,7 @@ def test_a_failing_run_of_every_test_leaves_the_failed_tests_to_py_affected(
         param({".mise/config.toml": f"{MISE}\n"}, True, id="mise"),
         param({"src/pkg/table.parquet": "t\n"}, True, id="table"),
         param({"src/pkg/font.ttf": "f\n"}, True, id="font"),
-        param({".github/scripts/page.j2": "j\n"}, True, id="template")
+        param({".mise/tasks/gha/page.j2": "j\n"}, True, id="template")
     ]
 )
 def test_a_change_to_a_file_every_test_reads_runs_every_test_once(
