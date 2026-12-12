@@ -17,10 +17,12 @@ function the `placed` fixture returns, which writes a stand-in for each
 command it names ahead of the real one on the path and returns the folder
 holding them, `Siter`, the type of the function the `sited` fixture returns,
 which registers the runs of `🌊 Pages` keeping the site, and `TreeWriter`,
-the type of the writer the `tree` fixture returns, which puts the text it is
-given at a path under a scratch checkout, beside `transcribed`, which writes
-the commands a task ran the way a snapshot of them reads, and `IDENTITY`,
-the options a commit in a scratch repository gives `git`.
+the type of the writer the `tree` fixture returns, which puts the text it
+is given at a path under a scratch checkout, beside `transcribed`, which
+writes the commands a task ran the way a snapshot of them reads, `IDENTITY`,
+the options a commit in a scratch repository gives `git`, and `MISE`, the
+settings a scratch `.mise/config.toml` holds so mise compares the contents
+of a task's `sources`.
 """
 
 from collections.abc import Callable, Iterable
@@ -47,6 +49,7 @@ IDENTITY = (
     "-c", "commit.gpgsign=false", "-c",
     "user.email=tests@tidemark.fyi", "-c", "user.name=Tidemark"
 )
+MISE = "[settings.task]\nsource_freshness_hash_contents = true\n"
 
 
 def transcribed(calls: Iterable[list[str]], bodies: Iterable[str] = ()) -> str:

@@ -3,6 +3,15 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Write the drawing in motion the README opens on to docs/assets/reel.gif from the modules that draw it"
 #MISE dir         = "docs"
+#MISE outputs     = ["../docs/assets/reel.gif"]
+#MISE sources     = [
+#MISE   ".vitepress/lib/**",
+#MISE   ".vitepress/theme/tailwind/**",
+#MISE   "bun.lock",
+#MISE   "package.json",
+#MISE   "../src/tidemark/site/identity/fonts/**",
+#MISE   "kit/**"
+#MISE ]
 
 node --input-type=module --eval '
   import { writeFileSync } from "node:fs"

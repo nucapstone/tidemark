@@ -11,10 +11,13 @@ data/gauges/gomofs/.
 
 The database downloads where the directory does not hold its cut yet, or under  
 --refresh in any case, and is kept only once its SHA-256 digest matches the one 
-it first gave. Each station's predictions download for each year its directory  
-does not hold. Each gauge's GoMOFS fields download for the hours on either side 
-of each look the pass schedule lists there that the fetched passes hold,        
-wherever its directory does not hold them and NCEI's archive does.              
+it first gave. Where --refresh is not set, each station's predictions first seed
+from the newest release the repository has published that carries them, printing
+a line naming the release or a notice naming why it seeded none, and download   
+for each year its directory still does not hold. The database stays local, since
+a release carries none of it. Each gauge's GoMOFS fields download for the hours 
+on either side of each look the pass schedule lists there that the fetched      
+passes hold, wherever its directory does not hold them and NCEI's archive does. 
 
 Closes on Fetched or Kept beside data/gauges/, over a ledger naming the cut's   
 nodes, each station's years, and each gauge's hours, and exits 1 when a server  
@@ -300,11 +303,11 @@ and the fields to.
 │                              on the 250 meter grid, meaning PO.DAAC's Level  │
 │                              2 Unsmoothed file and AVISO's Level 3           │
 │                              Unsmoothed product, bounding radius_m as well.  │
-│                              The default of 50,000 meters is the radius      │
-│                              Vega-Gimenez and colleagues took their median   │
-│                              within for this product as for the 2 km one,    │
-│                              counting a pass only where it held valid data   │
-│                              within 10 km. [default: 50000]                  │
+│                              The default of 10,000 meters is the farthest    │
+│                              from a gauge that any reading of this product   │
+│                              takes a sample, the radius of the example the   │
+│                              methods page opens on, so no sample past it is  │
+│                              fetched or stored. [default: 10000]             │
 │ --window-minutes INT         The most minutes apart the gauge readings on    │
 │                              either side of a pass may sit for the pass to   │
 │                              take the level interpolated between them, by    │

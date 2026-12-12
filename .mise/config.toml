@@ -46,8 +46,8 @@ timeout     = "5s"
 
 [doctor.checks.lockfile]
 depends     = ["jq"]
-description = "`uv.lock`, `bun.lock`, and each task script's own lockfile resolve what their manifests declare, `pyproject.toml` and `.mise/config.toml` hold new releases out for the same number of days, `.mise/mise.lock` passes `mise lock --check` and locks no tool or version `.mise/config.toml` has dropped and no tool mise fails to resolve, each dependency in `docs/package.json`, `docs/kit/package.json`, and `tests/site/package.json` pins an exact version, no published advisory names a package version `uv.lock`, a script's lockfile, or `bun.lock` pins or a tool version `.mise/config.toml` pins, beyond one `AUDIT_IGNORE` lists while no release patches it, `mise audit` leaves no pinned tool unchecked, and `docs/public/mise` is the installer `mise generate install-script` writes for the `min_version` `.mise/config.toml` sets"
-hint        = "Where the check names `mise lock`, run it, which adds each tool the lockfile lacks and prunes each tool or version no config declares, then delete by hand any section it keeps for a tool the config now names another way, and where it names the two windows, set `exclude-newer` in `pyproject.toml` and `BUN_RELEASE_AGE` in `.mise/config.toml` to the same number of days, and otherwise run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package or a tool a published advisory names to the version the advisory gives as fixed, deleting the advisory from `AUDIT_IGNORE` where the check names it. Where `gh` holds no login, run `gh auth login`, since the check reads each advisory `AUDIT_IGNORE` lists through `gh api`. Where `uv audit`, `bun audit`, or `mise audit` could not reach its advisory database, or mise failed to resolve a tool, rerun once the network is back, and where the check names a tool `mise audit` left unchecked, name it in `.mise/config.toml` through a backend `mise audit` covers, such as `aqua`. Where the check names a dependency that pins no exact version, pin it at the version `bun.lock` records. Where the check names `docs/public/mise`, run the `mise generate install-script` command it prints."
+description = "`uv.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, `pyproject.toml` and `.mise/config.toml` hold new releases out for the same number of days, `.mise/mise.lock` passes `mise lock --check` and locks no tool or version `.mise/config.toml` has dropped and no tool mise fails to resolve, each dependency in `docs/package.json`, `docs/kit/package.json`, and `tests/site/package.json` pins an exact version, no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins or a tool version `.mise/config.toml` pins, beyond one `AUDIT_IGNORE` lists while no release patches it, `mise audit` leaves no pinned tool unchecked, and `docs/public/mise` is the installer `mise generate install-script` writes for the `min_version` `.mise/config.toml` sets"
+hint        = "Where the check names `mise lock`, run it, which adds each tool the lockfile lacks and prunes each tool or version no config declares, then delete by hand any section it keeps for a tool the config now names another way, and where it names the three windows, set `exclude-newer` in `pyproject.toml`, and `BUN_RELEASE_AGE` and `minimum_release_age` in `.mise/config.toml`, to the same number of days, and otherwise run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package or a tool a published advisory names to the version the advisory gives as fixed, deleting the advisory from `AUDIT_IGNORE` where the check names it. Where `gh` holds no login, run `gh auth login`, since the check reads each advisory `AUDIT_IGNORE` lists through `gh api`. Where `uv audit`, `bun audit`, or `mise audit` could not reach its advisory database, or mise failed to resolve a tool, rerun once the network is back, and where the check names a tool `mise audit` left unchecked, name it in `.mise/config.toml` through a backend `mise audit` covers, such as `aqua`. Where the check names a dependency that pins no exact version, pin it at the version `docs/bun.lock` records. Where the check names `docs/public/mise`, run the `mise generate install-script` command it prints."
 run         = "mise run lock:check"
 timeout     = "30s"
 
@@ -101,7 +101,8 @@ UV_LOCKED                 = "1"
 _.path                    = ".mise/bin"
 
 [settings]
-auto_install = false
+auto_install        = false
+minimum_release_age = "3d"
 
 [settings.task]
 source_freshness_hash_contents = true
@@ -128,7 +129,7 @@ depends     = ["setup:install"]
 description = "Install the tools and the site's dependencies, then replay the release `--replay` names"
 quiet       = true
 raw         = true
-run         = "{% if usage.replay %}mise run site:replay {{ usage.replay }}{% endif %}"
+run         = "{% if usage.replay %}tidemark replay {{ usage.replay }}{% endif %}"
 usage       = 'flag "--replay <tag>" help="The release tag to replay once the setup finishes"'
 
 [tasks."setup:install"]
@@ -140,11 +141,12 @@ run         = "mise install && mise run site:install"
 locked = true
 
 [tools]
-"aqua:jqlang/jq"          = "1.8.2"
-"aqua:lycheeverse/lychee" = "0.24.2"
-bun                       = "1.4.4"
-gh                        = "2.104.0"
-node                      = "26.13.1"
-python                    = "3.15.2"
-uv                        = "0.13.13"
-zizmor                    = "1.32.0"
+"aqua:jqlang/jq"              = "1.8.2"
+"aqua:lycheeverse/lychee"     = "0.24.2"
+"aqua:suzuki-shunsuke/pinact" = "5.0.2"
+bun                           = "1.4.4"
+gh                            = "2.104.0"
+node                          = "26.13.1"
+python                        = "3.15.2"
+uv                            = "0.13.13"
+zizmor                        = "1.32.0"

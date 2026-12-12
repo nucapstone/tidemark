@@ -7,9 +7,10 @@ window=$(
 import re, tomllib
 uv = tomllib.load(open("pyproject.toml", "rb"))["tool"]["uv"].get("exclude-newer")
 bun = tomllib.load(open(".mise/config.toml", "rb"))["env"].get("BUN_RELEASE_AGE")
+mise = tomllib.load(open(".mise/config.toml", "rb")).get("settings", {}).get("minimum_release_age")
 days = re.fullmatch(r"P(\d+)D", str(uv))
-if not days or str(int(days[1]) * 86400) != bun:
-    print(f"pyproject.toml sets exclude-newer at {uv} and .mise/config.toml sets BUN_RELEASE_AGE at {bun} seconds, so set both to the same number of days")
+if not days or str(int(days[1]) * 86400) != bun or f"{days[1]}d" != mise:
+    print(f"pyproject.toml sets exclude-newer at {uv}, and .mise/config.toml sets BUN_RELEASE_AGE at {bun} seconds and minimum_release_age at {mise}, so set all three to the same number of days")
 '
 )
 [[ -z "$window" ]] || { echo "$window" >&2; exit 1; }

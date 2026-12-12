@@ -426,7 +426,7 @@ mise run data:fetch:swot --release 1.1.0
 
 Fetches what each gauge's head reads into `data/gauges/`, as the `heads` setting names them: the EC2015 tidal database Szpilka and colleagues computed, cut to the box around every gauge's reach into `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each harmonic station a head read from NOAA reads, each year from SWOT's launch on into `data/gauges/predictions/`, and the water level GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut from NCEI's archive to the box around the gauge's reach into `data/gauges/gomofs/`.
 
-The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Each station's predictions download for each year its directory does not hold. Each gauge's GoMOFS fields download for the hours on either side of each look the pass schedule lists there that the fetched passes hold, wherever its directory does not hold them and NCEI's archive does.
+The database downloads where the directory does not hold its cut yet, or under `--refresh` in any case, and is kept only once its SHA-256 digest matches the one it first gave. Where `--refresh` is not set, each station's predictions first seed from the newest release the repository has published that carries them, printing a line naming the release or a notice naming why it seeded none, and download for each year its directory still does not hold. The database stays local, since a release carries none of it. Each gauge's GoMOFS fields download for the hours on either side of each look the pass schedule lists there that the fetched passes hold, wherever its directory does not hold them and NCEI's archive does.
 
 Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger naming the cut's nodes, each station's years, and each gauge's hours, and exits 1 when a server refuses a request or cuts an answer short past the last retry, when the database answers with bytes whose digest differs, or when a GoMOFS file holds another instant than its name reads.
 
@@ -472,7 +472,7 @@ tidemark fetch tides [OPTIONS]
 | `--spread-gauges` | Text, any number of times | Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']` | *The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias* |
 | `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
 | `--uncertainty` | One of `analytic`, `bootstrap`, `swot` | Default `bootstrap` | *The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way* |
-| `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km* |
+| `--unsmoothed-reach-m` | A whole number | Default `10000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 10,000 meters is the farthest from a gauge that any reading of this product takes a sample, the radius of the example the methods page opens on, so no sample past it is fetched or stored* |
 | `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart, since an interpolation across a longer gap spans an outage rather than the time between two readings* |
 | `--refresh` | No value | Off | *Download the database again, replacing the cut held* |
 
@@ -668,6 +668,7 @@ Packs the files each source's fetch keeps under `data/` into the Zstandard tars 
 - `catalog.tar.zst`, the answers the NERACOOS ERDDAP, NOAA, and the USGS gave the last rebuild of the station catalog, beside their manifest and their index, from which `tidemark catalog --check` rebuilds it
 - `coast.tar.zst`, the cut of the OpenStreetMap coastline beside its manifest
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
+- `coops-predictions.tar.zst`, NOAA's predicted tide at each station a head reads, each station's manifest and years
 - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS ERDDAP serves
 - `usgs.tar.zst`, every USGS gauge's manifest and ranges
 - `geoid.tar.zst`, the GEOID18 grid beside its manifest
@@ -751,6 +752,33 @@ Open the talk at the second beat of its seventh slide:
 tidemark present 1.0 --slide 7.2
 ```
 
+### `tidemark replay`
+
+Replays the release `tag` names, or the working tree's changes where it names none, in a clone of the tag kept under `.cache/replay/`, or in a clone over the local store where no tag is given. Prepares the clone, runs the step `site:replay:seed` while the clone installs its toolchain and packages, then the steps `site:replay:check`, `site:replay:build`, and `site:replay:compare`, each skipped where its outputs are current, prints whether every check passed, naming each that failed, beside how many differing files feed no visual, and then serves the rebuild beside the release's site, where a release carries one.
+
+Exits 1 where a step fails or a check failed, and 75, the `EX_TEMPFAIL` of `sysexits.h`, where another process holds a port the replay serves on.
+
+```console
+tidemark replay [OPTIONS] [ARGS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `TAG` | Text | Optional | *The release to replay, by its tag* |
+| `--check` | No value | Off | *Print the verdict and serve nothing, checking only that no other process holds a port the replay serves on* |
+
+Replay a release, then serve its rebuild beside its site:
+
+```bash
+tidemark replay 1.2.0
+```
+
+Replay the working tree's changes and print the verdict, serving nothing:
+
+```bash
+tidemark replay --check
+```
+
 ### `tidemark run`
 
 Computes every analysis step but the sweep of the height's settings and the tables reading it, which a run computes only where it names them, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.
@@ -800,7 +828,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--spread-gauges` | Text, any number of times | Default `['Hohonu_tide_Bath_ME', 'Hohonu_tide_Machias_radar', 'Hohonu_tide_Machias_ultrasonic']` | *The gauges on tidal rivers a setting of the height is scored on apart from the anchors, by the spread of their residuals beside their datum, since an error in a gauge's survey moves only their mean, by default Bath and the two sensors at Machias* |
 | `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`, any number of times | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
 | `--uncertainty` | One of `analytic`, `bootstrap`, `swot` | Default `bootstrap` | *The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way* |
-| `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km* |
+| `--unsmoothed-reach-m` | A whole number | Default `10000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 10,000 meters is the farthest from a gauge that any reading of this product takes a sample, the radius of the example the methods page opens on, so no sample past it is fetched or stored* |
 | `--window-minutes` | A whole number | Default `30` | *The most minutes apart the gauge readings on either side of a pass may sit for the pass to take the level interpolated between them, by default 30, where Fan and colleagues interpolate between readings 6 minutes apart, since an interpolation across a longer gap spans an outage rather than the time between two readings* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 

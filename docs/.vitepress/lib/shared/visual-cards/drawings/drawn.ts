@@ -41,6 +41,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'pass-lanes'      : findings.lanes,
   'passes-kept'     : products,
   'plate'           : plate,
+  'portland-passes' : findings.portland,
   'rail'            : rail,
   'residuals'       : anchors.residualsOf,
   'ridges'          : findings.ridges,

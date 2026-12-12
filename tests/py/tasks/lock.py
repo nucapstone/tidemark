@@ -217,16 +217,17 @@ def test_a_dependency_escaping_its_name_fails_the_task_at_the_first_line(
     Pins that the task names the first line of the manifest where no line
     holds a loose dependency's name as JSON prints it, rather than passing.
     """
-    audited.drift(
-        "docs/package.json",
-        r'"@types/d3-random"(\s*): "[^"]+"',
-        r'"@types\\/d3-random"\1: "^4"'
-    )
+    for _ in range(2):
+        audited.drift(
+            "docs/package.json",
+            r'"@types/culori"(\s*): "[^"]+"',
+            r'"@types\\/culori"\1: "^4"'
+        )
     ran = checked(audited)
 
     assert (ran.returncode, ran.stderr) == (
         1,
-        "docs/package.json:1 declares @types/d3-random at ^4, "
+        "docs/package.json:1 declares @types/culori at ^4, "
         "so pin one exact version\n"
     )
 
@@ -265,7 +266,7 @@ def test_a_dependency_split_from_its_version_fails_the_task_naming_its_line(
         param("docs/package.json", "culori", "^4", id="site-range"),
         param("docs/package.json", "vue", "latest", id="site-tag"),
         param("docs/package.json", "vitest", "5.0.3 || 6", id="site-union"),
-        param("tests/site/package.json", "vitest", "^5", id="suite-range")
+        param("tests/site/package.json", "happy-dom", "^21", id="suite-range")
     ]
 )
 def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
@@ -299,7 +300,7 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
 
 
 @mark.parametrize(
-    "file, pattern, replacement, uv, bun",
+    "file, pattern, replacement, uv, bun, mise",
     [
         param(
             ".mise/config.toml",
@@ -307,6 +308,7 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
             '"86400"',
             "P3D",
             "86400",
+            "3d",
             id = "a shorter site window"
         ),
         param(
@@ -315,30 +317,41 @@ def test_a_dependency_pinning_no_exact_version_fails_the_task_naming_its_line(
             '"P1D"',
             "P1D",
             "259200",
+            "3d",
             id = "a shorter uv window"
+        ),
+        param(
+            ".mise/config.toml",
+            'minimum_release_age = "3d"',
+            'minimum_release_age = "1d"',
+            "P3D",
+            "259200",
+            "1d",
+            id = "a shorter mise window"
         )
     ]
 )
-def test_two_release_windows_that_differ_fail_the_task_naming_both_files(
+def test_release_windows_that_differ_fail_the_task_naming_the_three_files(
     audited     : Copy,
     bun         : str,
     file        : str,
+    mise        : str,
     pattern     : str,
     replacement : str,
     uv          : str
 ):
     """
-    Pins that the task fails where the window `pyproject.toml` sets and
-    the one `.mise/config.toml` sets differ, naming both files and the two
-    windows.
+    Pins that the task fails where the windows `pyproject.toml` and
+    `.mise/config.toml` set differ, naming both files and the three windows.
     """
     audited.drift(file, pattern, replacement)
     ran = checked(audited)
 
     assert ran.returncode == 1
     assert ran.stderr == (
-        f"pyproject.toml sets exclude-newer at {uv} and .mise/config.toml sets "
-        f"BUN_RELEASE_AGE at {bun} seconds, so set both to the same number "
+        f"pyproject.toml sets exclude-newer at {uv}, and .mise/config.toml sets "
+        f"BUN_RELEASE_AGE at {bun} seconds and minimum_release_age at {mise}, "
+        "so set all three to the same number "
         "of days\n"
     )
 
@@ -405,7 +418,7 @@ def test_a_loose_override_passes_the_task(audited: Copy, calls: Calls):
 @mark.parametrize(
     "failing",
     [
-        param("bun audit --cwd docs", id="site"),
+        param("bun audit *", id="site"),
         param(AUDIT, id="tools"),
         param(CHECK, id="check"),
         param(GENERATE, id="installer"),
@@ -1056,8 +1069,8 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
         [
             "bun audit --cwd docs",
             (
-                "bun install --cwd docs --minimum-release-age=259200 "
-                "--dry-run --frozen-lockfile"
+                "bun install --cwd docs --minimum-release-age=259200 --dry-run "
+                "--frozen-lockfile"
             ),
             AUDIT,
             CHECK,

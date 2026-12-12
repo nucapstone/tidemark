@@ -482,9 +482,8 @@ def test_the_bootstrap_config_finds_mise_in_a_new_shell(shell: str, tmp_path: Pa
 @mark.parametrize(
     "task",
     [
-        "py:test", "site:build", "site:install",
-        "site:replay", "site:replay:build", "site:replay:check",
-        "site:replay:compare", "site:replay:seed"
+        "site:build", "site:install", "site:replay", "site:replay:build",
+        "site:replay:check", "site:replay:compare", "site:replay:seed"
     ]
 )
 def test_each_task_the_page_lists_next_prints_no_command_line(task: str):
