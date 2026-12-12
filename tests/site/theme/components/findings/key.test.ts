@@ -34,6 +34,15 @@ const measuring = (): void => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
 }
 
+/**
+ * Stands in a new canvas, apart from any set before it, each detail as wide
+ * as its letters at `width` apiece.
+ */
+const standing = (width: number): void => {
+  const pen = { font: '', measureText: (detail: string) => ({ width: detail.length * width }) }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
+}
+
 describe('a gauge’s detail measured for the filter', () => {
   beforeEach(async () => {
     vi.resetModules()
@@ -59,6 +68,22 @@ describe('a gauge’s detail measured for the filter', () => {
     const first = capsWidth('2026-09-19')
     EACH.width = 12
     expect([first, capsWidth('2026-09-19'), capsWidth('2026-09-20')]).toStrictEqual([90, 90, 120])
+  })
+
+  test('measures a new detail on the canvas the page holds now, whatever canvas measured the one before', () => {
+    void facing()
+    standing(9)
+    const first = capsWidth('2026-09-19')
+    standing(7)
+    expect([first, capsWidth('2026-09-20')]).toStrictEqual([90, 70])
+  })
+
+  test('measures nothing where the page gives no canvas, then measures once it gives one', () => {
+    void facing()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const none = capsWidth('2026-09-19')
+    standing(9)
+    expect([none, capsWidth('2026-09-19')]).toStrictEqual([0, 90])
   })
 })
 
