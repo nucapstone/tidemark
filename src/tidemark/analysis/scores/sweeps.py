@@ -30,7 +30,7 @@ The columns naming one pass at one gauge.
 PASSES = 100
 """
 The most passes over one gauge a sweep reads the samples of at once, about
-four million samples within 20 km of an open-coast gauge, so a read holds
+four million samples within 10 km of an open-coast gauge, so a read holds
 under a gigabyte and the sweep stays under the memory the `heights` step
 takes.
 """

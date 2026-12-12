@@ -501,8 +501,8 @@ class AvisoSubset(Parts):
     pace: ClassVar[tuple[float, float]] = (13, 115)
     """
     The megabytes one pass's request downloads beside the seconds it spends
-    fetching them, measured on cycle 52, pass 270 within the default reach
-    of 50 km, which its part holds in about 5.2 MB once compressed.
+    fetching them, measured on cycle 52, pass 270 within a reach of 50 km,
+    which its part holds in about 5.2 MB once compressed.
     """
 
     pack: ClassVar[Pack] = Pack.SWOT_L3_UNSMOOTHED

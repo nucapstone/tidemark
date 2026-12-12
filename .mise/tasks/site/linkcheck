@@ -3,6 +3,17 @@
 #MISE depends     = ["site:build"]
 #MISE description = "Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists"
 #MISE dir         = "docs"
+#MISE sources     = [
+#MISE   ".vitepress/dist/**",
+#MISE   ".vitepress/lib/shared/site/**",
+#MISE   "../.github/CONTRIBUTING.md",
+#MISE   "../.github/README.md",
+#MISE   "../.mise/config.toml",
+#MISE   "../CITATION.cff",
+#MISE   "package.json",
+#MISE   "../pyproject.toml",
+#MISE   "classroom/**"
+#MISE ]
 #USAGE flag "--online" help="Check every external address as well, over the network"
 #USAGE arg "[options]..." var=#true help="Options lychee reads"
 

@@ -188,6 +188,19 @@ def test_a_radius_reaching_past_the_reach_is_refused(field: str):
         PipelineConfig(radius_m=50_000, **reaches | {field: 40_000})
 
 
+@mark.usefixtures("data")
+def test_the_default_reaches_keep_each_grid_within_the_distance_it_is_read():
+    """
+    Asserts that a fetch keeps the 2 km samples within 50 km and the 250
+    meter samples within 10 km of a gauge by default, with the default
+    radius inside both.
+    """
+    config = PipelineConfig()
+
+    assert (config.reach_m, config.unsmoothed_reach_m) == (50_000, 10_000)
+    assert config.radius_m <= config.unsmoothed_reach_m
+
+
 @mark.parametrize(
     "field",
     ["min_coast_distance_m", "radius_m", "reach_m", "unsmoothed_reach_m"]
