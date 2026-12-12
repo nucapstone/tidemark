@@ -140,12 +140,12 @@ class SyncCheck(Check):
                     "installs through bun without --frozen-lockfile or "
                     "--lockfile-only"
                 )
-            if args[:1] == ("bun",) and args[1:2] in (
-                ("add",),
-                ("install",),
-                ("outdated",),
-                ("update",)
-            ) and not any(
+            if args[:2] in {
+                ("bun", "add"),
+                ("bun", "install"),
+                ("bun", "outdated"),
+                ("bun", "update")
+            } and not any(
                 arg.startswith("--minimum-release-age=") for arg in args
             ):
                 return "resolves through bun without --minimum-release-age"

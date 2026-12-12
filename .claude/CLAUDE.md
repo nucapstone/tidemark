@@ -206,7 +206,7 @@ Run the call-site sweep before changing any public-facing signature, so the chan
 
 ## Git Workflow
 
-All branches are created from `main` and merge back to `main` as one squash commit, which takes the PR title as its title and the PR body as its message, with GitHub appending the PR number (*`[12] Build the gauge catalog with positions and datums (#15)`*). `.github/settings.toml` declares the merge settings and `.github/rulesets/main.json` the protection on `main`, both applied by `mise run gha:sync:rulesets`. The worktree recipes and the push-and-open-PR recipe live in `.claude/docs/git-workflow.md`, and the recipes for reading a published asset back off GitHub at `.claude/docs/gh-retrieval.md`.
+All branches are created from `main` and merge back to `main` as one squash commit, which takes the PR title as its title and the PR body as its message, with GitHub appending the PR number (*`[12] Build the gauge catalog with positions and datums (#15)`*). `.github/settings.toml` declares the merge settings and its `[rulesets.main]` table the protection on `main`, both applied by `mise run gha:sync:rulesets`. The worktree recipes and the push-and-open-PR recipe live in `.claude/docs/git-workflow.md`, and the recipes for reading a published asset back off GitHub at `.claude/docs/gh-retrieval.md`.
 
 ### Branch Naming
 
@@ -294,13 +294,14 @@ No two `docs/` trees collide, in that `.claude/docs/` holds the agent references
 | **Pin** | **Value** | **Note** |
 |---|---|---|
 | `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
-| `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
+| `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site |
+| `aqua:suzuki-shunsuke/pinact` | `5.0.2` | The Action pinner `lock:lift` moves each pinned commit and its version comment |
 | `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
 | `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
 | `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.15.2` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `uv` | `0.13.13` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
-| `zizmor` | `1.32.0` | The workflow auditor `gha:lint` runs over `.github/`, one checksummed binary installed through mise's aqua backend, the backend mise's registry lists first for the short name |
+| `zizmor` | `1.32.0` | The workflow auditor `gha:lint` runs over `.github/` |
 
 <!-- /tidemark-pins -->
 

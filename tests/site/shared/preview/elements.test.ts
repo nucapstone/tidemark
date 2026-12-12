@@ -7,7 +7,7 @@ import * as elements                             from '../../../../docs/.vitepre
 import { PREVIEW }                               from '../../../../docs/.vitepress/lib/shared/preview/schemas.ts'
 import { KIT, type Laid, decoded, laid, worded } from '../../common/preview/preview.ts'
 
-const LOGO = KIT.marks['docs/assets/logo.svg']
+const LOGO = KIT.marks['docs/assets/identity/logo.svg']
 
 describe('mixing two colors', () => {
   it.each([

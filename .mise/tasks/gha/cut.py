@@ -54,7 +54,7 @@ class Draft:
         """
         return (
             "Replay this release's data and site from a clone of its tag with "
-            f"`mise run site:replay -- {self.version}`."
+            f"`tidemark replay {self.version}`."
         )
 
     def create(self) -> str:
