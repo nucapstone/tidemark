@@ -1,14 +1,10 @@
 """
 Holds the records the `lock:lift` task reads out of what each manager and
-each audit reports, meaning `Published`, the latest release `gh release
-view` names for a GitHub repository, `Tags`, the commit each of its tags
-names as `git ls-remote` lists them, `Remote`, one version `mise ls-remote`
-lists for a tool, `Pylock`, the lockfile `uv pip compile` writes in the
-format PEP 751 sets out, `Vulnerability`, one advisory `uv audit` reports,
-and `Advisory`, one advisory `bun audit` reports, beside `audit`, which
-reads either audit's report. `Published` reads through `GhCall` from
-`task_io`, which the editable install puts on the path, so the module
-imports only inside a checkout.
+each audit reports, meaning `Remote`, one version `mise ls-remote` lists for
+a tool, `Pylock`, the lockfile `uv pip compile` writes in the format PEP 751
+sets out, `Vulnerability`, one advisory `uv audit` reports, and `Advisory`,
+one advisory `bun audit` reports, beside `audit`, which reads either audit's
+report.
 """
 
 from collections.abc import Iterable, Sequence
@@ -17,7 +13,6 @@ from pathlib         import Path
 from pydantic        import AliasPath, BaseModel, Field
 from pydantic_core   import from_json
 from subprocess      import check_output, run
-from task_io         import GhCall
 from tomllib         import loads
 from typing          import Any, Self
 
@@ -76,32 +71,6 @@ class Distribution(BaseModel, extra="ignore", frozen=True):
     uploaded: datetime | None = Field(default=None, validation_alias="upload-time")
 
 
-class Published(BaseModel, extra="ignore", frozen=True):
-    """
-    The latest release a GitHub repository publishes, as `gh release view`
-    describes it, which leaves out a draft and a prerelease.
-    """
-
-    published : datetime = Field(validation_alias="publishedAt")
-    tag       : str      = Field(validation_alias="tagName")
-
-    @classmethod
-    def latest(cls, repository: str) -> Self:
-        """
-        Reads the latest release of `repository`, named as `owner/name`.
-        """
-        return cls.model_validate(
-            GhCall.of(
-                "release",
-                "view",
-                "--json",
-                "publishedAt,tagName",
-                "--repo",
-                repository
-            ).read()
-        )
-
-
 class Remote(BaseModel, extra="ignore", frozen=True):
     """
     One version of a tool as `mise ls-remote --json` lists it, beside the
@@ -122,43 +91,6 @@ class Remote(BaseModel, extra="ignore", frozen=True):
                 check_output(["mise", "ls-remote", "--json", tool, prefix], text=True)
             )
         ]
-
-
-class Tags(BaseModel, extra="forbid", frozen=True):
-    """
-    The commit each tag of a GitHub repository names, as `git ls-remote
-    --tags` lists them, which follows an annotated tag's own object with the
-    commit it names under the tag's name and `^{}`.
-    """
-
-    commits: frozendict[str, str]
-
-    @classmethod
-    def listed(cls, repository: str) -> Self:
-        """
-        Lists every tag `repository`, named as `owner/name`, carries.
-        """
-        listed = check_output(
-            ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
-            text = True
-        )
-        return cls(
-            commits = {
-                ref.removeprefix("refs/tags/").removesuffix("^{}"): commit
-                for commit, ref in (line.split("\t") for line in listed.splitlines())
-            }
-        )
-
-    def naming(self, commit: str) -> str:
-        """
-        Names `commit` by the longest tag carrying it, which is the most
-        specific, or by the commit itself where no tag carries it.
-        """
-        return max(
-            (tag for tag, named in self.commits.items() if named == commit),
-            default = commit,
-            key     = len
-        )
 
 
 class Vulnerability(BaseModel, extra="ignore", frozen=True):

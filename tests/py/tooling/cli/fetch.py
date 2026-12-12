@@ -6,8 +6,7 @@ it reads or asks for and the table it writes, and the names and the answers
 each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
 the closing each of the two prints once it fetches or keeps, the stations
 `tides` fetches the predictions of and the gauges it fetches GoMOFS's water
-level around, its closing and the refusals it names, and the code digests
-the samples record of each case reads.
+level around, and its closing and the refusals it names.
 """
 
 from collections.abc    import Callable, Iterable, Sequence
@@ -24,7 +23,7 @@ from hashlib            import sha256
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from pyarrow            import ArrowInvalid
-from pytest             import MonkeyPatch, Pytester, Subtests, fixture, mark, param, raises
+from pytest             import MonkeyPatch, Subtests, fixture, mark, param, raises
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
@@ -54,7 +53,6 @@ from tidemark.sources.storage.releases   import Credit, Pack
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacements, Source, Store
 from tidemark.sources.swot.exceptions    import Truncated
 from tidemark.sources.swot.origins       import Origins
-from tidemark.sources.swot.samples       import Sampling
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Granule, Listing, Subset
 from tidemark.tooling.cli                import fetch, login
@@ -1948,6 +1946,56 @@ def test_fetch_reads_no_release_under_refresh_or_for_erddap_gauges_alone(
     assert not release.calls
 
 
+def test_fetching_the_tides_seeds_each_station_s_years_from_the_newest_release(
+    data         : Store,
+    monkeypatch  : MonkeyPatch,
+    released     : Releasing,
+    time_machine : TimeMachineFixture,
+    tmp_path     : Path
+):
+    """
+    Asserts that `tidemark fetch tides` on a store holding no prediction
+    seeds each year of Seavey Island and Fort Point the newest release
+    holds and asks the Data API only for the current year, which the release
+    predates.
+    """
+    time_machine.move_to(utc(2026, 6, 1), tick=False)
+    stations = [CoopsPredictions(station=each) for each in ("8419870", "8423898")]
+
+    for each in stations:
+        Store.prepare(each.directory, each)
+
+        for year in range(2022, 2026):
+            DataFrame({"time": [utc(year, 1, 1)], "tide": [1.0]}).write_parquet(
+                each.path(year)
+            )
+
+    tar = tarred(
+        Pack.COOPS_PREDICTIONS,
+        *(each.directory for each in stations),
+        directory = tmp_path,
+        root      = data.root
+    )
+
+    for each in stations:
+        rmtree(each.directory)
+
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    released(carried={Pack.COOPS_PREDICTIONS: tar})
+    asked = MagicMock()
+    monkeypatch.setattr(CoopsPredictions, "save", asked)
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+
+    assert invoke("fetch", "tides").code == 0
+    assert [len(each.written) for each in stations] == [4, 4]
+    assert asked.call_args_list == [call(2026)] * 2
+
+
 def unseeded(*variants: Variant) -> str:
     """
     Writes the notice the seed of each Level 2 file `variants` names prints
@@ -1955,31 +2003,6 @@ def unseeded(*variants: Variant) -> str:
     no release, as `CliRun.unwrapped` reads them.
     """
     return " ".join(unreleased(Subset.packs[variant]) for variant in variants)
-
-
-def fetches(
-    expert     : str = closing(Variant.EXPERT, fetched=2, samples=12),
-    unsmoothed : str = closing(
-        fetched = 2,
-        samples = 24,
-        variant = Variant.UNSMOOTHED
-    ),
-    seeded     : tuple[Variant, ...] = (Variant.EXPERT, Variant.UNSMOOTHED)
-) -> str:
-    """
-    Writes what a fetch of both Level 2 files prints, as `CliRun.unwrapped`
-    reads it: the notice of each file `seeded` names, why its seed seeded no
-    pass, then the closing of the Expert file, then that of the Unsmoothed
-    file, each a first fetch of both passes unless a case names another,
-    then the page that explains the passes and the task that reads them
-    next.
-    """
-    return (
-        "^"
-        + "".join(f"{escape(unseeded(variant))} " for variant in seeded)
-        + f"{expert} {unsmoothed} "
-        + r"Read tidemark\.fyi/data/swot Next mise run data:schedule$"
-    )
 
 
 @mark.parametrize("lacking", [False, True], ids=["whole", "a recorded part lacking"])
@@ -2250,60 +2273,7 @@ def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing
     )
 
 
-@mark.afresh
-def test_sampling_reads_the_digests_once_for_the_worker(
-    monkeypatch : MonkeyPatch,
-    pytester    : Pytester
-):
-    """
-    Asserts that two cases in two modules under the command tests' conftest
-    take one reading of the code digests between them, as `Sampling.sourced`
-    hands each one.
-    """
-    case = """
-        from read import read
-
-        from tidemark.sources.swot.samples import Sampling
-
-        def test_case():
-            read.append(Sampling.sourced())
-
-            assert read[0] is read[-1]
-    """
-    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    pytester.makeini("[pytest]\n")
-    pytester.makeconftest(Path(__file__).with_name("conftest.py").read_text())
-    pytester.makepyfile(read="read = []", test_first=case, test_second=case)
-
-    pytester.runpytest_inprocess(
-        "-p",
-        "no:randomly",
-        "-p",
-        "no:syrupy",
-        "-p",
-        "no:pytest-testmon"
-    ).assert_outcomes(passed=2)
-
-
-@mark.parametrize(
-    "afresh",
-    [param(False, id="shared"), param(True, id="afresh", marks=mark.afresh)]
-)
-def test_sampling_reads_the_worker_digests_unless_marked_afresh(
-    afresh  : bool,
-    digests : frozendict[str, str]
-):
-    """
-    Asserts that `Sampling.sourced` hands an unmarked case the digests read
-    once for the worker, and reads them from the source again for a case
-    carrying the `afresh` mark, finding the same digests.
-    """
-    read = Sampling.sourced()
-
-    assert (read is digests, read) == (not afresh, digests)
-
-
-@mark.usefixtures("data")
+@mark.usefixtures("data", "release")
 def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     monkeypatch: MonkeyPatch
 ):
@@ -2311,7 +2281,8 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     Asserts that `tidemark fetch tides` fetches the tidal database and the
     predictions of Fort Point and Seavey Island, the stations the default
     head reads, closing on `Fetched` where either wrote something and on
-    `Kept` where neither did.
+    `Kept` where neither did, each after the notice that the seed took
+    nothing from a repository that has published no release.
     """
     asked, wrote = MagicMock(side_effect=[1, 0, 0, 0]), iter([True, False])
 
@@ -2327,11 +2298,61 @@ def test_fetching_the_tides_closes_on_the_database_and_each_station_s_years(
     fetched, kept = invoke("fetch", "tides"), invoke("fetch", "tides")
 
     assert (fetched.code, kept.code) == (0, 0)
-    assert (fetched.output.split()[0], kept.output.split()[0]) == ("Fetched", "Kept")
+    assert [
+        search(r"carries coops-predictions\.tar\.zst (\w+)", run.unwrapped)[1]
+        for run in (fetched, kept)
+    ] == ["Fetched", "Kept"]
     assert [each.args for each in asked.call_args_list] == [
         ("8419870",),
         ("8423898",)
     ] * 2
+
+
+@mark.usefixtures("data")
+def test_a_tides_refresh_reads_no_release(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing
+):
+    """
+    Asserts that `tidemark fetch tides --refresh` seeds no prediction from a
+    release, as the pull before a pack runs it.
+    """
+    def cut(self: TidalDatabase, refresh: bool) -> bool:
+        self.path.parent.mkdir(exist_ok=True, parents=True)
+        DataFrame({"longitude": [-70.7]}).write_parquet(self.path)
+
+        return False
+
+    released()
+    monkeypatch.setattr(TidalDatabase, "fetch", cut)
+    monkeypatch.setattr(CoopsPredictions, "fetch", lambda self: 0)
+
+    assert (invoke("fetch", "tides", "--refresh").code, list(released.calls)) == (0, [])
+
+
+def fetches(
+    expert     : str = closing(Variant.EXPERT, fetched=2, samples=12),
+    unsmoothed : str = closing(
+        fetched = 2,
+        samples = 24,
+        variant = Variant.UNSMOOTHED
+    ),
+    seeded     : tuple[Variant, ...] = (Variant.EXPERT, Variant.UNSMOOTHED)
+) -> str:
+    """
+    Writes what a fetch of both Level 2 files prints, as `CliRun.unwrapped`
+    reads it: the notice of each file `seeded` names, why its seed seeded no
+    pass, then the closing of the Expert file, then that of the Unsmoothed
+    file, each a first fetch of both passes unless a case names another,
+    then the page that explains the passes and the task that reads them
+    next.
+    """
+    return (
+        "^"
+        + "".join(f"{escape(unseeded(variant))} " for variant in seeded)
+        + f"{expert} {unsmoothed} "
+        + r"Read tidemark\.fyi/data/swot Next mise run data:schedule$"
+    )
 
 
 @mark.usefixtures("data")

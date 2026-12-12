@@ -6,7 +6,7 @@
  */
 import { drawnIn, inserted } from '@tidemark/kit/drawing'
 
-import title           from '../../../assets/title.svg?raw'
+import title           from '../../../assets/identity/title.svg?raw'
 import { stepsFilter } from '../../../.vitepress/lib/shared/schedule/network.ts'
 
 /**

@@ -17,7 +17,7 @@ from tidemark.sources.swot.example     import Example
 from tidemark.sources.swot.products    import Painted, Product, Products, Spots
 from tidemark.sources.swot.samples     import Samples
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
 SIZES = {"expert": 300_000, "level3": 5_180_000, "unsmoothed": 3_020_000}
 """

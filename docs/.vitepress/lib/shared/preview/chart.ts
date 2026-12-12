@@ -22,7 +22,7 @@ import { type Chart, PREVIEW, TONES }   from './schemas.ts'
 export function baseCard(kit: Kit, spec: Chart = PREVIEW.chart): JSXElement {
   const plot        = new Plot(spec)
   const edition     = cartouche(kit, spec)
-  const wordmark    = kit.marks['docs/assets/title.svg']
+  const wordmark    = kit.marks['docs/assets/identity/title.svg']
   const [left, top] = spec.wordmark
   const scale       = spec.ink / title.ink.wide
   const bottom      = top + (title.view[1]! - title.ink.y0) * scale

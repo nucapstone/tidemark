@@ -11,7 +11,7 @@ the environment's own `pytest`.
 from collections.abc import Callable, Mapping
 from common.hooks    import ROOT
 from common.reads    import SUITE, passed_modules
-from common.tasks    import IDENTITY, Placer
+from common.tasks    import IDENTITY, MISE, Placer
 from dataclasses     import dataclass
 from functools       import cache
 from os              import environ, pathsep, utime
@@ -24,11 +24,11 @@ from tidemark.tooling.repo.tree import Tree
 
 pytestmark = mark.reads(
     ".mise",
+    "src/tidemark/tooling/repo/objects.py",
     "src/tidemark/tooling/repo/reads.py",
     "src/tidemark/tooling/startup"
 )
 type FirstRuns = Callable[[str], tuple[Path, set[str]]]
-MISE           = "[settings.task]\nsource_freshness_hash_contents = true\n"
 PYTHON         = ".mise/tasks/py/affected"
 SITE           = ".mise/tasks/site/affected"
 
@@ -313,6 +313,65 @@ def test_a_change_reruns_the_tests_reading_it(
     assert passed(suite.root, "-n", workers) == selected
 
 
+@mark.parametrize("change", [{}, {"README.md": "r\n"}], ids=["unchanged", "unread"])
+@mark.parametrize("workers", ["0"])
+def test_a_run_over_a_tree_reaching_no_test_starts_no_pytest_once_one_passed(
+    change : Mapping[str, str],
+    suite  : Repository
+):
+    """
+    Pins that a run the task starts with no arguments records the tree it
+    collects nothing from, so the next run over that tree reads the record
+    and starts no `pytest`.
+    """
+    suite.written(change)
+    ran(suite.root, PYTHON)
+    second = ran(suite.root, PYTHON)
+
+    assert (
+        "test session starts" in second.stdout,
+        "0 files changed since the last passing run" in second.stdout,
+        second.returncode
+    ) == (False, True, 0)
+
+
+@mark.parametrize("workers", ["0"])
+def test_a_passing_run_with_arguments_leaves_a_failed_test_to_the_next_run(
+    suite: Repository
+):
+    """
+    Pins that a run given arguments keeps no stamp of the record of
+    `pytest-testmon`, so a plain run after it still takes a test the record
+    holds as failing.
+    """
+    suite.written(
+        {
+            "tests/test_bystander.py" : "def test_nothing(): assert False\n",
+            "tests/test_reader.py"    : "def test_read(): assert False\n"
+        }
+    )
+    ran(suite.root, PYTHON)
+    suite.written({"tests/test_reader.py": SUITE["tests/test_reader.py"]})
+    ran(suite.root, PYTHON, "-k", "read")
+    plain = ran(suite.root, PYTHON)
+
+    assert (
+        "FAILED tests/test_bystander.py" in plain.stdout,
+        plain.returncode
+    ) == (True, 1)
+
+
+@mark.parametrize("workers", ["0"])
+def test_a_run_given_arguments_starts_pytest_over_an_unchanged_tree(suite: Repository):
+    """
+    Pins that a run the task starts with arguments starts `pytest` where a
+    plain run over the same tree starts none.
+    """
+    ran(suite.root, PYTHON)
+
+    assert "test session starts" in ran(suite.root, PYTHON, "--testmon-noselect").stdout
+
+
 @mark.parametrize(
     ("tracked", "base"),
     [param(False, "HEAD^1", id="parent"), param(True, "HEAD~2", id="origin")]
@@ -328,9 +387,9 @@ def test_the_site_run_takes_the_commit_the_branch_left_main_at(
     where that ref stands, and the parent commit where it does not.
     """
     (repository.root / "docs/node_modules").mkdir(parents=True)
-    (
-        repository.root / "docs/node_modules/.bin"
-    ).symlink_to(placed('echo "$*"\n', "vitest"))
+    (repository.root / "docs/node_modules/.bin").symlink_to(
+        placed('echo "$*"\n', "vitest")
+    )
     main = repository.committed({"docs/kit/a.ts": "1\n"})
     if tracked:
         repository.git("update-ref", "refs/remotes/origin/main", main)
@@ -351,7 +410,9 @@ def mised(placed: Placer, repository: Repository) -> Repository:
     a task's `sources`, and places a `pytest` printing its arguments and
     exiting with the status in `STATUS`.
     """
-    for name in (".mise/lib/git.sh", ".mise/tasks/py/affected", ".mise/tasks/py/whole"):
+    for name in (
+        ".mise/tasks/repo/git.sh", ".mise/tasks/py/affected", ".mise/tasks/py/whole"
+    ):
         target = repository.root / name
         target.parent.mkdir(exist_ok=True, parents=True)
         copy2(ROOT / name, target)
@@ -393,7 +454,7 @@ def test_a_failing_run_of_every_test_leaves_the_failed_tests_to_py_affected(
         param({".mise/config.toml": f"{MISE}\n"}, True, id="mise"),
         param({"src/pkg/table.parquet": "t\n"}, True, id="table"),
         param({"src/pkg/font.ttf": "f\n"}, True, id="font"),
-        param({".github/scripts/page.j2": "j\n"}, True, id="template")
+        param({".mise/tasks/gha/page.j2": "j\n"}, True, id="template")
     ]
 )
 def test_a_change_to_a_file_every_test_reads_runs_every_test_once(

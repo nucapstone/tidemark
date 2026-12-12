@@ -14,6 +14,7 @@ from ast                import parse, stmt, walk
 from collections.abc    import Collection, Iterable, Iterator, Mapping
 from concurrent.futures import Executor
 from copy               import deepcopy
+from functools          import cache
 from hashlib            import sha256
 from importlib.metadata import version
 from importlib.util     import find_spec
@@ -271,6 +272,33 @@ class Sampling(Request):
 
         return sha256(dump(kept).encode()).hexdigest()
 
+    @staticmethod
+    @cache
+    def digested(
+        definitions : tuple[str, ...],
+        modules     : tuple[tuple[str, bytes], ...]
+    ) -> frozendict[str, str]:
+        """
+        Hashes each definition in `definitions` and each module holding
+        one, as `digest` hashes each, from the source of each module in
+        `modules`. Caches the digests under `definitions` and every source
+        in `modules` together, and the first call after any one source
+        changes hashes every module again.
+        """
+        trees = {module: parse(source) for module, source in modules}
+        held  = {
+            f"{module}:{qualname}": node
+            for module, tree in trees.items()
+            for qualname, node in Sampling.declared(tree.body)
+        }
+
+        return frozendict(
+            {
+                **{module: Sampling.digest(tree) for module, tree in trees.items()},
+                **{name: Sampling.digest(held[name]) for name in definitions}
+            }
+        )
+
     @classmethod
     def sourced(cls) -> frozendict[str, str]:
         """
@@ -285,21 +313,14 @@ class Sampling(Request):
             KeyError: When `definitions` names a definition its module does
                       not hold.
         """
-        trees = {
-            module: parse(Path(find_spec(module).origin).read_bytes())
-            for module, _, _ in (name.partition(":") for name in cls.definitions)
-        }
-        held = {
-            f"{module}:{qualname}": node
-            for module, tree in trees.items()
-            for qualname, node in cls.declared(tree.body)
-        }
-
-        return frozendict(
-            {
-                **{module: cls.digest(tree) for module, tree in trees.items()},
-                **{name: cls.digest(held[name]) for name in cls.definitions}
-            }
+        return cls.digested(
+            cls.definitions,
+            tuple(
+                (module, Path(find_spec(module).origin).read_bytes())
+                for module in dict.fromkeys(
+                    name.partition(":")[0] for name in cls.definitions
+                )
+            )
         )
 
 
