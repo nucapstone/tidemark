@@ -11,6 +11,8 @@ of those paths and with no time, owner, or group of its own:
  • coast.tar.zst, the cut of the OpenStreetMap coastline beside its manifest    
  • coops.tar.zst, every NOAA station's manifest, months, and recorded monthly   
    means                                                                        
+ • coops-predictions.tar.zst, NOAA's predicted tide at each station a head      
+   reads, each station's manifest and years                                     
  • erddap.tar.zst, every gauge's manifest and ranges the NERACOOS ERDDAP serves 
  • usgs.tar.zst, every USGS gauge's manifest and ranges                         
  • geoid.tar.zst, the GEOID18 grid beside its manifest                          
