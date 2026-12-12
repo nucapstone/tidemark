@@ -28,12 +28,12 @@ export interface Tar {
 
 /**
  * The play of an unpack: the beat it stands at, which starts with every tar
- * unpacked, how much of each place it has filled there, what plays it from
- * one beat to another, and the tars it plays.
+ * unpacked, how much of each place it has filled there, what a press on a tar
+ * does, and the tars it plays.
  */
 interface Unpack {
   beat      : Readonly<Ref<number>>
-  play      : (from: number, to?: number) => void
+  press     : (index: number) => void
   shares    : ComputedRef<Record<string, number>>
   unpacking : Unpacking
 }
@@ -97,10 +97,10 @@ export class Unpacking {
 
 /**
  * Plays the unpack of `tars` from its first beat once `root` is first seen on
- * the screen, a beat at a time at `PACE`, and plays it again from any beat to
- * another on a press. It starts with every tar unpacked, as a page without
- * script shows it, and jumps to where a play ends once the site's drawings
- * hold.
+ * the screen, a beat at a time at `PACE`, and plays it again from the tar a
+ * press names. It starts with every tar unpacked, as a page without script
+ * shows it, and jumps to where a play ends once the site's drawings hold,
+ * where a press stands at the beat its tar ends on instead.
  */
 export function useUnpack(root: MaybeElementRef, tars: readonly Tar[]): Unpack {
   const unpacking         = new Unpacking(tars)
@@ -118,7 +118,11 @@ export function useUnpack(root: MaybeElementRef, tars: readonly Tar[]): Unpack {
     beat.value = paused.value ? to : from
     if (beat.value < to) resume()
   }
+  const press = (index: number): void => {
+    const start = unpacking.starts[index]!
+    play(start, paused.value ? start + unpacking.beats[index]! : total)
+  }
   whenever(useElementVisibility(root, { once: true }), () => { play(0) })
   whenever(paused, () => { play(goal.value, goal.value) })
-  return { beat, play, shares: computed(() => unpacking.shares(beat.value)), unpacking }
+  return { beat, press, shares: computed(() => unpacking.shares(beat.value)), unpacking }
 }
