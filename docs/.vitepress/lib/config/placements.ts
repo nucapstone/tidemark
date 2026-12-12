@@ -77,11 +77,13 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('background', 'network')]: [
-    { after: 'Distance and Survey',   draw: 'identity'                            },
-    { after: 'Distance and Survey',   draw: 'cadence'                             },
-    { after: 'The Height From Orbit', draw: 'establish', rests: 'measurement_sum' },
-    { after: 'The Height From Orbit', draw: 'anchors'                             },
-    { after: 'Two Readings of One Surface', draw: 'compared'                      }
+    { after: 'Distance and Survey',         draw: 'identity'                            },
+    { after: 'Distance and Survey',         draw: 'cadence'                             },
+    { after: 'Two Datums in Play',          draw: 'filter'                              },
+    { after: 'Two Datums in Play',          draw: 'two-datums'                          },
+    { after: 'The Height From Orbit',       draw: 'establish', rests: 'measurement_sum' },
+    { after: 'The Height From Orbit',       draw: 'anchors'                             },
+    { after: 'Two Readings of One Surface', draw: 'compared'                            }
   ],
 
   [sectionPage('findings', 'statistics')]: [

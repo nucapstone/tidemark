@@ -23,3 +23,8 @@ export const ElevationsCompared = defineAsyncComponent(async () =>
  * network page, as each of that page's drawings of the two networks is.
  */
 export const Identity = drawnLater(async () => (await import('../network/ways.tsx')).identity)
+/**
+ * The forecast's zero and the gauge's at the table nearest the gauge picked,
+ * loaded only on the network page, since it sums a year of each table's tide.
+ */
+export const TwoDatums = defineAsyncComponent(async () => (await import('../network/datums.tsx')).TwoDatums)

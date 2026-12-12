@@ -240,6 +240,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'tide-check'    : ({ words }) => <findings.NoaaCheck>{{ default: words }}</findings.NoaaCheck>,
   'tide-gaps'     : ({ words }) => <findings.GapMiss>{{ default: words }}</findings.GapMiss>,
   'tide-short'    : ({ words }) => <findings.ShortRecords>{{ default: words }}</findings.ShortRecords>,
+  'two-datums'    : () => <network.TwoDatums />,
   jumps           : ({ words }) => <findings.ChangeJumps>{{ default: words }}</findings.ChangeJumps>,
   keyed           : ({ words }) => <DataKey>{{ default: words }}</DataKey>,
   kit             : ({ words }) => <KitCatalog>{{ default: words }}</KitCatalog>,

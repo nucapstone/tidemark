@@ -81,15 +81,18 @@ describe('where a drawing lands in its section', () => {
 })
 
 describe('two drawings in one section, and a drawing around one', () => {
-  it('sets two drawings in one section one after the other, in the order the page lists them', () => {
+  it.for([
+    ['Distance and Survey', 'Two Datums in Play'],
+    ['Two Datums in Play', 'The Height From Orbit']
+  ] as const)('sets the drawings of %s one after the other at its end, as the page lists them', ([after, next]) => {
     const page   = sectionPage('background', 'network')
     const tokens = md.parse(markdownOf(page), { relativePath: page })
     const drawn  = PLACED[page]!
-      .filter(one => one.after === 'Distance and Survey')
+      .filter(one => one.after === after)
       .map(one => drawnAt(tokens, one.draw))
-    const closes = headed(tokens, 'Two Datums in Play')
+    expect(drawn).toHaveLength(2)
     expect(drawn).toStrictEqual(drawn.toSorted((one, two) => one - two))
-    expect(drawn.at(-1)).toBe(closes - 1)
+    expect(drawn.at(-1)).toBe(headed(tokens, next) - 1)
   })
 
   it('takes the errors page’s opening words and its first table inside the four sources', () => {
