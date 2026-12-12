@@ -1,5 +1,21 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
 #MISE description = "Run the site suite with `vitest`, forwarding any further arguments"
+#MISE sources     = [
+#MISE   ".claude/**",
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "docs/**",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "!docs/.vitepress/.temp/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   ".gitignore",
+#MISE   "CITATION.cff",
+#MISE   "docs/bun.lock",
+#MISE   "docs/package.json",
+#MISE   "pyproject.toml",
+#MISE   "uv.lock"
+#MISE ]
 
 docs/node_modules/.bin/vitest run --config docs/.vitepress/config/vitest.config.ts "$@"
