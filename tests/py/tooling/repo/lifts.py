@@ -26,8 +26,7 @@ from time_machine import TimeMachineFixture
 
 from hooks.sweep import Sweep
 from tidemark.tooling.repo.lifts      import (
-    ActionLift, Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools,
-    Trial
+    Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools, Trial
 )
 from tidemark.tooling.repo.registries import Advisory, Vulnerability
 
@@ -44,10 +43,14 @@ MANIFEST = {
     "overrides"       : {"katex": "0.18.2"}
 }
 
+BUN_OUTDATED = [
+    "bun", "outdated", "--filter=tidemark", "--filter=@tidemark/site-tests", AGE
+]
 UPDATE = ["bun", "update", "--ignore-scripts", "--lockfile-only", AGE]
 
 NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
 OUTDATED = ["mise", "outdated", "--bump", "--json"]
+PINACT   = ["pinact", "run", "--update", "--min-age", "3"]
 PINNED   = "a" * 40
 SCRIPTS  = get_path("scripts")
 BAR      = "\N{BOX DRAWINGS LIGHT VERTICAL}"
@@ -133,6 +136,22 @@ def scratch() -> Path:
         That directory.
     """
     return Sweep.scratch()
+
+
+@fixture
+def windowed(fp: FakeProcess, tree: TreeWriter) -> Path:
+    """
+    Writes the three-day window `.mise/config.toml` sets, which `pinact`
+    reads as its `--min-age`, and answers the token `gh` holds.
+
+    Returns:
+        The root of the checkout holding that config.
+    """
+    fp.register(["gh", "auth", "token"], stdout="secret\n")
+    return tree(
+        ".mise/config.toml",
+        '[settings]\nminimum_release_age = "3d"\n'
+    ).parents[1]
 
 
 @fixture
@@ -333,7 +352,7 @@ def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one
     aged   = (datetime.now(UTC) - timedelta(seconds=Site.window() + 3600)).isoformat()
     inside = (datetime.now(UTC) - timedelta(seconds=Site.window() - 3600)).isoformat()
     fp.register(
-        ["bun", "outdated", "--filter=!@tidemark/kit", AGE],
+        BUN_OUTDATED,
         stdout = f"{bar} Package {bar} Current {bar} Update {bar} Latest {bar}\n"
         f"{bar} vite {bar} 8.3.0 {bar} 8.3.3 {bar} 8.3.3 * {bar}\n"
         f"{bar} katex {bar} 0.18.2 {bar} 0.19.0 {bar} 0.19.0 {bar}\n"
@@ -398,52 +417,99 @@ def test_holding_a_pin_leaves_its_lift_out_of_every_manager():
     assert held.holding({"pandera"}).holds == {"cyclopts", "pandera"}
 
 
-def test_the_action_report_names_each_repository_whose_latest_release_moves_its_pin(
+@mark.parametrize(
+    "spelled, days",
+    [param("3d", 3, id="one digit"), param("30d", 30, id="two digits")]
+)
+def test_the_tool_window_reads_the_days_the_minimum_release_age_holds_back(
+    days    : int,
+    spelled : str,
+    tree    : TreeWriter
+):
+    """
+    Asserts that the window reads the whole number of days out of the
+    `minimum_release_age` `.mise/config.toml` sets.
+    """
+    tree(".mise/config.toml", f'[settings]\nminimum_release_age = "{spelled}"\n')
+
+    assert Tools.window() == days
+
+
+@mark.usefixtures("windowed")
+def test_the_action_report_names_each_repository_pinact_would_move(fp: FakeProcess):
+    """
+    Asserts that the report reads each pin out of the diff `pinact run
+    --update --diff` prints under the window `.mise/config.toml` sets,
+    naming a repository once whatever its actions' paths and how many steps
+    pin it, and names no lift where the diff is empty.
+    """
+    fp.register(
+        [*PINACT, "--diff"],
+        returncode = 1,
+        stderr     = (
+            ".github/workflows/ci.yml:62\n"
+            f"-         uses : actions/cache/restore@{PINNED} # v6.0.0\n"
+            f"+         uses : actions/cache/restore@{TARGET} # v6.1.0\n"
+            ".github/workflows/ci.yml:70\n"
+            f"-         uses : actions/cache@{PINNED} # v6.0.0\n"
+            f"+         uses : actions/cache@{TARGET} # v6.1.0\n"
+            ".github/actions/provision/action.yml:33\n"
+            f"-       uses : jdx/mise-action@{PINNED} # v5.0.1\n"
+            f"+       uses : jdx/mise-action@{TARGET} # v5.1.1\n"
+        )
+    )
+
+    assert Actions.read().lifts == (
+        lift(
+            current = "v6.0.0",
+            home    = ".github",
+            name    = "actions/cache",
+            newest  = "v6.1.0"
+        ),
+        lift(
+            current = "v5.0.1",
+            home    = ".github",
+            name    = "jdx/mise-action",
+            newest  = "v5.1.1"
+        )
+    )
+
+
+@mark.usefixtures("windowed")
+def test_the_action_report_names_no_lift_where_pinact_prints_no_diff(fp: FakeProcess):
+    """
+    Asserts that an empty diff yields no lift.
+    """
+    fp.register([*PINACT, "--diff"])
+
+    assert Actions.read().lifts == ()
+
+
+def test_the_action_report_holds_pinact_to_the_window_the_mise_config_sets(
     fp   : FakeProcess,
     tree : TreeWriter
 ):
     """
-    Asserts that the report reads each repository's pin out of every
-    workflow step, the composite action's included, names the pinned commit
-    by the longest tag carrying it, and names no lift for a repository
-    already pinned to its latest release.
+    Asserts that `pinact` takes its `--min-age` from the days
+    `minimum_release_age` in `.mise/config.toml` sets.
     """
-    tree(
-        ".github/workflows/ci.yml",
-        f"jobs:\n  check:\n    steps:\n      - uses: actions/checkout@{TARGET}\n"
-        "      - uses: $/.github/actions/provision\n"
-    )
-    tree(
-        ".github/actions/provision/action.yml",
-        f"runs:\n  steps:\n    - uses: jdx/mise-action@{PINNED}\n"
-    )
-    for repository, tags in {
-        "actions/checkout" : [("v7.0.1", TARGET)],
-        "jdx/mise-action"  : [("v5", PINNED), ("v5.0.1", PINNED), ("v5.1.1", TARGET)]
-    }.items():
-        fp.register(
-            [
-                "gh", "release", "view", "--json",
-                "publishedAt,tagName", "--repo", repository
-            ],
-            stdout = dumps({"publishedAt": NOW.isoformat(), "tagName": tags[-1][0]})
-        )
-        fp.register(
-            ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
-            stdout = "".join(f"{sha}\trefs/tags/{name}\n" for name, sha in tags)
-        )
+    fp.register(["gh", "auth", "token"], stdout="secret\n")
+    tree(".mise/config.toml", '[settings]\nminimum_release_age = "7d"\n')
+    fp.register(["pinact", "run", "--update", "--min-age", "7", "--diff"])
 
-    assert Actions.read().lifts == (
-        ActionLift(
-            current  = "v5.0.1",
-            home     = ".github",
-            name     = "jdx/mise-action",
-            newest   = "v5.1.1",
-            pinned   = PINNED,
-            released = NOW,
-            target   = TARGET
-        ),
-    )
+    assert Actions.read().lifts == ()
+
+
+@mark.usefixtures("windowed")
+def test_the_action_report_raises_where_pinact_fails_printing_no_diff(fp: FakeProcess):
+    """
+    Asserts that a `pinact` exit of 1 beside no change in its diff raises,
+    since `--diff` exits 1 on a change alone.
+    """
+    fp.register([*PINACT, "--diff"], returncode=1, stderr="ERRO bad token\n")
+
+    with raises(CalledProcessError):
+        Actions.read()
 
 
 @mark.parametrize(
@@ -478,38 +544,32 @@ def test_the_requirements_write_refuses_a_pin_its_file_spells_other_than_once(
     assert path.read_text(encoding="utf-8") == f"requires = [{spelled}]\n"
 
 
-def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: TreeWriter):
+def test_the_action_write_has_pinact_move_only_the_repositories_it_names(
+    fp       : FakeProcess,
+    windowed : Path
+):
     """
-    Asserts that the write replaces the pinned commit with its target in
-    each workflow and composite action manifest naming it, leaving the file
-    naming no lifted commit as it was.
+    Asserts that the write runs `pinact run --update` in the checkout
+    it writes, including only the repositories the lifts name, so a held
+    repository stays, and runs nothing where no lift remains.
     """
-    workflow = tree(
-        ".github/workflows/ci.yml",
-        f"jobs:\n  check:\n    steps:\n      - uses: actions/cache@{PINNED}\n"
-        f"      - uses: actions/cache/restore@{PINNED}\n"
-    )
-    manifest = tree(
-        ".github/actions/provision/action.yml",
-        f"runs:\n  steps:\n    - uses: actions/checkout@{TARGET}\n"
-    )
-    Actions(
-        lifts = (
-            ActionLift(
-                current = "v6.0.0",
-                home    = ".github",
-                name    = "actions/cache",
-                newest  = "v6.1.0",
-                pinned  = PINNED,
-                target  = TARGET
-            ),
+    fp.register([*PINACT, "--include", "^(?:actions/cache|jdx/mise\\-action)(?:/|$)"])
+    pins = [
+        lift(
+            current = "v6.0.0",
+            home    = ".github",
+            name    = name,
+            newest  = "v6.1.0"
         )
-    ).write(workflow.parents[2])
+        for name in ("actions/cache", "jdx/mise-action")
+    ]
+    Actions(lifts=()).write(windowed)
+    Actions(lifts=tuple(pins)).write(windowed)
 
-    assert workflow.read_text(encoding="utf-8").count(f"@{TARGET}") == 2
-    assert manifest.read_text(encoding="utf-8") == (
-        f"runs:\n  steps:\n    - uses: actions/checkout@{TARGET}\n"
-    )
+    assert list(fp.calls) == [
+        ["gh", "auth", "token"],
+        [*PINACT, "--include", "^(?:actions/cache|jdx/mise\\-action)(?:/|$)"]
+    ]
 
 
 def test_the_lifts_read_every_manager_in_the_managers_order(monkeypatch: MonkeyPatch):
@@ -761,7 +821,7 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
     and names each advisory the audit reports whose range leaves the latest
     release out.
     """
-    fp.register(["bun", "outdated", "--filter=!@tidemark/kit", AGE], stdout=drawn)
+    fp.register(BUN_OUTDATED, stdout=drawn)
     monkeypatch.setattr(
         Advisory,
         "audited",
@@ -807,10 +867,7 @@ def test_the_site_report_holds_no_lift_where_bun_outdated_draws_no_table(
     Asserts that output holding only the version line yields no lift and
     no error.
     """
-    fp.register(
-        ["bun", "outdated", "--filter=!@tidemark/kit", AGE],
-        stdout = "bun outdated v1.4.4\n"
-    )
+    fp.register(BUN_OUTDATED, stdout="bun outdated v1.4.4\n")
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 
     assert Site.read().lifts == ()
@@ -832,7 +889,7 @@ def test_the_site_report_raises_where_the_table_holds_no_row(
     Asserts that a table drawing no row raises an error naming `bun
     outdated`.
     """
-    fp.register(["bun", "outdated", "--filter=!@tidemark/kit", AGE], stdout=drawn)
+    fp.register(BUN_OUTDATED, stdout=drawn)
     monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
 
     with raises(ValueError, match="`bun outdated`"):
@@ -890,6 +947,23 @@ def test_the_site_write_pins_each_release_and_refreshes_the_lockfile_where_one_l
 
     assert loads(manifest.read_text(encoding="utf-8")) == pinned
     assert fp.call_count(UPDATE) == updates
+
+
+def test_the_site_write_raises_where_a_lift_names_a_package_the_manifest_does_not_pin(
+    tree: TreeWriter
+):
+    """
+    Asserts that the write raises where a lift names a package
+    `docs/package.json` pins in neither its `catalog` nor its
+    `devDependencies`, as one the suite's own manifest pins would.
+    """
+    manifest = tree("docs/package.json", dumps(MANIFEST))
+    tree(".mise/config.toml", '[env]\nBUN_RELEASE_AGE = "259200"\n')
+
+    with raises(ValueError, match="holds no pin of is-even"):
+        Site(lifts=(lift(name="is-even", newest="1.0.0"),)).write(
+            manifest.parents[1]
+        )
 
 
 def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
@@ -1135,7 +1209,7 @@ def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
     """
     tree(".mise/config.toml", 'min_version = "2026.10.0"\n')
     fp.register(
-        [*OUTDATED, "--local"],
+        [*OUTDATED, "--no-global"],
         stdout = dumps(
             {
                 "gh" : {"bump": "2.102.0", "requested": "2.101.0"},
@@ -1176,7 +1250,7 @@ def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
 
 
 @mark.parametrize(
-    "config, lifted, written, required",
+    "config, lifted, written, required, locked",
     [
         param(
             'min_version = "2026.10.0"\n\n[tools]\ngh = "2.101.0"\n'
@@ -1187,36 +1261,50 @@ def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
                 "uv"            : ("0.12.13", "0.12.23")
             },
             'min_version = "2026.10.3"\n\n[tools]\ngh = "2.101.0"\n'
-            'node            = "26.10.0"\nuv              = "0.12.23"\n',
+            'node            = "26.9.0"\nuv              = "0.12.13"\n',
             "==0.12.23",
+            ["mise", "lock", "node@26.10.0", "uv@0.12.23"],
             id = "the floor and uv beside another tool"
         ),
         param(
             '[tools]\nnode = "26.9.0"\n',
             {"node": ("26.9.0", "26.10.0")},
-            '[tools]\nnode = "26.10.0"\n',
+            '[tools]\nnode = "26.9.0"\n',
             "==0.12.13",
+            ["mise", "lock", "node@26.10.0"],
             id = "no uv lift"
+        ),
+        param(
+            'min_version = "2026.10.0"\n',
+            {"aqua:jdx/mise": ("2026.10.0", "2026.10.3")},
+            'min_version = "2026.10.3"\n',
+            "==0.12.13",
+            None,
+            id = "the floor alone"
         )
     ]
 )
-def test_the_tool_write_keeps_the_aligned_layout_and_moves_the_uv_requirement_with_uv(
+def test_the_tool_write_locks_each_tool_at_its_release_and_moves_the_floor_and_uv(
     config   : str,
+    fp       : FakeProcess,
     lifted   : dict[str, tuple[str, str]],
+    locked   : list[str] | None,
     required : str,
     tree     : TreeWriter,
     written  : str
 ):
     """
-    Asserts that the write moves each tool pin and the floor while every
-    key keeps the padding that aligns it, and moves `required-version` in
-    `pyproject.toml` with the `uv` pin alone.
+    Asserts that the write has `mise lock` move each tool pin with its
+    lockfile entry, and writes the floor, keeping every key's padding, and
+    moves `required-version` in `pyproject.toml` with the `uv` pin alone,
+    running no `mise lock` where the floor is the only lift.
     """
     mise     = tree(".mise/config.toml", config)
     manifest = tree(
         "pyproject.toml",
         '[tool.uv]\npython-downloads = "never"\nrequired-version = "==0.12.13"\n'
     )
+    fp.register(["mise", "lock", fp.any()], occurrences=1)
     Tools(
         lifts = tuple(
             lift(
@@ -1233,18 +1321,19 @@ def test_the_tool_write_keeps_the_aligned_layout_and_moves_the_uv_requirement_wi
         written,
         f'[tool.uv]\npython-downloads = "never"\nrequired-version = "{required}"\n'
     )
+    assert list(fp.calls) == ([locked] if locked else [])
 
 
-def test_the_write_runs_each_manager_then_locks_installs_relocks_and_renders(
+def test_the_write_runs_each_manager_then_installs_relocks_and_renders(
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
     """
     Asserts that the write runs each manager's own write in the managers'
-    order, and then, in the checkout it writes, locks the tools, installs
-    them, re-resolves every lockfile, and renders the files `docs:render`
-    lays out.
+    order, and then, in the checkout it writes, installs the tools,
+    re-resolves every lockfile, and renders the files `docs:render` lays
+    out.
     """
     written = []
     for kind in Lifts.managers:
@@ -1253,12 +1342,11 @@ def test_the_write_runs_each_manager_then_locks_installs_relocks_and_renders(
             "write",
             lambda self, root: written.append((type(self), root))
         )
-    fp.register(["mise", fp.any()], occurrences=4)
+    fp.register(["mise", fp.any()], occurrences=3)
     Lifts(found=tuple(kind(lifts=()) for kind in Lifts.managers)).write(tmp_path)
 
     assert written == [(kind, tmp_path) for kind in Lifts.managers]
     assert list(fp.calls) == [
-        ["mise", "lock"],
         ["mise", "install"],
         ["mise", "run", "lock:sync"],
         ["mise", "run", "docs:render"]

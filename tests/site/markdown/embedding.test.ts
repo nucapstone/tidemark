@@ -52,8 +52,8 @@ describe('drawing each figure into the page that embeds it', () => {
   })
 
   it('leaves an image naming no drawing to the rule it wrapped', () => {
-    expect(imaged('../assets/title.svg', 'tidemark'))
-      .toStrictEqual(['img', '../assets/title.svg', 'tidemark'])
+    expect(imaged('../assets/identity/title.svg', 'tidemark'))
+      .toStrictEqual(['img', '../assets/identity/title.svg', 'tidemark'])
   })
 })
 

@@ -237,6 +237,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   identity        : () => <network.Identity />,
   inputs          : ({ words }) => <Inputs>{{ default: words }}</Inputs>,
   install         : () => <loaded.InstallTerminal />,
+  'portland-passes' : ({ words }) => <findings.PortlandPasses>{{ default: words }}</findings.PortlandPasses>,
   'tide-check'    : ({ words }) => <findings.NoaaCheck>{{ default: words }}</findings.NoaaCheck>,
   'tide-gaps'     : ({ words }) => <findings.GapMiss>{{ default: words }}</findings.GapMiss>,
   'tide-short'    : ({ words }) => <findings.ShortRecords>{{ default: words }}</findings.ShortRecords>,

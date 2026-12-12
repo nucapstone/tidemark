@@ -9,15 +9,13 @@ import { placedModule }            from '../lib/config/sandbox.ts'
 import { projectFacts }            from '../lib/shared/site/manifest.ts'
 import { cacheDir }                from '../lib/shared/site/paths.ts'
 
-const vue             = fileURLToPath(new URL('../../node_modules/vue/index.mjs', import.meta.url))
 const reporters       = ['default', fileURLToPath(new URL('../lib/config/workers.ts', import.meta.url))]
 const { gate, sheet } = projectFacts(import.meta.url)
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
-  // The JSX plugin's SSR helper has no file to resolve `vue` from, so the site's own copy is named.
-  resolve  : { alias: [{ find: /^vue$/u, replacement: vue }] },
+  resolve  : { alias: [{ find: /^vue$/u, replacement: fileURLToPath(import.meta.resolve('vue')) }] },
   // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
   plugins  : [stylesheets(), components(), placedModule({}), unrecorded()],
   test     : {
@@ -33,10 +31,7 @@ export default defineConfig({
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
-    setupFiles          : [
-      fileURLToPath(new URL('../../../tests/site/common/harness/matchers.ts', import.meta.url)),
-      fileURLToPath(new URL('../../../tests/site/common/harness/modules.ts', import.meta.url))
-    ],
+    setupFiles          : ['matchers.ts', 'modules.ts'].map(file => fileURLToPath(new URL(`../../../tests/site/common/harness/${file}`, import.meta.url))),
     testTimeout         : 60_000,
     unstubEnvs          : true,
     unstubGlobals       : true,
