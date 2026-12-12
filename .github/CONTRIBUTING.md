@@ -59,7 +59,7 @@ Filing a new one in the browser starts from a template, where `Issue spec` opens
 
 <!-- /tidemark-labels -->
 
-Labels live in `.github/labels.toml`, which `mise run gha:sync:labels` syncs to the repository and from which `mise run docs:render` writes the table above, so a label is added or renamed there, rather than in the settings page or in the table. An issue that is not finished by release day moves to the next milestone, rather than delaying the release.
+Labels live in `.github/settings.toml`, which `mise run gha:sync:labels` syncs to the repository and from which `mise run docs:render` writes the table above, so a label is added or renamed there, rather than in the settings page or in the table. An issue that is not finished by release day moves to the next milestone, rather than delaying the release.
 
 ---
 
@@ -178,7 +178,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🪨 Ballast` | `mise weigh` | The theme chunk, the CSS, the sheet KaTeX ships, the entry every page loads, and each page's first load each stay within the budget `docs/.vitepress/config/size-limit.ts` sets for it just above what the build weighs, brotlied, and each visual's data within the budget it sets, gzipped |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
 
-After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `package.json` at an exact version, as `bun add --exact` writes it, since the `🪝 Lockfile` row names each one whose version is a range or a tag.
+After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, as `bun add --exact` writes it, since the `🪝 Lockfile` row names each one whose version is a range or a tag.
 
 Moving a pin to its newest release starts from `mise lift`, which prints every pin behind one, then `mise lift -- --try` lifts them all in a scratch clone and runs `mise verify` there, and `mise lift -- --write` writes the lift and relocks, as **[The Tasks](https://tidemark.fyi/reproduce/tasks#locks)** sets out.
 
