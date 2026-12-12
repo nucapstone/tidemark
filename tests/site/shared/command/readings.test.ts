@@ -123,7 +123,7 @@ describe('the closed sets, the numbers, and the errands', () => {
   it('offer a number’s presets largest first, and none for an option that has none', () => {
     const found = readings.presets(optionOf('--radius-m'))
     expect(found.map(reading => reading.names[0]))
-      .toStrictEqual(['50 km', '20 km', '10 km', '5 km', '2 km', '1 km'])
+      .toStrictEqual(['10 km', '5 km', '2 km', '1 km'])
     expect(readings.presets(optionOf('--quality-flag'))).toStrictEqual([])
   })
 
