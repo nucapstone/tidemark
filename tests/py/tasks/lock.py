@@ -10,9 +10,9 @@ dependency of the site's manifest or the kit's that pins no exact version
 fails the task too, named beside its line, as does an advisory `mise audit`
 reports against a tool `.mise/config.toml` pins, or a pinned tool it leaves
 unchecked, named with its version, and the audit runs with the locked
-install off, so no machine's lockfile leaves a tool unresolved. `bun audit` and the tool
-audit pass over an advisory `AUDIT_IGNORE` lists only while no release
-patches it.
+install off, so no machine's lockfile leaves a tool unresolved. `bun audit`
+and the tool audit pass over an advisory `AUDIT_IGNORE` lists only while no
+release patches it.
 
 A relock resolves the release of a package older than the window
 `pyproject.toml` and `.mise/config.toml` set, rather than the one inside it,
@@ -107,9 +107,9 @@ def listing(
 
 def report(
     *advisories : tuple[str, list[str], list[str]],
-    tool        : str       = "python",
+    tool        : str           = "python",
     unchecked   : Sequence[str] = (),
-    version     : str       = REPORTED
+    version     : str           = REPORTED
 ) -> str:
     """
     Returns what `mise audit --json` prints where it finds each of
@@ -146,15 +146,14 @@ def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     real ones on the path, clears `AUDIT_IGNORE`, and returns a reader of
     the calls they write, one line each.
 
-    Each stand-in writes its name and arguments as one line, each run of
-    whitespace squeezed to a space, after whichever of `MISE_LOCKED`,
+    Each stand-in writes its name and arguments as one line, each run
+    of whitespace squeezed to a space, after whichever of `MISE_LOCKED`,
     `MISE_LOCKED_SCOPES`, `MISE_LOG_LEVEL`, and `MISE_QUIET` the call
-    carries. Where its
-    call matches the shell pattern `FAILING` holds, it writes the call
-    to standard error and exits 1, running nothing else. On the dry
-    run of `mise lock` it runs the shell command `LOCKING` holds, from
-    the copy's root, standing for the JSON the dry run prints and the
-    log it writes, on the read of `min_version` it prints the version
+    carries. Where its call matches the shell pattern `FAILING` holds, it
+    writes the call to standard error and exits 1, running nothing else. On
+    the dry run of `mise lock` it runs the shell command `LOCKING` holds,
+    from the copy's root, standing for the JSON the dry run prints and
+    the log it writes, on the read of `min_version` it prints the version
     `.mise/config.toml` pins, on the audit of the pinned tools it prints
     `AUDITED`, and `AUDIT_ERRORS` to standard error, exiting 1 where it
     names an advisory, on `mise latest` it prints `RELEASED`, the version
