@@ -16,15 +16,15 @@ them, or the one file --variant names alone. Every request goes through the
 login tidemark login earthdata saved, or through that command's prompt where    
 none is saved.                                                                  
 
-Where the directory of a Level 2 file lacks a pass that began before the newest 
-release the repository has published that carries the tar of that file's passes,
-read through gh, it first downloads that tar, or each of its pieces, checks each
-against the SHA-256 digest GitHub lists for it, and moves each part it holds of 
-a pass the directory lacks into place, printing a line naming how many passes it
-seeded and the release they came from, beside how long ago it was published, or 
-a notice naming why it seeded none. It seeds only a directory holding nothing   
-yet or recording the same fetch, so the seed empties nothing before the answer  
-below, and under --refresh it seeds nothing and requests every pass again.      
+Where the directory of a Level 2 file lacks a pass that began before the        
+repository's newest release carrying the tar of that file's passes, read through
+gh, it first downloads that tar, or each of its pieces, checks each against the 
+SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the  
+directory lacks into place, printing a line naming the passes it seeded, the    
+release, and its age, or a notice naming why it seeded none. It seeds only a    
+directory holding nothing yet or recording the same fetch, so the seed empties  
+nothing before the answer below, and under --refresh it seeds nothing and       
+requests every pass again.                                                      
 
 For l3, it lists every pass of AVISO's Level 3 Unsmoothed product on a track    
 whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed 
@@ -84,9 +84,9 @@ line, and then prints a failure line and exits 1 for each part parts.json
 records that the store still lacks or holds under another SHA-256. A tar        
 recording another manifest, as an earlier release's does, takes the whole       
 directory under that manifest, at the path this code reads, and no part is      
-checked. Where gh cannot read the release, as under a login that cannot, or the 
-name matches no release the repository published, it prints one failure line    
-naming it and exits 1 before reading any part.
+checked. Where gh cannot read the release, or the name matches no release the   
+repository published, it prints one failure line naming it and exits 1 before   
+reading any part.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ LEVELS  The levels to fetch, l2 for PO.DAAC's Level 2 product and l3 for     │

@@ -113,7 +113,7 @@ mise run data:login:earthdata
 
 When none of the three is set, the task prompts for a username and password, offering the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill, and refusing an entry holding nothing but whitespace. It checks what was typed against Earthdata before anything reaches disk, then writes that entry, changing no other line of `~/.netrc`, and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt.
 
-A new entry goes ahead of a `default` entry, which the [GNU Inetutils manual's description of the file](https://www.gnu.org/software/inetutils/manual/html_node/The-_002enetrc-file.html) places after every `machine` entry. The task closes by printing the account, the day its token expires, and how many days remain, adding what to do once a week or less is left, a threshold this project sets rather than Earthdata. [`tidemark login earthdata`](commands.md#tidemark-login-earthdata), the subcommand behind the task, lists each way the login can fail.
+A new entry goes ahead of a `default` entry, which the [GNU Inetutils manual's description of the file](https://www.gnu.org/software/inetutils/manual/html_node/The-_002enetrc-file.html) places after every `machine` entry. The task closes by printing the account, the day its token expires, and how many days remain, adding what to do once a week or less is left, a threshold this project sets rather than Earthdata. Each login's subcommand, [`tidemark login earthdata`](commands.md#tidemark-login-earthdata), [`tidemark login usgs`](commands.md#tidemark-login-usgs), or [`tidemark login aviso`](commands.md#tidemark-login-aviso), lists each way it can fail.
 
 ## Save a USGS Key
 
@@ -128,7 +128,7 @@ After signing up, log in once:
 mise run data:login:usgs
 ```
 
-The task prompts for the key without showing it, asks the API for one monitoring location with it, and only then writes that entry. [`tidemark login usgs`](commands.md#tidemark-login-usgs), the subcommand behind the task, lists each way the login can fail.
+The task prompts for the key without showing it, asks the API for one monitoring location with it, and only then writes that entry.
 
 ## Save the AVISO+ Login
 
@@ -138,4 +138,4 @@ AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://t
 mise run data:login:aviso
 ```
 
-The task prompts for a username and password, asks the server for the first file of the reprocessed Level 3 Expert product with them, since an account holding the SWOT Level 3 products opens its Unsmoothed files the same way, and only then writes the `tds-odatis.aviso.altimetry.fr` entry beside the Earthdata entry in `~/.netrc`, which [`requests`](https://requests.readthedocs.io/) reads on every later request, so each Level 3 file arrives without a prompt. The `aviso` check above runs `tidemark login aviso --check`, which asks for the same file with the saved entry and passes a clone holding none, and [`tidemark login aviso`](commands.md#tidemark-login-aviso), the subcommand behind the task, lists each way the login can fail.
+The task prompts for a username and password, asks the server for the first file of the reprocessed Level 3 Expert product with them, since an account holding the SWOT Level 3 products opens its Unsmoothed files the same way, and only then writes the `tds-odatis.aviso.altimetry.fr` entry beside the Earthdata entry in `~/.netrc`, which [`requests`](https://requests.readthedocs.io/) reads on every later request, so each Level 3 file arrives without a prompt. The `aviso` check above runs `tidemark login aviso --check`, which asks for the same file with the saved entry and passes a clone holding none, and

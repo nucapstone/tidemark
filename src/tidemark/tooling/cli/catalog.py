@@ -35,9 +35,9 @@ def catalog(*, check: bool = False) -> int:
     settle, naming the gauge, or the column the table lost, beside the
     reason, such as a datum other than NAVD 88, or a gauge left out of the
     table because its dataset id opens on a prefix no vendor is declared
-    under. It closes on the folder it wrote beside the time the command
-    took, over a ledger naming the table, how many stations it holds, and
-    how many each service supplied.
+    under. It closes on a ledger naming the table, how many stations it
+    holds, and how many each service supplied, beside the folder it wrote
+    and the time the command took.
 
     A rebuild records each service's answers under `data/gauges/catalog/`
     and writes the answers it recorded to the `parts.json` holding the

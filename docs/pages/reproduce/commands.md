@@ -68,7 +68,7 @@ A NOAA station whose datum table lists no NAVD 88 takes its NAVD 88 offset from 
 
 A rebuild and a check both refuse a shipped table that fails the schema the package declares, printing the fault and exiting 1.
 
-A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a datum other than NAVD 88, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
+A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a datum other than NAVD 88, or a gauge left out of the table because its dataset id opens on a prefix no vendor is declared under. It closes on a ledger naming the table, how many stations it holds, and how many each service supplied, beside the folder it wrote and the time the command took.
 
 A rebuild records each service's answers under `data/gauges/catalog/` and writes the answers it recorded to the `parts.json` holding the schedule's and the comparison's.
 
@@ -141,13 +141,13 @@ Rebuilds the comparison of SWOT with the gauges the package ships from the passe
 
 Beside the comparison it rebuilds the tide fit, meaning each gauge's fitted constituents, how far the tide's reading misses across gaps of each length at the anchors, each pass too far from a reading to pair beside the tide's reading of the gauge, and the fit at each NOAA station set against the constants NOAA publishes, over NOAA's years and over stretches as long as each low-cost gauge's record. It rebuilds the air temperature fit as well, meaning each term of the fit of an ultrasonic gauge's error against the air temperature, the hour, and the season, the daily and the seasonal size of that error across every reading and at the passes, and the share of the full speed of sound correction that error carries.
 
-A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where no pass pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
+A table is read back from the analysis graph's cache as `tidemark run` reads a step back. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where no pass pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
 
 A rebuild also records in the package's `parts.json` every part of each SWOT file the samples and the nadir tracks are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names.
 
-Under `--only parts` a rebuild brings the samples table up to date and keeps the digest of every SWOT part the store holds in `data/swot/digests.json`, computing nothing. Under `--only tables` it computes the tables from the samples table, the series, and the Expert passes the nadir tracks come from, recording each SWOT part `digests.json` names under the SHA-256 it names there, whether or not the store holds the part. Before computing anything, it exits 1 on a failure line naming `--only parts` for each directory holding a part `digests.json` does not name under its SHA-256, for the samples table where it lacks the samples of a part `digests.json` names or holds the samples of a part `digests.json` does not name, and on one naming `tidemark fetch swot` where the store lacks an Expert pass `digests.json` names, and on one where it lacks the `manifest.json` of a directory whose parts `digests.json` names, which `parts.json` records beside them.
+Under `--only parts` a rebuild brings the samples table up to date and keeps the digest of every SWOT part the store holds in `data/swot/digests.json`, computing nothing. Under `--only tables` it computes the tables from the samples table, the series, and the Expert passes the nadir tracks come from, recording each SWOT part `digests.json` names under the SHA-256 it names there, whether or not the store holds the part. Before computing anything, it exits 1 on a failure line naming `--only parts` for each directory holding a part `digests.json` does not name under its SHA-256, for the samples table where it lacks the samples of a part `digests.json` names or holds the samples of a part `digests.json` does not name, and on one naming `tidemark fetch swot` where the store lacks an Expert pass `digests.json` names, and on one where it lacks the `manifest.json` of a directory whose parts `digests.json` names, which `parts.json` records beside them. The two shares write every table bit for bit as one rebuild on the same machine does.
 
-Under `--check`, `--only parts` hashes each SWOT part `parts.json` records, prints the failure line `--check` prints for each one missing or differing, and keeps the digest of each part it hashed in `data/swot/digests.json`. Under `--only tables` it computes the tables from the samples table, the series, and the Expert passes the nadir tracks come from, each of which it hashes, whether or not the store holds the other parts. It prints the failure lines `--check` prints for each such pass, each gauge, and the record itself, then one for each directory holding another part `data/swot/digests.json` does not name under the recorded SHA-256 and one where the samples table does not hold each part's samples as this code reads them from a part of that SHA-256. Where it prints any line, it exits 1 before computing anything.
+Under `--check`, `--only parts` hashes each SWOT part `parts.json` records, prints the failure line `--check` prints for each one missing or differing, and keeps the digest of each part it hashed in `data/swot/digests.json`. Under `--only tables` it computes the tables from the same inputs, hashing each Expert pass, whether or not the store holds the other parts. It prints the failure lines `--check` prints for each such pass, each gauge, and the record itself, then one for each directory holding another part `data/swot/digests.json` does not name under the recorded SHA-256 and one where the samples table does not hold each part's samples as this code reads them from a part of that SHA-256. Where it prints any line, it exits 1 before computing anything.
 
 ```console
 tidemark compare [OPTIONS]
@@ -207,7 +207,7 @@ Fetches the OpenStreetMap coastline osmdata derives into `data/coast/`, cut to t
 
 The box holds every point within twice the reach a SWOT fetch keeps samples within, so the nearest point of the coastline to any sample it keeps lies inside it.
 
-osmdata rebuilds the coastline every day, so a fetch keeps the cut `data/coast/` holds and records the day of the OpenStreetMap data it was derived from, downloading the newest only under `--refresh`. A refresh keeps the cut when osmdata's data has not changed since. Where the directory holds no cut and `--refresh` is not set, it first seeds the cut from the newest release the repository has published that carries it, as `tidemark fetch geoid` seeds the grid, and downloads it only where the seed takes none. The download, which osmdata's mirror at www.osmdata.org serves, is the whole world's coastline, about a gigabyte, of which nothing but the cut is kept.
+osmdata rebuilds the coastline every day, so a fetch keeps the cut `data/coast/` holds and records the day of the OpenStreetMap data it was derived from, downloading the newest only under `--refresh`. A refresh keeps the cut when osmdata's data has not changed since. Where the directory holds no cut and `--refresh` is not set, it first seeds the cut as `tidemark fetch geoid` seeds the grid, downloading it only where the seed takes none. The download, which osmdata's mirror at www.osmdata.org serves, is the whole world's coastline, about a gigabyte, of which nothing but the cut is kept.
 
 Closes on `Fetched` or `Kept` beside the folder holding the cut, over a ledger naming the cut's file, its points, and the day of the data it was derived from, and exits 1 when osmdata's mirror refuses the request.
 
@@ -315,7 +315,7 @@ mise run data:fetch:geoid -- --refresh
 
 Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.
 
-NGL rewrites the table every week, so a fetch keeps the table `data/gnss/` holds and records the day NGL wrote it, downloading the newest only under `--refresh`. Where the directory holds no table and `--refresh` is not set, it first seeds the table from the newest release the repository has published that carries it, as `tidemark fetch geoid` seeds the grid, and downloads it only where the seed takes none.
+NGL rewrites the table every week, so a fetch keeps the table `data/gnss/` holds and records the day NGL wrote it, downloading the newest only under `--refresh`. Where the directory holds no table and `--refresh` is not set, it first seeds the table from the newest release the repository has published that carries it, the way `tidemark fetch coast` seeds the cut, and only where the seed takes none downloads it.
 
 Closes on `Fetched` or `Kept` beside the folder holding the table, over a ledger naming the table's file, its stations, and the day NGL wrote it, and exits 1 when NGL's server refuses the request.
 
@@ -345,7 +345,7 @@ Fetches every SWOT pass within reach of a gauge in the station catalog at each l
 
 For `l2`, it lists every pass of the collection the settings name through NASA Earthdata, from the first the collection holds to the newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for the lines and the pixels within reach of a gauge of each variable its table reads, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. It fetches the file the settings name, the Expert file by default, within `reach_m` of a gauge, beside the Unsmoothed file within `unsmoothed_reach_m`, whose samples take the terms of each correction from the Expert sample nearest them, or the one file `--variant` names alone. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved.
 
-Where the directory of a Level 2 file lacks a pass that began before the newest release the repository has published that carries the tar of that file's passes, read through `gh`, it first downloads that tar, or each of its pieces, checks each against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing a line naming how many passes it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below, and under `--refresh` it seeds nothing and requests every pass again.
+Where the directory of a Level 2 file lacks a pass that began before the repository's newest release carrying the tar of that file's passes, read through `gh`, it first downloads that tar, or each of its pieces, checks each against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing a line naming the passes it seeded, the release, and its age, or a notice naming why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below, and under `--refresh` it seeds nothing and requests every pass again.
 
 For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, seeds the passes its directory lacks from the release's tar of them the same way, which needs no AVISO+ login, and requests the lines and the pixels of each pass still missing within reach through the server's DAP2 service, with the login `tidemark login aviso` saved, which only this level needs. Each part keeps the `temporality` its file carries, and a pass whose part reads `forward` is requested again once the catalog lists it under `reproc`. Once the passes land, it adds to each part what `tidemark pack` adds ahead of packing, wherever the part lacks it, holds it measured from another coastline, or records another wording of the modifications the notice states, so a table recording the parts it read records each as the release's tar carries it.
 
@@ -364,7 +364,7 @@ Closes each file it fetched on the folder it fetched into beside the time the co
 
 An answer of no at the prompt fetches nothing and exits 0.
 
-Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256. A tar recording another manifest, as an earlier release's does, takes the whole directory under that manifest, at the path this code reads, and no part is checked. Where `gh` cannot read the release, as under a login that cannot, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
+Under `--release`, it lists nothing and fetches nothing, seeding every part each file's tar in that release holds of a pass the store lacks, printing each seed's line, and then prints a failure line and exits 1 for each part `parts.json` records that the store still lacks or holds under another SHA-256. A tar recording another manifest, as an earlier release's does, takes the whole directory under that manifest, at the path this code reads, and no part is checked. Where `gh` cannot read the release, or the name matches no release the repository published, it prints one failure line naming it and exits 1 before reading any part.
 
 ```console
 tidemark fetch swot [OPTIONS] [ARGS...]
@@ -498,13 +498,13 @@ mise run data:fetch:tides -- --heads '{NWLON_8413320 = {source = "gomofs"}}'
 
 Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.
 
-Prompts for an AVISO+ username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds, and asks AVISO's THREDDS server for one Level 3 file with them before writing that entry, leaving every other entry in the file as it was.
+Prompts for an AVISO+ username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds, and asks AVISO's THREDDS server for one Level 3 file with them before writing that entry, changing no other line of `~/.netrc`.
 
 Prints the account it logged in as, and exits 1 when:
 
 - AVISO rejects the login
 - AVISO answers the request for the file with another client error, as an account missing the SWOT products under My products may meet
-- The password typed holds a space or a backslash, which the entry, written unquoted, cannot carry, so the command puts `~/.netrc` back as it was and says to change the password
+- The password typed holds a space or a backslash, which `~/.netrc` cannot carry in an unquoted entry, so the command restores the file and says to change the password
 - `~/.netrc` holds a line the standard library cannot read
 - Nothing answers the prompt
 - AVISO cannot be reached at all, or answers with a server error, which usually means maintenance rather than an account problem, so the command points at AVISO's site
@@ -580,13 +580,13 @@ Reads these sources in order:
 - The `API_USGS_PAT` variable, which USGS's own Python and R clients read
 - The `api.waterdata.usgs.gov` entry in `~/.netrc`
 
-Prompts for the key without showing it when neither holds one, and when the API rejects the `~/.netrc` entry, which the typed key then replaces. Asks the API for one monitoring location with the key before writing that entry, leaving every other entry in the file as it was.
+Prompts for the key without showing it when neither holds one, and when the API rejects the `~/.netrc` entry, which the typed key then replaces. Asks the API for one monitoring location with the key before writing that entry, and leaves every other entry untouched.
 
 Prints the source the key came from, and exits 1 when:
 
 - The API rejects the key in `API_USGS_PAT`, since every fetch reads that variable first and would never reach a key the prompt saved
 - The API rejects the key typed at the prompt
-- The key typed holds a space or a backslash, which the entry, written unquoted, cannot carry, so the command puts `~/.netrc` back as it was and says to set `API_USGS_PAT` instead
+- The key typed holds a space or a backslash, which an unquoted entry cannot carry, so the command restores `~/.netrc` and says to set `API_USGS_PAT` instead
 - `~/.netrc` holds a line the standard library cannot read
 - Nothing answers the prompt
 - The API cannot be reached at all, or answers with another error
@@ -613,17 +613,11 @@ tidemark login usgs --check
 
 ### `tidemark measure`
 
-Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples `tidemark fetch swot` kept and the series `tidemark fetch gauges` kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.
+Rebuilds how far SWOT departs from each gauge, the tables the package ships, from the samples and the series the fetches kept, meaning each product's departure at each gauge for each correction and quality band, and that departure across the gauges under each condition.
 
 Each sample within the search radius of a gauge the lab keeps pairs with the gauge's level at the sample's instant, and its height above the mean sea surface less that level, once the gauge's median comes out, is the departure. A row rests on at least `min-passes` passes, each holding at least `min-samples` samples at one gauge, and a row resting on fewer stays out of the tables.
 
-A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and how many samples the rows rest on, beneath which it counts the steps it computed and the steps it read back. Where no sample pairs with a gauge's level, it prints a failure line saying so and exits 1 without writing anything.
-
-A rebuild also records in the package's `parts.json` every part of each SWOT file the samples are read from, each by name beside its SHA-256, and the readings of each gauge's series it read, as the instant of the newest beside the SHA-256 of every reading up to it, each beside the `manifest.json` of the directory holding it, the rate of the GNSS station `MidasTable.chosen` chose for each gauge the catalog names.
-
-Under `--only parts` a rebuild brings the samples table up to date and keeps the digest of every SWOT part the store holds in `data/swot/digests.json`, computing nothing. Under `--only tables` it computes the tables from the samples table, the series, and the Expert passes the nadir tracks come from, recording each SWOT part `digests.json` names under the SHA-256 it names there, whether or not the store holds the part. Before computing anything, it exits 1 on a failure line naming `--only parts` for each directory holding a part `digests.json` does not name under its SHA-256, for the samples table where it lacks the samples of a part `digests.json` names or holds the samples of a part `digests.json` does not name, and on one naming `tidemark fetch swot` where the store lacks an Expert pass `digests.json` names, and on one where it lacks the `manifest.json` of a directory whose parts `digests.json` names, which `parts.json` records beside them.
-
-Under `--check`, `--only parts` hashes each SWOT part `parts.json` records, prints the failure line `--check` prints for each one missing or differing, and keeps the digest of each part it hashed in `data/swot/digests.json`. Under `--only tables` it computes the tables from the samples table, the series, and the Expert passes the nadir tracks come from, whether or not the store holds the other parts. It prints the failure lines `--check` prints for each gauge and the record itself, then one for each directory holding a part `data/swot/digests.json` does not name under the recorded SHA-256 and one where the samples table does not hold each part's samples as this code reads them from a part of that SHA-256. Where it prints any line, it exits 1 before computing anything.
+A rebuild reads each table back from the analysis graph's cache, records `parts.json`, and runs as two shares under `--only parts` and `--only tables`, which `--check` repeats without writing, as `tidemark compare` does, though `parts.json` records only the parts the samples are read from and the tables share of `--check` hashes no Expert pass. It closes on the same ledger, with how many samples the rows rest on beside each table in place of a note read from the table, and where no sample pairs with a gauge's level, it fails the same way, writing nothing.
 
 ```console
 tidemark measure [OPTIONS]
@@ -631,7 +625,7 @@ tidemark measure [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Computes the tables from exactly the SWOT parts, the gauge readings, and the GNSS station rates `parts.json` records, whatever NGL's table holds after a later fetch, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, beneath it how many rows moved and the largest change in each value, the rows and the columns only one side holds, and exits 1 where anything differs. Where the store lacks a recorded part or holds it under another SHA-256, or lacks a gauge whose readings it records or holds other readings up to the newest recorded, or where `parts.json` names no GNSS station for a gauge the catalog names, it prints a failure line naming each and how its readings differ, and exits 1 before computing anything, whereas readings a later fetch adds after the newest recorded play no part* |
+| `--check` | No value | Off | *Computes the tables from exactly what `parts.json` records, as `tidemark compare --check` does for the comparison, without writing them, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs, or before computing anything where the store lacks a recorded part or holds it under another SHA-256, lacks or holds other readings of a gauge `parts.json` records, or `parts.json` names no GNSS station for a gauge the catalog names* |
 | `--only` | One of `parts`, `tables` | Optional | *Run one share of the rebuild or of `--check` alone, where `parts` hashes the SWOT parts and computes nothing, bringing the samples table up to date first in a rebuild, and `tables` computes the tables on the digests `parts` kept* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
@@ -848,7 +842,7 @@ tidemark run looks
 
 Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
 
-A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
+As under `tidemark compare`, a table comes back from the cache wherever nothing it reads changed, and a rebuild closes on the same ledger. Where the fetch has kept no pass, it fails the same way, writing nothing.
 
 A rebuild also writes the package's `parts.json`, recording each part it read the nadir tracks of by name beside its SHA-256 and the `manifest.json` of the directory holding them.
 

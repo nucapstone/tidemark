@@ -24,16 +24,16 @@ def aviso(*, check: bool = False) -> str:
     Prompts for an AVISO+ username and password, offering the username
     the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds,
     and asks AVISO's THREDDS server for one Level 3 file with them before
-    writing that entry, leaving every other entry in the file as it was.
+    writing that entry, changing no other line of `~/.netrc`.
 
     Prints the account it logged in as, and exits 1 when:
 
     - AVISO rejects the login
     - AVISO answers the request for the file with another client error,
       as an account missing the SWOT products under My products may meet
-    - The password typed holds a space or a backslash, which the entry,
-      written unquoted, cannot carry, so the command puts `~/.netrc` back
-      as it was and says to change the password
+    - The password typed holds a space or a backslash, which `~/.netrc`
+      cannot carry in an unquoted entry, so the command restores the file
+      and says to change the password
     - `~/.netrc` holds a line the standard library cannot read
     - Nothing answers the prompt
     - AVISO cannot be reached at all, or answers with a server error, which
@@ -142,16 +142,16 @@ def usgs(*, check: bool = False) -> str:
     Prompts for the key without showing it when neither holds one, and when
     the API rejects the `~/.netrc` entry, which the typed key then replaces.
     Asks the API for one monitoring location with the key before writing
-    that entry, leaving every other entry in the file as it was.
+    that entry, and leaves every other entry untouched.
 
     Prints the source the key came from, and exits 1 when:
 
     - The API rejects the key in `API_USGS_PAT`, since every fetch reads that
       variable first and would never reach a key the prompt saved
     - The API rejects the key typed at the prompt
-    - The key typed holds a space or a backslash, which the entry, written
-      unquoted, cannot carry, so the command puts `~/.netrc` back as it was
-      and says to set `API_USGS_PAT` instead
+    - The key typed holds a space or a backslash, which an unquoted entry
+      cannot carry, so the command restores `~/.netrc` and says to set
+      `API_USGS_PAT` instead
     - `~/.netrc` holds a line the standard library cannot read
     - Nothing answers the prompt
     - The API cannot be reached at all, or answers with another error

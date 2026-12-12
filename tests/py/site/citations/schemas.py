@@ -102,6 +102,24 @@ def dataset(**fields: str) -> str:
             {"pages": ""},
             '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science* 4. '
             "<https://doi.org/10.1000/example>"
+        ),
+        (
+            "Smith, Anna",
+            {"pages": "", "volume": ""},
+            '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science*. '
+            "<https://doi.org/10.1000/example>"
+        ),
+        (
+            "Smith, Anna",
+            {"volume": ""},
+            '[^smith2024]: Smith 2024. "Tides Along a Coast." *Ocean Science* 1–9. '
+            "<https://doi.org/10.1000/example>"
+        ),
+        (
+            "Smith, Anna",
+            {"journal": "", "pages": "", "volume": ""},
+            '[^smith2024]: Smith 2024. "Tides Along a Coast." '
+            "<https://doi.org/10.1000/example>"
         )
     ],
     ids = [
@@ -109,7 +127,8 @@ def dataset(**fields: str) -> str:
         "three-authors-article-number", "question-mark",
         "exclamation-mark", "surname-particle",
         "braced-and-escaped-title", "latex-accented-surname",
-        "no-pages"
+        "no-pages", "no-volume",
+        "pages-without-volume", "no-journal"
     ]
 )
 def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(
@@ -126,8 +145,8 @@ def test_each_form_of_entry_takes_the_definition_citing_a_study_sets_out(
       `van der` in place
     - The title closed on a period unless it ends on a question mark or an
       exclamation mark
-    - The issue, and the pages or the article number, each left out where
-      the entry has none
+    - The journal, the volume, the issue, and the pages or the article
+      number, each left out where the entry has none
     - Each range of pages or of issues written with an en dash
     - A title's braced capitals and escaped characters printed as plain text
     """
@@ -181,10 +200,9 @@ def test_a_data_product_is_cited_beside_the_studies_but_never_listed(tmp_path: P
     [
         entry("Smith, Anna").replace("smith2024", "Smith2024"),
         entry("Smith, Anna").replace("smith2024", "smith24"),
-        entry("Smith, Anna").replace("    volume = {4},\n", ""),
         entry("Smith, Anna").replace("    author = {Smith, Anna},\n", "")
     ],
-    ids = ["capitalized-key", "two-digit-year", "no-volume", "no-author"]
+    ids = ["capitalized-key", "two-digit-year", "no-author"]
 )
 def test_an_entry_out_of_the_form_a_citation_reads_is_refused(
     text     : str,
@@ -211,13 +229,31 @@ def test_a_second_entry_under_one_key_is_refused_at_its_line(tmp_path: Path):
         bibliography(f"{first}\n{first}", tmp_path)
 
 
-def test_an_entry_of_a_type_the_file_reads_no_form_for_is_refused(tmp_path: Path):
+def test_a_study_with_no_journal_or_volume_reads_alike_a_resolver_with_none(
+    tmp_path: Path
+):
     """
-    Asserts that an entry typed other than as a study or a data product
-    raises naming the line it opens on, rather than being passed over.
+    Asserts that a study whose entry holds no journal or volume reports no
+    drift against a resolver answer that holds neither.
     """
-    with raises(ValueError, match=r"line 1 of .*holds an @misc entry"):
-        bibliography(dataset().replace("@dataset", "@misc"), tmp_path)
+    read = bibliography(
+        text = entry(
+            author  = "Smith, Anna",
+            journal = "",
+            pages   = "",
+            volume  = ""
+        ),
+        tmp_path = tmp_path
+    )
+    resolved = Resolved.model_validate(
+        {
+            "title"  : "Tides Along a Coast",
+            "author" : [{"family": "Smith"}],
+            "issued" : {"date-parts": [[2024]]}
+        }
+    )
+
+    assert read.studies["smith2024"].drift(resolved) == []
 
 
 @mark.parametrize(
@@ -251,6 +287,15 @@ def test_every_data_product_the_site_cites_names_a_shorthand_and_a_link(
     assert product.shorthand and (product.doi or product.url)
 
 
+def test_an_entry_of_a_type_the_file_reads_no_form_for_is_refused(tmp_path: Path):
+    """
+    Asserts that an entry typed other than as a study or a data product
+    raises naming the line it opens on, rather than being passed over.
+    """
+    with raises(ValueError, match=r"line 1 of .*holds an @misc entry"):
+        bibliography(dataset().replace("@dataset", "@misc"), tmp_path)
+
+
 def test_every_entry_the_bibliography_holds_reads_under_its_key(
     references: Bibliography
 ):
@@ -269,56 +314,6 @@ def test_every_entry_the_bibliography_holds_reads_under_its_key(
     ]
 
     assert sorted(references.entries) == keys
-
-
-def test_the_check_resolves_each_entry_carrying_a_doi_or_those_named(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that `drift` resolves every entry carrying a DOI, passing over
-    an entry read at an address, or only the entries `keys` names, through
-    `track`, and that a DOI the resolver refuses is reported in place of
-    its fields.
-    """
-    resolved: list[str] = []
-
-    def fetched(cls: type[Resolved], path: str) -> Resolved:
-        resolved.append(path)
-        if path == "10.1000/gone":
-            raise HTTPError("404 Client Error: Not Found for url: https://doi.org/x")
-        return Resolved.model_validate(
-            {
-                "container-title" : "Ocean Science",
-                "title"           : "Tides Along a Coast",
-                "volume"          : "4",
-                "author"          : [{"family": "Smith"}],
-                "issued"          : {"date-parts": [[2024]]}
-            }
-        )
-
-    monkeypatch.setattr(Resolved, "fetched", classmethod(fetched))
-    read = bibliography(
-        text = entry("Smith, Anna")
-        + entry("Smith, Anna", doi="10.1000/gone").replace("smith2024", "smith2024b")
-        + dataset(),
-        tmp_path = tmp_path
-    )
-    tracked: list[list[str]] = []
-
-    def track(entries: list[Cited]) -> list[Cited]:
-        tracked.append([one.key for one in entries])
-        return entries
-
-    assert (read.drift(track=track), sorted(resolved), tracked) == (
-        [
-            "smith2024b carries the DOI 10.1000/gone, which 404 Client Error: Not "
-            "Found for url: https://doi.org/x"
-        ],
-        ["10.1000/example", "10.1000/gone"],
-        [["smith2024", "smith2024b"]]
-    )
-    assert read.drift("smith2024") == []
 
 
 @mark.parametrize(
@@ -404,6 +399,72 @@ def test_a_data_product_missing_its_link_or_its_shorthand_is_refused(
         bibliography(dataset(**fields), tmp_path)
 
 
+def test_the_check_resolves_each_entry_carrying_a_doi_or_those_named(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that `drift` resolves every entry carrying a DOI, passing over
+    an entry read at an address, or only the entries `keys` names, through
+    `track`, and that a DOI the resolver refuses is reported in place of
+    its fields.
+    """
+    resolved: list[str] = []
+
+    def fetched(cls: type[Resolved], path: str) -> Resolved:
+        resolved.append(path)
+        if path == "10.1000/gone":
+            raise HTTPError("404 Client Error: Not Found for url: https://doi.org/x")
+        return Resolved.model_validate(
+            {
+                "container-title" : "Ocean Science",
+                "title"           : "Tides Along a Coast",
+                "volume"          : "4",
+                "author"          : [{"family": "Smith"}],
+                "issued"          : {"date-parts": [[2024]]}
+            }
+        )
+
+    monkeypatch.setattr(Resolved, "fetched", classmethod(fetched))
+    read = bibliography(
+        text = entry("Smith, Anna")
+        + entry("Smith, Anna", doi="10.1000/gone").replace("smith2024", "smith2024b")
+        + dataset(),
+        tmp_path = tmp_path
+    )
+    tracked: list[list[str]] = []
+
+    def track(entries: list[Cited]) -> list[Cited]:
+        tracked.append([one.key for one in entries])
+        return entries
+
+    assert (read.drift(track=track), sorted(resolved), tracked) == (
+        [
+            "smith2024b carries the DOI 10.1000/gone, which 404 Client Error: Not "
+            "Found for url: https://doi.org/x"
+        ],
+        ["10.1000/example", "10.1000/gone"],
+        [["smith2024", "smith2024b"]]
+    )
+    assert read.drift("smith2024") == []
+
+
+@mark.parametrize("key", ["lichtman2025", "statcan2021"])
+def test_each_definition_citing_a_study_shows_is_the_one_its_entry_takes(
+    key        : str,
+    references : Bibliography
+):
+    """
+    Asserts that each worked example in `.github/CONTRIBUTING.md` → Citing
+    a Study, a study's and a data product's, is exactly the definition its
+    entry takes, so the section stays the one statement of each form and the
+    code writes what it shows.
+    """
+    shown = Path(".github/CONTRIBUTING.md").read_text(encoding="utf-8")
+
+    assert f"\n{references.entries[key].definition}\n" in shown
+
+
 def test_the_listed_studies_name_each_one_as_its_citation_does(tmp_path: Path):
     """
     Asserts that `listed` sets out each study in the order of its key,
@@ -437,22 +498,6 @@ def test_the_listed_studies_name_each_one_as_its_citation_does(tmp_path: Path):
     ]
 
 
-@mark.parametrize("key", ["lichtman2025", "statcan2021"])
-def test_each_definition_citing_a_study_shows_is_the_one_its_entry_takes(
-    key        : str,
-    references : Bibliography
-):
-    """
-    Asserts that each worked example in `.github/CONTRIBUTING.md` → Citing
-    a Study, a study's and a data product's, is exactly the definition its
-    entry takes, so the section stays the one statement of each form and the
-    code writes what it shows.
-    """
-    shown = Path(".github/CONTRIBUTING.md").read_text(encoding="utf-8")
-
-    assert f"\n{references.entries[key].definition}\n" in shown
-
-
 def test_the_resolver_is_asked_for_csl_json():
     """
     Asserts that each request to the DOI resolver goes through a session
@@ -462,17 +507,6 @@ def test_the_resolver_is_asked_for_csl_json():
     assert Resolved.opened(0).headers["Accept"] == (
         "application/vnd.citationstyles.csl+json"
     )
-
-
-def test_unknown_names_each_key_no_entry_holds_in_order(tmp_path: Path):
-    """
-    Asserts that `unknown` names each missing key in the order given and
-    leaves out a key the file holds.
-    """
-    studied = bibliography(entry("Smith, Anna"), tmp_path)
-
-    assert studied.unknown("zhu2099", "smith2024", "abe2001") == ["zhu2099", "abe2001"]
-    assert studied.unknown("smith2024") == []
 
 
 @mark.parametrize(
@@ -547,6 +581,17 @@ def test_a_study_is_held_to_its_resolver_field_by_field(
     )
 
     assert read.studies["smith2024"].drift(Resolved.model_validate(csl)) == drift
+
+
+def test_unknown_names_each_key_no_entry_holds_in_order(tmp_path: Path):
+    """
+    Asserts that `unknown` names each missing key in the order given and
+    leaves out a key the file holds.
+    """
+    studied = bibliography(entry("Smith, Anna"), tmp_path)
+
+    assert studied.unknown("zhu2099", "smith2024", "abe2001") == ["zhu2099", "abe2001"]
+    assert studied.unknown("smith2024") == []
 
 
 @mark.parametrize(

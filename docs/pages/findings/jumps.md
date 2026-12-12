@@ -1,6 +1,6 @@
 # Jumps at Known Changes
 
-A change in how the Surface Water and Ocean Topography (*SWOT*) passes were processed, or in a gauge's own sensor, can move every residual after it by one step, so a gauge's offset averaged across the change would mix two levels. The `jumps` table measures how far SWOT less the gauge moves across each known change, from the same samples [The Spread of the Errors](offsets.md#the-spread-of-the-errors) pools, which [`mise run data:measure`](../reproduce/tasks.md#data) computes again from the passes and the series a fresh clone fetches and `mise run docs:render` writes here.
+A change in how the Surface Water and Ocean Topography (*SWOT*) passes were processed, or in a gauge's own sensor, can move every residual after it by one step, so a gauge's offset averaged across the change would mix two levels. The `jumps` table measures how far SWOT less the gauge moves across each known change, from the same samples [The Spread of the Errors](offsets.md#the-spread-of-the-errors) pools, which [`mise run data:measure`](../reproduce/tasks.md#data) regenerates for this page, and `mise run docs:render` writes each number.
 
 ## The Known Changes
 

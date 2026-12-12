@@ -21,4 +21,4 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 
 [Comparing the Two Elevations](comparison.md) sets out the comparison in the stakeholder's words, the residual's parts, the sensor elevation a pass sets at a gauge no survey has reached, and the statistics of each gauge's residuals.
 
-[Reproduce](../reproduce/index.md) then takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and sets out what a change passes before it reaches `main`.
+[Reproduce](../reproduce/index.md) then sets out how a fresh clone computes each table again and what a change passes before it reaches `main`.

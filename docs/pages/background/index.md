@@ -4,7 +4,7 @@ The pages in this section explain why a gauge's reading is unusable until its se
 
 ## The Question
 
-***Tidemark*** asks whether the passes of the Surface Water and Ocean Topography (*SWOT*) satellite over a gauge set the gauge's sensor elevation as closely as a field survey does[^baranes2026]. The criterion is the spread of the differences between the elevation the passes set at each surveyed gauge and its survey, held against the five centimeters the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026]. The approach that meets it is the held-out fit of [the accuracy measurement](https://github.com/nucapstone/tidemark/issues/179), which fits every gauge and every pass together and scores the elevation it sets at each gauge on a fit that left that gauge out. [Summary](../findings/summary.md) answers the question from the tables the package ships.
+***Tidemark*** asks whether the Surface Water and Ocean Topography (*SWOT*) satellite's passes can set a gauge's sensor elevation as closely as a field survey can[^baranes2026]. The criterion is the spread of the differences between the elevation the passes set at each surveyed gauge and its survey, held against the survey's design goal of [five centimeters](network.md#distance-and-survey)[^baranes2026]. The approach that meets it is the held-out fit of [the accuracy measurement](https://github.com/nucapstone/tidemark/issues/179), which fits every gauge and every pass together and scores the elevation it sets at each gauge on a fit that left that gauge out. [Summary](../findings/summary.md) answers the question from the tables the package ships.
 
 ## The Pages
 
