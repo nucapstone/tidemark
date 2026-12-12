@@ -75,6 +75,7 @@ MEYA = line(
     station   = "MEYA",
     up        = 0.0
 )
+REACHES = {Variant.EXPERT: 50, Variant.UNSMOOTHED: 10}
 
 
 @fixture
@@ -292,7 +293,7 @@ def closing(variant: Variant, **counts: int) -> str:
     """
     return (
         rf"Fetched data/swot/l2/{variant.lower()}/ \d+:\d\d:\d\d count each note "
-        rf"─+ {escape(ledger(**counts))}"
+        rf"─+ {escape(ledger(reach_km=REACHES[variant], **counts))}"
     )
 
 
@@ -666,7 +667,8 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
     assert result.code == 1
     assert result.reported == " ".join(
         f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
-        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
+        f"every gauge's {REACHES[variant]} km reach · "
+        "set collection-short-name under [tool.tidemark]"
         for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
     )
     assert not (data.root / "swot").exists()

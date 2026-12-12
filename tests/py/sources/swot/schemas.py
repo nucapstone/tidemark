@@ -1064,7 +1064,7 @@ def test_a_part_reads_only_the_samples_within_reach(samples: DataFrame):
     """
     assert samples["ssh_karin"].to_list() == [5.0, 6.0, 7.0, 10.0, 11.0, 12.0]
     assert samples["longitude"].to_list() == approx([-68.2, -68.1, -68.3] * 2)
-    assert samples["latitude"].to_list() == approx([44.39] * 3 + [44.45] * 3)
+    assert samples["latitude"].to_list() == approx([44.39] * 3 + [44.43] * 3)
 
 
 def test_a_pass_crossing_none_of_the_box_keeps_a_part_holding_no_line(

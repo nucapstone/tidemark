@@ -55,6 +55,24 @@ def test_a_combination_the_settings_refuse_is_left_out():
     assert settings[1, 1, 1].min_coast_distance_m == 3_000
 
 
+def test_the_shipped_grid_keeps_every_radius_beneath_the_default_reaches():
+    """
+    Asserts that the default settings leave out none of the search radii the
+    grid the package ships lists.
+    """
+    kept = {setting.radius_m for _, setting in Grid.shipped().settings(
+        PipelineConfig()
+    )}
+    listed = {
+        value["radius_m"]
+        for choice in Grid.shipped().choices
+        for value in choice.values
+        if "radius_m" in value
+    }
+
+    assert kept == listed
+
+
 def test_the_shipped_grid_reads_and_opens_on_the_default_reduction():
     """
     Asserts that the grid the package ships reads, and that its first
