@@ -46,7 +46,7 @@ describe('the tars a fresh clone unpacks', () => {
     const built   = [...PUBLISHERS.map(publisher => publisher.key), null].flatMap(service =>
       packs.filter(pack => PACKS[pack]!.from === service).map(pack => [service, pack]))
     const tars    = new Map(cloned.tars.map(tar => [packOf(tar.asset), tar.from]))
-    expect([...tars].map(([pack, from]) => [from, pack])).toStrictEqual(built)
+    expect([[...tars].map(([pack, from]) => [from, pack]), tars.size]).toStrictEqual([built, packs.length])
   })
 
   it('fills the place of the service it is built from, and none for a tar no service builds', () => {

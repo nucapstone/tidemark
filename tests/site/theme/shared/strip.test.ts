@@ -52,8 +52,9 @@ describe('each tar’s press', () => {
 })
 
 describe('the rows of the strip', () => {
-  it('sets one row for each service, named as the figure names it, then the tars no service builds', () => {
-    const rows = stripped(0).findAll('[data-side]').map(row => [row.get('span').text(), row.findAll('button').length])
-    expect(rows).toStrictEqual([['CO-OPS', 1], ['PO.DAAC', 2], ['Off the shelf', 1]])
+  it('sets one row for each service, named as the figure names it and in its side’s hue, then the tars no service builds', () => {
+    const rows = stripped(0).findAll('[data-side]').map(row =>
+      [row.get('span').text(), row.attributes('data-side'), row.findAll('button').length])
+    expect(rows).toStrictEqual([['CO-OPS', 'gauge', 1], ['PO.DAAC', 'satellite', 2], ['Off the shelf', 'none', 1]])
   })
 })
