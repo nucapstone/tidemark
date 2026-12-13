@@ -5,7 +5,7 @@ damaged period removes, and the folds that hold each anchor out with the
 sensors at its place.
 """
 
-from datetime import datetime, timedelta
+from datetime     import datetime, timedelta
 from numpy.random import default_rng
 from polars       import DataFrame, col
 from pytest       import approx, fixture
@@ -26,9 +26,9 @@ def tables() -> tuple[DataFrame, DataFrame, DataFrame, DataFrame]:
     rng      = default_rng(11)
     stations = DataFrame(
         {
-            "station" : ["A", "B", "C"],
             "anchor"  : [True, True, False],
-            "name"    : ["Harbor", "Harbor Two", "Brook"]
+            "name"    : ["Harbor", "Harbor Two", "Brook"],
+            "station" : ["A", "B", "C"]
         }
     )
     pairs, rows = [], []
@@ -63,7 +63,7 @@ def tables() -> tuple[DataFrame, DataFrame, DataFrame, DataFrame]:
                 }
             )
 
-    residuals = DataFrame({"station": ["A", "B"], "level_sigma": [0.01, 0.01]})
+    residuals = DataFrame({"level_sigma": [0.01, 0.01], "station": ["A", "B"]})
 
     return stations, DataFrame(pairs), DataFrame(rows), residuals
 
@@ -84,6 +84,20 @@ def fitting(tables: tuple[DataFrame, ...]) -> Fitting:
     )
 
 
+def test_a_screened_or_damaged_pass_is_left_out(fitting: Fitting):
+    """
+    Asserts the target keeps 28 of its 30 passes, the screened and the
+    damaged one left out, and each anchor keeps all of its own.
+    """
+    counts = (
+        fitting.passes.group_by("station")
+               .len()
+               .sort("station")
+    )
+
+    assert counts["len"].to_list() == [PASSES, PASSES, PASSES - 2]
+
+
 def test_only_an_anchor_is_measured_against_a_reference(tables: tuple[DataFrame, ...]):
     """
     Asserts each anchor reads zero as its reference and the target holds
@@ -95,28 +109,10 @@ def test_only_an_anchor_is_measured_against_a_reference(tables: tuple[DataFrame,
     assert references["elevation"].to_list() == [0.0, 0.0]
 
 
-def test_a_screened_or_damaged_pass_is_left_out(fitting: Fitting):
-    """
-    Asserts the target keeps 28 of its 30 passes, the screened and the
-    damaged one left out, and each anchor keeps all of its own.
-    """
-    counts = fitting.passes.group_by("station").len().sort("station")
-
-    assert counts["len"].to_list() == [PASSES, PASSES, PASSES - 2]
-
-
-def test_the_places_name_each_gauge_by_its_catalog_name(fitting: Fitting):
-    """
-    Asserts the places map each gauge to its catalog name, so gauges sharing
-    a name are held out together.
-    """
-    assert dict(fitting.places) == {"A": "Harbor", "B": "Harbor Two", "C": "Brook"}
-
-
 def test_the_baseline_takes_each_gauges_median_residual(fitting: Fitting):
     """
-    Asserts the baseline holds one row per gauge, the passes each rests on
-    counted.
+    Asserts the baseline holds one row per gauge, the passes each rests
+    on counted.
     """
     baseline = fitting.baseline(resamples=20, seed=1).sort("station")
 
@@ -136,3 +132,11 @@ def test_the_folds_hold_out_only_the_gauges_with_a_reference(fitting: Fitting):
         (folds["elevation"] - folds["reference"]).to_list()
     )
     assert folds.select(col("baseline_difference").is_not_null().all()).item()
+
+
+def test_the_places_name_each_gauge_by_its_catalog_name(fitting: Fitting):
+    """
+    Asserts the places map each gauge to its catalog name, so gauges sharing
+    a name are held out together.
+    """
+    assert dict(fitting.places) == {"A": "Harbor", "B": "Harbor Two", "C": "Brook"}

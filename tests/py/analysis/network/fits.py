@@ -313,6 +313,27 @@ def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
     assert isnan(unreached["elevation"])
 
 
+def test_the_gauges_at_one_place_are_held_out_together(network: Network):
+    """
+    Asserts a gauge held out names every gauge at its place and no other,
+    the gauge alone where it has none, and that the rows used are the
+    gauge's own.
+    """
+    places = {"A": "North", "B": "North", "C": "South"}
+
+    assert network.away(places=places, station="A") == ["A", "B"]
+    assert network.away(places=places, station="C") == ["C"]
+    assert network.away(places=places, station="D") == ["D"]
+    assert network.away(places=None, station="A") == ["A"]
+
+    used = network.used("C", places)
+
+    assert used.any()
+    assert not (used & (network.system.owner != network.system.stations.index(
+        "C"
+    ))).any()
+
+
 def test_the_held_out_elevation_is_read_from_the_rest(network: Network):
     """
     Asserts each target held out reads its elevation to 2 cm from the rest
@@ -419,22 +440,3 @@ def test_the_tilt_is_fitted_across_the_swath():
         [ELEVATIONS[one] for one in held["station"]],
         abs = 0.02
     )
-
-
-def test_the_gauges_at_one_place_are_held_out_together(network: Network):
-    """
-    Asserts a gauge held out names every gauge at its place and no other,
-    the gauge alone where it has none, and that the rows used are the
-    gauge's own.
-    """
-    places = {"A": "North", "B": "North", "C": "South"}
-
-    assert network.away("A", places) == ["A", "B"]
-    assert network.away("C", places) == ["C"]
-    assert network.away("D", places) == ["D"]
-    assert network.away("A", None) == ["A"]
-
-    used = network.used("C", places)
-
-    assert used.any()
-    assert not (used & (network.system.owner != network.system.stations.index("C"))).any()

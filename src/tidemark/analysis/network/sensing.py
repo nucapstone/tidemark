@@ -12,7 +12,7 @@ from polars    import DataFrame, Expr, Int64, Series, col, lit
 from pydantic  import BaseModel, InstanceOf
 
 from tidemark.analysis.matchup.changes import Change
-from tidemark.sources.gauges.frames    import SeriesFrame, SeriesSchema
+from tidemark.sources.gauges.frames    import SeriesSchema
 
 
 class Sensing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -21,48 +21,22 @@ class Sensing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     the lab records it as damaged.
     """
 
-    changes: tuple[Change, ...] = ()
+    damaged: InstanceOf[DataFrame]
     """
     Each change to the gauge's sensor, after which the sensor stands at an
     elevation of its own.
     """
 
-    damaged: InstanceOf[DataFrame]
+    readings: InstanceOf[DataFrame]
     """
     One row per period the lab records the gauge as damaged or out of place,
     holding its `start` and `end` days.
     """
 
-    readings: InstanceOf[SeriesFrame]
+    changes: tuple[Change, ...] = ()
     """
     The gauge's series over the days its passes span.
     """
-
-    def reaches(self, heights: Series) -> bool:
-        """
-        Whether the median of `heights`, a gauge's pass heights on NAVD 88,
-        sits inside the span of the water levels the gauge published, the
-        lowest and the highest of the readings no screen removes, so some
-        level the gauge read matches the water SWOT measures.
-        """
-        levels = self.readings.filter(SeriesSchema.kept())["navd88_meters"]
-
-        return levels.min() <= heights.median() <= levels.max()
-
-    @property
-    def zeros(self) -> DataFrame:
-        """
-        Reads the sensor elevation of each era, the highest level the series
-        reports in that era at the readings where its sensor measures no
-        distance, one row per era holding `era` and `sensor_navd88`, none
-        for an era whose readings include no such level.
-        """
-        return (
-            self.readings.with_columns(era=self.era)
-            .filter(SeriesSchema.no_distance().over("era"))
-            .group_by("era")
-            .agg(sensor_navd88=col("navd88_meters").max())
-        )
 
     @property
     def era(self) -> Expr:
@@ -92,6 +66,32 @@ class Sensing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ),
             lit(False)
         )
+
+    @property
+    def zeros(self) -> DataFrame:
+        """
+        Reads the sensor elevation of each era, the highest level the series
+        reports in that era at the readings where its sensor measures no
+        distance, one row per era holding `era` and `sensor_navd88`, none
+        for an era whose readings include no such level.
+        """
+        return (
+            self.readings.with_columns(era=self.era)
+                .filter(SeriesSchema.no_distance().over("era"))
+                .group_by("era")
+                .agg(sensor_navd88=col("navd88_meters").max())
+        )
+
+    def reaches(self, heights: Series) -> bool:
+        """
+        Whether the median of `heights`, a gauge's pass heights on NAVD 88,
+        sits inside the span of the water levels the gauge published, the
+        lowest and the highest of the readings no screen removes, so some
+        level the gauge read matches the water SWOT measures.
+        """
+        levels = self.readings.filter(SeriesSchema.kept())["navd88_meters"]
+
+        return levels.min() <= heights.median() <= levels.max()
 
     def rows(self, passes: DataFrame) -> DataFrame:
         """

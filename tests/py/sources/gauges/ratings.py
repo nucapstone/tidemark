@@ -56,7 +56,10 @@ def test_each_damaged_period_becomes_a_row_beside_its_gauge():
     damaged = Ratings(
         ratings = [
             Rating(
-                damaged = [Damage(days=Span(date(2026, 1, 1), date(2026, 1, 9)), reason="Sensor knocked loose")],
+                damaged = [Damage(
+                    days   = Span(date(2026, 1, 1), date(2026, 1, 9)),
+                    reason = "Sensor knocked loose"
+                )],
                 reason  = "Rated high",
                 station = "A",
                 tier    = Tier.HIGH
@@ -65,4 +68,9 @@ def test_each_damaged_period_becomes_a_row_beside_its_gauge():
         ]
     ).damaged
 
-    assert damaged.rows() == [("A", date(2026, 1, 1), date(2026, 1, 9), "Sensor knocked loose")]
+    assert damaged.select("station", "start", "end", "reason").rows() == [(
+        "A",
+        date(2026, 1, 1),
+        date(2026, 1, 9),
+        "Sensor knocked loose"
+    )]

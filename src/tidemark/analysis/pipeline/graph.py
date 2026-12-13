@@ -80,8 +80,8 @@ class Graph(BaseModel, extra="forbid"):
     modules : tuple[str, ...] = (
         "tidemark.analysis.matchup.steps", "tidemark.analysis.network.steps",
         "tidemark.analysis.scores.steps", "tidemark.analysis.temperature.steps",
-        "tidemark.analysis.tides.steps",
-        "tidemark.sources.gauges.steps", "tidemark.sources.swot.steps"
+        "tidemark.analysis.tides.steps", "tidemark.sources.gauges.steps",
+        "tidemark.sources.swot.steps"
     )
     progress : InstanceOf[Computing] | None = None
     recorded : bool = False

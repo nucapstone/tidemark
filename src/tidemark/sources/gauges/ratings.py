@@ -16,6 +16,22 @@ from tidemark.analysis.pipeline.config import Days
 from tidemark.sources.gauges.frames    import KEY
 
 
+class Damage(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One period the lab records a gauge as damaged or out of place.
+    """
+
+    days: Days
+    """
+    The first and the last day of the period, both taken whole.
+    """
+
+    reason: str
+    """
+    What the lab records as damaged or moved, in its words where it gave them.
+    """
+
+
 class Survey(StrEnum):
     """
     The methods the lab names for surveying a gauge, where a base station on
@@ -40,44 +56,28 @@ class Tier(StrEnum):
     PENDING = auto()
 
 
-class Damage(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    One period the lab records a gauge as damaged or out of place.
-    """
-
-    days: Days
-    """
-    The first and the last day of the period, both taken whole.
-    """
-
-    reason: str
-    """
-    What the lab records as damaged or moved, in its words where it gave them.
-    """
-
-
 class Rating(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The lab's rating of one gauge.
     """
 
-    damaged: list[Damage] = []
+    reason: str
     """
     Each period the lab records the gauge as damaged or out of place, whose
     passes the network fit leaves out.
     """
 
-    reason: str
+    station: str
     """
     Why the gauge sits in its tier, in the lab's words where it gave them.
     """
 
-    station: str
+    tier: Tier
     """
     The key the station catalog files the gauge under.
     """
 
-    tier: Tier
+    damaged: list[Damage] = []
     """
     The tier the lab rates the gauge in.
     """
@@ -109,15 +109,20 @@ class Ratings(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return DataFrame(
             [
                 {
-                    KEY      : rating.station,
-                    "start"  : period.days.start,
                     "end"    : period.days.end,
-                    "reason" : period.reason
+                    "reason" : period.reason,
+                    "start"  : period.days.start,
+                    KEY      : rating.station
                 }
                 for rating in self.ratings
                 for period in rating.damaged
             ],
-            schema = {KEY: String, "start": Date, "end": Date, "reason": String}
+            schema = {
+                "end"    : Date,
+                "reason" : String,
+                "start"  : Date,
+                KEY      : String
+            }
         )
 
     @property

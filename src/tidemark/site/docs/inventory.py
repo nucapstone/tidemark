@@ -13,8 +13,8 @@ from typing          import Self
 from tidemark.analysis.matchup.comparison import Comparison, PORTLAND
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.matchup.neighbors  import Neighbors
-from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.analysis.network.fitted     import Accuracy
+from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.reports      import Reports

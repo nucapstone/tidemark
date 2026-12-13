@@ -1,30 +1,30 @@
 """
-Declares the network fit as steps of the analysis graph, which `tidemark run`
-computes and `tidemark compare` ships. The `network_rows` step reads each
-gauge's series once beside its passes for what the fits read that the pairs
-leave out, and the `fitting` step lays the kept passes out once, from which
-the `baseline` step takes each gauge's median residual, the `curves` step
-how that median settles as passes accrue, the `fits` step the sensor
-elevation the network sets at every gauge, and the `folds` step the
+Declares the network fit as steps of the analysis graph, which `tidemark
+run` computes and `tidemark compare` ships. The `network_rows` step reads
+each gauge's series once beside its passes for what the fits read that
+the pairs leave out, and the `fitting` step lays the kept passes out once,
+from which the `baseline` step takes each gauge's median residual, the
+`curves` step how that median settles as passes accrue, the `fits` step the
+sensor elevation the network sets at every gauge, and the `folds` step the
 elevation each gauge reads with the gauges at its place held out.
 """
 
 from polars import DataFrame, col, lit
 
-from tidemark.analysis.matchup.changes   import Changes
-from tidemark.analysis.matchup.frames    import PairFrame, ResidualFrame
-from tidemark.analysis.matchup.pairing   import gathered
-from tidemark.analysis.network.fitting   import READ, Fitting
-from tidemark.analysis.network.frames    import BaselineFrame, CurveFrame, FitFrame, FoldFrame, RowFrame, RowSchema
-from tidemark.analysis.network.sensing   import Sensing
-from tidemark.analysis.pipeline.config   import PipelineConfig, Span
-from tidemark.analysis.pipeline.graph    import checked
-from tidemark.analysis.pipeline.schemas  import Operation, Process
-from tidemark.sources.gauges.frames      import KEY, StationFrame
-from tidemark.sources.gauges.ratings     import Ratings
-from tidemark.sources.gauges.series      import GaugeSeries, fetched
-from tidemark.sources.storage.store      import Snapshot
-from tidemark.sources.swot.frames        import PassHeightFrame, PassHeightSchema
+from tidemark.analysis.matchup.changes  import Changes
+from tidemark.analysis.matchup.frames   import PairFrame, ResidualFrame
+from tidemark.analysis.matchup.pairing  import gathered
+from tidemark.analysis.network.fitting  import Fitting, READ
+from tidemark.analysis.network.frames   import BaselineFrame, CurveFrame, FitFrame, FoldFrame, RowFrame, RowSchema
+from tidemark.analysis.network.sensing  import Sensing
+from tidemark.analysis.pipeline.config  import PipelineConfig, Span
+from tidemark.analysis.pipeline.graph   import checked
+from tidemark.analysis.pipeline.schemas import Operation, Process
+from tidemark.sources.gauges.frames     import KEY, StationFrame
+from tidemark.sources.gauges.ratings    import Ratings
+from tidemark.sources.gauges.series     import GaugeSeries, fetched
+from tidemark.sources.storage.store     import Snapshot
+from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
 
 
 @Process(
@@ -103,7 +103,12 @@ def network_rows(
 
     return (
         RowSchema.stacked(
-            gathered([station for station in paired[KEY].unique(maintain_order=True) if station in held], read)
+            gathered(
+                [station for station in paired[KEY].unique(
+                    maintain_order = True
+                ) if station in held],
+                read
+            )
         )
         .drop("cross_track", "half_swath")
         .join(
@@ -129,11 +134,11 @@ def network_rows(
     )
 )
 def fitting(
-    heights   : PassHeightFrame,
+    heights      : PassHeightFrame,
     network_rows : RowFrame,
-    pairs     : PairFrame,
-    residuals : ResidualFrame,
-    stations  : StationFrame
+    pairs        : PairFrame,
+    residuals    : ResidualFrame,
+    stations     : StationFrame
 ) -> Fitting:
     """
     Keeps each pass at every gauge the rows leave in, the one level each

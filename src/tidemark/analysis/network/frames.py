@@ -1,16 +1,16 @@
 """
 Declares the tables the network fit computes, which `tidemark run` writes
 under `data/runs/` and `tidemark compare` ships, apart from the first.
-`RowSchema` holds what the fits read at each pass over each gauge beyond
-the pairs, `BaselineSchema` each gauge's median residual, `CurveSchema` how
-that median settles as passes accrue, `FitSchema` each gauge's sensor
-elevation the whole network sets, and `FoldSchema` the elevation each
-fold of held-out gauges reads beside the one it is measured against, with
-the baseline's over the same passes.
+`RowSchema` holds what the fits read at each pass over each gauge beyond the
+pairs, `BaselineSchema` each gauge's median residual, `CurveSchema` how that
+median settles as passes accrue, `FitSchema` each gauge's sensor elevation
+the whole network sets, and `FoldSchema` the elevation each fold of held-out
+gauges reads beside the one it is measured against, with the baseline's over
+the same passes.
 """
 
-from enum                  import StrEnum, auto
-from pandera.polars        import Field
+from enum           import StrEnum, auto
+from pandera.polars import Field
 from pandera.typing.polars import DataFrame
 from typing                import TypedDict
 
@@ -52,11 +52,11 @@ class BaselineSchema(TableSchema):
     with an interval from resampling whole passes.
     """
 
-    high   : float = interval("the median")
-    low    : float = interval("the median")
-    median : float = Field(description="The weighted median residual in meters")
-    passes : int   = Field(description="The passes the median rests on", ge=1)
-    station: str   = catalog_key()
+    high    : float = interval("the median")
+    low     : float = interval("the median")
+    median  : float = Field(description="The weighted median residual in meters")
+    passes  : int   = Field(description="The passes the median rests on", ge=1)
+    station : str   = catalog_key()
 
     class Config:
         """
@@ -92,21 +92,21 @@ class CurveSchema(TableSchema):
 
 class FitSchema(TableSchema):
     """
-    The fits table, one row for each gauge, holding the sensor elevation the
-    network fits to every gauge and every pass together, empty where no
+    The fits table, one row for each gauge, holding the sensor elevation
+    the network fits to every gauge and every pass together, empty where no
     anchor reaches the gauge through the passes it shares with others.
     """
 
-    anchor    : bool  = Field(description="Whether an agency fixed the gauge's zero point")
-    elevation : float = Field(
+    anchor: bool = Field(description="Whether an agency fixed the gauge's zero point")
+    elevation: float = Field(
         description = "The fitted sensor elevation in meters",
         nullable    = True
     )
-    high : float = Field(
+    high: float = Field(
         description = "One end of the 95% interval of the elevation, in meters",
         nullable    = True
     )
-    low : float = Field(
+    low: float = Field(
         description = "One end of the 95% interval of the elevation, in meters",
         nullable    = True
     )
@@ -170,12 +170,23 @@ class FoldSchema(TableSchema):
         unique = [KEY]
 
 
+class Fitted(TypedDict):
+    """
+    The four tables the network step reads one fit into.
+    """
+
+    baseline : DataFrame
+    curves   : DataFrame
+    fits     : DataFrame
+    folds    : DataFrame
+
+
 class RowSchema(PassSchema):
     """
-    The rows table, one row for each pass at each gauge, holding what the fits
-    read that the pairs leave out: how far across the swath the gauge sits,
-    whether the gauge or the pass is left out, and the distance to water the
-    gauge's levels imply.
+    The rows table, one row for each pass at each gauge, holding what the
+    fits read that the pairs leave out: how far across the swath the gauge
+    sits, whether the gauge or the pass is left out, and the distance to
+    water the gauge's levels imply.
     """
 
     cross_track: float = Field(
@@ -197,9 +208,9 @@ class RowSchema(PassSchema):
             "sensor elevation the network applied less the gauge's level"
         )
     )
-    half_swath    : str   = halved()
-    product       : str   = produced()
-    screened      : bool  = Field(
+    half_swath : str  = halved()
+    product    : str  = produced()
+    screened   : bool = Field(
         description = (
             "Whether the gauge's published levels leave a residual no water level "
             "reaches, so it enters no fit"
@@ -219,17 +230,6 @@ class RowSchema(PassSchema):
         """
 
         unique = [KEY, "cycle_number", "pass_number", "product"]
-
-
-class Fitted(TypedDict):
-    """
-    The four tables the network step reads one fit into.
-    """
-
-    baseline : DataFrame
-    curves   : DataFrame
-    fits     : DataFrame
-    folds    : DataFrame
 
 
 BaselineFrame = DataFrame[BaselineSchema]

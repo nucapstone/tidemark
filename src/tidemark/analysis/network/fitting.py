@@ -1,14 +1,13 @@
 """
 Holds `Fitting`, the passes the network fit reads laid out once for the
-four tables it computes: each gauge's baseline, the curves of how its
-median settles, the fit of every gauge and pass together, and the fold that
-holds each gauge, with the gauges at its place, out of that fit.
+four tables it computes: each gauge's baseline, the curves of how its median
+settles, the fit of every gauge and pass together, and the fold that holds
+each gauge, with the gauges at its place, out of that fit.
 """
 
-from frozendict import frozendict
-from functools  import cached_property
-from polars     import DataFrame, Series, col, concat, lit
-from pydantic   import BaseModel, InstanceOf
+from functools import cached_property
+from polars    import DataFrame, Series, col, concat, lit
+from pydantic  import BaseModel, InstanceOf
 
 from tidemark.analysis.geodesy.geoid   import GeoidGrid
 from tidemark.analysis.network.fits    import Network
@@ -64,6 +63,22 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             rows   = self.passes.select(*READ, "level", "cross_track", "scale")
         )
 
+    @classmethod
+    def anchored(cls, stations: DataFrame) -> DataFrame:
+        """
+        Sets each anchor's elevation to measure its fold against, zero, the
+        zero point the agency fixed. A target holds none until its survey
+        elevations ship.
+
+        Returns:
+            One row per anchor holding `station`, `elevation`, and `role`.
+        """
+        return stations.filter(col("anchor")).select(
+            KEY,
+            elevation = lit(0.0),
+            role      = lit(Role.ANCHOR)
+        )
+
     def baseline(self, resamples: int, seed: int) -> DataFrame:
         """
         Takes each gauge's median residual over its kept passes.
@@ -96,7 +111,10 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         reference gives.
         """
         held = self.network.held_out(
-            self.references, resamples, seed, self.places
+            self.references,
+            resamples,
+            seed,
+            self.places
         ).filter(col(KEY).is_in(self.references[KEY]))
 
         if held.is_empty():
@@ -147,30 +165,14 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
     @classmethod
-    def anchored(cls, stations: DataFrame) -> DataFrame:
-        """
-        Sets each anchor's elevation to measure its fold against, zero, the
-        zero point the agency fixed. A target holds none until its survey
-        elevations ship.
-
-        Returns:
-            One row per anchor holding `station`, `elevation`, and `role`.
-        """
-        return stations.filter(col("anchor")).select(
-            KEY,
-            elevation = lit(0.0),
-            role      = lit(Role.ANCHOR)
-        )
-
-    @classmethod
     def read(
         cls,
         *,
-        pairs     : DataFrame,
-        references: DataFrame,
-        residuals : DataFrame,
-        rows      : DataFrame,
-        stations  : DataFrame
+        pairs      : DataFrame,
+        references : DataFrame,
+        residuals  : DataFrame,
+        rows       : DataFrame,
+        stations   : DataFrame
     ) -> "Fitting":
         """
         Reads the passes the fits keep from `pairs` and the `rows` that
@@ -180,8 +182,8 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             pairs: One row per pass at each gauge, holding `spread`, the
                    height's uncertainty in meters, beside its keys, its
                    instant, its residual, and the tide's error.
-            references: The elevation each gauge's fold is measured
-                        against, under its role.
+            references: The elevation each gauge's fold is measured against,
+                        under its role.
             residuals: The statistics of each gauge's residuals, whose
                        `level_sigma` the anchors' priors read.
             rows: What the fits read at each pass beyond `pairs`.
@@ -210,10 +212,16 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             passes = passes,
             places = frozendict(stations.select(KEY, "name").iter_rows()),
             priors = (
-                stations.filter(col("anchor"), col(KEY).is_in(passes[KEY].unique()))
+                stations.filter(
+                    col("anchor"),
+                    col(KEY).is_in(passes[KEY].unique())
+                )
                         .select(KEY)
                         .join(
-                            residuals.group_by(KEY).agg(sigma=col("level_sigma").median()),
+                            (
+                                residuals.group_by(KEY)
+                                         .agg(sigma=col("level_sigma").median())
+                            ),
                             how = "left",
                             on  = KEY
                         )
