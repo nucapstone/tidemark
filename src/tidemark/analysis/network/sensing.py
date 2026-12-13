@@ -23,19 +23,19 @@ class Sensing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     damaged: InstanceOf[DataFrame]
     """
-    Each change to the gauge's sensor, after which the sensor stands at an
-    elevation of its own.
-    """
-
-    readings: InstanceOf[DataFrame]
-    """
     One row per period the lab records the gauge as damaged or out of place,
     holding its `start` and `end` days.
     """
 
-    changes: tuple[Change, ...] = ()
+    readings: InstanceOf[DataFrame]
     """
     The gauge's series over the days its passes span.
+    """
+
+    changes: tuple[Change, ...] = ()
+    """
+    Each change to the gauge's sensor, after which the sensor stands at an
+    elevation of its own.
     """
 
     @property
