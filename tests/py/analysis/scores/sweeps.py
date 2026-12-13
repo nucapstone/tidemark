@@ -12,7 +12,7 @@ from common.geodesy  import converting
 from common.granules import STARTED
 from common.samples  import kept, sample
 from datetime        import UTC, timedelta
-from polars          import DataFrame, col, lit
+from polars          import DataFrame, col, concat, lit
 from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 
 from tidemark.analysis.pipeline.config import Head, HeadSource, Level, PipelineConfig
@@ -321,6 +321,34 @@ def swept(
         [chosen for _, chosen in grid.settings(config)],
         waters
     )
+
+
+def test_a_pass_both_levels_read_pairs_once():
+    """
+    Asserts that a pass the heights and the pairs each hold once for each of
+    two levels pairs once, with the gauge's level both rows give it.
+    """
+    around(29)
+    config   = PipelineConfig()
+    stations = Catalog.shipped().stations
+    reduced  = heights(config)
+    pairs    = paired(29)
+    waters   = Waters(
+        config   = config,
+        nowcasts = {GAUGE: GomofsNowcasts.over(config, GAUGE, stations)},
+        passes   = reduced.select(KEY, "cycle_number", "pass_number", "time"),
+        series   = {},
+        stations = stations.filter(col(KEY) == GAUGE)
+    )
+    passes = Sweep.paired(
+        concat([reduced, reduced]),
+        concat([pairs, pairs]),
+        GAUGE,
+        waters
+    )
+
+    assert passes.height == 1
+    assert passes["level_navd88"].item() == pairs["level_navd88"].item()
 
 
 def test_a_pass_the_default_run_leaves_unpaired_gives_no_residual():

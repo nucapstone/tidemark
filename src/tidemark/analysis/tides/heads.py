@@ -59,7 +59,8 @@ class Waters(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     passes: InstanceOf[DataFrame]
     """
-    Each pass at each gauge, its keys beside its instant.
+    Each pass at each gauge, its keys beside its instant, once for each
+    level whose height reads it.
     """
 
     series: frozendict[str, GaugeSeries]
@@ -133,11 +134,14 @@ class Waters(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def over(self, station: str) -> DataFrame:
         """
-        Narrows `passes` to the passes over `station`.
+        Narrows `passes` to the passes over `station`, one row for each pass
+        at the instant of its first row, since the heights table gives a
+        pass one row for each level that reads it, each at its own instant.
         """
-        return self.passes.filter(col(KEY) == station).select(
-            *PASS_KEYS,
-            col("time").cast(Instant)
+        return (
+            self.passes.filter(col(KEY) == station)
+                .unique(PASS_KEYS, keep="first", maintain_order=True)
+                .select(*PASS_KEYS, col("time").cast(Instant))
         )
 
     def reaches(self, station: str) -> bool:

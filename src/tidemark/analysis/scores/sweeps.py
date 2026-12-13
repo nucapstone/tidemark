@@ -209,7 +209,9 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         Reads each pass the default run pairs at `station` in the columns
         `Sweep.passes` names, beside the water each transfer sets at the
         gauge, GoMOFS's only where `Waters.reaches` finds it reaches the
-        gauge.
+        gauge. A pass both levels read keeps its first row, since the
+        gauge's level and the land motion are one for the pass whatever
+        level reads it.
 
         Args:
             heights: The height each pass gives at each gauge under the
@@ -226,7 +228,15 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         passes = (
             pairs.filter(col(KEY) == station)
                  .select(*KEYS, "gauge_navd88", "level_navd88")
-                 .join(heights.select(*KEYS, "land_shift"), on=KEYS)
+                 .unique(KEYS, keep="first", maintain_order=True)
+                 .join(
+                     heights.select(*KEYS, "land_shift").unique(
+                         KEYS,
+                         keep           = "first",
+                         maintain_order = True
+                     ),
+                     on = KEYS
+                 )
         )
 
         for source in TRANSFERS:

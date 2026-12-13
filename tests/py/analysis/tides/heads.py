@@ -222,6 +222,51 @@ def test_a_fetch_keeps_the_named_station_and_the_gauge_s_own():
     ) == []
 
 
+def test_a_pass_read_from_two_levels_takes_one_head(
+    data        : object,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a pass whose height both levels read, each at its own
+    instant, takes one head, read at the instant of its first row.
+    """
+    for station, tide in (("8419870", 1.0), ("8423898", 1.25)):
+        held = CoopsPredictions(station=station)
+        held.directory.mkdir(parents=True)
+        DataFrame(
+            {
+                "tide" : [tide, tide + 0.6],
+                "time" : [utc(2025, 7, 1), utc(2025, 7, 1, 0, 6)]
+            }
+        ).write_parquet(held.path(2025))
+
+    noaa = Heads(
+        config   = PipelineConfig(),
+        database = TidalDatabase(box=(-71.0, 43.0, -68.0, 45.0)),
+        nowcasts = {},
+        passes   = DataFrame(
+            {
+                KEY            : [SEAVEY] * 2,
+                "cycle_number" : [1, 1],
+                "time"         : [utc(2025, 7, 1, 0, 2), utc(2025, 7, 1, 0, 2, 1)],
+                "pass_number"  : [7, 7]
+            }
+        ),
+        pixels      = LazyFrame(),
+        predictions = {
+            station: CoopsPredictions(station=station) for station in (
+                "8419870", "8423898"
+            )
+        },
+        series   = {},
+        stations = DataFrame(PLACE | {"coops_id": ["8419870"], KEY: [SEAVEY]})
+    )
+
+    assert noaa.frame.select("cycle_number", "pass_number", "head").rows() == [
+        (1, 7, approx(0.25))
+    ]
+
+
 def test_ec2015_carries_the_fitted_tide_to_each_pixel_at_its_own_instant(heads: Heads):
     """
     Asserts that each pass's head is the median over its pixels of the
@@ -294,20 +339,6 @@ def test_fes_refuses_a_gauge_whose_passes_span_too_few_days_to_fit(detided: Head
         near.frame
 
 
-def test_fes_takes_the_pixels_median_tide_less_the_gauge_s_about_its_mean(
-    detided: Heads
-):
-    """
-    Asserts that FES2022's head is the median tide over the pass's pixels
-    holding one less the tide the gauge's fit predicts at the pass's instant
-    about the fit's mean, within the centimeter of noise the readings carry,
-    and that a pass none of whose pixels holds a tide takes no head.
-    """
-    assert detided.frame.select("cycle_number", "head", "source").rows() == [
-        (1, approx(0.4 - tide_at(utc(2025, 6, 10, 3)), abs=0.01), "fes")
-    ]
-
-
 @mark.parametrize(
     ("settings", "heights"),
     [
@@ -336,6 +367,20 @@ def test_fes_reduces_the_tide_as_the_pass_s_height_reduces(
 
     assert reduced.frame.select("cycle_number", "head").rows() == [
         (1, approx(0.2 - tide_at(utc(2025, 6, 10, 3)), abs=0.01))
+    ]
+
+
+def test_fes_takes_the_pixels_median_tide_less_the_gauge_s_about_its_mean(
+    detided: Heads
+):
+    """
+    Asserts that FES2022's head is the median tide over the pass's pixels
+    holding one less the tide the gauge's fit predicts at the pass's instant
+    about the fit's mean, within the centimeter of noise the readings carry,
+    and that a pass none of whose pixels holds a tide takes no head.
+    """
+    assert detided.frame.select("cycle_number", "head", "source").rows() == [
+        (1, approx(0.4 - tide_at(utc(2025, 6, 10, 3)), abs=0.01), "fes")
     ]
 
 
@@ -370,20 +415,6 @@ def test_gomofs_refuses_a_gauge_farther_from_its_water_than_the_setting(modeled:
 
     with raises(ValueError, match=f"{TIDED} sits 556 m from GoMOFS's nearest wet cell"):
         farther.frame
-
-
-def test_gomofs_takes_the_pixels_median_level_less_the_gauge_s_at_the_instant(
-    modeled: Heads
-):
-    """
-    Asserts that GoMOFS's head is the median over the pass's pixels of the
-    level at each one's nearest cell less the level at the gauge's, both a
-    quarter of the way from 03:00 to 04:00, and that a pass whose fields the
-    directory lacks takes no head.
-    """
-    assert modeled.frame.select("cycle_number", "head", "source").rows() == [
-        (1, approx(2.0 - 0.2), "gomofs")
-    ]
 
 
 @travel("2025-08-01")
@@ -429,6 +460,20 @@ def test_noaa_takes_the_named_station_s_tide_less_the_gauge_s(
 
     assert noaa.frame.select("head", "source", KEY).rows() == [
         (approx(0.25), "noaa", SEAVEY)
+    ]
+
+
+def test_gomofs_takes_the_pixels_median_level_less_the_gauge_s_at_the_instant(
+    modeled: Heads
+):
+    """
+    Asserts that GoMOFS's head is the median over the pass's pixels of the
+    level at each one's nearest cell less the level at the gauge's, both a
+    quarter of the way from 03:00 to 04:00, and that a pass whose fields the
+    directory lacks takes no head.
+    """
+    assert modeled.frame.select("cycle_number", "head", "source").rows() == [
+        (1, approx(2.0 - 0.2), "gomofs")
     ]
 
 
