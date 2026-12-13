@@ -43,9 +43,9 @@ No Level 3 file carries the solid Earth tide or the pole tide, so the Level 2 he
 
 A Level 2 height never subtracts `ocean_tide_fes`, since both the height and the gauge keep the ocean tide. The product leaves `ocean_tide_fes` empty where the surface is neither open ocean nor floating ice, and gives the load tide alone there. An empty `ocean_tide_fes` only changes the pole tide's ocean share, which `pole_tide` carries whole and a sample's `ocean_tide_fes` switches between 0.475 and all of it. The load tide stays, since `load_tide_fes` is filled wherever `ocean_tide_fes` is empty. A Level 2 sample with an empty `ocean_tide_fes` therefore keeps its height, with no fitted or product tide filled in, and the load and pole terms read each sample's own values.
 
-Of the 2,300,782 Level 2 Expert samples and the 131,358,028 Level 2 Unsmoothed samples the fetch keeps, none lacks an `ocean_tide_fes`, a `load_tide_fes`, or a `pole_tide`. Within the default 5 km of a gauge, none of the 2,796 Level 2 Expert samples that meet every condition and carry `ssh_karin_2` lacks those terms or a crossover correction either, so no empty term removes a sample and no pass at any gauge, and with no empty `ocean_tide_fes` there is no load or pole term to size at any gauge. A Level 2 pass gives a height where at least `min-samples` of its samples keep one, which holds for the numbers of the passes below.
+Of the 2,300,782 Level 2 Expert samples and the 131,358,028 Level 2 Unsmoothed samples the fetch keeps, none lacks an `ocean_tide_fes`, a `load_tide_fes`, or a `pole_tide`. Within the default 5 km of a gauge, none of the 2,796 Level 2 Expert samples that meet every condition and carry `ssh_karin_2` lacks those terms or a crossover correction either, so no empty term removes a sample and no pass at any gauge, and with no empty `ocean_tide_fes` there is no load or pole term to size at any gauge. The passes below count the Level 2 Expert samples alone, where a pass gives a height once at least `min-samples` of its samples keep one.
 
-| **Gauge** | **Samples Removed** | **Passes with a Sample** | **Passes with a Height** |
+| **Gauge** | **Samples Removed** | **Expert Passes with a Sample** | **Expert Passes with a Height** |
 |---|---|---|---|
 | Back River Bridge, Arrowsic | 0 | 6 | 0 |
 | Bar Harbor | 0 | 68 | 3 |
@@ -56,7 +56,7 @@ Of the 2,300,782 Level 2 Expert samples and the 131,358,028 Level 2 Unsmoothed s
 | Stonington Harbor | 0 | 101 | 43 |
 | Twelve other gauges | 0 | 286 | 0 |
 
-Six gauges of the 19 hold a Level 2 pass with a height, 175 passes in all.
+Six gauges of the 19 hold a Level 2 Expert pass with a height, 175 passes in all.
 
 ## Selecting the Samples
 

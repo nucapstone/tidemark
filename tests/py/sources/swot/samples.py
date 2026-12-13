@@ -1274,3 +1274,86 @@ def test_held_keeps_a_pass_whose_height_count_is_exactly_min_samples(table: Samp
     )
 
     assert held.rows() == [(1, 2, 1)]
+
+
+@mark.parametrize("name", ["height_cor_xover", "pole_tide", "solid_earth_tide"])
+@mark.usefixtures("data")
+def test_voided_removes_a_sample_whose_named_term_is_empty(name: str, table: Samples):
+    """
+    Asserts that an empty `name` removes a sample and counts against `name`,
+    so each column `NULLED` names reaches the counts.
+    """
+    tables = kept(Level.L2, [expert(coast=500.0, k=0, pass_number=214) | {name: None}])
+
+    counted = table.voided(PipelineConfig(), Catalog.shipped().stations, tables)
+
+    assert counted.collect().select(
+        "removed",
+        f"empty_{name}",
+        f"cause_{name}"
+    ).rows() == [(1, 1, 1)]
+
+
+@mark.usefixtures("data")
+def test_voided_reads_the_expert_file_alone_and_keeps_a_short_pass(table: Samples):
+    """
+    Asserts that an Unsmoothed sample counts nowhere, and that a pass
+    holding fewer than `min_samples` eligible samples, all with a height,
+    counts as no removed pass.
+    """
+    tables = kept(
+        Level.L2,
+        [
+            *(expert(coast=500.0, k=k, pass_number=214) for k in range(3)),
+            sample(0.0, Level.L2, coast=500.0, meters=500.0, pass_number=214)
+        ]
+    )
+
+    counted = table.voided(PipelineConfig(), Catalog.shipped().stations, tables)
+
+    assert counted.collect().select(
+        "band",
+        "samples",
+        "removed",
+        "passes",
+        "removed_passes"
+    ).rows() == [("0-1 km", 3, 0, 1, 0)]
+
+
+@mark.usefixtures("data")
+def test_held_counts_each_cycle_of_a_pass_and_sizes_only_the_samples_off_the_ocean(
+    table: Samples
+):
+    """
+    Asserts that one pass number in three cycles counts as three passes, two
+    of them held, and that `empty` and `load_mm` read only the samples with
+    no ocean tide.
+    """
+    tables = kept(
+        Level.L2,
+        [
+            *(expert(k=k, load=0.004, pass_number=214) for k in range(5)),
+            *(
+                expert(
+                    k           = k,
+                    load        = 0.002,
+                    ocean       = False,
+                    pass_number = 214
+                )
+                | {"cycle_number": 30}
+                for k in range(4)
+            ),
+            *(
+                expert(k=k, load=0.004, pass_number=214) | {"cycle_number": 31}
+                for k in range(5)
+            )
+        ]
+    )
+
+    held = (
+        table.held(PipelineConfig(), Catalog.shipped().stations, tables)
+             .collect()
+             .drop(KEY)
+    )
+
+    assert held.rows() == [(0, 4, 3, 2, approx(2.0), approx(0.0))]
