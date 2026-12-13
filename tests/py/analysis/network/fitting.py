@@ -84,6 +84,24 @@ def fitting(tables: tuple[DataFrame, ...]) -> Fitting:
     )
 
 
+def test_a_fit_over_no_kept_pass_holds_no_row(tables: tuple[DataFrame, ...]):
+    """
+    Asserts the fits and the folds come back empty where every pass is
+    screened, rather than failing on the fit of no pass.
+    """
+    stations, pairs, rows, residuals = tables
+    nothing = Fitting.read(
+        pairs      = pairs,
+        references = Fitting.anchored(stations),
+        residuals  = residuals,
+        rows       = rows.with_columns(screened=True),
+        stations   = stations
+    )
+
+    assert nothing.fits(resamples=5, seed=1).is_empty()
+    assert nothing.folds(resamples=5, seed=1).is_empty()
+
+
 def test_a_screened_or_damaged_pass_is_left_out(fitting: Fitting):
     """
     Asserts the target keeps 28 of its 30 passes, the screened and the

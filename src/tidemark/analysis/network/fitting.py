@@ -98,8 +98,11 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def fits(self, resamples: int, seed: int) -> DataFrame:
         """
         Fits every gauge's sensor elevation beside each pass's offset and
-        tilt.
+        tilt, empty where no pass is kept.
         """
+        if self.passes.is_empty():
+            return FitSchema.empty()
+
         return self.network.fit(resamples, seed).select(FitSchema.columns())
 
     def folds(self, resamples: int, seed: int) -> DataFrame:
@@ -107,8 +110,11 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Holds each gauge out with the gauges at its place and reads its
         elevation from its own passes, beside the single-gauge baseline's
         over the same passes, each against the elevation the gauge's
-        reference gives.
+        reference gives, empty where no pass is kept.
         """
+        if self.passes.is_empty():
+            return FoldSchema.empty()
+
         held = self.network.held_out(
             self.references,
             resamples,
