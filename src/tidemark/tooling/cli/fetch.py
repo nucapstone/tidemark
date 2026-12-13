@@ -297,7 +297,10 @@ def gauges(
     the first month that differs on, with the readings it holds, fetches
     only the days that differ, and joins the files those fetches leave into
     one once they span 30 days or number 30. Under `--refresh`, it compares
-    the same tallies and then fetches the whole series again.
+    the same tallies and then fetches the whole series again. A day the
+    ERDDAP no longer holds any reading for keeps the readings the gauge
+    held, under `--refresh` as well, while a day it still answers replaces
+    them.
 
     Except under `--refresh`, it first reads through `gh`, with whichever
     login `gh` holds, the newest release the repository has published that
@@ -641,7 +644,8 @@ def level2(
     threads : int | None,
     *,
     refresh : bool,
-    variant : Variant | None = None
+    config  : PipelineConfig | None = None,
+    variant : Variant | None        = None
 ) -> Iterator[Planned | Failure]:
     """
     Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
@@ -666,7 +670,7 @@ def level2(
             if line := earthdata.obtained():
                 shown.console.print(line)
 
-    for subset in Subset.kept(variant=variant):
+    for subset in Subset.kept(config, variant):
         with shown.waiting("Listing"):
             listing = Listing.searched(subset)
 
@@ -695,7 +699,8 @@ def level3(
     shown   : Screen,
     threads : int | None,
     *,
-    refresh : bool
+    refresh : bool,
+    config  : PipelineConfig | None = None
 ) -> Iterator[Planned | Failure]:
     """
     Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
@@ -715,7 +720,7 @@ def level3(
                     is printed, where a pass is still missing after the seed
                     and no AVISO+ login is saved.
     """
-    subset = AvisoSubset.over()
+    subset = AvisoSubset.over(config=config)
 
     try:
         with shown.waiting("Listing"):
@@ -786,7 +791,8 @@ def restored(
     levels  : Collection[Level],
     named   : str,
     shown   : Screen,
-    variant : Variant | None
+    variant : Variant | None,
+    config  : PipelineConfig | None = None
 ) -> int:
     """
     Seeds each file of the levels `levels` names, the Level 2 files
@@ -809,8 +815,8 @@ def restored(
         return 1
 
     subsets = [
-        *(Subset.kept(variant=variant) if Level.L2 in levels else []),
-        *([AvisoSubset.over()] if Level.L3 in levels else [])
+        *(Subset.kept(config, variant) if Level.L2 in levels else []),
+        *([AvisoSubset.over(config=config)] if Level.L3 in levels else [])
     ]
 
     outcomes = [seeding(partial(subset.restored, release), shown) for subset in subsets]
@@ -832,15 +838,17 @@ def restored(
 
 
 def seeded(
-    series  : Sequence[RequestedSeries],
+    series  : Sequence[CoopsPredictions | RequestedSeries],
     release : Release | None = None
 ) -> Callable[[], Seeded | None]:
     """
-    Writes the seed of `series`, every one a series of the same source,
-    from the tar their `pack` names, as `Pack.seed` sets out. Taken from the
-    newest release carrying that tar, it takes what each of them that lags
-    the release lacks, as `RequestedSeries.lags` and `RequestedSeries.seed`
-    set out, and taken from `release`, it takes what each of them lacks.
+    Writes the seed of `series`, every one a series or the predicted tide
+    of the same source, from the tar their `pack` names, as `Pack.seed`
+    sets out. Taken from the newest release carrying that tar, it takes
+    what each of them that lags the release lacks, as `RequestedSeries.lags`
+    and `RequestedSeries.seed` or `CoopsPredictions.lags` and
+    `CoopsPredictions.seed` set out, and taken from `release`, it takes what
+    each of them lacks.
     """
     return partial(
         series[0].pack.seed,
@@ -880,6 +888,7 @@ def swot(
             )
         )
     ],
+    config  : Annotated[PipelineConfig | None, Parameter(name="*")] = None,
     refresh : Annotated[
         bool,
         Parameter(
@@ -922,8 +931,9 @@ def swot(
 ) -> int:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog
-    at each level named, keeping the part of each pass within reach, and
-    brings the samples table up to date with every part each file holds.
+    at each level named, keeping the part of each pass within the reach the
+    settings name for its file, and brings the samples table up to date with
+    every part each file holds.
 
     For `l2`, it lists every pass of the collection the settings name
     through NASA Earthdata, from the first the collection holds to the
@@ -1059,6 +1069,14 @@ def swot(
         mise run data:fetch:swot l2 l3 --refresh
         ```
 
+        Pass `--unsmoothed-reach-m` to keep the Unsmoothed samples out to the
+        widest radius the sweep reads, which `tidemark run sweep` then reads
+        under the same setting:
+
+        ```bash
+        mise run data:fetch:swot l2 l3 --unsmoothed-reach-m 50000
+        ```
+
         Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
 
         ```bash
@@ -1083,16 +1101,20 @@ def swot(
 
     if release is not None:
         return restored(
+            config  = config,
             levels  = named,
             named   = release,
             shown   = shown,
             variant = variant
         )
 
-    table = Samples.over()
+    table = Samples.over(config=config)
     table.coastline.held()
 
-    listings         = {Level.L2: partial(level2, variant=variant), Level.L3: level3}
+    listings = {
+        Level.L2 : partial(level2, config=config, variant=variant),
+        Level.L3 : partial(level3, config=config)
+    }
     refused, planned = map(
         list,
         partition(
@@ -1152,13 +1174,17 @@ def tides(
     it, cut from NCEI's archive to the box around the gauge's reach into
     `data/gauges/gomofs/`.
 
-    The database downloads where the directory does not hold its cut yet, or
-    under `--refresh` in any case, and is kept only once its SHA-256 digest
-    matches the one it first gave. Each station's predictions download
-    for each year its directory does not hold. Each gauge's GoMOFS fields
-    download for the hours on either side of each look the pass schedule
-    lists there that the fetched passes hold, wherever its directory does
-    not hold them and NCEI's archive does.
+    The database downloads where the directory does not hold its cut yet,
+    or under `--refresh` in any case, and is kept only once its SHA-256
+    digest matches the one it first gave. Where `--refresh` is not set, each
+    station's predictions first seed from the newest release the repository
+    has published that carries them, printing a line naming the release
+    or a notice naming why it seeded none, and download for each year its
+    directory still does not hold. The database stays local, since a release
+    carries none of it. Each gauge's GoMOFS fields download for the hours on
+    either side of each look the pass schedule lists there that the fetched
+    passes hold, wherever its directory does not hold them and NCEI's
+    archive does.
 
     Closes on `Fetched` or `Kept` beside `data/gauges/`, over a ledger
     naming the cut's nodes, each station's years, and each gauge's hours,
@@ -1207,6 +1233,9 @@ def tides(
         for station in settings.nowcasted
     ]
     looks = Schedule.shipped().looks if nowcasts else None
+
+    if stations and not refresh:
+        seeding(seeded(stations), shown)
 
     try:
         fetched = database.fetch(refresh=refresh)

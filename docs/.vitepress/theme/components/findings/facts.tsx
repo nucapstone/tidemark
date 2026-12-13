@@ -27,9 +27,11 @@ interface Fact {
  * What the card a mark of a figure opens states: its name, or the day of the
  * pass it stands for, over the words its tag holds, the measures, and the
  * offsets they read against, in the hue of the residual, none where the
- * screen sets the residual aside.
+ * screen sets the residual aside, and the product and stream whose median
+ * anchor offset the card closes on.
  */
 interface Stated {
+  readonly from     : Pick<found.Trace, 'product' | 'stream'>
   readonly hue      : Hue | null
   readonly measured : readonly Fact[]
   readonly named    : Date | string
@@ -38,9 +40,11 @@ interface Stated {
 }
 
 /**
- * The row every card on the offsets page closes on, the median anchor offset.
+ * The row every card on the offsets page closes on, the median anchor offset
+ * of the product and stream `from` came from.
  */
-const ANCHORED: Fact = { name: 'Median anchor offset', signed: true, value: found.ANCHOR_OFFSET }
+const anchored = (from: Stated['from']): Fact =>
+  ({ name: found.anchorNamed(from), signed: true, value: found.anchorOffsetOf(from) })
 
 /**
  * The parts of the card a mark of a figure opens, laid out as the coast map
@@ -196,7 +200,7 @@ export class Facts extends Card<found.Trace> {
       <dl class={CARD.axis()}>
         {stated.measured.flatMap(axisRow)}
         <span aria-hidden='true' class={CARD.rule()} />
-        {[...stated.reading, ANCHORED].flatMap(axisRow)}
+        {[...stated.reading, anchored(stated.from)].flatMap(axisRow)}
       </dl>,
       closingOf(lead, against)
     ]

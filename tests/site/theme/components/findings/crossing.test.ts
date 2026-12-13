@@ -45,6 +45,31 @@ const LONE = found.CROSSINGS
   .find(each => each.traces.length < 3 && each.traces.some(trace => trace.station === found.OPENS_AT))!
 
 /**
+ * The longest name a bar draws whole, where a longer one is cut.
+ */
+const WHOLE = 30
+
+/**
+ * The first crossing holding an anchor and a target whose names a bar draws
+ * whole.
+ */
+const BOTH = gauges.CROSSED.find(each => [true, false].every(
+  side => each.traces
+    .filter(trace => found.namedOf(trace.station).length <= WHOLE)
+    .some(trace => gauges.tracedOf(trace.station).where.anchor === side)
+))!
+
+/**
+ * The first crossing holding a gauge whose name a bar cuts.
+ */
+const CUT = gauges.CROSSED.find(each => each.traces.some(trace => found.namedOf(trace.station).length > WHOLE))!
+
+/**
+ * The first crossing holding a gauge that sits exactly on its usual.
+ */
+const ON_USUAL = gauges.CROSSED.find(each => each.traces.some(trace => figure(gauges.departureOf(trace)) === '0.0'))!
+
+/**
  * The words of `text` as axe's check of a label against its name splits
  * them, every run of characters that are neither letters nor digits a
  * break, set between spaces so one word never matches inside another.
@@ -86,12 +111,22 @@ describe('one pass across the gauges, its readout and its bars', () => {
     expect(bars.map(bar => bar.attributes('aria-label')))
       .toStrictEqual(sorted.map((trace, place) => said(trace, bars[place]!.find('text').text())))
   })
+
+  test('names each bar opening on the words it draws, and a cut gauge in full', () => {
+    const bars = mounted(CUT.traces[0]!.station, CUT.key).findAll('[data-part=bar]')
+    const cut  = bars.filter(bar => bar.find('text').text().endsWith('…'))
+    expect(cut.length).toBeGreaterThan(0)
+    const names = CUT.traces.map(trace => found.namedOf(trace.station))
+    expect([
+      bars.filter(bar => !bar.attributes('aria-label')!.startsWith(bar.find('text').text())),
+      cut.filter(bar => !names.some(name => bar.attributes('aria-label')!.endsWith(`, ${name}`)))
+    ]).toStrictEqual([[], []])
+  })
 })
 
 describe('one pass across the gauges, as a screen reader check reads its bars', () => {
   test('keeps the words each bar draws, its text joined with nothing between, within its name', () => {
-    const bars = mounted(found.OPENS_AT, found.OPENS.key).findAll('[data-part=bar]')
-    expect(found.OPENS.traces.map(trace => figure(gauges.departureOf(trace)))).toContain('−0.2')
+    const bars = mounted(ON_USUAL.traces[0]!.station, ON_USUAL.key).findAll('[data-part=bar]')
     expect(bars.filter(bar => !wordsOf(bar.attributes('aria-label')!).includes(wordsOf(bar.element.textContent!))))
       .toStrictEqual([])
   })
@@ -149,21 +184,21 @@ describe('one pass across the gauges, pressed and along time', () => {
 describe('one pass across the gauges, its card', () => {
   test.for([['anchor', true], ['target', false]] as const)('opens a card naming the gauge a pointer rests on '
      + 'as an %s, with its numbers', async ([kind, anchor]) => {
-    const widget = mounted(found.OPENS_AT, found.OPENS.key)
-    const trace  = found.OPENS.traces
+    const widget = mounted(BOTH.traces[0]!.station, BOTH.key)
+    const trace  = BOTH.traces
       .filter(each => gauges.tracedOf(each.station).where.anchor === anchor)
       .find(each => barOf(widget, each.station))!
     await barOf(widget, trace.station).trigger('pointerenter')
     expect(cardRead()).toStrictEqual({
-      closing : closingLine(found.offsetOf(found.OPENS.traces), trace.residual, 'median across the gauges'),
+      closing : closingLine(found.offsetOf(BOTH.traces), trace.residual, 'median across the gauges'),
       tag     : kind,
       title   : found.namedOf(trace.station),
       rows    : [
         ['SWOT − Gauge', `${signed(trace.residual)} ±${found.centimeters(trace.uncertainty)}`],
         ['SWOT', found.centimeters(trace.height)],
         ['Gauge', found.centimeters(trace.level)],
-        ['Median across the gauges', signed(found.offsetOf(found.OPENS.traces))],
-        ['Median anchor offset', signed(found.ANCHOR_OFFSET)]
+        ['Median across the gauges', signed(found.offsetOf(BOTH.traces))],
+        [found.anchorNamed(trace), signed(found.anchorOffsetOf(trace))]
       ]
     })
   })

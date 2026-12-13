@@ -15,6 +15,7 @@ const { gate, sheet } = projectFacts(import.meta.url)
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
   define   : talk.define,
+  resolve  : { alias: [{ find: /^vue$/u, replacement: fileURLToPath(import.meta.resolve('vue')) }] },
   // The suite serves the sandbox's module holding no page's frontmatter, which only the site's own build fills.
   plugins  : [stylesheets(), components(), placedModule({}), unrecorded()],
   test     : {
@@ -30,7 +31,7 @@ export default defineConfig({
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
     sequence            : { shuffle: true },
-    setupFiles          : ['tests/site/common/harness/matchers.ts', 'tests/site/common/harness/modules.ts'],
+    setupFiles          : ['matchers.ts', 'modules.ts'].map(file => fileURLToPath(new URL(`../../../tests/site/common/harness/${file}`, import.meta.url))),
     testTimeout         : 60_000,
     unstubEnvs          : true,
     unstubGlobals       : true,

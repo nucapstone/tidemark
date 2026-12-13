@@ -553,6 +553,50 @@ class ErddapRanges(Ranges):
 
         return joined if joined.long or len(recent) >= 30 else None
 
+    def carry(
+        self,
+        asked   : Range,
+        partial : Path,
+        request : ErddapRequest,
+        stored  : LazyFrame | None = None
+    ) -> int:
+        """
+        Adds to the answer to `asked` that `partial` holds each reading the
+        directory holds inside `asked`, or each reading of `stored` where it
+        is given, on a day the answer holds no reading for, since the ERDDAP
+        no longer serving a day does not remove its readings, leaving empty
+        each column of `request` that the readings lack and dropping each
+        column they hold that `request` does not name. An answer holding
+        no reading is left as it is where the directory holds a range, for
+        `keep` to set aside.
+
+        Returns:
+            How many readings it added.
+
+        Raises:
+            ArrowInvalid: When the answer is not Parquet.
+        """
+        if not Extent.read(partial).rows and self.held:
+            return 0
+
+        answer = read_parquet(partial)
+        day    = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
+        absent = (
+            (self.inside(asked) if stored is None else stored)
+            .filter(~day.is_in(answer.select(day)["time"].implode()))
+            .collect()
+        )
+
+        if not absent.is_empty():
+            (
+                concat([answer, absent], how="diagonal_relaxed")
+                .sort("time")
+                .select(request.variables)
+                .write_parquet(partial)
+            )
+
+        return absent.height
+
     def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
         """
         Finds the days whose readings on the NERACOOS ERDDAP differ from the
@@ -613,9 +657,14 @@ class ErddapRanges(Ranges):
         Compares the ERDDAP's tally of each day or month of `wanted` with
         the one the directory's readings make.
 
+        A day or month the ERDDAP holds no reading for is left out however
+        many readings the directory holds there, since a source that stops
+        serving a stretch has not corrected it.
+
         Returns:
-            The first instant of each day or month whose count, or whose mean
-            of any column `request.averaged` names, differs, in order.
+            The first instant of each day or month the ERDDAP holds a reading
+            for whose count, or whose mean of any column `request.averaged`
+            names, differs, in order.
         """
         joined = request.tally(wanted, every).join(
             self.tally(every, request, wanted),
@@ -635,7 +684,9 @@ class ErddapRanges(Ranges):
             )
         )
 
-        return joined.filter(~same).sort("time")["time"].to_list()
+        return joined.filter(~same & col("count").is_not_null()).sort(
+            "time"
+        )["time"].to_list()
 
     def join(self, due: Range, request: ErddapRequest):
         """
@@ -710,22 +761,38 @@ class ErddapRanges(Ranges):
     def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
-        for, as a range the directory holds, once `prepare` has readied the
-        directory for it, as `keep` sets out.
+        for, as a range the directory holds, once `prepare` has readied
+        the directory for it, as `keep` sets out, with the readings `carry`
+        adds, which come from the directory as it stood before `prepare`
+        where `manifest.json` records other columns and `prepare` empties
+        it.
 
         Returns:
-            How many readings the answer holds and the instants of its first
-            and newest, or `None` where the answer was set aside.
+            How many readings the answer holds, those `carry` added aside, and
+            the instants of its first and newest, or `None` where the answer was
+            set aside.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
             HTTPError: When the server refuses the query, as
                        `ErddapRequest.save` sets out.
         """
-        self.prepare(request)
-        request.save(asked, self.unfinished(asked))
+        stored = (
+            None if Store.matches(self.directory, request)
+            else (
+                self.inside(asked)
+                    .collect()
+                    .lazy()
+            )
+        )
 
-        return self.keep(asked)
+        self.prepare(request)
+        request.save(asked, partial := self.unfinished(asked))
+        carried = self.carry(asked, partial, request, stored)
+
+        answer = self.keep(asked)
+
+        return answer and answer.model_copy(update={"rows": answer.rows - carried})
 
     def tally(self, every: Tally, request: ErddapRequest, wanted: Range) -> DataFrame:
         """

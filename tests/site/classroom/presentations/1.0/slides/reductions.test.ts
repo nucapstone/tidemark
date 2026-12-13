@@ -47,14 +47,14 @@ describe('slide 6’s narrated figures', () => {
     { beat: 0, count: 3228, held: 'within', what: 'within 10 km' },
     { beat: 1, count: 882, held: 'within', what: 'within 5 km' },
     { beat: 2, count: 748, held: 'usable', what: 'usable out to sea of the coastline' },
-    { beat: 4, count: 704, held: 'kept', what: 'kept once clipped at two spreads' }
+    { beat: 4, count: 705, held: 'kept', what: 'kept once clipped at two spreads' }
   ] as const)('counts on beat $beat the $count samples $what the talk narrates', ({ beat, count, held }) => {
     expect(states()[beat]![held].size).toBe(count)
   })
 
   it.each([
-    { name: 'bootstrap', written: '0.61 cm' },
-    { name: 'analytic', written: '0.47 cm' },
+    { name: 'bootstrap', written: '0.63 cm' },
+    { name: 'analytic', written: '0.48 cm' },
     { name: 'swot', written: '0.14 cm' }
   ] as const)('states the $name uncertainty the talk narrates, $written', ({ name, written }) => {
     expect(pass.centimeters(states().at(-1)!.red[name])).toBe(written)

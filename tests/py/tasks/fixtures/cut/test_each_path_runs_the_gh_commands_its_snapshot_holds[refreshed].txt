@@ -1,6 +1,6 @@
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases/generate-notes' -f tag_name=0.2.0 -f target_commitish=main
-gh release edit 0.2.0 --notes 'Replay this release'"'"'s data and site from a clone of its tag with `mise run site:replay -- 0.2.0`.
+gh release edit 0.2.0 --notes 'Replay this release'"'"'s data and site from a clone of its tag with `tidemark replay 0.2.0`.
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
 

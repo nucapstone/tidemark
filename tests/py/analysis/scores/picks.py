@@ -56,7 +56,7 @@ def held(
     setting's amplitude, moving the residuals of the first anchor under the
     setting of each places `shifts` names up by its meters.
     """
-    config   = PipelineConfig()
+    config   = PipelineConfig(unsmoothed_reach_m=max(grid.reach_m, 10_000))
     settings = list(grid.settings(config))
     moved    = shifts or {}
     rows     = [

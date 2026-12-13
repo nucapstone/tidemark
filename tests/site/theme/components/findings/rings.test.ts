@@ -28,7 +28,7 @@ const shownIn = (widget: VueWrapper): [string, boolean] =>
 const PAST   = MOVED.find(outgrows)!
 const INSIDE = MOVED.find(one => one.datum !== null && !outgrows(one))!
 const STILL  = MOVED.find(one => one.datum === null && Math.abs(one.move) < 0.05)!
-const MOVING = MOVED.find(one => Math.abs(one.move) >= 1)!
+const MOVING = MOVED.find(one => one.datum === null && Math.abs(one.move) >= 0.05)!
 
 /**
  * Every map the figure lays out, the wide layout at its scale and the narrow

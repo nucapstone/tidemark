@@ -11,10 +11,13 @@ archive to the box around the gauge's reach into data/gauges/gomofs/.
 
 The database downloads where the directory does not hold its cut yet, or under  
 --refresh in any case, and is kept only once its SHA-256 digest matches the one 
-it first gave. Each station's predictions download for each year its directory  
-does not hold. Each gauge's GoMOFS fields download for the hours on either side 
-of each look the pass schedule lists there that the fetched passes hold,        
-wherever its directory does not hold them and NCEI's archive does.              
+it first gave. Where --refresh is not set, each station's predictions first seed
+from the newest release the repository has published that carries them, printing
+a line naming the release or a notice naming why it seeded none, and download   
+for each year its directory still does not hold. The database stays local, since
+a release carries none of it. Each gauge's GoMOFS fields download for the hours 
+on either side of each look the pass schedule lists there that the fetched      
+passes hold, wherever its directory does not hold them and NCEI's archive does. 
 
 Closes on Fetched or Kept beside data/gauges/, over a ledger naming the cut's   
 nodes, each station's years, and each gauge's hours, and exits 1 when a server  
@@ -125,11 +128,18 @@ and the fields to.
 │                              at the mouth. [default: {NWLON_8419870 =        │
 │                              {source = "noaa", station = "8423898"}}]        │
 │ --height CHOICE              The sea surface height a selection reads from a │
-│                              Level 2 file, by default ssh_karin_2, whose     │
-│                              weather model leaves no void where the          │
-│                              radiometer reads land, the height Hay and       │
-│                              colleagues read beside the coast. [choices:     │
-│                              ssh-karin, ssh-karin-2] [default: ssh-karin-2]  │
+│                              Level 2 file, by default tide_free_height, the  │
+│                              water surface elevation rebuilt from            │
+│                              ssh_karin_2, whose weather model leaves no void │
+│                              where the radiometer reads land, the height Hay │
+│                              and colleagues read beside the coast, whereas   │
+│                              ssh_karin and ssh_karin_2 read the product's    │
+│                              height with the crossover correction applied,   │
+│                              and with the solid Earth, pole, and load tides  │
+│                              left in, on the mean tide system, and a Level 3 │
+│                              height is rebuilt under every setting.          │
+│                              [choices: ssh-karin, ssh-karin-2,               │
+│                              tide-free-height] [default: tide-free-height]   │
 │ --jump-cycles INT            The most repeats of SWOT's 21-day orbit each    │
 │                              window around a known change holds when         │
 │                              tidemark measure measures the jump the change   │
@@ -204,12 +214,11 @@ and the fields to.
 │                              height, by default 5 and at least 2, since one  │
 │                              sample has no spread, which                     │
 │                              scipy.stats.bootstrap refuses, and two or three │
-│                              give an unstable one. A pass whose first level  │
-│                              in levels falls short takes the next, and one   │
-│                              whose every level falls short gives no height.  │
-│                              tidemark measure reads it per pass at one       │
-│                              gauge, for every row and every quality band.    │
-│                              [default: 5]                                    │
+│                              give an unstable one. A level that falls short  │
+│                              gives its pass no height, and a pass whose      │
+│                              every level falls short gives none. tidemark    │
+│                              measure reads it per pass at one gauge, for     │
+│                              every row and every quality band. [default: 5]  │
 │ --open-anchors STR...        The anchors on the open coast, by default       │
 │                              Eastport, Cutler, and Bar Harbor, on which a    │
 │                              sweep chooses a setting apart from the one      │
@@ -296,11 +305,11 @@ and the fields to.
 │                              on the 250 meter grid, meaning PO.DAAC's Level  │
 │                              2 Unsmoothed file and AVISO's Level 3           │
 │                              Unsmoothed product, bounding radius_m as well.  │
-│                              The default of 50,000 meters is the radius      │
-│                              Vega-Gimenez and colleagues took their median   │
-│                              within for this product as for the 2 km one,    │
-│                              counting a pass only where it held valid data   │
-│                              within 10 km. [default: 50000]                  │
+│                              The default of 10,000 meters is the farthest    │
+│                              from a gauge that any reading of this product   │
+│                              takes a sample, the radius of the example the   │
+│                              methods page opens on, so no sample past it is  │
+│                              fetched or stored. [default: 10000]             │
 │ --window-minutes INT         The most minutes apart the gauge readings on    │
 │                              either side of a pass may sit for the pass to   │
 │                              take the level interpolated between them, by    │

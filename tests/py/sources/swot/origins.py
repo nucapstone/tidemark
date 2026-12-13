@@ -276,8 +276,9 @@ def test_a_check_reads_the_rate_a_command_recorded_whatever_ngl_revises(
     """
     Asserts that once a rebuild recorded the rate of the GNSS station each
     gauge reads, a check names nothing the store lacks and moves every pass
-    once by that recorded rate, gauges sharing a position included, whether
-    NGL's table holds it still, holds a revised rate, or is gone.
+    once by that recorded rate, gauges sharing a position included, beside
+    the rate's recorded uncertainty, whether NGL's table holds it still,
+    holds a revised rate, or is gone.
     """
     table = midas(0.001)
     kept  = Origins().kept(command, {}, table.measured(PipelineConfig(), gauges()))
@@ -289,6 +290,7 @@ def test_a_check_reads_the_rate_a_command_recorded_whatever_ngl_revises(
     assert moved.height == gauges().height
     assert moved["gnss_station"].unique().to_list() == ["ONLY"]
     assert moved["rate_up"].unique().to_list() == [0.001]
+    assert moved["rate_up_sigma"].unique().to_list() == [0.0004]
 
 
 @mark.parametrize("up", [0.001, 0.0012, -0.0004])
@@ -314,8 +316,9 @@ def test_a_rebuild_records_the_rate_ngl_revised_in_place_of_the_one_recorded(
     assert kept.velocities == {
         command : {
             "ONLY": Velocity(
-                gauges  = tuple(sorted(Catalog.shipped().stations[KEY])),
-                rate_up = up
+                gauges        = tuple(sorted(Catalog.shipped().stations[KEY])),
+                rate_up       = up,
+                rate_up_sigma = 0.0004
             )
         },
         other   : before

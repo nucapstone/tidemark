@@ -57,6 +57,19 @@ class Grid(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     wider than it reaches water whose tide differs from the gauge's.
     """
 
+    @property
+    def reach_m(self) -> Meters:
+        """
+        Gives the widest radius any value of the choices sets, the distance
+        from a gauge within which the run of a sweep keeps samples.
+        """
+        return max(
+            value["radius_m"]
+            for choice in self.choices
+            for value in choice.values
+            if "radius_m" in value
+        )
+
     def settings(
         self,
         base: PipelineConfig

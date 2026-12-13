@@ -12,8 +12,8 @@ from common.series  import utc
 from common.tides   import TIDED, tidal
 from contextlib     import nullcontext
 from datetime       import timedelta
-from math           import inf, nextafter
-from polars         import DataFrame, col, lit
+from math           import hypot, inf, nextafter, pi, sqrt
+from polars         import DataFrame, col, concat, lit
 from pytest         import approx, mark, param
 from statistics     import NormalDist
 from unittest.mock  import patch
@@ -22,13 +22,13 @@ from tidemark.analysis.matchup           import steps
 from tidemark.analysis.matchup.frames    import Condition
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.matchup.pairing   import Pairing
-from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.pipeline.config   import Level, PipelineConfig
 from tidemark.analysis.tides.frames      import READ
 from tidemark.sources.gauges.frames      import KEY
 from tidemark.sources.gauges.ratings     import Rating, Ratings, Tier
 from tidemark.sources.gauges.series      import ErddapSeries
 from tidemark.sources.storage.store      import Snapshot
-from tidemark.sources.swot.frames        import PassHeightSchema
+from tidemark.sources.swot.frames        import PassHeightSchema, Temporality
 
 # Six residuals at -1, 0, and 1 m hold the median at 0 and the median absolute
 # deviation at 1 m, so the screen's limit is `max_deviations` scaled deviations.
@@ -51,13 +51,52 @@ def given(pairing: Pairing, tier: Tier) -> dict[str, object]:
     }
 
 
-def paired_at(levels: list[float], residuals: list[float]) -> DataFrame:
+def heighted(
+    passes  : int          = 10,
+    sigma   : float | None = None,
+    *,
+    product : str = Level.L3,
+    stream  : str = Temporality.REPROC
+) -> DataFrame:
     """
-    Pairs passes at the Hohonu gauge at Bath with `levels`, each pass's
-    height standing its residual above its level.
+    Gives each of `passes` at the Hohonu gauge at Bath a land shift as
+    uncertain as `sigma`, in meters, read from `product` in `stream`.
     """
     return DataFrame(
-        {KEY: [BATH] * len(levels), "level_navd88": levels, "residual": residuals}
+        {
+            "cycle_number"     : 1,
+            "land_shift_sigma" : [sigma] * passes,
+            "pass_number"      : range(passes),
+            "product"          : product,
+            "stream"           : stream,
+            KEY                : [BATH] * passes
+        },
+        schema_overrides = {"land_shift_sigma": float}
+    )
+
+
+def paired_at(
+    levels    : list[float],
+    residuals : list[float],
+    *,
+    product   : str = Level.L3,
+    stream    : str = Temporality.REPROC
+) -> DataFrame:
+    """
+    Pairs passes at the Hohonu gauge at Bath with `levels`, each pass's
+    height standing its residual above its level, read from `product` in
+    `stream`.
+    """
+    return DataFrame(
+        {
+            KEY            : [BATH] * len(levels),
+            "cycle_number" : 1,
+            "level_navd88" : levels,
+            "pass_number"  : range(len(levels)),
+            "product"      : product,
+            "residual"     : residuals,
+            "stream"       : stream
+        }
     ).with_columns(height_navd88_2010=col("level_navd88") + col("residual"))
 
 
@@ -87,6 +126,7 @@ def summarized(residuals: list[float]) -> dict[str, object]:
     """
     return steps.residuals(
         PipelineConfig(),
+        heighted(),
         paired_at([float(level) for level in range(len(residuals))], residuals),
         rated(Tier.HIGH),
         stationed(anchor=False)
@@ -181,6 +221,7 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
     """
     assert steps.residuals(
         PipelineConfig(),
+        heighted(),
         paired_at([1.0, 2.0, 3.0], [-0.10006, 0.20012, 0.60018]),
         rated(Tier.HIGH),
         stationed(anchor, uncertainty)
@@ -192,13 +233,16 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
         "bias"          : 0.2334,
         "correlation"   : 0.9998,
         "deviation"     : 0.3513,
+        "level_sigma"   : None,
         "mad"           : 0.3002,
         "mean_absolute" : 0.3001,
         "median"        : 0.2001,
         "passes"        : 3,
+        "product"       : Level.L3,
         "rmsd"          : 0.3698,
         "screened"      : 0,
         "station"       : BATH,
+        "stream"        : Temporality.REPROC,
         "tier"          : "high",
         "uncertain"     : uncertain
     }
@@ -207,7 +251,7 @@ def test_residuals_summarize_each_gauge_and_mark_an_uncertain_anchor(
 @mark.parametrize(
     ("levels", "residuals", "empty"),
     [
-        param([1.0], [0.1], {"correlation", "deviation"}, id="one pass"),
+        param([1.0], [0.1], {"correlation", "deviation", "level_sigma"}, id="one pass"),
         param([1.0, 1.0], [0.1, 0.3], {"correlation"}, id="one level")
     ]
 )
@@ -217,12 +261,13 @@ def test_residuals_leave_a_statistic_empty_where_it_is_undefined(
     residuals : list[float]
 ):
     """
-    Asserts that a gauge with a single pass carries no standard deviation
-    and no correlation, and that a gauge whose levels never move carries no
-    correlation, rather than a value NaN stands for.
+    Asserts that a gauge with a single pass carries no standard deviation,
+    no level uncertainty, and no correlation, and that a gauge whose levels
+    never move carries no correlation, rather than a value NaN stands for.
     """
     summary = steps.residuals(
         PipelineConfig(),
+        heighted(sigma=0.01),
         paired_at(levels, residuals),
         rated(Tier.HIGH),
         stationed()
@@ -342,6 +387,55 @@ def test_hourly_sets_each_gauge_with_passes_beside_its_neighbor(paired: Paired):
     ]
 
 
+@mark.parametrize(
+    ("anchor", "land", "uncertainty", "expected"),
+    [
+        param(
+            True,
+            0.0069,
+            0.018,
+            hypot(0.0069, 0.0127, 0.018, sqrt(pi / 2) * 0.1 / sqrt(5)),
+            id = "every term"
+        ),
+        param(
+            True,
+            0.0069,
+            None,
+            hypot(0.0069, 0.0127, sqrt(pi / 2) * 0.1 / sqrt(5)),
+            id = "no datum uncertainty stated"
+        ),
+        param(True, None, 0.018, None, id="no rate uncertainty recorded"),
+        param(False, 0.0069, 0.018, None, id="a target")
+    ]
+)
+def test_an_anchor_s_level_carries_the_uncertainty_of_its_tie_and_of_its_median(
+    anchor      : bool,
+    expected    : float | None,
+    land        : float | None,
+    uncertainty : float | None
+):
+    """
+    Asserts that an anchor's level uncertainty adds in quadrature those
+    of its land shift, of GEOID18, of its NAVD 88 offset where the catalog
+    states one, and of the median of its residuals, exceeding the largest of
+    them, and that a target, or an anchor whose land shift carries none, has
+    no level uncertainty.
+    """
+    summary = steps.residuals(
+        PipelineConfig(),
+        heighted(sigma=land),
+        paired_at(
+            [float(level) for level in range(5)],
+            [-0.1, -0.1, 0.0, 0.1, 0.1]
+        ),
+        rated(Tier.HIGH),
+        stationed(anchor, uncertainty)
+    ).row(0, named=True)
+
+    assert summary["level_sigma"] == (expected and approx(expected, abs=5e-5))
+    assert expected is None or summary["level_sigma"] > max(0.0127, uncertainty or 0)
+
+
 def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measuring):
     """
     Asserts that the spreads hold a row for every condition, and that the
@@ -366,17 +460,58 @@ def test_measurements_bin_each_sample_and_pool_every_one_in_all(measured: Measur
                 cycle_number = lit(1),
                 pass_number  = lit(7)
             ),
-            ratings   = rated(Tier.HIGH),
-            residuals = DataFrame({"mad": [0.05], KEY: [BATH]}),
-            samples   = None,
-            series    = [],
-            stations  = DataFrame({"anchor": [False], KEY: [BATH]})
+            ratings  = rated(Tier.HIGH),
+            samples  = None,
+            series   = [],
+            stations = DataFrame({"anchor": [False], KEY: [BATH]})
         )["spreads"]
 
     found = {(row["condition"], row["corrected"]): row for row in spreads.to_dicts()}
 
     assert {condition for condition, _ in found} == set(Condition)
     assert [found["all", corrected]["samples"] for corrected in (False, True)] == [4, 4]
+
+
+def test_residuals_summarize_each_product_and_stream_apart():
+    """
+    Asserts that the residuals summarize each product and stream at a gauge
+    apart, so a gauge read on both levels, and in two streams of one, gives
+    a row for each, none of them averaging two.
+    """
+    read = [
+        (Level.L2, Temporality.FORWARD, 0.02),
+        (Level.L2, Temporality.REPROC, 0.01),
+        (Level.L3, Temporality.REPROC, 0.05)
+    ]
+    summary = steps.residuals(
+        PipelineConfig(),
+        concat(
+            [
+                heighted(3, product=product, stream=stream).with_columns(
+                    cycle_number = lit(cycle)
+                )
+                for cycle, (product, stream, _) in enumerate(read)
+            ]
+        ),
+        concat(
+            [
+                paired_at(
+                    levels    = [1.0, 2.0, 3.0],
+                    product   = product,
+                    residuals = [shift] * 3,
+                    stream    = stream
+                ).with_columns(cycle_number=lit(cycle))
+                for cycle, (product, stream, shift) in enumerate(read)
+            ]
+        ),
+        rated(Tier.HIGH),
+        stationed(anchor=False)
+    )
+
+    assert summary.select("product", "stream", "median", "passes").sort(
+        "product",
+        "stream"
+    ).rows() == [(product, stream, shift, 3) for product, stream, shift in read]
 
 
 def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: object):
@@ -395,6 +530,8 @@ def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: obje
                 "cycle_number"       : 1,
                 "height_navd88_2010" : 0.5,
                 "pass_number"        : range(len(instants)),
+                "product"            : Level.L3,
+                "stream"             : Temporality.REPROC,
                 "time"               : instants,
                 KEY: TIDED
             }
@@ -418,6 +555,7 @@ def test_traces_set_each_pair_beside_its_height_heading_and_screen():
     screen sets aside at its gauge is marked screened.
     """
     keys = {
+        "product"      : [Level.L3] * 3,
         KEY            : [BATH] * 3,
         "cycle_number" : [1, 1, 2],
         "pass_number"  : [7, 270, 7]
@@ -426,6 +564,7 @@ def test_traces_set_each_pair_beside_its_height_heading_and_screen():
         keys
         | {
             "gap_minutes"        : [6.0] * 3,
+            "stream"             : [Temporality.REPROC] * 3,
             "time"               : ["pair"] * 3,
             "gauge_navd88"       : [0.4, 0.4, 0.4],
             "height_navd88_2010" : [0.5, 0.6, 240.4],
@@ -476,6 +615,8 @@ def test_the_pairings_level_a_stepped_gauge_before_its_step():
         heads   = HEADLESS,
         heights = DataFrame(
             {
+                "product"            : [Level.L3] * 2,
+                "stream"             : [Temporality.REPROC] * 2,
                 "cycle_number"       : [1, 1],
                 "height_navd88_2010" : [1.0, 1.0],
                 "pass_number"        : [0, 0],

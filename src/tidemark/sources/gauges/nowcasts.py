@@ -358,6 +358,9 @@ class GomofsNowcasts(Request):
         times   = seen.filter(col(KEY) == self.station)["time"]
         lacking = [hour for hour in self.wanted(times) if not self.path(hour).is_file()]
 
+        if not lacking and self.cells.is_file():
+            return 0
+
         # A field sits in the folder of its cycle's month, up to six hours later.
         hours  = Series(lacking, dtype=Instant)
         months = (

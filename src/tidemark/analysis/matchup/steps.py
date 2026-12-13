@@ -15,9 +15,11 @@ declares.
 """
 
 from hamilton.function_modifiers import cache
+from math     import pi
 from operator import attrgetter
-from polars   import DataFrame, Float64, Int64, col, concat, corr, lit
+from polars   import DataFrame, Float64, Int64, col, concat, corr, lit, when
 
+from tidemark.analysis.geodesy.geoid     import GeoidGrid
 from tidemark.analysis.matchup.changes   import Change, Changes, resampled
 from tidemark.analysis.matchup.frames    import Condition, DepartureFrame, DepartureSchema, HourlyFrame, HourlySchema
 from tidemark.analysis.matchup.frames    import JumpFrame, JumpSchema, Matched, Measured, PairFrame, PairSchema
@@ -106,14 +108,13 @@ from tidemark.sources.swot.samples       import Samples
     )
 )
 def measurements(
-    config    : PipelineConfig,
-    heads     : HeadFrame,
-    pairs     : PairFrame,
-    ratings   : Ratings,
-    residuals : ResidualFrame,
-    samples   : Snapshot[Samples],
-    series    : list[Snapshot[GaugeSeries]],
-    stations  : StationFrame
+    config   : PipelineConfig,
+    heads    : HeadFrame,
+    pairs    : PairFrame,
+    ratings  : Ratings,
+    samples  : Snapshot[Samples],
+    series   : list[Snapshot[GaugeSeries]],
+    stations : StationFrame
 ) -> Measured:
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
@@ -124,10 +125,11 @@ def measurements(
     once the gauge's median comes out, at each gauge and across the gauges
     under each condition.
 
-    The departures sit beside the spread of the gauge's residuals, one
-    height per pass, whether the gauge is an anchor, and the tier the lab
-    rates it in. The spreads pool the samples whose band `GOOD` names into
-    the bins `Condition.binned` names for each condition.
+    The departures sit beside the spread of the gauge's residuals on the
+    same level that the screen keeps, one height per pass, whether the gauge
+    is an anchor, and the tier the lab rates it in. The spreads pool the
+    samples whose band `GOOD` names into the bins `Condition.binned` names
+    for each condition.
 
     Args:
         config: The settings naming the radius, the window, how far off the
@@ -137,7 +139,6 @@ def measurements(
                names.
         pairs: Each pass paired with the gauge's level at its instant.
         ratings: The lab's rating of each gauge.
-        residuals: Each gauge's summary of its residuals.
         samples: The snapshot of the samples table.
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds.
@@ -150,7 +151,8 @@ def measurements(
         screened = pairs.filter(screened(config)).select(
             KEY,
             "cycle_number",
-            "pass_number"
+            "pass_number",
+            level = "product"
         ),
         series   = series,
         stations = stations
@@ -167,9 +169,15 @@ def measurements(
             DepartureSchema.stacked(departed for departed, _ in gauges)
                            .drop("anchor", "residual_mad", "tier")
                            .join(
-                               residuals.select(KEY, residual_mad="mad"),
+                               pairs.filter(~screened(config))
+                                    .group_by(KEY, level="product")
+                                    .agg(
+                                        residual_mad = deviation(
+                                            col("residual")
+                                        ).median()
+                                    ),
                                how = "left",
-                               on  = KEY
+                               on  = [KEY, "level"]
                            )
                            .join(stations.select(KEY, "anchor"), on=KEY)
                            .join(ratings.frame.select(KEY, "tier"), on=KEY)
@@ -352,11 +360,11 @@ def traces(
         heights: The height each pass gives at each gauge.
         pairs: Each pass paired with the gauge's level at its instant.
     """
-    keys = [KEY, "cycle_number", "pass_number"]
+    keys = [KEY, "cycle_number", "pass_number", "product"]
 
     return (
         pairs.with_columns(screened=screened(config))
-        .join(heights.drop("time"), on=keys)
+        .join(heights.drop("stream", "time"), on=keys)
         .join(
             ground_tracks.group_by("pass_number").agg(
                 northbound = (
@@ -404,21 +412,33 @@ def traces(
 @checked
 def residuals(
     config   : PipelineConfig,
+    heights  : PassHeightFrame,
     pairs    : PairFrame,
     ratings  : Ratings,
     stations : StationFrame
 ) -> ResidualFrame:
     """
-    Summarizes each gauge's residuals by the statistics the comparisons
-    of SWOT with gauges report, each difference rounded to a tenth of a
-    millimeter and the correlation to four places, over the passes the
-    screen keeps, beside how many passes it keeps and how many it screens
-    out, whether the gauge is an anchor, the tier the lab rates it in, and
-    whether the uncertainty of an anchor's NAVD 88 offset exceeds the spread
-    of its residuals, as the ±1.31 m USGS gives the gage datum at Camp Ellis
-    does.
+    Summarizes each gauge's residuals on each product and stream apart
+    by the statistics the comparisons of SWOT with gauges report, each
+    difference rounded to a tenth of a millimeter and the correlation to
+    four places, over the passes the screen keeps, beside how many passes
+    it keeps and how many it screens out, whether the gauge is an anchor,
+    the tier the lab rates it in, and whether the uncertainty of an anchor's
+    NAVD 88 offset exceeds the spread of its residuals, as the ±1.31 m USGS
+    gives the gage datum at Camp Ellis does.
 
     The screen keeps each pass `screened` leaves unmarked.
+
+    An anchor's level uncertainty adds four terms in quadrature, as
+    independent of each other, meaning the median over its passes of the
+    uncertainty of its land shift, GEOID18's own `SIGMA`, the uncertainty
+    of its NAVD 88 offset where the catalog states one, and the standard
+    error of a median, √(π/2) times the standard deviation of the residuals
+    over the square root of the passes, so an anchor whose datum states no
+    uncertainty reads a lower bound. It leaves out what every anchor shares,
+    the product's own level, the change of frame, the permanent tide, and
+    the pole tide, and holds no covariance between anchors a pass crosses
+    together.
 
     The statistics are the mean of the residuals as the bias and their
     standard deviation, as Fan and colleagues report a bias as the signed
@@ -429,16 +449,20 @@ def residuals(
 
     Args:
         config: The settings naming how far off the screen keeps a pass.
+        heights: The height each pass gives at each gauge.
         pairs: Each pass paired with the gauge's level at its instant.
         ratings: The lab's rating of each gauge.
         stations: Every gauge the catalog covers.
     """
+    keys     = [KEY, "cycle_number", "pass_number", "product"]
+    read     = [KEY, "product", "stream"]
     kept     = col("kept")
     residual = col("residual").filter(kept)
 
     return (
         pairs.with_columns(kept=screened(config).not_())
-        .group_by(KEY)
+        .join(heights.select(*keys, "land_shift_sigma"), how="left", on=keys)
+        .group_by(read)
         .agg(
             bias        = residual.mean(),
             correlation = corr(
@@ -446,6 +470,7 @@ def residuals(
                 col("level_navd88").filter(kept)
             ).fill_nan(None),
             deviation     = residual.std(),
+            land          = col("land_shift_sigma").filter(kept).median(),
             mad           = deviation(residual).median(),
             mean_absolute = residual.abs().mean(),
             median        = residual.median(),
@@ -457,15 +482,27 @@ def residuals(
                     .cast(Int64)
             )
         )
-        .with_columns(col(Float64).round(4))
         .join(stations.select(KEY, "anchor", "navd88_offset_uncertainty_m"), on=KEY)
+        .with_columns(
+            level_sigma = when(col("anchor")).then(
+                (
+                    col("land").pow(2)
+                    + GeoidGrid.SIGMA ** 2
+                    + col("navd88_offset_uncertainty_m").fill_null(0).pow(2)
+                    + pi / 2 * col("deviation").pow(2) / col("passes")
+                ).sqrt()
+            )
+        )
+        .with_columns(
+            col(Float64).exclude("navd88_offset_uncertainty_m").round(4)
+        )
         .join(ratings.frame.select(KEY, "tier"), on=KEY)
         .with_columns(
             uncertain = col("anchor")
             & (col("navd88_offset_uncertainty_m").fill_null(0) > col("mad"))
         )
         .select(ResidualSchema.columns())
-        .sort(KEY)
+        .sort(read, nulls_last=True)
     )
 
 
@@ -639,7 +676,7 @@ def pairings(
         )
     )
     tides = TidePairs.joined(fit for *_, fit in gauges)
-    keys  = [KEY, "cycle_number", "pass_number"]
+    keys  = [KEY, "cycle_number", "pass_number", "product"]
     tidal = [*READ, "tide_error"]
 
     return {

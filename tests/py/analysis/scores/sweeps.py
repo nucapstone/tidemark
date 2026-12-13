@@ -514,7 +514,11 @@ def test_gomofs_past_the_plain_radius_drops_a_gauge_it_does_not_reach():
         ],
         plain_radius_m = 20_000
     )
-    residuals = swept(29, grid=grid).residuals
+    residuals = swept(
+        29,
+        config = PipelineConfig(unsmoothed_reach_m=grid.reach_m),
+        grid   = grid
+    ).residuals
 
     assert residuals["setting"].to_list() == [0, 1]
     assert residuals["residual"][1] == residuals["residual"][0]
@@ -579,6 +583,21 @@ def test_the_sweep_step_reads_the_samples_of_one_gauge_at_a_time(
     monkeypatch.setattr(sweeps, "PASSES", 2)
 
     assert sliced.equals(sweep(*scoring(PipelineConfig(), 29, 30)).residuals)
+
+
+def test_the_sweep_step_refuses_a_run_keeping_samples_short_of_the_grid_s_reach(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the `sweep` step refuses a run whose Unsmoothed reach falls
+    short of the widest radius the grid lists, naming the reach to set,
+    rather than leaving out every setting reading past it.
+    """
+    around(29)
+    monkeypatch.setattr(Grid, "shipped", lambda: GRID)
+
+    with raises(ValueError, match=f"--unsmoothed-reach-m {GRID.reach_m}"):
+        sweep(*scoring(PipelineConfig(radius_m=3_000, unsmoothed_reach_m=4_000), 29))
 
 
 def test_the_sweep_step_scores_every_setting_beside_the_default(

@@ -7,7 +7,13 @@ beside `MEASURED`, the velocities a posed rebuild records.
 
 from tidemark.analysis.geodesy.motion import MidasTable, Velocity
 
-MEASURED = frozendict(BRU6=Velocity(gauges=("Hohonu_tide_Bath_ME",), rate_up=0.001))
+MEASURED = frozendict(
+    BRU6 = Velocity(
+        gauges        = ("Hohonu_tide_Bath_ME",),
+        rate_up       = 0.001,
+        rate_up_sigma = 0.0005
+    )
+)
 """
 The velocity of one station, read by one gauge, which `rebuilding` has
 `MidasTable.measured` record in place of reading NGL's table.

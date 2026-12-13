@@ -248,7 +248,7 @@ def test_the_template_check_names_a_template_no_workflow_s_name_produces(audited
     one lacking the `.md.j2` suffix, is reported as unread beside the
     templates every workflow takes.
     """
-    (audited.root / ".github/scripts/summaries/notes.j2").write_text(
+    (audited.root / ".mise/tasks/gha/notes.j2").write_text(
         "{{ workflow }}",
         encoding = "utf-8"
     )

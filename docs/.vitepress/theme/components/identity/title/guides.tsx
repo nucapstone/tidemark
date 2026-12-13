@@ -3,7 +3,7 @@ import { useElementSize }                                  from '@vueuse/core'
 import { tv }                                              from 'tailwind-variants/lite'
 import { type PropType, type VNode, defineComponent, ref } from 'vue'
 
-import file             from '../../../../../assets/title.svg?raw'
+import file             from '../../../../../assets/identity/title.svg?raw'
 import { WIDGETS }      from '../../../../lib/shared/identity/schemas.ts'
 import { INKS, swatch } from '../../../../lib/shared/identity/palette.ts'
 import title            from '../../../../lib/rendered/title.json' with { type: 'json' }

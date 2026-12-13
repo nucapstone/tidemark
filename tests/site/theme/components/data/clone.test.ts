@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount }         from '@vue/test-utils'
-import { afterAll, describe, expect, vi } from 'vitest'
-import { h, nextTick }                    from 'vue'
+import { type VueWrapper, flushPromises, mount, renderToString } from '@vue/test-utils'
+import { afterAll, describe, expect, vi }                        from 'vitest'
+import { h }                                                     from 'vue'
 
 const site = vi.hoisted(() => ({ frontmatter: {} as Record<string, unknown> }))
 
@@ -27,7 +27,7 @@ import { HOLDINGS, PUBLISHERS, holdingOf }         from '../../../../../docs/.vi
 import * as clone                                  from '../../../../../docs/.vitepress/lib/shared/data/clone.ts'
 import { FreshClone }                              from '../../../../../docs/.vitepress/theme/components/data/clone.tsx'
 import { cloned, overview, unpacking }             from '../../../common/front/front.ts'
-import { after, asking, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
+import { after, asking, holding, overfineOn, seeing, test } from '../../../common/harness/mounting.ts'
 
 Object.assign(site.frontmatter, overview)
 
@@ -40,15 +40,6 @@ const placed = (): VueWrapper => mount(FreshClone, { attachTo: document.body, sl
  * What the card sunk into the clone shows now.
  */
 const showing = (figure: VueWrapper) => figure.get('[aria-live] .tm-stack-now')
-
-/**
- * Waits for the stage to measure itself once the place reached has drawn, and
- * for the page to draw what it measured.
- */
-async function measured(): Promise<void> {
-  await nextTick()
-  await nextTick()
-}
 
 /**
  * The tile or the chip a reader reaches for `key`.
@@ -86,7 +77,7 @@ const unlit = (figure: VueWrapper) => tarsOn(figure).filter(one => one.attribute
 describe('the clone’s shelf', () => {
   test('stands every kind of data under its side’s instrument, the fetched before the shipped', () => {
     expect(placed().findAll('[data-tiles] > button').map(tile => tile.attributes('data-node')))
-      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(holding => holding.key)))
+      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(kind => kind.key)))
   })
 
   test('sets a chip out for every service, under the side it publishes for', () => {
@@ -97,7 +88,7 @@ describe('the clone’s shelf', () => {
 
   test('stamps each kind of data as shipped or fetched', () => {
     expect(placed().findAll('[data-tiles] > button').map(tile => tile.get('.tm-stamp').text()))
-      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(holding => clone.CLONE.stamped[`${holding.ships}`])))
+      .toStrictEqual(clone.CHAINS.flatMap(chain => chain.holdings.map(kind => clone.CLONE.stamped[`${kind.ships}`])))
   })
 
   test('shows the first kind a fetch fills on the card at rest', () => {
@@ -144,10 +135,10 @@ describe('reaching a place or a service', () => {
 
 describe('the clone’s cards', () => {
   test('describes a kind of data by what it holds and how a clone holds it, leading to the page explaining it', () => {
-    const [holding] = HOLDINGS
-    const card      = placed().findAll('.tm-card-well').find(one => one.get('span').text() === holding!.name)!
+    const [kind] = HOLDINGS
+    const card    = placed().findAll('.tm-card-well').find(one => one.get('span').text() === kind!.name)!
     expect([card.get('[data-link="page"]').attributes('href'), card.get('[data-link="page"]').text(), card.get('div + p').text()])
-      .toStrictEqual([`/under/${holding!.page.replace(/\.md$/u, '')}`, holding!.title, `${holding!.holds}. ${holding!.held}.`.replaceAll('`', '')])
+      .toStrictEqual([`/under/${kind!.page.replace(/\.md$/u, '')}`, kind!.title, `${kind!.holds}. ${kind!.held}.`.replaceAll('`', '')])
   })
 
   test.each(PUBLISHERS.map(publisher => [publisher.key, publisher] as const))('describes %s in the glossary’s words beside what its data becomes, linking out to it', (key, publisher) => {
@@ -160,10 +151,10 @@ describe('the clone’s cards', () => {
   test('sets its card under the edge of the tile it describes, and no edge under a service', async () => {
     const figure = placed()
     await nodeOf(figure, 'passes').trigger('pointerenter')
-    await measured()
+    await flushPromises()
     expect(edgeOf(figure).attributes('data-side')).toBe('satellite')
     await nodeOf(figure, 'PO.DAAC').trigger('pointerenter')
-    await measured()
+    await flushPromises()
     expect(edgeOf(figure).attributes('data-off')).toBe('')
   })
 })
@@ -211,7 +202,6 @@ describe('unpacking the clone once seen', () => {
     await after(unpacking.pace.beat * unpacking.total)
     expect([unlit(figure), emptied(figure)]).toStrictEqual([[], []])
   })
-
 })
 
 describe('a place partway unpacked', () => {
@@ -259,10 +249,27 @@ describe('pressing the strip', () => {
     await figure.findAll('button').find(one => one.text() === 'Unpack again')!.trigger('click')
     expect(noteOf(figure)).toBe(`0 of ${unpacking.count} tars unpacked`)
   })
-
 })
 
 describe('holding the site’s drawings', () => {
+  test.each([
+    { by: 'the reader’s switch', pause: () => holding() }, { by: 'a preference for reduced motion', pause: () => asking('reduce') }
+  ])('steps a press at once to the pressed tar’s state while $by pauses the drawings', async ({ pause }) => {
+    const figure  = placed()
+    const at      = unpacking.tars.findIndex(one => one.tars > 1)
+    const timers  = await pause().then(() => vi.getTimerCount())
+    const lit     = () => [tarsOn(figure).map(one => one.attributes('data-done') === ''), noteOf(figure), emptied(figure), vi.getTimerCount() - timers]
+    const stood  = await tarsOn(figure)[at]!.trigger('click').then(lit)
+    await figure.findAll('button').find(one => one.text() === 'Unpack again')!.trigger('click')
+    expect([stood, lit()]).toStrictEqual([at, 0].map(end => [unpacking.tars.map((_, index) => index <= end), `${unpacking.unpacked(unpacking.starts[end]! + unpacking.beats[end]!)} of ${unpacking.count} tars unpacked`, clone.FETCHED.map(one => one.key).filter(key => !unpacking.shares(unpacking.starts[end]! + unpacking.beats[end]!)[key]), 0]))
+  })
+
+  test('renders every press for the server whatever the reader prefers, so the page hydrates as it was rendered', async () => {
+    await asking('reduce')
+    const rendered = await renderToString(FreshClone)
+    expect([/<button[^>]*title="[^"]+\.tar\.zst"/u.test(rendered), rendered.includes('Unpack again')]).toStrictEqual([true, true])
+  })
+
   test('keeps every tar lit, those off the shelf too, and every place filled once seen while the site’s drawings hold', async () => {
     await asking('reduce')
     const see    = seeing()
@@ -280,7 +287,6 @@ describe('holding the site’s drawings', () => {
     expect([noteOf(figure), emptied(figure)])
       .toStrictEqual([`${unpacking.count} of ${unpacking.count} tars unpacked`, []])
   })
-
 })
 
 describe('the figure', () => {

@@ -282,15 +282,17 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         table   = samples.record
         station = waters.stations[KEY].item()
+        leading = ["time", "latitude", "longitude", "distance", "east", "north"]
         columns = {
             name
             for level in Level
             for expression in [
                 *SampleSchema.selected(config, level),
+                SampleSchema.streamed(level),
                 table.unsmoothed.rows, table.level3.rows, table.expert.rows
             ]
             for name in expression.meta.root_names()
-        }
+        } - {*KEYS, *leading}
         near = (
             table.near(
                 max(chosen.radius_m for chosen in settings),
@@ -308,12 +310,7 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             )
             .select(
                 *KEYS,
-                "time",
-                "latitude",
-                "longitude",
-                "distance",
-                "east",
-                "north",
+                *leading,
                 *sorted(columns | {"load_tide_fes"})
             )
             .collect(engine="streaming")
@@ -482,12 +479,22 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             stations: Every gauge the catalog holds.
 
         Raises:
-            ValueError: Where `config` is no setting of `grid`, as where a
-                        run sets a radius the grid leaves out.
+            ValueError: Where `config` keeps samples nearer a gauge than the
+                        widest radius of `grid`, which would leave out every
+                        setting reading past it, or where `config` is no
+                        setting of `grid`, as where a run sets a radius the
+                        grid leaves out.
         """
         gauges   = stations.filter(col(KEY).is_in(config.scored_gauges))
         settings = [chosen for _, chosen in grid.settings(config)]
 
+        if min(config.reach_m, config.unsmoothed_reach_m) < grid.reach_m:
+            raise ValueError(
+                f"a sweep reads samples out to {grid.reach_m:,} m, the widest radius "
+                "`grid.toml` lists, so the run keeps samples that far, as "
+                f"`--unsmoothed-reach-m {grid.reach_m}` sets for `tidemark fetch swot` "
+                "and `tidemark run sweep`"
+            )
         if config not in settings:
             raise ValueError(
                 "a sweep scores the run's own setting beside the grid's, so the run "

@@ -45,15 +45,15 @@ from tidemark.sources.storage.releases   import Credit, Pack, Release
 from tidemark.sources.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.sources.swot               import schemas
 from tidemark.sources.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.sources.swot.corrections   import RESTORED
 from tidemark.sources.swot.exceptions    import Truncated
-from tidemark.sources.swot.frames        import RESTORED, SampleSchema
+from tidemark.sources.swot.frames        import SampleSchema
 from tidemark.sources.swot.samples       import Footer, Samples, Sampling
 from tidemark.sources.swot.schedule      import Schedule
 from tidemark.sources.swot.schemas       import Parts, Reach, Subset, Window
 
 pytestmark = [mark.reads(), mark.usefixtures("shelved")]
-
-GAUGE = (43.65, -70.25)
+GAUGE      = (43.65, -70.25)
 
 
 def catalog(*hrefs: str, datasets: tuple[str, ...] = ()) -> Answered:
@@ -908,7 +908,8 @@ def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
         "swot-l3-unsmoothed.tar.zst"
     )
     assert result.unwrapped.endswith(
-        f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/data/swot"
+        f"{ledger(fetched=1, listed=1, reach_km=10, samples=9)} "
+        "Read tidemark.fyi/data/swot"
     )
     assert read_parquet(Samples.over().tables).height == 9
 
@@ -1244,6 +1245,7 @@ def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_repro
     assert ledger(
         fetched  = 0,
         listed   = 1,
+        reach_km = 10,
         replaced = 1,
         samples  = 9
     ) in result.unwrapped
@@ -1295,6 +1297,7 @@ def test_a_refresh_requests_every_pass_and_reads_no_release(
     assert ledger(
         fetched   = fetched,
         listed    = 1,
+        reach_km  = 10,
         refreshed = refreshed,
         samples   = 9
     ) in result.unwrapped

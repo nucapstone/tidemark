@@ -38,6 +38,11 @@ class GeoidGrid(Download):
     # NGS gives GEOID18 as intended for NAD 83(2011) epoch 2010.00.
     EPOCH: ClassVar[float] = 2010.0
 
+    # NOAA TR NOS NGS 72 gives 1.27 cm as the standard deviation of GEOID18's residuals
+    # over the 31,580 bench marks of the conterminous United States it is fit to (Table
+    # 15), a lower figure than the model's error between bench marks.
+    SIGMA: ClassVar[float] = 0.0127
+
     credit: ClassVar[Credit] = Credit(
         cut = (
             "This tar holds the GEOID18 grid for the conterminous United States, "

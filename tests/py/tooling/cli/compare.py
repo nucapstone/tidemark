@@ -380,10 +380,8 @@ def test_the_compare_command_writes_only_when_it_is_not_checking(
     result = invoke("compare")
 
     assert result.output.split()[:2] == ["Wrote", relative(compared)]
-    assert (
-        f"residuals.parquet {len(residuals):,} gauge "
-        f"{residuals['passes'].sum():,} passes"
-    ) in result.unwrapped
+    assert f"residuals.parquet {len(residuals):,} product and" in result.unwrapped
+    assert f"{residuals['passes'].sum():,} passes stream at a gauge" in result.unwrapped
     assert (
         f"screens.parquet {len(shipped.screens):,} screen "
         f"{shipped.screens['removed'].sum():,} readings removed"

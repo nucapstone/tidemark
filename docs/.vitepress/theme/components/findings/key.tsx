@@ -26,10 +26,6 @@ import { FOLLOWING, type Family } from './page.ts'
 import { portGlyph }              from './port.tsx'
 
 /**
- * The canvas a detail of the filter is measured on, made at the first measure.
- */
-let pen: CanvasRenderingContext2D | null = null
-/**
  * Every detail measured once the faces have loaded, by its words.
  */
 const WIDTHS = new Map<string, number>()
@@ -68,7 +64,7 @@ export function capsWidth(detail: string): number {
   if (!listening) document.fonts.addEventListener('loadingdone', () => { FACED.value += 1 })
   listening = true
   void FACED.value
-  pen ??= document.createElement('canvas').getContext('2d')
+  const pen = document.createElement('canvas').getContext('2d')
   if (!pen) return 0
   const styles = getComputedStyle(document.documentElement)
   const px     = amount(styles.getPropertyValue(CAPS.size))

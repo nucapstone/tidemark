@@ -10,7 +10,7 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
-from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.comparison import Comparison, PORTLAND
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.graph     import Graph
@@ -36,6 +36,7 @@ from tidemark.site.identity.terminal      import documented
 from tidemark.site.identity.values        import Values
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.storage.releases    import Release
+from tidemark.sources.swot.corrections    import Correction
 from tidemark.sources.swot.example        import Example
 from tidemark.sources.swot.products       import Products
 from tidemark.sources.swot.samples        import Samples
@@ -95,6 +96,7 @@ class Outputs(RootModel[list[Output]]):
         example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
+        portland     = cache(lambda: catalog().series(PORTLAND)[0])
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
         summary      = cache(lambda: Summary.read(catalog(), comparison()))
@@ -304,6 +306,15 @@ class Outputs(RootModel[list[Output]]):
                 value   = lambda: comparison().traced
             ),
             Document.json(
+                command = "compare",
+                kept    = lambda: not portland().ranges.held,
+                name    = "levels",
+                page    = RENDERED / "levels.json",
+                steps   = tuple(Comparison.model_fields),
+                tables  = Comparison.destinations(),
+                value   = lambda: comparison().leveled(portland())
+            ),
+            Document.json(
                 command = "schedule",
                 name    = "schedule",
                 page    = RENDERED / "schedule.json",
@@ -446,6 +457,11 @@ class Outputs(RootModel[list[Output]]):
                 "comparison-",
                 {"outlined": Comparison.outlined}
             ),
+            Region(
+                name     = "heights-corrections",
+                page     = Path("docs/pages/methods/heights.md"),
+                rendered = Correction.tabled
+            ),
             Document.json(
                 command = "compare",
                 name    = "corrections",
@@ -484,6 +500,11 @@ class Outputs(RootModel[list[Output]]):
                     "tabled"  : lambda: comparison().statistic_tables(catalog())
                 }
             ),
+            Region(
+                name     = "offsets-portland",
+                page     = Path("docs/pages/findings/offsets.md"),
+                rendered = lambda: comparison().portland(catalog())
+            ),
             *Region.each(
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",
@@ -510,6 +531,7 @@ class Outputs(RootModel[list[Output]]):
                     "checked"  : lambda: tides().checked(catalog()),
                     "matched"  : lambda: tides().matched(catalog()),
                     "missed"   : lambda: tides().missed,
+                    "modeled"  : lambda: tides().differed(catalog()),
                     "short"    : lambda: tides().short(catalog()),
                     "unpaired" : lambda: tides().unpaired
                 }

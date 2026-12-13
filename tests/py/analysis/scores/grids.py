@@ -83,7 +83,8 @@ def test_a_transfer_reads_every_scored_gauge_s_head_and_alone_reads_farther():
     base = PipelineConfig(
         heads = PipelineConfig().heads | {
             "Hohonu_tide_Port_Clyde_ME": Head(source=HeadSource.GOMOFS)
-        }
+        },
+        unsmoothed_reach_m = grid.reach_m
     )
     settings = dict(grid.settings(base))
 
@@ -101,6 +102,29 @@ def test_a_transfer_reads_every_scored_gauge_s_head_and_alone_reads_farther():
         base.scored_gauges,
         Head(source=HeadSource.FES)
     )
+
+
+def test_the_shipped_grid_keeps_every_radius_within_its_own_reach():
+    """
+    Asserts that settings keeping samples as far out as the shipped grid's
+    widest radius leave out none of the radii it lists, which the default
+    reach of the Unsmoothed file falls short of.
+    """
+    grid   = Grid.shipped()
+    listed = {
+        value["radius_m"]
+        for choice in grid.choices
+        for value in choice.values
+        if "radius_m" in value
+    }
+    kept = {
+        setting.radius_m
+        for _, setting in grid.settings(PipelineConfig(unsmoothed_reach_m=grid.reach_m))
+    }
+
+    assert grid.reach_m == max(listed)
+    assert kept == listed
+    assert PipelineConfig().unsmoothed_reach_m < grid.reach_m
 
 
 def test_the_shipped_grid_reads_and_opens_on_the_default_reduction():

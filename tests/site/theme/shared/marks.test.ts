@@ -7,7 +7,7 @@ import values                   from '@tidemark/kit/manifest.json' with { type: 
 import { mount }                from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import logo                from '../../../../docs/assets/logo.svg?raw'
+import logo                from '../../../../docs/assets/identity/logo.svg?raw'
 import { MARKS, Wordmark } from '../../../../docs/.vitepress/theme/shared/marks.tsx'
 import { test }            from '../../common/harness/mounting.ts'
 import { Sheet }           from '../../common/sheet/sheet.ts'

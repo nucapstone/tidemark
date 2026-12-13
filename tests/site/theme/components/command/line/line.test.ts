@@ -191,7 +191,7 @@ describe('the numbers', () => {
     const field = blank(shown, '--radius-m')
     field.element.focus()
     await nextTick()
-    expect(shown.findAll('[role="option"] > :nth-child(2)').map(name => name.text())).toContain('20 km')
+    expect(shown.findAll('[role="option"] > :nth-child(2)').map(name => name.text())).toContain('10 km')
     expect(document.activeElement).toBe(field.element)
     expect((field.element as HTMLInputElement).value).toBe('5000')
     await field.setValue('3a000')

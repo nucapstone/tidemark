@@ -233,7 +233,7 @@ scope          = "the glyphs the front page draws from the package `src/tidemark
 packages   = ["@iconify-json/simple-icons"]
 
 [sources.coops2026]
-assets         = ["catalog.tar.zst", "coops.tar.zst", "site.tar"]
+assets         = ["catalog.tar.zst", "coops-predictions.tar.zst", "coops.tar.zst", "site.tar"]
 files          = [
     "docs/.vitepress/lib/rendered/stations.json",
     "docs/assets/reel.gif",

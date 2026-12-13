@@ -84,7 +84,7 @@ export const webp = (png: Buffer): Promise<Buffer> => sharp(png).webp({ quality:
  *   kit: The marks the icon is drawn from.
  */
 export function touchIcon(kit: Kit): Promise<Buffer> {
-  const path  = 'docs/assets/touch.svg'
+  const path  = 'docs/assets/identity/touch.svg'
   const fills = Object.fromEntries(
     Object.entries(EMBLEMS[path].fills).map(([name, color]) => [name, PALETTE[color]])
   )
