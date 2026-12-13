@@ -35,6 +35,7 @@ from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.storage.store    import Fingerprint, Snapshot, Source, Store
 from tidemark.sources.swot             import samples
 from tidemark.sources.swot.aviso       import AvisoSubset
+from tidemark.sources.swot.corrections import GROUND
 from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.samples     import Footer, Samples, Sampling
 from tidemark.sources.swot.schemas     import Granule, Reach, Subset
@@ -250,6 +251,24 @@ def test_an_update_stages_again_only_the_part_whose_file_is_out_of_date(
     assert table.table(second).stat().st_mtime_ns == kept
 
 
+def expert(k: int, pass_number: int, **columns: object) -> dict[str, object]:
+    """
+    Poses the Level 2 Expert sample of cycle 29 on `pass_number` that sits
+    `500 * (k + 1)` meters from Bar Harbor, each a tenth of a second past
+    the one before, with `columns` as `sample` takes them.
+    """
+    return sample(
+        0.0,
+        Level.L2,
+        cycle_number = 29,
+        file         = Variant.EXPERT,
+        meters       = 500.0 * (k + 1),
+        pass_number  = pass_number,
+        seconds      = k / 10,
+        **columns
+    )
+
+
 def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
     """
     Asserts that a footer reads how many rows its file holds and records
@@ -263,22 +282,6 @@ def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
     assert footer.records({"part": "1a"})
     assert not footer.records({"part": "1b"})
     assert not footer.records({"expert": "", "part": "1a"})
-
-
-def test_an_update_removes_the_file_of_each_part_gone(
-    cores  : ThreadPoolExecutor,
-    staged : list[Path],
-    table  : Samples
-):
-    """
-    Asserts that an update removes the file of a part no fetch's directory
-    holds any longer, so no pass is read from a part that is gone.
-    """
-    first, second = staged
-    first.unlink()
-
-    assert table.update(cores) == {second: 6}
-    assert table.tables == [table.table(second)]
 
 
 @mark.parametrize(
@@ -326,16 +329,20 @@ def test_parts_staged_again_read_as_the_files_the_folder_keeps(
     } == {first.name: False, second.name: True}
 
 
-def test_an_update_staging_no_part_sends_none_to_its_pool(
+def test_an_update_removes_the_file_of_each_part_gone(
+    cores  : ThreadPoolExecutor,
     staged : list[Path],
     table  : Samples
 ):
     """
-    Asserts that an update finding every file up to date reads each count
-    off its file's footer and sends nothing to its pool, so a pool of
-    processes starts no worker.
+    Asserts that an update removes the file of a part no fetch's directory
+    holds any longer, so no pass is read from a part that is gone.
     """
-    assert table.update(Refusing()) == dict.fromkeys(staged, 6)
+    first, second = staged
+    first.unlink()
+
+    assert table.update(cores) == {second: 6}
+    assert table.tables == [table.table(second)]
 
 
 @mark.parametrize(
@@ -874,6 +881,18 @@ def test_near_pairs_a_gauge_only_with_the_samples_beside_it(monkeypatch: MonkeyP
     assert paired.height == 4
 
 
+def test_an_update_staging_no_part_sends_none_to_its_pool(
+    staged : list[Path],
+    table  : Samples
+):
+    """
+    Asserts that an update finding every file up to date reads each count
+    off its file's footer and sends nothing to its pool, so a pool of
+    processes starts no worker.
+    """
+    assert table.update(Refusing()) == dict.fromkeys(staged, 6)
+
+
 def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_staged(
     cores       : ThreadPoolExecutor,
     monkeypatch : MonkeyPatch,
@@ -903,6 +922,20 @@ def test_an_update_stopped_partway_leaves_the_table_whole_and_keeps_what_it_stag
     assert Store.matches(Samples.folder(), table.sampling)
 
 
+@mark.usefixtures("staged")
+def test_a_snapshot_of_the_folder_lists_every_samples_file(table: Samples):
+    """
+    Asserts that the folder's files are its `manifest.json` and the samples
+    file of each part, and that a snapshot of the folder lists each samples
+    file beside the manifest `update` recorded.
+    """
+    snapshot = Snapshot.of(table)
+
+    assert table.files == [Store.manifest(Samples.folder()), *table.tables]
+    assert snapshot.paths == table.tables
+    assert snapshot.fingerprint.manifest == table.sampling.manifest
+
+
 def test_staging_again_draws_only_the_count_of_parts_it_is_given(
     cores  : ThreadPoolExecutor,
     staged : list[Path],
@@ -922,37 +955,6 @@ def test_staging_again_draws_only_the_count_of_parts_it_is_given(
         part.name: alike
         for part, alike in table.restaged((), cores, 1, Random(0)).items()
     } == {Random(0).sample(sorted([first, second]), 2)[0].name: False}
-
-
-@mark.usefixtures("staged")
-def test_a_snapshot_of_the_folder_lists_every_samples_file(table: Samples):
-    """
-    Asserts that the folder's files are its `manifest.json` and the samples
-    file of each part, and that a snapshot of the folder lists each samples
-    file beside the manifest `update` recorded.
-    """
-    snapshot = Snapshot.of(table)
-
-    assert table.files == [Store.manifest(Samples.folder()), *table.tables]
-    assert snapshot.paths == table.tables
-    assert snapshot.fingerprint.manifest == table.sampling.manifest
-
-
-def test_the_join_near_reads_through_hashes_only_the_gauges():
-    """
-    Asserts that the join `Samples.near` reads through is an equality join
-    whose hash table holds the gauges, so the samples pass through it on the
-    streaming engine without being gathered in memory, and that the samples
-    are filtered on the key combining band and strip before they reach it.
-    """
-    plan = Samples.near(5_000, Catalog.shipped().stations, []).explain()
-
-    assert "INNER JOIN" in plan
-    assert "BUILD SIDE: ForceRight" in plan
-    assert plan.index('(col("band") * 4294967296) + col("strip")') > plan.index(
-        "LEFT PLAN ON"
-    )
-    assert 'RIGHT PLAN ON: [col("band"), col("strip")]' in plan
 
 
 @mark.parametrize(
@@ -1047,6 +1049,23 @@ def test_a_module_digest_changes_with_its_classes_and_imports(
     ) is kept
 
 
+def test_the_join_near_reads_through_hashes_only_the_gauges():
+    """
+    Asserts that the join `Samples.near` reads through is an equality join
+    whose hash table holds the gauges, so the samples pass through it on the
+    streaming engine without being gathered in memory, and that the samples
+    are filtered on the key combining band and strip before they reach it.
+    """
+    plan = Samples.near(5_000, Catalog.shipped().stations, []).explain()
+
+    assert "INNER JOIN" in plan
+    assert "BUILD SIDE: ForceRight" in plan
+    assert plan.index('(col("band") * 4294967296) + col("strip")') > plan.index(
+        "LEFT PLAN ON"
+    )
+    assert 'RIGHT PLAN ON: [col("band"), col("strip")]' in plan
+
+
 def test_the_sources_read_once_until_a_module_is_rewritten(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -1085,47 +1104,58 @@ def test_the_sources_refuse_a_definition_its_module_does_not_hold(
 
 
 @mark.usefixtures("data")
-def test_voided_counts_what_a_void_term_removes_by_cycle_and_coast_band(
-    table: Samples
-):
+def test_voided_counts_what_a_void_term_removes_by_cycle_and_coast_band(table: Samples):
     """
-    Asserts that, over Expert samples within 5 km of the gauge, a sample with
-    no `load_tide_fes` counts as removed in the band of its coast distance
-    beside the column behind it, one with no `ocean_tide_fes` alone is kept,
-    a pass counts as removed only where it held at least `min_samples`
-    eligible samples and fewer keep a height, and that a sample with no
-    `ssh_karin_2`, one past 5 km, and one on the land side count nowhere.
+    Asserts that, over Expert samples within 5 km of the gauge, a sample
+    with no `load_tide_fes` counts as removed in the band of its coast
+    distance beside the column behind it, one with no `ocean_tide_fes`
+    alone is kept, a pass counts as removed only where it held at least
+    `min_samples` eligible samples and fewer keep a height, and that a
+    sample with no `ssh_karin_2`, one past 5 km, and one on the land side
+    count nowhere.
     """
-    config = PipelineConfig()
-
-    def posed(pass_number: int, k: int, **columns: object) -> dict[str, object]:
-        return sample(
-            0.0,
-            Level.L2,
-            cycle_number = 29,
-            file         = Variant.EXPERT,
-            meters       = 500.0 * (k + 1),
-            pass_number  = pass_number,
-            seconds      = k / 10,
-            **columns
-        )
-
     tables = kept(
         Level.L2,
         [
             *(
-                posed(214, k, coast=500.0, ocean=k >= 3, load_tide_fes=None if k < 4 else 0.0)
+                expert(
+                    coast         = 500.0,
+                    k             = k,
+                    load_tide_fes = None if k < 4 else 0.0,
+                    ocean         = k >= 3,
+                    pass_number   = 214
+                )
                 for k in range(6)
             ),
-            *(posed(242, k, coast=3_000.0, ocean=False) for k in range(6)),
-            *(posed(270, k, coast=-100.0, load_tide_fes=None) for k in range(4)),
-            posed(214, 6, coast=500.0, load_tide_fes=None) | {"ssh_karin_2": None},
-            posed(214, 10, coast=500.0, load_tide_fes=None)
+            *(expert(
+                coast       = 3_000.0,
+                k           = k,
+                ocean       = False,
+                pass_number = 242
+            ) for k in range(6)),
+            *(expert(
+                coast         = -100.0,
+                k             = k,
+                load_tide_fes = None,
+                pass_number   = 270
+            ) for k in range(4)),
+            expert(
+                coast         = 500.0,
+                k             = 6,
+                load_tide_fes = None,
+                pass_number   = 214
+            ) | {"ssh_karin_2": None},
+            expert(
+                coast         = 500.0,
+                k             = 10,
+                load_tide_fes = None,
+                pass_number   = 214
+            )
         ]
     )
 
     counted = (
-        table.voided(config, Catalog.shipped().stations, tables)
+        table.voided(PipelineConfig(), Catalog.shipped().stations, tables)
              .collect()
              .select(
                  "band",
@@ -1144,3 +1174,103 @@ def test_voided_counts_what_a_void_term_removes_by_cycle_and_coast_band(
         ("0-1 km", 6, 4, 1, 1, 4, 3, 4, 3),
         ("2-5 km", 6, 0, 1, 0, 0, 6, 0, 0)
     ]
+
+
+@mark.usefixtures("data")
+def test_held_counts_the_passes_that_keep_enough_samples_and_sizes_the_empty_tide_terms(
+    table: Samples
+):
+    """
+    Asserts that, for the samples `voided` reads, a gauge's `passes` count
+    the passes holding an eligible sample, its `held` count the ones that
+    keep at least `min_samples` with a height, and its `empty` samples with
+    no ocean tide keep theirs, sized by their load tide and the ocean share
+    of their pole tide in millimeters.
+    """
+    tables = kept(
+        Level.L2,
+        [
+            *(expert(
+                coast         = 500.0,
+                k             = k,
+                load_tide_fes = None if k < 4 else 0.0,
+                pass_number   = 214
+            ) for k in range(6)),
+            *(expert(
+                coast       = 3_000.0,
+                k           = k,
+                load        = 0.002,
+                ocean       = False,
+                pass_number = 242,
+                pole        = 0.01
+            ) for k in range(6))
+        ]
+    )
+
+    held = (
+        table.held(PipelineConfig(), Catalog.shipped().stations, tables)
+             .collect()
+             .drop(KEY)
+    )
+
+    assert held.rows() == [(4, 6, 2, 1, approx(2.0), approx(10 * (1 - GROUND)))]
+
+
+@mark.parametrize(
+    ("coast", "band"),
+    [
+        param(1.0, "0-1 km", id="the first meter"),
+        param(999.0, "0-1 km", id="below a kilometer"),
+        param(1_000.0, "1-2 km", id="a kilometer"),
+        param(2_000.0, "2-5 km", id="two kilometers"),
+        param(5_000.0, "5-10 km", id="five kilometers"),
+        param(10_000.0, "10+ km", id="ten kilometers")
+    ]
+)
+@mark.usefixtures("data")
+def test_voided_reads_each_coast_distance_into_the_band_it_opens(
+    band  : str,
+    coast : float,
+    table : Samples
+):
+    """
+    Asserts that a sample at each edge of `COAST_EDGES` counts in the band
+    that edge opens, and that the one meter below it counts in the band
+    before.
+    """
+    tables = kept(Level.L2, [expert(coast=coast, k=0, pass_number=214)])
+
+    counted = table.voided(PipelineConfig(), Catalog.shipped().stations, tables)
+
+    assert counted.collect()["band"].to_list() == [band]
+
+
+@mark.usefixtures("data")
+def test_held_keeps_a_pass_whose_height_count_is_exactly_min_samples(table: Samples):
+    """
+    Asserts that a pass with `min_samples` eligible samples, all with a
+    height, is held, and one a void leaves with fewer than `min_samples`
+    heights is not.
+    """
+    tables = kept(
+        Level.L2,
+        [
+            *(expert(k=k, pass_number=214) for k in range(5)),
+            *(
+                expert(
+                    k             = k,
+                    load_tide_fes = None if k == 0 else 0.0,
+                    pass_number   = 242
+                )
+                for k in range(5)
+            )
+        ]
+    )
+
+    held = (
+        table.held(PipelineConfig(), Catalog.shipped().stations, tables)
+             .collect()
+             .select("removed", "passes", "held")
+    )
+
+    assert held.rows() == [(1, 2, 1)]
