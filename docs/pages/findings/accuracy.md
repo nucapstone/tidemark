@@ -12,6 +12,9 @@ Holding out each of 6 anchors with the sensors at its place, the held-out elevat
 
 <!-- /tidemark-accuracy-spread -->
 
+<details>
+<summary>Every value as a table</summary>
+
 <!-- tidemark-accuracy-anchored -->
 
 | **Anchor** | **Passes** | **Held Out** | **Low** | **High** | **Baseline** |
@@ -24,5 +27,7 @@ Holding out each of 6 anchors with the sensors at its place, the held-out elevat
 | Seavey Island | 98 | −0.4 | −5.6 | 4.3 | 3.8 |
 
 <!-- /tidemark-accuracy-anchored -->
+
+</details>
 
 [^piecuch2017]: Piecuch et al. 2017. "Comparison of Full and Empirical Bayes Approaches for Inferring Sea-Level Changes From Tide-Gauge Data." *Journal of Geophysical Research: Oceans* 122(3): 2243–2258. <https://doi.org/10.1002/2016JC012506>

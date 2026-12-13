@@ -682,9 +682,9 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
         "crossings", "curves", "cycles", "departures", "distances", "fits",
         "folds", "gaps", "ground_tracks", "grouped", "heads", "heights",
         "hourly", "jumps", "learning", "looks", "modeled", "network_rows",
-        "outages", "pairs", "pick", "radii", "references",
-        "residuals", "scores", "screens", "selection", "sensitivity",
-        "shortened", "sizes", "spread_scores", "spreads", "traces", "transfers"
+        "outages", "pairs", "pick", "radii", "references", "residuals",
+        "scores", "screens", "selection", "sensitivity", "shortened",
+        "sizes", "spread_scores", "spreads", "traces", "transfers"
     }
     assert Graph.over(config).saved == {}
 
