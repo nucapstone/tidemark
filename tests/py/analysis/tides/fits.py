@@ -10,9 +10,11 @@ from common.tides  import M2_HOURS, TIDED, tidal
 from datetime      import timedelta
 from polars        import DataFrame, Series, col
 from pytest        import MonkeyPatch, approx, fixture, mark, param
+from utide         import reconstruct
 
 from tidemark.analysis.pipeline.config import Span
 from tidemark.analysis.tides.fits      import Tide, hourly_means, spanned
+from tidemark.sources.gauges.frames    import Instant
 
 
 @fixture
@@ -136,6 +138,34 @@ def test_the_minutes_from_high_water_run_from_a_predicted_high(
     assert phased[0] == approx(0, abs=15)
     assert phased[1] == approx(quarter.total_seconds() / 60, abs=15)
     assert phased[2] == approx(0, abs=15)
+
+
+def test_the_tide_left_without_a_constituent_drops_that_constituent_alone(
+    tide: tuple[Tide, DataFrame]
+):
+    """
+    Asserts that the tide predicted without M2 differs from the whole tide
+    by a wave as tall as the M2 the readings were built from, and that
+    leaving out constituents the fit does not hold changes nothing.
+    """
+    fit, truth = tide
+    times      = truth["time"]
+    whole      = fit.predicted(times)
+
+    assert (whole - fit.predicted(times, leaving=("M2",))).abs().max() == approx(
+        1.4,
+        rel = 0.02
+    )
+    assert fit.predicted(times, leaving=Tide.radiational).to_list() == approx(
+        whole.to_list()
+    )
+    assert whole.to_list() == approx(
+        reconstruct(
+            times.cast(Instant).to_numpy(),
+            fit.coefficients,
+            verbose = False
+        ).h.tolist()
+    )
 
 
 def test_the_tide_reads_the_same_cut_into_slices(
