@@ -22,7 +22,7 @@ from tidemark.sources.gauges.frames       import KEY, StationFrame
 from tidemark.sources.gauges.ratings      import Ratings
 from tidemark.sources.gauges.series       import CoopsSeries, GaugeSeries, fetched
 from tidemark.sources.storage.store       import Snapshot
-from tidemark.sources.swot.frames         import PassHeightFrame
+from tidemark.sources.swot.frames         import PassHeightFrame, PassHeightSchema
 
 
 @Process(
@@ -122,7 +122,8 @@ def warming(
         config: The settings naming the gauges reading a dry bed, the
                 screen's width, the resamples, and the seed.
         heights: The height each pass gives at each gauge, whose instants at
-                 each gauge set where its error is sampled.
+                 each gauge set where its error is sampled, each pass
+                 once whichever levels read it.
         ratings: The lab's rating of each gauge.
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds, its position, whether it is
@@ -177,7 +178,9 @@ def warming(
             for warming in warmed
         ),
         "sizes"       : SizeSchema.stacked(
-            warming.sizes(heights.filter(col(KEY) == warming.station)["time"])
+            warming.sizes(
+                PassHeightSchema.preferred(heights).filter(col(KEY) == warming.station)["time"]
+            )
             for warming in warmed
         )
     }

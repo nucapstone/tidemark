@@ -173,8 +173,12 @@ def warmed(
         config  = PipelineConfig(),
         heights = DataFrame(
             {
-                KEY    : [ULTRASONIC, RADAR, ULTRASONIC, BATH],
-                "time" : [
+                KEY            : [ULTRASONIC, ULTRASONIC, RADAR, ULTRASONIC, BATH],
+                "cycle_number" : [1, 1, 1, 1, 1],
+                "pass_number"  : [1, 1, 2, 3, 4],
+                "product"      : ["l2", "l3", "l2", "l2", "l2"],
+                "time"         : [
+                    utc(2025, 6, 2),
                     utc(2025, 6, 2),
                     utc(2025, 6, 3),
                     utc(2025, 6, 4),
