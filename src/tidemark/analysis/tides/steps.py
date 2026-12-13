@@ -388,7 +388,8 @@ def heads(
         ec2015: The snapshot of the EC2015 tidal database.
         gomofs: The snapshot of GoMOFS's water level around each gauge a
                 head read from GoMOFS reads.
-        heights: The height each pass gives at each gauge.
+        heights: The height each pass gives at each gauge, of which the
+                 pass's Level 3 row or else its Level 2 row is read.
         predictions: The snapshot of the predicted tide at each harmonic
                      station a head read from NOAA reads.
         samples: The snapshot of the samples table.
@@ -408,7 +409,12 @@ def heads(
         config   = config,
         database = ec2015.record,
         nowcasts = {each.record.station: each.record for each in gomofs},
-        passes   = heights.select(KEY, "cycle_number", "pass_number", "time"),
+        passes   = PassHeightSchema.preferred(heights).select(
+            KEY,
+            "cycle_number",
+            "pass_number",
+            "time"
+        ),
         pixels   = samples.record.taken(
             config,
             stations.filter(

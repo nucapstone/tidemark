@@ -13,7 +13,7 @@ from pytest   import MonkeyPatch, approx
 from types    import SimpleNamespace
 
 from tidemark.analysis.matchup.frames  import TraceSchema
-from tidemark.analysis.pipeline.config import Head, HeadSource, PipelineConfig, Span
+from tidemark.analysis.pipeline.config import Head, HeadSource, Level, PipelineConfig, Span
 from tidemark.analysis.tides           import steps
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.ranges    import Extent
@@ -157,7 +157,8 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
     Asserts that `heads` keeps the pixels of each gauge whose head reads
     EC2015 or GoMOFS and of no gauge read from NOAA, and hands `Heads` the
     predictions, the series, and GoMOFS's levels by their stations, and each
-    pass's keys beside its time.
+    pass's keys beside its time, one row for each pass whichever levels of
+    product give it a height.
     """
     kept  : list[object]      = []
     given : dict[str, object] = {}
@@ -192,11 +193,12 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
     )
     heights = DataFrame(
         {
-            "cycle_number" : [1],
-            "extra"        : [0],
-            "pass_number"  : [2],
-            "station"      : [JORDAN],
-            "time"         : [datetime(2025, 8, 1, tzinfo=UTC)]
+            "cycle_number" : [1, 1, 1],
+            "extra"        : [0, 0, 0],
+            "pass_number"  : [2, 2, 3],
+            "product"      : [Level.L2, Level.L3, Level.L2],
+            "station"      : [JORDAN, JORDAN, JORDAN],
+            "time"         : [datetime(2025, 8, 1, tzinfo=UTC)] * 3
         }
     )
     stations = DataFrame({"station": [JORDAN, NOAA, FORE]})
@@ -219,6 +221,7 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
     assert given["database"] == "database"
     assert given["stations"] is stations
     assert given["passes"].columns == ["station", "cycle_number", "pass_number", "time"]
+    assert given["passes"]["pass_number"].sort().to_list() == [2, 3]
     assert list(given["predictions"]) == ["8423898"]
     assert list(given["series"]) == [JORDAN]
     assert list(given["nowcasts"]) == [FORE]
