@@ -12,10 +12,11 @@ from numpy.linalg import svd
 from polars       import DataFrame, Float64, Int64, col
 from pydantic     import BaseModel, InstanceOf
 
-from tidemark.analysis.matchup.pairing import gathered
-from tidemark.analysis.pipeline.config import PipelineConfig
-from tidemark.sources.gauges.frames    import KEY
-from tidemark.sources.swot.frames      import PassHeightSchema
+from tidemark.analysis.matchup.measures import screened
+from tidemark.analysis.matchup.pairing  import gathered
+from tidemark.analysis.pipeline.config  import PipelineConfig
+from tidemark.sources.gauges.frames     import KEY
+from tidemark.sources.swot.frames       import PassHeightSchema
 
 OVERPASS = ["cycle_number", "pass_number"]
 """
@@ -25,7 +26,8 @@ The columns naming one overpass, which every gauge it crosses shares.
 
 class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The residuals of the passes, one row per pass at each gauge.
+    The residuals of the passes the screen keeps, one row per pass at each
+    gauge.
     """
 
     residuals: InstanceOf[DataFrame]
@@ -169,15 +171,19 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @classmethod
     def read(cls, config: PipelineConfig, pairs: DataFrame) -> DataFrame:
         """
-        Reads the correction of each pass of `pairs`, from the one row of
-        each pass `PassHeightSchema.preferred` keeps.
+        Reads the correction of each pass of `pairs` the screen keeps, from
+        the one row of each pass `PassHeightSchema.preferred` keeps.
 
         Returns:
             Each pass's gauge key, cycle, and pass number beside `shared`,
             the meters its correction adds, and no row where `config` turns
             `shared_pass` off.
         """
-        kept = pairs if config.shared_pass else pairs.clear()
+        kept = (
+            pairs.filter(screened(config).not_())
+            if config.shared_pass
+            else pairs.clear()
+        )
 
         return cls(
             residuals = PassHeightSchema.preferred(kept).select(

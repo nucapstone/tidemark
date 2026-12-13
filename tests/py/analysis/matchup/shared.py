@@ -211,6 +211,33 @@ def test_read_fits_one_row_of_each_pass():
     )
 
 
+def test_read_leaves_a_pass_the_screen_sets_aside_out_of_the_fit():
+    """
+    Asserts that a pass whose residual sits far from its gauge's median
+    takes no correction and that every other pass keeps its own, since a
+    gross residual would otherwise set the low-rank threshold past every
+    correction.
+    """
+    last  = CYCLES - 1
+    gross = (
+        (col("cycle_number") == last) & (col("pass_number") == 0) & (col(KEY) == "a")
+    )
+    pairs = panel(
+        a = CYCLES,
+        b = CYCLES,
+        c = CYCLES,
+        d = CYCLES
+    ).with_columns(
+        product = col(KEY).str.replace(".*", Level.L3),
+        stream  = col(KEY).str.replace(".*", Temporality.REPROC)
+    )
+    moved = pairs.with_columns(residual=col("residual") + gross.cast(float) * 5.0)
+    found = Shared.read(PipelineConfig(), moved)
+
+    assert found.filter(gross).is_empty()
+    assert found.height == Shared.read(PipelineConfig(), pairs).height - 1
+
+
 def test_the_pursuit_splits_a_shared_error_from_a_gross_departure():
     """
     Asserts that the low-rank part follows the error every gauge shares at

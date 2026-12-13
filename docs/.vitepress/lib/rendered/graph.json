@@ -1447,7 +1447,10 @@
                         "Fit the error each pass shares across the gauges it crosses, from each cycle's earlier passes and the other gauges' readings of the same pass alone, and set its negative beside each residual",
                     "items"    : [],
                     "runs"     : ["Shared.read"],
-                    "settings" : [{"default": true, "name": "shared_pass"}]
+                    "settings" : [
+                        {"default": true, "name": "shared_pass"},
+                        {"default": 3.0, "name": "max_deviations"}
+                    ]
                 },
                 {
                     "does"     :

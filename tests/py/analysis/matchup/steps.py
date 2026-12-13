@@ -567,7 +567,7 @@ def test_the_pairings_set_each_pass_s_correction_beside_its_residual(data: objec
                 KEY            : [TIDED]
             }
         )
-    ):
+    ) as read:
         matched = steps.pairings(
             config  = PipelineConfig(gap_hours=[1], gap_trials=5),
             heads   = HEADLESS,
@@ -589,6 +589,7 @@ def test_the_pairings_set_each_pass_s_correction_beside_its_residual(data: objec
         )
 
     assert matched["pairs"].sort(keys)["shared"].to_list() == [0.0, 0.25, 0.0]
+    assert read.call_args.args[1].height == len(instants)
 
 
 def test_traces_set_each_pair_beside_its_height_heading_and_screen():
