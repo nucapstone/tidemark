@@ -11,7 +11,7 @@ findings page's tables and figures from them.
 from polars import col
 
 from tidemark.analysis.matchup.comparison import ComparedTables
-from tidemark.analysis.network.frames     import BaselineFrame, CurveFrame, FitFrame, FoldFrame
+from tidemark.analysis.network.frames     import BaselineFrame, CurveFrame, FitFrame, FoldFrame, Order
 from tidemark.site.docs.outputs           import Table
 from tidemark.site.identity.terminal      import Sheet, Unit
 from tidemark.sources.gauges.catalog      import Catalog
@@ -48,7 +48,7 @@ class Accuracy(ComparedTables):
                 ),
                 "curves"   : (
                     "gauge, order, and count of passes",
-                    f"{self.curves.filter(col('order') == 'time').height:,} counts"
+                    f"{self.curves.filter(col('order') == Order.TIME).height:,} counts"
                 ),
                 "fits"     : (
                     "gauge",

@@ -179,12 +179,13 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Names each gauge held out with `station`, itself and every other
         gauge `places` puts at its place.
         """
-        place = (places or {}).get(station)
+        places = places or {}
+        place  = places.get(station)
 
         return [
             one
             for one in self.system.stations
-            if one == station or place is not None and (places or {}).get(one) == place
+            if one == station or place is not None and places.get(one) == place
         ]
 
     def fit(self, resamples: int, seed: int) -> DataFrame:
@@ -328,12 +329,11 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             shape = (size + system.count,) * 2
         )
         _, labels = connected_components(graph, directed=False)
-        anchors   = {
-            system.stations.index(one)
+        tied      = {
+            labels[system.stations.index(one)]
             for one in self.priors.filter(col("anchor"))[KEY]
             if one in system.stations and system.stations.index(one) not in skip
         }
-        tied = {labels[one] for one in anchors}
 
         return array([one in tied for one in labels])
 
@@ -409,9 +409,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
-        Marks each row of `system` that reads `station` held out, the
-        gauge's own observations on passes other gauges beside those held
-        out with it share, and that reach an anchor without them.
+        Marks each row of `system` that reads `station` held out: its
+        own observations, on a pass some gauge not held out with it also
+        observes, that still reach an anchor once the gauges held out with
+        it are left out.
         """
         system = self.system
         size   = len(system.stations)

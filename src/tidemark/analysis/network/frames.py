@@ -12,20 +12,41 @@ the same passes.
 from enum           import StrEnum, auto
 from pandera.polars import Field
 from pandera.typing.polars import DataFrame
-from typing                import TypedDict
 
 from tidemark.sources.gauges.frames import KEY, TableSchema, catalog_key
 from tidemark.sources.swot.frames   import Half, PassSchema, halved, produced
 
 
-class Role(StrEnum):
+class FitSchema(TableSchema):
     """
-    Names what a fold's reference is, `ANCHOR` for the zero point an agency
-    fixed and `SURVEY` for the elevation a field survey measured.
+    The fits table, one row for each gauge, holding the sensor elevation
+    the network fits to every gauge and every pass together, empty where no
+    anchor reaches the gauge through the passes it shares with others.
     """
 
-    ANCHOR = auto()
-    SURVEY = auto()
+    anchor: bool = Field(description="Whether an agency fixed the gauge's zero point")
+    elevation: float = Field(
+        description = "The fitted sensor elevation in meters",
+        nullable    = True
+    )
+    high: float = Field(
+        description = "One end of the 95% interval of the elevation, in meters",
+        nullable    = True
+    )
+    low: float = Field(
+        description = "One end of the 95% interval of the elevation, in meters",
+        nullable    = True
+    )
+    passes  : int  = Field(description="The passes the gauge holds", ge=1)
+    placed  : bool = Field(description="Whether an anchor reaches the gauge")
+    station : str  = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
 
 
 class Order(StrEnum):
@@ -90,36 +111,14 @@ class CurveSchema(TableSchema):
         unique = [KEY, "order", "n"]
 
 
-class FitSchema(TableSchema):
+class Role(StrEnum):
     """
-    The fits table, one row for each gauge, holding the sensor elevation
-    the network fits to every gauge and every pass together, empty where no
-    anchor reaches the gauge through the passes it shares with others.
+    Names what a fold's reference is, `ANCHOR` for the zero point an agency
+    fixed and `SURVEY` for the elevation a field survey measured.
     """
 
-    anchor: bool = Field(description="Whether an agency fixed the gauge's zero point")
-    elevation: float = Field(
-        description = "The fitted sensor elevation in meters",
-        nullable    = True
-    )
-    high: float = Field(
-        description = "One end of the 95% interval of the elevation, in meters",
-        nullable    = True
-    )
-    low: float = Field(
-        description = "One end of the 95% interval of the elevation, in meters",
-        nullable    = True
-    )
-    passes  : int  = Field(description="The passes the gauge holds", ge=1)
-    placed  : bool = Field(description="Whether an anchor reaches the gauge")
-    station : str  = catalog_key()
-
-    class Config:
-        """
-        Refuses a second row for one gauge.
-        """
-
-        unique = [KEY]
+    ANCHOR = auto()
+    SURVEY = auto()
 
 
 class FoldSchema(TableSchema):
@@ -168,17 +167,6 @@ class FoldSchema(TableSchema):
         """
 
         unique = [KEY]
-
-
-class Fitted(TypedDict):
-    """
-    The four tables the network step reads one fit into.
-    """
-
-    baseline : DataFrame
-    curves   : DataFrame
-    fits     : DataFrame
-    folds    : DataFrame
 
 
 class RowSchema(PassSchema):

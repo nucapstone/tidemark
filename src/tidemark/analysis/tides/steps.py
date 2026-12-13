@@ -415,7 +415,7 @@ def heads(
             "pass_number",
             "time"
         ),
-        pixels   = samples.record.taken(
+        pixels = samples.record.taken(
             config,
             stations.filter(
                 col(KEY).is_in(config.headed(HeadSource.EC2015, HeadSource.GOMOFS))

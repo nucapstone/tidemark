@@ -66,9 +66,8 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @classmethod
     def anchored(cls, stations: DataFrame) -> DataFrame:
         """
-        Sets each anchor's elevation to measure its fold against, zero, the
-        zero point the agency fixed. A target holds none until its survey
-        elevations ship.
+        Measures each anchor's fold against zero, the zero point the agency
+        fixed. A target holds no reference until its survey elevations ship.
 
         Returns:
             One row per anchor holding `station`, `elevation`, and `role`.
