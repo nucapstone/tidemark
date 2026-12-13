@@ -120,11 +120,12 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             anomalies.select(OVERPASS)
                      .unique()
                      .sort(OVERPASS)
+                     .with_row_index("column")
         )
         rows  = sorted(anomalies[KEY].unique())
         cells = (
             anomalies.filter(~held)
-                     .join(overpasses.with_row_index("column"), on=OVERPASS)
+                     .join(overpasses, on=OVERPASS)
                      .with_columns(
                          row = col(KEY).replace_strict(
                              {name: row for row, name in enumerate(rows)}
@@ -154,12 +155,8 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 sparse   = sparse
             )
 
-        today = (
-            anomalies.filter(held)
-                     .join(overpasses.with_row_index("column"), on=OVERPASS)
-        )
-
-        own = low[rows.index(station)]
+        today = anomalies.filter(held).join(overpasses, on=OVERPASS)
+        own   = low[rows.index(station)]
 
         return [
             (cycle, number, -own[column] / 100, station)
@@ -209,9 +206,9 @@ def pursued(
     the sparse part's absolute sum, as Zhou et al. 2010 set it out. Block
     coordinate descent starts from the parts `low` and `sparse` and takes
     the singular values of the observed panel less the sparse part, filled
-    with the low-rank part where unobserved, down by `shrink`, as Mazumder
-    et al. 2010 do, then the observed difference down by `penalty`, until
-    the squared change of both parts falls to 1e-7 of their squared size.
+    with the low-rank part where unobserved, down by `shrink`, then the
+    observed difference down by `penalty`, until the squared change of both
+    parts falls to 1e-7 of their squared size.
 
     Returns:
         The low-rank part and the sparse part.

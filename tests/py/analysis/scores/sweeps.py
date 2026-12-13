@@ -114,24 +114,27 @@ def heights(config: PipelineConfig) -> DataFrame:
     )
 
 
-def paired(*cycles: int) -> DataFrame:
+def paired(*cycles: int, shared: float = 0.0) -> DataFrame:
     """
-    Pairs the pass of each of `cycles` with a level of `LEVEL`.
+    Pairs the pass of each of `cycles` with a level of `LEVEL` and a
+    correction of `shared`.
     """
     return DataFrame(
         {
             "cycle_number" : list(cycles),
             "level_navd88" : [LEVEL] * len(cycles),
             "pass_number"  : [214] * len(cycles),
+            "shared"       : [shared] * len(cycles),
             KEY            : [GAUGE] * len(cycles)
         }
     )
 
 
-def swept(*cycles: int, grid: Grid = GRID) -> Sweep:
+def swept(*cycles: int, grid: Grid = GRID, shared: float = 0.0) -> Sweep:
     """
     Reads the samples the test kept into a sweep of `grid` over the default
-    settings, pairing the pass of each of `cycles` with a level of `LEVEL`.
+    settings, pairing the pass of each of `cycles` with a level of `LEVEL`
+    and a correction of `shared`.
     """
     config = PipelineConfig()
 
@@ -139,7 +142,7 @@ def swept(*cycles: int, grid: Grid = GRID) -> Sweep:
         config,
         steps.geoid().record,
         heights(config),
-        paired(*cycles),
+        paired(*cycles, shared=shared),
         Snapshot.of(Samples.over(config=config)),
         [chosen for _, chosen in grid.settings(config)],
         Catalog.shipped().stations
@@ -174,6 +177,20 @@ def test_each_setting_gives_the_residual_the_heights_step_gives_under_it():
             height - LEVEL,
             abs = 1e-6
         )
+
+
+def test_a_correction_moves_each_residual_by_its_meters():
+    """
+    Asserts that a pass with a correction of 0.05 m gives each setting a
+    residual 0.05 m above the one it gives with no correction, since the
+    sweep reads the level less the correction.
+    """
+    around(29)
+
+    plain     = swept(29).residuals.sort("setting")["residual"]
+    corrected = swept(29, shared=0.05).residuals.sort("setting")["residual"]
+
+    assert (corrected - plain).to_list() == approx([0.05] * plain.len())
 
 
 def test_a_pass_the_default_run_leaves_unpaired_gives_no_residual():
