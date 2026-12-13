@@ -845,7 +845,7 @@ class PipelineConfig(
     days start from, so a run draws the same resamples every time.
     """
 
-    shared_pass: bool = True
+    shared_pass: Annotated[bool, Parameter(negative="--no-shared-pass")] = True
     """
     Whether the pairs table holds, beside each pass's residual, the
     correction for the error the pass shares across the gauges it crosses,

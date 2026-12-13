@@ -8,7 +8,7 @@ turns the correction off.
 
 from numpy        import abs, ones, zeros
 from numpy.random import default_rng
-from polars       import DataFrame, col
+from polars       import DataFrame, col, concat
 from pytest       import approx, mark
 
 from tidemark.analysis.matchup.shared  import Shared, pursued
@@ -45,6 +45,30 @@ def panel(**sizes: int) -> DataFrame:
             for cycle in range(cycles)
             for number in range(2)
         ]
+    )
+
+
+def test_a_correction_ignores_an_overpass_its_gauge_does_not_cross():
+    """
+    Asserts that moving another gauge's residual at an overpass a gauge does
+    not cross in the cycle leaves that gauge's correction unchanged.
+    """
+    last      = CYCLES - 1
+    keys      = [KEY, "cycle_number", "pass_number"]
+    kept      = (col("cycle_number") == last) & (col(KEY) == "a")
+    second    = (col("cycle_number") == last) & (col("pass_number") == 1)
+    residuals = panel(
+        a = CYCLES,
+        b = CYCLES,
+        c = CYCLES,
+        d = CYCLES
+    ).filter(~(second & (col(KEY) == "a")))
+    moved = residuals.with_columns(
+        residual = col("residual") + (second & (col(KEY) == "b")).cast(float) * 0.3
+    )
+
+    assert Shared(residuals=moved).corrections.filter(kept).sort(keys).equals(
+        Shared(residuals=residuals).corrections.filter(kept).sort(keys)
     )
 
 
@@ -155,6 +179,36 @@ def test_read_corrects_no_pass_where_the_setting_is_off():
 
     assert Shared.read(PipelineConfig(shared_pass=False), pairs).is_empty()
     assert Shared.read(PipelineConfig(), pairs).height == 4 * 2 * (CYCLES - 5)
+
+
+def test_read_fits_one_row_of_each_pass():
+    """
+    Asserts that a pass read from both levels enters the fit once, so its
+    corrections match those its Level 3 rows alone give.
+    """
+    pairs = panel(
+        a = CYCLES,
+        b = CYCLES,
+        c = CYCLES,
+        d = CYCLES
+    ).with_columns(
+        product = col(KEY).str.replace(".*", Level.L3),
+        stream  = col(KEY).str.replace(".*", Temporality.REPROC)
+    )
+    both = concat(
+        [
+            pairs,
+            pairs.with_columns(
+                product  = col(KEY).str.replace(".*", Level.L2),
+                residual = col("residual") + 0.3
+            )
+        ]
+    )
+    keys = [KEY, "cycle_number", "pass_number"]
+
+    assert Shared.read(PipelineConfig(), both).sort(keys).equals(
+        Shared.read(PipelineConfig(), pairs).sort(keys)
+    )
 
 
 def test_the_pursuit_splits_a_shared_error_from_a_gross_departure():

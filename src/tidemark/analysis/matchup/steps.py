@@ -604,7 +604,7 @@ def departures(measurements: Measured) -> DepartureFrame:
                 "same pass alone, and set its negative beside each residual"
             ),
             runs     = (Shared.read,),
-            settings = ("shared_pass", "max_deviations")
+            settings = ("shared_pass",)
         ),
         Operation(
             does = (

@@ -67,7 +67,8 @@ class CommandOption(
     default: str | None
     """
     The value the option takes when it is left out, as `--help` prints it,
-    or nothing where the help names none or the option is a flag.
+    or nothing where the help names none or the option is a flag that
+    starts off.
     """
 
     flag: bool
@@ -126,7 +127,7 @@ class CommandOption(
         if self.required:
             return "Required"
         if self.flag:
-            return "Off"
+            return "On" if self.default else "Off"
         return f"Default `{self.default}`" if self.default else "Optional"
 
     @classmethod
@@ -172,9 +173,13 @@ class CommandOption(
         meant   = [member for member in members if isinstance(member, Meant)]
 
         return cls(
-            accepts    = accepts,
-            choices    = choices,
-            default    = None if flag else entry.default,
+            accepts = accepts,
+            choices = choices,
+            default = (
+                ("True" if argument.field_info.default is True else None)
+                if flag
+                else entry.default
+            ),
             flag       = flag,
             help       = " ".join((argument.parameter.help or group.help).split()),
             name       = entry.display_labels[0],

@@ -270,7 +270,8 @@ class PairSchema(TideReadSchema):
         description = (
             "The correction in meters for the error the pass shares across the "
             "gauges it crosses, which the scores add to the residual, zero where "
-            "the gauge's passes before it are too few or `shared_pass` is off"
+            "the gauge's passes before it are too few, its median sits past 20 "
+            "centimeters, no other gauge crosses the overpass, or `shared_pass` is off"
         )
     )
     tide_navd88: float = Field(

@@ -546,6 +546,51 @@ def test_the_pairings_fit_each_gauge_s_tide_in_the_pass_that_pairs_it(data: obje
     assert matched["pairs"]["tide_navd88"].null_count() == 0
 
 
+def test_the_pairings_set_each_pass_s_correction_beside_its_residual(data: object):
+    """
+    Asserts that `pairings` sets the correction `Shared.read` gives a pass
+    beside its pair and leaves it at zero at each pass the correction does
+    not reach.
+    """
+    series, _ = tidal()
+    instants  = [utc(2025, 6, 1, 1), utc(2025, 6, 15, 7, 12), utc(2025, 6, 30, 23)]
+    keys      = ["cycle_number", "pass_number", KEY]
+
+    with patch.object(
+        steps.Shared,
+        "read",
+        return_value = DataFrame(
+            {
+                "cycle_number" : [1],
+                "pass_number"  : [1],
+                "shared"       : [0.25],
+                KEY            : [TIDED]
+            }
+        )
+    ):
+        matched = steps.pairings(
+            config  = PipelineConfig(gap_hours=[1], gap_trials=5),
+            heads   = HEADLESS,
+            heights = DataFrame(
+                {
+                    "cycle_number"       : 1,
+                    "height_navd88_2010" : 0.5,
+                    "pass_number"        : range(len(instants)),
+                    "product"            : Level.L3,
+                    "stream"             : Temporality.REPROC,
+                    "time"               : instants,
+                    KEY: TIDED
+                }
+            ),
+            neighbors = Neighbors(neighbors=[]),
+            ratings   = Ratings(ratings=[]),
+            series    = [Snapshot.of(series)],
+            stations  = DataFrame({"anchor": [True], "latitude": [43.9], KEY: [TIDED]})
+        )
+
+    assert matched["pairs"].sort(keys)["shared"].to_list() == [0.0, 0.25, 0.0]
+
+
 def test_traces_set_each_pair_beside_its_height_heading_and_screen():
     """
     Asserts that each pair keeps its own instant beside every column the
@@ -564,6 +609,7 @@ def test_traces_set_each_pair_beside_its_height_heading_and_screen():
         keys
         | {
             "gap_minutes"        : [6.0] * 3,
+            "shared"             : [0.0] * 3,
             "stream"             : [Temporality.REPROC] * 3,
             "time"               : ["pair"] * 3,
             "gauge_navd88"       : [0.4, 0.4, 0.4],

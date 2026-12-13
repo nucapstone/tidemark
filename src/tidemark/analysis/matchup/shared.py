@@ -12,11 +12,10 @@ from numpy.linalg import svd
 from polars       import DataFrame, Float64, Int64, col
 from pydantic     import BaseModel, InstanceOf
 
-from tidemark.analysis.matchup.measures import screened
-from tidemark.analysis.matchup.pairing  import gathered
-from tidemark.analysis.pipeline.config  import PipelineConfig
-from tidemark.sources.gauges.frames     import KEY
-from tidemark.sources.swot.frames       import PassHeightSchema
+from tidemark.analysis.matchup.pairing import gathered
+from tidemark.analysis.pipeline.config import PipelineConfig
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.swot.frames      import PassHeightSchema
 
 OVERPASS = ["cycle_number", "pass_number"]
 """
@@ -26,8 +25,7 @@ The columns naming one overpass, which every gauge it crosses shares.
 
 class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The residuals of the passes the screen keeps, one row per pass at each
-    gauge.
+    The residuals of the passes, one row per pass at each gauge.
     """
 
     residuals: InstanceOf[DataFrame]
@@ -41,8 +39,8 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Reads the correction of each pass of every gauge that enters the
         fit at its cycle, from that gauge's earlier cycles and every other
-        gauge's passes at the same and earlier cycles alone, so no fit reads
-        the residual it corrects.
+        gauge's passes at earlier cycles and at the overpasses it crosses in
+        the same cycle alone, so no fit reads the residual it corrects.
 
         Returns:
             One row per corrected pass, holding its gauge's key, its cycle
@@ -103,19 +101,24 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def fitted(self, anomalies: DataFrame, cycle: int, station: str) -> list[tuple]:
         """
         Fits the pursuit of the `anomalies` of every gauge at every earlier
-        cycle and of every gauge but `station` at `cycle`, and reads the
-        low-rank part at the overpasses `station` crosses in `cycle`. The
-        sparse part's threshold is the panel's median absolute deviation
-        scaled by 1/Φ⁻¹(3/4), and the low-rank part's threshold starts at
-        half the panel's largest singular value and halves twice, each fit
-        starting from the one before. No slope or scale is fitted to the
-        result, since the gauge's own earlier departures sit in the panel.
+        cycle and of every gauge but `station` at the overpasses `station`
+        crosses in `cycle`, and reads the low-rank part at the overpasses
+        `station` crosses in `cycle`. The sparse part's threshold is
+        the panel's median absolute deviation scaled by 1/Φ⁻¹(3/4), and
+        the low-rank part's threshold starts at half the panel's largest
+        singular value and halves twice, each fit starting from the one
+        before. No slope or scale is fitted to the result, since the gauge's
+        own earlier departures sit in the panel.
 
         Returns:
             The cycle, the pass number, the negative of the low-rank part
             there in meters, and the gauge's key, for each overpass.
         """
-        held       = (col(KEY) == station) & (col("cycle_number") == cycle)
+        held      = (col(KEY) == station) & (col("cycle_number") == cycle)
+        anomalies = anomalies.filter(
+            (col("cycle_number") < cycle)
+            | col("pass_number").is_in(anomalies.filter(held)["pass_number"])
+        )
         overpasses = (
             anomalies.select(OVERPASS)
                      .unique()
@@ -166,19 +169,15 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     @classmethod
     def read(cls, config: PipelineConfig, pairs: DataFrame) -> DataFrame:
         """
-        Reads the correction of each pass of `pairs` the screen keeps, from
-        the one row of each pass `PassHeightSchema.preferred` keeps.
+        Reads the correction of each pass of `pairs`, from the one row of
+        each pass `PassHeightSchema.preferred` keeps.
 
         Returns:
             Each pass's gauge key, cycle, and pass number beside `shared`,
             the meters its correction adds, and no row where `config` turns
             `shared_pass` off.
         """
-        kept = (
-            pairs.filter(screened(config).not_())
-            if config.shared_pass
-            else pairs.clear()
-        )
+        kept = pairs if config.shared_pass else pairs.clear()
 
         return cls(
             residuals = PassHeightSchema.preferred(kept).select(
