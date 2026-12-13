@@ -204,7 +204,10 @@ class Sweep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             near   = near.with_columns(
                 navd88_shift = moved["frame_shift"] - moved["geoid_height"]
             ),
-            passes = pairs.select(*KEYS, "level_navd88").join(
+            passes = pairs.select(
+                *KEYS,
+                level_navd88 = col("level_navd88") - col("shared")
+            ).join(
                 heights.select(*KEYS, "land_shift"),
                 on = KEYS
             ),

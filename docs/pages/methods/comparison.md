@@ -62,6 +62,34 @@ The correction has three limits:
 - NOAA's source needs a harmonic station between a gauge and its pixels, and no other gauge on the network has one within 2 km that stands nearer its pixels than the gauge, since each such station stands at the gauge itself or farther from the pixels than the gauge does. EC2015's source is the route for a gauge without one.
 - EC2015's source needs a model that resolves the water between a gauge and its pixels. At Bath, EC2015 puts the gauge's M2 about 14° later than NOAA's constants for its Bath station do, so Bath needs its own check before it takes a head.
 
+## The Error a Pass Shares
+
+An overpass carries one error to every gauge it crosses, and nothing in a pass's height at a gauge removes it, about 37 percent of the anchors' per-pass squared error. The `shared_pass` setting, on by default, estimates it from the residuals of the passes before it. Robust principal component analysis[^candes2011][^zhou2010] lays every gauge's departures out by overpass and splits them into a low-rank part the overpass shares and a sparse part of gross departures at single gauges. The correction at a pass is the negative of its low-rank part, which the `traces` table holds as `shared` beside the uncorrected `residual`, so the uncorrected height stays in the shipped tables, and the scores subtract it from each height.
+
+The fit at each cycle reads only earlier cycles and the other gauges' readings of the same overpass, so it never reads the residual it corrects:
+
+- A gauge enters the panel with at least 10 earlier passes and a median residual within 20 cm of zero, each departure being the residual less that median
+- The sparse part's threshold is the panel's median absolute deviation scaled by 1.4826, and the low-rank part's starts at half the panel's largest singular value and halves twice, each fit starting from the one before
+- No slope or scale is fitted to the result, since the gauge's own earlier departures are in the panel, and a gauge outside the panel keeps a correction of zero
+
+The correction leaves the reduction, the radius, the tide difference at Seavey Island, and the level step at Jonesport unchanged. Each of the five scored anchors is held out in turn against the median of the other anchors' median residuals, and the gain is the per-pass RMS without the correction less the RMS with it, over cycles 001 to 059. Its standard error is clustered by overpass and by gauge and track at once[^cameron2011], and the gain clears twice that standard error. No scored gauge's per-pass RMS or absolute datum, and none of the anchors', river gauges', or network's pooled RMS and datum RMS, is worse beyond its own standard error. The score holds within these limits:
+
+- At the anchors over cycles 001 to 059 the gain was 0.675 cm at a standard error of 0.182 and a t of +3.71, and none of 99 runs on cycle-shifted residuals scored as high, a p of 0.010
+- Every Maine gauge's cycles 001 to 059 were read before the correction and its thresholds were chosen, so only the 13 NOAA gauges outside Maine, 10 of them scorable, tested it blind
+- At those 10 gauges the gain was 0.552 cm (standard error 0.170), with 8 gauges gaining, every gauge left out in turn still clearing, and no harm across every gauge, without Port Clyde, or without Port Clyde and the gauges whose datum lies past 20 cm
+- The narrowest harm margin there is 0.022 cm, where the datum of NOAA station 8447636 moved 0.579 cm against its standard error of 0.601 cm, and the next is 0.376 cm at station 8449130
+- Fitted on cycles 001 to 029 alone, the correction moved Bar Harbor's datum over cycles 030 to 044 by 0.752 cm, equal to its standard error within 0.0001 cm, and moved it closer to zero over cycles 045 to 059
+- The low-rank part fitted with no sparse part gained 0.145 cm more at the outside gauges (standard error 0.097), a tie, but moved the datums of stations 8447386 and 8447636 beyond their standard errors
+- The thresholds were chosen from 28 pairs with cycles 001 to 029 in view, on the spread of the sparse part's bootstrap gain rather than its mean, which was negative at the chosen pair
+
+The ridge weights across gauges, a per-gauge Kalman consensus, and two factor models of the same error each moved datums at the outside gauges beyond their standard errors. [#596](https://github.com/nucapstone/tidemark/issues/596) holds the correction, and [Corrections That Did Not Hold](../findings/corrections.md) lists the tries beside it.
+
+[^candes2011]: Candès et al. 2011. "Robust Principal Component Analysis?" *Journal of the ACM* 58(3): 1-37. <https://doi.org/10.1145/1970392.1970395>
+
+[^zhou2010]: Zhou et al. 2010. "Stable Principal Component Pursuit." *2010 IEEE International Symposium on Information Theory*: 1518-1522. <https://doi.org/10.1109/ISIT.2010.5513535>
+
+[^cameron2011]: Cameron et al. 2011. "Robust Inference With Multiway Clustering." *Journal of Business & Economic Statistics* 29(2): 238-249. <https://doi.org/10.1198/jbes.2010.07136>
+
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>

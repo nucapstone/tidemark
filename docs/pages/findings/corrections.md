@@ -1,6 +1,6 @@
 # Corrections That Did Not Hold
 
-Most corrections tried against the comparison of the Surface Water and Ocean Topography (*SWOT*) satellite with the gauges did not hold, and this page records each one so the next attempt starts from its result rather than repeating it. Each entry gives the question it asked, what was tried and why, what it found, and a verdict, grouped by what the correction went after. The corrections that held are carried elsewhere, the tide difference at Seavey Island on [The Comparison](../methods/comparison.md) and the level step at Jonesport on [Jumps at Known Changes](jumps.md), and each appears below as a link to its issue rather than restated.
+Most corrections tried against the comparison of the Surface Water and Ocean Topography (*SWOT*) satellite with the gauges did not hold, and this page records each one so the next attempt starts from its result rather than repeating it. Each entry gives the question it asked, what was tried and why, what it found, and a verdict, grouped by what the correction went after. The corrections that held are carried elsewhere, the tide difference at Seavey Island and the error each pass shares on [The Comparison](../methods/comparison.md) and the level step at Jonesport on [Jumps at Known Changes](jumps.md), and each appears below as a link to its issue rather than restated.
 
 ## The Error Bar
 

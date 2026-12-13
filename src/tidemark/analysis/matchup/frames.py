@@ -261,7 +261,17 @@ class PairSchema(TideReadSchema):
         )
     )
     residual: float = Field(
-        description = "The pass's height less the gauge's level, in meters"
+        description = (
+            "The pass's height less the gauge's level, in meters, before the "
+            "correction for the error the pass shares across gauges"
+        )
+    )
+    shared: float = Field(
+        description = (
+            "The correction in meters for the error the pass shares across the "
+            "gauges it crosses, which the scores add to the residual, zero where "
+            "the gauge's passes before it are too few or `shared_pass` is off"
+        )
     )
     tide_navd88: float = Field(
         description =

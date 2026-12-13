@@ -77,6 +77,32 @@
     annote   = {Blewitt, Hammond, and Kreemer describe how the Nevada Geodetic Laboratory gathers every geodetic GPS record it can find, from more than 17,000 stations across more than 130 archives, and processes them into position series in a global frame aligned with Earth's center of mass, updating the daily positions of some 10,000 stations every week and the station velocities its MIDAS estimator computes routinely. NGL asks that its data products be cited through this article, so it is the citation of the MIDAS table Tidemark reads each gauge's land motion from, whose estimator Blewitt et al. 2016 describe. It compares nothing with a gauge or a satellite and guides the method only as the account of where those rates come from.}
 }
 
+@article{cameron2011,
+    author   = {Cameron, A. Colin and Gelbach, Jonah B. and Miller, Douglas L.},
+    title    = {Robust Inference With Multiway Clustering},
+    journal  = {Journal of Business & Economic Statistics},
+    year     = {2011},
+    volume   = {29},
+    number   = {2},
+    pages    = {238--249},
+    doi      = {10.1198/jbes.2010.07136},
+    priority = {prio2},
+    annote   = {Cameron, Gelbach, and Miller extend the cluster-robust variance estimator to errors correlated within two or more groupings at once, adding the variance clustered by each grouping and subtracting the one clustered by their intersection. Tidemark clusters the standard error of each score's gain by overpass and by gauge and track together, since one overpass's error reaches every gauge it crosses and one gauge's error repeats on each of its tracks.}
+}
+
+@article{candes2011,
+    author   = {Candès, Emmanuel J. and Li, Xiaodong and Ma, Yi and Wright, John},
+    title    = {Robust Principal Component Analysis?},
+    journal  = {Journal of the ACM},
+    year     = {2011},
+    volume   = {58},
+    number   = {3},
+    pages    = {1--37},
+    doi      = {10.1145/1970392.1970395},
+    priority = {prio1},
+    annote   = {Candès and colleagues prove that a matrix made of a low-rank part and a sparse part of gross errors splits into the two by minimizing the low-rank part's nuclear norm plus the sparse part's absolute sum, which they call principal component pursuit, with no tuning of the rank. Tidemark lays each gauge's departures out by overpass and splits them this way, so the low-rank part is the error an overpass shares across its gauges and the sparse part holds the gross departures at single gauges.}
+}
+
 @dataset{census2024,
     author    = {{U.S. Census Bureau}},
     title     = {2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000},
@@ -427,6 +453,17 @@
     doi      = {10.1080/01490419.2011.584834},
     priority = {prio2},
     annote   = {Watson and colleagues checked the heights from three satellite altimeters in Bass Strait, Australia, against the tide gauge at Burnie on the coast, except during the one year when a mooring offshore gave the sea surface height directly. They carried the gauge's record out to a point under the satellites' path through a pressure gauge moored there for about a year, and they set the mooring's own height with GPS buoys. They found the offset between the two gauges by fitting the tides in the difference between their records, and the constant left over after the tides is the datum offset. That constant is the same kind of quantity Tidemark estimates, although it ties the gauge's record to the sea surface at the comparison point about 53 km along the satellite track, a route that let the authors avoid computing a geoid over the sea. Here the tide gauge is also the trusted reference and the satellite is being checked, which is the reverse of Tidemark's setup. It offers direction on how to state the uncertainty. For each altimeter record, the random error left after averaging its passes was 2 to 4 mm if every pass were independent, whereas the total uncertainty was 15 to 20 mm, because errors in the datum itself do not average away.}
+}
+
+@article{zhou2010,
+    author   = {Zhou, Zihan and Li, Xiaodong and Wright, John and Candès, Emmanuel and Ma, Yi},
+    title    = {Stable Principal Component Pursuit},
+    journal  = {2010 IEEE International Symposium on Information Theory},
+    year     = {2010},
+    pages    = {1518--1522},
+    doi      = {10.1109/ISIT.2010.5513535},
+    priority = {prio1},
+    annote   = {Zhou and colleagues extend principal component pursuit to observations that hold a small dense error beside the low-rank and sparse parts, fitting the two parts under a bound on that remainder, which is the stable form Tidemark fits, over the cells some gauge observed. Their bound on the remainder sets the threshold of the sparse part, which Tidemark reads from the median absolute deviation of the panel.}
 }
 
 @article{zhu2025,

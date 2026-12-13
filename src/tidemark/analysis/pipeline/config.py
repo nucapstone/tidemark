@@ -845,6 +845,21 @@ class PipelineConfig(
     days start from, so a run draws the same resamples every time.
     """
 
+    shared_pass: bool = True
+    """
+    Whether the pairs table holds, beside each pass's residual, the
+    correction for the error the pass shares across the gauges it crosses,
+    which the scores subtract from the pass's height, on by default. A
+    stable principal component pursuit (Candès et al. 2011,
+    doi:10.1145/1970392.1970395; Zhou et al. 2010,
+    doi:10.1109/ISIT.2010.5513535) of the overpasses' residuals splits them
+    into the low-rank part the overpass shares and a sparse part of gross
+    departures at single gauges, and the correction is the negative of the
+    low-rank part. A gauge enters the fit with at least 10 earlier passes
+    and a median residual within 20 centimeters of zero. Turned off, every
+    pass's correction is zero.
+    """
+
     spread_gauges: Names = [
         "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
         "Hohonu_tide_Machias_ultrasonic"

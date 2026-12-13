@@ -61,6 +61,18 @@ found    = "It held and is merged, so the comparison now allows for the tide dif
 issue    = 496
 
 [[corrections]]
+key      = "shared-pass"
+name     = "The Error One Pass Shares Across Gauges"
+group    = "every"
+verdict  = "held"
+question = "Can the error one overpass carries to every gauge it crosses be read from the other gauges and the earlier passes?"
+tried    = "Split the gauges' departures laid out by overpass into a low-rank part the overpass shares and a sparse part of gross departures at single gauges, and took the low-rank part out at each pass from earlier cycles and the other gauges alone."
+why      = "About 37 percent of the anchors' per-pass squared error is shared across the gauges one overpass crosses, and nothing else removes it."
+found    = "It held and is carried by the issue, so the scores now read each pass's height with the correction beside the uncorrected one."
+issue    = 596
+studies  = ["candes2011", "zhou2010"]
+
+[[corrections]]
 key      = "same-fix"
 name     = "The Seavey Island Fix at Every Gauge"
 group    = "every"
@@ -350,22 +362,24 @@ studies  = ["blewitt2018", "blewitt2016"]
 key      = "partner-gauges"
 name     = "Partner Gauges on the Same Overpass"
 group    = "outside"
-verdict  = "open"
+verdict  = "held"
 question = "If nearby gauges disagree with the satellite in the same way on one flyover, can that be subtracted at Portland and Bar Harbor?"
 tried    = "Took half the mean recent departure of five surveyed partner gauges on the same flyover and subtracted it at Portland and Bar Harbor."
 why      = "If neighbors show the same error on a flyover, it is not the gauge's, and it can be taken out."
-found    = "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with a gain of 0.64 cm at Bar Harbor and 0.69 cm at Portland."
+found    = "The error one flyover shares is now taken out at every gauge with a stable median by the correction the issue carries."
+issue    = 596
 figures  = [{ gauge = "NWLON_8413320", measure = "rmsd" }, { gauge = "NWLON_8418150", measure = "rmsd" }]
 
 [[corrections]]
 key      = "same-overpass-forward"
 name     = "Beams and Synthetic Controls From Neighboring Gauges"
 group    = "outside"
-verdict  = "open"
+verdict  = "held"
 question = "Can a weighted blend of neighbors' errors on the same flyover predict the error at a gauge better than a plain average?"
 tried    = "Fitted an adaptive canceller, a minimum-variance beam, and a synthetic control from donor gauges on earlier cycles only, scored each on the next cycle, and shuffled the flyovers the donors were read at as a control."
 why      = "The same flyover carries a shared error, and a blend can weight each neighbor by how much of it that neighbor shows."
-found    = "The canceller gained 0.86 cm and the synthetic control 0.44, and no shuffle of the flyovers reached the canceller's gain in 9,999 tries. At gauges they were not fitted on, the beam gained 0.42 cm and cleared the transfer bar but not the strict one, while the synthetic control fell short (0.92 cm against 1.09). The cycles that would confirm them are not yet published. Stacking five of these corrections with weights learned on earlier cycles cut the anchors' error from 5.32 to 4.78 cm and harmed no gauge, but a plain average of the same five cut it to 4.56 cm, so the learned weights add nothing, and since the five were chosen on these same cycles the gain stays a lead."
+found    = "The robust principal component fit of the same flyover's error replaces them, and it is carried by the issue."
+issue    = 596
 
 [[corrections]]
 key      = "coastal-strip"

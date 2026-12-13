@@ -367,23 +367,24 @@ class Study(Cited):
 
     doi     : str
     journal : str
-    volume  : str
     number  : str | None = None
     pages   : str | None = None
+    volume  : str | None = None
 
     @property
     def reference(self) -> str:
         """
         Writes the citation of the study, its authors, its year, its quoted
-        title, and the journal it appeared in with its volume, its issue
-        and its pages or article number where the entry has them, closing on
-        its DOI.
+        title, and the journal or proceedings it appeared in with its
+        volume, its issue and its pages or article number where the entry
+        has them, closing on its DOI.
         """
-        issue = f"({self.number})" if self.number else ""
-        pages = f": {self.pages}" if self.pages else ""
+        issue  = f"({self.number})" if self.number else ""
+        pages  = f": {self.pages}" if self.pages else ""
+        volume = f" {self.volume}" if self.volume else ""
         return (
-            f"{self.authors} {self.year}. {self.quoted} *{self.journal}* "
-            f"{self.volume}{issue}{pages}. <https://doi.org/{self.doi}>"
+            f"{self.authors} {self.year}. {self.quoted} *{self.journal}*"
+            f"{volume}{issue}{pages}. <https://doi.org/{self.doi}>"
         )
 
     def compared(self, resolved: Resolved) -> list[tuple[str, object, object]]:

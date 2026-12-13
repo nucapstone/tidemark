@@ -28,6 +28,7 @@ from tidemark.analysis.matchup.frames    import SpreadSchema, TraceFrame, TraceS
 from tidemark.analysis.matchup.measures  import Measure, corrections, deviation, rms, screened, summarized
 from tidemark.analysis.matchup.neighbors import Neighbor, Neighbors
 from tidemark.analysis.matchup.pairing   import Pairing, gathered
+from tidemark.analysis.matchup.shared    import Shared
 from tidemark.analysis.pipeline.config   import PipelineConfig
 from tidemark.analysis.pipeline.graph    import checked
 from tidemark.analysis.pipeline.schemas  import Branch, Operation, Process, Split
@@ -598,6 +599,15 @@ def departures(measurements: Measured) -> DepartureFrame:
         ),
         Operation(
             does = (
+                "Fit the error each pass shares across the gauges it crosses, from "
+                "each cycle's earlier passes and the other gauges' readings of the "
+                "same pass alone, and set its negative beside each residual"
+            ),
+            runs     = (Shared.read,),
+            settings = ("shared_pass", "max_deviations")
+        ),
+        Operation(
+            does = (
                 "Fit the tide to each kept gauge's readings and read the gauge from "
                 "that tide at every pass"
             ),
@@ -675,21 +685,30 @@ def pairings(
             neighbors.offsets(heights, fetched(series), config.window_minutes)
         )
     )
-    tides = TidePairs.joined(fit for *_, fit in gauges)
-    keys  = [KEY, "cycle_number", "pass_number", "product"]
-    tidal = [*READ, "tide_error"]
-
-    return {
-        "constituents" : tides.constituents,
-        "gaps"         : tides.gaps.frame,
-        "outages"      : tides.outages(config.window_minutes),
-        "pairs"        : PairSchema.stacked(pairs for pairs, *_ in gauges)
-        .drop(tidal)
+    tides  = TidePairs.joined(fit for *_, fit in gauges)
+    keys   = [KEY, "cycle_number", "pass_number", "product"]
+    tidal  = [*READ, "tide_error"]
+    paired = (
+        PairSchema.stacked(pairs for pairs, *_ in gauges)
+        .drop([*tidal, "shared"])
         .join(
             tides.read.select(*keys, *tidal),
             how = "left",
             on  = keys
         )
+    )
+
+    return {
+        "constituents" : tides.constituents,
+        "gaps"         : tides.gaps.frame,
+        "outages"      : tides.outages(config.window_minutes),
+        "pairs"        : paired
+        .join(
+            Shared.read(config, paired),
+            how = "left",
+            on  = [KEY, "cycle_number", "pass_number"]
+        )
+        .with_columns(col("shared").fill_null(0.0))
         .select(PairSchema.columns())
         .sort(KEY, "time"),
         "screens"      : DataFrame(
