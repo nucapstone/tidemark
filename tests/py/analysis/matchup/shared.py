@@ -2,8 +2,8 @@
 Pins how `Shared` reads the error each overpass shares across gauges,
 covering the low-rank part the pursuit recovers beside a gross departure,
 a correction that reads no residual of the pass it corrects, the earlier
-passes and the median a gauge needs to enter the fit, and the setting that
-turns the correction off.
+passes and the median a gauge needs to enter the fit, the pass the screen
+sets aside, and the setting that turns the correction off.
 """
 
 from numpy        import abs, ones, zeros
@@ -214,9 +214,8 @@ def test_read_fits_one_row_of_each_pass():
 def test_read_leaves_a_pass_the_screen_sets_aside_out_of_the_fit():
     """
     Asserts that a pass whose residual sits far from its gauge's median
-    takes no correction and that every other pass keeps its own, since a
-    gross residual would otherwise set the low-rank threshold past every
-    correction.
+    takes no correction while every other pass still takes one, since the
+    screen sets that pass aside before the fit.
     """
     last  = CYCLES - 1
     gross = (
@@ -258,3 +257,29 @@ def test_the_pursuit_splits_a_shared_error_from_a_gross_departure():
 
     assert abs(low[0] - common).max() < 3.0
     assert sparse[1, 7] > 30.0
+
+
+def test_read_screens_each_pass_at_the_limit_the_settings_name():
+    """
+    Asserts that a pass far from its gauge's median takes a correction once
+    `max_deviations` keeps it, since the fit screens each pass at the limit
+    the statistics screen it at.
+    """
+    last  = CYCLES - 1
+    gross = (
+        (col("cycle_number") == last) & (col("pass_number") == 0) & (col(KEY) == "a")
+    )
+    pairs = panel(
+        a = CYCLES,
+        b = CYCLES,
+        c = CYCLES,
+        d = CYCLES
+    ).with_columns(
+        product  = col(KEY).str.replace(".*", Level.L3),
+        residual = col("residual") + gross.cast(float) * 5.0,
+        stream   = col(KEY).str.replace(".*", Temporality.REPROC)
+    )
+
+    assert Shared.read(PipelineConfig(max_deviations=1000.0), pairs).filter(
+        gross
+    ).height == 1
