@@ -20,7 +20,7 @@ The ultrasonic gauge's published readings at Machias therefore remove slightly m
 
 ## Across the Network
 
-No radar stands beside any other low-cost gauge, so each gauge is set against the NOAA station nearest it that records the air temperature, once both tides are out. The radar at Machias tests that route, since its reading does not depend on the air. The station catalog names the sensor type at Machias alone, so at every other gauge the share reads how much of an uncorrected speed of sound's error the published readings keep, whatever the sensor.
+No radar stands beside any other low-cost gauge, so each gauge is set against the NOAA station nearest it that records the air temperature, once both tides are out. An anchor and a gauge the lab drops are left out, as is any pair whose paired readings span less than a year, the period of the seasonal term. The radar at Machias tests that route, since its reading does not depend on the air. The station catalog names the sensor type at Machias alone, so at every other gauge the share reads how much of an uncorrected speed of sound's error the published readings keep, whatever the sensor.
 
 <!-- tidemark-temperature-control -->
 

@@ -45,8 +45,9 @@ from tidemark.sources.swot.frames         import PassHeightFrame, PassHeightSche
         Operation(
             does = (
                 "Take each gauge's fitted tide less the station's out of their "
-                "difference, both left without S1, SA, and SSA, after leaving out "
-                "each reading a dry-bed gauge takes at its bed"
+                "difference, both left without the radiational constituents S1, "
+                "SA, and SSA, after leaving out each reading a dry-bed gauge "
+                "takes at its bed"
             ),
             runs     = (Warming.between, Tide.predicted),
             settings = ("dry_beds",)
@@ -122,8 +123,8 @@ def warming(
         config: The settings naming the gauges reading a dry bed, the
                 screen's width, the resamples, and the seed.
         heights: The height each pass gives at each gauge, whose instants at
-                 each gauge set where its error is sampled, each pass
-                 once whichever levels read it.
+                 each gauge set where its error is sampled, each pass once
+                 whichever levels read it.
         ratings: The lab's rating of each gauge.
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds, its position, whether it is
@@ -163,6 +164,7 @@ def warming(
         col("air_station").is_in(aired)
     )
     placed = pairs.select(KEY, "reference", "reference_distance_m", "sensor")
+    passes = PassHeightSchema.preferred(heights)
     warmed = [
         found
         for pair in pairs.iter_rows(named=True)
@@ -178,9 +180,7 @@ def warming(
             for warming in warmed
         ),
         "sizes"       : SizeSchema.stacked(
-            warming.sizes(
-                PassHeightSchema.preferred(heights).filter(col(KEY) == warming.station)["time"]
-            )
+            warming.sizes(passes.filter(col(KEY) == warming.station)["time"])
             for warming in warmed
         )
     }

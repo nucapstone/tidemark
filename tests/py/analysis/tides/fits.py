@@ -10,9 +10,11 @@ from common.tides  import M2_HOURS, TIDED, tidal
 from datetime      import timedelta
 from polars        import DataFrame, Series, col
 from pytest        import MonkeyPatch, approx, fixture, mark, param
+from utide         import reconstruct
 
 from tidemark.analysis.pipeline.config import Span
 from tidemark.analysis.tides.fits      import Tide, hourly_means, spanned
+from tidemark.sources.gauges.frames    import Instant
 
 
 @fixture
@@ -156,6 +158,13 @@ def test_the_tide_left_without_a_constituent_drops_that_constituent_alone(
     )
     assert fit.predicted(times, leaving=Tide.radiational).to_list() == approx(
         whole.to_list()
+    )
+    assert whole.to_list() == approx(
+        reconstruct(
+            times.cast(Instant).to_numpy(),
+            fit.coefficients,
+            verbose = False
+        ).h.tolist()
     )
 
 

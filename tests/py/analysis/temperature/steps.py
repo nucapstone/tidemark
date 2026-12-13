@@ -56,6 +56,23 @@ def held(station: str, *, air: bool = True) -> SimpleNamespace:
     )
 
 
+def test_a_pair_the_pairing_gives_none_for_adds_no_rows(monkeypatch: MonkeyPatch):
+    """
+    Asserts that `warming` leaves out each table's rows for a gauge whose
+    pairing `Warming.between` gives as `None`, and measures no sizes for it.
+    """
+    tables, _, sampled = warmed(
+        monkeypatch = monkeypatch,
+        skipped     = (BATH,),
+        stations    = (BATH, CUTLER, DROPPED, PORTLAND, RADAR, ULTRASONIC)
+    )
+
+    assert [frame[KEY][0] for frame in tables["sensitivity"]] == [
+        ULTRASONIC, RADAR, ULTRASONIC
+    ]
+    assert [utc(2025, 6, 5)] not in sampled
+
+
 def test_the_step_pairs_machias_and_each_kept_gauge_with_its_nearest_station(
     monkeypatch: MonkeyPatch
 ):
@@ -123,12 +140,14 @@ def warmed(
     monkeypatch : MonkeyPatch,
     stations    : tuple[str, ...],
     *,
-    air         : bool = True
+    air         : bool            = True,
+    skipped     : tuple[str, ...] = ()
 ) -> tuple[dict, list[dict], list[list]]:
     """
     Runs `warming` over the series of `stations`, each NOAA station's air
-    temperature held where `air` is true, with `Warming.between` standing in
-    for a pairing whose tables each name the pair.
+    temperature held where `air` is true, with `Warming.between` standing
+    in for a pairing whose tables each name the pair, and giving `None` for
+    each gauge `skipped` names.
 
     Returns:
         The tables, each pair `between` read, and the pass instants each
@@ -144,7 +163,7 @@ def warmed(
         pairs.append(pair)
         named = {"reference": pair["reference"], KEY: pair[KEY]}
 
-        return SimpleNamespace(
+        return None if pair[KEY] in skipped else SimpleNamespace(
             correction  = lambda config: DataFrame(named),
             sensitivity = lambda config: DataFrame(named | {"term": "air"}),
             sizes   = lambda passes: sampled.append(list(passes)) or DataFrame(named),
@@ -153,30 +172,21 @@ def warmed(
 
     monkeypatch.setattr(steps, "CoopsSeries", Coops)
     monkeypatch.setattr(Warming, "between", classmethod(between))
-    monkeypatch.setattr(
-        CorrectionSchema,
-        "stacked",
-        classmethod(lambda cls, frames: list(frames))
-    )
-    monkeypatch.setattr(
-        SensitivitySchema,
-        "stacked",
-        classmethod(lambda cls, frames: list(frames))
-    )
-    monkeypatch.setattr(
-        SizeSchema,
-        "stacked",
-        classmethod(lambda cls, frames: list(frames))
-    )
+    for schema in (CorrectionSchema, SensitivitySchema, SizeSchema):
+        monkeypatch.setattr(
+            schema,
+            "stacked",
+            classmethod(lambda cls, frames: list(frames))
+        )
 
     tables = steps.warming(
         config  = PipelineConfig(),
         heights = DataFrame(
             {
-                KEY            : [ULTRASONIC, ULTRASONIC, RADAR, ULTRASONIC, BATH],
                 "cycle_number" : [1, 1, 1, 1, 1],
                 "pass_number"  : [1, 1, 2, 3, 4],
                 "product"      : ["l2", "l3", "l2", "l2", "l2"],
+                KEY            : [ULTRASONIC, ULTRASONIC, RADAR, ULTRASONIC, BATH],
                 "time"         : [
                     utc(2025, 6, 2),
                     utc(2025, 6, 2),

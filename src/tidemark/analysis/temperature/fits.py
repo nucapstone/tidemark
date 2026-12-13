@@ -685,6 +685,5 @@ def nearest(
             stations = stations
         )
         .sort(KEY, "reference_distance_m", "reference")
-        .group_by(KEY, maintain_order=True)
-        .first()
+        .unique(KEY, keep="first", maintain_order=True)
     )
