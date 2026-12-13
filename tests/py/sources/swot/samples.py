@@ -29,7 +29,7 @@ from unittest.mock import MagicMock
 
 from tidemark.analysis.geodesy.coast   import Coastline
 from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import Level, Quality, Variant
+from tidemark.analysis.pipeline.config import Level, PipelineConfig, Quality, Variant
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.storage.store    import Fingerprint, Snapshot, Source, Store
@@ -1082,3 +1082,65 @@ def test_the_sources_refuse_a_definition_its_module_does_not_hold(
 
     with raises(KeyError, match="held:gone"):
         Sampling.sourced()
+
+
+@mark.usefixtures("data")
+def test_voided_counts_what_a_void_term_removes_by_cycle_and_coast_band(
+    table: Samples
+):
+    """
+    Asserts that, over Expert samples within 5 km of the gauge, a sample with
+    no `load_tide_fes` counts as removed in the band of its coast distance
+    beside the column behind it, one with no `ocean_tide_fes` alone is kept,
+    a pass counts as removed only where it held at least `min_samples`
+    eligible samples and fewer keep a height, and that a sample with no
+    `ssh_karin_2`, one past 5 km, and one on the land side count nowhere.
+    """
+    config = PipelineConfig()
+
+    def posed(pass_number: int, k: int, **columns: object) -> dict[str, object]:
+        return sample(
+            0.0,
+            Level.L2,
+            cycle_number = 29,
+            file         = Variant.EXPERT,
+            meters       = 500.0 * (k + 1),
+            pass_number  = pass_number,
+            seconds      = k / 10,
+            **columns
+        )
+
+    tables = kept(
+        Level.L2,
+        [
+            *(
+                posed(214, k, coast=500.0, ocean=k >= 3, load_tide_fes=None if k < 4 else 0.0)
+                for k in range(6)
+            ),
+            *(posed(242, k, coast=3_000.0, ocean=False) for k in range(6)),
+            *(posed(270, k, coast=-100.0, load_tide_fes=None) for k in range(4)),
+            posed(214, 6, coast=500.0, load_tide_fes=None) | {"ssh_karin_2": None},
+            posed(214, 10, coast=500.0, load_tide_fes=None)
+        ]
+    )
+
+    counted = (
+        table.voided(config, Catalog.shipped().stations, tables)
+             .collect()
+             .select(
+                 "band",
+                 "samples",
+                 "removed",
+                 "passes",
+                 "removed_passes",
+                 "empty_load_tide_fes",
+                 "empty_ocean_tide_fes",
+                 "cause_load_tide_fes",
+                 "cause_ocean_tide_fes"
+             )
+    )
+
+    assert counted.rows() == [
+        ("0-1 km", 6, 4, 1, 1, 4, 3, 4, 3),
+        ("2-5 km", 6, 0, 1, 0, 0, 6, 0, 0)
+    ]
