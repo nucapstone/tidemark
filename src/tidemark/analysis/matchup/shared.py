@@ -65,10 +65,10 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             chain.from_iterable(gathered(tasks, lambda task: self.fitted(*task))),
             orient = "row",
             schema = {
-                KEY            : self.residuals.schema[KEY],
                 "cycle_number" : Int64,
                 "pass_number"  : Int64,
-                "shared"       : Float64
+                "shared"       : Float64,
+                KEY            : self.residuals.schema[KEY]
             }
         )
 
@@ -112,8 +112,8 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         result, since the gauge's own earlier departures sit in the panel.
 
         Returns:
-            The gauge's key, the cycle, the pass number, and the negative of
-            the low-rank part there in meters, for each overpass.
+            The cycle, the pass number, the negative of the low-rank part
+            there in meters, and the gauge's key, for each overpass.
         """
         held       = (col(KEY) == station) & (col("cycle_number") == cycle)
         overpasses = (
@@ -159,8 +159,10 @@ class Shared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                      .join(overpasses.with_row_index("column"), on=OVERPASS)
         )
 
+        own = low[rows.index(station)]
+
         return [
-            (station, cycle, number, -low[rows.index(station), column] / 100)
+            (cycle, number, -own[column] / 100, station)
             for number, column in zip(today["pass_number"], today["column"])
         ]
 

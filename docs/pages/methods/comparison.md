@@ -64,7 +64,7 @@ The correction has three limits:
 
 ## The Error a Pass Shares
 
-An overpass carries one error to every gauge it crosses, and nothing in a pass's height at a gauge removes it, about 37 percent of the anchors' per-pass squared error. The `shared_pass` setting, on by default, estimates it from the residuals of the passes before it. Robust principal component analysis[^candes2011][^zhou2010] lays every gauge's departures out by overpass and splits them into a low-rank part the overpass shares and a sparse part of gross departures at single gauges. The correction at a pass is the negative of its low-rank part, which the `traces` table holds as `shared` beside the uncorrected `residual`, so the uncorrected height stays in the shipped tables, and the scores subtract it from each height.
+An overpass carries one error to every gauge it crosses, and nothing in a pass's height at a gauge removes it, about 37 percent of the anchors' per-pass squared error. The `shared_pass` setting, on by default, estimates it from the residuals of the passes before it. Robust principal component analysis[^candes2011][^zhou2010] lays every gauge's departures out by overpass and splits them into a low-rank part the overpass shares and a sparse part of gross departures at single gauges. The correction at a pass is the negative of its low-rank part, which the `traces` table holds as `shared` beside the uncorrected `residual`, so the uncorrected height stays in the shipped tables, and the scores add it to each height.
 
 The fit at each cycle reads only earlier cycles and the other gauges' readings of the same overpass, so it never reads the residual it corrects:
 

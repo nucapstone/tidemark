@@ -849,7 +849,7 @@ class PipelineConfig(
     """
     Whether the pairs table holds, beside each pass's residual, the
     correction for the error the pass shares across the gauges it crosses,
-    which the scores subtract from the pass's height, on by default. A
+    which the scores add to the pass's height, on by default. A
     stable principal component pursuit (Candès et al. 2011,
     doi:10.1145/1970392.1970395; Zhou et al. 2010,
     doi:10.1109/ISIT.2010.5513535) of the overpasses' residuals splits them
