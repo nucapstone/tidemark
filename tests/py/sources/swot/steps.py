@@ -16,7 +16,7 @@ from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
 from polars          import DataFrame, Datetime, Int64, LazyFrame, col, concat, duration, int_range, lit, select
 from polars.testing  import assert_frame_equal
-from pytest          import MonkeyPatch, approx, fixture, mark, raises
+from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
 from unittest.mock   import MagicMock
 
 from tidemark.analysis.geodesy.motion       import MidasTable
@@ -803,17 +803,17 @@ def track(heading: float) -> DataFrame:
 
 
 @mark.usefixtures("converted")
-def test_a_pass_whose_level_3_samples_suffice_takes_its_height_from_level_3():
+def test_a_pass_s_level_3_height_reads_its_level_3_samples_alone():
     """
-    Asserts that a pass keeping enough usable Level 3 samples takes its
-    height from them even where its Level 2 samples suffice as well, beside
-    where the gauge sits across the pass, and leaves every column read from
-    the product's random error empty, since Level 3 states none.
+    Asserts that the Level 3 height of a pass whose Level 2 samples suffice
+    as well reads its Level 3 samples alone, beside where the gauge sits
+    across the pass, and leaves every column read from the product's random
+    error empty, since Level 3 states none.
     """
     surrounding(6, Level.L3)
     surrounding(9, Level.L2)
 
-    (row,) = reduced().to_dicts()
+    (row,) = reduced().filter(product=Level.L3).to_dicts()
 
     assert row["product"] == Level.L3
     assert row["samples"] == 6
@@ -976,15 +976,18 @@ def test_the_reduction_the_settings_name_reduces_each_pass():
 def test_the_levels_the_settings_name_decide_which_samples_a_pass_reads():
     """
     Asserts that a pass whose two levels each keep enough samples reads
-    Level 3 by default and Level 2 where the settings name Level 2 alone,
-    and gives no height where they name only a level keeping too few.
+    each level the settings name, both by default and Level 2 alone where
+    the settings name it, and gives no height where they name only a level
+    keeping too few.
     """
     surrounding(9, Level.L3)
     surrounding(9, Level.L2)
 
-    assert reduced()["product"].to_list() == [Level.L3]
+    assert reduced()["product"].to_list() == [Level.L2, Level.L3]
     assert reduced(levels=[Level.L2])["product"].to_list() == [Level.L2]
-    assert reduced(levels=[Level.L2, Level.L3])["product"].to_list() == [Level.L2]
+    assert reduced(
+        levels = [Level.L2, Level.L3]
+    )["product"].to_list() == [Level.L2, Level.L3]
     assert reduced(levels=[Level.L3], min_samples=10).is_empty()
 
 
@@ -1228,6 +1231,7 @@ def test_a_pass_on_navd88_takes_out_the_geoid_and_the_land_motion_since_2010(
     assert row["gnss_station"] == "BARH"
     assert row["rate_up_nad83"] == approx(0.002, abs=1e-3)
     assert row["land_shift"] == approx(-row["rate_up_nad83"] * (year - 2010.0))
+    assert row["land_shift_sigma"] == approx(0.0005 * (year - 2010.0))
     assert row["height_navd88_2010"] == approx(row["height_navd88"] + row["land_shift"])
 
 
@@ -1243,7 +1247,7 @@ def test_a_pass_on_the_ellipsoid_reads_no_geoid_and_no_gnss_station():
 
     converted = (
         "frame_shift", "geoid_height", "gnss_station", "height_navd88",
-        "height_navd88_2010", "land_shift", "rate_up_nad83"
+        "height_navd88_2010", "land_shift", "land_shift_sigma", "rate_up_nad83"
     )
 
     (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
@@ -1293,10 +1297,79 @@ def test_a_level_3_sample_takes_the_load_tide_of_the_expert_samples_alone():
     surrounding(6, Level.L3, load=0.03)
     surrounding(7, Level.L2, load=0.5)
 
+    (row,) = reduced(reference=Reference.ELLIPSOID).filter(product=Level.L3).to_dicts()
+
+    assert row["height_ellipsoid"] == approx(-26.975)
+
+
+@mark.parametrize(
+    ("level", "ocean", "shift"),
+    [
+        param(Level.L2, True, -0.0047465, id="level 2 over the ocean"),
+        param(Level.L2, False, -0.010, id="level 2 over land"),
+        param(Level.L3, True, 0.0052535, id="level 3")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_pass_keeps_the_ocean_part_of_the_pole_tide(
+    level : Level,
+    ocean : bool,
+    shift : float
+):
+    """
+    Asserts that a pole tide of 1 cm moves a Level 2 pass over the ocean by
+    the ground's own part of it and one over land by all of it, whereas it
+    raises a Level 3 pass by the ocean's part.
+    """
+    surrounding(6, level, ocean=ocean, pole=0.010)
+
     (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
 
-    assert row["product"] == Level.L3
-    assert row["height_ellipsoid"] == approx(-26.975)
+    assert row["product"] == level
+    assert row["height_ellipsoid"] == approx(-26.975 + shift, abs=1e-6)
+
+
+@mark.usefixtures("data")
+def test_a_pass_gives_a_height_from_each_level_holding_enough_samples_beside_its_stream(
+):
+    """
+    Asserts that a pass keeping enough usable samples of both levels gives a
+    height from each rather than from Level 3 alone, each beside the stream
+    its product was processed in, read from the Level 3 file's `temporality`
+    and from the `crid` of a Level 2 pass.
+    """
+    surrounding(6, Level.L3, temporality="reproc")
+    surrounding(6, Level.L2, crid="PIC2")
+
+    rows = reduced(reference=Reference.ELLIPSOID).sort("product")
+
+    assert "stream" in PassHeightSchema.columns()
+    assert rows.select("product", "stream").rows() == [
+        (Level.L2, "forward"),
+        (Level.L3, "reproc")
+    ]
+
+
+@mark.usefixtures("data")
+def test_a_level_3_sample_takes_its_pole_tide_from_the_expert_samples_over_the_ocean():
+    """
+    Asserts that a Level 3 sample takes the median pole tide of the Expert
+    samples of its pass over the ocean alone, none of theirs over land, and
+    has no height where every one lies over land.
+    """
+    kept(
+        Level.L3,
+        [
+            sample(-27.0, Level.L3, meters=500.0, pole=0.010),
+            sample(-27.0, Level.L3, meters=1_000.0, ocean=False, pole=0.030),
+            sample(-27.0, Level.L3, cycle_number=30, ocean=False, pole=0.030)
+        ]
+    )
+    nearby  = near(PipelineConfig()).collect().sort("cycle_number", "distance")
+    heights = nearby["height_ellipsoid"].to_list()
+
+    assert heights[:2] == approx([-27.0 + 0.0052535] * 2, abs=1e-6)
+    assert heights[2] is None
 
 
 @mark.parametrize("withheld", ["geoid", "gnss"])
@@ -1335,3 +1408,20 @@ def test_a_pass_on_navd88_spreads_as_its_heights_on_navd88_spread(
     assert ellipsoid["mad"] == approx(0.0, abs=1e-9)
     assert navd88["mad"] > 1e-3
     assert navd88["uncertainty_analytic"] > ellipsoid["uncertainty_analytic"]
+
+
+@mark.usefixtures("data")
+def test_a_pass_on_the_ellipsoid_carries_the_fes_tide_of_its_samples():
+    """
+    Asserts that a pass reduced on the ellipsoid carries the median FES tide
+    of its kept samples, the ocean tide less the load tide, as a pass on
+    NAVD 88 does.
+    """
+    kept(
+        Level.L3,
+        [sample(-27.0, Level.L3, load=0.01, meters=500.0 * (k + 1)) for k in range(8)]
+    )
+
+    (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+
+    assert row["tide_fes"] == approx(-0.01)

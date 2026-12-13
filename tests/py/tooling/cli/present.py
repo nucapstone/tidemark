@@ -1,13 +1,16 @@
 """
 Pins the `tidemark present` command, covering the talk it refuses, the
-toolchain it needs, when it builds, the build it serves, and the stop it
-opens the talk at.
+toolchain it needs, when it builds, the build it serves, the stop it opens
+the talk at, and the packages it loads.
 """
 
-from common.cli        import invoke
-from common.talks      import building, serving
-from pytest            import MonkeyPatch, mark
-from pytest_subprocess import FakeProcess
+from common.cli          import invoke
+from common.interpreters import loaded
+from common.talks        import building, serving
+from json                import dumps
+from pathlib             import Path
+from pytest              import MonkeyPatch, mark
+from pytest_subprocess   import FakeProcess
 
 from tidemark.site.docs.talks import Stop, Talk
 
@@ -28,6 +31,22 @@ def test_the_present_command_refuses_a_talk_the_package_lacks():
     )
 
 
+def test_reading_a_talks_blob_ids_loads_no_pytest(tmp_path: Path):
+    """
+    Asserts that `tidemark present` reads the blob ids of a talk's files
+    without loading `pytest`, which only the development group installs.
+    """
+    talk = Talk(name="1.0", root=tmp_path)
+    read = talk.listing.relative_to(tmp_path).as_posix()
+    talk.built.mkdir(parents=True)
+    talk.listing.write_text(dumps([read]), encoding="utf-8")
+
+    assert "pytest" not in loaded(
+        "from pathlib import Path; from tidemark.site.docs.talks import Talk; "
+        f"Talk(name='1.0', root=Path({str(tmp_path)!r})).ids"
+    )
+
+
 def test_the_present_command_needs_the_site_packages(talk: Talk):
     """
     Asserts that the command exits 1 where the site's packages are not
@@ -38,18 +57,6 @@ def test_the_present_command_needs_the_site_packages(talk: Talk):
 
     assert result.code == 1
     assert result.reported.endswith("is not installed · mise run site:install")
-
-
-def test_the_present_command_opens_the_talk_at_a_stop(fp: FakeProcess, talk: Talk):
-    """
-    Asserts that `--slide` opens the browser at the page whose hash names
-    the slide and the beat.
-    """
-    building(fp, talk)
-    serving(fp, talk)
-
-    assert invoke("present", "1.0", "--slide", "2.2").code == 0
-    assert fp.calls[-1][-2:] == ["--open", "/#2.2"]
 
 
 @mark.parametrize(
@@ -86,6 +93,18 @@ def test_the_present_command_builds_only_where_it_must(
     assert fp.call_count([str(talk.vite), "build", fp.any()]) == builds
 
 
+def test_the_present_command_opens_the_talk_at_a_stop(fp: FakeProcess, talk: Talk):
+    """
+    Asserts that `--slide` opens the browser at the page whose hash names
+    the slide and the beat.
+    """
+    building(fp, talk)
+    serving(fp, talk)
+
+    assert invoke("present", "1.0", "--slide", "2.2").code == 0
+    assert fp.calls[-1][-2:] == ["--open", "/#2.2"]
+
+
 def test_the_present_command_prints_a_failed_build(fp: FakeProcess, talk: Talk):
     """
     Asserts that a build Vite fails exits 1, printing what Vite printed
@@ -98,29 +117,6 @@ def test_the_present_command_prints_a_failed_build(fp: FakeProcess, talk: Talk):
     assert "a line on standard output vite: a line on standard error" in result.reported
     assert result.reported.endswith("did not build · read Vite's output above")
     assert fp.call_count([str(talk.vite), "preview", fp.any()]) == 0
-
-
-def test_the_present_command_stops_cleanly_from_the_keyboard(
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
-    talk        : Talk
-):
-    """
-    Asserts that a server stopped with Ctrl-C ends the command with a zero
-    status.
-    """
-
-    def interrupted(self: Talk, *_: Stop | None) -> int:
-        """
-        Stops the server as a press of Ctrl-C does, wherever it opens the
-        talk.
-        """
-        raise KeyboardInterrupt
-
-    building(fp, talk)
-    monkeypatch.setattr(Talk, "serve", interrupted)
-
-    assert invoke("present", "1.0").code == 0
 
 
 @mark.parametrize(
@@ -149,3 +145,26 @@ def test_the_present_command_refuses_a_stop_the_talk_lacks(
     assert result.code == 1
     assert result.refused == refused
     assert fp.call_count([str(talk.vite), "preview", fp.any()]) == 0
+
+
+def test_the_present_command_stops_cleanly_from_the_keyboard(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    talk        : Talk
+):
+    """
+    Asserts that a server stopped with Ctrl-C ends the command with a zero
+    status.
+    """
+
+    def interrupted(self: Talk, *_: Stop | None) -> int:
+        """
+        Stops the server as a press of Ctrl-C does, wherever it opens the
+        talk.
+        """
+        raise KeyboardInterrupt
+
+    building(fp, talk)
+    monkeypatch.setattr(Talk, "serve", interrupted)
+
+    assert invoke("present", "1.0").code == 0

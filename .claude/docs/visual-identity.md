@@ -1,6 +1,6 @@
 # Visual Identity
 
-This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the project marks (*🌊 / 🗺️ / 🔭 / ⚓ / 🪢*), the tagline, and the tone. Name styling sits in `.claude/rules/writing-style.md` → Name Styling since it governs daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The file records every pick the identity exploration settled, so it is the whole record of the identity.
+This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the project marks (*🌊 / 🗺️ / 🔭 / ⚓ / 🪢*), the tagline, and the tone. Name styling sits in `.claude/rules/writing-style.md` → Name Styling since it governs daily writing, whereas the domain tag emojis live in `.github/settings.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The file records every pick the identity exploration settled, so it is the whole record of the identity.
 
 ## Typography
 
@@ -17,10 +17,10 @@ The mark is a lowercase serif m whose three stems end in wave crests, supplied b
 
 | **Asset** | **Path** | **What It Is** |
 |---|---|---|
-| The logo | `docs/assets/logo.svg` | The monogram alone in Toronto, 96 units tall and centered in a 260 by 144 box, which the navigation bar sets at its logo height |
-| The touch icon | `docs/assets/touch.svg` | The monogram in Cararra centered on a 180-unit square of Toronto with no corner of its own, since a phone rounds it, which the build rasterizes to `apple-touch-icon.png` |
+| The logo | `docs/assets/identity/logo.svg` | The monogram alone in Toronto, 96 units tall and centered in a 260 by 144 box, which the navigation bar sets at its logo height |
+| The touch icon | `docs/assets/identity/touch.svg` | The monogram in Cararra centered on a 180-unit square of Toronto with no corner of its own, since a phone rounds it, which the build rasterizes to `apple-touch-icon.png` |
 | The favicon | `docs/public/favicon.svg` | The monogram alone centered in a 32-unit square, in Toronto, and in Toronto Pale under a dark color scheme |
-| The title | `docs/assets/title.svg` | *Tidemark* set in Young Serif with the monogram standing in for the m on its horizon along the letters' foot above its dashes, the mark, the horizon, and the streaks in Toronto, the glints in Toronto Pale, and the letters in Toronto Haze, the left half of the mark drawn beneath the e and the right half over the a |
+| The title | `docs/assets/identity/title.svg` | *Tidemark* set in Young Serif with the monogram standing in for the m on its horizon along the letters' foot above its dashes, the mark, the horizon, and the streaks in Toronto, the glints in Toronto Pale, and the letters in Toronto Haze, the left half of the mark drawn beneath the e and the right half over the a |
 | The badge glyphs | `docs/assets/badges/python.svg`, `coverage.svg`, `docs.svg` | Small dark-gray logo boxes, each a 32×28 SVG holding a brand-faithful glyph |
 
 - `tidemark.site.identity.marks` declares the horizon and the dashes once as `Water`, which the title and the section cards read, each keeping the rows its `Cut` holds at the size it is shown at, and `docs:render` writes every mark, so `RenderCheck` fails a mark edited by hand and `EmblemCheck` holds each file to the fills its `Emblem` entry names
@@ -105,7 +105,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 | 11 | `🦞 bug` | `#e8876f` | Apricot | The lobster's red, the critical state |
 | 12 | `✨ discovery` | `#233112` | Darkest Forest | The forest night behind the sparkles, a label-only hue whose text in GitHub's dark theme stays clear of every other label's |
 
-🌊 anchors the project marks and is never a label. The registry at `.github/labels.toml` is the source of truth for the live set, and `.claude/docs/taxonomy.md` → Labels carries the naming rules a new label follows.
+🌊 anchors the project marks and is never a label. The registry at `.github/settings.toml` is the source of truth for the live set, and `.claude/docs/taxonomy.md` → Labels carries the naming rules a new label follows.
 
 ### Categorical-Viz Order
 

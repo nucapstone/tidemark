@@ -82,6 +82,7 @@ function crossingReadout(family: Family, crossing: found.Crossing): VNode {
  */
 function gaugeCard(trace: found.Trace, crossing: found.Crossing, card: drawn.Facts): VNode {
   return card.draw({
+    from  : trace,
     hue   : trace.screened ? null : hueOf(gauges.departureOf(trace)),
     named : found.namedOf(trace.station),
     tag   : gauges.tracedOf(trace.station).where.anchor ? 'anchor' : 'target',

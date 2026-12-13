@@ -15,7 +15,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The site, meaning its build and every check on it the [`site:` group](tasks.md#site) runs
 - A fresh install, which runs [the setup script](clone.md#the-setup-script) on a runner holding no cached tool or package and no `mise`, then the test suite, the one row `mise verify` leaves to the pull request
 
-Every row runs on GitHub's `ubuntu-26.04` image unless the repository variable `RUNNER` names a self-hosted runner's label, which then takes every job in every workflow.
+Every row runs on GitHub's `ubuntu-26.04` image.
 
 ## The Declarations Agree
 

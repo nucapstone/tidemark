@@ -8,12 +8,13 @@ those modules beside the tests `pytest-testmon` selects for the Python they
 run, and keeps the ledger once a run passes.
 """
 
-from _pytest.mark    import deselect_by_mark
-from argparse        import ArgumentParser
-from collections.abc import Collection, Generator, Iterator, Mapping
-from contextlib      import contextmanager
-from dataclasses     import dataclass, field
-from functools       import _lru_cache_wrapper, cached_property, reduce
+from _pytest.mark     import deselect_by_mark
+from _pytest.terminal import TerminalReporter
+from argparse         import ArgumentParser
+from collections.abc  import Collection, Generator, Iterator, Mapping
+from contextlib       import contextmanager
+from dataclasses      import dataclass, field
+from functools        import _lru_cache_wrapper, cached_property, reduce
 from multiprocessing.resource_tracker import ensure_running
 from operator       import or_
 from os             import O_TRUNC, O_WRONLY, PathLike, environ, fsdecode
@@ -22,12 +23,14 @@ from pydantic       import BaseModel, Field, ValidationError
 from pytest         import CallInfo, Collector, Config, ExitCode, FixtureDef, Item, Module, Parser, Session, StashKey
 from pytest         import TestReport, hookimpl
 from subprocess     import check_output
-from sys            import _getframe, addaudithook, modules, stdlib_module_names
+from sys            import _getframe, addaudithook, argv, exit, modules, stdlib_module_names
 from traceback      import walk_stack
 from types          import CodeType, FrameType, FunctionType
 from typing         import ClassVar, Literal, Self
 from urllib.parse   import urlsplit
 from urllib.request import url2pathname
+
+from tidemark.tooling.repo.objects import hashed
 
 
 class Reads(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -131,7 +134,7 @@ class Selection(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     @property
     def message(self) -> str:
         """
-        Says what the run takes, for the header `pytest` prints.
+        Says what the run takes, for the summary `pytest` prints.
         """
         if self.reason:
             return f"reads: every test runs, since {self.reason}"
@@ -227,6 +230,19 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     What each test module read.
     """
 
+    stamps: dict[str, tuple[int, int]] = Field(default_factory=dict)
+    """
+    The size and the modification time in nanoseconds each file of
+    `ignored` held when it was hashed, which spares the hash of each file
+    still holding both.
+    """
+
+    testmon: tuple[int, int] | None = None
+    """
+    The size and the modification time in nanoseconds the record of
+    `pytest-testmon` held once the run that kept this record ended.
+    """
+
     @property
     def standing(self) -> dict[str, Reads]:
         """
@@ -236,12 +252,39 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         return {path: modules[path] for path in modules.keys() & self.tree.keys()}
 
+    def idle(
+        self,
+        *,
+        root    : Path,
+        testmon : Path,
+        tree    : Mapping[str, str]
+    ) -> Selection | None:
+        """
+        Finds a run that would collect nothing, where `tree` and each file
+        read outside it match the record, and the record of `pytest-testmon`
+        at `testmon` is as the passing run left it, so no test failed or was
+        left out since.
+
+        Returns:
+            The selection, or `None` where anything changed.
+        """
+        stamp = stamped([testmon.name], testmon.parent).get(testmon.name)
+        if stamp is None or self.tree != tree or self.testmon != stamp:
+            return None
+        selection = self.selected(root, tree)
+
+        if selection.reason or selection.modules or selection.changed:
+            return None
+
+        return selection
+
     def kept(self, readings: Readings, root: Path, whole: Collection[str]) -> Self:
         """
         Joins `readings` with what the record held of each test module still
         in its tree, taking the reads of each module of `whole`, which ran
         every test, from `readings` alone, and hashes each file read that
-        the checkout at `root` holds outside the tree.
+        the checkout at `root` holds outside the tree, taking the blob id
+        the record holds for each file still holding its stamp.
         """
         standing = {
             path: reads for path, reads in self.standing.items() if path not in whole
@@ -259,10 +302,18 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
             )
         )
 
+        stamps = stamped(read - self.tree.keys(), root)
+        held   = {
+            path: self.ignored[path]
+            for path, stamp in stamps.items()
+            if path in self.ignored and self.stamps.get(path) == stamp
+        }
+
         return self.model_copy(
             update = {
-                "ignored"  : hashed(read - self.tree.keys(), root),
-                "readings" : joined
+                "ignored"  : held | hashed(stamps.keys() - held.keys(), root),
+                "readings" : joined,
+                "stamps"   : stamps
             }
         )
 
@@ -283,17 +334,23 @@ class Ledger(BaseModel, extra="forbid", use_attribute_docstrings=True):
     def selected(self, root: Path, tree: Mapping[str, str]) -> Selection:
         """
         Selects the test modules reading a file that changed between the
-        record's tree and `tree`, a file outside the tree whose blob id in
-        the checkout at `root` changed, or a folder whose entries moved.
+        record's tree and `tree`, a file outside the tree whose size or
+        modification time in the checkout at `root` changed and whose blob
+        id changed with it, or a folder whose entries moved.
 
         Returns:
             The selection, taking every test where a change reached what
             the collection read, or anything changed once the collection
             started a process.
         """
-        now     = hashed(self.ignored, root)
+        stamps = stamped(self.ignored, root)
+        stale  = [
+            path for path in self.ignored
+            if path not in stamps or stamps[path] != self.stamps.get(path)
+        ]
+        now     = hashed(stale, root)
         changed = {path for path, _ in self.tree.items() ^ tree.items()} | {
-            path for path, held in self.ignored.items() if now.get(path) != held
+            path for path in stale if now.get(path) != self.ignored[path]
         }
         moved  = entries(self.tree) ^ entries(tree)
         listed = {str(PurePosixPath(entry).parent) for entry in moved}
@@ -753,6 +810,12 @@ class Selector:
     What the run collects beside the tests `pytest-testmon` selects.
     """
 
+    bare: bool = False
+    """
+    Whether the task started the run with no further arguments, the one
+    run whose pass leaves `pytest-testmon` selecting no test.
+    """
+
     deselected: set[int] = field(default_factory=set)
     """
     The identity of each test another plugin deselected.
@@ -790,6 +853,11 @@ class Selector:
     The record of the last passing run, where one is kept.
     """
 
+    status: int | None = None
+    """
+    The exit status the run ended on, once it ends.
+    """
+
     taken: set[str] = field(default_factory=set)
     """
     The test modules the run collected, each by its path.
@@ -814,6 +882,16 @@ class Selector:
             return not (self.lost or self.narrowed)
 
         return self.selection.modules <= self.whole
+
+    @property
+    def passed(self) -> bool:
+        """
+        Whether the run took every test it had to and left none failing, or
+        collected none, which leaves `pytest-testmon` no test to select.
+        """
+        return self.complete and self.status in {
+            ExitCode.NO_TESTS_COLLECTED, ExitCode.OK
+        }
 
     @property
     def whole(self) -> set[str]:
@@ -877,12 +955,6 @@ class Selector:
             return False
         return None
 
-    def pytest_report_header(self) -> str:
-        """
-        Says what the run takes beside the tests `pytest-testmon` selects.
-        """
-        return self.selection.message
-
     @hookimpl(trylast=True)
     def pytest_sessionfinish(self, exitstatus: int, session: Session):
         """
@@ -890,13 +962,14 @@ class Selector:
         from the controlling process, and hands the modules a worker of
         `pytest-xdist` collected to that process.
         """
-        config = session.config
+        config      = session.config
+        self.status = exitstatus
         if hasattr(config, "workerinput"):
             config.workeroutput |= {
                 "lost"  : sorted(self.lost),
                 "taken" : sorted(self.taken)
             }
-        elif exitstatus == ExitCode.OK and self.complete:
+        elif self.passed:
             listener = config.pluginmanager.get_plugin("reads-listener")
             self.kept.write_text(
                 (
@@ -907,6 +980,15 @@ class Selector:
                 ),
                 encoding = "utf-8"
             )
+
+    def pytest_terminal_summary(self, terminalreporter: TerminalReporter):
+        """
+        Says what the run takes beside the tests `pytest-testmon` selects,
+        in the summary, which `--no-header` and the `pytest-xdist`
+        controller leave standing, unlike the header and the collection
+        line.
+        """
+        terminalreporter.write_line(self.selection.message)
 
     @hookimpl(optionalhook=True)
     def pytest_testnodedown(self, node: object):
@@ -919,6 +1001,23 @@ class Selector:
             self.received |= Readings.model_validate(output["reads"])
         self.lost.update(output.get("lost", ()))
         self.taken.update(output.get("taken", ()))
+
+    @hookimpl(trylast=True)
+    def pytest_unconfigure(self, config: Config):
+        """
+        Stamps the record of `pytest-testmon` into the record once it
+        has written its own, where a run the task started with no further
+        arguments passed or collected nothing.
+        """
+        record = Ledger.read(self.kept)
+        data   = self.kept.with_suffix("")
+
+        if record and self.bare and self.passed and not hasattr(config, "workerinput"):
+            stamp = stamped([data.name], data.parent).get(data.name)
+            self.kept.write_text(
+                record.model_copy(update={"testmon": stamp}).model_dump_json(),
+                encoding = "utf-8"
+            )
 
 
 def cached(values: Collection[object]) -> Generator[_lru_cache_wrapper]:
@@ -971,28 +1070,27 @@ def entries(tree: Collection[str]) -> set[str]:
     } - {"."}
 
 
-def hashed(paths: Collection[str], root: Path) -> dict[str, str]:
+def main(arguments: list[str]) -> int:
     """
-    Gives each file among `paths` in the checkout at `root` the blob id `git
-    hash-object` computes for it, in one call.
+    Prints what a run of `py:affected` takes where it would collect nothing,
+    from the record at the first argument and the index at the second, so
+    the task starts no `pytest`.
 
     Returns:
-        The blob id of each path holding a file, keyed by its path.
+        0 where the run would collect nothing, and 1 where it must start.
     """
-    files = sorted(path for path in paths if (root / path).is_file())
+    kept, index = map(Path, arguments)
+    root        = Path.cwd().resolve()
+    record      = Ledger.read(kept)
+    idle        = record and record.idle(
+        root    = root,
+        testmon = kept.with_suffix(""),
+        tree    = staged(index, root)
+    )
+    if idle:
+        print(idle.message)
 
-    return dict(
-        zip(
-            files,
-            check_output(
-                ["git", "hash-object", "--stdin-paths"],
-                cwd   = root,
-                input = "\n".join(files),
-                text  = True
-            ).split(),
-            strict = True
-        )
-    ) if files else {}
+    return 0 if idle else 1
 
 
 def matched(globs: Collection[str], paths: Collection[str]) -> bool:
@@ -1033,6 +1131,11 @@ def pytest_addoption(parser: Parser):
     """
     group = parser.getgroup("reads", "the record of the files each test reads")
     group.addoption(
+        "--bare",
+        action = "store_true",
+        help   = "Whether the task started the run with no further arguments"
+    )
+    group.addoption(
         "--reads",
         help = "Where the record of the files each test reads is kept",
         type = Path
@@ -1064,6 +1167,21 @@ def staged(index: Path, root: Path) -> dict[str, str]:
         for meta, path in (entry.split("\t", 1) for entry in listing.split(
             "\0"
         ) if entry)
+    }
+
+
+def stamped(paths: Collection[str], root: Path) -> dict[str, tuple[int, int]]:
+    """
+    Reads the size and the modification time in nanoseconds of each file
+    among `paths` in the checkout at `root`.
+
+    Returns:
+        The stamp of each path holding a file, keyed by its path.
+    """
+    return {
+        path: (stat.st_size, stat.st_mtime_ns)
+        for path in paths
+        if (file := root / path).is_file() and (stat := file.stat())
     }
 
 
@@ -1136,6 +1254,7 @@ def pytest_configure(config: Config):
         record   = Ledger.read(config.option.reads)
         tree     = staged(config.option.staged, root)
         selector = Selector(
+            bare     = config.option.bare,
             filtered = config.option.markexpr != configured(config) or any(
                 entry.partition("=")[0] == "addopts"
                 for entry in config.option.override_ini or ()
@@ -1163,3 +1282,7 @@ def pytest_configure(config: Config):
         config.option.testmon_noselect    = True
 
     config.pluginmanager.register(selector, "reads-selector")
+
+
+if __name__ == "__main__":
+    exit(main(argv[1:]))

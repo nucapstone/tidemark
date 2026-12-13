@@ -118,7 +118,7 @@ export const PRESETS: Readonly<Record<string, Scale>> = {
   '--radius-m': {
     says   : meters => `Every SWOT sample within ${kilometers(meters)} of each gauge.`,
     shown  : kilometers,
-    values : [1000, 2000, 5000, 10_000, 20_000, 50_000]
+    values : [1000, 2000, 5000, 10_000]
   },
   '--threads': {
     says   : count => `${count} requests in flight at once.`,

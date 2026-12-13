@@ -197,6 +197,7 @@ export function passCard(trace: found.Trace, { card, grouping, one }: marks.Char
     ? []
     : [{ name: `Median, ${grouping.names[group]!}`, signed: true, value: found.offsetOf(peers) }]
   return card.draw({
+    from     : trace,
     hue      : grouping.hues[group]!,
     named    : new Date(trace.time),
     reading  : [...grouped, { name: 'Gauge’s offset', role: 'against', signed: true, value: one.usual }],

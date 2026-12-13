@@ -1,7 +1,7 @@
 """
-Holds `LabelCheck`, which checks the label registry at `.github/labels.toml`
-against the release-notes categories, against the palette, and against the
-shape of its own rows.
+Holds `LabelCheck`, which checks the label registry at
+`.github/settings.toml` against the release-notes categories, against the
+palette, and against the shape of its own rows.
 """
 
 from collections.abc import Iterator
@@ -15,11 +15,11 @@ from tidemark.tooling.repo.schemas  import Finding, Registry
 
 class LabelCheck(Check):
     """
-    The label registry at `.github/labels.toml` meets each rule below:
+    The label registry at `.github/settings.toml` meets each rule below:
 
     - Every label the release-notes categories name exists in the registry
     - Every registry label sits in exactly one category
-    - The file declares nothing but its rows
+    - The `labels` array holds nothing but its rows
     - A row carries a name, a description, and a color of six lowercase hex
       digits, and no other key
     - No two labels share a name or a color

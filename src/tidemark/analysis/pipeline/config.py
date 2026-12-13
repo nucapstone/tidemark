@@ -284,8 +284,13 @@ class HeadSource(StrEnum):
 
 class Height(StrEnum):
     """
-    Names the sea surface height a selection reads from a Level 2 file, each
-    member spelled as the variable JPL D-56407 names.
+    Names the sea surface height a selection reads from a Level 2
+    file, `TIDE_FREE_HEIGHT` for the water surface elevation $h_S$ that
+    `Correction.rebuilt` computes from `ssh_karin_2` and the samples table's
+    correction columns, and each other member spelled as the variable JPL
+    D-56407 names, read with the crossover correction applied, and with the
+    solid Earth, pole, and load tides left in, on the mean tide system. A
+    Level 3 height is rebuilt whatever the member.
 
     JPL D-56407 corrects `ssh_karin` for the wet troposphere with the
     satellite's radiometer and `ssh_karin_2` with a weather model, which
@@ -294,8 +299,9 @@ class Height(StrEnum):
     that reason.
     """
 
-    SSH_KARIN   = auto()
-    SSH_KARIN_2 = auto()
+    SSH_KARIN        = auto()
+    SSH_KARIN_2      = auto()
+    TIDE_FREE_HEIGHT = auto()
 
     @property
     def band(self) -> str:
@@ -303,7 +309,16 @@ class Height(StrEnum):
         Names the column of a samples table holding the quality band of
         the height.
         """
-        return f"{self}_quality"
+        return f"{self.variable}_quality"
+
+    @property
+    def variable(self) -> str:
+        """
+        Names the Level 2 variable the height is read from.
+        """
+        match self:
+            case Height.TIDE_FREE_HEIGHT: return Height.SSH_KARIN_2.value
+            case _: return self.value
 
 
 class Level(StrEnum):
@@ -394,14 +409,14 @@ class Reference(StrEnum):
         """
         Names the columns of a sample, beside its height, for which the
         heights table records the median over the samples a pass keeps,
-        meaning the height above the ellipsoid a conversion to NAVD 88
-        starts from and what each of its steps adds, and none on the
-        ellipsoid itself.
+        meaning the FES ocean tide on either reference and, on NAVD 88, the
+        height above the ellipsoid the conversion starts from and what each
+        of its steps adds.
         """
         match self:
-            case Reference.ELLIPSOID : return ()
+            case Reference.ELLIPSOID : return ("tide_fes",)
             case Reference.NAVD88    : return (
-                "frame_shift", "geoid_height", "height_ellipsoid"
+                "frame_shift", "geoid_height", "height_ellipsoid", "tide_fes"
             )
 
 
@@ -653,12 +668,15 @@ class PipelineConfig(
     a vector average over 2008 to 2016, it still publishes, at the mouth.
     """
 
-    height: Height = Height.SSH_KARIN_2
+    height: Height = Height.TIDE_FREE_HEIGHT
     """
     The sea surface height a selection reads from a Level 2 file, by
-    default `ssh_karin_2`, whose weather model leaves no void where the
-    radiometer reads land, the height Hay and colleagues read beside the
-    coast.
+    default `tide_free_height`, the water surface elevation rebuilt from `ssh_karin_2`,
+    whose weather model leaves no void where the radiometer reads land, the
+    height Hay and colleagues read beside the coast, whereas `ssh_karin` and
+    `ssh_karin_2` read the product's height with the crossover correction
+    applied, and with the solid Earth, pole, and load tides left in, on the
+    mean tide system, and a Level 3 height is rebuilt under every setting.
     """
 
     jump_cycles: Annotated[int, Field(ge=1, le=12)] = 4
@@ -743,10 +761,10 @@ class PipelineConfig(
     The fewest usable samples a level keeps of one pass at one gauge for
     that pass to give a height, by default 5 and at least 2, since one
     sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
-    three give an unstable one. A pass whose first level in `levels` falls
-    short takes the next, and one whose every level falls short gives no
-    height. `tidemark measure` reads it per pass at one gauge, for every
-    row and every quality band.
+    three give an unstable one. A level that falls short gives its pass no
+    height, and a pass whose every level falls short gives none.
+    `tidemark measure` reads it per pass at one gauge, for every row and
+    every quality band.
     """
 
     open_anchors: Names = ["NWLON_8410140", "NWLON_8411060", "NWLON_8413320"]
@@ -850,15 +868,15 @@ class PipelineConfig(
     the bootstrap's, which reads any reduction the same way.
     """
 
-    unsmoothed_reach_m: Meters = 50_000
+    unsmoothed_reach_m: Meters = 10_000
     """
     The distance in meters from a gauge within which a fetch keeps the SWOT
     samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2
     Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding
-    `radius_m` as well. The default of 50,000 meters is the radius
-    Vega-Gimenez and colleagues took their median within for this product
-    as for the 2 km one, counting a pass only where it held valid data
-    within 10 km.
+    `radius_m` as well. The default of 10,000 meters is the farthest from a
+    gauge that any reading of this product takes a sample, the radius of
+    the example the methods page opens on, so no sample past it is fetched
+    or stored.
     """
 
     window_minutes: Annotated[int, Field(ge=1)] = 30

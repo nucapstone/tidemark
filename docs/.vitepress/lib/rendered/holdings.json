@@ -482,7 +482,7 @@
                     },
                     {
                         "holds" :
-                            "The crossover correction in meters, which the product computes and adds to no height",
+                            "The crossover correction in meters, which the product computes and adds to no height, empty wherever `height_cor_xover_qual` does not read good",
                         "name"  : "height_cor_xover",
                         "held"  : {"l2": "variable"}
                     },
@@ -531,7 +531,7 @@
                     },
                     {
                         "holds" :
-                            "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide",
+                            "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide, empty wherever the Expert file's `ancillary_surface_classification_flag` reads neither open ocean nor floating ice, since the product gives the load tide alone there",
                         "name"  : "ocean_tide_fes",
                         "held"  : {"l2": "expert"}
                     },

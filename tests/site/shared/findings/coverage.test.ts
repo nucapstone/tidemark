@@ -111,7 +111,7 @@ describe('the fate of every look due', () => {
     const held   = LOOKED.filter(look => look.seen).filter(look => firsts.has(look.station))
       .filter(look => !paired.has(`${look.station} ${schedule.cycleOf(look.time)} ${look.pass_number}`))
     const before = held.filter(look => look.time < Math.min(...firsts.get(look.station)!.map(trace => Date.parse(trace.time))))
-    expect([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired]).toStrictEqual([955, 78])
+    expect([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired]).toStrictEqual([1159, 625])
     expect([before.length, held.length - before.length]).toStrictEqual([coverage.FATE_TOTALS.before, coverage.FATE_TOTALS.unpaired])
   })
 

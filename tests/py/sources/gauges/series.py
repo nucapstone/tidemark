@@ -1,4 +1,6 @@
 """
+
+
 Pins each gauge's water level series, covering the range a fetch asks
 the NERACOOS ERDDAP for from what the gauge holds, the ranges it joins on
 disk, the columns it asks for, where each answer lands and which ranges it
@@ -9,6 +11,7 @@ order they land, the windows and the reruns a USGS gauge asks the USGS Water
 Data API for, the revisions each source records, the seed a release gives,
 and the frame the saved ranges and a provided file make together.
 """
+
 
 from collections.abc    import Callable, Mapping, Sequence
 from common.series      import fresh, saved, saved_air, saved_levels, utc, whole_month
@@ -249,10 +252,10 @@ def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
     """
     Asserts that a gauge holding a reading on each of the first three days
     of June, whose dataset the ERDDAP now answers every tally and query of
-    with no reading, reads each of its days as differing and asks for them,
-    on a rerun or under `refresh` alike, keeps every reading it holds, since
-    an empty answer would read as their removal, and records none of those
-    days as revised, since the answer replaced nothing.
+    with no reading, reads no day as differing, since a day the ERDDAP no
+    longer serves is no correction, asks only for the tally of each month
+    and, under `refresh`, the whole series, keeps every reading it holds,
+    and records none of those days as revised.
     """
     covered = Range.whole(utc(2025, 6, 5))
     saved(
@@ -263,8 +266,7 @@ def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
     answers = [
         *([erddap_info()] if refresh else []),
         erddap_nothing(),
-        erddap_nothing(),
-        erddap_nothing()
+        *([erddap_nothing()] if refresh else [])
     ]
     answering(ErddapRecord, *answers)
     fetched = bath.fetch(refresh=refresh)
@@ -276,9 +278,109 @@ def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
     assert len(answering.calls(ErddapRecord)) == len(answers)
     assert sum(
         "orderByCount" in call["url"] for call in answering.calls(ErddapRecord)
-    ) == 2
+    ) == 1
     assert bath.ranges.held == [covered]
     assert Replacements.read(bath.directory).root == []
+
+
+@mark.parametrize(
+    "refresh",
+    [param(False, id="a rerun"), param(True, id="a refresh")]
+)
+def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime,
+    refresh   : bool
+):
+    """
+    Asserts that a gauge holding a reading on each of the first three days
+    of June, whose ERDDAP answers the first and the third day as it did, the
+    second with no reading, and a fourth day with one, on a rerun or under
+    `refresh` alike, keeps the reading of the second day beside the new one
+    and counts only the readings the ERDDAP answered as added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    minutes = [0, 60 * 48, 60 * 72]
+    answering(
+        ErddapRecord,
+        *[erddap_info()] if refresh else [],
+        *tallied(erddap_readings([0.2, 0.5, 0.7], minutes)),
+        erddap_series(*([0.2, 0.5, 0.7], minutes) if refresh else ([0.7], minutes[2:]))
+    )
+
+    assert bath.fetch(refresh=refresh).added == (3 if refresh else 1)
+    assert (
+        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        .sort()
+        .to_list()
+    ) == [
+        0.2, 0.3, 0.5, 0.7
+    ]
+
+
+def test_a_dataset_publishing_other_columns_and_no_reading_keeps_every_reading(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the
+    first three days of June, whose dataset now publishes a flag column
+    `manifest.json` does not record and whose answer holds no reading, keeps
+    all three readings and counts none as added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(ErddapRecord, erddap_info(flagged=True), erddap_nothing())
+
+    assert bath.fetch(refresh=True).added == 0
+    assert (
+        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        .sort()
+        .to_list()
+    ) == [0.2, 0.3, 0.5]
+
+
+def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the
+    first three days of June, whose dataset now publishes a flag column
+    `manifest.json` does not record and whose answer omits the second day,
+    keeps the reading of the second day beside the answered ones, leaves the
+    flag column empty there, and counts only the answered readings as added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(
+        ErddapRecord,
+        erddap_info(flagged=True),
+        erddap_series([0.2, 0.5], [0, 60 * 48], qartod_qc_rollup=[3, 1])
+    )
+    assert bath.fetch(refresh=True).added == 2
+
+    kept = (
+        bath.ranges.inside(Range.whole(frozen))
+            .collect()
+            .sort("time")
+    )
+
+    assert kept["navd88_meters"].to_list() == [0.2, 0.3, 0.5]
+    assert kept["qartod_qc_rollup"].to_list() == [3, None, 1]
 
 
 def test_a_fetch_counts_the_days_before_the_newest_ones_reaching_past_it_as_revised(
@@ -1774,7 +1876,7 @@ def test_a_provided_file_replaces_the_erddap_across_a_stretch_of_its_readings(
         param(
             {0: 0.2, 2: 0.5, 3: 0.7},
             1,
-            [Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))],
+            [],
             id = "a day the ERDDAP no longer answers"
         ),
         param(
@@ -1804,10 +1906,9 @@ def test_a_refresh_records_each_day_before_the_newest_whose_tally_changed(
     `levels` names, compares the ERDDAP's tallies with its own and then
     asks for the whole series, removes each range it held once the answer
     is saved, and records as revised each day before the newest reading's
-    day whose tally changed, a day the ERDDAP no longer answers among them
-    since the whole answer removes its reading, whereas a day whose tally
-    held, the newest reading's own day, and a day the ERDDAP added after it
-    stay out.
+    day whose tally changed, whereas a day whose tally held, the newest
+    reading's own day, a day the ERDDAP added after it, and a day it no
+    longer answers, whose reading the gauge keeps, stay out.
     """
     saved(
         series   = bath,
@@ -2088,6 +2189,41 @@ def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
 
     assert loaded.is_empty()
     assert loaded.columns == SeriesSchema.columns()
+
+
+def test_a_refresh_replaces_every_reading_of_a_day_the_erddap_still_answers(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the first
+    three days of June, whose ERDDAP answers the first day with one reading
+    six minutes later, the second with no reading, and the third as it did,
+    keeps the reading of the second day and none the first day held.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    minutes = [6, 60 * 48]
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        *tallied(erddap_readings([0.25, 0.5], minutes)),
+        erddap_series([0.25, 0.5], minutes)
+    )
+
+    bath.fetch(refresh=True)
+
+    assert (
+        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        .sort()
+        .to_list()
+    ) == [
+        0.25, 0.3, 0.5
+    ]
 
 
 def test_a_refusal_other_than_an_empty_range_raises_and_leaves_no_range(
@@ -3663,6 +3799,8 @@ def test_a_series_reads_and_pins_its_readings_up_to_its_through(
 
 
 """
+
+
 The QARTOD codes of two readings of Bath as the ERDDAP grades them at a
 fetch, the newest of them not yet evaluated by the spike test or the rate
 of change test.

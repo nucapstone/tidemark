@@ -9,17 +9,18 @@ every gauge holds.
 """
 
 from common.matchup import BATH, FAIL, GOOD, Paired, flagged
-from common.peaks   import gauged, growth, matched
+from common.peaks   import gauged, growth, kept, matched
 from common.series  import utc
 from polars         import DataFrame, Float64, Int64, String
 from pytest         import approx, mark, param
 
 from tidemark.analysis.matchup.pairing import Pairing, headed
-from tidemark.analysis.pipeline.config import Head, HeadSource, PipelineConfig
+from tidemark.analysis.pipeline.config import Head, HeadSource, Level, PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, QartodFlag
 from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.series    import ErddapSeries
 from tidemark.sources.storage.store    import Snapshot, Store
+from tidemark.sources.swot.frames      import Temporality
 
 pytestmark = mark.reads("src/tidemark")
 
@@ -44,6 +45,8 @@ def test_a_gauge_with_no_series_fetched_pairs_no_pass(data: Store):
             "cycle_number"       : [1],
             "height_navd88_2010" : [1.0],
             "pass_number"        : [0],
+            "product"            : [Level.L3],
+            "stream"             : [Temporality.REPROC],
             KEY    : [BATH],
             "time" : [utc(2025, 6, 1, 0, 0)]
         }
@@ -209,8 +212,10 @@ def test_a_pair_holds_the_pass_the_level_and_the_residual(paired: Paired):
         "height_navd88_2010" : 1.0,
         "level_navd88"       : approx(0.2),
         "pass_number"        : 0,
+        "product"            : Level.L3,
         "residual"           : approx(0.8),
         "station"            : BATH,
+        "stream"             : Temporality.REPROC,
         "time"               : None
     }
 
@@ -241,6 +246,8 @@ def test_over_levels_a_gauge_across_the_step_it_is_given(data: Store):
     """
     heights = DataFrame(
         {
+            "product"            : [Level.L3] * 2,
+            "stream"             : [Temporality.REPROC] * 2,
             "cycle_number"       : [1, 1],
             "height_navd88_2010" : [1.0, 1.0],
             "pass_number"        : [0, 0],
@@ -278,6 +285,8 @@ def test_over_pairs_a_gauge_with_the_heads_of_its_own_passes(data: Store):
             "cycle_number"       : [1],
             "height_navd88_2010" : [1.0],
             "pass_number"        : [0],
+            "product"            : [Level.L3],
+            "stream"             : [Temporality.REPROC],
             KEY    : [BATH],
             "time" : [utc(2025, 6, 1, 0, 2)]
         }
@@ -344,13 +353,17 @@ def test_pairing_the_passes_over_more_gauges_grows_by_less_than_their_series(
     data: Store
 ):
     """
-    Asserts that the memory the pairings step holds pairing the passes over
-    160 gauges exceeds what it holds over 40 of those gauges by less than
-    half what the series of the 120 added gauges take, so `Pairing.over`
-    lets go of a gauge's readings once its pairs are read rather than
-    holding them until the last gauge's are.
+    Asserts that pairing the passes over 160 gauges instead of 40 of them
+    raises the memory the pairings step holds by less than `kept`, the
+    same step holding every gauge's readings, raises it by, less half what
+    the series of the 120 added gauges take, so `Pairing.over` releases a
+    gauge's readings once its pairs are read rather than holding them until
+    the last gauge's are, at any core count, and that `kept` itself raises
+    it by more than that half.
     """
-    series = gauged(160)
-    root   = str(Store.repository())
+    added = 120 * gauged(160) / 2
+    root  = str(Store.repository())
+    held  = growth(kept, 160, root) - growth(kept, 40, root)
 
-    assert growth(matched, 160, root) - growth(matched, 40, root) < 120 * series / 2
+    assert held > added
+    assert growth(matched, 160, root) - growth(matched, 40, root) < held - added

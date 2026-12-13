@@ -5,7 +5,7 @@ import path           from 'node:path'
 import { get, ls, put, rm }                 from 'cacache'
 import { beforeEach, describe, expect, vi } from 'vitest'
 
-import manifest              from '../../../../package.json' with { type: 'json' }
+import manifest              from '../../../../docs/package.json' with { type: 'json' }
 import { Cards, TOUCH_ICON } from '../../../../docs/.vitepress/lib/shared/preview/cards.ts'
 import * as preview          from '../../../../docs/.vitepress/lib/shared/preview/preview.ts'
 import { test }              from '../../common/harness/checkout.ts'
@@ -83,7 +83,7 @@ describe('the cache a build keeps', () => {
       const { root } = checkout()
       const cache    = path.join(root, 'cache')
       const pinned   = (['satori', '@resvg/resvg-js', 'sharp'] as const)
-        .map(name => `${name}@${manifest.devDependencies[name]}`)
+        .map(name => `${name}@${manifest.catalog[name]}`)
         .join(' ')
       await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
       const keys = await Promise.all([...SHOWN.values()].map(async shown =>

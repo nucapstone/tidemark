@@ -10,10 +10,10 @@ from common.services import Answered, Answering
 from datetime        import UTC, date, datetime
 from numpy           import array, degrees
 from polars          import DataFrame
-from pytest          import approx, fixture, mark, raises
+from pytest          import approx, fixture, mark, param, raises
 
 from tidemark.analysis.geodesy.geoid        import GeoidGrid
-from tidemark.analysis.geodesy.motion       import MidasTable
+from tidemark.analysis.geodesy.motion       import MidasTable, Velocity
 from tidemark.analysis.geodesy.realizations import FrameChange
 from tidemark.analysis.pipeline.config      import PipelineConfig
 from tidemark.sources.services.schemas      import Fetched
@@ -162,6 +162,35 @@ def test_every_pass_at_a_gauge_reads_one_station_by_its_own_instant(table: Midas
     assert moved["land_shift"][1] == approx(2 * moved["land_shift"][0])
 
 
+def test_the_land_shift_carries_the_sigma_of_the_rate_over_the_years_it_covers(
+    table: MidasTable
+):
+    """
+    Asserts that a pass measured ten years after `GeoidGrid.EPOCH` and
+    one measured five years before it each carry the chosen station's rate
+    uncertainty times those years as the uncertainty of their land shift.
+    """
+    frame = DataFrame(
+        {
+            "height_navd88" : [1.0, 1.0],
+            "latitude"      : [44.0, 44.0],
+            "longitude"     : [-69.0, -69.0],
+            "time"          : [
+                datetime(2020, 1, 1, tzinfo=UTC),
+                datetime(2005, 1, 1, tzinfo=UTC)
+            ]
+        }
+    )
+    moved = table.to_reference(PipelineConfig(), frame)
+    sigma = table.chosen(
+        PipelineConfig(),
+        frame.select("latitude", "longitude").unique()
+    )["rate_up_sigma"].item()
+
+    assert sigma > 0
+    assert moved["land_shift_sigma"].to_list() == approx([10 * sigma, 5 * sigma])
+
+
 def test_the_land_shift_reads_the_station_rate_in_nad83_since_the_geoid_epoch(
     table: MidasTable
 ):
@@ -189,6 +218,44 @@ def test_the_land_shift_reads_the_station_rate_in_nad83_since_the_geoid_epoch(
     assert moved["rate_up_nad83"] == approx(0.002 + drift)
     assert moved["land_shift"] == approx(-(0.002 + drift) * (2020.0 - GeoidGrid.EPOCH))
     assert moved["height_navd88_2010"] == approx(1.0 + moved["land_shift"])
+
+
+@mark.parametrize(
+    ("recorded", "expected"),
+    [param(0.0005, 0.005, id="recorded"), param(None, None, id="not recorded")]
+)
+def test_a_recorded_velocity_gives_the_sigma_its_record_holds(
+    expected : float | None,
+    recorded : float | None
+):
+    """
+    Asserts that a pass reading its land motion from a recorded velocity
+    takes the uncertainty the record gives the rate, and none where the
+    record holds none.
+    """
+    table = MidasTable(
+        velocities = frozendict(
+            BRU6 = Velocity(
+                gauges        = ("Hohonu_tide_Bath_ME",),
+                rate_up       = 0.001,
+                rate_up_sigma = recorded
+            )
+        )
+    )
+    moved = table.to_reference(
+        PipelineConfig(),
+        DataFrame(
+            {
+                "height_navd88" : [1.0],
+                "latitude"      : [44.0],
+                "longitude"     : [-69.0],
+                "station"       : ["Hohonu_tide_Bath_ME"],
+                "time"          : [datetime(2020, 1, 1, tzinfo=UTC)]
+            }
+        )
+    )
+
+    assert moved["land_shift_sigma"].item() == (expected and approx(expected))
 
 
 def test_the_table_reads_each_station_with_its_longitude_within_180_degrees(

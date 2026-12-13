@@ -12,7 +12,7 @@ A word that names what a command or a task does keeps that one meaning on every 
 
 ## Labels
 
-A label is one sea-and-tide emoji, a one-word name, a hex distinct from every existing label, and a one-line description, declared in `.github/labels.toml` and synced to the repository through `mise run gha:sync:labels`. The registry is the only place they are written down, and `gh label list --repo nucapstone/tidemark` shows the live set.
+A label is one sea-and-tide emoji, a one-word name, a hex distinct from every existing label, and a one-line description, declared in `.github/settings.toml` and synced to the repository through `mise run gha:sync:labels`. The registry is the only place they are written down, and `gh label list --repo nucapstone/tidemark` shows the live set.
 
 | **Part** | **Rule** |
 |---|---|
@@ -38,6 +38,7 @@ A label is one sea-and-tide emoji, a one-word name, a hex distinct from every ex
 | Shared helper | Lives in the subpackage closer to the data it handles rather than in a `utils` module, because a `utils` name says nothing about what a reader will find there | |
 | Analysis step | A function in the subpackage of what it produces whose parameter names name its inputs, `config` among them, driven from `tidemark.analysis.pipeline` per `.claude/docs/reproducibility.md` | `anchors`, `crossings`, `counts` |
 | Config field | One field of `PipelineConfig` in `tidemark.analysis.pipeline.config` per analytic choice, in `snake_case`, matching the `[tool.tidemark]` key of the same name in kebab-case | `radius_m` for `radius-m` |
+| Release tar | One `Pack` member per body of files a command writes under `data/`, its value naming the tar `<value>.tar.zst`: the service its files come from where two services share a directory under `data/`, that directory where one service fills it, the service then the product, hyphenated, where one service fills two tars, `swot` then the product for each SWOT file a fetch keeps, and `catalog` for the answers the station catalog is rebuilt from, as `Pack` sets out | `coast.tar.zst`, `coops.tar.zst`, `coops-predictions.tar.zst`, `gnss.tar.zst`, `swot-expert.tar.zst` |
 
 ## CLI Subcommands
 
@@ -69,5 +70,5 @@ The `tidemark` command is the cyclopts `App` declared as `app = App(...)` in `sr
 - A USGS key is never a `TIDEMARK_` variable either, because USGS's own `dataretrieval` clients for Python and R read it from `API_USGS_PAT`, so one export serves all three, and every request to the API reads that variable ahead of the `api.waterdata.usgs.gov` entry `tidemark login usgs` writes, in the order `UsgsLogin.sources` declares
 - Code that resolves that path calls `earthaccess.auth.netrc_path()` rather than composing it, since the library's own docstring gives it as the `NETRC` variable where that is set and otherwise `~/.netrc` here and `~/_netrc` on Windows, whereas prose and a message a reader sees may still name the default they most likely have
 - Writing one belongs to `tidemark login earthdata` rather than to `earthaccess`, since `Auth._environment` takes no `persist` argument and only `Auth._interactive` honors one. The command therefore writes the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, creates `~/.urs_cookies` and `~/.dodsrc` where either is missing, as `Auth._persist_user_credentials` does, and reads the entry back through the library so the two stay equivalent. It changes only the lines of that entry, through `NetrcFile` in `tidemark.sources.credentials.entries`, since `tinynetrc` rewrites the whole file on a save
-- The cache variables in `.mise/config.toml`'s `[env]` block (*`BUN_INSTALL_CACHE_DIR`, `HOOKS_STATE_DIR`, `NODE_COMPILE_CACHE`, `PLAYWRIGHT_BROWSERS_PATH`, `PROSE_CACHE_DIR`, `PYTHONPYCACHEPREFIX`*) route every tool's cache under `.cache/<tool>/`, and a new tool that writes a cache joins that block or the `[tool.*]` table that names its directory rather than writing beside the source
+- The cache variables in `.mise/config.toml`'s `[env]` block (*`BUN_INSTALL_CACHE_DIR`, `HOOKS_STATE_DIR`, `NODE_COMPILE_CACHE`, `PROSE_CACHE_DIR`, `PYTHONPYCACHEPREFIX`*) route every tool's cache under `.cache/<tool>/`, and a new tool that writes a cache joins that block or the `[tool.*]` table that names its directory rather than writing beside the source
 - `HAMILTON_CACHE_DIR` names the directory `Graph.destination` locates the analysis graph's cache in, which is `.cache/hamilton/` where the variable is unset or empty. It takes the `_CACHE_DIR` shape of those variables rather than a `TIDEMARK_` prefix, since it moves a cache rather than a setting. Hamilton itself reads no variable for its cache, so a replay sets it for each check it runs at once, under the clone's `.cache/hamilton/<check>/`

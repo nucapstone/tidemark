@@ -665,11 +665,11 @@ def heights(
     stations  : StationFrame
 ) -> PassHeightFrame:
     """
-    Reduces each pass at each gauge to one height on the reference the
-    settings name, read from the samples of the first level `levels` names
-    that keeps `min_samples` usable samples, Level 3 ahead of Level 2 by
-    default, and not at all where no level does, beside where the gauge sits
-    across the pass.
+    Reduces each pass at each gauge to one height on the reference
+    the settings name, once for each level `levels` names that keeps
+    `min_samples` usable samples of it, and not at all where no level does,
+    beside the stream the level's product was processed in and where the
+    gauge sits across the pass, so no row mixes two levels or two streams.
 
     On NAVD 88, each sample's height above the WGS 84 ellipsoid is read
     as its height in ITRF2014, as `FrameChange` sets out. Before the pass
@@ -728,12 +728,14 @@ def heights(
             "cycle_number" : cycle,
             "pass_number"  : number,
             "product"      : product,
+            "stream"       : stream,
             KEY            : station
         }
         | reduced
-        for (station, cycle, number, product), part in taken.partition_by(
+        for (station, cycle, number, product, stream), part in taken.partition_by(
             *keys,
             "product",
+            "stream",
             as_dict        = True,
             maintain_order = True
         ).items()
@@ -763,7 +765,7 @@ def heights(
             passes.join(stations.select(KEY, "latitude", "longitude"), on=KEY)
         )
 
-    return PassHeightSchema.stacked([passes]).sort(KEY, "time")
+    return PassHeightSchema.stacked([passes]).sort(KEY, "time", "product")
 
 
 @Process(

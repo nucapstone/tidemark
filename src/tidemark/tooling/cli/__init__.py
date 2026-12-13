@@ -26,6 +26,7 @@ from tidemark.tooling.cli.login     import aviso, earthdata, usgs
 from tidemark.tooling.cli.measure   import measure
 from tidemark.tooling.cli.pack      import pack
 from tidemark.tooling.cli.present   import present
+from tidemark.tooling.cli.replay    import replay
 from tidemark.tooling.cli.run       import run
 from tidemark.tooling.cli.schedule  import schedule
 from tidemark.tooling.cli.update    import update
@@ -63,6 +64,7 @@ app.command(
 app.command(measure)
 app.command(pack)
 app.command(present)
+app.command(replay)
 app.command(run)
 app.command(schedule)
 app.command(update)

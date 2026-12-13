@@ -144,7 +144,7 @@ describe('the well of the card', () => {
 
   test('counts one step in the singular', async () => {
     const drawn = graph()
-    await drawn.point('traces')
+    await drawn.point('hourly')
     expect(row('Read by')).toBeUndefined()
     expect(card()!.querySelector('[data-side] [title]')!.getAttribute('title'))
       .toBe('Reads 3 steps')

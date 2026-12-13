@@ -237,8 +237,9 @@ class Gathered:
 
         Returns:
             Each column the row carries beside its gauge and its pass, under
-            the column's name, empty where the level states no random error,
-            or none where the reduction gives no height.
+            the column's name, empty where the level states no random error
+            or no sample kept holds the term, or none where the reduction
+            gives no height.
         """
         kept   = self.clipped(config).kept()
         height = float(kept.center(config))
@@ -281,7 +282,10 @@ class Gathered:
             ),
 
             config.reference.column: height
-        } | {name: float(median(values)) for name, values in kept.terms.items()}
+        } | {
+            name: float(nanmedian(values)) if isfinite(values).any() else None
+            for name, values in kept.terms.items()
+        }
 
         return row | {"uncertainty": row[config.uncertainty.column]}
 

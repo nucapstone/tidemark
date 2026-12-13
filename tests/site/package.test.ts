@@ -2,10 +2,10 @@ import { fileURLToPath }        from 'node:url'
 import stylelint                from 'stylelint'
 import { describe, expect, it } from 'vitest'
 
-import manifest            from '../../package.json' with { type: 'json' }
+import config              from '../../docs/.vitepress/config/stylelint.json' with { type: 'json' }
 import { CURVED, EASINGS } from './common/sheet/curves.ts'
 
-const { rules } = manifest.stylelint
+const { rules } = config
 
 /**
  * The rule of each problem Stylelint finds in the sheet at `sheet`, one of the
@@ -15,6 +15,7 @@ const { rules } = manifest.stylelint
 const refusing = async (css: string, sheet = '../../docs/.vitepress/theme/styles/sheet.css'): Promise<string[]> => {
   const { results: [linted] } = await stylelint.lint({
     code         : `.a { ${css}; }`,
+    configFile   : fileURLToPath(new URL('../../docs/.vitepress/config/stylelint.json', import.meta.url)),
     codeFilename : fileURLToPath(new URL(sheet, import.meta.url))
   })
   return linted!.warnings.map(warning => warning.rule)

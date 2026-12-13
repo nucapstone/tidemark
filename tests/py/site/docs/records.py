@@ -202,8 +202,8 @@ def test_the_identity_marks_table_names_each_mark_beside_the_colors_it_sets(
     """
     rendered = tabled(identity, "emblems")
 
-    assert "| `docs/assets/title.svg` | The name with the monogram as its m" in rendered
-    assert "| `docs/assets/touch.svg` | The monogram alone in Cararra" in rendered
+    assert "| `docs/assets/identity/title.svg` | The name with the monogram" in rendered
+    assert "| `docs/assets/identity/touch.svg` | The monogram alone" in rendered
     assert "`ground` `#f2f1ee`, `toronto` `#5069ad` |" in rendered
 
 

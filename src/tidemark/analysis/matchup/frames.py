@@ -25,7 +25,7 @@ from tidemark.analysis.pipeline.config import Level, Variant
 from tidemark.analysis.tides.frames    import ConstituentFrame, GapFrame, OutageFrame, TideReadSchema
 from tidemark.sources.gauges.frames    import Instant, KEY, TableSchema, catalog_key
 from tidemark.sources.gauges.ratings   import Tier
-from tidemark.sources.swot.frames      import PassHeightSchema
+from tidemark.sources.swot.frames      import PassHeightSchema, produced, streamed
 
 
 def rated() -> Any:
@@ -235,9 +235,10 @@ class JumpSchema(TableSchema):
 
 class PairSchema(TideReadSchema):
     """
-    The pairs table, one row for each pass at each gauge whose readings on
-    either side of the pass sit within the window, beside the gauge's level
-    interpolated to the pass's instant.
+    The pairs table, one row for each pass at each gauge and each level
+    its height was read from whose readings on either side of the pass sit
+    within the window, beside the gauge's level interpolated to the pass's
+    instant.
     """
 
     gauge_navd88: float = Field(
@@ -314,15 +315,17 @@ class ProductSchema(TableSchema):
 
 class ResidualSchema(TableSchema):
     """
-    The residuals table, one row for each gauge with a paired pass,
-    summarizing the residuals of the passes the screen keeps beside the
-    lab's rating of the gauge.
+    The residuals table, one row for each gauge and each product and stream
+    holding a paired pass there, summarizing the residuals of those passes
+    the screen keeps beside the lab's rating of the gauge, so no row mixes
+    two products or two streams of one.
     """
 
     anchor: bool = Field(
         description = (
             "Whether an agency established the gauge's vertical reference, so "
-            "its residual measures SWOT's own error"
+            "its residual holds SWOT's error beside the error of the gauge's tie "
+            "to NAVD 88"
         )
     )
     bias: float = Field(
@@ -344,6 +347,15 @@ class ResidualSchema(TableSchema):
         ge       = 0,
         nullable = True
     )
+    level_sigma: float = Field(
+        description = (
+            "The uncertainty in meters of the level an anchor's median residual reads, "
+            "from its land shift, GEOID18, its NAVD 88 offset where the catalog states "
+            "that uncertainty, and the spread of its residuals, empty at a target"
+        ),
+        ge       = 0,
+        nullable = True
+    )
     mad: float = Field(
         description =
             "The median absolute deviation of the gauge's residuals, in meters",
@@ -359,7 +371,8 @@ class ResidualSchema(TableSchema):
         description = "The passes paired with the gauge that the screen keeps",
         ge          = 1
     )
-    rmsd: float = Field(
+    product : str   = produced()
+    rmsd    : float = Field(
         description =
             "The root-mean-square difference of the gauge's residuals, in meters",
         ge = 0
@@ -373,6 +386,7 @@ class ResidualSchema(TableSchema):
         ge = 0
     )
     station   : str  = catalog_key()
+    stream    : str  = streamed()
     tier      : str  = rated()
     uncertain : bool = Field(
         description = (
@@ -383,10 +397,10 @@ class ResidualSchema(TableSchema):
 
     class Config:
         """
-        Refuses a second row for one gauge.
+        Refuses a second row for one product and stream at one gauge.
         """
 
-        unique = [KEY]
+        unique = [KEY, "product", "stream"]
 
 
 class ScreenSchema(TableSchema):
@@ -427,7 +441,8 @@ class DepartureSchema(ProductSchema):
     anchor: bool = Field(
         description = (
             "Whether an agency established the gauge's vertical reference, so "
-            "its departure measures SWOT's own error"
+            "its departure, taken less the gauge's own median, holds SWOT's error "
+            "about it"
         )
     )
     band: str = Field(
@@ -445,8 +460,8 @@ class DepartureSchema(ProductSchema):
     )
     residual_mad: float = Field(
         description = (
-            "The median absolute deviation in meters of the gauge's residuals, one "
-            "height per pass, as the residuals table reports it"
+            "The median absolute deviation in meters of the gauge's residuals on the "
+            "same level that the screen keeps, one height per pass"
         ),
         nullable = True
     )

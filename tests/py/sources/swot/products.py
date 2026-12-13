@@ -17,7 +17,7 @@ from tidemark.sources.swot.example     import Example
 from tidemark.sources.swot.products    import Painted, Product, Products, Spots
 from tidemark.sources.swot.samples     import Samples
 
-pytestmark = mark.usefixtures("shelved")
+pytestmark = [mark.reads("pyproject.toml"), mark.usefixtures("shelved")]
 
 SIZES = {"expert": 300_000, "level3": 5_180_000, "unsmoothed": 3_020_000}
 """
@@ -196,9 +196,9 @@ def test_the_table_sets_each_product_beneath_its_caption(catalog: Catalog):
     assert table.splitlines()[2:] == [
         "| Level 2 Expert | *PO.DAAC's OPeNDAP service* | 2 km | 50 km "
         "| *About 0.3 MB* |",
-        "| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 50 km "
+        "| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 10 km "
         "| *About 3.0 MB* |",
-        "| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 50 km "
+        "| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 10 km "
         "| *About 5.2 MB* |"
     ]
 
