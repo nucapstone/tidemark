@@ -39,6 +39,20 @@
         "year"    : "2018"
     },
     {
+        "authors" : "Cameron et al.",
+        "journal" : "Journal of Business & Economic Statistics",
+        "key"     : "cameron2011",
+        "title"   : "Robust Inference With Multiway Clustering",
+        "year"    : "2011"
+    },
+    {
+        "authors" : "Candès et al.",
+        "journal" : "Journal of the ACM",
+        "key"     : "candes2011",
+        "title"   : "Robust Principal Component Analysis?",
+        "year"    : "2011"
+    },
+    {
         "authors" : "Chen et al.",
         "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
         "key"     : "chen2026",
@@ -172,6 +186,13 @@
         "title"   :
             "Absolute Calibration in Bass Strait, Australia: TOPEX, Jason-1 and OSTM/Jason-2",
         "year"    : "2011"
+    },
+    {
+        "authors" : "Zhou et al.",
+        "journal" : "2010 IEEE International Symposium on Information Theory",
+        "key"     : "zhou2010",
+        "title"   : "Stable Principal Component Pursuit",
+        "year"    : "2010"
     },
     {
         "authors" : "Zhu et al.",

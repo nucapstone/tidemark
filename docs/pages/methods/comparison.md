@@ -84,12 +84,6 @@ The correction leaves the reduction, the radius, the tide difference at Seavey I
 
 The ridge weights across gauges, a per-gauge Kalman consensus, and two factor models of the same error each moved datums at the outside gauges beyond their standard errors. [#596](https://github.com/nucapstone/tidemark/issues/596) holds the correction, and [Corrections That Did Not Hold](../findings/corrections.md) lists the tries beside it.
 
-[^candes2011]: Candès et al. 2011. "Robust Principal Component Analysis?" *Journal of the ACM* 58(3): 1-37. <https://doi.org/10.1145/1970392.1970395>
-
-[^zhou2010]: Zhou et al. 2010. "Stable Principal Component Pursuit." *2010 IEEE International Symposium on Information Theory*: 1518-1522. <https://doi.org/10.1109/ISIT.2010.5513535>
-
-[^cameron2011]: Cameron et al. 2011. "Robust Inference With Multiway Clustering." *Journal of Business & Economic Statistics* 29(2): 238-249. <https://doi.org/10.1198/jbes.2010.07136>
-
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
 
 [^fan2026]: Fan et al. 2026. "Assessing the Consistency of Coastal Sea Surface Height Measurements From SWOT Altimetry and Tide Gauges Along the U.S. East Coast." *Acta Geodynamica et Geomaterialia* 23(3): 393–402. <https://doi.org/10.13168/agg.2026.0026>
@@ -101,3 +95,9 @@ The ridge weights across gauges, a per-gauge Kalman consensus, and two factor mo
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 
 [^szpilka2016]: Szpilka et al. 2016. "Improvements for the Western North Atlantic, Caribbean and Gulf of Mexico ADCIRC Tidal Database (EC2015)." *Journal of Marine Science and Engineering* 4(4): 72. <https://doi.org/10.3390/jmse4040072>
+
+[^candes2011]: Candès et al. 2011. "Robust Principal Component Analysis?" *Journal of the ACM* 58(3): 1–37. <https://doi.org/10.1145/1970392.1970395>
+
+[^zhou2010]: Zhou et al. 2010. "Stable Principal Component Pursuit." *2010 IEEE International Symposium on Information Theory*: 1518–1522. <https://doi.org/10.1109/ISIT.2010.5513535>
+
+[^cameron2011]: Cameron et al. 2011. "Robust Inference With Multiway Clustering." *Journal of Business & Economic Statistics* 29(2): 238–249. <https://doi.org/10.1198/jbes.2010.07136>

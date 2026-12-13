@@ -1444,6 +1444,16 @@
                 },
                 {
                     "does"     :
+                        "Fit the error each pass shares across the gauges it crosses, from each cycle's earlier passes and the other gauges' readings of the same pass alone, and set its negative beside each residual",
+                    "items"    : [],
+                    "runs"     : ["Shared.read"],
+                    "settings" : [
+                        {"default": true, "name": "shared_pass"},
+                        {"default": 3.0, "name": "max_deviations"}
+                    ]
+                },
+                {
+                    "does"     :
                         "Fit the tide to each kept gauge's readings and read the gauge from that tide at every pass",
                     "items"    : [],
                     "runs"     : ["TidePairs.fitted"],
@@ -1505,7 +1515,7 @@
                 "`stream`, where filled, is `forward` or `reproc`",
                 "`tide_error`, where filled, is 0 or more",
                 "Only `stream`, `tide_error`, `tide_level_navd88`, `high_water_minutes`, and `tide_navd88` may be empty",
-                "It carries exactly its 15 columns, each of its declared type"
+                "It carries exactly its 16 columns, each of its declared type"
             ]
         },
 
@@ -2385,8 +2395,8 @@
                 "`uncertainty_swot`, where filled, is 0 or more",
                 "`gap_minutes` is 0 or more",
                 "`tide_error`, where filled, is 0 or more",
-                "`cycle_number`, `pass_number`, `height_ellipsoid`, `height_navd88_2010`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, `time_start`, `gap_minutes`, `gauge_navd88`, `level_navd88`, `residual`, `northbound`, and `screened` are never empty",
-                "It carries exactly its 39 columns, each of its declared type"
+                "`cycle_number`, `pass_number`, `height_ellipsoid`, `height_navd88_2010`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, `time_start`, `gap_minutes`, `gauge_navd88`, `level_navd88`, `residual`, `shared`, `northbound`, and `screened` are never empty",
+                "It carries exactly its 40 columns, each of its declared type"
             ]
         },
 

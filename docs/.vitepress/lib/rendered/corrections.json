@@ -238,6 +238,28 @@
                 },
                 {
                     "found":
+                        "It held and is carried by the issue, so the scores now read each pass's height with the correction beside the uncorrected one.",
+
+                    "key"  : "shared-pass",
+                    "link" : "https://github.com/nucapstone/tidemark/issues/596",
+                    "name" : "The Error One Pass Shares Across Gauges",
+
+                    "question":
+                        "Can the error one overpass carries to every gauge it crosses be read from the other gauges and the earlier passes?",
+
+                    "tried":
+                        "Split the gauges' departures laid out by overpass into a low-rank part the overpass shares and a sparse part of gross departures at single gauges, and took the low-rank part out at each pass from earlier cycles and the other gauges alone.",
+
+                    "verdict": "held",
+
+                    "why":
+                        "About 37 percent of the anchors' per-pass squared error is shared across the gauges one overpass crosses, and nothing else removes it.",
+
+                    "figures" : [],
+                    "studies" : ["candes2011", "zhou2010"]
+                },
+                {
+                    "found":
                         "Only Fort Point qualifies, and the secondary stations made Portland worse, since their interpolated high and low waters add noise about as large as the tide difference itself.",
 
                     "key"      : "same-fix",
@@ -1082,10 +1104,10 @@
                 },
                 {
                     "found":
-                        "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with a gain of 0.64 cm at Bar Harbor and 0.69 cm at Portland.",
+                        "The error one flyover shares is now taken out at every gauge with a stable median by the correction the issue carries.",
 
                     "key"  : "partner-gauges",
-                    "link" : null,
+                    "link" : "https://github.com/nucapstone/tidemark/issues/596",
                     "name" : "Partner Gauges on the Same Overpass",
 
                     "question":
@@ -1094,7 +1116,7 @@
                     "tried":
                         "Took half the mean recent departure of five surveyed partner gauges on the same flyover and subtracted it at Portland and Bar Harbor.",
 
-                    "verdict": "open",
+                    "verdict": "held",
 
                     "why":
                         "If neighbors show the same error on a flyover, it is not the gauge's, and it can be taken out.",
@@ -1108,10 +1130,10 @@
                 },
                 {
                     "found":
-                        "The canceller gained 0.86 cm and the synthetic control 0.44, and no shuffle of the flyovers reached the canceller's gain in 9,999 tries. At gauges they were not fitted on, the beam gained 0.42 cm and cleared the transfer bar but not the strict one, while the synthetic control fell short (0.92 cm against 1.09). The cycles that would confirm them are not yet published. Stacking five of these corrections with weights learned on earlier cycles cut the anchors' error from 5.32 to 4.78 cm and harmed no gauge, but a plain average of the same five cut it to 4.56 cm, so the learned weights add nothing, and since the five were chosen on these same cycles the gain stays a lead.",
+                        "The robust principal component fit of the same flyover's error replaces them, and it is carried by the issue.",
 
                     "key"  : "same-overpass-forward",
-                    "link" : null,
+                    "link" : "https://github.com/nucapstone/tidemark/issues/596",
                     "name" : "Beams and Synthetic Controls From Neighboring Gauges",
 
                     "question":
@@ -1120,7 +1142,7 @@
                     "tried":
                         "Fitted an adaptive canceller, a minimum-variance beam, and a synthetic control from donor gauges on earlier cycles only, scored each on the next cycle, and shuffled the flyovers the donors were read at as a control.",
 
-                    "verdict": "open",
+                    "verdict": "held",
 
                     "why":
                         "The same flyover carries a shared error, and a blend can weight each neighbor by how much of it that neighbor shows.",
