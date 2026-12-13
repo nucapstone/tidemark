@@ -85,6 +85,23 @@ def test_the_control_names_the_radar_s_station_and_each_share_above_zero(
     )
 
 
+def test_the_control_reads_the_radar_s_row_of_the_network_table(
+    catalog     : Catalog,
+    temperature : Temperature
+):
+    """
+    Asserts that the check on the route gives the distance and the seasonal
+    size at the passes that the network table's row for the radar at Machias
+    holds, so a value written under the wrong header in either fails.
+    """
+    _, text = temperature.network(catalog).split("\n\n")
+    [radar] = [row for row in Table.read(text).rows if row[0] == "Machias, radar"]
+    control = temperature.control(catalog)
+
+    assert f", {radar[2]} km away," in control
+    assert f"span {radar[6]} cm at the passes" in control
+
+
 def test_the_ledger_counts_each_gauge_and_the_paired_readings_once():
     """
     Asserts that the ledger `tidemark compare` closes on names each table's

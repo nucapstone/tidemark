@@ -214,6 +214,25 @@ def test_a_daily_cycle_sampled_at_shifting_pass_hours_reads_as_no_seasonal_size(
     assert sizes["passes"]["seasonal"] < 0.001
 
 
+def test_a_day_to_day_air_term_sets_no_daily_size():
+    """
+    Asserts that where the air temperature holds steady within each day and
+    moves from one day to the next, the part of the difference the fit gives
+    the air temperature counts toward no daily size, since the daily size
+    reads that part less its mean over each day.
+    """
+    hours = 2 * 8766
+    air   = 10 + default_rng(4).normal(0, 3, hours // 24 + 1).repeat(24)[:hours]
+    built = warmed(
+        air        = air,
+        difference = 0.001 * (air - 10),
+        levels     = [0.0] * hours,
+        start      = utc(2024, 1, 1)
+    )
+
+    assert built.sizes([]).row(0, named=True)["daily"] == approx(0, abs=1e-6)
+
+
 def test_a_difference_the_speed_of_sound_drives_carries_all_of_the_correction(
     config: PipelineConfig
 ):
@@ -376,6 +395,29 @@ def test_a_series_reporting_no_sensor_elevation_still_fits(config: PipelineConfi
     assert paired.correction(config).is_empty()
 
 
+@mark.parametrize(
+    "aired",
+    [param(["north", "south"], id="sorted"), param(["south", "north"], id="reversed")]
+)
+def test_a_tie_between_two_stations_goes_to_the_key_that_sorts_first(aired: list[str]):
+    """
+    Asserts that a gauge half a degree from each of two stations, one due
+    north and one due south, pairs with the station whose key sorts first,
+    in whichever order `aired` lists them.
+    """
+    paired = nearest(
+        aired    = aired,
+        gauges   = ["gauge"],
+        stations = stations(
+            gauge = (44.0, -68.0, False),
+            north = (44.5, -68.0, True),
+            south = (43.5, -68.0, True)
+        )
+    )
+
+    assert paired["reference"].to_list() == ["north"]
+
+
 def test_a_step_at_a_sensor_change_moves_no_term_and_no_size(config: PipelineConfig):
     """
     Asserts that a 3 cm step after a sensor change on the ultrasonic gauge
@@ -410,29 +452,6 @@ def test_a_step_at_a_sensor_change_moves_no_term_and_no_size(config: PipelineCon
         abs = 1e-6
     )
     assert hourly["coefficient"] == approx(0.01, abs=1e-6)
-
-
-@mark.parametrize(
-    "aired",
-    [param(["north", "south"], id="sorted"), param(["south", "north"], id="reversed")]
-)
-def test_a_tie_between_two_stations_goes_to_the_key_that_sorts_first(aired: list[str]):
-    """
-    Asserts that a gauge half a degree from each of two stations, one due
-    north and one due south, pairs with the station whose key sorts first,
-    in whichever order `aired` lists them.
-    """
-    paired = nearest(
-        aired    = aired,
-        gauges   = ["gauge"],
-        stations = stations(
-            gauge = (44.0, -68.0, False),
-            north = (44.5, -68.0, True),
-            south = (43.5, -68.0, True)
-        )
-    )
-
-    assert paired["reference"].to_list() == ["north"]
 
 
 def test_each_low_cost_gauge_pairs_with_the_nearest_station_holding_air():
@@ -504,30 +523,6 @@ def test_pairing_drops_a_reading_on_a_change_day_that_rounds_into_the_next():
     assert paired.paired["time"].to_list() == [after]
 
 
-def test_pairing_drops_an_instant_the_station_read_no_air_temperature_at():
-    """
-    Asserts that an instant whose air temperature the station left empty
-    pairs with nothing.
-    """
-    first, second = utc(2025, 6, 1), utc(2025, 6, 1, 1)
-    paired        = Warming.paired_from(
-        config    = PipelineConfig(),
-        air       = temperatures({first: 10.0, second: None}),
-        reference = readings(levels=dict.fromkeys((first, second), 1.0), station=RADAR),
-        gauge     = readings(
-            station = ULTRASONIC,
-            levels  = {
-                first           : 1.0,
-                second          : 1.0,
-                utc(2025, 6, 2) : 5.0,
-                utc(2025, 6, 3) : 5.0
-            }
-        )
-    )
-
-    assert paired.paired["time"].to_list() == [first]
-
-
 @mark.parametrize(
     "term, coefficient",
     [("air", -0.0005), ("hour_cosine", -0.01), ("hour_sine", 0.0)]
@@ -554,6 +549,30 @@ def test_the_fit_recovers_each_term_the_difference_was_built_from(
         abs = fitted["coefficient_high"] - fitted["coefficient_low"] + 1e-4
     )
     assert fitted["coefficient_high"] - fitted["coefficient_low"] < 0.002
+
+
+def test_pairing_drops_an_instant_the_station_read_no_air_temperature_at():
+    """
+    Asserts that an instant whose air temperature the station left empty
+    pairs with nothing.
+    """
+    first, second = utc(2025, 6, 1), utc(2025, 6, 1, 1)
+    paired        = Warming.paired_from(
+        config    = PipelineConfig(),
+        air       = temperatures({first: 10.0, second: None}),
+        reference = readings(levels=dict.fromkeys((first, second), 1.0), station=RADAR),
+        gauge     = readings(
+            station = ULTRASONIC,
+            levels  = {
+                first           : 1.0,
+                second          : 1.0,
+                utc(2025, 6, 2) : 5.0,
+                utc(2025, 6, 3) : 5.0
+            }
+        )
+    )
+
+    assert paired.paired["time"].to_list() == [first]
 
 
 def test_pairing_keeps_instants_both_series_keep_beside_an_unflagged_air_reading():
@@ -869,6 +888,71 @@ def test_the_sizes_rows_come_back_in_the_same_order_on_every_call(known: Warming
     )}
 
 
+@mark.parametrize(
+    "reference, fitted",
+    [
+        param(AIR, True, id="against the station"),
+        param(RADAR, False, id="against the radar")
+    ]
+)
+def test_a_pair_takes_both_tides_out_only_against_its_air_station(
+    fitted      : bool,
+    monkeypatch : MonkeyPatch,
+    reference   : str
+):
+    """
+    Asserts that `between` fits both tides where the reference is the
+    station holding the air temperature and neither where it is another
+    gauge, and that a dry-bed gauge whose every day bottoms out at 0.1 m
+    loses each reading at that bed before both, and that each tide fits only
+    the readings no QARTOD test failed.
+    """
+    solved : list[tuple[str, list[float]]] = []
+    given  : list[dict] = []
+    yearlong            = spanning(Warming.shortest)
+    highs  = {utc(2025, 6, day, 12): 1.0 + day / 100 for day in range(1, 21)}
+    failed = utc(2025, 6, 21, 12)
+    gauge  = readings(
+        levels = {utc(2025, 6, day): 0.1 for day in range(1, 21)} | highs | {
+            failed: 1.5
+        },
+        rollup  = {failed: QartodFlag.FAIL},
+        station = ULTRASONIC
+    )
+    monkeypatch.setattr(
+        Tide,
+        "solved",
+        classmethod(
+            lambda cls, latitude, readings, station: solved.append(
+                (station, readings["navd88_meters"].to_list())
+            ) or station
+        )
+    )
+    monkeypatch.setattr(
+        Warming,
+        "paired_from",
+        classmethod(lambda cls, **kwargs: given.append(kwargs) or yearlong)
+    )
+
+    warmed = Warming.between(
+        config = PipelineConfig(dry_beds=[ULTRASONIC]),
+        held   = {
+            AIR        : flat(AIR, temperatures({})),
+            RADAR      : flat(RADAR),
+            ULTRASONIC : held_series(gauge)
+        },
+        pair = pair(reference, ULTRASONIC)
+    )
+
+    assert warmed is yearlong
+    assert given[0]["gauge"]["navd88_meters"].to_list() == [*highs.values(), 1.5]
+    assert given[0]["tides"] == ((ULTRASONIC, AIR) if fitted else None)
+    assert solved == ([
+        (ULTRASONIC, list(highs.values())),
+        (AIR, [1.0])
+    ] if fitted else [])
+
+
 def test_the_sizes_split_a_daily_cycle_from_an_annual_one():
     """
     Asserts that a 1 cm daily cosine reads as a daily size of 1/√2 cm and
@@ -898,63 +982,6 @@ def test_the_sizes_split_a_daily_cycle_from_an_annual_one():
         (0.01 / 2**0.5, monthly.max() - monthly.min()),
         abs = 1e-6
     )
-
-
-@mark.parametrize(
-    "reference, fitted",
-    [
-        param(AIR, True, id="against the station"),
-        param(RADAR, False, id="against the radar")
-    ]
-)
-def test_a_pair_takes_both_tides_out_only_against_its_air_station(
-    fitted      : bool,
-    monkeypatch : MonkeyPatch,
-    reference   : str
-):
-    """
-    Asserts that `between` fits both tides where the reference is the
-    station holding the air temperature and neither where it is another
-    gauge, and that a dry-bed gauge whose every day bottoms out at 0.1 m
-    loses each reading at that bed before both.
-    """
-    solved : list[tuple[str, list[float]]] = []
-    given  : list[dict] = []
-    yearlong            = spanning(Warming.shortest)
-    highs = {utc(2025, 6, day, 12): 1.0 + day / 100 for day in range(1, 21)}
-    gauge = readings(
-        levels  = {utc(2025, 6, day): 0.1 for day in range(1, 21)} | highs,
-        station = ULTRASONIC
-    )
-    monkeypatch.setattr(
-        Tide,
-        "solved",
-        classmethod(
-            lambda cls, latitude, readings, station: solved.append(
-                (station, readings["navd88_meters"].to_list())
-            ) or station
-        )
-    )
-    monkeypatch.setattr(
-        Warming,
-        "paired_from",
-        classmethod(lambda cls, **kwargs: given.append(kwargs) or yearlong)
-    )
-
-    warmed = Warming.between(
-        config = PipelineConfig(dry_beds=[ULTRASONIC]),
-        held   = {
-            AIR        : flat(AIR, temperatures({})),
-            RADAR      : flat(RADAR),
-            ULTRASONIC : held_series(gauge)
-        },
-        pair = pair(reference, ULTRASONIC)
-    )
-
-    assert warmed is yearlong
-    assert given[0]["gauge"]["navd88_meters"].to_list() == list(highs.values())
-    assert given[0]["tides"] == ((ULTRASONIC, AIR) if fitted else None)
-    assert [station for station, _ in solved] == ([ULTRASONIC, AIR] if fitted else [])
 
 
 def warmed(
