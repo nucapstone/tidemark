@@ -39,6 +39,23 @@ No Level 3 file carries the solid Earth tide or the pole tide, so the Level 2 he
 
 <!-- /tidemark-heights-corrections -->
 
+## What Sets the Level 3 Height's Level
+
+A Level 3 height sits above the Level 2 height at the same pixels, and nothing in either product says by how much. The sum rebuilt above takes its level from the anomaly, which AVISO refers to the mean sea surface over a fixed reference period and sets so that the 1993 global mean of sea level is zero[^pujol2016], where the handbook describes the [reference periods](https://duacs.cls.fr/faq/what-are-the-product-specification/altimeter-reference-period-and-absolute-reference/) the nadir altimeters are brought to. Changing a reference period between versions of the product moves the anomalies by 0.6 cm, which is the size of that change and no estimate of this difference. The 5 cm the handbook gives sits in §4.4.1.1 as a property of the mean dynamic topography and not of `ssha`, so it does not account for the step either. No document we read gives the constant, and none states that Level 3's sum and Level 2's height share a level, so the heights table takes none from the gauges, since the gauges are what each height is checked against.
+
+Both products are then measured against each other, pixel by pixel. Within a pass at a gauge, each Level 3 sample takes the nearest Level 2 Unsmoothed sample of the same pass within 1 km, both read under the default settings, and $D$ is the median over those pairs of the Level 3 height less the Level 2 height. A processing's level $S$ is the median of $D$ over its gauge-passes. Across cycles 001 to 059 the store holds 1,280,598 such pairs, in 1,770 gauge-passes of the reprocessed files and 1,613 of the forward ones.
+
+| **Processing** | **Gauge-Passes** | **$S$ (cm)** | **$D$ by Cycle (cm)** | **Anchor Median Residual, Level 3 (cm)** | **Anchor Median Residual, Level 2 (cm)** |
+|---|---|---|---|---|---|
+| Reprocessed | 1,770 | 3.95 | 0.5 to 7.2 | 4.68 (433 passes) | 2.48 (6 passes) |
+| Forward | 1,613 | 7.32 | 3.8 to 12.4 | 7.99 (400 passes) | 1.04 (17 passes) |
+
+Three results follow. The level depends on the processing, as the two rows differ by 3.4 cm, and it varies from cycle to cycle within each by more than the 0.6 cm a reference period moves it, with a spread across cycles of 6.7 cm for the reprocessed files and 8.6 cm for the forward ones. Every matched pixel lies within 5 km of the coast, since the fetch keeps only the samples near a gauge, so the store holds no pair beyond 5 km, and this page reports the difference within 5 km alone. The anchors' medians are the median over the six anchors of each one's median residual, and the Level 2 rows rest on the few passes the Level 2 fetch kept at an anchor, so they show the Level 3 step without settling a level for Level 2.
+
+The Level 2 sea state bias, `sea_state_bias_cor_2`, which the product sets to zero over land (§4.3.7 of JPL D-56407), is zero at 86.5 percent of the forward pairs and 85.9 percent of the reprocessed pairs, and the step varies with the wave height a model gives, `swh_model`, which the Expert file holds, in the forward files alone. Split into thirds of that wave height, at most 0.56 m, up to 0.88 m, and above it, $D$ of the forward files reads 6.0, 6.6, and 9.6 cm, and its correlation with wave height is 0.39, whereas $D$ of the reprocessed files reads 4.3, 3.4, and 3.9 cm, with a correlation of 0.05. The step therefore grows with wave height in the forward files and shows no such dependence in the reprocessed ones, which the zero sea state bias at most pairs leaves unexplained.
+
+Level 3 is therefore stated as conventional: its height keeps the level AVISO's anomaly gives it, with no constant tied to Level 2, since a constant per processing would be fitted to a quantity that changes with the cycle and, in the forward files, with the sea state. The Level 2 level is itself uncertain, since Hay and colleagues read it as -1.0 cm, with a standard deviation of 3.3 cm, against buoys in Bass Strait[^hay2025], and no independent height has settled it on this coast, so a tie to Level 2 would move the Level 3 height onto a level no better known.
+
 ## Selecting the Samples
 
 A sample counts toward a pass's height where it sits within `radius-m` of the gauge, 5 km by default, measured on the sphere the fetch measures its reach on, and where it meets every condition below that its level carries a column for:
@@ -89,6 +106,8 @@ The table also carries the spread excess, the part of the samples' standard devi
 Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product[^aviso2024], under the license and with the changes [Credits](../data/index.md#credits) sets out, and implies no endorsement by AVISO or CNES.
 
 [^hay2025]: Hay et al. 2025. "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia." *Earth and Space Science* 12(8): e2025EA004326. <https://doi.org/10.1029/2025EA004326>
+
+[^pujol2016]: Pujol et al. 2016. "DUACS DT2014: The New Multi-Mission Altimeter Data Set Reprocessed over 20 Years." *Ocean Science* 12(5): 1067-1090. <https://doi.org/10.5194/os-12-1067-2016>
 
 [^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>.
 
