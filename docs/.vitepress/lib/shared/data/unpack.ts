@@ -16,11 +16,13 @@ interface Pace {
 /**
  * One tar a release spans, or one run of a SWOT pack's cycle tars, as the strip
  * names it: the file it is attached as, or for a run the first cycle's file,
+ * the key of the service whose data it holds, none for a tar no service builds,
  * its name, the place on the clone it fills, none for a tar no place holds, and
  * how many tars it stands for.
  */
 export interface Tar {
   asset : string
+  from  : string | null
   name  : string
   place : string | null
   tars  : number
