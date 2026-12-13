@@ -10,10 +10,10 @@ import { Strip }               from '../../../../docs/.vitepress/theme/shared/st
  * passes, and one tar no place holds.
  */
 const TARS: readonly Tar[] = [
-  { asset: 'coops.tar.zst', name: 'NOAA stations', place: 'series', tars: 1 },
-  { asset: 'swot.tar.zst', name: 'Level 2 manifest', place: 'passes', tars: 1 },
-  { asset: 'swot-1.tar.zst', name: 'Level 2 cycles', place: 'passes', tars: 3 },
-  { asset: 'geoid.tar.zst', name: 'GEOID18', place: null, tars: 1 }
+  { asset: 'coops.tar.zst', from: 'CO-OPS', name: 'NOAA stations', place: 'series', tars: 1 },
+  { asset: 'swot.tar.zst', from: 'PO.DAAC', name: 'Level 2 manifest', place: 'passes', tars: 1 },
+  { asset: 'swot-1.tar.zst', from: 'PO.DAAC', name: 'Level 2 cycles', place: 'passes', tars: 3 },
+  { asset: 'geoid.tar.zst', from: null, name: 'GEOID18', place: null, tars: 1 }
 ]
 
 /**
@@ -48,5 +48,13 @@ describe('each tar’s press', () => {
       .findAll('button[aria-label], button[aria-labelledby], button [aria-hidden]')
       .map(one => one.html())
     expect(masking).toStrictEqual([])
+  })
+})
+
+describe('the rows of the strip', () => {
+  it('sets one row for each service, named as the figure names it and in its side’s hue, then the tars no service builds', () => {
+    const rows = stripped(0).findAll('[data-side]').map(row =>
+      [row.get('span').text(), row.attributes('data-side'), row.findAll('button').length])
+    expect(rows).toStrictEqual([['CO-OPS', 'gauge', 1], ['PO.DAAC', 'satellite', 2], ['Off the shelf', 'none', 1]])
   })
 })

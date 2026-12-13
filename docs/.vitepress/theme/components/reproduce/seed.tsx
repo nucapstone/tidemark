@@ -10,7 +10,7 @@ import { Shrunk }                       from './previews.tsx'
 
 /**
  * The replay's seed: release `tag`'s tars unpacking under its name, grouped by
- * the place on the clone each fills, over the Data overview's clone `shelf`
+ * the service each is built from, over the Data overview's clone `shelf`
  * draws, whose places fill as their tars light, in the order that figure
  * fills them. Every place shows filled while the site's drawings hold and
  * before script runs.
