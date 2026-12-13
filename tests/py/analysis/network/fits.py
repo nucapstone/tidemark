@@ -315,6 +315,36 @@ def test_the_gauges_at_one_place_are_held_out_together(network: Network):
     ))).any()
 
 
+def test_the_gauges_at_the_held_out_place_stay_out_of_the_fit():
+    """
+    Asserts a gauge held out reads its elevation without the gauges at its
+    place, whose own anchor prior, 3 m from where its readings sit, would
+    otherwise move the offsets the elevation is read through.
+    """
+    priors = concat(
+        [
+            PRIORS,
+            DataFrame(
+                {
+                    "anchor"    : True,
+                    "sigma"     : 0.01,
+                    "elevation" : [ELEVATIONS["C"] + 3],
+                    "station"   : ["C"]
+                }
+            )
+        ],
+        how = "diagonal"
+    )
+    held = Network(priors=priors, rows=branched()).held_out(
+        referenced("A"),
+        places    = {"A": "North", "C": "North"},
+        resamples = 5,
+        seed      = 1
+    ).filter(col("station") == "A").row(0, named=True)
+
+    assert held["elevation"] == approx(ELEVATIONS["A"], abs=0.02)
+
+
 def test_the_held_out_elevation_is_read_from_the_rest(network: Network):
     """
     Asserts each target held out reads its elevation to 2 cm from the rest

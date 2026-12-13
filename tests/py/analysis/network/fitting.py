@@ -7,9 +7,10 @@ sensors at its place.
 
 from datetime     import datetime, timedelta
 from numpy.random import default_rng
-from polars       import DataFrame, col
+from polars       import DataFrame, col, concat, lit
 from pytest       import approx, fixture
 
+from tidemark.analysis.geodesy.geoid   import GeoidGrid
 from tidemark.analysis.network.fitting import Fitting
 
 PASSES = 30
@@ -102,6 +103,49 @@ def test_a_fit_over_no_kept_pass_holds_no_row(tables: tuple[DataFrame, ...]):
     assert nothing.folds(resamples=5, seed=1).is_empty()
 
 
+def test_a_fold_reads_its_baseline_over_the_passes_it_rests_on(
+    tables: tuple[DataFrame, ...]
+):
+    """
+    Asserts an anchor's baseline reads only the passes another gauge outside
+    its fold crosses, leaving out the 40 passes it crosses alone, whose
+    heights sit 5 m above.
+    """
+    stations, pairs, rows, residuals = tables
+
+    def alone(frame: DataFrame, **columns: float) -> DataFrame:
+        """
+        Repeats the first pass at `A` over 40 further cycles.
+        """
+        first = frame.filter(col("station") == "A").head(1)
+
+        return concat(
+            [
+                frame,
+                *(
+                    first.with_columns(
+                        cycle_number = lit(
+                            PASSES + index,
+                            frame.schema["cycle_number"]
+                        ),
+                        **columns
+                    )
+                    for index in range(40)
+                )
+            ]
+        )
+
+    folds = Fitting.read(
+        pairs      = alone(pairs, height_navd88_2010=5.0),
+        references = Fitting.anchored(stations),
+        residuals  = residuals,
+        rows       = alone(rows),
+        stations   = stations
+    ).folds(resamples=5, seed=1)
+
+    assert abs(folds.filter(col("station") == "A")["baseline_difference"].item()) < 0.5
+
+
 def test_a_screened_or_damaged_pass_is_left_out(fitting: Fitting):
     """
     Asserts the target keeps 28 of its 30 passes, the screened and the
@@ -135,6 +179,58 @@ def test_the_baseline_takes_each_gauges_median_residual(fitting: Fitting):
     baseline = fitting.baseline(resamples=20, seed=1).sort("station")
 
     assert baseline["passes"].to_list() == [PASSES, PASSES, PASSES - 2]
+
+
+def test_the_fit_reads_each_pass_at_its_gauges_level_and_error():
+    """
+    Asserts a kept pass reads its height raised by its distance to water,
+    its error the spread and the tide's error added in quadrature, and an
+    anchor's prior the median of its gauge's level sigmas, the geoid's where
+    none is held.
+    """
+    stations = DataFrame(
+        {"anchor": [True, True], "name": ["Harbor", "Cove"], "station": ["A", "B"]}
+    )
+    pairs = DataFrame(
+        {
+            "cycle_number"       : [1, 1],
+            "height_navd88_2010" : [1.0, 2.0],
+            "pass_number"        : [1, 1],
+            "product"            : ["l3", "l3"],
+            "residual"           : [0.0, 0.0],
+            "spread"             : [0.04, 0.04],
+            "station"            : ["A", "B"],
+            "tide_error"         : [0.03, None],
+            "time"               : [datetime(2026, 1, 1)] * 2
+        }
+    )
+    rows = DataFrame(
+        {
+            "cross_track"       : [10.0, 20.0],
+            "cycle_number"      : [1, 1],
+            "damaged"           : [False, False],
+            "distance_to_water" : [0.5, 0.0],
+            "pass_number"       : [1, 1],
+            "product"           : ["l3", "l3"],
+            "screened"          : [False, False],
+            "station"           : ["A", "B"]
+        }
+    )
+    read = Fitting.read(
+        pairs      = pairs,
+        references = Fitting.anchored(stations),
+        residuals  = DataFrame(
+            {"level_sigma": [0.01, 0.02, 0.5], "station": ["A", "A", "A"]}
+        ),
+        rows     = rows,
+        stations = stations
+    )
+
+    assert read.passes["level"].to_list() == approx([1.5, 2.0])
+    assert read.passes["scale"].to_list() == approx([0.05, 0.04])
+    assert read.priors.sort("station")["sigma"].to_list() == approx(
+        [0.02, GeoidGrid.SIGMA]
+    )
 
 
 def test_the_folds_hold_out_only_the_gauges_with_a_reference(fitting: Fitting):

@@ -65,8 +65,8 @@ def test_a_median_inside_the_published_levels_reaches_the_water():
 
 def test_a_pass_in_a_damaged_period_is_marked():
     """
-    Asserts a pass on a day the lab records the gauge damaged is marked and
-    one outside the period is not.
+    Asserts a pass on the first or the last day of a period the lab records
+    the gauge damaged is marked and one outside the period is not.
     """
     damaged = DataFrame(
         {"end": [DAYS[2]], "start": [DAYS[1]]}
@@ -74,13 +74,13 @@ def test_a_pass_in_a_damaged_period_is_marked():
     rows = sensing(damaged=damaged).rows(
         DataFrame(
             {
-                "gauge_navd88" : [2.0, 2.0],
-                "time"         : [datetime(2026, 1, 2, 5), datetime(2026, 1, 4, 5)]
+                "gauge_navd88" : [2.0] * 4,
+                "time"         : [datetime(2026, 1, day, 5) for day in (1, 2, 3, 4)]
             }
         )
     )
 
-    assert rows["damaged"].to_list() == [True, False]
+    assert rows["damaged"].to_list() == [False, True, True, False]
 
 
 def test_a_sensor_change_starts_a_new_era():
