@@ -2,6 +2,7 @@ import fs   from 'node:fs'
 import path from 'node:path'
 
 import { FETCHED, RUNS } from '../shared/data/clone.ts'
+import { PUBLISHERS }    from '../shared/data/holdings.ts'
 import type { Tar }      from '../shared/data/unpack.ts'
 import type { Cloned }   from '../shared/site/content-schemas.ts'
 import { repoRoot }      from '../shared/site/paths.ts'
@@ -23,14 +24,15 @@ interface Packs {
 const ASSET = /^(?<pack>.+?)(?:-(?<cycle>\d+))?\.tar\.zst(?:\.\d+)?$/u
 /**
  * What the strip names each pack's tar, and the service whose data it holds,
- * which sets the place on the clone it fills, none for a pack no fetched
- * place holds.
+ * which sets the row it stands in and the place on the clone it fills, none
+ * for a pack no service builds.
  */
 export const PACKS: Readonly<Record<string, { from: string | null, name: string }>> = {
   'catalog'            : { from: null, name: 'service answers' },
   'coast'              : { from: null, name: 'coastline' },
   'coops'              : { from: 'CO-OPS', name: 'NOAA stations' },
-  'erddap'             : { from: 'ERDDAP', name: 'ERDDAP gauges' },
+  'coops-predictions'  : { from: 'CO-OPS', name: 'NOAA predictions' },
+  'erddap'           : { from: 'ERDDAP', name: 'ERDDAP gauges' },
   'geoid'              : { from: null, name: 'GEOID18' },
   'gnss'               : { from: null, name: 'NGL' },
   'swot-expert'        : { from: 'PO.DAAC', name: 'Level 2 Expert' },
@@ -70,11 +72,11 @@ export const clonedOf = (metaUrl: string, srcDir: string): Promise<Cloned> => re
 
 /**
  * Reads the tars of `assets`, the files a release spans, in the order a fresh
- * clone unpacks them: the tars of each place a fetch fills, in the order a
- * reader runs the fetches, then the tars no place holds, each group in the
- * order `assets` names its packs. A pack's own tar, where `assets` names one,
- * comes before the run of its cycles' tars, and the pieces of one tar count
- * once.
+ * clone unpacks them, which is the order the strip shows them: the tars of
+ * each service, in the order the services stand, then the tars no service
+ * builds, each group in the order `PACKS` names its packs. A pack's own tar,
+ * where `assets` names one, comes before the run of its cycles' tars, and the
+ * pieces of one tar count once.
  *
  * Raises:
  *   Error: Where a file names a pack the strip does not name.
@@ -82,19 +84,19 @@ export const clonedOf = (metaUrl: string, srcDir: string): Promise<Cloned> => re
 export function tarsOf(assets: readonly string[]): Tar[] {
   const found = assets.map(asset => ASSET.exec(asset)?.groups).filter(groups => groups !== undefined)
   const packs = Map.groupBy(found, groups => groups.pack!)
-  const tars  = [...packs].flatMap(([pack, files]): Tar[] => {
-    const packed = PACKS[pack]
-    if (!packed) throw new Error(`packs.json pins ${pack}, a pack the strip of a fresh clone has no name for`)
-    const { from } = packed
-    const place    = FETCHED.find(holding => from !== null && holding.built.includes(from))?.key ?? null
-    const cycles   = [...new Set(files.flatMap(file => file.cycle ?? []))].toSorted()
-    const whole    = files.some(file => file.cycle === undefined)
+  const bare  = [...packs.keys()].find(pack => !(pack in PACKS))
+  if (bare !== undefined) throw new Error(`packs.json pins ${bare}, a pack the strip of a fresh clone has no name for`)
+  const tars  = Object.entries(PACKS).flatMap(([pack, { from, name }]): Tar[] => {
+    const files  = packs.get(pack) ?? []
+    const place  = FETCHED.find(holding => from !== null && holding.built.includes(from))?.key ?? null
+    const cycles = [...new Set(files.flatMap(file => file.cycle ?? []))].toSorted()
+    const whole  = files.some(file => file.cycle === undefined)
     return [
-      { asset: `${pack}.tar.zst`, name: cycles.length === 0 ? packed.name : `${packed.name} manifest`, place, tars: Number(whole) },
-      { asset: `${pack}-${cycles[0]}.tar.zst`, name: `${packed.name} cycles`, place, tars: cycles.length }
+      { asset: `${pack}.tar.zst`, from, name: cycles.length === 0 ? name : `${name} manifest`, place, tars: Number(whole) },
+      { asset: `${pack}-${cycles[0]}.tar.zst`, from, name: `${name} cycles`, place, tars: cycles.length }
     ].filter(tar => tar.tars > 0)
   })
-  const places = [...FETCHED.map(holding => holding.key), null]
-  return places.flatMap(place => tars.filter(tar => tar.place === place))
+  const services = [...PUBLISHERS.map(publisher => publisher.key), null]
+  return services.flatMap(service => tars.filter(tar => tar.from === service))
 }
 
