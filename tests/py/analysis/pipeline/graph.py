@@ -682,8 +682,8 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
         "cycles", "departures", "distances", "gaps", "ground_tracks", "grouped",
         "heads", "heights", "hourly", "jumps", "learning", "looks",
         "modeled", "outages", "pairs", "pick", "radii", "references",
-        "residuals", "scores", "screens", "selection", "sensitivity",
-        "shortened", "sizes", "spread_scores", "spreads", "traces"
+        "residuals", "scores", "screens", "selection", "sensitivity", "shortened",
+        "sizes", "spread_scores", "spreads", "traces", "transfers"
     }
     assert Graph.over(config).saved == {}
 
@@ -855,8 +855,8 @@ def test_the_shipped_graph_draws_its_own_steps():
         "harmonics"     : (),
 
         "heads": (
-            "ec2015", "gomofs", "heights", "predictions",
-            "samples", "series", "stations"
+            "ec2015", "geoid", "gomofs", "heights",
+            "predictions", "samples", "series", "stations"
         ),
 
         "heights"  : ("crossings", "geoid", "gnss", "samples", "stations"),
@@ -894,10 +894,13 @@ def test_the_shipped_graph_draws_its_own_steps():
         "spread_scores" : ("sweep",),
         "spreads"       : ("measurements",),
         "stations"      : ("catalog",),
-        "sweep"         : ("geoid", "heights", "pairs", "samples", "stations"),
+        "sweep"         : (
+            "geoid", "gomofs", "heights", "pairs", "samples", "series", "stations"
+        ),
         "targets"       : ("catalog",),
         "traces"        : ("ground_tracks", "heights", "pairs"),
         "tracks"        : ("parts",),
+        "transfers"     : ("sweep",),
         "warming"       : ("heights", "ratings", "series", "stations")
     }
 

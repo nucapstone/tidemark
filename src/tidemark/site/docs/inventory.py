@@ -14,6 +14,7 @@ from tidemark.analysis.matchup.comparison import Comparison, PORTLAND
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.analysis.scores.tuning      import Tuning
 from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
@@ -102,6 +103,7 @@ class Outputs(RootModel[list[Output]]):
         summary      = cache(lambda: Summary.read(catalog(), comparison()))
         temperature  = cache(Temperature.shipped)
         tides        = cache(Tides.shipped)
+        tuning       = cache(Tuning.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
         stations     = example().stations or sorted(
@@ -288,6 +290,14 @@ class Outputs(RootModel[list[Output]]):
                 steps   = tuple(Tides.model_fields),
                 tables  = Tides.destinations(),
                 value   = lambda: tides().drawn(catalog())
+            ),
+            Document.json(
+                command = "tune",
+                name    = "tuning",
+                page    = RENDERED / "tuning.json",
+                steps   = tuple(Tuning.model_fields),
+                tables  = Tuning.destinations(),
+                value   = lambda: tuning().drawn
             ),
             Document.json(
                 command = "compare",
