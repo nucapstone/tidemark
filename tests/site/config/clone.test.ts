@@ -50,10 +50,11 @@ describe('the tars a fresh clone unpacks', () => {
   })
 
   it('fills the place of the service it is built from, and none for a tar no service builds', () => {
-    const tars = tarsOf(['coops.tar.zst', 'coops-predictions.tar.zst', 'geoid.tar.zst'])
+    const tars  = tarsOf(['coops.tar.zst', 'coops-predictions.tar.zst', 'geoid.tar.zst'])
+    const place = FETCHED.find(holding => holding.built.includes('CO-OPS'))!.key
     expect(tars.map(tar => [tar.name, tar.from, tar.place])).toStrictEqual([
-      ['NOAA stations', 'CO-OPS', FETCHED.find(holding => holding.built.includes('CO-OPS'))!.key],
-      ['NOAA predictions', 'CO-OPS', FETCHED.find(holding => holding.built.includes('CO-OPS'))!.key],
+      ['NOAA stations', 'CO-OPS', place],
+      ['NOAA predictions', 'CO-OPS', place],
       ['GEOID18', null, null]
     ])
   })

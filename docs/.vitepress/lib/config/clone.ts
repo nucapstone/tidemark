@@ -32,7 +32,7 @@ export const PACKS: Readonly<Record<string, { from: string | null, name: string 
   'coast'              : { from: null, name: 'coastline' },
   'coops'              : { from: 'CO-OPS', name: 'NOAA stations' },
   'coops-predictions'  : { from: 'CO-OPS', name: 'NOAA predictions' },
-  'erddap'           : { from: 'ERDDAP', name: 'ERDDAP gauges' },
+  'erddap'             : { from: 'ERDDAP', name: 'ERDDAP gauges' },
   'geoid'              : { from: null, name: 'GEOID18' },
   'gnss'               : { from: null, name: 'NGL' },
   'swot-expert'        : { from: 'PO.DAAC', name: 'Level 2 Expert' },
