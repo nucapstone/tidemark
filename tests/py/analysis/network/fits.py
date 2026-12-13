@@ -419,3 +419,22 @@ def test_the_tilt_is_fitted_across_the_swath():
         [ELEVATIONS[one] for one in held["station"]],
         abs = 0.02
     )
+
+
+def test_the_gauges_at_one_place_are_held_out_together(network: Network):
+    """
+    Asserts a gauge held out names every gauge at its place and no other,
+    the gauge alone where it has none, and that the rows used are the
+    gauge's own.
+    """
+    places = {"A": "North", "B": "North", "C": "South"}
+
+    assert network.away("A", places) == ["A", "B"]
+    assert network.away("C", places) == ["C"]
+    assert network.away("D", places) == ["D"]
+    assert network.away("A", None) == ["A"]
+
+    used = network.used("C", places)
+
+    assert used.any()
+    assert not (used & (network.system.owner != network.system.stations.index("C"))).any()

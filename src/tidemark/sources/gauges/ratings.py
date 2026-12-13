@@ -7,12 +7,13 @@ which gauges it keeps and which it marks.
 
 from enum                import StrEnum, auto
 from importlib.resources import files
-from polars              import DataFrame
+from polars              import DataFrame, Date, String
 from pydantic            import BaseModel
 from tomllib             import loads
 from typing              import Self
 
-from tidemark.sources.gauges.frames import KEY
+from tidemark.analysis.pipeline.config import Days
+from tidemark.sources.gauges.frames    import KEY
 
 
 class Survey(StrEnum):
@@ -39,9 +40,31 @@ class Tier(StrEnum):
     PENDING = auto()
 
 
+class Damage(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One period the lab records a gauge as damaged or out of place.
+    """
+
+    days: Days
+    """
+    The first and the last day of the period, both taken whole.
+    """
+
+    reason: str
+    """
+    What the lab records as damaged or moved, in its words where it gave them.
+    """
+
+
 class Rating(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The lab's rating of one gauge.
+    """
+
+    damaged: list[Damage] = []
+    """
+    Each period the lab records the gauge as damaged or out of place, whose
+    passes the network fit leaves out.
     """
 
     reason: str
@@ -75,6 +98,27 @@ class Ratings(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
     One rating per gauge.
     """
+
+    @property
+    def damaged(self) -> DataFrame:
+        """
+        Lays each period the lab records a gauge as damaged or out of place
+        out as a table, one row per period, holding the `station` key, the
+        `start` and `end` days, and the `reason`.
+        """
+        return DataFrame(
+            [
+                {
+                    KEY      : rating.station,
+                    "start"  : period.days.start,
+                    "end"    : period.days.end,
+                    "reason" : period.reason
+                }
+                for rating in self.ratings
+                for period in rating.damaged
+            ],
+            schema = {KEY: String, "start": Date, "end": Date, "reason": String}
+        )
 
     @property
     def dropped(self) -> list[str]:

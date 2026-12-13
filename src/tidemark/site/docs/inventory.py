@@ -14,6 +14,7 @@ from tidemark.analysis.matchup.comparison import Comparison, PORTLAND
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.reports      import Reports
@@ -88,6 +89,7 @@ class Outputs(RootModel[list[Output]]):
         records      = Records.documented()
         tasks        = Tasks(tree=tree)
         values       = Values.shipped()
+        accuracy     = cache(Accuracy.shipped)
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
@@ -512,6 +514,14 @@ class Outputs(RootModel[list[Output]]):
                         comparison().labels(catalog()),
                         False
                     )
+                }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/accuracy.md"),
+                "accuracy-",
+                {
+                    "anchored" : lambda: accuracy().anchored(catalog()),
+                    "spread"   : lambda: accuracy().spread
                 }
             ),
             *Region.each(

@@ -14,6 +14,7 @@ from typing   import Annotated
 
 from tidemark.analysis.geodesy.motion     import MidasTable
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
@@ -168,6 +169,7 @@ def compare(
         handed = recorded if check else kept if only else None
         live   = Comparison.computed(graph, handed, update=only is None)
         tides  = Tides.computed(graph, handed, update=only is None)
+        held   = Accuracy.computed(graph, handed, update=only is None)
         warmed = Temperature.computed(graph, handed, update=only is None)
 
     if live.residuals.is_empty():
@@ -184,6 +186,7 @@ def compare(
     if kept:
         live.write()
         tides.write()
+        held.write()
         warmed.write()
         kept.write()
         shown.closed(
@@ -192,11 +195,13 @@ def compare(
                 [
                     *live.ledger.items,
                     *tides.ledger.items,
+                    *held.ledger.items,
                     *warmed.ledger.items,
                     *graph.ledger(
                         [
                             *Comparison.model_fields,
                             *Tides.model_fields,
+                            *Accuracy.model_fields,
                             *Temperature.model_fields
                         ]
                     ).items
@@ -211,6 +216,7 @@ def compare(
         [
             *Comparison.shipped().drift(live),
             *Tides.shipped().drift(tides),
+            *Accuracy.shipped().drift(held),
             *Temperature.shipped().drift(warmed)
         ]
     )

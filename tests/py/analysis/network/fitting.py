@@ -1,0 +1,138 @@
+"""
+Pins the passes the network fit keeps and the tables it computes from them,
+covering the anchors that fix the zero point, the passes a screen or a
+damaged period removes, and the folds that hold each anchor out with the
+sensors at its place.
+"""
+
+from datetime import datetime, timedelta
+from numpy.random import default_rng
+from polars       import DataFrame, col
+from pytest       import approx, fixture
+
+from tidemark.analysis.network.fitting import Fitting
+
+PASSES = 30
+
+
+@fixture(scope="module")
+def tables() -> tuple[DataFrame, DataFrame, DataFrame, DataFrame]:
+    """
+    Builds the stations, pairs, rows, and residuals of three gauges, `A` and
+    `B` anchors and `C` a target, over 30 passes whose heights sit a pass's
+    offset above the gauge's level, with the last pass at `C` screened and
+    the one before it in a damaged period.
+    """
+    rng      = default_rng(11)
+    stations = DataFrame(
+        {
+            "station" : ["A", "B", "C"],
+            "anchor"  : [True, True, False],
+            "name"    : ["Harbor", "Harbor Two", "Brook"]
+        }
+    )
+    pairs, rows = [], []
+
+    for index in range(PASSES):
+        offset = rng.normal(0, 0.05)
+
+        for station, level in zip("ABC", (0.0, 0.0, 1.0), strict=True):
+            keys = {
+                "cycle_number" : index,
+                "pass_number"  : 1,
+                "product"      : "l3",
+                "station"      : station
+            }
+            pairs.append(
+                {
+                    **keys,
+                    "height_navd88_2010" : level + offset,
+                    "residual"           : offset,
+                    "spread"             : 0.02,
+                    "tide_error"         : None,
+                    "time"               : datetime(2026, 1, 1) + timedelta(days=index)
+                }
+            )
+            rows.append(
+                {
+                    **keys,
+                    "cross_track"       : 20.0 + 10 * "ABC".index(station),
+                    "damaged"           : station == "C" and index == PASSES - 2,
+                    "distance_to_water" : 0.0,
+                    "screened"          : station == "C" and index == PASSES - 1
+                }
+            )
+
+    residuals = DataFrame({"station": ["A", "B"], "level_sigma": [0.01, 0.01]})
+
+    return stations, DataFrame(pairs), DataFrame(rows), residuals
+
+
+@fixture(scope="module")
+def fitting(tables: tuple[DataFrame, ...]) -> Fitting:
+    """
+    Reads the passes of the three gauges, the anchors measured against zero.
+    """
+    stations, pairs, rows, residuals = tables
+
+    return Fitting.read(
+        pairs      = pairs,
+        references = Fitting.anchored(stations),
+        residuals  = residuals,
+        rows       = rows,
+        stations   = stations
+    )
+
+
+def test_only_an_anchor_is_measured_against_a_reference(tables: tuple[DataFrame, ...]):
+    """
+    Asserts each anchor reads zero as its reference and the target holds
+    none.
+    """
+    references = Fitting.anchored(tables[0])
+
+    assert references["station"].to_list() == ["A", "B"]
+    assert references["elevation"].to_list() == [0.0, 0.0]
+
+
+def test_a_screened_or_damaged_pass_is_left_out(fitting: Fitting):
+    """
+    Asserts the target keeps 28 of its 30 passes, the screened and the
+    damaged one left out, and each anchor keeps all of its own.
+    """
+    counts = fitting.passes.group_by("station").len().sort("station")
+
+    assert counts["len"].to_list() == [PASSES, PASSES, PASSES - 2]
+
+
+def test_the_places_name_each_gauge_by_its_catalog_name(fitting: Fitting):
+    """
+    Asserts the places map each gauge to its catalog name, so gauges sharing
+    a name are held out together.
+    """
+    assert dict(fitting.places) == {"A": "Harbor", "B": "Harbor Two", "C": "Brook"}
+
+
+def test_the_baseline_takes_each_gauges_median_residual(fitting: Fitting):
+    """
+    Asserts the baseline holds one row per gauge, the passes each rests on
+    counted.
+    """
+    baseline = fitting.baseline(resamples=20, seed=1).sort("station")
+
+    assert baseline["passes"].to_list() == [PASSES, PASSES, PASSES - 2]
+
+
+def test_the_folds_hold_out_only_the_gauges_with_a_reference(fitting: Fitting):
+    """
+    Asserts the folds hold each anchor out against zero, the target having
+    no reference, and the difference is the held-out elevation less it.
+    """
+    folds = fitting.folds(resamples=20, seed=1)
+
+    assert set(folds["station"]) <= {"A", "B"}
+    assert folds["role"].unique().to_list() == ["anchor"]
+    assert folds["difference"].to_list() == approx(
+        (folds["elevation"] - folds["reference"]).to_list()
+    )
+    assert folds.select(col("baseline_difference").is_not_null().all()).item()

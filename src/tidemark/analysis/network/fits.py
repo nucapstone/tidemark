@@ -5,8 +5,9 @@ the SWOT heights beside the gauges' levels, with the anchors holding the
 zero point, and the fit of the network with each gauge held out in turn.
 """
 
+from collections.abc      import Collection, Mapping
 from functools            import cached_property
-from numpy                import abs, arange, array, bincount, concatenate, full, isfinite, nan, ndarray, ones, quantile
+from numpy                import abs, arange, array, bincount, concatenate, full, isfinite, isin, nan, ndarray, ones, quantile
 from numpy                import repeat, where, zeros
 from numpy.random         import Generator, default_rng
 from polars               import DataFrame, col
@@ -196,16 +197,22 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return self.shown(elevation=self.solve()[:size], high=high, low=low)
 
-    def held(self, *, counts: ndarray | None, station: str, used: ndarray) -> float:
+    def held(
+        self,
+        *,
+        counts : ndarray | None,
+        skip   : Collection[str],
+        used   : ndarray
+    ) -> float:
         """
         Reads one held-out gauge's elevation under the passes `counts`
         draws, the weighted median over the passes `used` marks of the level
-        less the offset and tilt the fit without the gauge gives, empty
-        where no drawn pass is left.
+        less the offset and tilt the fit without the gauges `skip` names
+        gives, empty where no drawn pass is left.
         """
         system = self.system
         size   = len(system.stations)
-        theta  = self.solve(counts, skip=station)
+        theta  = self.solve(counts, skip=skip)
         passed = system.passes[used]
         weight = 1 / system.sigma[used] ** 2 * (1 if counts is None else counts[passed])
 
@@ -221,13 +228,20 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
         )
 
-    def held_out(self, references: DataFrame, resamples: int, seed: int) -> DataFrame:
+    def held_out(
+        self,
+        references : DataFrame,
+        resamples  : int,
+        seed       : int,
+        places     : Mapping[str, str] | None = None
+    ) -> DataFrame:
         """
-        Fits the network with each gauge held out in turn, and reads the
-        held gauge's elevation from its own passes beside the offsets and
-        tilts the rest give those passes, as the weighted median of their
-        level less that offset and tilt, with an interval from drawing the
-        passes `resamples` times.
+        Fits the network with each gauge held out in turn, along with every
+        gauge `places` puts at its place, and reads the held gauge's
+        elevation from its own passes beside the offsets and tilts the rest
+        give those passes, as the weighted median of their level less that
+        offset and tilt, with an interval from drawing the passes
+        `resamples` times.
 
         Args:
             references: One row per gauge holding `station` and the
@@ -235,6 +249,9 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         against.
             resamples: The draws of the passes.
             seed: The seed of the draws.
+            places: The place of each gauge, so the sensors at one place
+                    are held out together, each gauge standing alone where
+                    it names none.
 
         Returns:
             One row per gauge whose passes beside other gauges reach an anchor
@@ -243,28 +260,23 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             inside the interval.
         """
         system = self.system
-        size   = len(system.stations)
-        data   = system.kind == 0
         rows   = []
         known  = dict(references.select(KEY, "elevation").iter_rows())
 
-        for index, station in enumerate(system.stations):
-            own    = data & (system.owner == index)
-            others = data & (system.owner != index)
-            shared = bincount(system.passes[others], minlength=system.count) > 0
-            passes = where(system.passes < 0, 0, system.passes)
-            used   = own & shared[passes] & self.reached(skip=index)[size + passes]
+        for station in system.stations:
+            used = self.used(station, places)
 
             if not used.any():
                 continue
 
+            skip  = self.away(station, places)
             rng   = default_rng([seed, *station.encode()])
             draws = array(
                 [
                     self.held(
-                        station = station,
-                        used    = used,
-                        counts  = resample(count=system.count, rng=rng)
+                        skip   = skip,
+                        used   = used,
+                        counts = resample(count=system.count, rng=rng)
                     )
                     for _ in range(resamples)
                 ]
@@ -276,7 +288,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "covered"   : None if station not in known else bool(
                         low <= known[station] <= high
                     ),
-                    "elevation" : self.held(counts=None, station=station, used=used),
+                    "elevation" : self.held(counts=None, skip=skip, used=used),
                     "high"      : float(high),
                     "low"       : float(low),
                     "reference" : known.get(station),
@@ -286,15 +298,28 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return DataFrame(rows)
 
-    def reached(self, skip: int = -1) -> ndarray:
+    def away(self, station: str, places: Mapping[str, str] | None) -> list[str]:
+        """
+        Names each gauge held out with `station`, itself and every other
+        gauge `places` puts at its place.
+        """
+        place = (places or {}).get(station)
+
+        return [
+            one
+            for one in self.system.stations
+            if one == station or place is not None and (places or {}).get(one) == place
+        ]
+
+    def reached(self, skip: Collection[int] = ()) -> ndarray:
         """
         Marks each gauge, then each pass, in the order `system` names them,
         that reaches an anchor through passes shared with other gauges, the
-        gauge at index `skip` and its observations left out.
+        gauges at the indices `skip` names and their observations left out.
         """
         system = self.system
         size   = len(system.stations)
-        kept   = (system.kind == 0) & (system.owner != skip)
+        kept   = (system.kind == 0) & ~isin(system.owner, list(skip))
         graph  = coo_array(
             (
                 ones(kept.sum()),
@@ -306,11 +331,28 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         anchors   = {
             system.stations.index(one)
             for one in self.priors.filter(col("anchor"))[KEY]
-            if one in system.stations and system.stations.index(one) != skip
+            if one in system.stations and system.stations.index(one) not in skip
         }
         tied = {labels[one] for one in anchors}
 
         return array([one in tied for one in labels])
+
+    def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
+        """
+        Marks each row of `system` that reads `station` held out, the
+        gauge's own observations on passes other gauges beside those held
+        out with it share, and that reach an anchor without them.
+        """
+        system = self.system
+        size   = len(system.stations)
+        away   = [system.stations.index(one) for one in self.away(station, places)]
+        data   = system.kind == 0
+        own    = data & (system.owner == system.stations.index(station))
+        others = data & ~isin(system.owner, away)
+        shared = bincount(system.passes[others], minlength=system.count) > 0
+        passes = where(system.passes < 0, 0, system.passes)
+
+        return own & shared[passes] & self.reached(skip=away)[size + passes]
 
     def shown(self, *, elevation: ndarray, high: ndarray, low: ndarray) -> DataFrame:
         """
@@ -335,11 +377,15 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             }
         )
 
-    def solve(self, counts: ndarray | None = None, skip: str | None = None) -> ndarray:
+    def solve(
+        self,
+        counts : ndarray | None    = None,
+        skip   : Collection[str] = ()
+    ) -> ndarray:
         """
         Fits the network by Student's t reweighted least squares, each pass
-        counting `counts` times and `skip`'s observations and prior left
-        out.
+        counting `counts` times and the observations and priors of the gauges
+        `skip` names left out.
 
         Returns:
             The elevations, offsets, and tilts in the order `system` sets.
@@ -351,10 +397,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         if counts is not None:
             weight[data] *= counts[system.passes[data]]
 
-        if skip is not None:
-            weight[(system.owner == system.stations.index(
-                skip
-            )) & (system.kind < 2)] = 0
+        weight[
+            isin(system.owner, [system.stations.index(one) for one in skip])
+            & (system.kind < 2)
+        ] = 0
 
         robust = ones(data.sum())
         theta  = zeros(size + 2 * system.count)
