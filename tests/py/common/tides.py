@@ -1,15 +1,16 @@
 """
 Holds `tidal`, which writes a month of six-minute readings of a tide built
-from M2 and K1 beside a little seeded noise, `TIDED`, the gauge `tidal`
-saves readings of, and `M2_HOURS`, the period of M2, which the tide tests
-read the fitted tide against.
+from M2 and K1 beside a little seeded noise, `astronomical`, that tide
+without the noise or its level, `TIDED`, the gauge `tidal` saves readings
+of, and `M2_HOURS`, the period of M2, which the tide tests read the fitted
+tide against.
 """
 
 from collections.abc import Sequence
 from common.series   import saved, utc
 from common.services import erddap_readings
 from datetime        import timedelta
-from numpy           import arange, cos, isin, maximum, pi
+from numpy           import arange, cos, isin, maximum, ndarray, pi
 from numpy.random    import default_rng
 from polars          import DataFrame, col
 
@@ -18,6 +19,14 @@ from tidemark.sources.gauges.series import ErddapSeries
 
 M2_HOURS = 12.4206012
 TIDED    = "Hohonu_tide_Bath_ME"
+
+
+def astronomical(hours: ndarray | float) -> ndarray | float:
+    """
+    Sums the M2 and K1 tide `tidal` sets its readings on at `hours` after
+    midnight on 2025-06-01, about their 0.1 m level and without the noise.
+    """
+    return 1.4 * cos(2 * pi * hours / M2_HOURS) + 0.15 * cos(2 * pi * hours / 23.9345)
 
 
 def tidal(
@@ -39,15 +48,10 @@ def tidal(
     """
     minutes = arange(0, days * 1440, 6)
     hours   = minutes / 60
-    levels  = (
-        0.1
-        + 1.4 * cos(2 * pi * hours / M2_HOURS)
-        + 0.15 * cos(2 * pi * hours / 23.9345)
-        + default_rng(0).normal(0, 0.01, minutes.size)
-    )
-    held   = levels if floor is None else maximum(levels, floor)
-    kept   = ~isin(minutes, [minute for each in hidden for minute in each])
-    series = ErddapSeries(station=TIDED)
+    levels  = 0.1 + astronomical(hours) + default_rng(0).normal(0, 0.01, minutes.size)
+    held    = levels if floor is None else maximum(levels, floor)
+    kept    = ~isin(minutes, [minute for each in hidden for minute in each])
+    series  = ErddapSeries(station=TIDED)
 
     saved(
         series,

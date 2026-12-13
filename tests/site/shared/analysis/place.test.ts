@@ -3,12 +3,26 @@ import { describe, expect, it } from 'vitest'
 import { GRAPH }     from '../../../../docs/.vitepress/lib/shared/analysis/schemas.ts'
 import * as analysis from '../../../../docs/.vitepress/lib/shared/analysis/graph.ts'
 import * as graphs   from '../../common/analysis/graphs.ts'
+import { placed }     from '../../../../docs/.vitepress/lib/shared/analysis/place.ts'
 
 /**
  * The left and top of every box standing outside the column of depth `depth`.
  */
 const away = (plan: analysis.Laid, depth: number): number[][] =>
   [...plan.at].filter(([, seat]) => seat.depth !== depth).map(([, seat]) => [seat.left, seat.y])
+
+/**
+ * How tall a lane and a step stand in the column the tie test lays out.
+ */
+const TALL = new Map([['lane', 4], ['step', 28]])
+
+describe('a step moved to the top a lane holds', () => {
+  it('keeps the step above the shorter lane standing at that top', () => {
+    const tops = placed([['lane', 'step']], [], name => TALL.get(name)!, new Map([['step', -14]]), () => 10)
+    expect(tops.top.get('step')).toBe(0)
+    expect(tops.top.get('lane')).toBe(38)
+  })
+})
 
 describe('a step moved by hand', () => {
   it('holds a moved step as far below its free top as it was moved, the rest of its column moving clear', () => {

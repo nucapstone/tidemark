@@ -88,7 +88,8 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Rebuild the departures', subcommand: 'tidemark measure' },
   { name: 'Pack the data', subcommand: 'tidemark pack' },
   { name: 'Play a talk', subcommand: 'tidemark present' },
-  { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
+  { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' },
+  { name: 'Write the sweep’s tables', subcommand: 'tidemark tune' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
 /**
@@ -225,6 +226,9 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'the pass schedule' },
     { flag: '--check', off: ' from', on: ' against', turns: false }, ' the passes the fetch kept',
     { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark tune': [
+    { lead: 'Write' }, ' the setting the sweep picks and the best setting under each transfer at each radius from the sweep `tidemark run sweep` computes.'
   ],
   'tidemark run': [
     { lead: 'Compute' }, ' ', { blank: 'STEPS' }, ', comparing each gauge with the ',

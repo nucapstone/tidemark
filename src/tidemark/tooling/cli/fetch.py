@@ -29,7 +29,7 @@ from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.geodesy.exceptions import Unverified
 from tidemark.analysis.geodesy.geoid      import GeoidGrid
 from tidemark.analysis.geodesy.motion     import MidasTable
-from tidemark.analysis.pipeline.config    import HeadSource, Level, PipelineConfig, Variant
+from tidemark.analysis.pipeline.config    import Level, PipelineConfig, Variant
 from tidemark.analysis.tides.databases    import TidalDatabase
 from tidemark.analysis.tides.heads        import predicted
 from tidemark.site.identity.logs          import pool
@@ -644,7 +644,8 @@ def level2(
     threads : int | None,
     *,
     refresh : bool,
-    variant : Variant | None = None
+    config  : PipelineConfig | None = None,
+    variant : Variant | None        = None
 ) -> Iterator[Planned | Failure]:
     """
     Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
@@ -669,7 +670,7 @@ def level2(
             if line := earthdata.obtained():
                 shown.console.print(line)
 
-    for subset in Subset.kept(variant=variant):
+    for subset in Subset.kept(config, variant):
         with shown.waiting("Listing"):
             listing = Listing.searched(subset)
 
@@ -698,7 +699,8 @@ def level3(
     shown   : Screen,
     threads : int | None,
     *,
-    refresh : bool
+    refresh : bool,
+    config  : PipelineConfig | None = None
 ) -> Iterator[Planned | Failure]:
     """
     Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
@@ -718,7 +720,7 @@ def level3(
                     is printed, where a pass is still missing after the seed
                     and no AVISO+ login is saved.
     """
-    subset = AvisoSubset.over()
+    subset = AvisoSubset.over(config=config)
 
     try:
         with shown.waiting("Listing"):
@@ -789,7 +791,8 @@ def restored(
     levels  : Collection[Level],
     named   : str,
     shown   : Screen,
-    variant : Variant | None
+    variant : Variant | None,
+    config  : PipelineConfig | None = None
 ) -> int:
     """
     Seeds each file of the levels `levels` names, the Level 2 files
@@ -812,8 +815,8 @@ def restored(
         return 1
 
     subsets = [
-        *(Subset.kept(variant=variant) if Level.L2 in levels else []),
-        *([AvisoSubset.over()] if Level.L3 in levels else [])
+        *(Subset.kept(config, variant) if Level.L2 in levels else []),
+        *([AvisoSubset.over(config=config)] if Level.L3 in levels else [])
     ]
 
     outcomes = [seeding(partial(subset.restored, release), shown) for subset in subsets]
@@ -885,6 +888,7 @@ def swot(
             )
         )
     ],
+    config  : Annotated[PipelineConfig | None, Parameter(name="*")] = None,
     refresh : Annotated[
         bool,
         Parameter(
@@ -927,8 +931,9 @@ def swot(
 ) -> int:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog
-    at each level named, keeping the part of each pass within reach, and
-    brings the samples table up to date with every part each file holds.
+    at each level named, keeping the part of each pass within the reach the
+    settings name for its file, and brings the samples table up to date with
+    every part each file holds.
 
     For `l2`, it lists every pass of the collection the settings name
     through NASA Earthdata, from the first the collection holds to the
@@ -1064,6 +1069,14 @@ def swot(
         mise run data:fetch:swot l2 l3 --refresh
         ```
 
+        Pass `--unsmoothed-reach-m` to keep the Unsmoothed samples out to the
+        widest radius the sweep reads, which `tidemark run sweep` then reads
+        under the same setting:
+
+        ```bash
+        mise run data:fetch:swot l2 l3 --unsmoothed-reach-m 50000
+        ```
+
         Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
 
         ```bash
@@ -1088,16 +1101,20 @@ def swot(
 
     if release is not None:
         return restored(
+            config  = config,
             levels  = named,
             named   = release,
             shown   = shown,
             variant = variant
         )
 
-    table = Samples.over()
+    table = Samples.over(config=config)
     table.coastline.held()
 
-    listings         = {Level.L2: partial(level2, variant=variant), Level.L3: level3}
+    listings = {
+        Level.L2 : partial(level2, config=config, variant=variant),
+        Level.L3 : partial(level3, config=config)
+    }
     refused, planned = map(
         list,
         partition(
@@ -1149,11 +1166,12 @@ def tides(
     Fetches what each gauge's head reads into `data/gauges/`, as the
     `heads` setting names them: the EC2015 tidal database Szpilka and
     colleagues computed, cut to the box around every gauge's reach into
-    `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at each
-    harmonic station a head read from NOAA reads, each year from SWOT's
-    launch on into `data/gauges/predictions/`, and the water level GoMOFS
-    nowcasts each hour around each gauge a head read from GoMOFS reads,
-    cut from NCEI's archive to the box around the gauge's reach into
+    `data/gauges/ec2015/`, NOAA's six-minute predicted tide on MSL at
+    each harmonic station a head read from NOAA reads, each year from
+    SWOT's launch on into `data/gauges/predictions/`, and the water level
+    GoMOFS nowcasts each hour around each gauge a head read from GoMOFS
+    reads and each gauge the sweep scores, whose GoMOFS transfer reads
+    it, cut from NCEI's archive to the box around the gauge's reach into
     `data/gauges/gomofs/`.
 
     The database downloads where the directory does not hold its cut yet,
@@ -1212,7 +1230,7 @@ def tides(
     ]
     nowcasts = [
         GomofsNowcasts.over(settings, station, catalog)
-        for station in settings.headed(HeadSource.GOMOFS)
+        for station in settings.nowcasted
     ]
     looks = Schedule.shipped().looks if nowcasts else None
 

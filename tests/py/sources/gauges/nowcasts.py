@@ -2,8 +2,9 @@
 Pins GoMOFS's water level around a gauge, covering the instant each name
 form of NCEI's files reads, the catalog a month lists, the hours around
 a look a fetch requests and the month whose catalog lists a late one, the
-cells and the hours a fetch writes and leaves alone, the instant a file has
-to hold, the level read between two hours, and the cell nearest a position.
+cells and the hours a fetch writes and leaves alone, the cells it writes
+for a gauge it writes no hour for, the instant a file has to hold, the level
+read between two hours, and the cell nearest a position.
 """
 
 from common.series import utc
@@ -412,18 +413,49 @@ def test_a_reach_wider_than_the_unsmoothed_one_sets_the_box(data: object):
     assert (built.reach.meters, built.reach.gauges) == (60_000, ((44.392, -68.205),))
 
 
-@mark.usefixtures("cuts")
-def test_a_fetch_the_catalog_lists_no_hour_for_writes_nothing(nowcasts: GomofsNowcasts):
+@mark.parametrize(
+    "looks",
+    [
+        param(
+            DataFrame(
+                {"seen": [True], KEY: [GAUGE], "time": [LOOK + timedelta(days=3)]}
+            ),
+            id = "no hour listed"
+        ),
+        param(
+            DataFrame(
+                {
+                    "seen" : [False, True, True],
+                    KEY    : [GAUGE, "other", "other"],
+                    "time" : [LOOK, LOOK + timedelta(days=40), LOOK]
+                }
+            ),
+            id = "no look at the gauge"
+        )
+    ]
+)
+def test_a_fetch_writes_the_cells_from_the_first_field_where_it_writes_no_hour(
+    cuts        : list,
+    looks       : DataFrame,
+    monkeypatch : MonkeyPatch,
+    nowcasts    : GomofsNowcasts
+):
     """
-    Asserts that a fetch around a look whose hours the catalog lists none of
-    writes no cells and no hour.
+    Asserts that a fetch writing no hour for the gauge, where the catalog
+    lists none of its hours or no look the fetched passes hold reaches it,
+    still writes the wet cells, read from the first field the catalog lists
+    in the month of the earliest look.
     """
-    looks = DataFrame(
-        {"seen": [True], KEY: [GAUGE], "time": [LOOK + timedelta(days=3)]}
+    grids = []
+    monkeypatch.setattr(
+        GomofsField,
+        "grid",
+        lambda self: grids.append(self.time) or gridded()
     )
 
     assert nowcasts.fetch(looks) == 0
-    assert not nowcasts.cells.is_file()
+    assert (cuts, grids, nowcasts.written) == ([], [utc(2025, 7, 1)], [])
+    assert nowcasts.wet.height == 8
 
 
 @mark.parametrize(

@@ -2,14 +2,15 @@ import { fixed, flag } from '@tidemark/kit/drawing'
 import { tv }          from 'tailwind-variants/lite'
 import { type PropType, type VNode, defineComponent } from 'vue'
 
-import { FETCHED, SIDED } from '../../lib/shared/data/clone.ts'
+import { SIDED, sideOf }  from '../../lib/shared/data/clone.ts'
+import { PUBLISHERS }     from '../../lib/shared/data/holdings.ts'
 import type { Unpacking } from '../../lib/shared/data/unpack.ts'
 import { hued }           from '../../lib/shared/identity/palette.ts'
 
 /**
  * The pieces of the strip: a head naming what unpacks and how many tars have,
- * with a press that unpacks them again, over the tars grouped by the place on
- * the clone each fills, each group in its side's hue. A run of cycle tars
+ * with a press that unpacks them again, over the tars grouped by the service
+ * each is built from, each group in its side's hue. A run of cycle tars
  * carries its count and a fill along its foot as its cycles unpack.
  */
 const STRIP = tv({
@@ -61,16 +62,17 @@ const STRIP = tv({
 })
 
 /**
- * The groups the strip sets the tars in: one for each place a fetch fills, in
- * its side's hue, then the tars no place holds, in the strip's own toronto.
+ * The groups the strip sets the tars in: one for each service, named as the
+ * clone's figure names it and in its side's hue, then the tars no service
+ * builds, in the strip's own toronto.
  */
 const GROUPS = [
-  ...FETCHED.map(holding => ({
-    name  : holding.name,
-    place : holding.key as string | null,
-    sided : SIDED[holding.side]!
+  ...PUBLISHERS.map(publisher => ({
+    from  : publisher.key as string | null,
+    name  : publisher.key,
+    sided : SIDED[sideOf(publisher.key)]!
   })),
-  { name: 'Off the shelf', place: null, sided: { 'data-side': 'none', 'style': hued('toronto') } }
+  { from: null, name: 'Off the shelf', sided: { 'data-side': 'none', 'style': hued('toronto') } }
 ]
 
 /**
@@ -127,7 +129,7 @@ function tar(
 
 /**
  * The tars of `unpacking` under a head naming them `name`, grouped by the
- * place on the clone each fills, those unpacked by `beat` lit and a run of
+ * service each is built from, those unpacked by `beat` lit and a run of
  * cycle tars filling along its foot. Each tar is a press where `pick` is
  * given, `again` adds the press that unpacks them all again, and `ruled` draws
  * the release's rule under the strip.
@@ -166,12 +168,12 @@ export const Strip = defineComponent({
               : null}
           </span>
           <span class={parts.tars()}>
-            {GROUPS.filter(group => tars.some(one => one.place === group.place)).map(group => (
+            {GROUPS.filter(group => tars.some(one => one.from === group.from)).map(group => (
               <span class={parts.group()} {...group.sided}>
                 <span class={parts.label()}>{group.name}</span>
                 <span class={parts.chips()}>
                   {tars.flatMap((one, index) =>
-                    one.place === group.place ? [tar(props.unpacking, props.beat, index, props.pick)] : [])}
+                    one.from === group.from ? [tar(props.unpacking, props.beat, index, props.pick)] : [])}
                 </span>
               </span>
             ))}

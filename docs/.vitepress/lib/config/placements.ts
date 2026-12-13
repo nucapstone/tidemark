@@ -29,6 +29,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
   [sectionPage('methods', 'residuals')]  : [{ after: 'Pairing a Pass', draw: 'pairing' }],
+  [sectionPage('methods', 'tuning')]     : [{ after: 'The Cheapest Setting Within Reach', draw: 'transfers' }],
   [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],

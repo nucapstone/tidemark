@@ -81,6 +81,7 @@ def sample(
     quality      : str      = "good",
     seconds      : float    = 0.0,
     surface      : str      = "open_ocean",
+    tide         : float    = 0.0,
     **columns    : object
 ) -> dict[str, object]:
     """
@@ -90,18 +91,20 @@ def sample(
     rebuilds it, `pole` aside.
 
     A Level 3 sample carries `height` as its mean sea surface beside no
-    anomaly and no correction, and takes `quality` as its `quality_flag`.
-    Either level carries `load` as its load tide, which it takes out of
-    `height` beside the permanent tide at the sample's latitude, `load`
-    again as the `ocean_tide_fes` holding its load tide, empty where
-    the sample is not over the `ocean`, `pole` as the pole tide `height`
-    leaves out, `coast` as its distance to the OpenStreetMap coastline, and
-    `cross_track` as its distance from the nadir track. A Level 2 sample
-    carries `height` as both of its heights beside no crossover correction
-    and no solid Earth tide, and takes `quality` as the band of both,
-    `error` as its random error, `coast` as the distance to the coast its
-    file gives as well, and `surface` as its surface type. Each of `columns`
-    sets one more column the sample carries.
+    anomaly and no correction but its ocean tide, and takes `quality` as
+    its `quality_flag`. Either level carries `load` as its load tide, which
+    it takes out of `height` beside the permanent tide at the sample's
+    latitude, `tide` as its FES2022 tide less that load tide, which a Level
+    3 sample holds in `ocean_tide` with the load tide and takes out of its
+    mean sea surface, and the two summed as the `ocean_tide_fes` it holds,
+    empty where the sample is not over the `ocean`, `pole` as the pole
+    tide `height` leaves out, `coast` as its distance to the OpenStreetMap
+    coastline, and `cross_track` as its distance from the nadir track.
+    A Level 2 sample carries `height` as both of its heights beside no
+    crossover correction and no solid Earth tide, and takes `quality` as
+    the band of both, `error` as its random error, `coast` as the distance
+    to the coast its file gives as well, and `surface` as its surface type.
+    Each of `columns` sets one more column the sample carries.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     posed  = height + load - DataFrame({"latitude": [float(placed.latitude)]}).select(
@@ -116,7 +119,7 @@ def sample(
         "level"                : level,
         "load_tide_fes"        : load,
         "longitude"            : float(placed.longitude),
-        "ocean_tide_fes"       : load if ocean else None,
+        "ocean_tide_fes"       : load + tide if ocean else None,
         "pass_number"          : pass_number,
         "pole_tide"            : pole,
         "time": STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
@@ -126,8 +129,8 @@ def sample(
         return shared | columns | {
             "dac"             : 0.0,
             "internal_tide"   : 0.0,
-            "mss"             : posed,
-            "ocean_tide"      : 0.0,
+            "mss"             : posed - tide - load,
+            "ocean_tide"      : tide + load,
             "quality_flag"    : quality,
             "ssha_unfiltered" : 0.0
         }
