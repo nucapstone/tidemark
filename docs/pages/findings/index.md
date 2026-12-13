@@ -18,4 +18,6 @@ The pages in this section set out which passes cover each gauge and what ***Tide
 
 [The Tide at Each Gauge](tides.md) checks the tide fit at the NOAA stations against the constants NOAA publishes, measures the error a record as short as a low-cost gauge's adds to each constituent, and sets the tide's reading of a gauge across a gap beside the straight line between two readings.
 
+[Held-Out Accuracy at the Anchors](accuracy.md) holds each anchor out of the network fit with the sensors at its place and sets the elevation its own passes give beside its zero point and the single-gauge baseline.
+
 [Methods](../methods/index.md) sets out how each table these pages draw is computed, and [Reproduce](../reproduce/index.md) how a fresh clone computes them again.

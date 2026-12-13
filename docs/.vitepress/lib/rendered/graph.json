@@ -43,6 +43,44 @@
         "reads": ["catalog"]
     },
     {
+        "kind" : "table",
+        "name" : "baseline",
+
+        "says":
+            "Takes each gauge's median residual, the single-gauge baseline the network fit is measured against",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores each gauge's median residual over its kept passes, each weighted by the inverse of its variance, with an interval from resampling whole passes, as a table with one row per gauge.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Take the weighted median of each gauge's residuals, resampling its passes whole for the interval",
+                "items"    : [],
+                "runs"     : ["Fitting.baseline"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "BaselineSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`passes` is 1 or more",
+                "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
+    },
+    {
         "kind"     : "object",
         "name"     : "catalog",
         "promises" : null,
@@ -337,6 +375,46 @@
     },
     {
         "kind" : "table",
+        "name" : "curves",
+
+        "says":
+            "Takes each gauge's convergence curve, how many passes its median needs",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores each gauge's median residual after its first passes, taken in time order and in random orders, as a table with one row per gauge, order, and count of passes.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Take the median over the first passes for each count of them, with an interval from resampling those passes, and over random orders of the passes the middle of the medians they give",
+                "items"    : [],
+                "runs"     : ["Fitting.curves"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "CurveSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `order`, and `n`",
+                "`n` is 1 or more",
+                "`order` is `random` or `time`",
+                "No column is ever empty",
+                "It carries exactly its 6 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
+    },
+    {
+        "kind" : "table",
         "name" : "cycles",
 
         "says":
@@ -482,6 +560,99 @@
         },
 
         "reads": ["catalog"]
+    },
+    {
+        "kind" : "table",
+        "name" : "fits",
+        "says" : "Fits the network to every kept pass at every gauge",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores the sensor elevation the network fits at every gauge, beside each pass's offset and tilt, as a table with one row per gauge.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Fit every gauge's sensor elevation, every pass's offset, and every pass's tilt together by Student's t reweighted least squares, the anchors holding the zero point",
+                "items"    : [],
+                "runs"     : ["Fitting.fits"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "FitSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`passes` is 1 or more",
+                "Only `elevation`, `high`, and `low` may be empty",
+                "It carries exactly its 7 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "fitting",
+        "promises" : null,
+
+        "says":
+            "Keeps each pass at every gauge the rows leave in, the one level each pass reads from where it holds two, as `Fitting.read` sets out",
+
+        "process": {
+            "named"      : false,
+            "summary"    :
+                "Lays the passes the network fit keeps out once, each beside the level its gauge's distance to water gives and the error the level carries, with the anchors holding the zero point and the elevation each gauge held out is measured against.",
+            "fetched"    : [],
+            "operations" : []
+        },
+
+        "reads": ["heights", "network_rows", "pairs", "residuals", "stations"]
+    },
+    {
+        "kind" : "table",
+        "name" : "folds",
+
+        "says":
+            "Holds each gauge out of the fit in turn, with the sensors at its place",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores the elevation each gauge reads with the gauges at its place held out of the fit, beside the elevation it is measured against and the single-gauge baseline's over the same passes, as a table with one row per gauge held out.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Fit the network without each gauge and the gauges at its place, read the gauge's elevation from its own passes beside the offsets and tilts the rest give them, and measure it against the zero point at an anchor",
+                "items"    : [],
+                "runs"     : ["Fitting.folds"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "FoldSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`passes` is 1 or more",
+                "`role`, where filled, is `anchor` or `survey`",
+                "Only `covered`, `reference`, and `role` may be empty",
+                "It carries exactly its 11 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
     },
     {
         "kind" : "table",
@@ -1421,6 +1592,53 @@
         },
 
         "reads": []
+    },
+    {
+        "kind" : "table",
+        "name" : "network_rows",
+
+        "says":
+            "Sets beside each pass the pairs hold, one at a time for each gauge whose series the fetch kept, how far across the swath the gauge sits, the sensor elevation its network applied and the distance to water its level implies, whether its published levels reach the water SWOT measures, and whether the lab records it damaged. A pass over a gauge sitting within 10 km of the nadir track or past 60 km from it holds no cross-track distance and is left out",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores what the network fit reads at each pass over each gauge beyond the pairs: how far across the swath the gauge sits, whether the gauge's levels reach the water SWOT measures, whether the lab records the gauge damaged, and the distance to water its readings imply.",
+
+            "fetched": [],
+
+            "operations": [
+                {
+                    "does"     :
+                        "Read the sensor elevation each gauge's network applied in each era between two changes to its sensor, the highest level its series reports where the sensor measures no distance, and subtract the gauge's level at the pass",
+                    "items"    : [],
+                    "runs"     : ["Sensing.zeros", "Sensing.rows"],
+                    "settings" : []
+                },
+                {
+                    "does"     :
+                        "Mark each gauge whose passes' median height sits outside the span of the levels it published, and each pass in a period the lab records the gauge as damaged or out of place",
+                    "items"    : [],
+                    "runs"     : ["Sensing.reaches", "Sensing.within"],
+                    "settings" : []
+                }
+            ]
+        },
+
+        "promises": {
+            "model"     : "RowSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
+                "`cross_track` lies between −60 and 60",
+                "`half_swath`, where filled, is `left` or `right`",
+                "`product` is `l2` or `l3`",
+                "Only `half_swath` may be empty",
+                "It carries exactly its 10 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["heights", "pairs", "ratings", "series"]
     },
     {
         "kind" : "table",

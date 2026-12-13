@@ -12,6 +12,7 @@ from pytest        import MonkeyPatch, fixture, mark, param
 
 from tidemark.analysis.geodesy.motion     import MidasTable
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.analysis.pipeline.config    import Variant
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.analysis.temperature.fitted import Temperature
@@ -41,13 +42,14 @@ A record of a gauge's readings, whose directory the store holds none of.
 @fixture
 def tided(compared: Path, rebuilding: Rebuilding) -> list[Origins | None]:
     """
-    Points the rebuild of the tide fit and of the air temperature fit at the
-    fits the package ships.
+    Points the rebuild of the network fit, of the tide fit, and of the air
+    temperature fit at the fits the package ships.
 
     Returns:
         The record each rebuild of the tide fit was handed, as the rebuilds
         run.
     """
+    rebuilding(Accuracy.shipped())
     rebuilding(Temperature.shipped())
 
     return rebuilding(Tides.shipped())
@@ -220,7 +222,7 @@ def test_the_compare_check_of_the_tables_alone_reads_the_samples_as_they_stand(
         )
     )
 
-    for record in (Temperature, Tides):
+    for record in (Accuracy, Temperature, Tides):
         monkeypatch.setattr(
             record,
             "computed",
@@ -239,7 +241,7 @@ def test_the_compare_check_of_the_tables_alone_reads_the_samples_as_they_stand(
     part.unlink()
     result = invoke("compare", "--check", "--only", "tables")
 
-    assert (result.code, handed) == (dropped, [(recorded, False)] * 3)
+    assert (result.code, handed) == (dropped, [(recorded, False)] * 4)
     assert ("residuals holds" in result.output) == bool(dropped)
     assert Origins.shipped() == recorded
 
@@ -265,7 +267,7 @@ def test_the_compare_rebuild_of_the_tables_alone_records_the_digests_the_parts_k
     monkeypatch.setattr(Graph, "executed", property(lambda self: []))
     monkeypatch.setattr(MidasTable, "measured", lambda self, config, gauges: MEASURED)
 
-    for record in (Comparison, Temperature, Tides):
+    for record in (Accuracy, Comparison, Temperature, Tides):
         monkeypatch.setattr(
             record,
             "computed",
@@ -286,7 +288,7 @@ def test_the_compare_rebuild_of_the_tables_alone_records_the_digests_the_parts_k
     part.unlink()
     result = invoke("compare", "--only", "tables")
 
-    assert (result.code, handed) == (0, [(Origins.shipped(), False)] * 3)
+    assert (result.code, handed) == (0, [(Origins.shipped(), False)] * 4)
     assert Origins.shipped().compare["swot/l2/unsmoothed"].digests == {
         "a.nc": Digests.read().root["swot/l2/unsmoothed"]["a.nc"]
     }

@@ -33,11 +33,12 @@ from tidemark.sources.swot.frames      import Half
 pytestmark = [mark.reads("src/tidemark"), mark.usefixtures("shelved")]
 
 # The tide and measured tables, which the recorded run leaves without a row
-UNFIT      = {"constituents", "gaps", "modeled", "outages", "references", "shortened"}
-UNHEADED   = {"heads"}
-UNMEASURED = {"departures", "jumps", "spreads"}
-UNPAIRED   = {"hourly"}
-UNWARMED   = {"correction", "sensitivity", "sizes"}
+UNFIT       = {"constituents", "gaps", "modeled", "outages", "references", "shortened"}
+UNHEADED    = {"heads"}
+UNMEASURED  = {"departures", "jumps", "spreads"}
+UNNETWORKED = {"baseline", "curves", "fits", "folds"}
+UNPAIRED    = {"hourly"}
+UNWARMED    = {"correction", "sensitivity", "sizes"}
 
 
 @fixture(scope="module")
@@ -89,6 +90,19 @@ def test_the_recorded_run_fits_no_tide_over_two_days(
     Asserts that the recorded run's gauge, whose readings span less than
     the spring-neap cycle a tide fit reads, leaves each tide table without a
     row, which the recorder leaves out of the run's record.
+    """
+    assert recorded_run.results[table].height == 0
+
+
+@mark.parametrize("table", sorted(UNNETWORKED))
+def test_the_recorded_run_fits_no_network_from_one_gauge(
+    table        : str,
+    recorded_run : RecordedRun
+):
+    """
+    Asserts that the recorded run's one gauge, with no gauge at another
+    place for the network fit to hold out, leaves each network table without
+    a row, which the recorder leaves out of the run's record.
     """
     assert recorded_run.results[table].height == 0
 
@@ -402,7 +416,7 @@ def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
     "table",
     sorted(
         set(built(recorded=True).saved) & set(built().defaults)
-        - UNFIT - UNHEADED - UNMEASURED - UNPAIRED - UNWARMED
+        - UNFIT - UNHEADED - UNMEASURED - UNNETWORKED - UNPAIRED - UNWARMED
     )
 )
 def test_the_viewer_shows_every_table_a_run_saves(table: str, viewer: ModuleType):

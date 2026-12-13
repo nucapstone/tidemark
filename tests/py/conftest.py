@@ -51,6 +51,7 @@ from unittest.mock import MagicMock, Mock, patch
 from tidemark.analysis.geodesy.coast      import Coastline
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.findings   import Findings
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.analysis.scores.tuning      import Tuning
 from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
@@ -760,8 +761,9 @@ def compared(monkeypatch: MonkeyPatch, recorded: Path, tmp_path: Path) -> Path:
     inside `tmp_path` and returns that directory, so a test rebuilds the
     comparison without touching the files the package ships, nor the record
     of what it read, which `recorded` points there too, with the files of
-    the tide fit and of the air temperature fit beside them.
+    the network fit, the tide fit, and the air temperature fit beside them.
     """
+    shipping(monkeypatch, Accuracy, tmp_path)
     shipping(monkeypatch, Temperature, tmp_path)
     shipping(monkeypatch, Tides, tmp_path)
 

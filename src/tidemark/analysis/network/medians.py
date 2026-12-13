@@ -11,7 +11,8 @@ from polars       import DataFrame
 from polars.dataframe.group_by import GroupBy
 from pydantic import BaseModel, InstanceOf
 
-from tidemark.sources.gauges.frames import KEY
+from tidemark.analysis.network.frames import Order
+from tidemark.sources.gauges.frames   import KEY
 
 LEVEL = 0.95
 """
@@ -134,7 +135,7 @@ class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         count    = count,
                         draws    = weighted_median(values[draws], weights[draws]),
                         estimate = weighted_median(values[:count], weights[:count]),
-                        order    = "time",
+                        order    = Order.TIME,
                         station  = station
                     )
                 )
@@ -144,7 +145,7 @@ class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         count    = count,
                         draws    = weighted_median(values[first], weights[first]),
                         estimate = None,
-                        order    = "random",
+                        order    = Order.RANDOM,
                         station  = station
                     )
                 )
