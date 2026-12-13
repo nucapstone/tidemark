@@ -63,23 +63,23 @@ class Rating(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     reason: str
     """
-    Each period the lab records the gauge as damaged or out of place, whose
-    passes the network fit leaves out.
+    Why the gauge sits in its tier, in the lab's words where it gave them.
     """
 
     station: str
     """
-    Why the gauge sits in its tier, in the lab's words where it gave them.
+    The key the station catalog files the gauge under.
     """
 
     tier: Tier
     """
-    The key the station catalog files the gauge under.
+    The tier the lab rates the gauge in.
     """
 
     damaged: list[Damage] = []
     """
-    The tier the lab rates the gauge in.
+    Each period the lab records the gauge as damaged or out of place, whose
+    passes the network fit leaves out.
     """
 
     survey: Survey | None = None
