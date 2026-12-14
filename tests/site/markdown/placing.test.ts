@@ -95,6 +95,15 @@ describe('two drawings in one section, and a drawing around one', () => {
     expect(drawn.at(-1)).toBe(headed(tokens, next) - 1)
   })
 
+  it('sets the filter before the climb at the end of Reaching NAVD 88, ahead of the next section', () => {
+    const page   = sectionPage('methods', 'heights')
+    const tokens = md.parse(markdownOf(page), { relativePath: page })
+    const [filter, climb] = [drawnAt(tokens, 'filter'), drawnAt(tokens, 'pass-climb')]
+    expect(filter).toBeGreaterThan(headed(tokens, 'Reaching NAVD 88'))
+    expect(climb).toBeGreaterThan(filter)
+    expect(climb).toBe(headed(tokens, 'Reducing a Pass') - 1)
+  })
+
   it('takes the errors page’s opening words and its first table inside the four sources', () => {
     const page = md.render(markdownOf('studies/errors.md'), { relativePath: sectionPage('studies', 'errors') })
     expect(page).toMatch(new RegExp(`<${FIGURE} name="four-sources">.*<table.*</${FIGURE}>`, 'su'))

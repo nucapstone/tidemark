@@ -22,6 +22,12 @@ export const GaugeResiduals = defineAsyncComponent(async () =>
 export const PassHeights = defineAsyncComponent(async () =>
   (await import('../heights/heights.tsx')).PassHeights)
 /**
+ * One pass's climb from the ellipsoid to NAVD 88, loaded apart from the page
+ * holding it, since it carries every pass at every gauge.
+ */
+export const PassClimb = defineAsyncComponent(async () =>
+  (await import('../heights/climb.tsx')).PassClimb)
+/**
  * The walkthrough from an empty machine to a replayed release, loaded apart
  * from the Reproduce overview holding it.
  */

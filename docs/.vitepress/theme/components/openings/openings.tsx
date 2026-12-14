@@ -255,6 +255,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'cycle-slots'   : ({ words }) => <findings.CycleSlots>{{ default: words }}</findings.CycleSlots>,
   'looks-kept'    : ({ words }) => <findings.LooksKept>{{ default: words }}</findings.LooksKept>,
   pass            : () => <previewed.PassHeights />,
+  'pass-climb'    : () => <previewed.PassClimb />,
   'passes-kept'   : ({ words }) => <loaded.PassesKept>{{ default: words }}</loaded.PassesKept>,
   plate           : ({ of }) => <TablePlate of={of!} />,
   promises        : () => <TablePromises />,
@@ -291,11 +292,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
  * The drawing a page opens or closes on, or one a section carries.
  *
  * Args:
- *   named  : The drawing the page's frontmatter or the rule placing it names,
- *     which is absent on most pages.
- *   placed : Which page it is drawn under, which the rail of sources reads so
- *     it never leads back to the page a reader is already on, and the words of
- *     the section it wraps.
+ *   named  : The drawing the page's frontmatter or placing rule names, if any.
+ *   placed : The page it is drawn under, which the rail of sources skips, and
+ *     the words it wraps.
  */
 export const opening = (named: unknown, placed: Placed = {}): VNode | null =>
   typeof named === 'string' && Object.hasOwn(DRAWN, named) ? DRAWN[named as Opening](placed) : null

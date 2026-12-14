@@ -1,7 +1,7 @@
 import * as svg     from '@tidemark/kit/drawing'
 import type { VNode } from 'vue'
 
-import { figure }  from '../../../lib/shared/common/lengths.ts'
+import { meters }  from '../../../lib/shared/common/lengths.ts'
 import { clockOf } from '../../../lib/shared/findings/predicted.ts'
 import * as datums from '../../../lib/shared/network/datums.ts'
 import { LOOK }    from '../../shared/drawn.tsx'
@@ -233,7 +233,4 @@ export function drawingOf(sea: datums.Sea, hour: number, lift: number, tier: Tie
   )
 }
 
-/**
- * A height in meters to the centimeter, with its sign where `signed`.
- */
-export const meters = (value: number, signed = false): string => `${figure(value, { places: 2, signed })} m`
+export { meters }

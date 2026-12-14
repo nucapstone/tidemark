@@ -42,3 +42,8 @@ export function figure(value: number, { places = 1, signed = false, trimmed = fa
   FORMATS.set(key, format)
   return format.formatToParts(value).map(part => MARKS[part.type] ?? part.value).join('')
 }
+
+/**
+ * A height in meters to the centimeter, with its sign where `signed`.
+ */
+export const meters = (value: number, signed = false): string => `${figure(value, { places: 2, signed })} m`
