@@ -322,8 +322,8 @@ class Gathered:
         Reduces each resample `draws` indexes to one height through the clip
         and the reduction `config` names, gathering only the columns they
         read, and taking the median without a NaN check where the reduction
-        is the median, no clip empties a height, and every height holds
-        a value.
+        is the median, `config` sets no clip, and every height holds a
+        value.
 
         Returns:
             One height for each resample, NaN where the reduction gives none.

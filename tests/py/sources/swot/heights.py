@@ -256,6 +256,7 @@ def test_a_resample_gathers_only_the_columns_its_reduction_reads(
         reduction       = reduction
     )
     samples = grid(
+        errors  = [0.03, 0.01, 0.05, 0.02, 0.04, 0.03, 0.06, 0.02, 0.01],
         heights = [
             1.00, 1.02,
             nan if empty else 0.98,
