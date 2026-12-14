@@ -268,10 +268,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     names none.
 
         Returns:
-            One row per gauge in `references` whose passes beside other gauges
-            reach an anchor without it, holding `station`, `elevation`, `low`, `high`,
-            `reference`, `passes`, and `covered`, whether the reference falls
-            inside the interval.
+            One row per gauge in `references` whose passes beside other
+            gauges reach an anchor without it, holding `station`,
+            `elevation`, `low`, `high`, `reference`, `passes`, and `covered`,
+            whether the reference falls inside the interval.
         """
         system = self.system
         rows   = []
@@ -301,14 +301,12 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             low, high = quantile(draws[isfinite(draws)], TAILS)
             rows.append(
                 {
-                    KEY         : station,
-                    "covered"   : None if station not in known else bool(
-                        low <= known[station] <= high
-                    ),
+                    "reference" : known[station],
+                    "covered"   : bool(low <= known[station] <= high),
                     "elevation" : self.held(counts=None, skip=skip, used=used),
                     "high"      : float(high),
                     "low"       : float(low),
-                    "reference" : known.get(station),
+                    KEY         : station,
                     "passes"    : int(used.sum())
                 }
             )
@@ -419,7 +417,11 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     - f0 @ e0.T
                     - f1 @ e1.T
                 ),
-                bincount(owner, weight * level, minlength=size) + pulled - f0 @ r0 - f1 @ r1
+                bincount(
+                    owner,
+                    weight * level,
+                    minlength = size
+                ) + pulled - f0 @ r0 - f1 @ r1
             )
             g0     = r0 - e0.T @ moved
             g1     = r1 - e1.T @ moved
@@ -432,7 +434,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             theta  = moved
             robust = (FREEDOM + 1) / (
                 FREEDOM + (
-                    (level - theta[owner] - offset[passes] - tilt[passes] * cross) / sigma
+                    (level - theta[owner] - offset[passes] - tilt[passes] * cross)
+                    / sigma
                 ) ** 2
             )
 
@@ -440,8 +443,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
-        Marks each row of `system` that reads `station` held out: its
-        own observations, on a pass some gauge not held out with it also
+        Marks each row of `system` that reads `station` held out, being
+        its own observations on a pass some gauge not held out with it also
         observes, that still reach an anchor once the gauges held out with
         it are left out.
         """
