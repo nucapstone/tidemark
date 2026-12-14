@@ -17,8 +17,8 @@ Each product the fetch reads, its grid, its reach, and the size of a part in meg
 | **Product** | **Served By** | **Grid** | **Reach** | **A Part** |
 |---|---|---|---|---|
 | Level 2 Expert | *PO.DAAC's OPeNDAP service* | 2 km | 50 km | *About 0.3 MB* |
-| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 10 km | *About 3.0 MB* |
-| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 10 km | *About 3.4 MB* |
+| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 10 km | *About 1.5 MB* |
+| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 10 km | *About 1.4 MB* |
 
 <!-- /tidemark-products -->
 
