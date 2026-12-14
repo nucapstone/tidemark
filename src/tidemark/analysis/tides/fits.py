@@ -8,9 +8,13 @@ steps in `tidemark.analysis.tides.steps` to read.
 
 from collections.abc import Collection, Iterable
 from datetime        import timedelta
-from numpy           import concatenate, ndarray, where
+from numpy           import (
+    arange, concatenate, diff, flatnonzero, full, greater_equal, nan, ndarray, setdiff1d,
+    union1d, where
+)
 from polars          import DataFrame, Series, col, datetime_ranges, duration, lit
 from pydantic        import BaseModel, InstanceOf
+from scipy.signal    import argrelextrema
 from typing          import ClassVar, Self
 from utide           import reconstruct, solve, ut_constants
 from utide.utilities import Bunch
@@ -59,6 +63,18 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The shortest span a fit reads, the 14.77 days the conventional Rayleigh
     criterion of 1 takes to separate M2 from S2, one over the difference of
     their frequencies of 1/12.4206 and 1/12 cycles an hour.
+    """
+
+    step: ClassVar[int] = 10
+    """
+    The minutes between the samples `coarse` predicts first.
+    """
+
+    bracketed: ClassVar[int] = 4
+    """
+    The fewest `step`s in the period of the fastest constituent a fit
+    holds for `coarse` to sample it, where ST35, the fastest in UTide's
+    table, holds 12 at its period of 2.05 hours.
     """
 
     slice: ClassVar[int] = 20_000
@@ -128,7 +144,7 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             .to_series()
         )
         highs = (
-            DataFrame({"high": grid, "tide": self.predicted(grid)})
+            DataFrame({"high": grid, "tide": self.coarse(grid)})
             .filter(col("tide").peak_max())
             .select("high")
         )
@@ -149,6 +165,52 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                     .to_series()
                     .alias("high_water_minutes")
         )
+
+    def coarse(self, grid: Series) -> Series:
+        """
+        Predicts the tide on `grid` where `phased` reads its highs, at every
+        `step`-th minute of `grid` and at the ends of each run of whole
+        minutes, then at every minute between the samples either side of
+        each sampled maximum, a sample at least as high as both neighbors,
+        and beside each end, leaving every other minute empty, which
+        `peak_max` never keeps. A fit whose fastest constituent has a
+        period under `bracketed` steps reads every minute, since a high
+        may then fall between samples no sampled maximum brackets.
+
+        Returns:
+            The tide on `grid`, empty at each minute it skips.
+        """
+        if 60 / self.coefficients.aux.frq.max() < self.bracketed * self.step:
+            return self.predicted(grid)
+
+        minutes = grid.dt.epoch("s").to_numpy() // 60
+        breaks  = flatnonzero(diff(minutes) != 1)
+        ends    = union1d([0, grid.len() - 1], concatenate([breaks, breaks + 1]))
+        first   = union1d(arange(0, grid.len(), self.step), ends)
+        tides   = full(grid.len(), nan)
+
+        tides[first] = self.predicted(grid.gather(first)).to_numpy()
+        tops         = argrelextrema(tides[first], greater_equal)[0]
+        beside       = concatenate([ends - 1, ends, ends + 1]).clip(0, grid.len() - 1)
+        second       = setdiff1d(
+            concatenate(
+                [
+                    beside,
+                    *(
+                        arange(low, high + 1)
+                        for low, high in zip(
+                            first[(tops - 1).clip(0)],
+                            first[(tops + 1).clip(max=first.size - 1)],
+                            strict = True
+                        )
+                    )
+                ]
+            ),
+            first
+        )
+        tides[second] = self.predicted(grid.gather(second)).to_numpy()
+
+        return Series("tide", tides, nan_to_null=True)
 
     def predicted(self, times: Series, *, leaving: Collection[str] = ()) -> Series:
         """
