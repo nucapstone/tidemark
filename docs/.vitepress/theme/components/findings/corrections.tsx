@@ -40,7 +40,7 @@ export const Corrections = defineComponent({
                 : `${held.seen.value.size} corrections in view, outlined above. Press a square to go to it`}
             </p>
           </div>
-          {held.groups.value.map((group, index) => section(held, group, index))}
+          {held.groups.value.map(group => section(held, group))}
           {everyValue(slots.default)}
         </div>
       )

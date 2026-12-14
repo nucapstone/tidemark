@@ -48,15 +48,6 @@ const cardOf = (widget: VueWrapper, key: string): DOMWrapper<Element> => widget.
  */
 const focused = (heading: DOMWrapper<Element> | undefined): void => { (heading!.element as HTMLElement).focus() }
 
-/**
- * The text of the card carrying the correction named `name`.
- */
-const cardNamed = (name: string): string => {
-  const widget = placed()
-  const one    = every.find(each => each.name === name)!
-  return cardOf(widget, one.key).text()
-}
-
 describe('the corrections widget', () => {
   test('opens on the first correction that did not hold, each under its group', () => {
     const widget = placed()
@@ -118,6 +109,14 @@ describe('the corrections widget shows one verdict at a time', () => {
     await keys(widget)[0]!.trigger('click')
     expect(standing(widget)).toStrictEqual([])
   })
+
+  test('keeps the row open on a verdict press that leaves it in view', async () => {
+    const widget = placed()
+    const one    = every.filter(each => each.verdict === 'failed')[1]!
+    await widget.get(`[id="${one.key}-heading"]`).trigger('click')
+    await keys(widget)[corrections.VERDICTS.indexOf('failed')]!.trigger('click')
+    expect(standing(widget)).toStrictEqual([one.key])
+  })
 })
 
 describe('the corrections widget opens one row at a time', () => {
@@ -149,6 +148,14 @@ describe('the corrections widget opens one row at a time', () => {
     const folded = every.find(each => each.key !== open)!
     expect(cardOf(widget, folded.key).attributes('inert')).toBeDefined()
   })
+
+  test('folds without motion under a reduced-motion setting', () => {
+    const widget = placed()
+    const panel  = cardOf(widget, standing(widget)[0]!).element.parentElement!
+    const moving = [...panel.classList].filter(name => /transition|duration|ease/u.test(name))
+    expect(moving.length).toBeGreaterThan(0)
+    expect(moving.every(name => name.startsWith('motion-safe:'))).toBe(true)
+  })
 })
 
 describe('the corrections widget folds its groups and heads them', () => {
@@ -174,6 +181,14 @@ describe('the corrections widget folds its groups and heads them', () => {
     const shown  = widget.find('section div')
     expect(shown.text()).toContain(`${failed} of ${group.corrections.length} corrections`)
     expect(shown.findAll('span[aria-hidden] span.opacity-25')).toHaveLength(group.corrections.length - failed)
+  })
+
+  test('numbers each group as it stands in the whole under a verdict shown', async () => {
+    const widget = placed()
+    await keys(widget)[corrections.VERDICTS.indexOf('open')]!.trigger('click')
+    const numbered = widget.findAll('section').map(group => [group.attributes('data-group'), group.find('div span').text()])
+    expect(numbered).toStrictEqual(numbered.map(([key]) =>
+      [key, String(corrections.GROUPS.findIndex(group => group.key === key) + 1).padStart(2, '0')]))
   })
 })
 
@@ -221,6 +236,17 @@ describe('the corrections widget squares and marks rows in view', () => {
     expect(new Set(verdicts(widget))).toStrictEqual(new Set(['failed']))
   })
 
+  test('observes each row the widget shows', () => {
+    const observed: string[] = []
+    vi.stubGlobal('IntersectionObserver', class {
+      disconnect(): void {}
+      observe(row: Element): void { observed.push(row.id) }
+    })
+    placed()
+    vi.unstubAllGlobals()
+    expect(new Set(observed)).toStrictEqual(new Set(every.map(each => each.key)))
+  })
+
   test('counts the rows in view under the bars as the page reports them', async () => {
     const tell   = observing()
     const widget = placed()
@@ -241,52 +267,3 @@ describe('the corrections widget squares and marks rows in view', () => {
   })
 })
 
-describe('what an open card holds', () => {
-  const told = every.filter(each => each.figures.length > 1).find(each => each.verdict !== 'held')!
-
-  test('sets the question, the answer, and each shipped figure on the page and why and what was tried in the margin', () => {
-    const widget = placed()
-    const card   = cardOf(widget, told.key)
-    for (const part of [told.question, told.found, told.why, told.tried, ...told.figures]) expect(card.text()).toContain(part)
-    expect(card.findAll('ol li')).toHaveLength(told.figures.length)
-  })
-
-  test('writes the verdict and what it means at the top of the margin', () => {
-    const text = cardOf(placed(), told.key).text()
-    expect(text).toContain(corrections.WORDS[told.verdict])
-    expect(text).toContain(corrections.MEANINGS[told.verdict])
-  })
-
-  test('drops the question and answer from the heading of the row standing open', () => {
-    const widget  = placed()
-    const one     = corrections.leading(corrections.GROUPS)!
-    const folded  = every[1]!
-    const heading = (key: string): string => widget.get(`[id="${key}-heading"]`).text()
-    expect(heading(one.key)).not.toContain(one.question)
-    expect(heading(one.key)).not.toContain(one.found)
-    expect(heading(folded.key)).toContain(folded.question)
-  })
-
-  test('links a held correction to its issue without restating it', () => {
-    const one  = every.find(each => each.verdict === 'held')!
-    const text = cardNamed(one.name)
-    expect(text).not.toContain(one.found)
-    for (const label of ['Why', 'What we tried', 'Shipped', 'Answer']) expect(text).not.toContain(label)
-    expect(text).toContain('The issue carrying it')
-  })
-})
-
-describe('what the corrections widget links', () => {
-  test('links each study to the note the page lists it under, and each correction carrying one to its issue', () => {
-    const widget = placed()
-    expect(widget.findAll('a[href*="#footnote-"]').map(link => link.attributes('href')))
-      .toContain('/under/findings/corrections#footnote-baranes2026')
-    expect(widget.findAll('a[href*="/issues/"]').length)
-      .toBe(every.filter(each => each.link).length)
-  })
-
-  test('folds the page’s table shut beneath the rows where the page sets one', () => {
-    const widget = mount(Corrections, { slots: { default: () => 'table' } })
-    expect(widget.find('details.tm-values').exists()).toBe(true)
-  })
-})

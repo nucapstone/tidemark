@@ -139,14 +139,15 @@ const rowOf = (held: Held, each: corrections.Correction): VNode => {
  * count of those shown out of the group's whole beside a square for each,
  * faded where the verdict shown leaves it out, which folds shut on its name.
  */
-export const section = (held: Held, group: corrections.Group, index: number): VNode => {
-  const parts = PARTS()
-  const whole = corrections.GROUPS.find(each => each.key === group.key)!.corrections
+export const section = (held: Held, group: corrections.Group): VNode => {
+  const parts  = PARTS()
+  const number = corrections.GROUPS.findIndex(each => each.key === group.key)
+  const whole  = corrections.GROUPS[number]!.corrections
   const shown = new Set(group.corrections.map(each => each.key))
   return (
     <section class={parts.group()} data-group={group.key} key={group.key}>
       <div class={parts.head()}>
-        <span class={parts.count()}>{String(index + 1).padStart(2, '0')}</span>
+        <span class={parts.count()}>{String(number + 1).padStart(2, '0')}</span>
         <h3 class={[parts.heading(), 'flex-1']}>
           <button
             aria-expanded={!held.shut.value.has(group.key)}

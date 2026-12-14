@@ -18,8 +18,7 @@ export const PARTS = tv({
     bar     : 'relative flex min-w-max flex-col justify-center gap-4 rounded-9 px-10 py-8 ringed-ink/12',
     base    : '@container grid gap-16',
     band    : 'sticky z-5 grid gap-6 rounded-12 border border-rule bg-raised px-14 py-10 motion-safe:transition-shadow',
-    card    : 'grid min-h-0 gap-20 overflow-hidden px-12 pt-4 pb-16 @min-660:pl-36 @min-1000:grid-cols-compact '
-            + '@min-1000:gap-40',
+    card    : 'grid min-h-0 gap-20 overflow-hidden px-12 @min-660:pl-36 @min-1000:grid-cols-compact @min-1000:gap-40',
     caption : 'm-0 min-h-20 text-14/1.4 text-quiet',
     cell    : 'group/cell relative z-1 flex h-24 min-w-3 flex-1 items-center focus-visible:focus-ring',
     chart   : 'flex flex-wrap gap-6',
@@ -62,7 +61,9 @@ export const PARTS = tv({
     },
     open: {
       false : { chev: '-rotate-45', panel: 'grid-rows-shut' },
-      true  : { chev: 'rotate-45', panel: 'grid-rows-struck motion-safe:transition-all', row: 'raised-ink/4' }
+      true  : {
+        card : 'pt-4 pb-16', chev: 'rotate-45', panel: 'grid-rows-struck motion-safe:transition-all', row: 'raised-ink/4'
+      }
     },
     seen: {
       false : { cell: '' },
