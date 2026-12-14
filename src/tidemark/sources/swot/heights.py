@@ -22,6 +22,16 @@ from warnings          import catch_warnings
 from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference
 
 
+_READ = {
+    Reduction.GAUSSIAN         : ("distances",),
+    Reduction.INVERSE_DISTANCE : ("distances",),
+    Reduction.LINEAR           : ("east", "north"),
+    Reduction.NEAREST          : ("distances",),
+    Reduction.PLANE            : ("east", "north"),
+    Reduction.WEIGHTED         : ("errors",)
+}
+
+
 def _linear(east: ndarray, heights: ndarray, north: ndarray) -> float:
     """
     Interpolates the heights that hold a value linearly to the gauge at the
@@ -273,17 +283,13 @@ class Gathered:
         deviation = float(self.deviation(kept.heights))
         error  = float(nanmedian(kept.errors)) if isfinite(kept.errors).any() else None
         scale  = sqrt(pi / 2 / kept.independent)
-        paired = ("distances", "east", "errors", "heights", "north")
         # scipy's `bootstrap` gives no standard error once one resample gives no height
         draws = rng.integers(
             0,
             len(self.heights),
             (config.resamples, len(self.heights))
         )
-        drawn = replace(
-            self,
-            **{name: getattr(self, name)[draws] for name in paired}
-        ).clipped(config).center(config)
+        drawn = self.resampled(config, draws)
         row = {
             "sample_uncertainty" : error,
             "mad"                : float(median_abs_deviation(kept.heights)),
@@ -311,6 +317,34 @@ class Gathered:
         }
 
         return row | {"uncertainty": row[config.uncertainty.column]}
+
+    def resampled(self, config: PipelineConfig, draws: ndarray) -> ndarray:
+        """
+        Reduces each resample `draws` indexes to one height through the clip
+        and the reduction `config` names, gathering only the columns they
+        read, and taking the median without a NaN check where the reduction
+        is the median, no clip empties a height, and every height holds a
+        value.
+
+        Returns:
+            One height for each resample, NaN where the reduction gives none.
+        """
+        if config.reduction is Reduction.MEDIAN and config.clip_deviations is None:
+            drawn = self.heights[draws]
+
+            if isfinite(self.heights).all():
+                return median(drawn, axis=-1)
+
+            with catch_warnings(action="ignore", category=RuntimeWarning):
+                return nanmedian(drawn, axis=-1)
+
+        return replace(
+            self,
+            **{
+                name: getattr(self, name)[draws]
+                for name in ("heights", *_READ.get(config.reduction, ()))
+            }
+        ).clipped(config).center(config)
 
     @classmethod
     def stacked(
