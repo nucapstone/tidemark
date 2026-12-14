@@ -11,7 +11,7 @@ from types  import SimpleNamespace
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.analysis.matchup.neighbors  import Neighbors
-from tidemark.analysis.network.fitted    import Accuracy
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.site.docs.outputs           import Table
 from tidemark.site.docs.summary           import Summary
 from tidemark.sources.gauges.catalog      import Catalog
@@ -36,11 +36,9 @@ def shaped() -> Summary:
     """
     named = DataFrame(
         {
-            "anchor" : [True, True, False, False, False, False, False],
-            "label"  : [
-                "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"
-            ],
-            KEY      : ["a", "b", "c", "d", "e", "f", "g"]
+            "anchor": [True, True, False, False, False, False, False],
+            "label" : ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"],
+            KEY     : ["a", "b", "c", "d", "e", "f", "g"]
         }
     )
     folds = DataFrame(
@@ -103,6 +101,19 @@ def test_the_conclusion_counts_the_targets_within_the_goal(shaped: Summary):
     )
 
 
+def test_the_counted_sentence_gives_each_missing_target_its_own_reason(shaped: Summary):
+    """
+    Asserts a target the fit holds no row for, whose gauge the site draws
+    against no neighbor, is not said to read the brook.
+    """
+    other = shaped.targets.with_columns(drawn=False)
+
+    assert Summary(anchors=shaped.anchors, targets=other).counted.endswith(
+        ", and holds no pass to fit over Foxtrot, and holds no elevation for "
+        "Golf, which no anchor reaches through the passes it shares with others."
+    )
+
+
 def test_the_counted_sentence_names_the_target_the_fit_leaves_out(shaped: Summary):
     """
     Asserts the sentence counts the targets the fit holds an elevation for
@@ -116,21 +127,6 @@ def test_the_counted_sentence_names_the_target_the_fit_leaves_out(shaped: Summar
         "Foxtrot, whose gauge reads the brook rather than the harbor, as [The "
         "Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) "
         "sets out, so no pass over it enters the fit, and holds no elevation for "
-        "Golf, which no anchor reaches through the passes it shares with others."
-    )
-
-
-def test_the_counted_sentence_gives_each_missing_target_its_own_reason(
-    shaped: Summary
-):
-    """
-    Asserts a target the fit holds no row for, whose gauge the site draws
-    against no neighbor, is not said to read the brook.
-    """
-    other = shaped.targets.with_columns(drawn=False)
-
-    assert Summary(anchors=shaped.anchors, targets=other).counted.endswith(
-        ", and holds no pass to fit over Foxtrot, and holds no elevation for "
         "Golf, which no anchor reaches through the passes it shares with others."
     )
 

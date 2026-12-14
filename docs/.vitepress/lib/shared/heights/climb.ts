@@ -73,7 +73,7 @@ export interface Column {
  * ellipsoids and the datum to scale above and below a fold that leaves out
  * the length between them.
  */
-export function columnOf(sea: Sea, scale: number, top = 62): Column {
+function columnOf(sea: Sea, scale: number, top = 62): Column {
   const yI     = top
   const yN     = yI + sea.F * scale
   const foldA  = yN + 44
@@ -91,7 +91,7 @@ export function columnOf(sea: Sea, scale: number, top = 62): Column {
  * The wavelength of the water in pixels, the distance the site's buoy water
  * rolls in one turn, so the roll loops unbroken.
  */
-export const WAVELENGTH = 24
+const WAVELENGTH = 24
 
 /**
  * The height of the water's surface at `x` about the level `y`.

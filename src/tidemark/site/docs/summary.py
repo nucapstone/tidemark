@@ -81,7 +81,7 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         screen   = absent.filter("drawn")["label"].to_list()
         unpaired = absent.filter(~col("drawn"))["label"].to_list()
         apart    = self.targets.filter(~col("placed"))["label"].to_list()
-        out    = "".join(
+        out      = "".join(
             [
                 (
                     f", and leaves out {' and '.join(screen)}, whose gauge reads "
@@ -91,9 +91,7 @@ class Summary(BaseModel, extra="forbid", frozen=True):
                 )
                 if screen
                 else "",
-                (
-                    f", and holds no pass to fit over {' and '.join(unpaired)}"
-                )
+                f", and holds no pass to fit over {' and '.join(unpaired)}"
                 if unpaired
                 else "",
                 (
@@ -153,11 +151,8 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         the gauge, with a dash where the fit holds no row for it.
         """
         table = Table(
-            headers = [
-                "Gauge", "Elevation", "Low", "High",
-                f"Within {self.GOAL} cm"
-            ],
-            rows = [
+            headers = ["Gauge", "Elevation", "Low", "High", f"Within {self.GOAL} cm"],
+            rows    = [
                 [
                     f"[{gauge['label']}](offsets.md?gauge={gauge[KEY]})",
                     *(
@@ -179,21 +174,21 @@ class Summary(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def read(
         cls,
-        accuracy: Accuracy,
-        catalog: Catalog,
-        comparison: Comparison,
-        neighbors: Neighbors
+        accuracy   : Accuracy,
+        catalog    : Catalog,
+        comparison : Comparison,
+        neighbors  : Neighbors
     ) -> Self:
         """
         Reads the summary from the network fit, naming each gauge through
         the catalog and the comparison.
 
         Args:
-            accuracy: The network fit.
-            catalog: The station catalog naming each gauge.
-            comparison: The comparison of SWOT with the gauges.
-            neighbors: Each gauge set beside a neighbor, whose drawn gauges
-                       read the brook rather than the harbor.
+            accuracy   : The network fit.
+            catalog    : The station catalog naming each gauge.
+            comparison : The comparison of SWOT with the gauges.
+            neighbors  : Each gauge set beside a neighbor, whose drawn
+                         gauges read the brook rather than the harbor.
         """
         named = comparison.named(catalog).select(KEY, "anchor", "label")
         folds = accuracy.folds.select(

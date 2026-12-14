@@ -102,13 +102,15 @@ class Outputs(RootModel[list[Output]]):
         portland     = cache(lambda: catalog().series(PORTLAND)[0])
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
-        summary      = cache(lambda: Summary.read(accuracy(), catalog(), comparison(), neighbors()))
-        temperature  = cache(Temperature.shipped)
-        tides        = cache(Tides.shipped)
-        tuning       = cache(Tuning.shipped)
-        tracked      = ("counts", "ground_tracks")
-        licensing    = cache(Licensing.shipped)
-        stations     = example().stations or sorted(
+        summary      = cache(
+            lambda: Summary.read(accuracy(), catalog(), comparison(), neighbors())
+        )
+        temperature = cache(Temperature.shipped)
+        tides       = cache(Tides.shipped)
+        tuning      = cache(Tuning.shipped)
+        tracked     = ("counts", "ground_tracks")
+        licensing   = cache(Licensing.shipped)
+        stations    = example().stations or sorted(
             [
                 Example.STATION,
                 *(
@@ -496,12 +498,12 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {
-                    "biased" : lambda: comparison().biased(catalog(), neighbors()),
-                    "brook"  : lambda: comparison().brook(catalog(), neighbors()),
-                    "opened" : lambda: comparison().opened(catalog(), neighbors()),
-                    "published": lambda: comparison().published(catalog(), neighbors()),
-                    "stepped" : lambda: comparison().stepped(catalog(), neighbors()),
-                    "tabled"  : lambda: comparison().statistic_tables(catalog())
+                    "biased"    : lambda: comparison().biased(catalog(), neighbors()),
+                    "brook"     : lambda: comparison().brook(catalog(), neighbors()),
+                    "opened"    : lambda: comparison().opened(catalog(), neighbors()),
+                    "published" : lambda: comparison().published(catalog(), neighbors()),
+                    "stepped"   : lambda: comparison().stepped(catalog(), neighbors()),
+                    "tabled"    : lambda: comparison().statistic_tables(catalog())
                 }
             ),
             Region(
@@ -513,16 +515,19 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",
                 {
-                    "dropped": lambda: comparison().dropped(catalog(), neighbors()),
-                    "raised": lambda: findings().raised(comparison().labels(catalog())),
-                    "sensors"  : lambda: findings().changed(
+                    "dropped" : lambda: comparison().dropped(catalog(), neighbors()),
+                    "raised"  : lambda: findings().raised(comparison().labels(catalog())),
+
+                    "sensors": lambda: findings().changed(
                         comparison().labels(catalog()),
                         True
                     ),
-                    "switched" : lambda: findings().switched(
+
+                    "switched": lambda: findings().switched(
                         comparison().labels(catalog())
                     ),
-                    "switches" : lambda: findings().changed(
+
+                    "switches": lambda: findings().changed(
                         comparison().labels(catalog()),
                         False
                     )
