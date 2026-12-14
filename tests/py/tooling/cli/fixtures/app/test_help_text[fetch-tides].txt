@@ -5,16 +5,19 @@ names them: the EC2015 tidal database Szpilka and colleagues computed, cut to
 the box around every gauge's reach into data/gauges/ec2015/, NOAA's six-minute  
 predicted tide on MSL at each harmonic station a head read from NOAA reads, each
 year from SWOT's launch on into data/gauges/predictions/, and the water level   
-GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads, cut  
-from NCEI's archive to the box around the gauge's reach into                    
-data/gauges/gomofs/.                                                            
+GoMOFS nowcasts each hour around each gauge a head read from GoMOFS reads and   
+each gauge the sweep scores, whose GoMOFS transfer reads it, cut from NCEI's    
+archive to the box around the gauge's reach into data/gauges/gomofs/.           
 
 The database downloads where the directory does not hold its cut yet, or under  
 --refresh in any case, and is kept only once its SHA-256 digest matches the one 
-it first gave. Each station's predictions download for each year its directory  
-does not hold. Each gauge's GoMOFS fields download for the hours on either side 
-of each look the pass schedule lists there that the fetched passes hold,        
-wherever its directory does not hold them and NCEI's archive does.              
+it first gave. Where --refresh is not set, each station's predictions first seed
+from the newest release the repository has published that carries them, printing
+a line naming the release or a notice naming why it seeded none, and download   
+for each year its directory still does not hold. The database stays local, since
+a release carries none of it. Each gauge's GoMOFS fields download for the hours 
+on either side of each look the pass schedule lists there that the fetched      
+passes hold, wherever its directory does not hold them and NCEI's archive does. 
 
 Closes on Fetched or Kept beside data/gauges/, over a ledger naming the cut's   
 nodes, each station's years, and each gauge's hours, and exits 1 when a server  
@@ -155,8 +158,10 @@ and the fields to.
 │ --max-cell-distance-m INT    The farthest in meters from a gauge the nearest │
 │                              wet cell of GoMOFS's grid sits for a head read  │
 │                              from GoMOFS to read the water there, 700 by     │
-│                              default, the spacing of that grid NOAA's GoMOFS │
-│                              page gives, so a gauge whose water the grid     │
+│                              default, the spacing of about 700 m NOAA's page │
+│                              on GoMOFS gives its grid, at                    │
+│                              https://tidesandcurrents.noaa.gov/ofs/gomofs/go │
+│                              mofs_info.html, so a gauge whose water the grid │
 │                              leaves dry, up a river or inside a harbor, is   │
 │                              refused rather than read off water the grid     │
 │                              does reach. [default: 700]                      │
@@ -263,8 +268,8 @@ and the fields to.
 │                              'NWLON_8411060', 'NWLON_8413320',               │
 │                              'NWLON_8418150', 'NWLON_8419870']]              │
 │ --screen-deviations FLOAT    The most standard deviations the difference     │
-│                              between an ultrasonic gauge and its reference   │
-│                              at one instant may sit from the median of every │
+│                              between a low-cost gauge and its reference at   │
+│                              one instant may sit from the median of every    │
 │                              such difference for the air temperature fit to  │
 │                              keep the instant, 10 by default, each standard  │
 │                              deviation read as Gathered.deviation in         │
@@ -300,11 +305,11 @@ and the fields to.
 │                              on the 250 meter grid, meaning PO.DAAC's Level  │
 │                              2 Unsmoothed file and AVISO's Level 3           │
 │                              Unsmoothed product, bounding radius_m as well.  │
-│                              The default of 50,000 meters is the radius      │
-│                              Vega-Gimenez and colleagues took their median   │
-│                              within for this product as for the 2 km one,    │
-│                              counting a pass only where it held valid data   │
-│                              within 10 km. [default: 50000]                  │
+│                              The default of 10,000 meters is the farthest    │
+│                              from a gauge that any reading of this product   │
+│                              takes a sample, the radius of the example the   │
+│                              methods page opens on, so no sample past it is  │
+│                              fetched or stored. [default: 10000]             │
 │ --window-minutes INT         The most minutes apart the gauge readings on    │
 │                              either side of a pass may sit for the pass to   │
 │                              take the level interpolated between them, by    │

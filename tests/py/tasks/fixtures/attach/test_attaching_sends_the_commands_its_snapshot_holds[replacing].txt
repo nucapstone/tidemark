@@ -7,10 +7,10 @@ gh api 'repos/{owner}/{repo}/actions/runs/41/artifacts'
 gh run download 41 --dir landing --name github-pages
 gh release delete-asset 0.4.0 swot-unsmoothed.tar.zst --yes
 gh release delete-asset 0.4.0 swot-unsmoothed.tar.zst.3 --yes
-gh release upload 0.4.0 --clobber landing/site.tar landing/geoid.tar.zst
-gh release upload 0.4.0 --clobber landing/swot-expert.tar.zst landing/catalog.tar.zst landing/gnss.tar.zst
-gh release upload 0.4.0 --clobber landing/swot-l3-unsmoothed.tar.zst landing/coast.tar.zst landing/usgs.tar.zst
-gh release upload 0.4.0 --clobber landing/swot-unsmoothed.tar.zst.2 landing/erddap.tar.zst landing/NOTICE.md
+gh release upload 0.4.0 --clobber landing/coops-predictions.tar.zst landing/swot-expert.tar.zst landing/usgs.tar.zst
+gh release upload 0.4.0 --clobber landing/site.tar landing/coast.tar.zst landing/NOTICE.md
+gh release upload 0.4.0 --clobber landing/swot-l3-unsmoothed.tar.zst landing/erddap.tar.zst landing/geoid.tar.zst
+gh release upload 0.4.0 --clobber landing/swot-unsmoothed.tar.zst.2 landing/catalog.tar.zst landing/gnss.tar.zst
 deleted swot-unsmoothed.tar.zst from 0.4.0
 deleted swot-unsmoothed.tar.zst.3 from 0.4.0
-attached catalog.tar.zst, coast.tar.zst, erddap.tar.zst, geoid.tar.zst, gnss.tar.zst, swot-expert.tar.zst, swot-l3-unsmoothed.tar.zst, usgs.tar.zst, swot-unsmoothed.tar.zst.2, NOTICE.md, site.tar to 0.4.0
+attached catalog.tar.zst, coast.tar.zst, coops-predictions.tar.zst, erddap.tar.zst, geoid.tar.zst, gnss.tar.zst, swot-expert.tar.zst, swot-l3-unsmoothed.tar.zst, usgs.tar.zst, swot-unsmoothed.tar.zst.2, NOTICE.md, site.tar to 0.4.0

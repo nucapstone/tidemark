@@ -2,5 +2,9 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Install the headless Chromium Playwright Test runs into the shared ms-playwright cache, at the release `docs/package.json` pins"
 #MISE dir         = "docs"
+#MISE outputs     = [
+#MISE   "../.cache/playwright/chromium_headless_shell-*/INSTALLATION_COMPLETE"
+#MISE ]
+#MISE sources     = ["bun.lock", "package.json"]
 
 node_modules/.bin/playwright install chromium-headless-shell > /dev/null

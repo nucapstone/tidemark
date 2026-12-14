@@ -112,7 +112,7 @@ def test_the_render_check_names_a_mark_edited_by_hand(
     Asserts the render check passes a mark's file as the marks draw it and
     names the file once a hex in it has been edited by hand.
     """
-    drawn = partial(Marks().file, "docs/assets/logo.svg")
+    drawn = partial(Marks().file, "docs/assets/identity/logo.svg")
     logo  = tmp_path / "logo.svg"
     logo.write_text(drawn().replace("#5069ad", "#5069ae") if edited else drawn())
 
@@ -203,6 +203,47 @@ def test_the_sync_check_reads_the_lines_a_shell_runs(
     task.write_text(text, encoding="utf-8")
 
     assert list(SyncCheck().scripted(task)) == lines
+
+
+@mark.parametrize(
+    "line, message",
+    [
+        param(
+            "bun add --exact vue",
+            "resolves through bun without --minimum-release-age",
+            id = "add"
+        ),
+        param(
+            "bun outdated",
+            "resolves through bun without --minimum-release-age",
+            id = "outdated"
+        ),
+        param(
+            "bun update --lockfile-only",
+            "resolves through bun without --minimum-release-age",
+            id = "update"
+        ),
+        param(
+            "bun install --lockfile-only",
+            "resolves through bun without --minimum-release-age",
+            id = "install-behind-another-flag"
+        ),
+        param(
+            "bun update --minimum-release-age=259200", None, id = "aged-update"
+        ),
+        param("bun run build", None, id = "other-subcommand")
+    ]
+)
+def test_the_sync_check_holds_each_bun_resolution_to_a_release_age(
+    line    : str,
+    message : str | None
+):
+    """
+    Asserts that a `bun` call that adds, installs, updates, or lists
+    outdated packages is refused where it sets no `--minimum-release-age`,
+    and that one setting it, or one running another subcommand, passes.
+    """
+    assert SyncCheck().unsynced(line) == message
 
 
 @mark.parametrize(

@@ -1,0 +1,126 @@
+"""
+Pins the readings a gauge's network fit reads beside its passes, covering
+the sensor elevation each era applies, the span of levels a gauge's
+published readings reach, and the periods the lab records it damaged.
+"""
+
+from datetime import UTC, date, datetime
+from polars   import DataFrame, col
+from pytest   import approx
+
+from tidemark.analysis.matchup.changes import Change, Kind
+from tidemark.analysis.network.sensing import Sensing
+from tidemark.analysis.pipeline.config import Span
+from tidemark.sources.gauges.frames    import SeriesSchema
+
+DAYS = [date(2026, 1, 1), date(2026, 1, 2), date(2026, 1, 3), date(2026, 1, 4)]
+
+
+def sensing(
+    changes : tuple[Change, ...] = (),
+    damaged : DataFrame | None   = None
+) -> Sensing:
+    """
+    Builds a gauge's four days of readings, each day holding a water level
+    of 1, 2, 3, then 2 m and the level 9 m its sensor reports where it
+    measures no distance on the first and the last.
+    """
+    readings = DataFrame(
+        {
+            "qartod_qc_rollup" : [None] * 6,
+            "station"          : ["A"] * 6,
+            "navd88_meters"    : [1.0, 9.0, 2.0, 9.0, 3.0, 2.0],
+            "time"             : [
+                datetime(day.year, day.month, day.day, hour, tzinfo=UTC)
+                for day, hour in zip(
+                    [DAYS[0], DAYS[0], DAYS[1], DAYS[2], DAYS[2], DAYS[3]],
+                    [0, 1, 0, 0, 1, 0],
+                    strict = True
+                )
+            ]
+        },
+        schema_overrides = {"qartod_qc_rollup": int}
+    ).with_columns(col("time").dt.cast_time_unit("ms"))
+
+    return Sensing(
+        changes = changes,
+        damaged = damaged if damaged is not None else DataFrame(
+            schema = {"end": date, "start": date}
+        ),
+        readings = SeriesSchema.validate(readings)
+    )
+
+
+def test_a_median_inside_the_published_levels_reaches_the_water():
+    """
+    Asserts heights whose median sits within the lowest and the highest
+    level the readings publish reach the water, the sensor's own level left
+    out, and heights above them do not.
+    """
+    reading = sensing()
+
+    assert reading.reaches(DataFrame({"h": [1.5, 2.5]})["h"])
+    assert not reading.reaches(DataFrame({"h": [5.0, 6.0]})["h"])
+
+
+def test_a_pass_in_a_damaged_period_is_marked():
+    """
+    Asserts a pass on the first or the last day of a period the lab records
+    the gauge damaged is marked and one outside the period is not.
+    """
+    damaged = DataFrame(
+        {"end": [DAYS[2]], "start": [DAYS[1]]}
+    )
+    rows = sensing(damaged=damaged).rows(
+        DataFrame(
+            {
+                "gauge_navd88" : [2.0] * 4,
+                "time"         : [datetime(2026, 1, day, 5) for day in (1, 2, 3, 4)]
+            }
+        )
+    )
+
+    assert rows["damaged"].to_list() == [False, True, True, False]
+
+
+def test_a_sensor_change_starts_a_new_era():
+    """
+    Asserts a change ending on the second day leaves a pass after it in the
+    next era, whose readings report the sensor level on one day only, so no
+    reading there reads as the level of a sensor measuring no distance and
+    the elevation is zero.
+    """
+    change = Change(
+        days = Span(DAYS[1], DAYS[1]),
+        kind = Kind.SENSOR,
+        name = "Sensor raised"
+    )
+    rows = sensing((change,)).rows(
+        DataFrame(
+            {
+                "gauge_navd88" : [2.0],
+                "time"         : [datetime(2026, 1, 4, 12)]
+            }
+        )
+    )
+
+    assert rows["sensor_navd88"].to_list() == approx([0.0])
+
+
+def test_each_era_takes_the_sensor_level_its_readings_report():
+    """
+    Asserts the distance to water of a pass is the sensor level less the
+    gauge's level, 9 m under the one era the readings hold.
+    """
+    rows = sensing().rows(
+        DataFrame(
+            {
+                "gauge_navd88" : [2.0],
+                "time"         : [datetime(2026, 1, 3, 12)]
+            }
+        )
+    )
+
+    assert rows["sensor_navd88"].to_list() == approx([9.0])
+    assert rows["distance_to_water"].to_list() == approx([7.0])
+    assert rows["damaged"].to_list() == [False]

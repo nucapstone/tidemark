@@ -1,4 +1,6 @@
 """
+
+
 Pins each gauge's water level series, covering the range a fetch asks
 the NERACOOS ERDDAP for from what the gauge holds, the ranges it joins on
 disk, the columns it asks for, where each answer lands and which ranges it
@@ -9,6 +11,7 @@ order they land, the windows and the reruns a USGS gauge asks the USGS Water
 Data API for, the revisions each source records, the seed a release gives,
 and the frame the saved ranges and a provided file make together.
 """
+
 
 from collections.abc    import Callable, Mapping, Sequence
 from common.series      import fresh, saved, saved_air, saved_levels, utc, whole_month
@@ -318,6 +321,66 @@ def test_a_fetch_keeps_the_readings_of_a_day_the_erddap_stopped_answering(
     ) == [
         0.2, 0.3, 0.5, 0.7
     ]
+
+
+def test_a_dataset_publishing_other_columns_and_no_reading_keeps_every_reading(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the
+    first three days of June, whose dataset now publishes a flag column
+    `manifest.json` does not record and whose answer holds no reading, keeps
+    all three readings and counts none as added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(ErddapRecord, erddap_info(flagged=True), erddap_nothing())
+
+    assert bath.fetch(refresh=True).added == 0
+    assert (
+        bath.ranges.inside(Range.whole(frozen)).collect()["navd88_meters"]
+        .sort()
+        .to_list()
+    ) == [0.2, 0.3, 0.5]
+
+
+def test_a_dataset_publishing_other_columns_keeps_the_readings_of_a_day_it_omits(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the
+    first three days of June, whose dataset now publishes a flag column
+    `manifest.json` does not record and whose answer omits the second day,
+    keeps the reading of the second day beside the answered ones, leaves the
+    flag column empty there, and counts only the answered readings as added.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(
+        ErddapRecord,
+        erddap_info(flagged=True),
+        erddap_series([0.2, 0.5], [0, 60 * 48], qartod_qc_rollup=[3, 1])
+    )
+    assert bath.fetch(refresh=True).added == 2
+
+    kept = (
+        bath.ranges.inside(Range.whole(frozen))
+            .collect()
+            .sort("time")
+    )
+
+    assert kept["navd88_meters"].to_list() == [0.2, 0.3, 0.5]
+    assert kept["qartod_qc_rollup"].to_list() == [3, None, 1]
 
 
 def test_a_fetch_counts_the_days_before_the_newest_ones_reaching_past_it_as_revised(
@@ -3736,6 +3799,8 @@ def test_a_series_reads_and_pins_its_readings_up_to_its_through(
 
 
 """
+
+
 The QARTOD codes of two readings of Bath as the ERDDAP grades them at a
 fetch, the newest of them not yet evaluated by the spike test or the rate
 of change test.

@@ -2,11 +2,11 @@
 # MISE confirm     = "Apply the rulesets and the repository settings on GitHub?"
 # MISE description = "Apply the rulesets and the settings at `.github/settings.toml`"
 """
-Creates or updates every ruleset `.github/rulesets/*.json` declares, as
-the `gha:sync:rulesets` task, on the repository `gh` resolves, then sends
-the repository the settings `.github/settings.toml` declares. The task
-reads the rulesets as `Rulesets`, each ruleset the repository carries as a
-`ListedRuleset`, and the settings as `Settings`.
+Creates or updates every ruleset `.github/settings.toml` declares under
+`rulesets`, as the `gha:sync:rulesets` task, on the repository `gh`
+resolves, then sends the repository the other settings the file declares.
+The task reads the rulesets as `Rulesets`, each ruleset the repository
+carries as a `ListedRuleset`, and the settings as `Settings`.
 """
 
 from functools import cached_property
@@ -30,11 +30,12 @@ class ListedRuleset(BaseModel, extra="ignore", frozen=True):
 
 class Rulesets(BaseModel, extra="forbid", frozen=True):
     """
-    The rulesets `.github/rulesets/` declares, each held as its file writes
-    it, which is the body the task sends GitHub, and keyed by that file.
+    The rulesets `.github/settings.toml` declares, each held as its table
+    writes it, which is the body the task sends GitHub, and keyed by the
+    table's name.
     """
 
-    declared: dict[Path, dict]
+    declared: dict[str, dict]
 
     @cached_property
     def live(self) -> dict[str, int]:
@@ -54,27 +55,22 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         Updates each ruleset in place where the repository already carries a
         ruleset of the same name, and creates it otherwise.
         """
-        for path, ruleset in self.declared.items():
+        for key, ruleset in self.declared.items():
             name = ruleset["name"]
             if (existing := self.live.get(name)) is not None:
                 GhCall.api(f"rulesets/{existing}", body=ruleset, method="PUT").output()
-                print(f"updated {name!r} from {path}")
+                print(f"updated {name!r} from rulesets.{key}")
             else:
                 GhCall.api("rulesets", body=ruleset, method="POST").output()
-                print(f"created {name!r} from {path}")
+                print(f"created {name!r} from rulesets.{key}")
 
     @classmethod
     def read(cls, tree: Tree) -> Self:
         """
-        Reads every ruleset `.github/rulesets/*.json` declares, in path
-        order, through `tree`.
+        Reads the `rulesets` tables of the settings file, in the order
+        declared, through `tree`.
         """
-        return cls(
-            declared = {
-                path: tree.parsed(path)
-                for path in sorted(Path(".github/rulesets").glob("*.json"))
-            }
-        )
+        return cls(declared=tree.parsed(Settings.file)["rulesets"])
 
 
 class Settings(BaseModel, extra="forbid", frozen=True):
@@ -151,10 +147,15 @@ class Settings(BaseModel, extra="forbid", frozen=True):
     def read(cls, tree: Tree) -> Self:
         """
         Reads the settings at `file` through `tree`, beside the domain and
-        the keywords `pyproject.toml` declares.
+        the keywords `pyproject.toml` declares, and without the `labels` and
+        `rulesets` the file holds for `Rulesets` and the label sync.
         """
         return cls.model_validate(
-            tree.parsed(cls.file) | {"domain": tree.domain, "topics": tree.keywords}
+            {
+                key: table
+                for key, table in tree.parsed(cls.file).items()
+                if key not in {"labels", "rulesets"}
+            } | {"domain": tree.domain, "topics": tree.keywords}
         )
 
 

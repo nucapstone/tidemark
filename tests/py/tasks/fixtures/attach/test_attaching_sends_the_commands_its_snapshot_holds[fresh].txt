@@ -5,8 +5,8 @@ git rev-parse origin/main
 gh api 'repos/{owner}/{repo}/actions/runs?head_sha=4f2a9c0d&per_page=100'
 gh api 'repos/{owner}/{repo}/actions/runs/41/artifacts'
 gh run download 41 --dir landing --name github-pages
-gh release upload 0.4.0 --clobber landing/site.tar landing/coops.tar.zst landing/NOTICE.md
-gh release upload 0.4.0 --clobber landing/swot-expert.tar.zst landing/catalog.tar.zst landing/geoid.tar.zst
-gh release upload 0.4.0 --clobber landing/swot-l3-unsmoothed.tar.zst landing/coast.tar.zst landing/usgs.tar.zst
-gh release upload 0.4.0 --clobber landing/swot-unsmoothed.tar.zst landing/erddap.tar.zst landing/gnss.tar.zst
-attached catalog.tar.zst, coast.tar.zst, coops.tar.zst, erddap.tar.zst, geoid.tar.zst, gnss.tar.zst, swot-expert.tar.zst, swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst, usgs.tar.zst, NOTICE.md, site.tar to 0.4.0
+gh release upload 0.4.0 --clobber landing/coops-predictions.tar.zst landing/catalog.tar.zst landing/geoid.tar.zst
+gh release upload 0.4.0 --clobber landing/site.tar landing/coast.tar.zst landing/usgs.tar.zst
+gh release upload 0.4.0 --clobber landing/swot-l3-unsmoothed.tar.zst landing/erddap.tar.zst landing/coops.tar.zst landing/NOTICE.md
+gh release upload 0.4.0 --clobber landing/swot-unsmoothed.tar.zst landing/swot-expert.tar.zst landing/gnss.tar.zst
+attached catalog.tar.zst, coast.tar.zst, coops.tar.zst, coops-predictions.tar.zst, erddap.tar.zst, geoid.tar.zst, gnss.tar.zst, swot-expert.tar.zst, swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst, usgs.tar.zst, NOTICE.md, site.tar to 0.4.0

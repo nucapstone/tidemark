@@ -2,6 +2,28 @@
 #MISE alias       = "draw"
 #MISE depends     = ["site:install"]
 #MISE description = "Write each drawing a page embeds to docs/pages/figures/, the terrain's levels to docs/public/terrain/, the stills the Reproduce walkthrough's previews draw to docs/.vitepress/lib/rendered/, and the README's seals to docs/assets/seals/ from the modules that draw them"
+#MISE outputs     = [
+#MISE   "docs/assets/seals/*.svg",
+#MISE   "docs/.vitepress/lib/rendered/still-*.html",
+#MISE   "docs/pages/figures/*.svg",
+#MISE   "docs/public/terrain/*"
+#MISE ]
+#MISE sources     = [
+#MISE   "docs/bun.lock",
+#MISE   "docs/.vitepress/**",
+#MISE   "docs/classroom/**",
+#MISE   "docs/kit/**",
+#MISE   "docs/pages/**",
+#MISE   "docs/package.json",
+#MISE   "src/tidemark/site/identity/fonts/**",
+#MISE   "tests/site/**",
+#MISE   "!docs/.vitepress/.temp/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "!docs/.vitepress/lib/rendered/still-*.html",
+#MISE   "!docs/assets/seals/**",
+#MISE   "!docs/pages/figures/**",
+#MISE   "!docs/public/terrain/**"
+#MISE ]
 
 docs/node_modules/.bin/vitest run \
   --config docs/.vitepress/config/vitest.config.ts \

@@ -14,6 +14,7 @@ from typing   import Annotated
 
 from tidemark.analysis.geodesy.motion     import MidasTable
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
@@ -64,7 +65,7 @@ def compare(
     beside the tide's reading of the gauge, and the fit at each NOAA station
     set against the constants NOAA publishes, over NOAA's years and over
     stretches as long as each low-cost gauge's record. It rebuilds the air
-    temperature fit as well, meaning each term of the fit of an ultrasonic
+    temperature fit as well, meaning each term of the fit of a low-cost
     gauge's error against the air temperature, the hour, and the season,
     the daily and the seasonal size of that error across every reading and
     at the passes, and the share of the full speed of sound correction that
@@ -167,6 +168,7 @@ def compare(
         handed = recorded if check else kept if only else None
         live   = Comparison.computed(graph, handed, update=only is None)
         tides  = Tides.computed(graph, handed, update=only is None)
+        held   = Accuracy.computed(graph, handed, update=only is None)
         warmed = Temperature.computed(graph, handed, update=only is None)
 
     if live.residuals.is_empty():
@@ -183,6 +185,7 @@ def compare(
     if kept:
         live.write()
         tides.write()
+        held.write()
         warmed.write()
         kept.write()
         shown.closed(
@@ -191,11 +194,13 @@ def compare(
                 [
                     *live.ledger.items,
                     *tides.ledger.items,
+                    *held.ledger.items,
                     *warmed.ledger.items,
                     *graph.ledger(
                         [
                             *Comparison.model_fields,
                             *Tides.model_fields,
+                            *Accuracy.model_fields,
                             *Temperature.model_fields
                         ]
                     ).items
@@ -210,6 +215,7 @@ def compare(
         [
             *Comparison.shipped().drift(live),
             *Tides.shipped().drift(tides),
+            *Accuracy.shipped().drift(held),
             *Temperature.shipped().drift(warmed)
         ]
     )

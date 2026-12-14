@@ -9,7 +9,7 @@ every gauge holds.
 """
 
 from common.matchup import BATH, FAIL, GOOD, Paired, flagged
-from common.peaks   import gauged, growth, matched
+from common.peaks   import gauged, growth, kept, matched
 from common.series  import utc
 from polars         import DataFrame, Float64, Int64, String
 from pytest         import approx, mark, param
@@ -353,13 +353,17 @@ def test_pairing_the_passes_over_more_gauges_grows_by_less_than_their_series(
     data: Store
 ):
     """
-    Asserts that the memory the pairings step holds pairing the passes over
-    160 gauges exceeds what it holds over 40 of those gauges by less than
-    half what the series of the 120 added gauges take, so `Pairing.over`
-    lets go of a gauge's readings once its pairs are read rather than
-    holding them until the last gauge's are.
+    Asserts that pairing the passes over 160 gauges instead of 40 of them
+    raises the memory the pairings step holds by less than `kept`, the
+    same step holding every gauge's readings, raises it by, less half what
+    the series of the 120 added gauges take, so `Pairing.over` releases a
+    gauge's readings once its pairs are read rather than holding them until
+    the last gauge's are, at any core count, and that `kept` itself raises
+    it by more than that half.
     """
-    series = gauged(160)
-    root   = str(Store.repository())
+    added = 120 * gauged(160) / 2
+    root  = str(Store.repository())
+    held  = growth(kept, 160, root) - growth(kept, 40, root)
 
-    assert growth(matched, 160, root) - growth(matched, 40, root) < 120 * series / 2
+    assert held > added
+    assert growth(matched, 160, root) - growth(matched, 40, root) < held - added

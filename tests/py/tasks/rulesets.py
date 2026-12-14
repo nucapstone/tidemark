@@ -61,7 +61,7 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     """
     Asserts that a ruleset the repository already carries on any page of its
     listing is sent as a `PUT` to its id and one the repository lacks as a
-    `POST`, each with the body its file declares, key for key.
+    `POST`, each with the body its table declares, key for key.
     """
     main = {"enforcement": "active", "name": "main", "target": "branch"}
     tags = {"enforcement": "active", "name": "tags", "target": "tag"}
@@ -88,7 +88,7 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
         [{"enforcement": "active", "id": 3, "name": "release"}],
         [{"enforcement": "active", "id": 7, "name": "main"}]
     )
-    rulesets.Rulesets(declared={"main.json": main, "tags.json": tags}).apply()
+    rulesets.Rulesets(declared={"main": main, "tags": tags}).apply()
 
     assert {method: loads(body) for method, body in sent.items()} == {
         "POST" : tags,
@@ -178,22 +178,35 @@ def test_settings_send_every_setting_in_order(
     }
 
 
-def test_read_holds_each_ruleset_as_its_file_writes_it(
-    monkeypatch : MonkeyPatch,
-    rulesets    : ModuleType,
-    tmp_path    : Path
+def test_read_holds_each_ruleset_as_its_table_writes_it(
+    rulesets : ModuleType,
+    written  : Path
 ):
     """
-    Asserts that the task reads each ruleset under `.github/rulesets/` as
-    its file writes it, keyed by that file.
+    Asserts that the task reads each table under `rulesets` in the settings
+    as it is written, keyed by the table's name, and leaves it out of the
+    settings.
     """
-    monkeypatch.chdir(tmp_path)
-    Path(".github/rulesets").mkdir(parents=True)
-    Path(".github/rulesets/tags.json").write_text('{"name": "tags"}', encoding="utf-8")
+    with written.open("a", encoding="utf-8") as file:
+        file.write('\n[rulesets.tags]\nname = "tags"\n')
 
-    assert rulesets.Rulesets.read(Tree()).declared == {
-        Path(".github/rulesets/tags.json"): {"name": "tags"}
-    }
+    assert rulesets.Rulesets.read(Tree()).declared == {"tags": {"name": "tags"}}
+    assert "rulesets" not in rulesets.Settings.read(Tree()).model_dump()
+
+
+def test_read_refuses_a_table_the_settings_do_not_declare(
+    rulesets : ModuleType,
+    written  : Path
+):
+    """
+    Asserts that a table `Settings` does not declare, such as a misspelled
+    one, fails the read rather than being dropped unsent.
+    """
+    with written.open("a", encoding="utf-8") as file:
+        file.write("\n[switch]\nvulnerability-alerts = true\n")
+
+    with raises(ValidationError, match="switch"):
+        rulesets.Settings.read(Tree())
 
 
 @mark.usefixtures("written")
@@ -217,19 +230,63 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
     }
 
 
-def test_read_refuses_a_table_the_settings_do_not_declare(
-    rulesets : ModuleType,
-    written  : Path
+def test_the_shipped_rulesets_send_the_bodies_their_json_files_held(
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    rulesets     : ModuleType
 ):
     """
-    Asserts that a table `Settings` does not declare, such as a misspelled
-    one, fails the read rather than being dropped unsent.
+    Asserts that the rulesets the checkout ships read as the bodies the
+    `main.json` and `tags.json` files held before they folded into the
+    settings, so the task sends GitHub the rulesets it sent then.
     """
-    with written.open("a", encoding="utf-8") as file:
-        file.write("\n[switch]\nvulnerability-alerts = true\n")
+    monkeypatch.chdir(pytestconfig.rootpath)
 
-    with raises(ValidationError, match="switch"):
-        rulesets.Settings.read(Tree())
+    assert rulesets.Rulesets.read(Tree()).declared == {
+        "main" : {
+            "enforcement"   : "active",
+            "name"          : "main branch protection",
+            "target"        : "branch",
+            "bypass_actors" : [],
+            "conditions": {"ref_name": {"exclude": [], "include": ["refs/heads/main"]}},
+            "rules": [
+                {
+                    "type"       : "pull_request",
+                    "parameters" : {
+                        "dismiss_stale_reviews_on_push" : False,
+                        "require_code_owner_review"     : False,
+                        "require_extra_approval_for_unattributed_changes": True,
+                        "require_last_push_approval"        : False,
+                        "required_approving_review_count"   : 0,
+                        "required_review_thread_resolution" : False,
+                        "allowed_merge_methods"             : ["squash"],
+                        "required_reviewers"                : []
+                    }
+                },
+                {"type": "required_linear_history"},
+                {"type": "deletion"},
+                {
+                    "type"       : "required_status_checks",
+                    "parameters" : {
+                        "do_not_enforce_on_create"             : False,
+                        "strict_required_status_checks_policy" : True,
+                        "required_status_checks"               : [
+                            {"context": "⚓ All Clear", "integration_id": 15368}
+                        ]
+                    }
+                },
+                {"type": "non_fast_forward"}
+            ]
+        },
+        "tags" : {
+            "enforcement"   : "active",
+            "name"          : "release tag protection",
+            "target"        : "tag",
+            "bypass_actors" : [],
+            "conditions"    : {"ref_name": {"exclude": [], "include": ["~ALL"]}},
+            "rules"         : [{"type": "update"}, {"type": "deletion"}]
+        }
+    }
 
 
 def test_the_shipped_settings_take_the_site_s_bare_domain(

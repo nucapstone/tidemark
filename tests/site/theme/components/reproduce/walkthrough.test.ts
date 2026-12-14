@@ -116,7 +116,7 @@ describe('the walkthrough', () => {
   test('replays the release its menu picks in every step that names one', async () => {
     const shown = await opened()
     await shown.findComponent({ name: 'Menu' }).vm.$emit('update:picked', '1.2.0')
-    expect([shown.text().includes('mise replay 1.2.0'), shown.text().includes('mise replay 1.3.0')])
+    expect([shown.text().includes('tidemark replay 1.2.0'), shown.text().includes('tidemark replay 1.3.0')])
       .toStrictEqual([true, false])
   })
 

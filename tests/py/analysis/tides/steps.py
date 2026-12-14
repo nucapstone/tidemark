@@ -13,11 +13,12 @@ from pytest   import MonkeyPatch, approx
 from types    import SimpleNamespace
 
 from tidemark.analysis.matchup.frames  import TraceSchema
-from tidemark.analysis.pipeline.config import Head, HeadSource, PipelineConfig, Span
+from tidemark.analysis.pipeline.config import Head, HeadSource, Level, PipelineConfig, Span
 from tidemark.analysis.tides           import steps
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.ranges    import Extent
 
+BATH   = "Hohonu_tide_Bath_ME"
 FORE   = "Hohonu_tide_Fore_River_Portland_ME"
 GMRI   = "Hohonu_tide_GMRI_Pier_Portland_ME"
 JORDAN = "Hohonu_tide_Jordans_Pier_ME"
@@ -131,33 +132,87 @@ def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
 def test_the_gomofs_step_snapshots_each_gauge_read_from_gomofs(data: object):
     """
     Asserts that `gomofs` snapshots GoMOFS's levels around each gauge whose
-    head reads GoMOFS and around no other.
+    head reads GoMOFS and then around each gauge the sweep scores, and
+    around no other.
     """
     config = PipelineConfig(
         heads = {
             FORE : Head(source=HeadSource.GOMOFS),
             NOAA : Head(source=HeadSource.NOAA, station="8423898")
-        }
+        },
+        scored_anchors = [NOAA],
+        spread_gauges  = []
     )
     stations = DataFrame(
         {
-            "latitude"  : [43.6, 43.66],
-            "longitude" : [-70.3, -70.25],
-            "station"   : [FORE, NOAA]
+            "latitude"  : [43.6, 43.66, 43.7],
+            "longitude" : [-70.3, -70.25, -70.2],
+            "station"   : [FORE, NOAA, JORDAN]
         }
     )
 
-    assert [each.record.station for each in steps.gomofs(config, stations)] == [FORE]
+    assert [each.record.station for each in steps.gomofs(config, stations)] == [
+        FORE, NOAA
+    ]
 
 
-def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomofs(
+def test_the_heads_step_reads_no_sample_where_no_head_reads_a_pixel_source(
     monkeypatch: MonkeyPatch
 ):
     """
-    Asserts that `heads` keeps the pixels of each gauge whose head reads
-    EC2015 or GoMOFS and of no gauge read from NOAA, and hands `Heads` the
-    predictions, the series, and GoMOFS's levels by their stations, and each
-    pass's keys beside its time.
+    Asserts that `heads` reads no sample where every head reads from NOAA,
+    handing `Heads` an empty frame of pixels.
+    """
+    given: dict[str, object] = {}
+
+    def stub(**arguments: object) -> SimpleNamespace:
+        """
+        Records what `Heads` is given and answers with the frame it reads.
+        """
+        given.update(arguments)
+
+        return SimpleNamespace(frame="frame")
+
+    def unread(*arguments: object):
+        """
+        Fails the test, since no sample is to be read.
+        """
+        raise AssertionError(arguments)
+
+    monkeypatch.setattr(steps, "Heads", stub)
+
+    steps.heads(
+        config = PipelineConfig(
+            heads = {JORDAN: Head(source=HeadSource.NOAA, station="8423898")}
+        ),
+        ec2015  = SimpleNamespace(record="database"),
+        geoid   = SimpleNamespace(record="geoid"),
+        gomofs  = [],
+        heights = DataFrame(
+            schema = ["station", "cycle_number", "pass_number", "product", "time"]
+        ),
+        predictions = [],
+        samples     = SimpleNamespace(
+            record = SimpleNamespace(referenced=unread),
+            paths  = []
+        ),
+        series   = [],
+        stations = DataFrame({"station": [JORDAN]})
+    )
+
+    assert given["pixels"].collect().is_empty()
+
+
+def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_a_pixel_source(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `heads` reads through `Samples.referenced`, on the geoid
+    its snapshot holds, the pixels of each gauge whose head reads EC2015,
+    FES2022, or GoMOFS and of no gauge read from NOAA, and hands `Heads`
+    the predictions, the series, and GoMOFS's levels by their stations, each
+    pass's keys beside its time, one row for each pass whichever levels of
+    product give it a height, and those pixels.
     """
     kept  : list[object]      = []
     given : dict[str, object] = {}
@@ -168,7 +223,8 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
                 source = HeadSource.EC2015
             ),
             FORE   : Head(source=HeadSource.GOMOFS),
-            NOAA   : Head(source=HeadSource.NOAA, station="8423898")
+            NOAA   : Head(source=HeadSource.NOAA, station="8423898"),
+            BATH   : Head(source=HeadSource.FES)
         }
     )
 
@@ -182,28 +238,37 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
 
     monkeypatch.setattr(steps, "Heads", stub)
 
+    pixels = DataFrame(
+        {
+            "cycle_number" : [1, 2],
+            "pass_number"  : [2, 2],
+            "station"      : [JORDAN, JORDAN]
+        }
+    )
     taken = SimpleNamespace(
         record = SimpleNamespace(
-            taken = lambda config, stations, paths: kept.extend(
-                stations["station"]
-            ) or "pixels"
+            referenced = lambda config, geoid, stations, tables: kept.extend(
+                [geoid, tables, *stations["station"]]
+            ) or pixels
         ),
-        paths = []
+        paths = ["samples"]
     )
     heights = DataFrame(
         {
-            "cycle_number" : [1],
-            "extra"        : [0],
-            "pass_number"  : [2],
-            "station"      : [JORDAN],
-            "time"         : [datetime(2025, 8, 1, tzinfo=UTC)]
+            "cycle_number" : [1, 1, 1],
+            "extra"        : [0, 0, 0],
+            "pass_number"  : [2, 2, 3],
+            "product"      : [Level.L2, Level.L3, Level.L2],
+            "station"      : [JORDAN, JORDAN, JORDAN],
+            "time"         : [datetime(2025, 8, 1, tzinfo=UTC)] * 3
         }
     )
-    stations = DataFrame({"station": [JORDAN, NOAA, FORE]})
+    stations = DataFrame({"station": [JORDAN, NOAA, FORE, BATH]})
 
     result = steps.heads(
         config      = config,
         ec2015      = SimpleNamespace(record="database"),
+        geoid       = SimpleNamespace(record="geoid"),
         gomofs      = [SimpleNamespace(record=SimpleNamespace(station=FORE))],
         heights     = heights,
         predictions = [SimpleNamespace(record=SimpleNamespace(station="8423898"))],
@@ -213,12 +278,13 @@ def test_the_heads_step_reads_the_pixels_of_the_gauges_read_from_ec2015_or_gomof
     )
 
     assert result == "frame"
-    assert kept == [JORDAN, FORE]
-    assert given["pixels"] == "pixels"
+    assert kept == ["geoid", ["samples"], JORDAN, FORE, BATH]
+    assert given["pixels"].collect().equals(pixels)
     assert given["config"] is config
     assert given["database"] == "database"
     assert given["stations"] is stations
     assert given["passes"].columns == ["station", "cycle_number", "pass_number", "time"]
+    assert given["passes"]["pass_number"].sort().to_list() == [2, 3]
     assert list(given["predictions"]) == ["8423898"]
     assert list(given["series"]) == [JORDAN]
     assert list(given["nowcasts"]) == [FORE]

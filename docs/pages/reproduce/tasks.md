@@ -28,13 +28,14 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release carrying it, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, or every pass again under `-- --refresh`, and bring the samples table up to date* |
-| `mise run data:fetch:tides` | `data:fetch:tides` | *Fetch the EC2015 tidal database, cut to every gauge's reach, beside NOAA's predicted tide at each harmonic station a gauge's head reads and GoMOFS's hourly water level around each gauge whose head reads GoMOFS, into `data/gauges/`, or the database again under `-- --refresh`* |
+| `mise run data:fetch:tides` | `data:fetch:tides` | *Fetch the EC2015 tidal database, cut to every gauge's reach, beside NOAA's predicted tide at each harmonic station a gauge's head reads and GoMOFS's hourly water level around each gauge whose head reads GoMOFS and each gauge the sweep scores, into `data/gauges/`, or the database again under `-- --refresh`* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
 | `mise run data:login:usgs` | `data:login:usgs` | *Log in to USGS once, saving a Water Data API key typed at the prompt to `~/.netrc`, which raises the hourly limit on requests* |
 | `mise run data:measure` | `data:measure` | *Rebuild how far SWOT departs from each gauge, the tables the package ships, from the samples and series under `data/`* |
 | `mise run data:pack` | `data:pack` | *Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it* |
 | `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
+| `mise run data:tune` | `data:tune` | *Write the setting the sweep picks and the best setting under each transfer at each radius, the tables the package ships, from the sweep `tidemark run sweep` computes* |
 | `mise run data:update` | `data:update` | *Fetch every source, rebuild each shipped table that differs, and offer the roll once nothing changed* |
 
 <!-- /tidemark-tasks-data -->
@@ -68,7 +69,7 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
 | `mise run gha:roll` | `gha:roll` | *Publish the release main pins and roll the open work over* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
-| `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
+| `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/settings.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |
 
 <!-- /tidemark-tasks-gha -->
@@ -81,7 +82,7 @@ The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the l
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, `pyproject.toml` and `.mise/config.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, and `docs/public/mise` is the installer for the pinned mise* |
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest, `pyproject.toml` and `.mise/config.toml` hold releases back for the same number of days, the site's manifests pin each dependency exactly, no uv or bun lockfile and no tool `.mise/config.toml` pins carries a version a published advisory names, `mise audit` leaves no pinned tool unchecked, and `docs/public/mise` is the installer for the pinned mise* |
 | `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 

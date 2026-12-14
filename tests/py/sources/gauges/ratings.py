@@ -5,12 +5,14 @@ the catalog lacks, and that each survey the lab names sits in the tier the
 lab gives that method.
 """
 
+from datetime import date
 from operator import attrgetter
 from pytest   import mark
 
-from tidemark.sources.gauges.catalog import Catalog
-from tidemark.sources.gauges.frames  import KEY
-from tidemark.sources.gauges.ratings import Rating, Ratings, Survey, Tier
+from tidemark.analysis.pipeline.config import Span
+from tidemark.sources.gauges.catalog   import Catalog
+from tidemark.sources.gauges.frames    import KEY
+from tidemark.sources.gauges.ratings   import Damage, Rating, Ratings, Survey, Tier
 
 
 @mark.parametrize("station", Catalog.shipped().stations[KEY])
@@ -44,3 +46,31 @@ def test_every_named_survey_sits_in_its_tier(rating: Rating):
         Survey.BENCHMARK : {Tier.HIGH},
         Survey.NETWORK   : {Tier.DROPPED, Tier.LOWER}
     }[rating.survey]
+
+
+def test_each_damaged_period_becomes_a_row_beside_its_gauge():
+    """
+    Asserts a rating's damaged period lays out as one row holding its gauge,
+    its days, and its reason, and a gauge with none adds no row.
+    """
+    damaged = Ratings(
+        ratings = [
+            Rating(
+                damaged = [Damage(
+                    days   = Span(date(2026, 1, 1), date(2026, 1, 9)),
+                    reason = "Sensor knocked loose"
+                )],
+                reason  = "Rated high",
+                station = "A",
+                tier    = Tier.HIGH
+            ),
+            Rating(reason="Rated high", station="B", tier=Tier.HIGH)
+        ]
+    ).damaged
+
+    assert damaged.select("station", "start", "end", "reason").rows() == [(
+        "A",
+        date(2026, 1, 1),
+        date(2026, 1, 9),
+        "Sensor knocked loose"
+    )]

@@ -1,0 +1,7 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "replay"
+#MISE description = "Replay a release's data and site, or the working tree's"
+#MISE quiet       = true
+#MISE raw         = true
+
+tidemark replay "$@"

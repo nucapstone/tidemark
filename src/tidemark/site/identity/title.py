@@ -1,8 +1,8 @@
 """
-Measures the title `docs/assets/title.svg` draws from what `Marks` draws
-into it, by the rule the title places the monogram's stems by, into the
-`Title` record, which `docs:render` writes out as the identity page's list
-of lengths and for the site's drawing of how the title is built.
+Measures the title `docs/assets/identity/title.svg` draws from what `Marks`
+draws into it, by the rule the title places the monogram's stems by, into
+the `Title` record, which `docs:render` writes out as the identity page's
+list of lengths and for the site's drawing of how the title is built.
 """
 
 from functools import cache, reduce
@@ -117,9 +117,9 @@ class Reading(BaseModel, extra="forbid", frozen=True):
 
 class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The title as `docs/assets/title.svg` draws it, measured from the file
-    in its own units, where the monogram stands in for the m of the face and
-    the letters after it move left to sit past its last stem.
+    The title as `docs/assets/identity/title.svg` draws it, measured from
+    the file in its own units, where the monogram stands in for the m of the
+    face and the letters after it move left to sit past its last stem.
     """
 
     after: Units
@@ -230,8 +230,9 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @classmethod
     def measured(cls) -> Self:
         """
-        Measures the title as `Marks` draws `docs/assets/title.svg`, which
-        is the file `docs:render` writes there.
+        Measures the title as `Marks` draws
+        `docs/assets/identity/title.svg`, which is the file `docs:render`
+        writes there.
         """
         return cls.from_svg(Marks().file(Marks.title))
 

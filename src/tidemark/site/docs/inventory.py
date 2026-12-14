@@ -10,10 +10,13 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
-from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.comparison import Comparison, PORTLAND
 from tidemark.analysis.matchup.findings   import Findings
 from tidemark.analysis.matchup.neighbors  import Neighbors
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.analysis.pipeline.graph     import Graph
+from tidemark.analysis.scores.tuning      import Tuning
+from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
 from tidemark.site.citations.licenses     import Licensing
 from tidemark.site.citations.reports      import Reports
@@ -88,6 +91,7 @@ class Outputs(RootModel[list[Output]]):
         records      = Records.documented()
         tasks        = Tasks(tree=tree)
         values       = Values.shipped()
+        accuracy     = cache(Accuracy.shipped)
         catalog      = cache(Catalog.shipped)
         commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
         comparison   = cache(Comparison.shipped)
@@ -95,10 +99,13 @@ class Outputs(RootModel[list[Output]]):
         example      = cache(Example.drawn)
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
+        portland     = cache(lambda: catalog().series(PORTLAND)[0])
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
         summary      = cache(lambda: Summary.read(catalog(), comparison()))
+        temperature  = cache(Temperature.shipped)
         tides        = cache(Tides.shipped)
+        tuning       = cache(Tuning.shipped)
         tracked      = ("counts", "ground_tracks")
         licensing    = cache(Licensing.shipped)
         stations     = example().stations or sorted(
@@ -287,12 +294,29 @@ class Outputs(RootModel[list[Output]]):
                 value   = lambda: tides().drawn(catalog())
             ),
             Document.json(
+                command = "tune",
+                name    = "tuning",
+                page    = RENDERED / "tuning.json",
+                steps   = tuple(Tuning.model_fields),
+                tables  = Tuning.destinations(),
+                value   = lambda: tuning().drawn
+            ),
+            Document.json(
                 command = "compare",
                 name    = "traces",
                 page    = RENDERED / "traces.json",
                 steps   = tuple(Comparison.model_fields),
                 tables  = Comparison.destinations(),
                 value   = lambda: comparison().traced
+            ),
+            Document.json(
+                command = "compare",
+                kept    = lambda: not portland().ranges.held,
+                name    = "levels",
+                page    = RENDERED / "levels.json",
+                steps   = tuple(Comparison.model_fields),
+                tables  = Comparison.destinations(),
+                value   = lambda: comparison().leveled(portland())
             ),
             Document.json(
                 command = "schedule",
@@ -480,6 +504,11 @@ class Outputs(RootModel[list[Output]]):
                     "tabled"  : lambda: comparison().statistic_tables(catalog())
                 }
             ),
+            Region(
+                name     = "offsets-portland",
+                page     = Path("docs/pages/findings/offsets.md"),
+                rendered = lambda: comparison().portland(catalog())
+            ),
             *Region.each(
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",
@@ -497,6 +526,24 @@ class Outputs(RootModel[list[Output]]):
                         comparison().labels(catalog()),
                         False
                     )
+                }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/accuracy.md"),
+                "accuracy-",
+                {
+                    "anchored" : lambda: accuracy().anchored(catalog()),
+                    "spread"   : lambda: accuracy().spread
+                }
+            ),
+            *Region.each(
+                Path("docs/pages/findings/temperature.md"),
+                "temperature-",
+                {
+                    "acoustic" : lambda: temperature().acoustic(catalog()),
+                    "control"  : lambda: temperature().control(catalog()),
+                    "direct"   : lambda: temperature().direct(catalog()),
+                    "network"  : lambda: temperature().network(catalog())
                 }
             ),
             *Region.each(

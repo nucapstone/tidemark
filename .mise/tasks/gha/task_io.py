@@ -315,7 +315,7 @@ class Summary:
     workflow: Path
 
     base   : ClassVar[str]  = "base.md.j2"
-    folder : ClassVar[Path] = Path(".github/scripts/summaries")
+    folder : ClassVar[Path] = Path(".mise/tasks/gha")
 
     @property
     def own(self) -> str:

@@ -144,7 +144,9 @@ class Tables(BaseModel, extra="forbid"):
         Writes each table to the Parquet file the package ships it in.
         """
         for table in type(self).model_fields:
-            getattr(self, table).write_parquet(self.destination(table))
+            destination = self.destination(table)
+            destination.parent.mkdir(exist_ok=True, parents=True)
+            getattr(self, table).write_parquet(destination)
 
 
 def moved(*, rebuilt: DataFrame, shipped: DataFrame) -> list[str]:

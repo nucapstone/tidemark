@@ -9,14 +9,16 @@ over a scratch project.
 from collections.abc import Mapping
 from common.reads    import SUITE, passed_modules
 from json            import loads
-from os              import O_APPEND, O_RDONLY, O_RDWR, O_TRUNC, O_WRONLY
+from os              import O_APPEND, O_RDONLY, O_RDWR, O_TRUNC, O_WRONLY, utime
 from pathlib         import Path
 from pytest          import Item, MonkeyPatch, Pytester, RunResult, fixture, mark, param
 from subprocess      import check_output
 from sys             import modules
 from types           import ModuleType, SimpleNamespace
 
-from tidemark.tooling.repo.reads import Ledger, Listener, Readings, Reads, Selection, Selector, staged, written
+from tidemark.tooling.repo.objects import hashed
+from tidemark.tooling.repo.reads   import Ledger, Listener, Readings, Reads, Selection, Selector, staged, stamped
+from tidemark.tooling.repo.reads   import written
 
 BLOB = "bd2c89c15cf5290bc8b5e0d71f071132864134c3"
 """
@@ -35,7 +37,8 @@ def affected(project: Pytester, *arguments: str) -> tuple[set[str], str]:
     Runs `pytest` over the project with the plugin through `ran`.
 
     Returns:
-        The test modules that ran, and the header the plugin printed.
+        The test modules that ran, and the line the plugin printed in the
+        summary.
     """
     result = ran(project, *arguments)
 
@@ -234,7 +237,7 @@ def ran(project: Pytester, *arguments: str, apart: bool = False) -> RunResult:
 )
 def test_the_header_says_what_the_run_takes(message: str, selection: Selection):
     """
-    Pins the header line a selection prints.
+    Pins the summary line a selection prints.
     """
     assert selection.message == message
 
@@ -720,6 +723,87 @@ def test_a_recorder_outside_any_key_hears_nothing(listener: Listener):
     assert listener.readings.modules["tests/case.py"].started == set()
 
 
+def test_a_run_collects_nothing_only_where_the_tree_and_testmon_hold(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that an unchanged tree beside the record `pytest-testmon` left at
+    the passing run skips the run, and that a change to the tree or to that
+    record starts it.
+    """
+    data = tmp_path / "data"
+    data.write_text("one", encoding="utf-8")
+    kept = record.model_copy(update={"testmon": stamped(["data"], tmp_path)["data"]})
+    same = {"root": tmp_path, "testmon": data}
+
+    skipped, moved = (
+        kept.idle(tree=tree, **same)
+        for tree in (kept.tree, kept.tree | {"docs/page.md": "100644 m"})
+    )
+    data.write_text("two!", encoding="utf-8")
+
+    assert (
+        skipped and skipped.message,
+        kept.idle(tree=kept.tree, **same),
+        moved
+    ) == (
+        (
+            "reads: 0 files changed since the last passing run reach 0 test "
+            "modules, 0 of them starting a process"
+        ),
+        None,
+        None
+    )
+
+
+def test_a_run_collects_nothing_only_where_the_tree_holds_each_ignored_file(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that an ignored file whose content changed since the record starts
+    the run, which an unchanged one leaves skipped.
+    """
+    file = tmp_path / ".env"
+    data = tmp_path / "data"
+    file.write_text("A=1\n", encoding="utf-8")
+    data.write_text("one", encoding="utf-8")
+    record.ignored = hashed([".env"], tmp_path)
+    record.stamps  = stamped([".env"], tmp_path)
+    record.testmon = stamped(["data"], tmp_path)["data"]
+    same           = {"root": tmp_path, "testmon": data, "tree": record.tree}
+    results        = [record.idle(**same)]
+    file.write_text("A=22\n", encoding="utf-8")
+    results.append(record.idle(**same))
+
+    assert [result is None for result in results] == [False, True]
+
+
+def test_a_run_starts_where_pytest_testmon_keeps_no_record(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that a record no plain run stamped starts the run where
+    `pytest-testmon` keeps no record either.
+    """
+    assert record.idle(
+        root    = tmp_path,
+        testmon = tmp_path / "data",
+        tree    = record.tree
+    ) is None
+
+
+def test_a_run_with_no_record_says_why_without_the_header(project: Pytester):
+    """
+    Pins that `--no-header` leaves the line saying why every test runs.
+    """
+    assert affected(project, "--no-header")[1] == (
+        "reads: every test runs, since no passing run is on record"
+    )
+
+
 def test_a_run_with_no_record_switches_testmon_to_every_test(project: Pytester):
     """
     Pins that a run handed `--testmon-forceselect` takes
@@ -821,6 +905,34 @@ def test_a_test_the_mark_expression_deselects_stays_out_of_a_selected_module(
     )
 
 
+def test_an_ignored_file_holding_its_stamp_is_not_hashed(
+    record   : Ledger,
+    tmp_path : Path
+):
+    """
+    Pins that a file git ignores whose size and modification time match the
+    record's selects no module, whatever its bytes, while one differing in
+    either selects each module reading it unless its blob id still matches.
+    """
+    file = tmp_path / ".env"
+    file.write_text("A=1\n")
+    record.ignored = {".env": BLOB}
+    record.readings.modules["tests/reader.py"].files.add(".env")
+    record.stamps = stamped(record.ignored, tmp_path)
+    file.write_text("A=2\n")
+    utime(file, ns=(file.stat().st_atime_ns, record.stamps[".env"][1]))
+
+    assert record.selected(tmp_path, record.tree).modules == frozenset()
+
+    file.write_text("A=22\n")
+
+    assert record.selected(tmp_path, record.tree).modules == {"tests/reader.py"}
+
+    file.write_text("A=1\n")
+
+    assert record.selected(tmp_path, record.tree).modules == frozenset()
+
+
 @mark.parametrize(
     ("recorded", "arguments"),
     [
@@ -857,8 +969,8 @@ def test_a_narrowed_run_keeps_no_record(
 
 def test_the_header_counts_every_file_changed(record: Ledger, tmp_path: Path):
     """
-    Pins that the header of a selection counts each file changed since the
-    last passing run, Python `pytest-testmon` traces included.
+    Pins that the summary line of a selection counts each file changed since
+    the last passing run, Python `pytest-testmon` traces included.
     """
     change = {"data/a.txt": "100644 b", "src/pkg/code.py": "100644 d"}
 
@@ -866,6 +978,69 @@ def test_the_header_counts_every_file_changed(record: Ledger, tmp_path: Path):
         "reads: 2 files changed since the last passing run reach 1 test module, "
         "0 of them starting a process"
     )
+
+
+@mark.parametrize(
+    ("text", "shift", "blob"),
+    [
+        param("A=3\n", 1, "8a0c176a260eee216c4e8de1e739825f55e82db1", id="time"),
+        param("A=22\n", 0, "d38e7c8b1a674db37a9064fa4a099843a976cbe6", id="size")
+    ]
+)
+def test_the_kept_record_hashes_an_ignored_read_only_once_its_stamp_moves(
+    blob     : str,
+    record   : Ledger,
+    shift    : int,
+    text     : str,
+    tmp_path : Path
+):
+    """
+    Pins that the record a run keeps takes the blob id of a file git ignores
+    from the earlier record while the file holds its stamp, and hashes the
+    file again once its size alone or its modification time alone moves.
+    """
+    file = tmp_path / ".env"
+    file.write_text("A=2\n")
+    record.ignored = {".env": BLOB}
+    record.stamps  = stamped(record.ignored, tmp_path)
+    readings       = Readings(modules={"tests/reader.py": Reads(files={".env"})})
+    held           = record.kept(readings, tmp_path, set()).ignored
+    file.write_text(text)
+    utime(file, ns=(file.stat().st_atime_ns, record.stamps[".env"][1] + shift))
+
+    assert (held, record.kept(readings, tmp_path, set()).ignored) == (
+        {".env": BLOB},
+        {".env": blob}
+    )
+
+
+@mark.parametrize(
+    ("text", "shift"),
+    [
+        param("A=2\n", 1, id="time"),
+        param("A=22\n", 0, id="size")
+    ]
+)
+def test_an_ignored_file_whose_stamp_moves_in_either_part_is_hashed(
+    record   : Ledger,
+    shift    : int,
+    text     : str,
+    tmp_path : Path
+):
+    """
+    Pins that a file git ignores whose size alone or modification time alone
+    differs from the record's selects each module reading it once its blob
+    id changed.
+    """
+    file = tmp_path / ".env"
+    file.write_text("A=1\n")
+    record.ignored = {".env": BLOB}
+    record.readings.modules["tests/reader.py"].files.add(".env")
+    record.stamps = stamped(record.ignored, tmp_path)
+    file.write_text(text)
+    utime(file, ns=(file.stat().st_atime_ns, record.stamps[".env"][1] + shift))
+
+    assert record.selected(tmp_path, record.tree).modules == {"tests/reader.py"}
 
 
 def test_the_kept_record_rebuilds_each_whole_module_and_hashes_ignored_reads(
@@ -903,7 +1078,8 @@ def test_the_kept_record_rebuilds_each_whole_module_and_hashes_ignored_reads(
         modules["tests/bystander.py"],
         modules["tests/reader.py"].files,
         modules["tests/spawner.py"].started,
-        kept.ignored
+        kept.ignored,
+        sorted(kept.stamps)
     ) == (
         [
             "tests/bystander.py", "tests/held.py", "tests/lister.py",
@@ -912,7 +1088,8 @@ def test_the_kept_record_rebuilds_each_whole_module_and_hashes_ignored_reads(
         Reads(files={".env"}, folders={"src/__pycache__"}),
         {".local", "data/a.txt", "data/held.txt"},
         set(),
-        {".env": BLOB, ".local": "f6a061061c8ea1d960b51c83f653d29f5717d6cc"}
+        {".env": BLOB, ".local": "f6a061061c8ea1d960b51c83f653d29f5717d6cc"},
+        [".env", ".local"]
     )
 
 
@@ -980,7 +1157,7 @@ def test_the_plugin_without_a_record_named_keeps_nothing(
 ):
     """
     Pins that loading the plugin with no `--reads` hears nothing, keeps no
-    record, and prints no header.
+    record, and prints no summary line.
     """
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     pytester.makeini("[pytest]\n")

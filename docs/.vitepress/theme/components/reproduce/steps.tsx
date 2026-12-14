@@ -131,7 +131,7 @@ export const LEGS: readonly ((tag: string) => Omit<Leg, 'n'>)[] = [
     title   : 'Run the Suite'
   }),
   tag => ({
-    act     : { kind: 'run', label: 'Run in the clone', lang: 'bash', lines: [`mise replay ${tag}`] },
+    act     : { kind: 'run', label: 'Run in the clone', lang: 'bash', lines: [`tidemark replay ${tag}`] },
     does    : [
       [
         bold('Fetches nothing'),

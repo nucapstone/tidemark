@@ -254,13 +254,14 @@ describe('pressing the strip', () => {
 describe('holding the site’s drawings', () => {
   test.each([
     { by: 'the reader’s switch', pause: () => holding() }, { by: 'a preference for reduced motion', pause: () => asking('reduce') }
-  ])('shows no press while $by pauses the drawings, and each press once they play', async ({ pause }) => {
+  ])('steps a press at once to the pressed tar’s state while $by pauses the drawings', async ({ pause }) => {
     const figure  = placed()
-    const presses = () => [tarsOn(figure).length > 0, figure.findAll('button').some(one => one.text() === 'Unpack again')]
-    await pause()
-    const paused = presses()
-    await holding(false)
-    expect([paused, presses()]).toStrictEqual([[false, false], [true, true]])
+    const at      = unpacking.tars.findIndex(one => one.tars > 1)
+    const timers  = await pause().then(() => vi.getTimerCount())
+    const lit     = () => [tarsOn(figure).map(one => one.attributes('data-done') === ''), noteOf(figure), emptied(figure), vi.getTimerCount() - timers]
+    const stood  = await tarsOn(figure)[at]!.trigger('click').then(lit)
+    await figure.findAll('button').find(one => one.text() === 'Unpack again')!.trigger('click')
+    expect([stood, lit()]).toStrictEqual([at, 0].map(end => [unpacking.tars.map((_, index) => index <= end), `${unpacking.unpacked(unpacking.starts[end]! + unpacking.beats[end]!)} of ${unpacking.count} tars unpacked`, clone.FETCHED.map(one => one.key).filter(key => !unpacking.shares(unpacking.starts[end]! + unpacking.beats[end]!)[key]), 0]))
   })
 
   test('renders every press for the server whatever the reader prefers, so the page hydrates as it was rendered', async () => {

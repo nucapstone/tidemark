@@ -22,11 +22,14 @@ from typing          import Annotated
 from tidemark.analysis.geodesy.coast     import Coastline
 from tidemark.analysis.geodesy.geoid     import GeoidGrid
 from tidemark.analysis.geodesy.motion    import MidasTable
+from tidemark.analysis.pipeline.config   import PipelineConfig
+from tidemark.analysis.tides.heads       import predicted
 from tidemark.site.citations.licenses    import Licensing
 from tidemark.site.citations.schemas     import Bibliography
 from tidemark.site.identity.logs         import pool
 from tidemark.site.identity.terminal     import Failure, Guide, Item, Screen, Sheet, documented, relative
 from tidemark.sources.gauges.catalog     import Catalog
+from tidemark.sources.gauges.predictions import CoopsPredictions
 from tidemark.sources.gauges.responses   import Responses
 from tidemark.sources.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.sources.storage.exceptions import Unseeded
@@ -41,6 +44,7 @@ from tidemark.tooling.cli.screen         import screen
 # `Holder` is every record whose files one of the tars packs.
 type Holder = (
     Coastline
+    | CoopsPredictions
     | CoopsSeries
     | ErddapSeries
     | UsgsSeries
@@ -55,23 +59,33 @@ type Holder = (
 def holders(catalog: Catalog) -> dict[Pack, list[Holder]]:
     """
     Groups every record whose files a tar packs under the tar's `Pack`, in
-    the order `Pack` declares them, meaning the station catalog's recorded
-    service answers, the OpenStreetMap coastline, each gauge's series,
-    the GEOID18 grid, NGL's table, the fetch of each SWOT Level 2 file
-    `Subset.packs` names a tar for, and the fetch of the Level 3 file,
+    the order `Pack` declares them, leaving out a tar no record fills, such
+    as the predicted tide where no head reads NOAA, meaning the station
+    catalog's recorded service answers, the OpenStreetMap coastline, each
+    gauge's series, the predicted tide at each station the default heads
+    read, the GEOID18 grid, NGL's table, the fetch of each SWOT Level 2
+    file `Subset.packs` names a tar for, and the fetch of the Level 3 file,
     around every gauge `catalog` holds.
     """
     held = [
         Responses(),
         Coastline.over(catalog),
         *catalog.series(),
+        *(
+            CoopsPredictions(station=station)
+            for station in predicted(PipelineConfig(), catalog.stations)
+        ),
         GeoidGrid(),
         MidasTable(),
         *Subset.packed(catalog),
         AvisoSubset.over(catalog)
     ]
 
-    return {each: [holder for holder in held if holder.pack is each] for each in Pack}
+    return {
+        each: holding
+        for each in Pack
+        if (holding := [holder for holder in held if holder.pack is each])
+    }
 
 
 def ledgered(
@@ -173,6 +187,8 @@ def pack(
       manifest
     - `coops.tar.zst`, every NOAA station's manifest, months, and recorded
       monthly means
+    - `coops-predictions.tar.zst`, NOAA's predicted tide at each station a
+      head reads, each station's manifest and years
     - `erddap.tar.zst`, every gauge's manifest and ranges the NERACOOS
       ERDDAP serves
     - `usgs.tar.zst`, every USGS gauge's manifest and ranges

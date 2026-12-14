@@ -29,6 +29,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
   [sectionPage('methods', 'residuals')]  : [{ after: 'Pairing a Pass', draw: 'pairing' }],
+  [sectionPage('methods', 'tuning')]     : [{ after: 'The Cheapest Setting Within Reach', draw: 'transfers' }],
   [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],
@@ -60,6 +61,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'Offsets and Spreads',        draw: 'filter'    },
     { after: 'Every Gauge’s Offset',       draw: 'residuals' },
     { after: 'One Gauge, Pass by Pass',    draw: 'traced'    },
+    { after: 'Portland, Pass by Pass',     draw: 'portland-passes' },
     { after: 'From Ellipsoid to Residual', draw: 'telescope' },
     { after: 'One Pass Across the Gauges', draw: 'crossing'  },
     { after: 'The Spread of the Errors',   draw: 'spreads'   }

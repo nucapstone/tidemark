@@ -185,6 +185,28 @@
                     "why"     : "A smaller cache with the same answers.",
                     "figures" : [],
                     "studies" : []
+                },
+                {
+                    "found":
+                        "The millimeter integers held and cut the Level 3 store by 19.1 percent, not the 77 percent first measured against a different baseline, and dropping the five variables held and saved 9.9 percent of the Level 2 Expert subset. Neither is filed yet, and the summed height reaches 31.76 m, 1.0 m inside the integer's limit.",
+
+                    "key"  : "stored-size",
+                    "link" : null,
+                    "name" : "Rounding and Trimming the Stored Parts",
+
+                    "question":
+                        "How much of the stored Level 3 and Level 2 data can go without changing an answer?",
+
+                    "tried":
+                        "Stored each Level 3 correction term as a whole number of millimeters in a 16-bit integer, and left the Level 2 Expert files without the five variables nothing reads.",
+
+                    "verdict": "none",
+
+                    "why":
+                        "A smaller store fetches and reads faster, and each cut was scored by the same no-harm rule as a correction.",
+
+                    "figures" : [],
+                    "studies" : []
                 }
             ]
         },
@@ -436,7 +458,7 @@
                 },
                 {
                     "found":
-                        "The search narrowed the cause without naming it, so no correction follows yet.",
+                        "The search narrowed the cause without naming it, so no correction follows yet. The step between eras is real at the new gauges too, from 1.2 to 5.3 cm at seven of them, but removing it as a constant made Eastport and two new gauges worse. No reference term and no crossover calibration moves by more than 0.3 cm between eras, so the step sits in the satellite's own height or in the editing of its Level 3 map.",
 
                     "key"  : "sea-state",
                     "link" : null,
@@ -446,12 +468,298 @@
                         "Why do passes processed as they arrive give different residuals from the reprocessed ones, most of all in big waves?",
 
                     "tried":
-                        "Split the residuals in 24 descriptive studies by swell and wind sea, by era, by the calibration's cut-off, by wave height, by the periods the orbit folds the tide into, by track cell and crossover, and by lag, and scanned for a break at an unknown date.",
+                        "Split the residuals in 24 descriptive studies by swell and wind sea, by era, by the calibration's cut-off, by wave height, by the periods the orbit folds the tide into, by track cell and crossover, and by lag, and scanned for a break at an unknown date. Later it removed one constant for each era at 13 gauges it had not been fitted on, and split the step between eras into each correction term that differs between the two versions of the product.",
 
                     "verdict": "none",
                     "why": "The cause has to be known before anything is corrected.",
                     "figures" : [],
                     "studies" : ["dibarboure2022"]
+                },
+                {
+                    "found":
+                        "None cleared its bar. Each gain fell short of its bar of 0.38 cm, and the sea state read from a buoy made Bar Harbor's datum worse. Retrying them on more data was closed for want of passes, since the pressure load alone would need about 711,000.",
+
+                    "key"  : "weather-loads",
+                    "link" : null,
+                    "name" : "Weather, Loading, and Water Pushed Toward the Gauge",
+
+                    "question":
+                        "Do air pressure, wind, river flow, and the load of the tide on the crust explain what is left between the satellite and the gauge?",
+
+                    "tried":
+                        "Added each term on its own, scored on cycles held back from any fit: the load of air pressure on the crust, the inverse barometer, wind setup, the velocity head of the current, friction along the river, a drag shared across gauges, the freshwater plume, the sea state read from a buoy, and the load of the ocean tide under each gauge's sensor.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "Weather and river flow move the water between the satellite's pixels and the gauge in ways the tide tables leave out.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "Each failed its own bar or harmed a gauge. The ionosphere term reached 2.11 cm at most and stopped there as too small to test, and the Level 2 and Level 3 blend gained 0.25 cm against the 0.38 it needed while worsening Bar Harbor's datum.",
+
+                    "key"  : "satellite-terms",
+                    "link" : null,
+                    "name" : "Terms Inside the Satellite's Own Processing",
+
+                    "question":
+                        "Does an error left inside the satellite's own processing show up in the comparison with the gauges?",
+
+                    "tried":
+                        "Swapped the plain median of the samples for a kernel-weighted one, admitted samples the product flags as bad near the coast, read the swath's band error, the Ka-band ionosphere, eclipse entry and exit, shallow-water pixels, and the burns that keep the orbit, blended the Level 2 and Level 3 products, and checked the solid earth tide.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "Any error the product still carries would show up at every gauge at once.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "No term cleared its bar, and reading the flags again changed the anchors' RMS by only 0.028 cm.",
+
+                    "key"  : "gauge-sensors",
+                    "link" : null,
+                    "name" : "Errors in the Gauge's Own Sensor",
+
+                    "question":
+                        "Is part of the mismatch an error in the gauge's sensor, not in the satellite?",
+
+                    "tried":
+                        "Tested sun heating of the ultrasonic housing, a periodic ranging error in the radar's air gap, drawdown inside the acoustic well, condensation on the transducer, pooling of the gauge's own readings, and a second reading of the flags NOAA sets on its anchors.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A sensor error would shift the gauge, and it would look like an error of the satellite's.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "None cleared its bar. The transfer from the pixels made the anchors 3.6 cm worse, and the other four changed them by 0.2 cm or less in either direction.",
+
+                    "key"  : "tide-heads",
+                    "link" : null,
+                    "name" : "Tide Heads From Other Models and Fields",
+
+                    "question":
+                        "Would another model or field of the tide give a better head between the satellite's pixels and the gauge than the NOAA tables?",
+
+                    "tried":
+                        "Transferred the tide from the pixels within 10 km, kriged with the tide model as drift, read VDatum's tidal datum fields and a regional hydrodynamic model's phase, and screened pixels over shoals.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "The Seavey Island fix showed that the head between the pixels and the gauge can be most of the error.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "None passed. The stack of three estimates gained 0.49 cm against the 0.50 it needed and made one gauge's datum worse, and weighting the references by inverse variance lost 0.07 cm, since it moved the offset away from the median the score reads. The blend of six centers did no better than random weights in either direction, the reported error did not follow how far a pass lands from the gauge, and the leveled network gained 0.07 cm against the 0.09 it needed while still making two anchors' datums and Kennebunkport worse.",
+
+                    "key"  : "datum-estimates",
+                    "link" : null,
+                    "name" : "Better Datums From Other Gauges",
+
+                    "question":
+                        "Can a gauge's datum offset be estimated better than by the plain median of its passes?",
+
+                    "tried":
+                        "Shared offsets between gauges, took the mode, trimmed, winsorized, and weighted robustly, kriged the offsets over space, stacked three estimates, blended six estimates of each gauge's center with weights learned at the anchors, weighted the reference anchors by their inverse variance, weighted passes by the error the product reports for each, and by season, level, rate, slack water, and the balance of tracks, directions, and seasons, and leveled the gauges against one another from their differences on shared flyovers, leaving out gauges with large offsets and pairs with sudden jumps, each fitted forward on earlier cycles.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A gauge's whole offset enters every one of its passes, so a better datum helps all of them.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "None passed. The best weights favored Level 3 about two to one over Level 2 and gained 0.25 cm at the anchors against the 0.37 it needed, while making two gauges' datums worse, close to what a fixed half-and-half blend gave. The Hodges-Lehmann estimate cut Portland's error by 0.07 cm and harmed no gauge, but it lost 0.01 cm across the anchors and was not one of the decided tests.",
+
+                    "key"  : "covariance-fusion",
+                    "link" : null,
+                    "name" : "Combining the Readings at Each Gauge by Their Errors",
+
+                    "question":
+                        "Can the satellite's readings near a gauge be combined better than by the plain median of one product's samples?",
+
+                    "tried":
+                        "Combined the Level 3 and Level 2 heights within 5 km, and the near and far halves of each one's disk, with weights from their estimated error covariance, shrunk toward a scaled identity. Also took, for each pass, whichever source had the smaller spread, and weighted the sources by error variances read from how they disagree with one another. Beside these ran two robust centers of the samples, the Hodges-Lehmann estimate and the geometric median of paired Level 3 and Level 2 samples.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A median of one product leaves out the other readings at the same place and treats every sample's error as alike, while weights fitted to the errors use all of them.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "Over the whole record it gained about 0.2 cm at the anchors with no gauge made worse, but on the later cycles alone the gain was 0.01 cm once every reading at a corrected gauge was scored against the same reference, and two gauges' levels got worse. Adding a small, already-published correction to the Cutler gauge's level first left the later gain at 0.04 cm. The earlier gain came from pulling later passes back to the whole record's level rather than from a drift.",
+
+                    "key"  : "residual-trend",
+                    "link" : null,
+                    "name" : "A Slow Drift in Each Gauge's Error",
+
+                    "question":
+                        "Does a gauge's error against the satellite creep in one direction over time, as a sensor ages or its mount settles?",
+
+                    "tried":
+                        "Fitted a robust slope to each gauge's error over time on earlier cycles only, removed it only where the slope was clearly not zero, and pulled each slope toward the other gauges' typical slope.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A drifting gauge would carry a growing error that a fixed offset misses.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "Every screen failed or moved no pass. The closest, a gap-age rule, cut the lab gauges' datum RMS from 4.80 to 2.16 cm and then made Chebague Island's datum worse.",
+
+                    "key"  : "quick-screens",
+                    "link" : null,
+                    "name" : "Quick Screens on the Pass Itself",
+
+                    "question":
+                        "Does some cheap property of a pass say when it is wrong?",
+
+                    "tried":
+                        "Ran dozens of screens, each on a pass's own tide interpolation, gaps, drift, slope across the track, quality flags, setup, tide curvature, lag, or footprint, with a copy that shuffles the passes beside each.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A screen costs nothing to apply, and a flag a pass earns would let the bad ones be left out.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "None helped. The trims and robust centers moved passes by half a centimeter or less and left every gauge within its own noise, the distance-weighted mean and the coast-normal line made several gauges worse, and the direction-balanced median made one gauge's datum worse. Each did no better than its own scores shuffled across cycles, so the plain median stays.",
+
+                    "key"  : "pass-location",
+                    "link" : null,
+                    "name" : "Other Ways to Form a Pass's Height",
+
+                    "question":
+                        "Would another way of combining a pass's samples near the gauge land closer to the gauge than their median?",
+
+                    "tried":
+                        "Formed each pass's height from the same Level 3 samples within 5 km by eight other rules, each the same at every gauge and with nothing fitted: a mean weighted toward the samples nearest the gauge, means trimmed by 10 and 25 percent, Huber's and Tukey's robust centers, Tukey's trimean, the samples on the line running straight out from the coast at the gauge, and a median balanced across eight directions around the gauge.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "The median is one choice among many. Where the samples carry a skewed tail from mixed shore returns, a spread from waves, or a slope across the disk, another center might sit closer to the water at the gauge.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "No curve helped without harm. The tide-rate curve cut Bath's spread by 0.3 cm but moved its datum further off and made a small change at another gauge's datum. The curves on the 30-day level and on the time since an outage moved Bath's datum about as much as the same curves on shuffled inputs did, and made other gauges worse.",
+
+                    "key"  : "curved-covariates",
+                    "link" : null,
+                    "name" : "Curves in Place of Straight Lines",
+
+                    "question":
+                        "Do the per-pass measures that showed some pull as straight lines carry more if their effect may bend?",
+
+                    "tried":
+                        "Took the seven measures whose straight-line fits had pulled hardest on the residual: the tide's rate of rise at the gauge, the footprint's mean distance and its sample count, the gauge's 30-day mean level, the roughness of its readings, the wind-driven part of the atmospheric correction, and the time since the gauge's last outage. Each was refitted as a smooth or a steadily rising curve, shared by every gauge, on the earlier cycles alone, with every gauge's own offset kept apart, and removed from the next cycle.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "An error that only appears past a threshold, or levels off, would be missed or averaged away by a straight line.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "None helped. Fitting a gauge's own hour, weekday, or moon term pulled Bath's offset closer but scattered its single passes more, the hour terms made the reference gauges worse, and the weekend term at the low-cost gauges came closest without reaching the bar.",
+
+                    "key"  : "pass-calendar",
+                    "link" : null,
+                    "name" : "The Clock and Calendar of Each Pass",
+
+                    "question":
+                        "Does part of a gauge's mismatch follow the time of day, the day of the week, or the moon rather than the sea?",
+
+                    "tried":
+                        "Fitted each gauge's earlier passes against the local hour, the sun's height over the gauge, weekends and summer weekend daytime at the low-cost dock gauges, the pass's place in the 21-day repeat, and the moon's distance and declination, then removed the fitted part from later passes.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A sea breeze or the sun heating a gauge's housing follows the hour, boat wakes at dock-mounted gauges peak on summer weekends, and the tide model's error could grow when the moon is near or far from the equator.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "With all 18 facts every learner cut the error at the five anchor gauges by 0.2 to 0.4 cm on a 5.26 cm RMS, and the linear learners moved Eastport's datum to get there. Without the four whole-record facts the random forest's gain fell from 0.41 to 0.24 cm and it moved the Bar Harbor datum, so it failed. Extra-trees kept a gain of 0.29 cm with every gauge held no worse, and its shuffled copy gained nothing, so it stays open for a full test.",
+
+                    "key"  : "pass-conditions-learners",
+                    "link" : null,
+                    "name" : "Learning the Error From Each Pass's Conditions",
+
+                    "question":
+                        "Do the conditions on each pass, read before the gauge is, predict how far that pass will miss?",
+
+                    "tried":
+                        "Fitted seven learners on the earlier cycles of every gauge together: lasso, ridge, elastic net, a random forest, extra-trees, nearest neighbors, and partial least squares, with a copy shuffling each gauge's conditions in time beside each one. The first version read 18 facts at the pass, but the predicted tide, its two phase terms, and the land's motion each came from a fit over the gauge's or the GNSS station's whole record, later cycles included. Those were taken out, and the random forest and extra-trees were scored again on the 14 facts left: the sample count and spread, the distance across the swath and from the gauge, the carried uncertainty, the gap between gauge readings, whether the pass runs northbound, the frame change, wave height, air pressure, the atmosphere's effect on the water, and the season.",
+
+                    "verdict": "open",
+
+                    "why":
+                        "Every accepted correction so far removes one fixed offset per gauge, and part of the miss that changes from pass to pass may follow the conditions on that pass.",
+
+                    "figures" : [],
+                    "studies" : []
+                },
+                {
+                    "found":
+                        "No curve helped. None moved the anchors or a test gauge by twice its uncertainty, and the curves on shuffled levels moved the Machias and Bath gauges about as much as the real ones did. The curve in the level relative to the tidal range made every test gauge worse and moved the anchors' datums off.",
+
+                    "key"  : "tide-level-curves",
+                    "link" : null,
+                    "name" : "Curves in the Tide Level",
+
+                    "question":
+                        "Does the error at a pass depend on how high the tide stands, in a way a straight line cannot follow?",
+
+                    "tried":
+                        "Fitted the residual against the tide level at the pass as a smooth curve, as a steadily rising or falling curve, as a curve for each gauge pulled toward the shared one, as a curve in the level relative to each gauge's tidal range, and as separate curves for the high-water and low-water halves. Each was fitted on the earlier cycles alone, with every gauge's own offset kept apart, and removed from the next cycle.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A gauge whose scale drifts near the top of its range, a sensor or harbor bottom that cuts off low water, or flats that the rising tide covers under the satellite's footprint would each make an error that bends with the level, which the earlier straight-line fits would average away.",
+
+                    "figures" : [],
+                    "studies" : []
                 }
             ]
         },
@@ -524,6 +832,28 @@
                     ],
 
                     "studies": []
+                },
+                {
+                    "found":
+                        "None passed. Most cleared the gain bar and then made a gauge's datum worse: Cape Neddick for the partner pairs and the common stack, Sewells Point for the southern set, whose gain it otherwise held at every drop-one test, and Eastport and two new gauges for the era constant. The partner pairs outside Maine gained nothing.",
+
+                    "key"  : "new-gauges",
+                    "link" : null,
+                    "name" : "New Gauges as an Outside Test",
+
+                    "question":
+                        "Does a correction that helps the anchors also help gauges it was never fitted on?",
+
+                    "tried":
+                        "Applied the frozen same-overpass corrections, the era constant, and the common stack at the low-cost gauges in Maine, at 13 NOAA gauges outside it, and at 19 south of Long Island, against a stricter bar than the anchors' own.",
+
+                    "verdict": "failed",
+
+                    "why":
+                        "A gain across five anchors with four degrees of freedom could be luck, and new gauges are the only data nothing was fitted on.",
+
+                    "figures" : [],
+                    "studies" : []
                 }
             ]
         },
@@ -640,6 +970,25 @@
                         ["Eastport has a median offset of 4.3 cm over its 57 passes, cycles 1 to 59"],
 
                     "studies": []
+                },
+                {
+                    "found":
+                        "It found drift, but a robust fit and a least-squares fit disagreed at Cape Neddick and at Bath's second segment, two gauges span under a year with no seasonal terms, and Bath is a river gauge, so the rates name a later correction and change no score.",
+
+                    "key"  : "gauge-drift",
+                    "link" : null,
+                    "name" : "Drift Against the Nearest Anchor",
+
+                    "question":
+                        "Do some gauges drift against the nearest anchor, apart from the steps already found?",
+
+                    "tried":
+                        "Fitted a slope to each gauge's daily de-tided level less the nearest anchor's, with one constant for each segment of its record.",
+
+                    "verdict" : "none",
+                    "why"     : "A drift would bias every pass the gauge is scored on.",
+                    "figures" : [],
+                    "studies" : []
                 }
             ]
         },
@@ -733,7 +1082,7 @@
                 },
                 {
                     "found":
-                        "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test.",
+                        "The full run helped Bar Harbor a lot, and it waits for new cycles from 60 on for its one confirming test. Run forward in time, it passed at both gauges, with a gain of 0.64 cm at Bar Harbor and 0.69 cm at Portland.",
 
                     "key"  : "partner-gauges",
                     "link" : null,
@@ -756,6 +1105,28 @@
                     ],
 
                     "studies": []
+                },
+                {
+                    "found":
+                        "The canceller gained 0.86 cm and the synthetic control 0.44, and no shuffle of the flyovers reached the canceller's gain in 9,999 tries. At gauges they were not fitted on, the beam gained 0.42 cm and cleared the transfer bar but not the strict one, while the synthetic control fell short (0.92 cm against 1.09). The cycles that would confirm them are not yet published. Stacking five of these corrections with weights learned on earlier cycles cut the anchors' error from 5.32 to 4.78 cm and harmed no gauge, but a plain average of the same five cut it to 4.56 cm, so the learned weights add nothing, and since the five were chosen on these same cycles the gain stays a lead.",
+
+                    "key"  : "same-overpass-forward",
+                    "link" : null,
+                    "name" : "Beams and Synthetic Controls From Neighboring Gauges",
+
+                    "question":
+                        "Can a weighted blend of neighbors' errors on the same flyover predict the error at a gauge better than a plain average?",
+
+                    "tried":
+                        "Fitted an adaptive canceller, a minimum-variance beam, and a synthetic control from donor gauges on earlier cycles only, scored each on the next cycle, and shuffled the flyovers the donors were read at as a control.",
+
+                    "verdict": "open",
+
+                    "why":
+                        "The same flyover carries a shared error, and a blend can weight each neighbor by how much of it that neighbor shows.",
+
+                    "figures" : [],
+                    "studies" : []
                 },
                 {
                     "found":

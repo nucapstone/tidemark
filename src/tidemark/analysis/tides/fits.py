@@ -6,13 +6,13 @@ out, and each instant's time from the nearest predicted high water, for the
 steps in `tidemark.analysis.tides.steps` to read.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime        import timedelta
-from numpy           import concatenate
+from numpy           import concatenate, ndarray, where
 from polars          import DataFrame, Series, col, datetime_ranges, duration, lit
 from pydantic        import BaseModel, InstanceOf
 from typing          import ClassVar, Self
-from utide           import reconstruct, solve
+from utide           import reconstruct, solve, ut_constants
 from utide.utilities import Bunch
 
 from tidemark.sources.gauges.frames import Instant
@@ -43,6 +43,15 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     station: str
     """
     The key the station catalog files the gauge under.
+    """
+
+    radiational: ClassVar[tuple[str, ...]] = ("S1", "SA", "SSA")
+    """
+    The constituents whose periods match the day and the year of the
+    weather, the solar daily S1, the annual SA, and the semiannual SSA,
+    which the NOAA Tide and Current Glossary counts among the radiational
+    tides and says mostly reflect yearly meteorological variations
+    influencing sea level.
     """
 
     shortest: ClassVar[timedelta] = timedelta(hours=354.37)
@@ -81,6 +90,20 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 "phase_ci"     : fit.g_ci
             }
         ).with_columns(station=lit(self.station))
+
+    @property
+    def long_period(self) -> ndarray:
+        """
+        Marks each constituent the fit keeps that is long-period, its first
+        Doodson number, the species counting its cycles in a lunar day, zero
+        in the table of constituents UTide reads from Foreman (1977), which
+        covers SA, SSA, MSM, MM, MSF, and MF beside Z0, the mean, which
+        `constit="auto"` never picks.
+
+        Returns:
+            One flag per constituent, in the order of `coefficients`.
+        """
+        return ut_constants.const.doodson[self.coefficients.aux.lind, 0] == 0
 
     def phased(self, times: Series) -> Series:
         """
@@ -127,17 +150,28 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                     .alias("high_water_minutes")
         )
 
-    def predicted(self, times: Series) -> Series:
+    def predicted(self, times: Series, *, leaving: Collection[str] = ()) -> Series:
         """
         Predicts the gauge's tide at each of `times` through
         `utide.reconstruct`, adding the fit's mean and trend to every
         constituent whose signal-to-noise ratio reaches 2, the function's
-        default, over at most `slice` instants at a time.
+        own default, as `utide.solve` reports that ratio, over at most
+        `slice` instants at a time.
+
+        Args:
+            times: The instants to predict at.
+            leaving: The constituents left out of the prediction, by name.
 
         Returns:
             The tide in meters above the datum the fit's readings sit on.
         """
+        fit      = self.coefficients
         instants = times.cast(Instant).to_numpy()
+        kept     = [
+            name
+            for name, ratio in zip(fit.name, fit.SNR, strict=True)
+            if ratio >= 2 and name not in leaving
+        ]
 
         return Series(
             "tide",
@@ -145,7 +179,8 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 [
                     reconstruct(
                         instants[start : start + self.slice],
-                        self.coefficients,
+                        fit,
+                        constit = kept,
                         verbose = False
                     ).h
                     for start in range(0, instants.size, self.slice)
@@ -220,6 +255,41 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         times = values["time"]
 
         return not times.is_empty() and times.max() - times.min() >= cls.shortest
+
+    def tidal(self, times: Series) -> Series:
+        """
+        Predicts the gauge's short-period tide at each of `times` as
+        `predicted` does, with the fit's mean and trend held at zero, so
+        the tide reads about the level the gauge's water sits at, as a tide
+        model's does, and the amplitude of each `long_period` constituent
+        held at zero, so the tide holds the diurnal and faster constituents
+        alone.
+
+        Returns:
+            The tide in meters about the fit's mean.
+        """
+        fit = self.coefficients
+
+        return self.model_copy(
+            update = {
+                "coefficients": Bunch(
+                    fit,
+                    A     = where(self.long_period, 0.0, fit.A),
+                    mean  = 0.0,
+                    slope = 0.0
+                )
+            }
+        ).predicted(times)
+
+
+def bed_level(readings: DataFrame) -> float:
+    """
+    Reads the level a dry bed sets on a gauge from its `readings`, the 95th
+    percentile of its lowest reading on each day.
+    """
+    return readings.group_by(col("time").dt.date()).agg(
+        col("navd88_meters").min()
+    )["navd88_meters"].quantile(0.95)
 
 
 def hourly_means(readings: DataFrame) -> DataFrame:
