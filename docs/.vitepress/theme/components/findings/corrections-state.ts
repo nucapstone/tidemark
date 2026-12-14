@@ -30,12 +30,12 @@ export function useCorrections() {
   /**
    * Shows one verdict alone, or brings back every verdict where it is the one
    * shown, then opens the first correction left in view where the one open
-   * has left it.
+   * has left it, leaving every row folded where the reader folded them all.
    */
   const press = (verdict: corrections.Verdict): void => {
     picked.value = picked.value === verdict ? null : verdict
     const stays  = groups.value.some(group => group.corrections.some(each => each.key === opened.value))
-    if (!stays) opened.value = corrections.leading(groups.value)?.key ?? null
+    if (opened.value !== null && !stays) opened.value = corrections.leading(groups.value)?.key ?? null
   }
 
   /**

@@ -111,6 +111,13 @@ describe('the corrections widget shows one verdict at a time', () => {
     const first = corrections.leading(corrections.shownIn('open'))!
     expect(standing(widget)).toStrictEqual([first.key])
   })
+
+  test('leaves every row folded on a verdict pressed after the reader folded the open one', async () => {
+    const widget = placed()
+    await headings(widget).find(each => each.attributes('aria-expanded') === 'true')!.trigger('click')
+    await keys(widget)[0]!.trigger('click')
+    expect(standing(widget)).toStrictEqual([])
+  })
 })
 
 describe('the corrections widget opens one row at a time', () => {
@@ -142,7 +149,6 @@ describe('the corrections widget opens one row at a time', () => {
     const folded = every.find(each => each.key !== open)!
     expect(cardOf(widget, folded.key).attributes('inert')).toBeDefined()
   })
-
 })
 
 describe('the corrections widget folds its groups and heads them', () => {
@@ -160,7 +166,7 @@ describe('the corrections widget folds its groups and heads them', () => {
     const widget = placed()
     const group  = corrections.GROUPS[0]!
     const head   = widget.find('section div')
-    expect(head.text()).toContain(`01`)
+    expect(head.text()).toContain('01')
     expect(head.text()).toContain(`${group.corrections.length} of ${group.corrections.length} corrections`)
     expect(head.findAll('span[aria-hidden] span')).toHaveLength(group.corrections.length)
     await keys(widget)[corrections.VERDICTS.indexOf('failed')]!.trigger('click')
@@ -185,6 +191,14 @@ describe('the corrections widget moves focus among the row headings', () => {
     focused(here)
     await here!.trigger('keydown', { key })
     expect(document.activeElement).toBe(all.at(to)!.element)
+  })
+})
+
+describe('the corrections widget leaves the other keys to the row heading', () => {
+  test.each([['Enter', false], ['ArrowDown', true]] as const)('answers %s with the default held back %s', (key, held) => {
+    const press = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key })
+    headings(placed())[0]!.element.dispatchEvent(press)
+    expect(press.defaultPrevented).toBe(held)
   })
 })
 

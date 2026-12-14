@@ -44,7 +44,7 @@ export const PARTS = tv({
     pick    : 'pointer-events-none relative z-0 flex items-baseline justify-between gap-8 caps leading-1 text-ink',
     question: 'm-0 text-quiet italic',
     rail    : 'absolute inset-y-14 left-0 w-3 rounded-2',
-    row     : 'group relative scroll-mt-104 border-b border-rule',
+    row     : 'relative scroll-mt-104 border-b border-rule',
     squares : 'flex flex-wrap gap-3',
     square  : 'size-10 rounded-2 motion-safe:transition-opacity',
     summary : 'flex w-full cursor-pointer flex-wrap items-baseline gap-x-12 gap-y-2 border-0 bg-transparent p-12 '

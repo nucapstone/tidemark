@@ -92,20 +92,17 @@ const pageOf = (each: corrections.Correction): VNode => {
 const marginOf = (each: corrections.Correction): VNode | null => {
   if (each.verdict === 'held') return null
   const parts = PARTS({ verdict: each.verdict })
+  const note  = (label: string, body: (VNode | string)[] | string, span = ''): VNode => (
+    <div class={[parts.note(), span]}>
+      <span class={parts.label()}>{label}</span>
+      <p class={parts.verse()}>{body}</p>
+    </div>
+  )
   return (
     <div class={parts.margin()}>
-      <div class={[parts.note(), '@min-660:col-span-2 @min-1000:col-span-1']}>
-        <span class={parts.label()}>{corrections.WORDS[each.verdict]}</span>
-        <p class={parts.verse()}>{corrections.MEANINGS[each.verdict]}</p>
-      </div>
-      <div class={parts.note()}>
-        <span class={parts.label()}>Why</span>
-        <p class={parts.verse()}>{words(each.why)}</p>
-      </div>
-      <div class={parts.note()}>
-        <span class={parts.label()}>What we tried</span>
-        <p class={parts.verse()}>{words(each.tried)}</p>
-      </div>
+      {note(corrections.WORDS[each.verdict], corrections.MEANINGS[each.verdict], '@min-660:col-span-2 @min-1000:col-span-1')}
+      {note('Why', words(each.why))}
+      {note('What we tried', words(each.tried))}
     </div>
   )
 }
