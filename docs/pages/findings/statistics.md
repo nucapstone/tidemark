@@ -130,7 +130,7 @@ Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its
 
 <!-- /tidemark-statistics-stepped -->
 
-The level after the drop is not one level. Over the sparse winter of 2025-26 it rose about 15 cm, then fell about 20 cm from February to May 2026, so a window of 90 days either side of 2026-04-10 reads a second drop of about 16 cm though the daily means hold flat across that day. The record holds no winter before the drop, so the swing cannot yet be told from a second event, and `changes.toml` records none until a year on either side, or the operator, settles whether the spring decline is one.
+The level after the drop holds steady. Its monthly mean height above Cutler Farris Wharf's stays between 47.5 and 50.0 cm from November 2025 through June 2026, and the 90 days after 2026-04-10 read 1.9 cm higher than the 90 days before, so `changes.toml` records the one step on 2025-10-20 and no second.
 
 ## The Brook Against the Harbor
 
