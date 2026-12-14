@@ -11,8 +11,8 @@ const SEA   = climb.seaOf(found.standsOf(TRACE).heights)
 
 describe('the climb of one pass', () => {
   it('splits the pass’s heights into the steps between them, each landing on the next height', () => {
-    const [ellipsoid, frame, geoid, , swot] = found.standsOf(TRACE).heights
-    expect(SEA).toStrictEqual({ F: frame - ellipsoid, H: swot, N: geoid - frame, S: ellipsoid, h2: geoid })
+    const [ellipsoid, frame, geoid, navd, swot] = found.standsOf(TRACE).heights
+    expect(SEA).toStrictEqual({ F: frame - ellipsoid, H: swot, N: geoid - frame, S: ellipsoid, h2: geoid, navd })
     expect(SEA.S + SEA.F + SEA.N).toBeCloseTo(SEA.h2, 6)
   })
 
@@ -21,7 +21,8 @@ describe('the climb of one pass', () => {
     expect(beats.map(beat => beat.name))
       .toStrictEqual(['SWOT measures', 'The frame moves', 'GEOID18 comes out', 'Back to 2010.0'])
     expect(beats.at(-1)!.reads).toBe(climb.cm(SEA.H))
-    expect(beats[2]!.reads).toBe(climb.cm(SEA.h2))
+    expect(beats[2]!.reads).toBe(climb.cm(SEA.navd))
+    expect(beats[3]!.change).toBe(climb.cm(SEA.H - SEA.navd))
   })
 
   it('moves the zero from the ellipsoids to NAVD 88 and holds it there for the last beat', () => {

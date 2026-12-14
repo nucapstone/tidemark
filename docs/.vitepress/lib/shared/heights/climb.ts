@@ -30,8 +30,9 @@ export const m = (value: number, signed = true): string => meters(value / 100, s
 
 /**
  * The heights a pass takes on its climb, in centimeters: above the ellipsoid
- * in ITRF2014, the frame's step, the geoid's, and the height on NAVD 88 at
- * 2010.0, as the figure's drawing stands them.
+ * in ITRF2014, the frame's step, the geoid's, the height on NAVD 88 at the
+ * median of the pass's samples, and the height on NAVD 88 at 2010.0, as the
+ * figure's drawing stands them.
  */
 export interface Sea {
   readonly F  : number
@@ -39,14 +40,15 @@ export interface Sea {
   readonly N  : number
   readonly S  : number
   readonly h2 : number
+  readonly navd : number
 }
 
 /**
  * The climb of a pass whose heights `stands` holds, each step the difference
  * of the heights on either side of it.
  */
-export const seaOf = ([ellipsoid, frame, geoid, , swot]: readonly number[]): Sea =>
-  ({ F: frame! - ellipsoid!, H: swot!, N: geoid! - frame!, S: ellipsoid!, h2: geoid! })
+export const seaOf = ([ellipsoid, frame, geoid, navd, swot]: readonly number[]): Sea =>
+  ({ F: frame! - ellipsoid!, H: swot!, N: geoid! - frame!, S: ellipsoid!, h2: geoid!, navd: navd! })
 
 /**
  * The surfaces the drawing stands on one column, each a distance from the
@@ -158,8 +160,8 @@ export const PENS: Readonly<Record<Beat['hue'], { dot: string, line: string }>> 
 export const beatsOf = (sea: Sea): readonly Beat[] => [
   { change: m(sea.S), from: 'from ITRF2014’s ellipsoid', hue: 'toronto', letter: 'h', name: 'SWOT measures', reads: m(sea.S), sub: 'E' },
   { change: `+${m(sea.F, false)}`, from: 'from NAD83(2011)’s ellipsoid', hue: 'seacaller', letter: 'Δ', name: 'The frame moves', reads: m(sea.S + sea.F), sub: '' },
-  { change: `+${m(sea.N, false)}`, from: 'on NAVD 88, as SWOT flew', hue: 'cashmere', letter: '−N', name: 'GEOID18 comes out', reads: cm(sea.h2), sub: '' },
-  { change: cm(sea.H - sea.h2), from: 'on NAVD 88 at 2010.0', hue: 'apricot', letter: 'h', name: 'Back to 2010.0', reads: cm(sea.H), sub: '' }
+  { change: `+${m(sea.N, false)}`, from: 'on NAVD 88, as SWOT flew', hue: 'cashmere', letter: '−N', name: 'GEOID18 comes out', reads: cm(sea.navd), sub: '' },
+  { change: cm(sea.H - sea.navd), from: 'on NAVD 88 at 2010.0', hue: 'apricot', letter: 'h', name: 'Back to 2010.0', reads: cm(sea.H), sub: '' }
 ]
 
 /**
