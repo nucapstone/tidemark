@@ -101,7 +101,7 @@ const marginOf = (each: corrections.Correction): VNode | null => {
   )
   return (
     <div class={parts.margin()}>
-      {note(corrections.WORDS[each.verdict], corrections.MEANINGS[each.verdict], '@min-660:col-span-2 @min-1000:col-span-1')}
+      {note(corrections.WORDS[each.verdict], corrections.MEANINGS[each.verdict], '@min-460:col-span-2 @min-600:col-span-1')}
       {note('Why', words(each.why))}
       {note('What we tried', words(each.tried))}
     </div>
