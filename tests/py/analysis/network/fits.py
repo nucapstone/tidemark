@@ -390,20 +390,25 @@ def test_the_intervals_have_width(network: Network):
 
 
 @mark.parametrize(
-    ("seed", "skip"),
-    [(None, ()), (3, ("C",))],
-    ids = ["every pass", "passes drawn and a gauge left out"]
+    ("seed", "skip", "tilted"),
+    [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
+    ids = [
+        "every pass", "passes drawn and a gauge left out",
+        "noisy tilted passes", "noisy tilted passes drawn and an anchor left out"
+    ]
 )
 def test_the_solve_matches_the_reweighted_normal_equations(
-    seed : int | None,
-    skip : tuple[str, ...]
+    network : Network,
+    seed    : int | None,
+    skip    : tuple[str, ...],
+    tilted  : bool
 ):
     """
     Asserts the elevations, offsets, and tilts equal those of the Student's
     t reweighting over the whole design's normal equations, to 0.1
     micrometer.
     """
-    net    = Network(priors=PRIORS, rows=branched())
+    net    = network if tilted else Network(priors=PRIORS, rows=branched())
     system = net.system
     size   = len(system.stations)
     data   = system.kind == 0
