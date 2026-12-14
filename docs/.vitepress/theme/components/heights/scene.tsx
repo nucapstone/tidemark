@@ -8,18 +8,14 @@ import { GLIDE }                                                                
 import { LOOK, MATH }                                                                from '../../shared/drawn.tsx'
 
 /**
- * How long each beat of the opening play-through takes, in seconds.
- */
-export const BEAT = 0.9
-/**
  * The classes of a part that surfaces as the play-through reaches it.
  */
 export const SURFACES = 'motion-safe:animate-prose-surfaces'
 
 /**
- * The delay of a part of the play-through, in seconds.
+ * The delay of a part of the play-through, in beats of the declared travel time.
  */
-export const at = (seconds: number): CSSProperties => ({ animationDelay: `${seconds}s` })
+export const at = (beats: number): CSSProperties => ({ animationDelay: `calc(${beats} * var(--tm-time-travel))` })
 
 /**
  * The words of the drawing in the small numerals, set off the plate by a halo
@@ -57,8 +53,8 @@ function dim(x: number, from: number, to: number, line: string, head: string): V
 const hued = (hue: Beat['hue'], x: number, from: number, to: number, letter: string, sub = ''): VNode => (
   <g>
     {dim(x, from, to, `${PENS[hue].line} stroke-2`, PENS[hue].dot)}
-    <text class='fill-ink' dy='0.32em' style={{ ...MATH, fontSize: '21px' }} text-anchor='end' x={svg.fmt(x - 9)} y={svg.fmt((from + to) / 2)}>
-      {letter}{sub ? <tspan dy='4' style={{ fontSize: '13px' }}>{sub}</tspan> : null}
+    <text class='fill-ink' dy='0.32em' style={{ ...MATH, fontSize: 'var(--tm-text-21)' }} text-anchor='end' x={svg.fmt(x - 9)} y={svg.fmt((from + to) / 2)}>
+      {letter}{sub ? <tspan dy='4' style={{ fontSize: 'var(--tm-text-13)' }}>{sub}</tspan> : null}
     </text>
   </g>
 )
@@ -147,7 +143,7 @@ function lengthsOf(g: Geo, b: number, opening: boolean): (VNode | null)[] {
     toned(g.xh, c.yD, c.yW)
   ]
   return parts.map((part, i) => i > b ? null : (
-    <g class={opening || i === b ? SURFACES : ''} key={opening ? `k${i}` : i === b ? `now-${i}-${b}` : `k${i}-still`} style={at(opening ? i * BEAT : 0)}>{part}</g>
+    <g class={opening || i === b ? SURFACES : ''} key={opening ? `k${i}` : i === b ? `now-${i}-${b}` : `k${i}-still`} style={at(opening ? i : 0)}>{part}</g>
   ))
 }
 

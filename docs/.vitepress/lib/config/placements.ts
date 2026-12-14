@@ -28,7 +28,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
   [sectionPage('methods', 'heights')]    : [
-    { after: 'Reaching NAVD 88', draw: 'filter'     },
+    { after: 'Reaching NAVD 88', draw: 'filter', of: 'heights' },
     { after: 'Reaching NAVD 88', draw: 'pass-climb' },
     { after: 'Reducing a Pass',  draw: 'pass'       }
   ],
@@ -85,7 +85,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('background', 'network')]: [
     { after: 'Distance and Survey',         draw: 'identity'                            },
     { after: 'Distance and Survey',         draw: 'cadence'                             },
-    { after: 'Two Datums in Play',          draw: 'filter'                              },
+    { after: 'Two Datums in Play',          draw: 'filter', of: 'datums'                },
     { after: 'Two Datums in Play',          draw: 'two-datums'                          },
     { after: 'The Height From Orbit',       draw: 'establish', rests: 'measurement_sum' },
     { after: 'The Height From Orbit',       draw: 'anchors'                             },

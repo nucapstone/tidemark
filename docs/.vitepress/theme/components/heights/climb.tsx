@@ -8,14 +8,14 @@ import { figureOf, useFigure }                                                  
 import { LOOK, MATH }                                                                 from '../../shared/drawn.tsx'
 import { PASS, STATION }                                                              from '../../shared/picks.ts'
 import { nameOf }                                                                     from './places.ts'
-import { BEAT, SURFACES, at, sceneOf }                                                from './scene.tsx'
+import { SURFACES, at, sceneOf }                                                from './scene.tsx'
 
 /**
  * A term in the math italic with its subscript.
  */
 const letterOf = (letter: string, sub = ''): VNode => (
-  <span class='text-ink' style={{ ...MATH, fontSize: '1.2em', lineHeight: 1.1 }}>
-    {letter}{sub ? <sub style={{ fontSize: '0.6em' }}>{sub}</sub> : null}
+  <span class='text-ink' style={{ ...MATH, fontSize: 'var(--tm-em-1\\.2)', lineHeight: 1.1 }}>
+    {letter}{sub ? <sub style={{ fontSize: 'var(--tm-em-0\\.6)' }}>{sub}</sub> : null}
   </span>
 )
 
@@ -55,7 +55,7 @@ function rowOf(each: Beat, i: number, b: number, opened: Ref<boolean>, beat: Ref
         opened.value ? '' : SURFACES
       ]}
       onClick={() => { opened.value = true; beat.value = i }}
-      style={{ ...(opened.value ? {} : at(i * BEAT)), borderInlineStart: `3px solid var(--tm-${each.hue}-shown)` }}
+      style={{ ...(opened.value ? {} : at(i)), borderInlineStart: `var(--tm-stroke-3) solid var(--tm-${each.hue}-shown)` }}
       type='button'
     >
       <span class='grid min-w-0 gap-2'>
@@ -64,7 +64,7 @@ function rowOf(each: Beat, i: number, b: number, opened: Ref<boolean>, beat: Ref
       </span>
       <span class='grid justify-items-end gap-2'>
         <span class={['whitespace-nowrap font-title tabular-nums', i === 3 ? `${narrow ? 'text-24/normal' : 'text-32/normal'} text-apricot-text` : 'text-20/normal text-ink']}>{each.reads}</span>
-        <span class='max-w-[11rem] text-end text-13/normal text-quiet'>{each.from}</span>
+        <span class='max-w-176 text-end text-13/normal text-quiet'>{each.from}</span>
       </span>
     </button>
   )
