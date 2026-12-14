@@ -189,6 +189,12 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
     The words each group opens on.
     """
 
+    LISTED: ClassVar[tuple[Verdict, ...]] = ("failed", "open", "none", "held")
+    """
+    What each verdict means, written once for the page's list of verdicts and
+    the margin of each correction in its widget.
+    """
+
     MEANINGS: ClassVar[dict[Verdict, str]] = {
         "failed" : "the correction failed a test it was held to or made a gauge worse",
         "held"   : "the correction is carried by the issue or the page its entry links",
@@ -199,15 +205,14 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
         )
     }
     """
-    What each verdict means, written once for the page's list of verdicts and
-    the margin of each correction in its widget.
+    The groups in the order the page sets them out.
     """
 
     ORDER: ClassVar[tuple[Group, ...]] = (
         "data", "every", "outside", "moved", "bath", "judging"
     )
     """
-    The groups in the order the page sets them out.
+    The verdicts in the order the page lists them and the widget sets its bars.
     """
 
     VERDICTS: ClassVar[dict[Verdict, str]] = {
@@ -354,8 +359,8 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
         return str(
             Bullets(
                 items = [
-                    f"{self.VERDICTS[verdict]} means {meaning}"
-                    for verdict, meaning in self.MEANINGS.items()
+                    f"{self.VERDICTS[verdict]} means {self.MEANINGS[verdict]}"
+                    for verdict in self.LISTED
                 ]
             )
         )

@@ -242,7 +242,7 @@ describe('the corrections widget squares and marks rows in view', () => {
 })
 
 describe('what an open card holds', () => {
-  const told = every.filter(each => each.figures.length > 0).find(each => each.verdict !== 'held')!
+  const told = every.filter(each => each.figures.length > 1).find(each => each.verdict !== 'held')!
 
   test('sets the question, the answer, and each shipped figure on the page and why and what was tried in the margin', () => {
     const widget = placed()

@@ -58,7 +58,7 @@ describe('the verdicts a reader shows', () => {
   })
 
   it('leads with the first correction that did not hold, or the first one where all held', () => {
-    expect(corrections.leading(corrections.GROUPS)?.verdict).not.toBe('held')
+    expect(corrections.leading(corrections.GROUPS)?.key).toBe('calibration-orbit')
     const held = corrections.shownIn('held')
     expect(corrections.leading(held)).toBe(held[0]!.corrections[0])
     expect(corrections.leading([])).toBeUndefined()

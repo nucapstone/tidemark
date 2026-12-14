@@ -15,9 +15,9 @@ The five anchors whose datum the comparison trusts hold 354 passes, with offsets
 <!-- tidemark-corrections-meanings -->
 
 - Failed means the correction failed a test it was held to or made a gauge worse
-- Held means the correction is carried by the issue or the page its entry links
-- No verdict means it has not run, or ran without a clear answer
 - Still open means it passed some of its tests and waits on one more, or on cycles the project has held back for it
+- No verdict means it has not run, or ran without a clear answer
+- Held means the correction is carried by the issue or the page its entry links
 
 <!-- /tidemark-corrections-meanings -->
 

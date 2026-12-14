@@ -245,8 +245,8 @@ def test_the_list_of_verdicts_and_the_file_the_widget_reads_share_one_declaratio
     """
     assert set(Corrections.MEANINGS) == set(Corrections.VERDICTS)
     assert corrections.meant().splitlines() == [
-        f"- {Corrections.VERDICTS[verdict]} means {meaning}"
-        for verdict, meaning in Corrections.MEANINGS.items()
+        f"- {Corrections.VERDICTS[verdict]} means {Corrections.MEANINGS[verdict]}"
+        for verdict in ("failed", "open", "none", "held")
     ]
     assert (
         corrections.document(catalog, Comparison.shipped())["meanings"]
