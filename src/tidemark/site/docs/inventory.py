@@ -102,7 +102,7 @@ class Outputs(RootModel[list[Output]]):
         portland     = cache(lambda: catalog().series(PORTLAND)[0])
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
-        summary      = cache(lambda: Summary.read(catalog(), comparison()))
+        summary      = cache(lambda: Summary.read(accuracy(), catalog(), comparison()))
         temperature  = cache(Temperature.shipped)
         tides        = cache(Tides.shipped)
         tuning       = cache(Tuning.shipped)
@@ -486,10 +486,10 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/summary.md"),
                 "summary-",
                 {
-                    "anchors"   : lambda: summary().anchors,
+                    "anchors"   : lambda: summary().held,
                     "concluded" : lambda: summary().concluded,
                     "table"     : lambda: summary().table,
-                    "targets"   : lambda: summary().targets
+                    "targets"   : lambda: summary().counted
                 }
             ),
             *Region.each(

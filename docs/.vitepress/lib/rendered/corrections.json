@@ -813,25 +813,20 @@
                 },
                 {
                     "found":
-                        "A copy of Portland helped as much, so it stays undecided until the gauge's survey record arrives.",
+                        "The network fit counts Camp Ellis among its six anchors, and held out with the sensors at its place, its elevation falls 0.6 cm below the zero point, inside its interval.",
 
                     "key"      : "sixth-anchor",
-                    "link"     : null,
+                    "link"     : "https://github.com/nucapstone/tidemark/issues/179",
                     "name"     : "Camp Ellis as a Sixth Anchor",
                     "question" : "Would a sixth trusted gauge make every result surer?",
 
                     "tried":
                         "Added Camp Ellis as a sixth anchor held out against the five, refined the standard error with one rule for every pair, left out one anchor at a time, and ran a control that adds a copy of Portland in its place.",
 
-                    "verdict": "open",
+                    "verdict": "held",
                     "why": "A sixth anchor should shrink the standard error directly.",
-
-                    "figures": [
-                        "Saco River at Camp Ellis near Saco has a median offset of 9.0 cm over its 80 passes, cycles 1 to 59",
-                        "Saco River at Camp Ellis near Saco has a median absolute deviation of 4.3 cm over its 80 passes, cycles 1 to 59"
-                    ],
-
-                    "studies": []
+                    "figures" : [],
+                    "studies" : []
                 },
                 {
                     "found":

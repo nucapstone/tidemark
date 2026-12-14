@@ -1,6 +1,6 @@
 """
 Holds `Summary`, the answer the findings summary page gives, which
-`docs:render` writes from the comparison the package ships, so no figure on
+`docs:render` writes from the network fit the package ships, so no figure on
 the page is typed by hand.
 """
 
@@ -9,6 +9,7 @@ from pydantic import BaseModel, InstanceOf
 from typing   import ClassVar, Self
 
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
@@ -16,167 +17,187 @@ from tidemark.sources.gauges.frames       import KEY
 
 class Summary(BaseModel, extra="forbid", frozen=True):
     """
-    Each gauge's offset less the median anchor offset beside its median
-    absolute deviation, and whether each falls within the goal, the form the
-    summary page states the answer in.
+    The anchors' held-out elevations and each target's fitted elevation
+    beside its interval, and whether each falls within the goal, the form
+    the summary page states the answer in.
     """
 
     GOAL: ClassVar[int] = 5
     """
     The five centimeters a field survey's protocol is designed to hold the
-    total vertical uncertainty under, as the offsets figure draws it.
+    total vertical uncertainty under.
     """
 
-    gauges: InstanceOf[DataFrame]
+    anchors: InstanceOf[DataFrame]
     """
-    One row for each gauge the comparison summarizes, sorted by label, with
-    its key, whether it anchors, whether its datum is uncertain, its label,
-    its median absolute deviation, its offset less the median anchor offset
-    under `shifted`, and whether that offset and that deviation each fall
-    within the goal, under `near` and `steady`, every difference in
+    One row for each anchor held out, sorted by label, with its label, the
+    held-out elevation less the zero point under `difference`, the ends of
+    its interval less the zero point under `low` and `high`, and whether the
+    zero point falls inside it under `covered`, every difference in
     centimeters.
     """
 
-    middle: float
+    targets: InstanceOf[DataFrame]
     """
-    The median anchor offset, the median over every anchor whose NAVD 88
-    offset the comparison trusts of that anchor's median residual.
+    One row for each target, sorted by label, with its key, its label, the
+    network's elevation at it under `elevation` and the ends of its interval
+    under `low` and `high` in centimeters, empty where the fit holds no row
+    for it, and whether the ends sit within the goal of the elevation under
+    `near`.
     """
-
-    @property
-    def anchors(self) -> str:
-        """
-        Writes the sentence stating the median anchor offset, how many
-        anchors it is the median over, and how many of them sit within the
-        goal of it in offset and in spread, naming the anchor it sets aside
-        where one's datum is uncertain.
-        """
-        kept  = self.gauges.filter(col("anchor") & ~col("uncertain"))
-        aside = self.gauges.filter(col("anchor") & col("uncertain"))["label"].to_list()
-        left  = (
-            f", leaving out {', '.join(aside)}, whose datum is uncertain"
-            if aside
-            else ""
-        )
-
-        return (
-            f"SWOT reads {Comparison.said(abs(self.middle))} cm "
-            f"{'above' if self.middle >= 0 else 'below'} the gauges at the median "
-            f"anchor offset, the median over the {kept.height} anchors "
-            f"whose datum the comparison trusts{left}. "
-            f"{self.counted(kept, 'anchors')}, {self.drawn}."
-        )
 
     @property
     def concluded(self) -> str:
         """
-        Writes the sentence stating how many targets hold both their offset
-        and their deviation within the goal and how many fall outside it on
-        one or both.
+        Writes the sentence stating how many targets hold their interval
+        within the goal of their elevation and how many fall outside it or
+        have no elevation, and that the survey comparison waits.
         """
-        targets = self.gauges.filter(~col("anchor"))
-        both    = targets.filter(col("near") & col("steady")).height
+        targets = self.targets
+        near    = targets.filter(col("near")).height
+        left    = targets.height - self.fitted.height
 
         return (
-            f"{both} of the {targets.height} targets hold both their offset less "
-            f"the median anchor offset and their median absolute deviation within "
+            f"{near} of the {targets.height} targets hold their elevation within "
             f"{self.GOAL} cm, the bar the survey protocol is designed to hold the "
             f"total vertical uncertainty under[^baranes2026], and the other "
-            f"{targets.height - both} fall outside it on one or both."
+            f"{targets.height - near} do not, {left} of them with no elevation "
+            f"to give. Whether each elevation matches a survey waits on [the "
+            f"comparison with the surveys]"
+            f"(https://github.com/nucapstone/tidemark/issues/615)."
         )
 
     @property
-    def drawn(self) -> str:
+    def counted(self) -> str:
         """
-        Writes the clause naming the page that draws each counted gauge's
-        offset, against zero rather than the median anchor offset.
+        Writes the sentence counting the targets the fit holds an elevation
+        for and the targets whose interval sits within the goal, naming each
+        target the fit leaves out and where the page traces why.
         """
+        left = self.targets.filter(col("elevation").is_null())["label"].to_list()
+        out  = (
+            f", and leaves out {', '.join(left)}, whose gauge reads the brook rather "
+            f"than the harbor, as [The Brook Against the Harbor]"
+            f"(statistics.md#the-brook-against-the-harbor) sets out, so no pass "
+            f"over it enters the fit"
+            if left
+            else ""
+        )
+
         return (
-            "each offset drawn on [Offsets and Spreads]"
-            "(offsets.md#every-gauge-s-offset) against zero rather than against "
-            "the median anchor offset"
+            f"The fit sets {self.fitted.height} of the {self.targets.height} "
+            f"targets' sensor elevations, {self.targets.filter(col('near')).height} "
+            f"of them with the ends of the 95% interval within {self.GOAL} cm of the "
+            f"elevation{out}."
+        )
+
+    @property
+    def fitted(self) -> DataFrame:
+        """
+        The rows of `targets` the fit holds an elevation for.
+        """
+        return self.targets.drop_nulls("elevation")
+
+    @property
+    def held(self) -> str:
+        """
+        Writes the sentence stating how many anchors the fit holds, each
+        one's held-out elevation less its zero point in centimeters, how
+        many sit within the goal of it, and how many zero points fall inside
+        the interval.
+        """
+        anchors = self.anchors
+        near    = anchors.filter(col("difference").abs() <= self.GOAL).height
+        covered = anchors["covered"].drop_nulls()
+        each    = ", ".join(
+            f"{row['label']} {Comparison.said(row['difference'])} cm"
+            for row in anchors.to_dicts()
+        )
+
+        return (
+            f"The network fit holds {anchors.height} anchors and reads each from "
+            f"its own passes with the sensors at its place held out, which sets "
+            f"the elevation less the zero point at {each}, {near} of "
+            f"{anchors.height} within {self.GOAL} cm, and the zero point falls "
+            f"inside the interval at {covered.sum()} of {len(covered)}, as "
+            f"[Held-Out Accuracy at the Anchors](accuracy.md) tabulates."
         )
 
     @property
     def table(self) -> str:
         """
-        Writes the table of each target's offset less the median anchor
-        offset beside its median absolute deviation, sorted by label, each
-        label linking to the offsets page opened on the gauge, under the
-        summary line the page folds it behind.
+        Writes the table of each target's elevation and the ends of its
+        interval in centimeters beside whether they sit within the goal,
+        sorted by label, each label linking to the offsets page opened on
+        the gauge, with a dash where the fit holds no row for it.
         """
         table = Table(
             headers = [
-                "Gauge", "Offset Less Median", "MAD",
-                f"Offset Within {self.GOAL} cm",
-                f"MAD Within {self.GOAL} cm"
+                "Gauge", "Elevation", "Low", "High",
+                f"Within {self.GOAL} cm"
             ],
             rows = [
                 [
                     f"[{gauge['label']}](offsets.md?gauge={gauge[KEY]})",
-                    Comparison.said(gauge["shifted"]),
-                    Comparison.said(gauge["mad"]),
-                    "Yes" if gauge["near"] else "No",
-                    "Yes" if gauge["steady"] else "No"
+                    *(
+                        [
+                            Comparison.said(gauge[each])
+                            for each in ("elevation", "low", "high")
+                        ]
+                        if gauge["elevation"] is not None
+                        else ["—"] * 3
+                    ),
+                    "Yes" if gauge["near"] else "No"
                 ]
-                for gauge in self.gauges.filter(~col("anchor")).to_dicts()
+                for gauge in self.targets.to_dicts()
             ]
         )
 
         return str(table)
 
-    @property
-    def targets(self) -> str:
-        """
-        Writes the sentence counting the targets within the goal in offset
-        and in spread.
-        """
-        return f"{self.counted(self.gauges.filter(~col('anchor')), 'targets')}."
-
-    def counted(self, gauges: DataFrame, noun: str) -> str:
-        """
-        Writes how many of `gauges` sit within the goal of the median anchor
-        offset and how many of those hold their deviation within it too.
-
-        Args:
-            gauges: The rows of `self.gauges` to count.
-            noun: What the rows are, in the plural.
-        """
-        near = gauges.filter(col("near"))
-        both = near.filter(col("steady")).height
-
-        return (
-            f"Of the {gauges.height} {noun}, {near.height} sit within {self.GOAL} cm "
-            f"of the median anchor offset, {both} of them with a median absolute "
-            f"deviation within {self.GOAL} cm too"
-        )
-
     @classmethod
-    def read(cls, catalog: Catalog, comparison: Comparison) -> Self:
+    def read(cls, accuracy: Accuracy, catalog: Catalog, comparison: Comparison) -> Self:
         """
-        Reads the summary from the comparison, naming each gauge through
-        the catalog.
+        Reads the summary from the network fit, naming each gauge through
+        the catalog and the comparison.
 
         Args:
+            accuracy: The network fit.
             catalog: The station catalog naming each gauge.
             comparison: The comparison of SWOT with the gauges.
         """
-        named  = comparison.named(catalog)
-        middle = named.filter(col("anchor") & ~col("uncertain"))["median"].median()
+        named = comparison.named(catalog).select(KEY, "anchor", "label")
+        folds = accuracy.folds.select(
+            KEY,
+            difference = col("difference") * 100,
+            low        = (col("low") - col("reference")) * 100,
+            high       = (col("high") - col("reference")) * 100,
+            covered    = col("covered")
+        )
+        fits = accuracy.fits.select(
+            KEY,
+            elevation = col("elevation") * 100,
+            low       = col("low") * 100,
+            high      = col("high") * 100
+        )
 
         return cls(
-            gauges = named.select(
-                KEY,
-                "anchor",
-                "label",
-                "mad",
-                "uncertain",
-                shifted = col("median") - middle
+            anchors = (
+                named.filter("anchor")
+                     .join(folds, on=KEY)
+                     .drop("anchor", KEY)
+                     .sort("label")
+            ),
+            targets = (
+                named.filter(~col("anchor"))
+                     .join(fits, how="left", on=KEY)
+                     .with_columns(
+                         near = (
+                             (col("high") - col("elevation")).round(1).le(cls.GOAL)
+                             & (col("elevation") - col("low")).round(1).le(cls.GOAL)
+                         ).fill_null(False)
+                     )
+                     .drop("anchor")
+                     .sort("label")
             )
-            .with_columns(
-                near   = col("shifted").abs() <= cls.GOAL,
-                steady = col("mad") <= cls.GOAL
-            )
-            .sort("label"),
-            middle = middle
         )
