@@ -184,11 +184,11 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         the catalog and the comparison.
 
         Args:
-            accuracy   : The network fit.
-            catalog    : The station catalog naming each gauge.
-            comparison : The comparison of SWOT with the gauges.
-            neighbors  : Each gauge set beside a neighbor, whose drawn
-                         gauges read the brook rather than the harbor.
+            accuracy: The network fit.
+            catalog: The station catalog naming each gauge.
+            comparison: The comparison of SWOT with the gauges.
+            neighbors: Each gauge set beside a neighbor, whose drawn gauges
+                       read the brook rather than the harbor.
         """
         named = comparison.named(catalog).select(KEY, "anchor", "label")
         folds = accuracy.folds.select(

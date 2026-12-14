@@ -36,9 +36,11 @@ def shaped() -> Summary:
     """
     named = DataFrame(
         {
-            "anchor": [True, True, False, False, False, False, False],
-            "label" : ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"],
-            KEY     : ["a", "b", "c", "d", "e", "f", "g"]
+            "anchor" : [True, True, False, False, False, False, False],
+            "label"  : [
+                "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"
+            ],
+            KEY      : ["a", "b", "c", "d", "e", "f", "g"]
         }
     )
     folds = DataFrame(

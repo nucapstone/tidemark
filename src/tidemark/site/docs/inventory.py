@@ -498,12 +498,12 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/statistics.md"),
                 "statistics-",
                 {
-                    "biased"    : lambda: comparison().biased(catalog(), neighbors()),
-                    "brook"     : lambda: comparison().brook(catalog(), neighbors()),
-                    "opened"    : lambda: comparison().opened(catalog(), neighbors()),
-                    "published" : lambda: comparison().published(catalog(), neighbors()),
-                    "stepped"   : lambda: comparison().stepped(catalog(), neighbors()),
-                    "tabled"    : lambda: comparison().statistic_tables(catalog())
+                    "biased" : lambda: comparison().biased(catalog(), neighbors()),
+                    "brook"  : lambda: comparison().brook(catalog(), neighbors()),
+                    "opened" : lambda: comparison().opened(catalog(), neighbors()),
+                    "published": lambda: comparison().published(catalog(), neighbors()),
+                    "stepped" : lambda: comparison().stepped(catalog(), neighbors()),
+                    "tabled"  : lambda: comparison().statistic_tables(catalog())
                 }
             ),
             Region(
@@ -515,8 +515,8 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/jumps.md"),
                 "jumps-",
                 {
-                    "dropped" : lambda: comparison().dropped(catalog(), neighbors()),
-                    "raised"  : lambda: findings().raised(comparison().labels(catalog())),
+                    "dropped": lambda: comparison().dropped(catalog(), neighbors()),
+                    "raised": lambda: findings().raised(comparison().labels(catalog())),
 
                     "sensors": lambda: findings().changed(
                         comparison().labels(catalog()),
