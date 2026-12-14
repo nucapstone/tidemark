@@ -28,15 +28,18 @@ def accuracy() -> Accuracy:
 @fixture
 def shaped() -> Summary:
     """
-    Reads a summary of two anchors and four targets, one target within the
+    Reads a summary of two anchors and five targets, one target within the
     goal of its elevation on both ends, one with an end exactly the goal
-    away, one with an end past it, and one the fit holds no row for.
+    away, one with an end past it, one the fit holds no row for, and one no
+    anchor reaches.
     """
     named = DataFrame(
         {
-            "anchor" : [True, True, False, False, False, False],
-            "label"  : ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"],
-            KEY      : ["a", "b", "c", "d", "e", "f"]
+            "anchor" : [True, True, False, False, False, False, False],
+            "label"  : [
+                "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"
+            ],
+            KEY      : ["a", "b", "c", "d", "e", "f", "g"]
         }
     )
     folds = DataFrame(
@@ -51,10 +54,11 @@ def shaped() -> Summary:
     )
     fits = DataFrame(
         {
-            "elevation" : [1.0, 2.0, 3.0],
-            "high"      : [1.02, 2.05, 3.06],
-            "low"       : [0.98, 1.95, 2.9],
-            KEY         : ["c", "d", "e"]
+            "elevation" : [1.0, 2.0, 3.0, None],
+            "high"      : [1.02, 2.05, 3.06, None],
+            "low"       : [0.98, 1.95, 2.9, None],
+            "placed"    : [True, True, True, False],
+            KEY         : ["c", "d", "e", "g"]
         }
     )
 
@@ -82,9 +86,10 @@ def test_the_conclusion_counts_the_targets_within_the_goal(shaped: Summary):
     its issue.
     """
     assert shaped.concluded == (
-        "2 of the 4 targets hold their elevation within 5 cm, the bar the survey "
-        "protocol is designed to hold the total vertical uncertainty "
-        "under[^baranes2026], and the other 2 do not, 1 of them with no elevation "
+        "2 of the 5 targets hold both ends of the 95% interval of their elevation "
+        "within 5 cm of it, the bar the survey protocol is designed to hold the "
+        "total vertical uncertainty under[^baranes2026], and the other 3 do not, "
+        "2 of them with no elevation "
         "to give. Whether each elevation matches a survey waits on [the "
         "comparison with the surveys]"
         "(https://github.com/nucapstone/tidemark/issues/615)."
@@ -99,11 +104,12 @@ def test_the_counted_sentence_names_the_target_the_fit_leaves_out(shaped: Summar
     traces why.
     """
     assert shaped.counted == (
-        "The fit sets 3 of the 4 targets' sensor elevations, 2 of them with the "
+        "The fit sets 3 of the 5 targets' elevations, 2 of them with the "
         "ends of the 95% interval within 5 cm of the elevation, and leaves out "
         "Foxtrot, whose gauge reads the brook rather than the harbor, as [The "
         "Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) "
-        "sets out, so no pass over it enters the fit."
+        "sets out, so no pass over it enters the fit, and holds no elevation for "
+        "Golf, which no anchor reaches through the passes it shares with others."
     )
 
 
@@ -161,5 +167,6 @@ def test_the_table_lists_each_target_with_a_dash_where_the_fit_holds_no_row(
         ["[Charlie](offsets.md?gauge=c)", "100.0", "98.0", "102.0", "Yes"],
         ["[Delta](offsets.md?gauge=d)", "200.0", "195.0", "205.0", "Yes"],
         ["[Echo](offsets.md?gauge=e)", "300.0", "290.0", "306.0", "No"],
-        ["[Foxtrot](offsets.md?gauge=f)", "—", "—", "—", "No"]
+        ["[Foxtrot](offsets.md?gauge=f)", "—", "—", "—", "No"],
+        ["[Golf](offsets.md?gauge=g)", "—", "—", "—", "No"]
     ]

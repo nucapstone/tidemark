@@ -4,7 +4,7 @@ This page answers the question [Background](../background/index.md#the-question)
 
 ## At the Anchors
 
-The anchors fix the zero point of the fit, so every target's elevation reads on NAVD 88 with no median anchor offset taken.
+The anchors fix the zero point of the fit, so no median anchor offset is taken from a target's elevation.
 
 <!-- tidemark-summary-anchors -->
 
@@ -14,11 +14,11 @@ The network fit holds 6 anchors and reads each from its own passes with the sens
 
 ## At the Targets
 
-The interval is the 95% interval of the elevation from drawing the passes again, as [Held-Out Accuracy at the Anchors](accuracy.md) sets out for the anchors.
+The interval is the 95% interval of the elevation from drawing the passes again, as [Held-Out Accuracy at the Anchors](accuracy.md) sets out for the anchors. At a gauge whose series reports no level at which its sensor measures no distance, the elevation is the height the fit adds to the gauge's published level rather than its sensor's height above NAVD 88.
 
 <!-- tidemark-summary-targets -->
 
-The fit sets 16 of the 17 targets' sensor elevations, 13 of them with the ends of the 95% interval within 5 cm of the elevation, and leaves out Lindsey Brook, Rockland, whose gauge reads the brook rather than the harbor, as [The Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) sets out, so no pass over it enters the fit.
+The fit sets 16 of the 17 targets' elevations, 13 of them with the ends of the 95% interval within 5 cm of the elevation, and leaves out Lindsey Brook, Rockland, whose gauge reads the brook rather than the harbor, as [The Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) sets out, so no pass over it enters the fit.
 
 <!-- /tidemark-summary-targets -->
 
@@ -55,7 +55,7 @@ The fit sets 16 of the 17 targets' sensor elevations, 13 of them with the ends o
 
 <!-- tidemark-summary-concluded -->
 
-13 of the 17 targets hold their elevation within 5 cm, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 4 do not, 1 of them with no elevation to give. Whether each elevation matches a survey waits on [the comparison with the surveys](https://github.com/nucapstone/tidemark/issues/615).
+13 of the 17 targets hold both ends of the 95% interval of their elevation within 5 cm of it, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 4 do not, 1 of them with no elevation to give. Whether each elevation matches a survey waits on [the comparison with the surveys](https://github.com/nucapstone/tidemark/issues/615).
 
 <!-- /tidemark-summary-concluded -->
 

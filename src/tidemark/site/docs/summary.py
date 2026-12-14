@@ -42,8 +42,9 @@ class Summary(BaseModel, extra="forbid", frozen=True):
     One row for each target, sorted by label, with its key, its label, the
     network's elevation at it under `elevation` and the ends of its interval
     under `low` and `high` in centimeters, empty where the fit holds no row
-    for it, and whether the ends sit within the goal of the elevation under
-    `near`.
+    for it or no anchor reaches it, whether an anchor reaches it under
+    `placed`, empty where the fit holds no row, and whether the ends sit
+    within the goal of the elevation under `near`.
     """
 
     @property
@@ -58,9 +59,10 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         left    = targets.height - self.fitted.height
 
         return (
-            f"{near} of the {targets.height} targets hold their elevation within "
-            f"{self.GOAL} cm, the bar the survey protocol is designed to hold the "
-            f"total vertical uncertainty under[^baranes2026], and the other "
+            f"{near} of the {targets.height} targets hold both ends of the 95% "
+            f"interval of their elevation within {self.GOAL} cm of it, the bar the "
+            f"survey protocol is designed to hold the total vertical uncertainty "
+            f"under[^baranes2026], and the other "
             f"{targets.height - near} do not, {left} of them with no elevation "
             f"to give. Whether each elevation matches a survey waits on [the "
             f"comparison with the surveys]"
@@ -74,19 +76,30 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         for and the targets whose interval sits within the goal, naming each
         target the fit leaves out and where the page traces why.
         """
-        left = self.targets.filter(col("elevation").is_null())["label"].to_list()
-        out  = (
-            f", and leaves out {', '.join(left)}, whose gauge reads the brook rather "
-            f"than the harbor, as [The Brook Against the Harbor]"
-            f"(statistics.md#the-brook-against-the-harbor) sets out, so no pass "
-            f"over it enters the fit"
-            if left
-            else ""
+        absent = self.targets.filter(col("placed").is_null())["label"].to_list()
+        apart  = self.targets.filter(~col("placed"))["label"].to_list()
+        out    = "".join(
+            [
+                (
+                    f", and leaves out {' and '.join(absent)}, whose gauge reads "
+                    f"the brook rather than the harbor, as [The Brook Against the "
+                    f"Harbor](statistics.md#the-brook-against-the-harbor) sets "
+                    f"out, so no pass over it enters the fit"
+                )
+                if absent
+                else "",
+                (
+                    f", and holds no elevation for {' and '.join(apart)}, which no "
+                    f"anchor reaches through the passes it shares with others"
+                )
+                if apart
+                else ""
+            ]
         )
 
         return (
             f"The fit sets {self.fitted.height} of the {self.targets.height} "
-            f"targets' sensor elevations, {self.targets.filter(col('near')).height} "
+            f"targets' elevations, {self.targets.filter(col('near')).height} "
             f"of them with the ends of the 95% interval within {self.GOAL} cm of the "
             f"elevation{out}."
         )
@@ -178,7 +191,8 @@ class Summary(BaseModel, extra="forbid", frozen=True):
             KEY,
             elevation = col("elevation") * 100,
             low       = col("low") * 100,
-            high      = col("high") * 100
+            high      = col("high") * 100,
+            placed    = col("placed")
         )
 
         return cls(
