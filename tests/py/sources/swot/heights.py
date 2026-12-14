@@ -240,16 +240,30 @@ def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples()
 @mark.parametrize("reduction", Reduction)
 @mark.parametrize("clip", [None, 2.0])
 @mark.parametrize("empty", [False, True])
-def test_a_resample_gathers_only_the_columns_its_reduction_reads(reduction, clip, empty):
+def test_a_resample_gathers_only_the_columns_its_reduction_reads(
+    reduction : Reduction,
+    clip      : float | None,
+    empty     : bool
+):
     """
     Asserts that each resample reduces to the height gathering every paired
     column gives under each reduction and clip, with and without a height
     that holds no value.
     """
-    config  = PipelineConfig(clip_deviations=clip, levels=[Level.L2], reduction=reduction)
-    samples = grid([1.00, 1.02, nan if empty else 0.98, 1.01, 1.30, 0.99, 1.00, 0.97, 1.02])
-    draws   = default_rng(5).integers(0, 9, (50, 9))
-    full    = replace(
+    config = PipelineConfig(
+        clip_deviations = clip,
+        levels          = [Level.L2],
+        reduction       = reduction
+    )
+    samples = grid(
+        heights = [
+            1.00, 1.02,
+            nan if empty else 0.98,
+            1.01, 1.30, 0.99, 1.00, 0.97, 1.02
+        ]
+    )
+    draws = default_rng(5).integers(0, 9, (50, 9))
+    every = replace(
         samples,
         **{
             name: getattr(samples, name)[draws]
@@ -257,7 +271,10 @@ def test_a_resample_gathers_only_the_columns_its_reduction_reads(reduction, clip
         }
     ).clipped(config).center(config)
 
-    assert samples.resampled(config, draws).tolist() == approx(full.tolist(), nan_ok=True)
+    assert samples.resampled(config, draws).tolist() == approx(
+        every.tolist(),
+        nan_ok = True
+    )
 
 
 def test_the_bootstrap_leaves_out_each_resample_giving_no_height():

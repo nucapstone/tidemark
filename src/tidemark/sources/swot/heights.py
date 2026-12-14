@@ -21,7 +21,6 @@ from warnings          import catch_warnings
 
 from tidemark.analysis.pipeline.config import PipelineConfig, Reduction, Reference
 
-
 _READ = {
     Reduction.GAUSSIAN         : ("distances",),
     Reduction.INVERSE_DISTANCE : ("distances",),
@@ -281,8 +280,8 @@ class Gathered:
             return None
 
         deviation = float(self.deviation(kept.heights))
-        error  = float(nanmedian(kept.errors)) if isfinite(kept.errors).any() else None
-        scale  = sqrt(pi / 2 / kept.independent)
+        error = float(nanmedian(kept.errors)) if isfinite(kept.errors).any() else None
+        scale = sqrt(pi / 2 / kept.independent)
         # scipy's `bootstrap` gives no standard error once one resample gives no height
         draws = rng.integers(
             0,
@@ -290,7 +289,7 @@ class Gathered:
             (config.resamples, len(self.heights))
         )
         drawn = self.resampled(config, draws)
-        row = {
+        row   = {
             "sample_uncertainty" : error,
             "mad"                : float(median_abs_deviation(kept.heights)),
             "mean_distance"      : float(kept.distances.mean()),
@@ -323,8 +322,8 @@ class Gathered:
         Reduces each resample `draws` indexes to one height through the clip
         and the reduction `config` names, gathering only the columns they
         read, and taking the median without a NaN check where the reduction
-        is the median, no clip empties a height, and every height holds a
-        value.
+        is the median, no clip empties a height, and every height holds
+        a value.
 
         Returns:
             One height for each resample, NaN where the reduction gives none.
