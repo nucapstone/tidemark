@@ -478,8 +478,9 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/corrections.md"),
                 "corrections-",
                 {
-                    "bar"   : lambda: corrections().bar(catalog(), comparison()),
-                    "table" : lambda: corrections().table(catalog(), comparison())
+                    "bar"      : lambda: corrections().bar(catalog(), comparison()),
+                    "meanings" : lambda: corrections().meant(),
+                    "table"    : lambda: corrections().table(catalog(), comparison())
                 }
             ),
             *Region.each(

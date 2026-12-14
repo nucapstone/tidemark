@@ -234,6 +234,26 @@ def test_the_document_groups_the_corrections_in_the_order_the_page_sets_them(
     )
 
 
+def test_the_list_of_verdicts_and_the_file_the_widget_reads_share_one_declaration(
+    catalog     : Catalog,
+    corrections : Corrections
+):
+    """
+    Asserts the list of verdicts writes each verdict under its words and its
+    meaning in the order the declaration holds them, and the file the widget
+    reads carries the same meanings.
+    """
+    assert set(Corrections.MEANINGS) == set(Corrections.VERDICTS)
+    assert corrections.meant().splitlines() == [
+        f"- {Corrections.VERDICTS[verdict]} means {meaning}"
+        for verdict, meaning in Corrections.MEANINGS.items()
+    ]
+    assert (
+        corrections.document(catalog, Comparison.shipped())["meanings"]
+        == Corrections.MEANINGS
+    )
+
+
 def test_the_table_sets_a_row_under_each_correction_with_its_study_marks(
     catalog     : Catalog,
     corrections : Corrections

@@ -1175,6 +1175,13 @@
             ]
         }
     },
+    "meanings" : {
+        "failed" : "the correction failed a test it was held to or made a gauge worse",
+        "held"   : "the correction is carried by the issue or the page its entry links",
+        "none"   : "it has not run, or ran without a clear answer",
+        "open"   :
+            "it passed some of its tests and waits on one more, or on cycles the project has held back for it"
+    },
     "order"    : ["data", "every", "outside", "moved", "bath", "judging"],
     "verdicts" : {
         "failed" : "Failed",
