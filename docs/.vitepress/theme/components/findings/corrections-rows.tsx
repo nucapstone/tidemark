@@ -23,8 +23,9 @@ const studies = (each: corrections.Correction): VNode => (
 )
 
 /**
- * What a row shows in its heading: its name and verdict, and shut its
- * question and answer, which the open card sets out instead.
+ * What a row shows in its heading: its name and verdict, and while shut its
+ * question and answer, which the open card sets out instead. A correction
+ * that held keeps its question, since its card shows only its issue.
  */
 const headingOf = (each: corrections.Correction, open: boolean, held: Held): VNode => {
   const parts = PARTS({ open, verdict: each.verdict })
@@ -43,7 +44,7 @@ const headingOf = (each: corrections.Correction, open: boolean, held: Held): VNo
         <span aria-hidden='true' class={parts.chev()} />
         <span class={parts.name()}>{each.name}</span>
         <span class={[parts.chip(), parts.verdict()]}>{corrections.WORDS[each.verdict]}</span>
-        {!open && (
+        {(!open || each.verdict === 'held') && (
           <span class={parts.gist()}>
             <span class={parts.question()}>{words(each.question)}</span>
             {each.verdict !== 'held' && <span class='font-300'>{words(each.found)}</span>}

@@ -55,6 +55,13 @@ describe('what an open card holds', () => {
     expect(heading(folded.key)).toContain(folded.question)
   })
 
+  test('keeps the question in the heading of a held row standing open', async () => {
+    const widget = placed()
+    const one    = every.find(each => each.verdict === 'held')!
+    await widget.get(`[id="${one.key}-heading"]`).trigger('click')
+    expect(widget.get(`[id="${one.key}-heading"]`).text()).toContain(one.question)
+  })
+
   test('links a held correction to its issue without restating it', () => {
     const one  = every.find(each => each.verdict === 'held')!
     const text = cardNamed(one.name)

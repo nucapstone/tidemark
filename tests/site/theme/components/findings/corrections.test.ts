@@ -149,6 +149,12 @@ describe('the corrections widget opens one row at a time', () => {
     expect(cardOf(widget, folded.key).attributes('inert')).toBeDefined()
   })
 
+  test('sets no padding above or below a folded card', () => {
+    const widget = placed()
+    const folded = every.find(each => each.key !== standing(widget)[0])!
+    expect([...cardOf(widget, folded.key).element.classList].filter(name => /^p[bty]-/u.test(name))).toStrictEqual([])
+  })
+
   test('folds without motion under a reduced-motion setting', () => {
     const widget = placed()
     const panel  = cardOf(widget, standing(widget)[0]!).element.parentElement!
