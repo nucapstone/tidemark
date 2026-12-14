@@ -10,7 +10,8 @@ from pytest import fixture
 from types  import SimpleNamespace
 
 from tidemark.analysis.matchup.comparison import Comparison
-from tidemark.analysis.network.fitted     import Accuracy
+from tidemark.analysis.matchup.neighbors  import Neighbors
+from tidemark.analysis.network.fitted    import Accuracy
 from tidemark.site.docs.outputs           import Table
 from tidemark.site.docs.summary           import Summary
 from tidemark.sources.gauges.catalog      import Catalog
@@ -54,9 +55,9 @@ def shaped() -> Summary:
     )
     fits = DataFrame(
         {
-            "elevation" : [1.0, 2.0, 3.0, None],
-            "high"      : [1.02, 2.05, 3.06, None],
-            "low"       : [0.98, 1.95, 2.9, None],
+            "elevation" : [1.0, 2.0, 3.0, float("nan")],
+            "high"      : [1.02, 2.05, 3.06, float("nan")],
+            "low"       : [0.98, 1.95, 2.9, float("nan")],
             "placed"    : [True, True, True, False],
             KEY         : ["c", "d", "e", "g"]
         }
@@ -65,7 +66,8 @@ def shaped() -> Summary:
     return Summary.read(
         SimpleNamespace(fits=fits, folds=folds),
         None,
-        SimpleNamespace(named=lambda _: named)
+        SimpleNamespace(named=lambda _: named),
+        SimpleNamespace(drawn=["f"])
     )
 
 
@@ -75,7 +77,12 @@ def summary(accuracy: Accuracy, catalog: Catalog) -> Summary:
     Reads the summary of the network fit the package ships once for every
     case.
     """
-    return Summary.read(accuracy, catalog, Comparison.shipped())
+    return Summary.read(
+        accuracy,
+        catalog,
+        Comparison.shipped(),
+        Neighbors.shipped()
+    )
 
 
 def test_the_conclusion_counts_the_targets_within_the_goal(shaped: Summary):
@@ -109,6 +116,21 @@ def test_the_counted_sentence_names_the_target_the_fit_leaves_out(shaped: Summar
         "Foxtrot, whose gauge reads the brook rather than the harbor, as [The "
         "Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) "
         "sets out, so no pass over it enters the fit, and holds no elevation for "
+        "Golf, which no anchor reaches through the passes it shares with others."
+    )
+
+
+def test_the_counted_sentence_gives_each_missing_target_its_own_reason(
+    shaped: Summary
+):
+    """
+    Asserts a target the fit holds no row for, whose gauge the site draws
+    against no neighbor, is not said to read the brook.
+    """
+    other = shaped.targets.with_columns(drawn=False)
+
+    assert Summary(anchors=shaped.anchors, targets=other).counted.endswith(
+        ", and holds no pass to fit over Foxtrot, and holds no elevation for "
         "Golf, which no anchor reaches through the passes it shares with others."
     )
 

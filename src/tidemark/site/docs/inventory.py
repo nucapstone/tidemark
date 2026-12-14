@@ -102,7 +102,7 @@ class Outputs(RootModel[list[Output]]):
         portland     = cache(lambda: catalog().series(PORTLAND)[0])
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
-        summary      = cache(lambda: Summary.read(accuracy(), catalog(), comparison()))
+        summary      = cache(lambda: Summary.read(accuracy(), catalog(), comparison(), neighbors()))
         temperature  = cache(Temperature.shipped)
         tides        = cache(Tides.shipped)
         tuning       = cache(Tuning.shipped)

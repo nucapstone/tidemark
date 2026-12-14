@@ -9,6 +9,7 @@ from pydantic import BaseModel, InstanceOf
 from typing   import ClassVar, Self
 
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.neighbors  import Neighbors
 from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.site.docs.outputs           import Table
 from tidemark.sources.gauges.catalog      import Catalog
@@ -76,17 +77,24 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         for and the targets whose interval sits within the goal, naming each
         target the fit leaves out and where the page traces why.
         """
-        absent = self.targets.filter(col("placed").is_null())["label"].to_list()
-        apart  = self.targets.filter(~col("placed"))["label"].to_list()
+        absent   = self.targets.filter(col("placed").is_null())
+        screen   = absent.filter("drawn")["label"].to_list()
+        unpaired = absent.filter(~col("drawn"))["label"].to_list()
+        apart    = self.targets.filter(~col("placed"))["label"].to_list()
         out    = "".join(
             [
                 (
-                    f", and leaves out {' and '.join(absent)}, whose gauge reads "
+                    f", and leaves out {' and '.join(screen)}, whose gauge reads "
                     f"the brook rather than the harbor, as [The Brook Against the "
                     f"Harbor](statistics.md#the-brook-against-the-harbor) sets "
                     f"out, so no pass over it enters the fit"
                 )
-                if absent
+                if screen
+                else "",
+                (
+                    f", and holds no pass to fit over {' and '.join(unpaired)}"
+                )
+                if unpaired
                 else "",
                 (
                     f", and holds no elevation for {' and '.join(apart)}, which no "
@@ -169,7 +177,13 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         return str(table)
 
     @classmethod
-    def read(cls, accuracy: Accuracy, catalog: Catalog, comparison: Comparison) -> Self:
+    def read(
+        cls,
+        accuracy: Accuracy,
+        catalog: Catalog,
+        comparison: Comparison,
+        neighbors: Neighbors
+    ) -> Self:
         """
         Reads the summary from the network fit, naming each gauge through
         the catalog and the comparison.
@@ -178,6 +192,8 @@ class Summary(BaseModel, extra="forbid", frozen=True):
             accuracy: The network fit.
             catalog: The station catalog naming each gauge.
             comparison: The comparison of SWOT with the gauges.
+            neighbors: Each gauge set beside a neighbor, whose drawn gauges
+                       read the brook rather than the harbor.
         """
         named = comparison.named(catalog).select(KEY, "anchor", "label")
         folds = accuracy.folds.select(
@@ -189,9 +205,9 @@ class Summary(BaseModel, extra="forbid", frozen=True):
         )
         fits = accuracy.fits.select(
             KEY,
-            elevation = col("elevation") * 100,
-            low       = col("low") * 100,
-            high      = col("high") * 100,
+            elevation = (col("elevation") * 100).fill_nan(None),
+            low       = (col("low") * 100).fill_nan(None),
+            high      = (col("high") * 100).fill_nan(None),
             placed    = col("placed")
         )
 
@@ -205,6 +221,7 @@ class Summary(BaseModel, extra="forbid", frozen=True):
             targets = (
                 named.filter(~col("anchor"))
                      .join(fits, how="left", on=KEY)
+                     .with_columns(drawn=col(KEY).is_in(neighbors.drawn))
                      .with_columns(
                          near = (
                              (col("high") - col("elevation")).round(1).le(cls.GOAL)
