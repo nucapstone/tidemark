@@ -191,8 +191,7 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
 
     LISTED: ClassVar[tuple[Verdict, ...]] = ("failed", "open", "none", "held")
     """
-    What each verdict means, written once for the page's list of verdicts and
-    the margin of each correction in its widget.
+    The verdicts in the order the page lists them and the widget sets its bars.
     """
 
     MEANINGS: ClassVar[dict[Verdict, str]] = {
@@ -205,14 +204,15 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
         )
     }
     """
-    The groups in the order the page sets them out.
+    What each verdict means, written once for the page's list of verdicts and
+    the margin of each correction in its widget.
     """
 
     ORDER: ClassVar[tuple[Group, ...]] = (
         "data", "every", "outside", "moved", "bath", "judging"
     )
     """
-    The verdicts in the order the page lists them and the widget sets its bars.
+    The groups in the order the page sets them out.
     """
 
     VERDICTS: ClassVar[dict[Verdict, str]] = {
