@@ -38,6 +38,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'offset'          : offset,
   'pairing'         : anchors.pairs,
   'pass'            : pass,
+  'pass-climb'      : findings.climb,
   'pass-lanes'      : findings.lanes,
   'passes-kept'     : products,
   'plate'           : plate,
@@ -55,5 +56,6 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'tide-short'      : findings.tideShort,
   'traced'          : findings.traced,
   'transfers'       : findings.transfers,
+  'two-datums'      : findings.datums,
   'window'          : search
 }

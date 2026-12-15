@@ -9,7 +9,7 @@ const BUDGET = '100 kB'
 /**
  * The visuals whose data may weigh past `BUDGET`, each reading the shipped
  * schedule: the pass's gauge picker gathering the gauges by the passes it
- * finds covering each, coverage's lanes, cycles, and looks counting every
+ * finds covering each, the climb's picker doing the same, coverage's lanes, cycles, and looks counting every
  * look it dates at every gauge, and coverage's filter listing every place
  * the lanes figure finds a pass reaching.
  */
@@ -18,6 +18,7 @@ const BUDGETS: Readonly<Record<string, string>> = {
   'filter'      : '120 kB',
   'looks-kept'  : '120 kB',
   'pass'        : '151 kB',
+  'pass-climb'  : '136 kB',
   'pass-lanes'  : '120 kB'
 }
 /**
@@ -59,7 +60,7 @@ export default [
   { limit: above(53.11), name: 'CSS', path: built(['assets/style.*.css']) },
   { limit: above(2.94), name: 'KaTeX’s sheet', path: built(['assets/katex/*.css']) },
   { limit: above(99.59), name: 'The entry every page loads', path: built(LOADS.entry) },
-  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(301.69), name: `The first load of ${page}`, path: built(files) })),
+  ...Object.entries(LOADS.pages).map(([page, files]) => ({ limit: above(319.98), name: `The first load of ${page}`, path: built(files) })),
   ...Object.entries(WEIGHED)
     .filter(([, weighed]) => weighed.data.length > 0)
     .map(([key, weighed]) => ({

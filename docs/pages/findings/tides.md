@@ -1,10 +1,10 @@
 # The Tide at Each Gauge
 
-The tide makes up most of a Maine gauge's water level, so separating it from the rest of the record gives a reading of the gauge at a pass instant that no outage between two readings interrupts. ***Tidemark*** fits each gauge's tide from its own record by harmonic analysis through [UTide](https://pypi.org/project/UTide/), whose documentation, the report [Codiga (2011)](https://www.po.gso.uri.edu/~codiga/utide/2011Codiga-UTide-Report.pdf), sets out its method for a series with gaps, and [The Tide's Reading](../methods/residuals.md#the-tide-s-reading) sets out the fit and the reading it gives. This page checks the fit at the NOAA stations against the constants NOAA publishes, measures the error a record as short as a low-cost gauge's adds, sets the tide's reading across a gap beside the straight line between two readings, and sets the fit against the FES tide at each pass. [`mise run data:compare`](../reproduce/tasks.md#data) computes every table here again from the series a fresh clone fetches, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each number.
+The tide makes up most of a Maine gauge's water level, so separating it from the rest of the record gives a reading of the gauge at a pass instant that no outage between two readings interrupts. ***Tidemark*** fits each gauge's tide from its own record by harmonic analysis through [UTide](https://pypi.org/project/UTide/), whose documentation, Codiga's report, sets out its method for a series with gaps[^codiga2011], and [The Tide's Reading](../methods/residuals.md#the-tide-s-reading) sets out the fit and the reading it gives. This page checks the fit at the NOAA stations against the constants NOAA publishes, measures the error a record as short as a low-cost gauge's adds, sets the tide's reading across a gap beside the straight line between two readings, and sets the fit against the FES tide at each pass. [`mise run data:compare`](../reproduce/tasks.md#data) regenerates every table here, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each number.
 
 ## The Tide's Constituents
 
-Harmonic analysis treats the tide as the sum of steady waves, the **constituents**, each set by one regular motion of the moon or the sun and so carrying a period known in advance. The fit finds each wave's height, its **amplitude**, and its timing, its **Greenwich phase lag**, the delay in degrees from the moment the moon or the sun passes over Greenwich to the wave's peak at the gauge. This page checks the five constituents below, which make up most of the tide on the Maine coast.
+Harmonic analysis treats the tide as the sum of steady waves, the **constituents**, each set by one regular motion of the moon or the sun and so carrying a period known in advance. The fit finds each wave's height, its **amplitude**, and its timing, its **Greenwich phase lag**, the delay in degrees from the moment the moon or the sun passes over Greenwich to the wave's peak at the gauge. This page checks the five constituents below, which carry at least 95 percent of the energy of each fitted tide at every gauge but Lindsey Brook, whose level does not follow the tide, by the percent energy the report defines[^codiga2011].
 
 | **Constituent** | **Set By** | **Period** |
 |---|---|---|
@@ -24,8 +24,7 @@ Over the 5 to 6 calendar years NOAA's analysis spans at each of Bar Harbor, Cutl
 
 <!-- /tidemark-tides-matched -->
 
-The table gives each amplitude in centimeters beside its difference from NOAA's in millimeters, and each phase lag in degrees beside its difference from NOAA's. The drawing turns the five waves at one station on five dials, the fit's hand over NOAA's, and sums them into the tide a recorder draws beneath, with the fit's tide less NOAA's at its foot. The number at each station along the coast is the most that difference reaches over a lunar month, in millimeters. A press on a station picks it, a drag of the paper or the arrow keys turn the clock, and [`mise run data:compare`](../reproduce/tasks.md#data) regenerates the values the drawing reads.
-
+The table gives each amplitude in centimeters beside its difference from NOAA's in millimeters, and each phase lag in degrees beside its difference from NOAA's. The drawing turns the five waves at one station on five dials, the fit's hand over NOAA's, and sums them into the tide a recorder draws beneath, with the fit's tide less NOAA's at its foot. The number at each station along the coast is the most that difference reaches over a lunar month, in millimeters. A press on a station picks it, and a drag of the paper or the arrow keys turns the clock.
 <!-- tidemark-tides-checked -->
 
 The fit beside NOAA's constants at each station, each amplitude in centimeters and its difference in millimeters, and each phase lag and its difference in degrees.
@@ -67,7 +66,7 @@ The fit beside NOAA's constants at each station, each amplitude in centimeters a
 
 ## Short Records
 
-A low-cost gauge's record runs from weeks to a few years, whereas NOAA's analysis spans five or more years. We cut each NOAA station's readings into stretches as long as the record each low-cost gauge's own fit reads, the days its readings cover between its first pass and its last, fit each stretch, and measured how far each constituent sits from NOAA's by the **root-mean-square** (*RMS*) departure, pooled across the NOAA stations, which squares each fit's departure, averages the squares, and takes the square root, giving a typical size of departure that ignores its sign and counts a large departure more than several small ones. Waves whose periods sit close together, such as M2 and N2, separate only over a record long enough for one to drift a full cycle against the other, which takes about 28 days for those two. A record as long as several stretches fits several times at each station, whereas a record longer than half NOAA's span fits once, so its row measures one fit at each station. The first table gives the departure in amplitude in millimeters, and the second the departure in phase lag in degrees. The drawing sets each gauge's record as a quarter target with NOAA's constants at its corner and a dot for each wave, its departure in amplitude up and its departure in phase lag across, as the minutes the wave takes to turn through that many degrees. A press on a gauge draws its target large, and `mise run data:compare` regenerates the values the drawing reads.
+A low-cost gauge's record runs from weeks to a few years, whereas NOAA's analysis spans five or more years. We cut each NOAA station's readings into stretches as long as the record each low-cost gauge's own fit reads, the days its readings cover between its first pass and its last, fit each stretch, and measured how far each constituent sits from NOAA's by the **root-mean-square** (*RMS*) departure, pooled across the NOAA stations, which squares each fit's departure, averages the squares, and takes the square root, giving a typical size of departure that ignores its sign and counts a large departure more than several small ones. Waves whose periods sit close together, such as M2 and N2, separate only over a record long enough for one to drift a full cycle against the other, the Rayleigh criterion[^codiga2011], which takes about 28 days for those two. A record as long as several stretches fits several times at each station, whereas a record longer than half NOAA's span fits once, so its row measures one fit at each station. The first table gives the departure in amplitude in millimeters, and the second the departure in phase lag in degrees. The drawing sets each gauge's record as a quarter target with NOAA's constants at its corner and a dot for each wave, its departure in amplitude up and its departure in phase lag across, as the minutes the wave takes to turn through that many degrees. A press on a gauge draws its target large.
 
 <!-- tidemark-tides-short -->
 
@@ -93,7 +92,7 @@ How far a fit over each gauge's record length departs from NOAA's amplitude, the
 | Department of Marine Resources, Boothbay Harbor | 1,219 | 1 | 1.0 | 3.0 | 6.4 | 0.8 | 1.5 |
 | Maine Maritime Museum, Bath | 1,219 | 1 | 1.0 | 3.0 | 6.4 | 0.8 | 1.5 |
 
-How far a fit over each gauge's record length departs from NOAA's phase lag, the RMS departure in degrees.
+The same departure in NOAA's phase lag, in degrees.
 
 | **Gauge** | **Days** | **Stretches** | **K1** | **M2** | **N2** | **O1** | **S2** |
 |---|---|---|---|---|---|---|---|
@@ -139,7 +138,7 @@ The comparison pairs a pass with the gauge's level interpolated along a straight
 
 <!-- /tidemark-tides-missed -->
 
-The figure below sets the two misses against the length of the gap, both on logarithmic scales, and `mise run data:compare` regenerates the table it draws.
+The figure below sets the two misses against the length of the gap, both on logarithmic scales.
 
 ## Passes the Window Leaves
 
@@ -186,6 +185,8 @@ The height a pass gives keeps the ocean tide, so setting it against the gauge ne
 <!-- /tidemark-tides-modeled -->
 
 The standard deviation stays near the Bass Strait range at most gauges on open water, and reaches several decimeters where the gauge's tide departs from the tide at the samples a few kilometers away, at the gauges up the Kennebec and Machias rivers, and at Lindsey Brook, whose fit reads almost no tide. Fore River reaches 210.8 mm a few kilometers from Portland's 58.0 mm, a difference neither the river nor the fit yet accounts for.
+
+[^codiga2011]: Codiga 2011. "Unified Tidal Analysis and Prediction Using the UTide Matlab Functions." <https://doi.org/10.13140/RG.2.1.3761.2008>
 
 [^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
 
