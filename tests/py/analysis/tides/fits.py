@@ -242,6 +242,47 @@ def test_the_minutes_from_high_water_read_the_same_across_a_gap_between_windows(
     assert fit.phased(times).to_list() == every.phased(times).to_list()
 
 
+@mark.parametrize("month", [param(6, id="june"), param(8, id="august")])
+def test_the_minutes_from_high_water_read_the_same_at_the_largest_nodal_factor(
+    month: int
+):
+    """
+    Asserts that the minutes from high water read off the coarse grid equal
+    those the grid of every minute gives for a fit keeping OO1 alone in June
+    and in August 2024, when its nodal factor stands above 1.93, the largest
+    in UTide's table, and `peak_max` reads the minute after the sample at a
+    high in June and the minute before it in August.
+    """
+    fit   = solved(["OO1"])
+    times = datetime_range(
+        utc(2024, month, 1),
+        utc(2024, month, 20),
+        eager    = True,
+        interval = "97m"
+    )
+    every = EveryMinute(coefficients=fit.coefficients, station=fit.station)
+
+    assert fit.phased(times).to_list() == every.phased(times).to_list()
+
+
+def test_the_minutes_from_high_water_read_the_same_across_a_gap_between_windows():
+    """
+    Asserts that the minutes from high water read off the coarse grid equal
+    those the grid of every minute gives for instants three days apart,
+    whose windows leave a gap that splits the grid into runs.
+    """
+    fit   = solved(["M2", "S2", "K1", "ST35"])
+    times = datetime_range(
+        utc(2025, 8, 1),
+        utc(2025, 8, 20),
+        eager    = True,
+        interval = "3d"
+    )
+    every = EveryMinute(coefficients=fit.coefficients, station=fit.station)
+
+    assert fit.phased(times).to_list() == every.phased(times).to_list()
+
+
 def test_the_minutes_from_high_water_read_the_same_at_the_largest_nodal_factor():
     """
     Asserts that the minutes from high water read off the coarse grid equal
