@@ -242,6 +242,25 @@ def test_the_minutes_from_high_water_read_the_same_across_a_gap_between_windows(
     assert fit.phased(times).to_list() == every.phased(times).to_list()
 
 
+def test_the_minutes_from_high_water_read_the_same_at_the_largest_nodal_factor():
+    """
+    Asserts that the minutes from high water read off the coarse grid equal
+    those the grid of every minute gives for a fit keeping OO1 alone in
+    August 2024, when its nodal factor stands near 1.95, the largest in
+    UTide's table.
+    """
+    fit   = solved(["OO1"])
+    times = datetime_range(
+        utc(2024, 8, 1),
+        utc(2024, 8, 20),
+        eager    = True,
+        interval = "97m"
+    )
+    every = EveryMinute(coefficients=fit.coefficients, station=fit.station)
+
+    assert fit.phased(times).to_list() == every.phased(times).to_list()
+
+
 def test_the_minutes_from_high_water_run_from_a_predicted_high(
     tide: tuple[Tide, DataFrame]
 ):

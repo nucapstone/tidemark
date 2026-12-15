@@ -117,10 +117,12 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         Predicts the tide on `grid` only where `phased` can read a high,
         leaving every other minute empty, since `peak_max` never keeps an
         empty one. It predicts every `step`-th minute and the ends of each
-        run of whole minutes first, then every minute between two samples
-        whose rise is within what the fit's curvature allows a high or low
-        between them to leave, `A * omega**2` summed over the constituents
-        and doubled for the nodal factors, and beside each end.
+        run of whole minutes first, then the minutes beside each end, and
+        every minute between two samples whose rise is within what the fit's
+        curvature allows a high or low between them to leave, `A * omega**2`
+        summed over the constituents and doubled for the nodal factors,
+        along with the minute past each of the two, which `peak_max` reads
+        where the highest minute is one of the samples.
 
         Returns:
             The tide on `grid`, empty at each minute it skips.
@@ -137,10 +139,10 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         second       = setdiff1d(
             concatenate(
                 [
-                    concatenate([ends - 1, ends, ends + 1]).clip(0, grid.len() - 1),
-                    *(arange(first[index], first[index + 1] + 1) for index in still)
+                    concatenate([ends - 1, ends, ends + 1]),
+                    *(arange(first[index] - 1, first[index + 1] + 2) for index in still)
                 ]
-            ),
+            ).clip(0, grid.len() - 1),
             first
         )
         tides[second] = self.predicted(grid.gather(second)).to_numpy()
