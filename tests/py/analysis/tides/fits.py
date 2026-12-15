@@ -44,16 +44,21 @@ class EveryMinute(Tide):
         return self.predicted(grid)
 
 
-def solved(names: list[str]) -> Tide:
+def solved(names: list[str], overtide: tuple[float, float] | None = None) -> Tide:
     """
     Fits 400 days of hourly values of a tide holding each of `names` at 1 m
-    beside a centimeter of seeded noise.
+    beside a centimeter of seeded noise, and M4 at the amplitude and phase
+    of `overtide` where it is given.
     """
     hours  = arange(400 * 24)
     freqs  = dict(zip(ut_constants.const.name, ut_constants.const.freq, strict=True))
     levels = default_rng(0).normal(0, 0.01, hours.size) + sum(
         cos(2 * pi * freqs[name] * hours + index) for index, name in enumerate(names)
     )
+
+    if overtide:
+        names   = [*names, "M4"]
+        levels += overtide[0] * cos(2 * pi * freqs["M4"] * hours + overtide[1])
 
     return Tide(
         coefficients = solve(
@@ -128,13 +133,10 @@ def test_hourly_values_are_the_mean_within_three_minutes_of_each_hour():
     ]
 
 
-def test_the_coarse_grid_reads_every_minute_for_a_constituent_too_fast_to_sample(
-    monkeypatch : MonkeyPatch,
-    tide        : tuple[Tide, DataFrame]
-):
+def test_the_coarse_grid_leaves_minutes_empty(tide: tuple[Tide, DataFrame]):
     """
-    Asserts that the coarse grid leaves minutes empty, and leaves none once
-    the fit's fastest constituent holds too few steps in its period.
+    Asserts that the coarse grid predicts only some of the minutes of a
+    five-hour grid.
     """
     grid = datetime_range(
         utc(2025, 6, 2),
@@ -144,10 +146,6 @@ def test_the_coarse_grid_reads_every_minute_for_a_constituent_too_fast_to_sample
     )
 
     assert tide[0].coarse(grid).null_count() > 0
-
-    monkeypatch.setattr(Tide, "bracketed", 10_000)
-
-    assert tide[0].coarse(grid).null_count() == 0
 
 
 def test_the_fit_keeps_the_tide_it_was_built_from(tide: tuple[Tide, DataFrame]):
@@ -199,6 +197,27 @@ def test_the_minutes_from_high_water_read_the_same_on_the_coarse_grid(names: lis
         utc(2025, 8, 20),
         eager    = True,
         interval = "97m"
+    )
+    every = EveryMinute(coefficients=fit.coefficients, station=fit.station)
+
+    assert fit.phased(times).to_list() == every.phased(times).to_list()
+
+
+@mark.parametrize("phase", [0.2, 1.0, 2.0, 3.0, 4.0, 5.0])
+def test_the_minutes_from_high_water_read_the_same_beside_a_strong_overtide(
+    phase: float
+):
+    """
+    Asserts that the minutes from high water read off the coarse grid equal
+    those the grid of every minute gives where M4 at half the amplitude of
+    M2 puts a short rise and dip on the rising tide, at each phase of M4.
+    """
+    fit   = solved(["M2"], overtide=(0.51, phase))
+    times = datetime_range(
+        utc(2025, 8, 1),
+        utc(2025, 8, 3),
+        eager    = True,
+        interval = "7m"
     )
     every = EveryMinute(coefficients=fit.coefficients, station=fit.station)
 

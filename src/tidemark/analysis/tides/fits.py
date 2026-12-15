@@ -9,12 +9,10 @@ steps in `tidemark.analysis.tides.steps` to read.
 from collections.abc import Collection, Iterable
 from datetime        import timedelta
 from numpy           import (
-    arange, concatenate, diff, flatnonzero, full, greater_equal, nan, ndarray, setdiff1d,
-    union1d, where
+    arange, concatenate, diff, flatnonzero, full, nan, ndarray, pi, setdiff1d, union1d, where
 )
 from polars          import DataFrame, Series, col, datetime_ranges, duration, lit
 from pydantic        import BaseModel, InstanceOf
-from scipy.signal    import argrelextrema
 from typing          import ClassVar, Self
 from utide           import reconstruct, solve, ut_constants
 from utide.utilities import Bunch
@@ -47,13 +45,6 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     station: str
     """
     The key the station catalog files the gauge under.
-    """
-
-    bracketed: ClassVar[int] = 4
-    """
-    The fewest `step`s in the period of the fastest constituent a fit
-    holds for `coarse` to sample it, where ST35, the fastest in UTide's
-    table, holds 12 at its period of 2.05 hours.
     """
 
     radiational: ClassVar[tuple[str, ...]] = ("S1", "SA", "SSA")
@@ -126,37 +117,28 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         Predicts the tide on `grid` only where `phased` can read a high,
         leaving every other minute empty, since `peak_max` never keeps an
         empty one. It predicts every `step`-th minute and the ends of each
-        run of whole minutes first, then every minute between the samples
-        either side of each sampled maximum, a sample at least as high as
-        both neighbors, and beside each end. A fit whose fastest constituent
-        has a period under `bracketed` steps reads every minute, since a
-        high may then fall between samples no sampled maximum brackets.
+        run of whole minutes first, then every minute between two samples
+        whose rise is within what the fit's curvature allows a high or low
+        between them to leave, `A * omega**2` summed over the constituents
+        and doubled for the nodal factors, and beside each end.
 
         Returns:
             The tide on `grid`, empty at each minute it skips.
         """
-        if 60 / self.coefficients.aux.frq.max() < self.bracketed * self.step:
-            return self.predicted(grid)
-
+        fit    = self.coefficients
+        bend   = 2 * (fit.A * (2 * pi * fit.aux.frq / 60) ** 2).sum()
         breaks = flatnonzero(diff(grid.dt.epoch("s").to_numpy() // 60) != 1)
         ends   = union1d([0, grid.len() - 1], concatenate([breaks, breaks + 1]))
         first  = union1d(arange(0, grid.len(), self.step), ends)
         tides  = full(grid.len(), nan)
 
         tides[first] = self.predicted(grid.gather(first)).to_numpy()
-        tops         = argrelextrema(tides[first], greater_equal)[0]
+        still        = flatnonzero(abs(diff(tides[first])) <= bend * self.step**2 / 2)
         second       = setdiff1d(
             concatenate(
                 [
                     concatenate([ends - 1, ends, ends + 1]).clip(0, grid.len() - 1),
-                    *(
-                        arange(low, high + 1)
-                        for low, high in zip(
-                            first[(tops - 1).clip(0)],
-                            first[(tops + 1).clip(max=first.size - 1)],
-                            strict = True
-                        )
-                    )
+                    *(arange(first[index], first[index + 1] + 1) for index in still)
                 ]
             ),
             first
