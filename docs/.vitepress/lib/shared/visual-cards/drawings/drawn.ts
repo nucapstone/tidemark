@@ -2,7 +2,6 @@ import * as anchors                       from './anchors.ts'
 import { offset, plate, stations }        from './catalog.ts'
 import { coast }                          from './coast.ts'
 import { command }                        from './command.ts'
-import { climb, datums }                  from './datums.ts'
 import * as findings                      from './findings.ts'
 import { inputs, soundings }              from './front.ts'
 import { pass, products, search, swath }  from './pass.ts'
@@ -39,7 +38,7 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'offset'          : offset,
   'pairing'         : anchors.pairs,
   'pass'            : pass,
-  'pass-climb'      : climb,
+  'pass-climb'      : findings.climb,
   'pass-lanes'      : findings.lanes,
   'passes-kept'     : products,
   'plate'           : plate,
@@ -57,6 +56,6 @@ export const DRAWN: Readonly<Record<string, typeof anchors.anchors>> = {
   'tide-short'      : findings.tideShort,
   'traced'          : findings.traced,
   'transfers'       : findings.transfers,
-  'two-datums'      : datums,
+  'two-datums'      : findings.datums,
   'window'          : search
 }
