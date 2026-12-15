@@ -12,8 +12,8 @@ import { type Drawing, rule }     from '../frame/kit.ts'
 export const climb: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const heights = USUAL.map(one => one.navd)
   const [low, high] = [Math.min(...heights), Math.max(...heights)]
-  const xOf = (index: number): number => svg.lerp(x + 20, x + w - 20, index / Math.max(1, USUAL.length - 1))
-  const yOf = (value: number): number => svg.lerp(y + h - 50, y + 60, (value - low) / (high - low || 1))
+  const xOf = (index: number): number => svg.lerp(x + 20, x + w - 20, index / (USUAL.length - 1))
+  const yOf = (value: number): number => svg.lerp(y + h - 50, y + 60, (value - low) / (high - low))
   return [
     svg.el('path', {
       'd'                : svg.level(yOf(found.median(heights)), x, x + w),
@@ -39,7 +39,7 @@ export const datums: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const base    = y + 60
   return [
     ...TABLES.map((table, index) => {
-      const length = (h - 120) * Math.max(0, table.below) / (deepest || 1)
+      const length = (h - 120) * Math.max(0, table.below) / deepest
       return svg.el('rect', {
         fill   : pen.gauge,
         height : svg.fmt(Math.max(1, length)),
