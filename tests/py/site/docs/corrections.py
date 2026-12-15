@@ -4,10 +4,13 @@ table and the file `docs:render` writes from it and from the comparison the
 package ships.
 """
 
+from re       import search
+
 from polars   import col
 from pydantic import ValidationError
 from pytest   import fixture, mark, param, raises
 
+from common.hooks                         import ROOT
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.site.citations.schemas      import Bibliography
 from tidemark.site.docs.corrections       import Correction, Corrections, Figure
@@ -252,6 +255,21 @@ def test_the_list_of_verdicts_and_the_file_the_widget_reads_share_one_declaratio
         corrections.document(catalog, Comparison.shipped())["meanings"]
         == Corrections.MEANINGS
     )
+
+
+def test_the_widget_lists_the_verdicts_in_the_order_the_page_does():
+    """
+    Asserts `Corrections.LISTED` holds the verdicts in the order the widget's
+    `VERDICTS` array does, since each is declared in its own language.
+    """
+    source = (
+        ROOT / "docs/.vitepress/lib/shared/findings/corrections.ts"
+    ).read_text(encoding="utf-8")
+    declared = search(r"export const VERDICTS[^=]*=\s*\[([^\]]*)\]", source)
+    assert declared is not None
+    assert tuple(
+        word.strip(" '") for word in declared.group(1).split(",")
+    ) == Corrections.LISTED
 
 
 def test_the_table_sets_a_row_under_each_correction_with_its_study_marks(
