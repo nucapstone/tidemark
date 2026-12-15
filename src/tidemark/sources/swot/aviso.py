@@ -11,9 +11,10 @@ The DUACS Level 3 handbook (SALP-MU-P-EA-23629-CLS, Issue 3.2) names the
 product's variables, its quality flag, and the `forward` and `reproc`
 directories it is served from. §3.2 of the AVISO License bars sharing
 the original, unmodified files through a platform meant for onward mass
-distribution, so `tidemark pack` adds to each part what `AvisoSubset.added`
-names before a release carries it, as a Value-Added Product (§1c), credited
-as §3.1 asks, and a clone seeds it from there.
+distribution, so the fetch adds to each part what `AvisoSubset.added`
+names, as a Value-Added Product (§1c), credited as §3.1 asks, and
+`tidemark pack` adds it only to a part still lacking it before a release
+carries it, from which a clone seeds it.
 """
 
 from collections.abc    import Iterable, Mapping, Sequence
@@ -457,7 +458,8 @@ class AvisoSubset(Parts):
     where a part reading `forward` is requested again once the catalog lists
     its pass under `reproc`, as `AvisoPass.revises` reads it.
 
-    `tidemark pack` adds what `added` names to each part before the tar of
+    The fetch adds what `added` names to each part it keeps, and
+    `tidemark pack` adds it only to a part still lacking it before the tar of
     `pack` carries it, leaving every variable the fetch kept as it stood
     and the manifest as the fetch wrote it, so a table reading the part, and
     a checkout of an earlier tag reading one, reads the samples the fetch
@@ -478,7 +480,7 @@ class AvisoSubset(Parts):
     credit: ClassVar[Credit] = Credit(
         cut = (
             "`tidemark fetch swot l3` cut each part through AVISO's DAP2 service, and "
-            "`tidemark pack` added to it, as the notice below states."
+            "added to it, as the notice below states."
         )
     )
     """
