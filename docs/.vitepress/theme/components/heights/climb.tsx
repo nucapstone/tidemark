@@ -8,7 +8,7 @@ import { figureOf, useFigure }                                                  
 import { LOOK, MATH }                                                                 from '../../shared/drawn.tsx'
 import { PASS, STATION }                                                              from '../../shared/picks.ts'
 import { nameOf }                                                                     from './places.ts'
-import { SURFACES, at, sceneOf }                                                from './scene.tsx'
+import { SURFACES, at, sceneOf }                                                      from './scene.tsx'
 
 /**
  * A term in the math italic with its subscript.
