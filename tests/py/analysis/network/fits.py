@@ -5,12 +5,14 @@ anchor reaches it, the bad pass it will not follow, and the elevation it
 reads at each gauge held out.
 """
 
-from numpy        import isnan
+from numpy        import abs, isin, isnan, ones, zeros
+from numpy.linalg import solve
 from numpy.random import default_rng
 from polars       import DataFrame, col, concat
-from pytest       import approx, fixture
+from pytest       import approx, fixture, mark
+from scipy.sparse import diags_array
 
-from tidemark.analysis.network.fits import Network
+from tidemark.analysis.network.fits import FREEDOM, ITERATIONS, Network, TOLERANCE
 
 ANCHORS    = ("A", "B")
 ELEVATIONS = {
@@ -123,6 +125,20 @@ def network() -> Network:
     return Network(priors=PRIORS, rows=frame)
 
 
+def test_a_draw_leaving_no_used_pass_reads_no_elevation(network: Network):
+    """
+    Asserts a held-out elevation is empty where the draw gives every used
+    pass a count of zero.
+    """
+    assert isnan(
+        network.held(
+            counts = zeros(network.system.count, dtype=int),
+            skip   = ["C"],
+            used   = network.used("C", None)
+        )
+    )
+
+
 def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():
     """
     Asserts a gauge sharing some passes with the anchors and more with a
@@ -160,7 +176,7 @@ def test_a_gauge_sharing_no_pass_is_not_held_out(network: Network):
         seed      = 1
     )
 
-    assert "F" not in held["station"].to_list()
+    assert held.is_empty()
 
 
 def test_a_held_out_anchor_reads_its_elevation_from_the_rest():
@@ -179,25 +195,6 @@ def test_a_held_out_anchor_reads_its_elevation_from_the_rest():
         [ELEVATIONS[one] for one in held["station"]],
         abs = 0.02
     )
-
-
-def test_a_held_out_gauge_without_a_reference_has_no_coverage(network: Network):
-    """
-    Asserts a gauge missing from the references reads `None` for `reference`
-    and `covered`, while a gauge with one reads whether it falls inside
-    the interval.
-    """
-    held = network.held_out(
-        referenced("C"),
-        resamples = 20,
-        seed      = 1
-    )
-    rows = {row["station"]: row for row in held.iter_rows(named=True)}
-
-    assert rows["C"]["reference"] == ELEVATIONS["C"]
-    assert rows["C"]["covered"] is not None
-    assert rows["D"]["reference"] is None
-    assert rows["D"]["covered"] is None
 
 
 def test_a_pass_stated_uncertain_moves_no_elevation():
@@ -272,6 +269,23 @@ def test_a_reference_outside_the_interval_is_not_covered(network: Network):
     )
 
     assert held.filter(col("station") == "E")["covered"][0] is False
+
+
+def test_only_a_gauge_with_a_reference_is_held_out(network: Network):
+    """
+    Asserts a gauge missing from the references reads no held-out row, while
+    a gauge with one reads whether it falls inside the interval.
+    """
+    held = network.held_out(
+        referenced("C"),
+        resamples = 20,
+        seed      = 1
+    )
+    rows = {row["station"]: row for row in held.iter_rows(named=True)}
+
+    assert rows["C"]["reference"] == ELEVATIONS["C"]
+    assert rows["C"]["covered"] is not None
+    assert "D" not in rows
 
 
 def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
@@ -375,6 +389,68 @@ def test_the_intervals_have_width(network: Network):
     assert (fitted["high"] > fitted["low"]).all()
 
 
+@mark.parametrize(
+    ("seed", "skip", "tilted"),
+    [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
+    ids = [
+        "every pass", "passes drawn and a gauge left out",
+        "noisy tilted passes", "noisy tilted passes drawn and an anchor left out"
+    ]
+)
+def test_the_solve_matches_the_reweighted_normal_equations(
+    network : Network,
+    seed    : int | None,
+    skip    : tuple[str, ...],
+    tilted  : bool
+):
+    """
+    Asserts the elevations, offsets, and tilts equal those of the Student's
+    t reweighting over the whole design's normal equations, to 0.1
+    micrometer.
+    """
+    net    = network if tilted else Network(priors=PRIORS, rows=branched())
+    system = net.system
+    size   = len(system.stations)
+    data   = system.kind == 0
+    counts = None if seed is None else default_rng(seed).integers(
+        0,
+        3,
+        size = system.count
+    )
+    weight = 1 / system.sigma ** 2
+
+    if counts is not None:
+        weight[data] *= counts[system.passes[data]]
+
+    weight[
+        isin(system.owner, [system.stations.index(one) for one in skip])
+        & (system.kind < 2)
+    ] = 0
+
+    robust = ones(data.sum())
+    theta  = zeros(system.design.shape[1])
+
+    for _ in range(ITERATIONS):
+        used        = weight.copy()
+        used[data] *= robust
+        moved       = solve(
+            (system.design.T @ diags_array(used) @ system.design).toarray(),
+            system.design.T @ (used * system.response)
+        )
+        before, theta = theta, moved
+
+        if abs(moved[:size] - before[:size]).max() < TOLERANCE:
+            break
+
+        robust = (FREEDOM + 1) / (
+            FREEDOM + (
+                (system.response - system.design @ theta)[data] / system.sigma[data]
+            ) ** 2
+        )
+
+    assert net.solve(counts, skip=skip) == approx(theta, abs=1e-7)
+
+
 def test_the_only_anchor_is_not_held_out(network: Network):
     """
     Asserts the one anchor, held out, leaves no anchor to reach, so it reads
@@ -386,7 +462,7 @@ def test_the_only_anchor_is_not_held_out(network: Network):
         seed      = 1
     )
 
-    assert "A" not in held["station"].to_list()
+    assert held.is_empty()
 
 
 def test_the_tilt_is_fitted_across_the_swath():
