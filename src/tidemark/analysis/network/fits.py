@@ -7,14 +7,14 @@ zero point, and the fit of the network with each gauge held out in turn.
 
 from collections.abc      import Collection, Mapping
 from functools            import cached_property
-from numpy                import abs, arange, array, bincount, concatenate, full, isfinite, isin, nan, ndarray, ones
-from numpy                import quantile, repeat, where, zeros
+from numpy                import abs, arange, array, bincount, concatenate, diag, full, isfinite, isin, nan, ndarray
+from numpy                import ones, quantile, repeat, where, zeros
 from numpy.random         import Generator, default_rng
 from polars               import DataFrame, col
 from pydantic             import BaseModel, InstanceOf
+from scipy.linalg         import cho_factor, cho_solve
 from scipy.sparse         import coo_array, csr_array, diags_array, vstack
 from scipy.sparse.csgraph import connected_components
-from scipy.sparse.linalg  import spsolve
 from typing               import NamedTuple
 
 from tidemark.analysis.network.medians import TAILS, weighted_median
@@ -268,16 +268,19 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     names none.
 
         Returns:
-            One row per gauge whose passes beside other gauges reach an anchor
-            without it, holding `station`, `elevation`, `low`, `high`,
-            `reference`, `passes`, and `covered`, whether the reference falls
-            inside the interval.
+            One row per gauge in `references` whose passes beside other
+            gauges reach an anchor without it, holding `station`,
+            `elevation`, `low`, `high`, `reference`, `passes`, and `covered`,
+            whether the reference falls inside the interval.
         """
         system = self.system
         rows   = []
         known  = dict(references.select(KEY, "elevation").iter_rows())
 
         for station in system.stations:
+            if station not in known:
+                continue
+
             used = self.used(station, places)
 
             if not used.any():
@@ -298,14 +301,12 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             low, high = quantile(draws[isfinite(draws)], TAILS)
             rows.append(
                 {
-                    KEY         : station,
-                    "covered"   : None if station not in known else bool(
-                        low <= known[station] <= high
-                    ),
+                    "reference" : known[station],
+                    "covered"   : bool(low <= known[station] <= high),
                     "elevation" : self.held(counts=None, skip=skip, used=used),
                     "high"      : float(high),
                     "low"       : float(low),
-                    "reference" : known.get(station),
+                    KEY         : station,
                     "passes"    : int(used.sum())
                 }
             )
@@ -375,42 +376,75 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         system = self.system
         size   = len(system.stations)
-        weight = 1 / system.sigma ** 2
+        count  = system.count
         data   = system.kind == 0
-        if counts is not None:
-            weight[data] *= counts[system.passes[data]]
-
-        weight[
-            isin(system.owner, [system.stations.index(one) for one in skip])
-            & (system.kind < 2)
-        ] = 0
-
-        robust = ones(data.sum())
-        theta  = zeros(size + 2 * system.count)
+        prior  = system.kind == 1
+        owner  = system.owner[data]
+        passes = system.passes[data]
+        cross  = system.cross[data]
+        level  = system.response[data]
+        sigma  = system.sigma[data]
+        cell   = owner * count + passes
+        gone   = isin(arange(size), [system.stations.index(one) for one in skip])
+        base   = where(
+            gone[owner],
+            0,
+            1 / sigma ** 2 * (1 if counts is None else counts[passes])
+        )
+        known  = system.owner[prior]
+        anchor = where(gone[known], 0, 1 / system.sigma[prior] ** 2)
+        pinned = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
+        pulled = bincount(known, anchor * system.response[prior], minlength=size)
+        robust = ones(len(base))
+        theta  = zeros(size)
 
         for _ in range(ITERATIONS):
-            used        = weight.copy()
-            used[data] *= robust
-            moved       = spsolve(
-                (system.design.T @ diags_array(used) @ system.design).tocsc(),
-                system.design.T @ (used * system.response)
+            weight = base * robust
+            lean   = weight * cross
+            a      = bincount(passes, weight, minlength=count) + RIDGE_OFFSET ** -2
+            b      = bincount(passes, lean, minlength=count)
+            c      = bincount(passes, lean * cross, minlength=count) + RIDGE_TILT ** -2
+            det    = a * c - b * b
+            e0     = bincount(cell, weight, minlength=size * count).reshape(size, count)
+            e1     = bincount(cell, lean, minlength=size * count).reshape(size, count)
+            r0     = bincount(passes, weight * level, minlength=count)
+            r1     = bincount(passes, lean * level, minlength=count)
+            f0     = (c * e0 - b * e1) / det
+            f1     = (a * e1 - b * e0) / det
+            moved  = cho_solve(
+                cho_factor(
+                    diag(bincount(owner, weight, minlength=size) + pinned)
+                    - f0 @ e0.T
+                    - f1 @ e1.T
+                ),
+                bincount(
+                    owner,
+                    weight * level,
+                    minlength = size
+                ) + pulled - f0 @ r0 - f1 @ r1
             )
-            if abs(moved[:size] - theta[:size]).max(initial=0) < TOLERANCE:
-                return moved
+            g0     = r0 - e0.T @ moved
+            g1     = r1 - e1.T @ moved
+            offset = (c * g0 - b * g1) / det
+            tilt   = (a * g1 - b * g0) / det
+
+            if abs(moved - theta).max(initial=0) < TOLERANCE:
+                return concatenate([moved, offset, tilt])
 
             theta  = moved
             robust = (FREEDOM + 1) / (
                 FREEDOM + (
-                    (system.response - system.design @ theta)[data] / system.sigma[data]
+                    (level - theta[owner] - offset[passes] - tilt[passes] * cross)
+                    / sigma
                 ) ** 2
             )
 
-        return theta
+        return concatenate([theta, offset, tilt])
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
-        Marks each row of `system` that reads `station` held out: its
-        own observations, on a pass some gauge not held out with it also
+        Marks each row of `system` that reads `station` held out, being
+        its own observations on a pass some gauge not held out with it also
         observes, that still reach an anchor once the gauges held out with
         it are left out.
         """

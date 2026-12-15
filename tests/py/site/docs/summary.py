@@ -1,14 +1,17 @@
 """
-Pins `Summary`, covering the median anchor offset each offset is read
-against, the counts and the table the findings summary page writes from the
-comparison, and the sentences they stand in.
+Pins `Summary`, covering the anchors' held-out elevations, the targets'
+fitted elevations beside their intervals, the counts and the table the
+findings summary page writes from the network fit, and the sentences they
+stand in.
 """
 
 from polars import DataFrame, col
-from pytest import fixture, mark
+from pytest import fixture
 from types  import SimpleNamespace
 
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.matchup.neighbors  import Neighbors
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.site.docs.outputs           import Table
 from tidemark.site.docs.summary           import Summary
 from tidemark.sources.gauges.catalog      import Catalog
@@ -16,159 +19,174 @@ from tidemark.sources.gauges.frames       import KEY
 
 
 @fixture(scope="module")
-def summary(catalog: Catalog) -> Summary:
+def accuracy() -> Accuracy:
     """
-    Reads the summary of the comparison the package ships once for every
-    case.
+    Reads the network fit the package ships once for every case.
     """
-    return Summary.read(catalog, Comparison.shipped())
+    return Accuracy.shipped()
 
 
 @fixture
-def shaped(catalog: Catalog) -> Summary:
+def shaped() -> Summary:
     """
-    Reads a summary of five gauges, two anchors one of which sets its datum
-    aside, and three targets, one within the goal in offset and in spread,
-    its offset exactly the goal above the median anchor offset and its
-    spread exactly the goal, one within it in offset alone, and one outside
-    it in offset though within it in spread, the median anchor offset below
-    zero.
+    Reads a summary of two anchors and five targets, one target within the
+    goal of its elevation on both ends, one with an end exactly the goal
+    away, one with an end past it, one the fit holds no row for, and one no
+    anchor reaches.
     """
-    gauges = DataFrame(
+    named = DataFrame(
         {
-            "anchor"    : [True, True, False, False, False],
-            "label"     : ["Alpha", "Bravo", "Charlie", "Delta", "Echo"],
-            "mad"       : [2.0, 3.0, 5.0, 7.5, 4.0],
-            "median"    : [-2.0, 99.0, 3.0, -2.5, 10.0],
-            "uncertain" : [False, True, False, False, False],
-            KEY         : ["a", "b", "c", "d", "e"]
+            "anchor" : [True, True, False, False, False, False, False],
+            "label"  : [
+                "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"
+            ],
+            KEY      : ["a", "b", "c", "d", "e", "f", "g"]
+        }
+    )
+    folds = DataFrame(
+        {
+            "covered"    : [True, False],
+            "difference" : [0.02, -0.07],
+            "high"       : [0.03, 0.01],
+            "low"        : [-0.01, -0.08],
+            "reference"  : [0.0, 0.0],
+            KEY          : ["a", "b"]
+        }
+    )
+    fits = DataFrame(
+        {
+            "elevation" : [1.0, 2.0, 3.0, float("nan")],
+            "high"      : [1.02, 2.05, 3.06, float("nan")],
+            "low"       : [0.98, 1.95, 2.9, float("nan")],
+            "placed"    : [True, True, True, False],
+            KEY         : ["c", "d", "e", "g"]
         }
     )
 
-    return Summary.read(catalog, SimpleNamespace(named=lambda _: gauges))
-
-
-def test_the_anchors_sentence_states_the_median_and_names_the_anchor_it_leaves_out(
-    shaped: Summary
-):
-    """
-    Asserts the anchors sentence reads the median anchor offset below the
-    gauges where it is negative, counts the anchors the median is over,
-    names the anchor whose datum is uncertain, and counts the anchors within
-    the goal in offset and in spread over the figure that draws them.
-    """
-    assert shaped.anchors == (
-        "SWOT reads 2.0 cm below the gauges at the median anchor offset, the "
-        "median over the 1 anchors whose datum the comparison trusts, leaving out "
-        "Bravo, whose datum is uncertain. Of the 1 anchors, 1 sit within 5 cm of "
-        "the median anchor offset, 1 of them with a median absolute deviation "
-        "within 5 cm too, each offset drawn on [Offsets and Spreads]"
-        "(offsets.md#every-gauge-s-offset) against zero rather than against the "
-        "median anchor offset."
+    return Summary.read(
+        SimpleNamespace(fits=fits, folds=folds),
+        None,
+        SimpleNamespace(named=lambda _: named),
+        SimpleNamespace(drawn=["f"])
     )
 
 
-def test_the_conclusion_counts_the_targets_within_the_goal_in_both(shaped: Summary):
+@fixture(scope="module")
+def summary(accuracy: Accuracy, catalog: Catalog) -> Summary:
     """
-    Asserts the conclusion counts the targets holding both their offset and
-    their deviation within the goal against those outside it on one or both,
-    and cites the protocol that sets the goal.
+    Reads the summary of the network fit the package ships once for every
+    case.
+    """
+    return Summary.read(
+        accuracy,
+        catalog,
+        Comparison.shipped(),
+        Neighbors.shipped()
+    )
+
+
+def test_the_conclusion_counts_the_targets_within_the_goal(shaped: Summary):
+    """
+    Asserts the conclusion counts the targets holding their interval within
+    the goal against the rest, how many of the rest have no elevation, cites
+    the protocol that sets the goal, and leaves the survey comparison to
+    its issue.
     """
     assert shaped.concluded == (
-        "1 of the 3 targets hold both their offset less the median anchor offset "
-        "and their median absolute deviation within 5 cm, the bar the survey "
-        "protocol is designed to hold the total vertical uncertainty "
-        "under[^baranes2026], and the other 2 fall outside it on one or both."
+        "2 of the 5 targets hold both ends of the 95% interval of their elevation "
+        "within 5 cm of it, the bar the survey protocol is designed to hold the "
+        "total vertical uncertainty under[^baranes2026], and the other 3 do not, "
+        "2 of them with no elevation "
+        "to give. Whether each elevation matches a survey waits on [the "
+        "comparison with the surveys]"
+        "(https://github.com/nucapstone/tidemark/issues/615)."
     )
 
 
-def test_the_middle_is_the_median_over_the_anchors_whose_datum_is_trusted(
-    catalog : Catalog,
-    summary : Summary
-):
+def test_the_counted_sentence_gives_each_missing_target_its_own_reason(shaped: Summary):
     """
-    Asserts the median anchor offset is the median, in centimeters, of the
-    median residual of every anchor the comparison does not mark uncertain,
-    which leaves out the anchor whose datum reaches past its spread.
+    Asserts a target the fit holds no row for, whose gauge the site draws
+    against no neighbor, is not said to read the brook.
     """
-    shipped = Comparison.shipped().summaries
-    anchors = shipped.filter(col("anchor") & ~col("uncertain"))
+    other = shaped.targets.with_columns(drawn=False)
 
-    assert summary.middle == anchors["median"].median() * 100
-    assert anchors.height < shipped.filter("anchor").height
+    assert Summary(anchors=shaped.anchors, targets=other).counted.endswith(
+        ", and holds no pass to fit over Foxtrot, and holds no elevation for "
+        "Golf, which no anchor reaches through the passes it shares with others."
+    )
 
 
-def test_the_targets_sentence_counts_the_offsets_and_the_spreads_within_the_goal(
+def test_the_counted_sentence_names_the_target_the_fit_leaves_out(shaped: Summary):
+    """
+    Asserts the sentence counts the targets the fit holds an elevation for
+    and those whose interval sits within the goal, an end exactly the goal
+    away counting, and names the target with no row and where its page
+    traces why.
+    """
+    assert shaped.counted == (
+        "The fit sets 3 of the 5 targets' elevations, 2 of them with the "
+        "ends of the 95% interval within 5 cm of the elevation, and leaves out "
+        "Foxtrot, whose gauge reads the brook rather than the harbor, as [The "
+        "Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) "
+        "sets out, so no pass over it enters the fit, and holds no elevation for "
+        "Golf, which no anchor reaches through the passes it shares with others."
+    )
+
+
+def test_the_held_sentence_states_each_anchors_difference_and_how_many_hold(
     shaped: Summary
 ):
     """
-    Asserts the targets sentence counts the targets within the goal in
-    offset, where the offset of exactly the goal counts, and how many of
-    those hold their deviation within it too.
+    Asserts the sentence counts the anchors, gives each held-out elevation
+    less the zero point in centimeters with a true minus sign, counts those
+    within the goal, and counts the zero points inside their intervals.
     """
-    assert shaped.targets == (
-        "Of the 3 targets, 2 sit within 5 cm of the median anchor offset, 1 of "
-        "them with a median absolute deviation within 5 cm too, each offset drawn "
-        "on [Offsets and Spreads](offsets.md#every-gauge-s-offset) against zero "
-        "rather than against the median anchor offset."
+    assert shaped.held == (
+        "The network fit holds 2 anchors and reads each from its own passes with "
+        "the sensors at its place held out, which sets the elevation less the "
+        "zero point at Alpha 2.0 cm, Bravo \N{MINUS SIGN}7.0 cm, 1 of 2 within "
+        "5 cm, and the zero point falls inside the interval at 1 of 2, as "
+        "[Held-Out Accuracy at the Anchors](accuracy.md) tabulates."
     )
 
 
-@mark.parametrize(
-    "anchored, sentence",
-    [
-        (True, "SWOT reads 2.0 cm above the gauges at the median anchor offset"),
-        (False, "SWOT reads 2.0 cm below the gauges at the median anchor offset")
-    ]
-)
-def test_the_anchors_sentence_reads_the_sign_of_the_median(
-    anchored : bool,
-    sentence : str,
-    shaped   : Summary
+def test_the_shipped_summary_reads_each_figure_from_the_fit(
+    accuracy : Accuracy,
+    summary  : Summary
 ):
     """
-    Asserts the anchors sentence says above where the median anchor offset
-    is zero or more and below where it is less than zero.
+    Asserts every anchor's held-out difference and every target's elevation
+    in the summary are the fit's own, in centimeters, and that each anchor
+    the folds hold out appears once.
     """
-    moved = shaped.model_copy(update={"middle": 2.0 if anchored else -2.0})
+    assert summary.anchors.height == accuracy.folds.height
+    assert sorted(summary.anchors["difference"].round(6).to_list()) == sorted(
+        (accuracy.folds["difference"] * 100).round(6).to_list()
+    )
+    assert sorted(summary.fitted["elevation"].round(6).to_list()) == sorted(
+        (
+            accuracy.fits.filter(~col("anchor"))["elevation"].drop_nulls() * 100
+        ).round(6).to_list()
+    )
 
-    assert moved.anchors.startswith(sentence)
 
-
-def test_the_targets_table_lists_each_target_by_label_beside_its_offset_and_spread(
-    summary: Summary
+def test_the_table_lists_each_target_with_a_dash_where_the_fit_holds_no_row(
+    shaped: Summary
 ):
     """
     Asserts the table holds one row for each target in the order of its
-    label, each linking to the offsets page opened on the gauge, its offset
-    less the median anchor offset and its deviation in centimeters to a
-    tenth with a true minus sign, then whether each falls within the goal.
+    label, each linking to the offsets page opened on the gauge, its
+    elevation and the ends of its interval in centimeters to a tenth, then
+    whether they sit within the goal, with a dash for the target with no
+    row.
     """
-    table   = Table.read(summary.table)
-    shipped = Comparison.shipped().summaries.filter(~col("anchor"))
-    figures = {
-        station: (median * 100 - summary.middle, mad * 100)
-        for station, median, mad in shipped.select(KEY, "median", "mad").iter_rows()
-    }
-    rows = {
-        label: station
-        for station, label in (
-            summary.gauges.filter(~col("anchor"))
-                   .select(KEY, "label")
-                   .iter_rows()
-        )
-    }
+    table = Table.read(shaped.table)
 
-    assert table.headers == [
-        "Gauge", "Offset Less Median", "MAD", "Offset Within 5 cm", "MAD Within 5 cm"
-    ]
+    assert table.headers == ["Gauge", "Elevation", "Low", "High", "Within 5 cm"]
     assert table.rows == [
-        [
-            f"[{label}](offsets.md?gauge={station})",
-            Comparison.said(figures[station][0]),
-            Comparison.said(figures[station][1]),
-            "Yes" if abs(figures[station][0]) <= 5 else "No",
-            "Yes" if figures[station][1] <= 5 else "No"
-        ]
-        for label, station in sorted(rows.items())
+        ["[Charlie](offsets.md?gauge=c)", "100.0", "98.0", "102.0", "Yes"],
+        ["[Delta](offsets.md?gauge=d)", "200.0", "195.0", "205.0", "Yes"],
+        ["[Echo](offsets.md?gauge=e)", "300.0", "290.0", "306.0", "No"],
+        ["[Foxtrot](offsets.md?gauge=f)", "—", "—", "—", "No"],
+        ["[Golf](offsets.md?gauge=g)", "—", "—", "—", "No"]
     ]

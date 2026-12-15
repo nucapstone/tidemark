@@ -10,17 +10,16 @@ Reads these sources in order:
 
 Prompts for the key without showing it when neither holds one, and when the API 
 rejects the ~/.netrc entry, which the typed key then replaces. Asks the API for 
-one monitoring location with the key before writing that entry, leaving every   
-other entry in the file as it was.                                              
+one monitoring location with the key before writing that entry, and leaves every
+other entry untouched.                                                          
 
 Prints the source the key came from, and exits 1 when:                          
 
  • The API rejects the key in API_USGS_PAT, since every fetch reads that        
    variable first and would never reach a key the prompt saved                  
  • The API rejects the key typed at the prompt                                  
- • The key typed holds a space or a backslash, which the entry, written         
-   unquoted, cannot carry, so the command puts ~/.netrc back as it was and says 
-   to set API_USGS_PAT instead                                                  
+ • The key typed holds a space or a backslash, which an unquoted entry cannot   
+   carry, so the command restores ~/.netrc and says to set API_USGS_PAT instead 
  • ~/.netrc holds a line the standard library cannot read                       
  • Nothing answers the prompt                                                   
  • The API cannot be reached at all, or answers with another error

@@ -23,4 +23,4 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 
 [Tuning the Height](tuning.md) sets out the grid of settings the sweep scores on the anchors held out in turn, the two transfers that move a pass's height to its gauge, the setting the sweep keeps, and the record a gauge needs.
 
-[Reproduce](../reproduce/index.md) then takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and sets out what a change passes before it reaches `main`.
+[Reproduce](../reproduce/index.md) then sets out how a fresh clone computes each table again and what a change passes before it reaches `main`.
