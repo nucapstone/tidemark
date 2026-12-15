@@ -24,6 +24,8 @@ and the offsets follow from it in five steps:
 4. The median anchor offset is $\bar{o} = \operatorname{median}_{a \in A} o_a$, over the anchors $A$ whose datum the comparison trusts, for one product and stream, since $\epsilon_S$ need not agree between Level 3 and Level 2. It holds the median of the four parts at the anchors and sets the comparison's zero within the anchors' own uncertainty rather than at a fixed point
 5. At a network gauge, $o_g - \bar{o}$ for the same product and stream is the change SWOT reads in the sensor elevation the gauge's published levels rest on
 
+The median of a gauge's residuals over the passes the [robust screen](#each-gauge-s-statistics) keeps is the gauge's **offset**, and the median of the offsets at the anchors whose datum the comparison trusts is the **median anchor offset**. At an anchor the offset measures SWOT itself, so the median anchor offset measures SWOT on this coast, whereas at a target the offset less the median anchor offset is the change SWOT measures in the sensor elevation the gauge's published levels rest on.
+
 The word bias means two things in the papers the method draws on. Fan and colleagues call the signed mean difference between SWOT and a gauge the bias[^fan2026], whereas SWOT's calibration calls the systematic error that stays constant across one swath a bias[^dibarboure2022], which this site calls a pass's offset and tilt once the part growing with the cross-track distance is added[^ubelmann2024]. In the statistics below, bias names the mean difference alone.
 
 ## A Sensor Elevation From Orbit
