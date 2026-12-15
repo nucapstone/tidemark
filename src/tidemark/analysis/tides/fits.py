@@ -120,9 +120,9 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         run of whole minutes first, then the minutes beside each end, and
         every minute between two samples whose rise is within what the fit's
         curvature allows a high or low between them to leave, `A * omega**2`
-        summed over the constituents and doubled for the nodal factors,
-        along with the minute outside each of the two, which `peak_max` reads
-        where the highest minute is one of the samples.
+        summed over the constituents and doubled for the nodal factors, along
+        with the minute outside each of the two, which `peak_max` reads where
+        the highest minute is one of the samples.
 
         Returns:
             The tide on `grid`, empty at each minute it skips.
