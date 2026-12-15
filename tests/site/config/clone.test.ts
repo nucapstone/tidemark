@@ -60,6 +60,9 @@ describe('the tars a fresh clone unpacks', () => {
     ])
   })
 
+})
+
+describe('the tars a release names', () => {
   it('sets a service’s tars in the order `PACKS` names them, whatever order the package pins them in', () => {
     expect(tarsOf(['usgs.tar.zst', 'coops-predictions.tar.zst', 'swot-expert.tar.zst', 'coops.tar.zst']).map(tar => tar.name))
       .toStrictEqual(['NOAA stations', 'NOAA predictions', 'USGS gauges', 'Level 2 Expert'])
