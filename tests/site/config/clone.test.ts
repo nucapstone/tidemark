@@ -42,11 +42,12 @@ describe('the tars a fresh clone unpacks', () => {
   it('reads every tar the package pins, in the order the services stand, then those no service builds', () => {
     const file    = `${repoRoot(import.meta.url)}/src/tidemark/sources/swot/manifests/packs.json`
     const assets  = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
-    const packs   = [...new Set(assets.filter(asset => asset.includes('.tar.zst')).map(packOf))]
+    const pinned  = new Set(assets.filter(asset => asset.includes('.tar.zst')).map(packOf))
+    const packs   = Object.keys(PACKS).filter(pack => pinned.has(pack))
     const built   = [...PUBLISHERS.map(publisher => publisher.key), null].flatMap(service =>
       packs.filter(pack => PACKS[pack]!.from === service).map(pack => [service, pack]))
     const tars    = new Map(cloned.tars.map(tar => [packOf(tar.asset), tar.from]))
-    expect([[...tars].map(([pack, from]) => [from, pack]), tars.size]).toStrictEqual([built, packs.length])
+    expect([[...tars].map(([pack, from]) => [from, pack]), tars.size]).toStrictEqual([built, pinned.size])
   })
 
   it('fills the place of the service it is built from, and none for a tar no service builds', () => {
