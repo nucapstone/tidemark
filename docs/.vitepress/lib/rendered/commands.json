@@ -341,7 +341,7 @@
                     "flag": false,
 
                     "help":
-                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
+                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, every other gauge's level standing as it reads, whereas the network fit reads each level as published. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
 
                     "left":
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
@@ -940,7 +940,7 @@
                     "flag": false,
 
                     "help":
-                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
+                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, every other gauge's level standing as it reads, whereas the network fit reads each level as published. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
 
                     "left":
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
@@ -1674,7 +1674,7 @@
                     "flag": false,
 
                     "help":
-                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
+                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, every other gauge's level standing as it reads, whereas the network fit reads each level as published. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
 
                     "left":
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",
@@ -2249,7 +2249,7 @@
                     "flag": false,
 
                     "help":
-                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass, every other gauge's level standing as it reads. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
+                        "The head of each gauge whose pixels see other water than the gauge does, by its key in the station catalog, added to the gauge's level at each pass in the matchup, every other gauge's level standing as it reads, whereas the network fit reads each level as published. The default sets Seavey Island, which sits up the Piscataqua from the river mouth its pixels see, on NOAA's predicted tide at Fort Point, 8423898, a harmonic station NOAA removed in April 2020 whose constants, a vector average over 2008 to 2016, it still publishes, at the mouth.",
 
                     "left":
                         "Default `{NWLON_8419870 = {source = \"noaa\", station = \"8423898\"}}`",

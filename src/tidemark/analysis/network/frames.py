@@ -3,7 +3,7 @@ Declares the tables the network fit computes, which `tidemark run` writes
 under `data/runs/` and `tidemark compare` ships, apart from the first.
 `RowSchema` holds what the fits read at each pass over each gauge beyond the
 pairs, `BaselineSchema` each gauge's median residual, `CurveSchema` how that
-median settles as passes accrue, `FitSchema` each gauge's sensor elevation
+median settles as passes accrue, `FitSchema` each gauge's elevation
 the whole network sets, and `FoldSchema` the elevation each fold of held-out
 gauges reads beside the one it is measured against, with the baseline's over
 the same passes.
@@ -19,14 +19,17 @@ from tidemark.sources.swot.frames   import Half, PassSchema, halved, produced
 
 class FitSchema(TableSchema):
     """
-    The fits table, one row for each gauge, holding the sensor elevation
-    the network fits to every gauge and every pass together, empty where no
-    anchor reaches the gauge through the passes it shares with others.
+    The fits table, one row for each gauge, holding the elevation the
+    network fits to every gauge and every pass together, the sensor elevation
+    except where the series reports no level at which its sensor measures no
+    distance, where it is the offset of the gauge's published level, empty
+    where no anchor reaches the gauge through the passes it shares with
+    others.
     """
 
     anchor: bool = Field(description="Whether an agency fixed the gauge's zero point")
     elevation: float = Field(
-        description = "The fitted sensor elevation in meters",
+        description = "The fitted elevation in meters, the offset of the gauge's published level where its series reports no level at which the sensor measures no distance",
         nullable    = True
     )
     high: float = Field(
