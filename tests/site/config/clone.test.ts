@@ -59,7 +59,6 @@ describe('the tars a fresh clone unpacks', () => {
       ['GEOID18', null, null]
     ])
   })
-
 })
 
 describe('the tars a release names', () => {
