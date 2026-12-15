@@ -49,6 +49,13 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The key the station catalog files the gauge under.
     """
 
+    bracketed: ClassVar[int] = 4
+    """
+    The fewest `step`s in the period of the fastest constituent a fit
+    holds for `coarse` to sample it, where ST35, the fastest in UTide's
+    table, holds 12 at its period of 2.05 hours.
+    """
+
     radiational: ClassVar[tuple[str, ...]] = ("S1", "SA", "SSA")
     """
     The constituents whose periods match the day and the year of the
@@ -65,23 +72,16 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     their frequencies of 1/12.4206 and 1/12 cycles an hour.
     """
 
-    step: ClassVar[int] = 10
-    """
-    The minutes between the samples `coarse` predicts first.
-    """
-
-    bracketed: ClassVar[int] = 4
-    """
-    The fewest `step`s in the period of the fastest constituent a fit
-    holds for `coarse` to sample it, where ST35, the fastest in UTide's
-    table, holds 12 at its period of 2.05 hours.
-    """
-
     slice: ClassVar[int] = 20_000
     """
     The most instants one call to `utide.reconstruct` predicts, about a
     quarter of a gigabyte, since its memory grows by about 9 kB with each
     instant.
+    """
+
+    step: ClassVar[int] = 10
+    """
+    The minutes between the samples `coarse` predicts first.
     """
 
     @property
@@ -120,6 +120,50 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             One flag per constituent, in the order of `coefficients`.
         """
         return ut_constants.const.doodson[self.coefficients.aux.lind, 0] == 0
+
+    def coarse(self, grid: Series) -> Series:
+        """
+        Predicts the tide on `grid` only where `phased` can read a high,
+        leaving every other minute empty, since `peak_max` never keeps an
+        empty one. It predicts every `step`-th minute and the ends of each
+        run of whole minutes first, then every minute between the samples
+        either side of each sampled maximum, a sample at least as high as
+        both neighbors, and beside each end. A fit whose fastest constituent
+        has a period under `bracketed` steps reads every minute, since a
+        high may then fall between samples no sampled maximum brackets.
+
+        Returns:
+            The tide on `grid`, empty at each minute it skips.
+        """
+        if 60 / self.coefficients.aux.frq.max() < self.bracketed * self.step:
+            return self.predicted(grid)
+
+        breaks = flatnonzero(diff(grid.dt.epoch("s").to_numpy() // 60) != 1)
+        ends   = union1d([0, grid.len() - 1], concatenate([breaks, breaks + 1]))
+        first  = union1d(arange(0, grid.len(), self.step), ends)
+        tides  = full(grid.len(), nan)
+
+        tides[first] = self.predicted(grid.gather(first)).to_numpy()
+        tops         = argrelextrema(tides[first], greater_equal)[0]
+        second       = setdiff1d(
+            concatenate(
+                [
+                    concatenate([ends - 1, ends, ends + 1]).clip(0, grid.len() - 1),
+                    *(
+                        arange(low, high + 1)
+                        for low, high in zip(
+                            first[(tops - 1).clip(0)],
+                            first[(tops + 1).clip(max=first.size - 1)],
+                            strict = True
+                        )
+                    )
+                ]
+            ),
+            first
+        )
+        tides[second] = self.predicted(grid.gather(second)).to_numpy()
+
+        return Series("tide", tides, nan_to_null=True)
 
     def phased(self, times: Series) -> Series:
         """
@@ -165,52 +209,6 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                     .to_series()
                     .alias("high_water_minutes")
         )
-
-    def coarse(self, grid: Series) -> Series:
-        """
-        Predicts the tide on `grid` where `phased` reads its highs, at every
-        `step`-th minute of `grid` and at the ends of each run of whole
-        minutes, then at every minute between the samples either side of
-        each sampled maximum, a sample at least as high as both neighbors,
-        and beside each end, leaving every other minute empty, which
-        `peak_max` never keeps. A fit whose fastest constituent has a
-        period under `bracketed` steps reads every minute, since a high
-        may then fall between samples no sampled maximum brackets.
-
-        Returns:
-            The tide on `grid`, empty at each minute it skips.
-        """
-        if 60 / self.coefficients.aux.frq.max() < self.bracketed * self.step:
-            return self.predicted(grid)
-
-        minutes = grid.dt.epoch("s").to_numpy() // 60
-        breaks  = flatnonzero(diff(minutes) != 1)
-        ends    = union1d([0, grid.len() - 1], concatenate([breaks, breaks + 1]))
-        first   = union1d(arange(0, grid.len(), self.step), ends)
-        tides   = full(grid.len(), nan)
-
-        tides[first] = self.predicted(grid.gather(first)).to_numpy()
-        tops         = argrelextrema(tides[first], greater_equal)[0]
-        beside       = concatenate([ends - 1, ends, ends + 1]).clip(0, grid.len() - 1)
-        second       = setdiff1d(
-            concatenate(
-                [
-                    beside,
-                    *(
-                        arange(low, high + 1)
-                        for low, high in zip(
-                            first[(tops - 1).clip(0)],
-                            first[(tops + 1).clip(max=first.size - 1)],
-                            strict = True
-                        )
-                    )
-                ]
-            ),
-            first
-        )
-        tides[second] = self.predicted(grid.gather(second)).to_numpy()
-
-        return Series("tide", tides, nan_to_null=True)
 
     def predicted(self, times: Series, *, leaving: Collection[str] = ()) -> Series:
         """

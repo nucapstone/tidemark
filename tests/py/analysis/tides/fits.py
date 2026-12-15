@@ -35,19 +35,38 @@ def tide(data: object) -> tuple[Tide, DataFrame]:
     return Tide.solved(latitude=43.9, readings=readings, station=series.station), truth
 
 
-def test_a_series_cuts_into_each_calendar_year_it_holds():
+class EveryMinute(Tide):
     """
-    Asserts that a series spanning a new year cuts into each year holding a
-    reading, in UTC, and a year holding none is left out.
+    A fit that predicts every minute of the grid `phased` searches.
     """
-    readings = DataFrame(
-        {
-            "navd88_meters" : [0.0, 1.0, 2.0],
-            "time"          : [utc(2024, 12, 31, 23), utc(2025, 1, 1), utc(2025, 6, 1)]
-        }
+
+    def coarse(self, grid: Series) -> Series:
+        return self.predicted(grid)
+
+
+def solved(names: list[str]) -> Tide:
+    """
+    Fits 400 days of hourly values of a tide holding each of `names` at 1 m
+    beside a centimeter of seeded noise.
+    """
+    hours  = arange(400 * 24)
+    freqs  = dict(zip(ut_constants.const.name, ut_constants.const.freq, strict=True))
+    levels = default_rng(0).normal(0, 0.01, hours.size) + sum(
+        cos(2 * pi * freqs[name] * hours + index) for index, name in enumerate(names)
     )
 
-    assert [cut.height for cut in spanned(readings, [2023, 2024, 2025])] == [1, 2]
+    return Tide(
+        coefficients = solve(
+            datetime64("2025-06-01") + hours.astype("timedelta64[h]"),
+            levels,
+            conf_int = "linear",
+            constit  = names,
+            lat      = 43.9,
+            method   = "ols",
+            verbose  = False
+        ),
+        station = "synthetic"
+    )
 
 
 @mark.parametrize(
@@ -71,6 +90,21 @@ def test_a_fit_reads_a_record_of_one_spring_neap_cycle(days: int, spans: bool):
     assert Tide.spans(readings) is spans
 
 
+def test_a_series_cuts_into_each_calendar_year_it_holds():
+    """
+    Asserts that a series spanning a new year cuts into each year holding a
+    reading, in UTC, and a year holding none is left out.
+    """
+    readings = DataFrame(
+        {
+            "navd88_meters" : [0.0, 1.0, 2.0],
+            "time"          : [utc(2024, 12, 31, 23), utc(2025, 1, 1), utc(2025, 6, 1)]
+        }
+    )
+
+    assert [cut.height for cut in spanned(readings, [2023, 2024, 2025])] == [1, 2]
+
+
 def test_hourly_values_are_the_mean_within_three_minutes_of_each_hour():
     """
     Asserts that each hourly value is the mean of the readings within three
@@ -92,6 +126,28 @@ def test_hourly_values_are_the_mean_within_three_minutes_of_each_hour():
     assert hourly_means(readings).to_dicts() == [
         {"navd88_meters": 1.5, "time": utc(2025, 6, 1, 1)}
     ]
+
+
+def test_the_coarse_grid_reads_every_minute_for_a_constituent_too_fast_to_sample(
+    monkeypatch : MonkeyPatch,
+    tide        : tuple[Tide, DataFrame]
+):
+    """
+    Asserts that the coarse grid leaves minutes empty, and leaves none once
+    the fit's fastest constituent holds too few steps in its period.
+    """
+    grid = datetime_range(
+        utc(2025, 6, 2),
+        utc(2025, 6, 2, 5),
+        eager    = True,
+        interval = "1m"
+    )
+
+    assert tide[0].coarse(grid).null_count() > 0
+
+    monkeypatch.setattr(Tide, "bracketed", 10_000)
+
+    assert tide[0].coarse(grid).null_count() == 0
 
 
 def test_the_fit_keeps_the_tide_it_was_built_from(tide: tuple[Tide, DataFrame]):
@@ -120,6 +176,53 @@ def test_the_fit_sets_each_constituent_beside_the_gauge(tide: tuple[Tide, DataFr
     )["phase"].to_list() == []
 
 
+@mark.parametrize(
+    "names",
+    [
+        param(["ST35"], id="the fastest"),
+        param(["M2", "ST35"], id="the fastest beside M2"),
+        param(
+            ["M2", "S2", "N2", "K1", "O1", "M4", "M6", "M8", "M12", "ST35"],
+            id = "many"
+        ),
+        param(["M2", "K1", "M12", "ST33", "ST34", "ST35"], id="the fastest five")
+    ]
+)
+def test_the_minutes_from_high_water_read_the_same_on_the_coarse_grid(names: list[str]):
+    """
+    Asserts that the minutes from high water read off the coarse grid equal
+    those the grid of every minute gives, for a fit keeping each of `names`.
+    """
+    fit   = solved(names)
+    times = datetime_range(
+        utc(2025, 8, 1),
+        utc(2025, 8, 20),
+        eager    = True,
+        interval = "97m"
+    )
+    every = EveryMinute(coefficients=fit.coefficients, station=fit.station)
+
+    assert fit.phased(times).to_list() == every.phased(times).to_list()
+
+
+def test_the_minutes_from_high_water_read_the_same_across_a_gap_between_windows():
+    """
+    Asserts that the minutes from high water read off the coarse grid equal
+    those the grid of every minute gives for instants three days apart,
+    whose windows leave a gap that splits the grid into runs.
+    """
+    fit   = solved(["M2", "S2", "K1", "ST35"])
+    times = datetime_range(
+        utc(2025, 8, 1),
+        utc(2025, 8, 20),
+        eager    = True,
+        interval = "3d"
+    )
+    every = EveryMinute(coefficients=fit.coefficients, station=fit.station)
+
+    assert fit.phased(times).to_list() == every.phased(times).to_list()
+
+
 def test_the_minutes_from_high_water_run_from_a_predicted_high(
     tide: tuple[Tide, DataFrame]
 ):
@@ -140,79 +243,6 @@ def test_the_minutes_from_high_water_run_from_a_predicted_high(
     assert phased[0] == approx(0, abs=15)
     assert phased[1] == approx(quarter.total_seconds() / 60, abs=15)
     assert phased[2] == approx(0, abs=15)
-
-
-def solved(names: list[str]) -> Tide:
-    """
-    Fits 400 days of hourly values of a tide holding each of `names` at 1 m
-    beside a centimeter of seeded noise.
-    """
-    hours = arange(400 * 24)
-    freqs = dict(zip(ut_constants.const.name, ut_constants.const.freq, strict=True))
-    levels = default_rng(0).normal(0, 0.01, hours.size) + sum(
-        cos(2 * pi * freqs[name] * hours + index)
-        for index, name in enumerate(names)
-    )
-
-    return Tide(
-        coefficients = solve(
-            datetime64("2025-06-01") + hours.astype("timedelta64[h]"),
-            levels,
-            conf_int = "linear",
-            constit  = names,
-            lat      = 43.9,
-            method   = "ols",
-            verbose  = False
-        ),
-        station = "synthetic"
-    )
-
-
-@mark.parametrize(
-    "names",
-    [
-        param(["ST35"], id="the fastest"),
-        param(["M2", "ST35"], id="the fastest beside M2"),
-        param(["M2", "S2", "N2", "K1", "O1", "M4", "M6", "M8", "M12", "ST35"], id="many"),
-        param(["M2", "K1", "M12", "ST33", "ST34", "ST35"], id="the fastest five")
-    ]
-)
-def test_the_minutes_from_high_water_read_the_same_on_the_coarse_grid(
-    monkeypatch : MonkeyPatch,
-    names       : list[str]
-):
-    """
-    Asserts that the minutes from high water read off the coarse grid equal
-    those the grid of every minute gives, for a fit keeping each of `names`.
-    """
-    fit   = solved(names)
-    times  = datetime_range(
-        utc(2025, 8, 1), utc(2025, 8, 20), interval="97m", eager=True
-    )
-    coarse = fit.phased(times)
-
-    monkeypatch.setattr(Tide, "coarse", Tide.predicted)
-
-    assert coarse.to_list() == fit.phased(times).to_list()
-
-
-def test_the_coarse_grid_reads_every_minute_for_a_constituent_too_fast_to_sample(
-    monkeypatch : MonkeyPatch,
-    tide        : tuple[Tide, DataFrame]
-):
-    """
-    Asserts that the coarse grid leaves minutes empty, and leaves none once
-    the fit's fastest constituent holds too few steps in its period.
-    """
-    grid = datetime_range(
-        utc(2025, 6, 2), utc(2025, 6, 2, 5), interval="1m", eager=True
-    )
-
-    assert tide[0].coarse(grid).null_count() > 0
-
-    monkeypatch.setattr(Tide, "bracketed", 10_000)
-
-    assert tide[0].coarse(grid).null_count() == 0
 
 
 def test_the_tide_about_its_mean_leaves_the_long_period_tide_and_trend_out():
