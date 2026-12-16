@@ -503,6 +503,7 @@ class Outputs(RootModel[list[Output]]):
                     "brook"  : lambda: comparison().brook(catalog(), neighbors()),
                     "opened" : lambda: comparison().opened(catalog(), neighbors()),
                     "published": lambda: comparison().published(catalog(), neighbors()),
+                    "settled" : lambda: comparison().settled(catalog(), neighbors()),
                     "stepped" : lambda: comparison().stepped(catalog(), neighbors()),
                     "tabled"  : lambda: comparison().statistic_tables(catalog())
                 }
