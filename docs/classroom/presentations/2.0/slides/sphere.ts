@@ -85,7 +85,7 @@ export function through([lon, lat]: Point): { node: number, u0: number } {
 /**
  * The stretches of `points` that face the viewer, as a path.
  */
-function facing(points: readonly Spot[]): string {
+export function facing(points: readonly Spot[]): string {
   let d   = ''
   let pen = false
   for (const [x, y, z] of points) {

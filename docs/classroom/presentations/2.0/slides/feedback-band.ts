@@ -9,10 +9,10 @@ import { clamp, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene }                          from '../../beats/scene.ts'
 import * as site                               from '../../stage/site.ts'
-import { BAND, label, lift, line, show }       from './feedback-ink.ts'
+import { BAND, label, line }                   from './feedback-ink.ts'
 import { SAID }                                from './feedback-said.ts'
 import { shore }                               from './feedback-shore.ts'
-import { fx }                                  from './motion.ts'
+import { fx, rise, show }                      from './motion.ts'
 import type { Pencil }                         from './pencil.ts'
 import { EASE, run }                           from './timeline.ts'
 
@@ -228,7 +228,7 @@ function paintSecond(now: number, parts: Later): void {
   const spread = Math.max(0.001, run(now, SAID.km - 0.3, 0.7, EASE.inOut))
   km.group.setAttribute('transform', `translate(${mid} 0) scale(${spread.toFixed(3)} 1) translate(${-mid} 0)`)
   show(km.group, spread > 0.002 ? 1 : 0)
-  lift(kmLabel, run(now, SAID.km + 0.2, 0.7, EASE.spring), 8)
+  rise(kmLabel, run(now, SAID.km + 0.2, 0.7, EASE.spring), 8)
   show(kenn.group, run(now, SAID.leave - 0.7, 0.5))
   kenn.staffs.forEach((staffed, index) => {
     show(staffed.group, lerp(run(now, SAID.leave - 0.3 + index * 0.22, 0.4), 0.4, run(now, SAID.kenn + 0.9, 0.6)))
@@ -280,5 +280,5 @@ function paintFirst(now: number, parts: {
   const drawn = run(now, SAID.datums - 0.25, 0.7, EASE.inOut)
   datum.setAttribute('d', `M${BAND.left} ${BAND.datum}H${fx(lerp(BAND.left, BAND.right, drawn))}`)
   show(datum, drawn > 0.002 ? 1 : 0)
-  lift(datumT, run(now, SAID.datums + 0.25, 0.7, EASE.spring), 8)
+  rise(datumT, run(now, SAID.datums + 0.25, 0.7, EASE.spring), 8)
 }

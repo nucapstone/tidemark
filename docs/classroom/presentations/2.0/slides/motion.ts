@@ -26,6 +26,11 @@ export const prog = (seconds: number, length: number, inOut = false): number => 
 }
 
 /**
+ * A part faded in over progress `p`.
+ */
+export const show = (part: SVGElement, p: number): void => part.setAttribute('opacity', fx(clamp(p)))
+
+/**
  * A mark risen to progress `p`: fading in over the first half while it settles
  * `dy` down into place.
  */
