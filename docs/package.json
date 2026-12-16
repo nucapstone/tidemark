@@ -32,7 +32,7 @@
         "smol-toml"         : "1.9.0",
         "standardized-audio-context-mock": "10.0.1",
         "stylelint"          : "17.16.0",
-        "vite"               : "8.3.5",
+        "vite"               : "8.3.7",
         "vitepress"          : "2.0.0-alpha.21",
         "vitest"             : "5.0.3",
         "vitest-canvas-mock" : "1.2.0",
