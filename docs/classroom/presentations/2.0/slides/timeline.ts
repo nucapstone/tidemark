@@ -3,7 +3,7 @@
  * recording, which a slide reads its words' moments against, and the easings
  * its marks arrive along.
  */
-import { clamp, cubicInOut, cubicOut } from '@tidemark/kit/drawing'
+import { clamp, cubicInOut, cubicOut, lerp } from '@tidemark/kit/drawing'
 
 import type { Scene } from '../../beats/scene.ts'
 
@@ -18,7 +18,7 @@ export interface Recording {
 /**
  * An easing from a share of a motion's length to how far it has come.
  */
-type Ease = (share: number) => number
+export type Ease = (share: number) => number
 
 /**
  * The easings a mark arrives along: out, in and out, in, a steady pace, a
@@ -40,6 +40,23 @@ export const EASE = {
  */
 export const run = (now: number, from: number, length: number, ease: Ease = EASE.out): number =>
   ease(clamp((now - from) / length))
+
+/**
+ * A value that starts at `start` and follows `moves` in order: each is the
+ * second it begins, how long it lasts, the value it ends on, and its easing.
+ * A move runs from the value the move before it ended on, whether or not that
+ * move had finished.
+ */
+export function steps(now: number, start: number, moves: readonly (readonly [number, number, number, Ease?])[]): number {
+  let value = start
+  let from  = start
+  for (const [at, length, to, ease] of moves) {
+    if (now < at) break
+    value = lerp(from, to, run(now, at, length, ease))
+    from  = to
+  }
+  return value
+}
 
 /**
  * The seconds the speaker has reached on the slide's recording: the beat's

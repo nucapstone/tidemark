@@ -87,3 +87,16 @@ export function popped(part: SVGElement, p: number, from: number, ox: number, oy
   part.setAttribute('transform', `translate(${fx(ox)} ${fx(oy)}) scale(${k.toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`)
   part.setAttribute('opacity', clamp(p * 3).toFixed(2))
 }
+
+/**
+ * A part's opacity set to `value` between none and all, to two places.
+ */
+export const alpha = (part: SVGElement, value: number): void => part.setAttribute('opacity', clamp(value).toFixed(2))
+
+/**
+ * A part moved to (`x`, `y`) and scaled `sx` across and `sy` down, about the
+ * origin its box sets.
+ */
+export function place(part: SVGElement, x: number, y: number, sx = 1, sy = sx): void {
+  part.setAttribute('transform', `translate(${fx(x)} ${fx(y)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`)
+}
