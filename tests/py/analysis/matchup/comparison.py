@@ -865,6 +865,22 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             id = "monthly means raised"
         ),
         param(
+            "hourly",
+            STEPPED & (col("time") >= utc(2026, 4, 10)),
+            {"level_navd88": col("level_navd88") - 0.1},
+            "settled",
+            "cm lower than the 90 days before",
+            id = "windows crossed"
+        ),
+        param(
+            "hourly",
+            STEPPED & (col("time").dt.month() == 8),
+            {"level_navd88": col("level_navd88") + 0.2},
+            "settled",
+            "apart from July at 55.3 cm and August at",
+            id = "second month apart"
+        ),
+        param(
             "traces",
             STEPPED,
             {"residual": col("residual") - 0.1},
