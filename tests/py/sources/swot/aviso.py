@@ -1213,9 +1213,13 @@ def test_the_statement_of_modifications_names_each_variable_added(
 ):
     """
     Asserts that the statement of a part's modifications names the variable
-    `name` that `AvisoSubset.added` declares.
+    `name` that `AvisoSubset.added` declares, and the fetch as the command
+    that adds it.
     """
-    assert f"`{name}`" in AvisoSubset(reach=reach).declared.modified
+    modified = AvisoSubset(reach=reach).declared.modified
+
+    assert f"`{name}`" in modified
+    assert "`tidemark fetch swot l3`" in modified
 
 
 @mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")

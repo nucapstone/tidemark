@@ -13,8 +13,9 @@ directories it is served from. §3.2 of the AVISO License bars sharing
 the original, unmodified files through a platform meant for onward mass
 distribution, so the fetch adds to each part what `AvisoSubset.added` names,
 as a Value-Added Product (§1c), credited as §3.1 asks, and `tidemark pack`
-adds it only to a part still lacking it before a release carries it, from
-which a clone seeds it.
+adds it only to a part lacking it or holding it from another coastline or
+another wording of the notice before a release carries it, from which a
+clone seeds it.
 """
 
 from collections.abc    import Iterable, Mapping, Sequence
@@ -459,11 +460,12 @@ class AvisoSubset(Parts):
     its pass under `reproc`, as `AvisoPass.revises` reads it.
 
     Each part the fetch keeps gains what `added` names from the fetch
-    itself, and `tidemark pack` adds it only to a part still lacking it
-    before the tar of `pack` carries it, leaving every variable the fetch
-    kept as it stood and the manifest as the fetch wrote it, so a table
-    reading the part, and a checkout of an earlier tag reading one, reads
-    the samples the fetch kept.
+    itself, and `tidemark pack` adds it only to a part lacking it or holding
+    it from another coastline or another wording of the notice before the
+    tar of `pack` carries it, leaving every variable the fetch kept as it
+    stood and the manifest as the fetch wrote it, so a table reading the
+    part, and a checkout of an earlier tag reading one, reads the samples
+    the fetch kept.
     """
 
     added: ClassVar[dict[str, str]] = {
@@ -473,8 +475,8 @@ class AvisoSubset(Parts):
         )
     }
     """
-    The variable each part gains from the pipeline beside the `long_name` it
-    states, in meters.
+    The variable each part gains from `tidemark fetch swot l3` beside the
+    `long_name` it states, in meters.
     """
 
     credit: ClassVar[Credit] = Credit(
