@@ -46,13 +46,13 @@ const machias = (x: number, float = 0): number =>
   federal(x) - STORM.gap * Math.exp(-(((x - PEAK) / (STORM.width * 0.54)) ** 2)) + float
 
 /**
- * The record from `from` to `to` as a path along `trace`.
+ * The record from `from` to `to` as a path along `height`.
  */
-function trace(from: number, to: number, trace: (x: number) => number, step = 8): string {
+function trace(from: number, to: number, height: (x: number) => number, step = 8): string {
   let d = ''
   for (let x = from; x < to + step; x += step) {
     const u = Math.min(x, to)
-    d += `${d ? 'L' : 'M'}${u.toFixed(1)} ${trace(u).toFixed(1)}`
+    d += `${d ? 'L' : 'M'}${u.toFixed(1)} ${height(u).toFixed(1)}`
   }
   return d
 }

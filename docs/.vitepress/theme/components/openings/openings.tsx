@@ -294,8 +294,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
  *
  * Args:
  *   named  : The drawing the page's frontmatter or placing rule names, if any.
- *   placed : The page it is drawn under, which the rail of sources skips, and
- *     the words it wraps.
+ *   placed : The page it is drawn under, which the rail skips, and its words.
  */
 export const opening = (named: unknown, placed: Placed = {}): VNode | null =>
   typeof named === 'string' && Object.hasOwn(DRAWN, named) ? DRAWN[named as Opening](placed) : null

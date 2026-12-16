@@ -20,8 +20,8 @@ export function figure(
   parent : Element = sc.svg
 ): { figure: SVGTextElement, group: SVGGElement } {
   const group  = sc.g({}, parent)
-  const figure = sc.text(x, y, big, `tk-fig ${hue}`, {}, group)
+  const value = sc.text(x, y, big, `tk-fig ${hue}`, {}, group)
   sc.text(x, y + 54, caption, 'tk-cap', {}, group)
   sc.text(x, y + 88, sub, 'tk-note', {}, group)
-  return { figure, group }
+  return { figure: value, group }
 }
