@@ -3,15 +3,16 @@ Pins that the checks on the workflows and the composite action read a file
 ending in `.yaml` as they read one ending in `.yml`, that the gate check
 holds each pull-request workflow to running nothing on a draft and running
 once it is marked ready, that the kit check reads past a job calling a
-reusable workflow, and that the template check holds a summary template to
-the name of its workflow.
+reusable workflow, that the row check names each lockfile input CI skips,
+and that the template check holds a summary template to the name of its
+workflow.
 """
 
 from common.audit import Altered, Copy
 from pytest       import mark, param
 
 from tidemark.tooling.repo.workflows import (
-    GateCheck, KitCheck, ManifestCheck, TemplateCheck
+    GateCheck, KitCheck, ManifestCheck, RowCheck, TemplateCheck
 )
 
 
@@ -211,6 +212,61 @@ def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):
     manifest.rename(manifest.with_suffix(".yaml"))
 
     assert "rejects a YAML anchor" in audited.scanned(ManifestCheck)
+
+
+@mark.parametrize(
+    "pattern, replacement, omitted",
+    [
+        param(
+            r"      - tests/site/package\.json\n",
+            "",
+            "tests/site/package.json",
+            id = "exception-removed"
+        ),
+        param(
+            r"(      - '!tests/site/\*\*'\n(?:      - .*\n)*?)"
+            r"(      - tests/site/package\.json\n)",
+            r"\2\1",
+            "tests/site/package.json",
+            id = "exception-before-exclusion"
+        ),
+        param(
+            r"      - tests/site/package\.json\n",
+            r"\g<0>      - '!docs/bun.lock'\n",
+            "docs/bun.lock",
+            id = "site-lockfile"
+        ),
+        param(
+            r"      - tests/site/package\.json\n",
+            r"\g<0>      - '!.mise/tasks/gha/summarize.*'\n",
+            ".mise/tasks/gha/summarize.py and .mise/tasks/gha/summarize.py.lock",
+            id = "inline-dependencies"
+        ),
+        param(
+            r"    paths:\n(?:      - .*\n)+",
+            "    paths-ignore:\n      - docs/public/mise\n",
+            "docs/public/mise",
+            id = "installer-ignored"
+        ),
+        param(r"    paths:\n(?:      - .*\n)+", "", "", id="unfiltered")
+    ]
+)
+def test_the_row_check_names_each_lock_input_that_cannot_trigger_ci(
+    audited     : Copy,
+    omitted     : str,
+    pattern     : str,
+    replacement : str
+):
+    """
+    Asserts that a missing or misplaced exception skips the site test
+    manifest, that excluding a script also catches its lockfile when both
+    match, and that a workflow without a path filter skips nothing.
+    """
+    audited.drift(".github/workflows/ci.yml", pattern, replacement)
+
+    assert audited.scanned(RowCheck) == (
+        f"the pull request filter omits lock:check inputs: {omitted}" if omitted else ""
+    )
 
 
 @mark.parametrize(
