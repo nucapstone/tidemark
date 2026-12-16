@@ -1,0 +1,89 @@
+/* Slide 1 of the 2.0 talk, the opening: a nautical chart under a banner, in the chart's double neatline. */
+
+@utility tk-chart-opening {
+  & .tk-neat {
+    fill            : none;
+    stroke          : var(--tm-ink);
+    stroke-linejoin : miter;
+  }
+
+  & .tk-neat-outer { stroke-width: 2; }
+
+  & .tk-neat-inner { stroke-width: 1; }
+
+  & .tk-ladder {
+    fill             : none;
+    stroke           : var(--tm-ink);
+    stroke-dasharray : 48 48;
+    stroke-width     : 12;
+  }
+
+  & .tk-ladder-corner { fill: var(--tm-ink); }
+
+  & .tk-band { fill: light-dark(var(--tm-toronto), var(--tm-toronto-deep)); }
+
+  & .tk-band-rule {
+    fill         : none;
+    stroke       : var(--tm-ink);
+    stroke-width : 1;
+  }
+
+  /* The wordmark in page tones on the banner, its letters the pale blue lifted toward the page. */
+  & .tk-band-mark {
+    --tk-title-g : var(--tm-ground-lift);
+    --tk-title-h : var(--tm-toronto-pale);
+    --tk-title-m : var(--tm-ground-lift);
+    --tk-title-r : color-mix(in srgb, var(--tm-toronto-pale) 45%, var(--tm-ground-lift));
+    --tk-title-w : color-mix(in srgb, var(--tm-toronto-pale) 45%, var(--tm-ground-lift));
+  }
+
+  & .tk-band-label {
+    fill      : var(--tm-ground-lift);
+    font-size : 24px;
+  }
+
+  & .tk-band-rule-up {
+    fill         : none;
+    stroke       : var(--tm-ground-lift);
+    stroke-width : 1.5;
+    stroke-opacity: 0.45;
+  }
+
+  & .tk-byline-ring {
+    fill         : none;
+    stroke       : var(--tm-ground-lift);
+    stroke-width : 1.5;
+  }
+
+  & .tk-byline-name {
+    fill      : var(--tm-ground-lift);
+    font-size : 30px;
+
+    & .tk-family {
+      font-style  : italic;
+      font-weight : 300;
+    }
+
+    & .tk-given { font-weight: 600; }
+  }
+
+  & .tk-quote {
+    fill       : var(--tm-ink);
+    font-size  : 76px;
+    font-style : italic;
+  }
+
+  & .tk-partner-label {
+    fill      : var(--toronto-text);
+    font-size : 24px;
+  }
+
+  & .tk-partner {
+    fill      : var(--tm-ink);
+    font-size : 28px;
+  }
+
+  & .tk-partner-lab { font-style: italic; }
+
+  & .tk-gauge-mark.on { fill: var(--toronto); }
+}
