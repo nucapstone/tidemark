@@ -1,7 +1,8 @@
 """
-Pins the rows step of the network fit, covering the passes it screens by the
-levels a gauge published, the cross-track distance it takes in kilometers
-with its sign, and the passes the schedule gives no crossing.
+Pins the fitted elevation description and the rows step of the network
+fit, covering the passes it screens by the levels a gauge published, the
+cross-track distance it takes in kilometers with its sign, and the passes
+the schedule gives no crossing.
 """
 
 from datetime import UTC, datetime
@@ -9,7 +10,7 @@ from polars   import DataFrame, col
 from pytest   import approx
 from types    import SimpleNamespace
 
-from tidemark.analysis.network.steps   import network_rows
+from tidemark.analysis.network.steps   import fits, network_rows
 from tidemark.analysis.pipeline.config import Level
 from tidemark.sources.gauges.frames    import KEY, SeriesSchema
 from tidemark.sources.gauges.ratings   import Ratings
@@ -116,3 +117,20 @@ def test_the_cross_track_distance_is_in_kilometers_with_its_side():
 
     assert reads["cycle_number"].to_list() == [1, 2]
     assert reads["cross_track"].to_list() == approx([20.0, -30.0])
+
+
+def test_the_graph_distinguishes_a_fitted_elevation_from_a_sensor_elevation():
+    """
+    Asserts the fit explains when it estimates the sensor elevation and when
+    it offsets the published level. The rows still use the sensor elevation
+    to recover the distance to water.
+    """
+    summary = fits.process.summary
+
+    assert "fitted elevation" in summary
+    assert "sensor elevation" in summary
+    assert "zero distance" in summary
+    assert "offset" in summary
+    assert "published level" in summary
+    assert "fitted elevation" in fits.process.operations[0].does
+    assert "sensor elevation" in network_rows.process.operations[0].does

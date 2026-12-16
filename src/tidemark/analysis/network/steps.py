@@ -1,12 +1,12 @@
 """
 Declares the network fit as steps of the analysis graph, which `tidemark
 run` computes and `tidemark compare` ships. The `network_rows` step reads
-each gauge's series once beside its passes for what the fits read that
-the pairs leave out, and the `fitting` step lays the kept passes out once,
-from which the `baseline` step takes each gauge's median residual, the
-`curves` step how that median settles as passes accrue, the `fits` step the
-sensor elevation the network sets at every gauge, and the `folds` step the
-elevation each gauge reads with the gauges at its place held out.
+each gauge's series once beside its passes for what the fits read that the
+pairs leave out, and the `fitting` step lays the kept passes out once, from
+which the `baseline` step takes each gauge's median residual, the `curves`
+step how that median settles as passes accrue, the `fits` step the fitted
+elevation at each gauge, and the `folds` step the elevation each gauge reads
+with the gauges at its place held out.
 """
 
 from polars import DataFrame, col, lit
@@ -227,14 +227,16 @@ def curves(config: PipelineConfig, fitting: Fitting) -> CurveFrame:
 
 @Process(
     summary = (
-        "Stores the sensor elevation the network fits at every gauge, beside each "
-        "pass's offset and tilt, as a table with one row per gauge."
+        "Stores one row per gauge. If the series reports a water level at which "
+        "the sensor measures zero distance, the fitted elevation estimates the "
+        "sensor elevation. Otherwise it gives the offset to add to the gauge's "
+        "published level. The field stays empty where no anchor reaches the gauge."
     ),
     operations = (
         Operation(
             does = (
-                "Fit every gauge's sensor elevation, every pass's offset, and every "
-                "pass's tilt together by Student's t reweighted least squares, the "
+                "Solve for each gauge's fitted elevation and each pass's offset and "
+                "tilt together by Student's t reweighted least squares, with the "
                 "anchors holding the zero point"
             ),
             runs     = (Fitting.fits,),
