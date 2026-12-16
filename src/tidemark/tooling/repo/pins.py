@@ -266,10 +266,10 @@ class ParityCheck(Check):
     def faces(self) -> list[Parity]:
         """
         Pairs the Fontsource package each face the `Faces` record declares
-        with the one `docs/package.json` lists under `devDependencies` by
-        the same name, which the site loads the face from.
+        with the one `docs/package.json` pins under the same name, which the
+        site loads the face from.
         """
-        pinned = self.tree.parsed("docs/package.json")["devDependencies"]
+        pinned = self.site
 
         return [
             Parity(

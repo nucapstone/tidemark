@@ -156,6 +156,7 @@ def test_the_short_records_pool_each_constituent_across_the_stations(
     days   = [int(row[1].replace(",", "")) for row in table.rows]
 
     assert caption.endswith(f"in {unit}.")
+    assert ("amplitude" if at == 0 else "phase lag") in caption
     assert table.headers == ["Gauge", "Days", "Stretches", *CHECKED]
     assert len(table.rows) == tides.shortened["gauge"].n_unique()
     assert days == sorted(days)

@@ -1419,9 +1419,12 @@ def test_a_pass_on_the_ellipsoid_carries_the_fes_tide_of_its_samples():
     """
     kept(
         Level.L3,
-        [sample(-27.0, Level.L3, load=0.01, meters=500.0 * (k + 1)) for k in range(8)]
+        [
+            sample(-27.0, Level.L3, load=0.01, meters=500.0 * (k + 1), tide=0.2)
+            for k in range(8)
+        ]
     )
 
     (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
 
-    assert row["tide_fes"] == approx(-0.01)
+    assert row["tide_fes"] == approx(0.2)

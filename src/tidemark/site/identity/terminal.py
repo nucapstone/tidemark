@@ -443,6 +443,7 @@ class Unit(Enum):
     STATION   = ("station", "stations")
     STEP      = ("step", "steps")
     TABLE     = ("table", "tables")
+    YEAR      = ("year", "years")
 
     def __init__(self, *forms: str):
         """

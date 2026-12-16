@@ -12,9 +12,8 @@ osmdata rebuilds the coastline every day, so a fetch keeps the cut data/coast/
 holds and records the day of the OpenStreetMap data it was derived from,        
 downloading the newest only under --refresh. A refresh keeps the cut when       
 osmdata's data has not changed since. Where the directory holds no cut and      
---refresh is not set, it first seeds the cut from the newest release the        
-repository has published that carries it, as tidemark fetch geoid seeds the     
-grid, and downloads it only where the seed takes none. The download, which      
+--refresh is not set, it first seeds the cut as tidemark fetch geoid seeds the  
+grid, downloading it only where the seed takes none. The download, which        
 osmdata's mirror at www.osmdata.org serves, is the whole world's coastline,     
 about a gigabyte, of which nothing but the cut is kept.                         
 

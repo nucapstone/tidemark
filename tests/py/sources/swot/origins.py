@@ -16,6 +16,7 @@ from hashlib         import sha256
 from os              import utime
 from pathlib         import Path
 from polars          import DataFrame, lit
+from pydantic_core   import from_json
 from pytest          import MonkeyPatch, mark, param
 from shutil          import rmtree
 from typing          import get_args
@@ -1259,3 +1260,22 @@ def test_a_record_builds_each_gauge_series_it_recorded_up_to_its_pin(
     assert [
         (each.station, each.through) for each in recorded.series("compare")
     ] == [("Hohonu_tide_Bath_ME", readings and readings.through)]
+
+
+@mark.parametrize("command", ["compare", "measure"])
+def test_the_shipped_record_files_each_fetch_under_the_manifest_it_writes(
+    command: Command
+):
+    """
+    Asserts that the record the package ships files the parts of each fetch
+    the samples table reads under the manifest that fetch writes at the
+    default settings, so a change to a reach or a variable fails until the
+    parts are recorded again.
+    """
+    shipped = getattr(Origins.shipped(), command)
+    fetches = Samples.over().fetches
+
+    assert [
+        from_json(shipped[Origins.folder(command, fetch)].manifest)
+        for fetch in fetches
+    ] == [from_json(fetch.manifest) for fetch in fetches]

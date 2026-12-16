@@ -78,7 +78,7 @@
     "contrasts": {"mark": 3.0, "text": 4.5},
 
     "emblems": {
-        "docs/assets/logo.svg": {
+        "docs/assets/identity/logo.svg": {
             "carries": "The monogram alone, its ink centered in the file",
 
             "surface":
@@ -91,6 +91,47 @@
                 "least" : 14,
                 "most"  : 56,
                 "shown" : 22,
+                "side"  : "height"
+            }
+        },
+
+        "docs/assets/identity/title.svg": {
+            "carries":
+                "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
+
+            "surface" : "The front page, the README, and the base preview card",
+            "dark"    : {},
+
+            "fills": {
+                "g" : "toronto-pale",
+                "h" : "toronto",
+                "m" : "toronto",
+                "r" : "toronto",
+                "w" : "toronto-haze"
+            },
+
+            "size": {
+                "least" : 120,
+                "most"  : 460,
+                "shown" : 320,
+                "side"  : "width"
+            }
+        },
+
+        "docs/assets/identity/touch.svg": {
+            "carries":
+                "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
+
+            "surface":
+                "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels",
+
+            "dark"  : {},
+            "fills" : {"k": "toronto", "m": "ground"},
+
+            "size": {
+                "least" : 20,
+                "most"  : 180,
+                "shown" : 32,
                 "side"  : "height"
             }
         },
@@ -182,47 +223,6 @@
                 "most"  : 260,
                 "shown" : 260,
                 "side"  : "width"
-            }
-        },
-
-        "docs/assets/title.svg": {
-            "carries":
-                "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
-
-            "surface" : "The front page, the README, and the base preview card",
-            "dark"    : {},
-
-            "fills": {
-                "g" : "toronto-pale",
-                "h" : "toronto",
-                "m" : "toronto",
-                "r" : "toronto",
-                "w" : "toronto-haze"
-            },
-
-            "size": {
-                "least" : 120,
-                "most"  : 460,
-                "shown" : 320,
-                "side"  : "width"
-            }
-        },
-
-        "docs/assets/touch.svg": {
-            "carries":
-                "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
-
-            "surface":
-                "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels",
-
-            "dark"  : {},
-            "fills" : {"k": "toronto", "m": "ground"},
-
-            "size": {
-                "least" : 20,
-                "most"  : 180,
-                "shown" : 32,
-                "side"  : "height"
             }
         },
 

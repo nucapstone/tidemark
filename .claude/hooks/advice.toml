@@ -46,7 +46,8 @@ patterns = ["**/*.ipynb"]
 [form]
 scopes = [
     "build", "citations", "cli", "credentials", "docs", "gauges", "geodesy", "identity",
-    "matchup", "pipeline", "repo", "services", "startup", "storage", "swot", "tests"
+    "matchup", "pipeline", "repo", "scores", "services", "startup", "storage", "swot",
+    "tests"
 ]
 types = ["chore", "docs", "feat", "fix", "refactor", "test"]
 
@@ -112,7 +113,7 @@ patterns = [".claude/settings.json", ".claude/hooks/**"]
 
 [[rules]]
 advice   = "tasks"
-patterns = [".mise/lib/**", ".mise/tasks/**"]
+patterns = [".mise/tasks/**"]
 
 [[rules]]
 advice   = "workflows"

@@ -8,11 +8,11 @@ import { type Tar, Unpacking } from '../../../../docs/.vitepress/lib/shared/data
  * passes, and one tar no place holds.
  */
 const TARS: readonly Tar[] = [
-  { asset: 'coops.tar.zst', name: 'NOAA stations', place: 'series', tars: 1 },
-  { asset: 'usgs.tar.zst', name: 'USGS gauges', place: 'series', tars: 1 },
-  { asset: 'swot.tar.zst', name: 'Level 2 manifest', place: 'passes', tars: 1 },
-  { asset: 'swot-1.tar.zst', name: 'Level 2 cycles', place: 'passes', tars: 3 },
-  { asset: 'geoid.tar.zst', name: 'GEOID18', place: null, tars: 1 }
+  { asset: 'coops.tar.zst', from: 'CO-OPS', name: 'NOAA stations', place: 'series', tars: 1 },
+  { asset: 'usgs.tar.zst', from: 'USGS', name: 'USGS gauges', place: 'series', tars: 1 },
+  { asset: 'swot.tar.zst', from: 'PO.DAAC', name: 'Level 2 manifest', place: 'passes', tars: 1 },
+  { asset: 'swot-1.tar.zst', from: 'PO.DAAC', name: 'Level 2 cycles', place: 'passes', tars: 3 },
+  { asset: 'geoid.tar.zst', from: null, name: 'GEOID18', place: null, tars: 1 }
 ]
 
 describe('an unpack', () => {

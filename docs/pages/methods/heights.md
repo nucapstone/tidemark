@@ -39,11 +39,41 @@ No Level 3 file carries the solid Earth tide or the pole tide, so the Level 2 he
 
 <!-- /tidemark-heights-corrections -->
 
+### A Void Ocean Tide
+
+A Level 2 height never subtracts `ocean_tide_fes`, since both the height and the gauge keep the ocean tide. The product leaves `ocean_tide_fes` empty where the surface is neither open ocean nor floating ice, and gives the load tide alone there. An empty `ocean_tide_fes` only changes the pole tide's ocean share, which `pole_tide` carries whole and a sample's `ocean_tide_fes` switches between 0.475 and all of it. The load tide stays, since `load_tide_fes` is filled wherever `ocean_tide_fes` is empty. A Level 2 sample with an empty `ocean_tide_fes` therefore keeps its height, with no fitted or product tide filled in, and the load and pole terms read each sample's own values.
+
+Of the 2,300,782 Level 2 Expert samples and the 131,358,028 Level 2 Unsmoothed samples the fetch keeps, none lacks an `ocean_tide_fes`, a `load_tide_fes`, or a `pole_tide`. Within the default 5 km of a gauge, none of the 2,796 Level 2 Expert samples that meet every condition and carry `ssh_karin_2` lacks those terms or a crossover correction either, so no empty term removes a sample and no pass at any gauge, and with no empty `ocean_tide_fes` there is no load or pole term to size at any gauge. The pass counts below read the Level 2 Expert samples alone, where a pass gives a height once at least `min-samples` of its samples keep one.
+
+| **Gauge** | **Samples Removed** | **Expert Passes with a Sample** | **Expert Passes with a Height** |
+|---|---|---|---|
+| Back River Bridge, Arrowsic | 0 | 6 | 0 |
+| Bar Harbor | 0 | 68 | 3 |
+| Cape Neddick River at Shore Road, York | 0 | 20 | 0 |
+| Chebeague Island | 0 | 154 | 110 |
+| Cutler Farris Wharf | 0 | 76 | 12 |
+| Damariscotta River, East Boothbay | 0 | 41 | 0 |
+| Department of Marine Resources, Boothbay Harbor | 0 | 36 | 0 |
+| Eastport | 0 | 3 | 0 |
+| Fort Popham, Phippsburg | 0 | 83 | 2 |
+| GMRI Pier, Portland | 0 | 4 | 0 |
+| Jordan's Pier, Milbridge | 0 | 60 | 0 |
+| Kennebunkport | 0 | 39 | 0 |
+| Port Clyde, St. George | 0 | 66 | 5 |
+| Portland | 0 | 9 | 0 |
+| Saco River at Camp Ellis near Saco | 0 | 16 | 0 |
+| Scarborough River | 0 | 18 | 0 |
+| Stonington Harbor | 0 | 101 | 43 |
+| Town Pier, Jonesport | 0 | 24 | 0 |
+| Wells | 0 | 16 | 0 |
+
+Six gauges of the 19 hold a Level 2 Expert pass with a height, 175 passes in all.
+
 ## Selecting the Samples
 
 A sample counts toward a pass's height where it sits within `radius-m` of the gauge, 5 km by default, measured on the sphere the fetch measures its reach on, and where it meets every condition below that its level carries a column for:
 
-- **Quality** *reads the band of the height a Level 2 sample carries, keeping the band `quality-flag` names and every band ranked above it, from good down to bad, whereas a Level 3 sample counts as good at a `quality_flag` of good or eclipse, the two values the handbook recommends keeping (§2.5)*
+- **Quality** *reads the band of the height a Level 2 sample carries, keeping the band `quality-flag` names and every band ranked above it, from good down to bad, whereas a Level 3 sample counts as good at a `quality_flag` of good or eclipse, the two values the DUACS handbook recommends keeping (§2.5)*
 - **The coast** *reads each sample's `coastline_distance`, its distance on the sphere to the nearest point of the OpenStreetMap coastline[^osm2026], the line between the sea and the land at mean high water springs, negative on the land side, which holds any river upstream of where the coastline crosses its mouth, and positive at sea. A `min-coast-distance-m` of zero therefore keeps every sample, and one above zero keeps the samples at least that far out to sea, so its default of 1 leaves out every sample on the land side*
 - **The surface** *reads a Level 2 sample's surface type, from a map built from MODIS and GlobCover, keeping the types `surfaces` names, open ocean and continental water by default*
 - **The track** *reads each sample's `cross_track_distance`, its distance from the nadir track, keeping the samples between `min-cross-track-m` and `max-cross-track-m` on either side of the track, and every sample by default*

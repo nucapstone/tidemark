@@ -2,8 +2,8 @@ import * as svg            from '@tidemark/kit/drawing'
 import { tv }              from 'tailwind-variants/lite'
 import { defineComponent } from 'vue'
 
-import monogram from '../../../assets/logo.svg'
-import wordmark from '../../../assets/title.svg'
+import monogram from '../../../assets/identity/logo.svg'
+import wordmark from '../../../assets/identity/title.svg'
 
 /**
  * The bat, two scalloped wings either side of a body with two ears, drawn about
@@ -34,7 +34,7 @@ const PARTS = tv({
 })()
 /**
  * Where the bat stands over the title and how wide it is, each a share of the
- * title's width, measured from `docs/assets/title.svg` above its last letter.
+ * title's width, measured from `docs/assets/identity/title.svg` above its last letter.
  */
 const PERCHED = { left: '92.6%', top: '4%', width: '3.4%' }
 

@@ -28,8 +28,13 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('background', 'talk')]    : [{ after: 'Watching the Talk', draw: 'talk' }],
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('identity', 'kit')]       : [{ defers: true, draw: 'kit', region: 'kit-sources' }],
-  [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
+  [sectionPage('methods', 'heights')]    : [
+    { after: 'Reaching NAVD 88', draw: 'filter', of: 'heights' },
+    { after: 'Reaching NAVD 88', draw: 'pass-climb' },
+    { after: 'Reducing a Pass',  draw: 'pass'       }
+  ],
   [sectionPage('methods', 'residuals')]  : [{ after: 'Pairing a Pass', draw: 'pairing' }],
+  [sectionPage('methods', 'tuning')]     : [{ after: 'The Cheapest Setting Within Reach', draw: 'transfers' }],
   [sectionPage('studies', 'gauge')]      : [{ after: 'The Error Itself', draw: 'sound' }],
   [sectionPage('studies', 'height')]     : [{ after: 'The Error Itself', draw: 'wrong-height' }],
   [sectionPage('studies', 'satellite')]  : [{ after: 'The Error Itself', draw: 'swath' }],
@@ -61,6 +66,7 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'Offsets and Spreads',        draw: 'filter'    },
     { after: 'Every Gauge’s Offset',       draw: 'residuals' },
     { after: 'One Gauge, Pass by Pass',    draw: 'traced'    },
+    { after: 'Portland, Pass by Pass',     draw: 'portland-passes' },
     { after: 'From Ellipsoid to Residual', draw: 'telescope' },
     { after: 'One Pass Across the Gauges', draw: 'crossing'  },
     { after: 'The Spread of the Errors',   draw: 'spreads'   }
@@ -78,11 +84,13 @@ const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [sectionPage('background', 'network')]: [
-    { after: 'Distance and Survey',   draw: 'identity'                            },
-    { after: 'Distance and Survey',   draw: 'cadence'                             },
-    { after: 'The Height From Orbit', draw: 'establish', rests: 'measurement_sum' },
-    { after: 'The Height From Orbit', draw: 'anchors'                             },
-    { after: 'Two Readings of One Surface', draw: 'compared'                      }
+    { after: 'Distance and Survey',         draw: 'identity'                            },
+    { after: 'Distance and Survey',         draw: 'cadence'                             },
+    { after: 'Two Datums in Play',          draw: 'filter', of: 'datums'                },
+    { after: 'Two Datums in Play',          draw: 'two-datums'                          },
+    { after: 'The Height From Orbit',       draw: 'establish', rests: 'measurement_sum' },
+    { after: 'The Height From Orbit',       draw: 'anchors'                             },
+    { after: 'Two Readings of One Surface', draw: 'compared'                            }
   ],
 
   [sectionPage('findings', 'statistics')]: [

@@ -1,7 +1,7 @@
 import favicon from '../../../../public/favicon.svg?raw'
-import logo    from '../../../../assets/logo.svg?raw'
-import title   from '../../../../assets/title.svg?raw'
-import touch   from '../../../../assets/touch.svg?raw'
+import logo    from '../../../../assets/identity/logo.svg?raw'
+import title   from '../../../../assets/identity/title.svg?raw'
+import touch   from '../../../../assets/identity/touch.svg?raw'
 
 import { EMBLEMS, type EmblemPath } from './palette.ts'
 
@@ -12,9 +12,9 @@ export type { EmblemPath, Side } from './palette.ts'
  * mark by.
  */
 const FILES = {
-  'docs/assets/logo.svg'    : logo,
-  'docs/assets/title.svg'   : title,
-  'docs/assets/touch.svg'   : touch,
+  'docs/assets/identity/logo.svg'    : logo,
+  'docs/assets/identity/title.svg'   : title,
+  'docs/assets/identity/touch.svg'   : touch,
   'docs/public/favicon.svg' : favicon
 } satisfies Record<EmblemPath, string>
 /**

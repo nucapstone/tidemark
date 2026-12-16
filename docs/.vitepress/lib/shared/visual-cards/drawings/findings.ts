@@ -10,8 +10,11 @@ import { type Drawing, rule } from '../frame/kit.ts'
 
 export { corrections }                   from './corrected.ts'
 export { cycles, lanes, looks }          from './coverage.ts'
+export { climb, datums }                 from './datums.ts'
+export { portland }                      from './portland.ts'
 export { ridges }                        from './ridged.ts'
 export { tideCheck, tideGaps, tideShort } from './tides.ts'
+export { transfers }                     from './tuning.ts'
 
 /**
  * One Gauge, Pass by Pass as Portland's residual at every pass along the

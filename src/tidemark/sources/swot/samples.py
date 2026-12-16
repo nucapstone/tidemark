@@ -20,8 +20,8 @@ from importlib.metadata import version
 from importlib.util     import find_spec
 from itertools          import chain, repeat
 from pathlib            import Path
-from polars             import Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, read_parquet
-from polars             import scan_parquet
+from polars             import DataFrame, Expr, Int64, LazyFrame, all_horizontal, col, concat, int_ranges, read_parquet
+from polars             import scan_parquet, selectors as cs, struct
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
 from pydantic           import BaseModel, Field, JsonValue
@@ -30,16 +30,36 @@ from random             import Random
 from tempfile           import TemporaryDirectory
 from typing             import ClassVar, Self
 
-from tidemark.analysis.geodesy.coast   import Coastline
-from tidemark.analysis.geodesy.sphere  import Position
-from tidemark.analysis.pipeline.config import Latitude, Level, Longitude, PipelineConfig, Variant
-from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY, StationFrame
-from tidemark.sources.storage.store    import Fingerprint, Request, Snapshot, Source, Store
-from tidemark.sources.swot.aviso       import AvisoSubset
-from tidemark.sources.swot.corrections import Correction, OCEANIC
-from tidemark.sources.swot.frames      import SampleSchema
-from tidemark.sources.swot.schemas     import Parts, Reach, Subset
+from tidemark.analysis.geodesy.coast        import Coastline
+from tidemark.analysis.geodesy.geoid        import GeoidGrid
+from tidemark.analysis.geodesy.realizations import FrameChange
+from tidemark.analysis.geodesy.sphere       import Position
+from tidemark.analysis.pipeline.config      import Latitude, Level, Longitude, PipelineConfig, Reference, Variant
+from tidemark.sources.gauges.catalog        import Catalog
+from tidemark.sources.gauges.frames         import KEY, StationFrame
+from tidemark.sources.storage.store         import Fingerprint, Request, Snapshot, Source, Store
+from tidemark.sources.swot.aviso            import AvisoSubset
+from tidemark.sources.swot.corrections      import CRUST, Correction, GROUND, OCEANIC
+from tidemark.sources.swot.frames           import SampleSchema
+from tidemark.sources.swot.schemas          import Parts, Reach, Subset
+
+COAST_EDGES = (0, 1_000, 2_000, 5_000, 10_000)
+"""
+The distances in meters from the OpenStreetMap coastline at which a sample
+passes into the next of `COAST_BANDS`, the first reading land.
+"""
+
+COAST_BANDS = ("land", "0-1 km", "1-2 km", "2-5 km", "5-10 km", "10+ km")
+"""
+Names the band of coast distance each of `COAST_EDGES` closes, in order.
+"""
+
+NULLED = (*CRUST, "height_cor_xover", "ocean_tide_fes")
+"""
+The columns whose empty value `voided` tallies, the ones the Level 2 rebuilt
+height reads beside the `ocean_tide_fes` that only switches the pole tide
+share.
+"""
 
 
 class Footer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -479,6 +499,41 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             *(condition.fill_null(True) for condition in (surface, coast, track))
         )
 
+    def eligible(
+        self,
+        config   : PipelineConfig,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> LazyFrame:
+        """
+        Reads the Expert samples within `radius_m` of a gauge that meet
+        every condition and carry `ssh_karin_2`, marking each sample
+        `removed` where its Level 2 height is empty, each pass `lost` where
+        its samples number at least `min_samples` and fewer keep a height,
+        and each sample `kept` where its pass keeps at least `min_samples`.
+        """
+        keys = [KEY, "cycle_number", "pass_number"]
+
+        return (
+            self.near(config.radius_m, stations, tables)
+                .filter(
+                    self.expert.rows,
+                    self.conditions(config, Level.L2),
+                    col("ssh_karin_2").is_not_null()
+                )
+                .with_columns(
+                    removed = SampleSchema.rebuilt(config, Level.L2).is_null()
+                )
+                .with_columns(
+                    height_count = (~col("removed")).sum().over(keys),
+                    sample_count = col("removed").len().over(keys)
+                )
+                .with_columns(kept=col("height_count") >= config.min_samples)
+                .with_columns(
+                    lost = (col("sample_count") >= config.min_samples) & ~col("kept")
+                )
+        )
+
     @classmethod
     def folder(cls) -> Path:
         """
@@ -551,6 +606,60 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "quality",
                 col("coast", "surface", "track").fill_null(True)
             )
+        )
+
+    def held(
+        self,
+        config   : PipelineConfig,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> LazyFrame:
+        """
+        Counts, for each gauge, the Level 2 passes whose eligible samples,
+        read as `voided` reads them, leave at least `min_samples` with a
+        rebuilt height, beside the passes holding an eligible sample, and
+        measures what the samples with no `ocean_tide_fes` take in the two
+        terms they take out, as median absolute millimeters: the load tide,
+        and the ocean share of the pole tide, which those samples read as
+        land and so take out in full.
+
+        Args:
+            config: The settings naming the radius, every condition, and
+                    `min_samples`.
+            stations: Every gauge the catalog holds.
+            tables: The samples files to read.
+
+        Returns:
+            One row per gauge, holding the `removed` samples, the `empty`
+            samples with no ocean tide, the `passes` holding an eligible
+            sample, the `held` passes, and the `load_mm` and `pole_mm` of the
+            empty samples.
+        """
+        return (
+            self.eligible(config, stations, tables)
+                .group_by(KEY)
+                .agg(
+                    removed = col("removed").sum(),
+                    empty   = (~OCEANIC).sum(),
+                    passes  = struct("cycle_number", "pass_number").n_unique(),
+                    held    = (
+                        struct("cycle_number", "pass_number")
+                        .filter(col("kept"))
+                        .n_unique()
+                    ),
+                    load_mm = (
+                        (1000 * col("load_tide_fes").abs())
+                        .filter(~OCEANIC)
+                        .median()
+                    ),
+                    pole_mm = (
+                        (1000 * (1 - GROUND) * col("pole_tide").abs())
+                        .filter(~OCEANIC)
+                        .median()
+                    )
+                )
+                .with_columns(col("removed", "empty", "passes", "held").cast(Int64))
+                .sort(KEY)
         )
 
     def holds(self, path: Path, stamp: Mapping[str, str]) -> bool:
@@ -725,6 +834,54 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             expert     = Subset.over(catalog, config, Variant.EXPERT),
             level3     = AvisoSubset.over(catalog, config),
             unsmoothed = Subset.over(catalog, config, Variant.UNSMOOTHED)
+        )
+
+    def referenced(
+        self,
+        config   : PipelineConfig,
+        geoid    : GeoidGrid,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> DataFrame:
+        """
+        Reads the samples `taken` keeps, ordered by gauge, pass, instant,
+        and position, each moved onto the reference `config` names. On
+        NAVD 88, each sample's height above the WGS 84 ellipsoid is read
+        as its height in ITRF2014, which `FrameChange.to_nad83` moves to
+        NAD83(2011) and `GeoidGrid.to_navd88` moves onto NAVD 88, each at
+        the sample's own position and instant.
+
+        Args:
+            config: The settings naming the radius, every condition, the
+                    levels, the fewest samples, and the reference.
+            geoid: The GEOID18 grid.
+            stations: Every gauge the catalog holds.
+            tables: The samples files to read.
+
+        Raises:
+            FileNotFoundError: On NAVD 88, where samples remain and
+                               `data/geoid/` does not hold what `tidemark
+                               fetch geoid` downloads.
+        """
+        taken = (
+            self.taken(config, stations, tables)
+                .sort(
+                    KEY,
+                    "cycle_number",
+                    "pass_number",
+                    "time",
+                    "latitude",
+                    "longitude"
+                )
+                .collect(engine="streaming")
+        )
+        if config.reference is not Reference.NAVD88 or taken.is_empty():
+            return taken
+
+        return geoid.to_navd88(
+            FrameChange().to_nad83(
+                taken.with_columns(height_itrf2014="height_ellipsoid")
+            )
         )
 
     def restaged(
@@ -923,3 +1080,66 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ]
 
             return counts | dict(chain.from_iterable(staged))
+
+    def voided(
+        self,
+        config   : PipelineConfig,
+        stations : StationFrame,
+        tables   : Iterable[Path]
+    ) -> LazyFrame:
+        """
+        Counts, for each gauge and cycle and each band of `COAST_BANDS` the
+        samples sit in, what a void correction term removes from the Level 2
+        height of the Expert samples within `radius_m` of a gauge that meet
+        every condition and carry `ssh_karin_2`.
+
+        A sample is removed where its rebuilt height is empty, which happens
+        where any column `CRUST` or `Correction.CROSSOVER` names is empty,
+        whereas a void `ocean_tide_fes` alone only changes the share of
+        `pole_tide` taken out. A pass is removed where its eligible samples
+        number at least `min_samples` and the ones with a height fall below
+        it, and it counts in each band holding one of its eligible samples.
+
+        Args:
+            config: The settings naming the radius, every condition, and
+                    `min_samples`.
+            stations: Every gauge the catalog holds.
+            tables: The samples files to read.
+
+        Returns:
+            One row per gauge, cycle, and band, holding the eligible
+            `samples`, the `removed` samples, the `passes` holding an
+            eligible sample, the `removed_passes`, and, for each of the
+            `NULLED` columns, the eligible samples where it is empty, as
+            `empty_<column>`, and the removed ones where it is, as
+            `cause_<column>`.
+        """
+        return (
+            self.eligible(config, stations, tables)
+                .with_columns(
+                    band = col("coastline_distance").bin_intervals(
+                        COAST_EDGES,
+                        labels = COAST_BANDS
+                    )
+                )
+                .group_by(KEY, "cycle_number", "band")
+                .agg(
+                    samples        = col("removed").len(),
+                    removed        = col("removed").sum(),
+                    passes         = col("pass_number").n_unique(),
+                    removed_passes = col("pass_number").filter("lost").n_unique(),
+                    **{f"empty_{name}": col(name).is_null().sum() for name in NULLED},
+                    **{
+                        f"cause_{name}": (col("removed") & col(name).is_null()).sum()
+                        for name in NULLED
+                    }
+                )
+                .with_columns(
+                    (
+                        cs.numeric()
+                          .exclude("cycle_number")
+                          .cast(Int64)
+                    )
+                )
+                .sort(KEY, "cycle_number", "band")
+        )

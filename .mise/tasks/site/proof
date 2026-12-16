@@ -3,6 +3,11 @@
 #MISE depends     = ["site:build"]
 #MISE description = "Check every drawing in the built site against the sheet the build serves beside it, the built sheet and every style a page sets for a length, a time, an opacity, a curve, a color, a scale, or a stacking order no declared value supplies, every opacity a page writes flat, and every coordinate written past the places a drawing rounds to"
 #MISE dir         = "docs"
+#MISE sources     = [
+#MISE   ".vitepress/dist/**",
+#MISE   ".vitepress/lib/**",
+#MISE   "../tests/site/common/**"
+#MISE ]
 
 node --input-type=module <<'NODE'
 import { globSync, readFileSync } from "node:fs"

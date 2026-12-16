@@ -673,9 +673,21 @@ class SampleSchema(PartSchema):
         names. The product carries no random error or surface type, so those
         columns stay empty, and the editing that set `quality_flag` already
         read the surface type (§2.5).
+
+        The FES2022 ocean tide, `tide_fes`, leaves out the load tide each
+        level's ocean tide holds, reading `ocean_tide_fes` on Level 2 and
+        `ocean_tide` on Level 3 less `load_tide_fes`. A Level 2 sample whose
+        surface type reads neither open ocean nor floating ice has none,
+        since the product's `ocean_tide_fes` holds the load tide alone there
+        (§4.1.3).
         """
         match level:
             case Level.L2:
+                tide = when(
+                    col("ancillary_surface_classification_flag").is_in(
+                        [Surface.FLOATING_ICE, Surface.OPEN_OCEAN]
+                    )
+                ).then(Correction.modeled(level))
                 measures = [
                     col("ssh_karin_uncert").alias("sample_uncertainty"),
                     col(config.height.band).is_in(config.quality_flag.admitted).alias(
@@ -688,6 +700,7 @@ class SampleSchema(PartSchema):
                     )
                 ]
             case Level.L3:
+                tide     = Correction.modeled(level)
                 measures = [
                     lit(None, Float64).alias("sample_uncertainty"),
                     col("quality_flag").is_in(GOOD).alias("quality"),
@@ -697,7 +710,7 @@ class SampleSchema(PartSchema):
         return [
             lit(level).alias("product"),
             cls.rebuilt(config, level).alias("height_ellipsoid"),
-            Correction.modeled(level).alias("tide_fes"),
+            tide.alias("tide_fes"),
             *measures,
             config.seaward(col("coastline_distance")).alias("coast"),
             config.across(col("cross_track_distance")).alias("track")

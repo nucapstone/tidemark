@@ -9,9 +9,10 @@ tidemark/
 ├── .claude/            The project instructions, the agent references under docs/, the
 │                       skills, the hook modules each editing tool call runs through, and
 │                       the advisory table and grammar query they read
-├── .github/            Workflows, the action manifest, the label registry, the release-notes
-│   │                   categories, the rulesets, the code owners, and the issue and
-│   │                   pull request templates a teammate filing in the browser starts from
+├── .github/            Workflows, the action manifest, the settings file holding the label
+│   │                   registry and the rulesets, the release-notes categories, the code
+│   │                   owners, and the issue and pull request templates a teammate filing
+│   │                   in the browser starts from
 │   ├── README.md       About, where to start, attribution
 │   └── CONTRIBUTING.md The path a change takes from issue to release
 ├── .gitattributes      Checks every text file out with LF line endings, and marks
@@ -163,7 +164,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The OpenStreetMap coastline | osmdata's daily coastline split into lines in WGS 84, seeded from the newest release carrying it or downloaded and cut to the box around every gauge by `mise run data:fetch:coast`, which keeps the cut it holds and records the day of the OpenStreetMap data until `-- --refresh` replaces it | *None* | `data/coast/` |
 | The GEOID18 grid | PROJ's CDN, which serves NGS's model as the GeoTIFF PROJ reads, seeded from the newest release carrying it or downloaded by `mise run data:fetch:geoid` and checked against the SHA-256 digest PROJ's catalog records | *None* | `data/geoid/` |
 | The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, seeded from the newest release carrying it or downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
-| The tides each gauge's head reads | The EC2015 tidal database Szpilka and colleagues computed, downloaded once from the Dropbox link the ADCIRC tidal databases page gives, checked against the SHA-256 digest it first gave, and cut to the box around every gauge's reach, beside NOAA's six-minute predicted tide on MSL from the CO-OPS Data API at each harmonic station a head read from NOAA reads, each year from 2022, and beside the hourly water level GoMOFS nowcasts on either side of each look the shipped pass schedule lists as held at a gauge a head read from GoMOFS reads, cut from NCEI's THREDDS server with `pydap` decoding each DAP2 answer to the box around the gauge's reach, all through `mise run data:fetch:tides`, which keeps what it holds until `-- --refresh` downloads the database again | *None* | `data/gauges/` |
+| The tides each gauge's head reads | The EC2015 tidal database Szpilka and colleagues computed, downloaded once from the Dropbox link the ADCIRC tidal databases page gives, checked against the SHA-256 digest it first gave, and cut to the box around every gauge's reach, beside NOAA's six-minute predicted tide on MSL from the CO-OPS Data API at each harmonic station a head read from NOAA reads, each year from 2022, and beside the hourly water level GoMOFS nowcasts on either side of each look the shipped pass schedule lists as held at each gauge a head read from GoMOFS reads and each gauge the sweep scores, cut from NCEI's THREDDS server with `pydap` decoding each DAP2 answer to the box around the gauge's reach, all through `mise run data:fetch:tides`, which keeps what it holds until `-- --refresh` downloads the database again | *None* | `data/gauges/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/py/<group>/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
 
@@ -173,7 +174,7 @@ A clone takes its code from git and its data from the release whose tag it check
 
 ## The README
 
-The README carries the opening a reader needs and the places on the site to start from, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
+The README carries the opening a reader needs and the places on the site to start from, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/identity/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
 2. **Where to Start**, three panes on one waterline for understanding, checking, and running the project, then one bullet per place to start, each a bold link to the page beside what it holds, ending on a link to `.github/CONTRIBUTING.md` for the workflow

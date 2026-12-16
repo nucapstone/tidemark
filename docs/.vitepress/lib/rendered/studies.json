@@ -39,11 +39,27 @@
         "year"    : "2018"
     },
     {
+        "authors" : "Bushnell & Worthington",
+        "journal" : "QARTOD ; Version 2.1",
+        "key"     : "bushnell2021",
+        "title"   :
+            "Manual for Real-Time Quality Control of Water Level Data : A Guide to Quality Control and Quality Assurance for Water Level Observations",
+        "year"    : "2021"
+    },
+    {
         "authors" : "Chen et al.",
         "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
         "key"     : "chen2026",
         "title"   : "Static Calibration of the KaRIn Radar for the SWOT Mission",
         "year"    : "2026"
+    },
+    {
+        "authors" : "Codiga",
+        "journal" : null,
+        "key"     : "codiga2011",
+        "title"   :
+            "Unified Tidal Analysis and Prediction Using the UTide Matlab Functions",
+        "year"    : "2011"
     },
     {
         "authors" : "Dibarboure et al.",

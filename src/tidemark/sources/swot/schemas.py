@@ -1793,12 +1793,12 @@ class Subset(Parts):
     @property
     def pace(self) -> tuple[float, float]:
         """
-        Estimates what one pass's request costs within the default reaches
-        of 50 km, timed on cycle 52, pass 7 on one connection at 18 seconds
-        for the Expert file and 27 for the Unsmoothed file. Its size is the
-        mean across every pass, 0.3 MB for the Expert file and 3.0 MB for
-        the Unsmoothed, from the window of each Expert part fetched and the
-        bytes a sample of each file's response takes.
+        Estimates what one pass's request costs within a reach of 50 km
+        for both files, timed on cycle 52, pass 7 on one connection at 18
+        seconds for the Expert file and 27 for the Unsmoothed file. Its size
+        is the mean across every pass, 0.3 MB for the Expert file and 3.0 MB
+        for the Unsmoothed, from the window of each Expert part fetched and
+        the bytes a sample of each file's response takes.
 
         Returns:
             The megabytes the request downloads beside the seconds it spends

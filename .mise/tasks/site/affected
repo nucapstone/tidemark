@@ -2,7 +2,7 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Run the site tests whose module graph reaches a file changed since the branch left `main`, forwarding any further arguments"
 
-source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
+source "$MISE_PROJECT_ROOT/.mise/tasks/repo/git.sh"
 
 base=$(branch_point)
 docs/node_modules/.bin/vitest run \

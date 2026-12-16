@@ -22,13 +22,13 @@ concurrency:
 jobs:
   sweep:
     name            : 🦪 Sweep
-    runs-on         : &runner ${{ vars.RUNNER || 'ubuntu-26.04' }}
+    runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
     steps:
       - &checkout
         name : Check out repository
-        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with : { persist-credentials: false }
 
       - name : Provision the toolchain
