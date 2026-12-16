@@ -54,6 +54,11 @@ export const GROUPS: readonly Group[] = shipped.order.map(key => ({
 export const WORDS: Readonly<Record<Verdict, string>> = shipped.verdicts
 
 /**
+ * What each verdict means, as the page's **Reading a Verdict** list states it.
+ */
+export const MEANINGS: Readonly<Record<Verdict, string>> = shipped.meanings
+
+/**
  * The words naming a study the way its citation does, its authors and its
  * year, or the study's key where the bibliography holds none.
  */
@@ -74,12 +79,21 @@ export function counts(groups: readonly Group[] = GROUPS): Readonly<Record<Verdi
 }
 
 /**
- * The groups holding a correction of a verdict in `picked`, each with only
- * those corrections, or every group whole where `picked` holds none.
+ * The groups holding a correction of the verdict `picked`, each with only
+ * those corrections, or every group whole where none is picked.
  */
-export function shownIn(picked: ReadonlySet<Verdict>, groups: readonly Group[] = GROUPS): readonly Group[] {
-  if (picked.size === 0) return groups
+export function shownIn(picked: Verdict | null, groups: readonly Group[] = GROUPS): readonly Group[] {
+  if (!picked) return groups
   return groups
-    .map(group => ({ ...group, corrections: group.corrections.filter(each => picked.has(each.verdict)) }))
+    .map(group => ({ ...group, corrections: group.corrections.filter(each => each.verdict === picked) }))
     .filter(group => group.corrections.length > 0)
+}
+
+/**
+ * The first correction in `groups` that did not hold, or the first one where
+ * every correction held.
+ */
+export function leading(groups: readonly Group[]): Correction | undefined {
+  const every = groups.flatMap(group => group.corrections)
+  return every.find(each => each.verdict !== 'held') ?? every[0]
 }

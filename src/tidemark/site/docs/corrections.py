@@ -18,7 +18,7 @@ from tomllib             import loads
 from typing              import ClassVar, Literal, Self
 
 from tidemark.analysis.matchup.comparison import Comparison
-from tidemark.site.docs.outputs           import Table
+from tidemark.site.docs.outputs           import Bullets, Table
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
 from tidemark.sources.services.schemas    import Fetched
@@ -189,6 +189,25 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
     The words each group opens on.
     """
 
+    LISTED: ClassVar[tuple[Verdict, ...]] = ("failed", "open", "none", "held")
+    """
+    The verdicts in the order the page lists them and the widget sets its bars.
+    """
+
+    MEANINGS: ClassVar[dict[Verdict, str]] = {
+        "failed" : "the correction failed a test it was held to or made a gauge worse",
+        "held"   : "the correction is carried by the issue or the page its entry links",
+        "none"   : "it has not run, or ran without a clear answer",
+        "open"   : (
+            "it passed some of its tests and waits on one more, or on cycles "
+            "the project has held back for it"
+        )
+    }
+    """
+    What each verdict means, written once for the page's list of verdicts and
+    the margin of each correction in its widget.
+    """
+
     ORDER: ClassVar[tuple[Group, ...]] = (
         "data", "every", "outside", "moved", "bath", "judging"
     )
@@ -317,6 +336,7 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
                 }
                 for key in self.ORDER
             },
+            "meanings" : self.MEANINGS,
             "order"    : list(self.ORDER),
             "verdicts" : self.VERDICTS
         }
@@ -331,6 +351,19 @@ class Corrections(BaseModel, extra="forbid", frozen=True):
             number: The issue's number.
         """
         return f"{Fetched.addresses()['Repository']}/issues/{number}"
+
+    def meant(self) -> str:
+        """
+        Writes the list of verdicts, each under its words and its meaning.
+        """
+        return str(
+            Bullets(
+                items = [
+                    f"{self.VERDICTS[verdict]} means {self.MEANINGS[verdict]}"
+                    for verdict in self.LISTED
+                ]
+            )
+        )
 
     @classmethod
     def shipped(cls) -> Self:
