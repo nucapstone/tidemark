@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Write the setting the sweep picks and the best setting under each transfer at each radius, the tables the package ships, from the sweep `tidemark run sweep` computes"
+
+tidemark tune "$@"

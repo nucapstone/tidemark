@@ -29,6 +29,7 @@ from tidemark.tooling.cli.present   import present
 from tidemark.tooling.cli.replay    import replay
 from tidemark.tooling.cli.run       import run
 from tidemark.tooling.cli.schedule  import schedule
+from tidemark.tooling.cli.tune      import tune
 from tidemark.tooling.cli.update    import update
 
 terminal = Terminal.shipped()
@@ -67,6 +68,7 @@ app.command(present)
 app.command(replay)
 app.command(run)
 app.command(schedule)
+app.command(tune)
 app.command(update)
 
 app["fetch"].command(coast)

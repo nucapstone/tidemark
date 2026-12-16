@@ -39,20 +39,37 @@ describe('the commands the figure of a fresh clone shows', () => {
 })
 
 describe('the tars a fresh clone unpacks', () => {
-  it('reads every tar the package pins, in the order the fetches a reader runs fill their places, then those no place holds', () => {
-    const file      = `${repoRoot(import.meta.url)}/src/tidemark/sources/swot/manifests/packs.json`
-    const assets    = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
-    const packs     = [...new Set(assets.filter(asset => asset.includes('.tar.zst')).map(packOf))]
-    const fetched   = FETCHED.flatMap(holding =>
-      packs.filter(pack => holding.built.some(key => key === PACKS[pack]?.from)).map(pack => [holding.key, pack]))
-    const unfetched = packs.filter(pack => PACKS[pack]?.from === null).map(pack => [null, pack])
-    const tars      = new Map(cloned.tars.map(tar => [packOf(tar.asset), tar.place]))
-    expect([...tars].map(([pack, place]) => [place, pack])).toStrictEqual([...fetched, ...unfetched])
+  it('reads every tar the package pins, in the order the services stand, then those no service builds', () => {
+    const file    = `${repoRoot(import.meta.url)}/src/tidemark/sources/swot/manifests/packs.json`
+    const assets  = Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { assets: object }).assets)
+    const pinned  = new Set(assets.filter(asset => asset.includes('.tar.zst')).map(packOf))
+    const packs   = Object.keys(PACKS).filter(pack => pinned.has(pack))
+    const built   = [...PUBLISHERS.map(publisher => publisher.key), null].flatMap(service =>
+      packs.filter(pack => PACKS[pack]!.from === service).map(pack => [service, pack]))
+    const tars    = new Map(cloned.tars.map(tar => [packOf(tar.asset), tar.from]))
+    expect([[...tars].map(([pack, from]) => [from, pack]), tars.size]).toStrictEqual([built, pinned.size])
+  })
+
+  it('fills the place of the service it is built from, and none for a tar no service builds', () => {
+    const tars  = tarsOf(['coops.tar.zst', 'coops-predictions.tar.zst', 'geoid.tar.zst'])
+    const place = FETCHED.find(holding => holding.built.includes('CO-OPS'))!.key
+    expect(tars.map(tar => [tar.name, tar.from, tar.place])).toStrictEqual([
+      ['NOAA stations', 'CO-OPS', place],
+      ['NOAA predictions', 'CO-OPS', place],
+      ['GEOID18', null, null]
+    ])
+  })
+})
+
+describe('the tars a release names', () => {
+  it('sets a service’s tars in the order `PACKS` names them, whatever order the package pins them in', () => {
+    expect(tarsOf(['usgs.tar.zst', 'coops-predictions.tar.zst', 'swot-expert.tar.zst', 'coops.tar.zst']).map(tar => tar.name))
+      .toStrictEqual(['NOAA stations', 'NOAA predictions', 'USGS gauges', 'Level 2 Expert'])
   })
 
   it('counts the pieces of one tar once, and leaves out a file that is no tar', () => {
     expect(tarsOf(['NOTICE.md', 'coast.tar.zst.1', 'coast.tar.zst.2']))
-      .toStrictEqual([{ asset: 'coast.tar.zst', name: 'coastline', place: null, tars: 1 }])
+      .toStrictEqual([{ asset: 'coast.tar.zst', from: null, name: 'coastline', place: null, tars: 1 }])
   })
 
   it('sets a pack’s manifest ahead of one run of its cycles, counted once each', () => {
@@ -60,14 +77,14 @@ describe('the tars a fresh clone unpacks', () => {
       'swot-expert.tar.zst', 'swot-expert-012.tar.zst.1', 'swot-expert-012.tar.zst.2', 'swot-expert-009.tar.zst'
     ]
     expect(tarsOf(assets)).toStrictEqual([
-      { asset: 'swot-expert.tar.zst', name: 'Level 2 Expert manifest', place: 'passes', tars: 1 },
-      { asset: 'swot-expert-009.tar.zst', name: 'Level 2 Expert cycles', place: 'passes', tars: 2 }
+      { asset: 'swot-expert.tar.zst', from: 'PO.DAAC', name: 'Level 2 Expert manifest', place: 'passes', tars: 1 },
+      { asset: 'swot-expert-009.tar.zst', from: 'PO.DAAC', name: 'Level 2 Expert cycles', place: 'passes', tars: 2 }
     ])
   })
 
   it('draws no manifest for a pack whose own tar the release does not name', () => {
     expect(tarsOf(['swot-expert-012.tar.zst', 'swot-expert-013.tar.zst.1']))
-      .toStrictEqual([{ asset: 'swot-expert-012.tar.zst', name: 'Level 2 Expert cycles', place: 'passes', tars: 2 }])
+      .toStrictEqual([{ asset: 'swot-expert-012.tar.zst', from: 'PO.DAAC', name: 'Level 2 Expert cycles', place: 'passes', tars: 2 }])
   })
 
   it('names the pack it pins no tar for', () => {

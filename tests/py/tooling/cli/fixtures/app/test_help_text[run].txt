@@ -147,8 +147,10 @@ anything.
 │ --max-cell-distance-m INT    The farthest in meters from a gauge the nearest │
 │                              wet cell of GoMOFS's grid sits for a head read  │
 │                              from GoMOFS to read the water there, 700 by     │
-│                              default, the spacing of that grid NOAA's GoMOFS │
-│                              page gives, so a gauge whose water the grid     │
+│                              default, the spacing of about 700 m NOAA's page │
+│                              on GoMOFS gives its grid, at                    │
+│                              https://tidesandcurrents.noaa.gov/ofs/gomofs/go │
+│                              mofs_info.html, so a gauge whose water the grid │
 │                              leaves dry, up a river or inside a harbor, is   │
 │                              refused rather than read off water the grid     │
 │                              does reach. [default: 700]                      │
@@ -255,8 +257,8 @@ anything.
 │                              'NWLON_8411060', 'NWLON_8413320',               │
 │                              'NWLON_8418150', 'NWLON_8419870']]              │
 │ --screen-deviations FLOAT    The most standard deviations the difference     │
-│                              between an ultrasonic gauge and its reference   │
-│                              at one instant may sit from the median of every │
+│                              between a low-cost gauge and its reference at   │
+│                              one instant may sit from the median of every    │
 │                              such difference for the air temperature fit to  │
 │                              keep the instant, 10 by default, each standard  │
 │                              deviation read as Gathered.deviation in         │

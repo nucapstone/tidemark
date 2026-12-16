@@ -5,12 +5,14 @@ anchor reaches it, the bad pass it will not follow, and the elevation it
 reads at each gauge held out.
 """
 
-from numpy        import isnan
+from numpy        import abs, isin, isnan, ones, zeros
+from numpy.linalg import solve
 from numpy.random import default_rng
 from polars       import DataFrame, col, concat
-from pytest       import approx, fixture
+from pytest       import approx, fixture, mark
+from scipy.sparse import diags_array
 
-from tidemark.analysis.network.fits import Network
+from tidemark.analysis.network.fits import FREEDOM, ITERATIONS, Network, TOLERANCE
 
 ANCHORS    = ("A", "B")
 ELEVATIONS = {
@@ -21,6 +23,54 @@ ELEVATIONS = {
     "E" : 4.0,
     "F" : -1.2
 }
+PRIORS = DataFrame(
+    {
+        "station"   : list(ANCHORS),
+        "elevation" : [ELEVATIONS[one] for one in ANCHORS],
+        "anchor"    : True,
+        "sigma"     : 0.01
+    }
+)
+
+
+def branched() -> DataFrame:
+    """
+    Builds 40 passes, the first 10 crossing `A`, `B`, and `C` and the rest
+    `C` and `G`, a gauge only `C` connects, each level the gauge's elevation
+    plus its pass's offset.
+    """
+    rng    = default_rng(5)
+    across = {
+        "A" : -50.0,
+        "B" : 40.0,
+        "C" : 10.0,
+        "G" : -20.0
+    }
+    rows = []
+
+    for index in range(40):
+        offset = 0.3 + rng.normal(0, 0.02)
+
+        for station in ("A", "B", "C") if index < 10 else ("C", "G"):
+            rows.append(
+                {
+                    "cross_track"  : across[station],
+                    "cycle_number" : index,
+                    "level"        : {**ELEVATIONS, "G": 3.0}[station] + offset,
+                    "pass_number"  : 1,
+                    "scale"        : 0.01,
+                    "station"      : station
+                }
+            )
+
+    return DataFrame(rows)
+
+
+def referenced(station: str) -> DataFrame:
+    """
+    Gives the reference a fold measures `station` against, its elevation.
+    """
+    return DataFrame({"elevation": [ELEVATIONS[station]], "station": [station]})
 
 
 @fixture(scope="module")
@@ -72,16 +122,21 @@ def network() -> Network:
             ) == 4)
         ).cast(float) * 5
     )
-    priors = DataFrame(
-        {
-            "station"   : list(ANCHORS),
-            "elevation" : [ELEVATIONS[one] for one in ANCHORS],
-            "anchor"    : True,
-            "sigma"     : 0.01
-        }
-    )
+    return Network(priors=PRIORS, rows=frame)
 
-    return Network(priors=priors, rows=frame)
+
+def test_a_draw_leaving_no_used_pass_reads_no_elevation(network: Network):
+    """
+    Asserts a held-out elevation is empty where the draw gives every used
+    pass a count of zero.
+    """
+    assert isnan(
+        network.held(
+            counts = zeros(network.system.count, dtype=int),
+            skip   = ["C"],
+            used   = network.used("C", None)
+        )
+    )
 
 
 def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():
@@ -90,41 +145,8 @@ def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():
     gauge only it connects reads only the first, since the others carry no
     zero point.
     """
-    rng  = default_rng(5)
-    rows = []
-
-    for index in range(40):
-        offset = 0.3 + rng.normal(0, 0.02)
-
-        for station in ("A", "B", "C") if index < 10 else ("C", "G"):
-            rows.append(
-                {
-                    "cross_track"  : {
-                        "A" : -50.0,
-                        "B" : 40.0,
-                        "C" : 10.0,
-                        "G" : -20.0
-                    }[station],
-                    "cycle_number" : index,
-                    "level"        : {**ELEVATIONS, "G": 3.0}[station] + offset,
-                    "pass_number"  : 1,
-                    "scale"        : 0.01,
-                    "station"      : station
-                }
-            )
-
-    held = Network(
-        priors = DataFrame(
-            {
-                "station"   : list(ANCHORS),
-                "elevation" : [ELEVATIONS[one] for one in ANCHORS],
-                "anchor"    : True,
-                "sigma"     : 0.01
-            }
-        ),
-        rows = DataFrame(rows)
-    ).held_out(
-        DataFrame({"elevation": [ELEVATIONS["C"]], "station": ["C"]}),
+    held = Network(priors=PRIORS, rows=branched()).held_out(
+        referenced("C"),
         resamples = 5,
         seed      = 1
     ).filter(col("station") == "C").row(0, named=True)
@@ -133,17 +155,28 @@ def test_a_gauge_held_out_reads_only_the_passes_reaching_an_anchor():
     assert held["elevation"] == approx(ELEVATIONS["C"], abs=0.02)
 
 
+def test_a_gauge_held_out_with_every_gauge_it_shares_a_pass_with_reads_nothing():
+    """
+    Asserts a gauge reads rows while the gauges it shares passes with stay
+    in the fit, and none once `places` holds each of them out with it.
+    """
+    branch = Network(priors=PRIORS, rows=branched())
+
+    assert branch.used("A", None).any()
+    assert not branch.used("A", {"A": "North", "B": "North", "C": "North"}).any()
+
+
 def test_a_gauge_sharing_no_pass_is_not_held_out(network: Network):
     """
     Asserts a gauge sharing no pass with another reads no held-out row.
     """
     held = network.held_out(
-        DataFrame({"elevation": [ELEVATIONS["F"]], "station": ["F"]}),
+        referenced("F"),
         resamples = 5,
         seed      = 1
     )
 
-    assert "F" not in held["station"].to_list()
+    assert held.is_empty()
 
 
 def test_a_held_out_anchor_reads_its_elevation_from_the_rest():
@@ -152,61 +185,16 @@ def test_a_held_out_anchor_reads_its_elevation_from_the_rest():
     and the target beside it on every pass, whatever passes the target
     shares with a gauge no anchor crosses.
     """
-    rng    = default_rng(5)
-    across = {
-        "A" : -50.0,
-        "B" : 40.0,
-        "C" : 10.0,
-        "G" : -20.0
-    }
-    rows = []
-
-    for index in range(40):
-        offset = 0.3 + rng.normal(0, 0.02)
-
-        for station in ("A", "B", "C") if index < 10 else ("C", "G"):
-            rows.append(
-                {
-                    "cross_track"  : across[station],
-                    "cycle_number" : index,
-                    "level"        : {**ELEVATIONS, "G": 3.0}[station] + offset,
-                    "pass_number"  : 1,
-                    "scale"        : 0.01,
-                    "station"      : station
-                }
-            )
-
-    references = DataFrame(
-        {"elevation": [ELEVATIONS[one] for one in ANCHORS], "station": list(ANCHORS)}
-    )
-    held = Network(
-        priors = references.with_columns(anchor=True, sigma=0.01),
-        rows   = DataFrame(rows)
-    ).held_out(references, resamples=5, seed=1).filter(col("station").is_in(ANCHORS))
+    held = Network(priors=PRIORS, rows=branched()).held_out(
+        PRIORS.select("elevation", "station"),
+        resamples = 5,
+        seed      = 1
+    ).filter(col("station").is_in(ANCHORS))
 
     assert held["elevation"].to_list() == approx(
         [ELEVATIONS[one] for one in held["station"]],
         abs = 0.02
     )
-
-
-def test_a_held_out_gauge_without_a_reference_has_no_coverage(network: Network):
-    """
-    Asserts a gauge missing from the references reads `None` for `reference`
-    and `covered`, while a gauge with one reads whether it falls inside
-    the interval.
-    """
-    held = network.held_out(
-        DataFrame({"elevation": [ELEVATIONS["C"]], "station": ["C"]}),
-        resamples = 20,
-        seed      = 1
-    )
-    rows = {row["station"]: row for row in held.iter_rows(named=True)}
-
-    assert rows["C"]["reference"] == ELEVATIONS["C"]
-    assert rows["C"]["covered"] is not None
-    assert rows["D"]["reference"] is None
-    assert rows["D"]["covered"] is None
 
 
 def test_a_pass_stated_uncertain_moves_no_elevation():
@@ -234,20 +222,10 @@ def test_a_pass_stated_uncertain_moves_no_elevation():
                 }
             )
 
-    network = Network(
-        priors = DataFrame(
-            {
-                "station"   : list(ANCHORS),
-                "elevation" : [ELEVATIONS[one] for one in ANCHORS],
-                "anchor"    : True,
-                "sigma"     : 0.01
-            }
-        ),
-        rows = DataFrame(rows)
-    )
-    fitted = network.fit(resamples=5, seed=1).filter(col("station") == "C")
-    held   = network.held_out(
-        DataFrame({"elevation": [ELEVATIONS["C"]], "station": ["C"]}),
+    network = Network(priors=PRIORS, rows=DataFrame(rows))
+    fitted  = network.fit(resamples=5, seed=1).filter(col("station") == "C")
+    held    = network.held_out(
+        referenced("C"),
         resamples = 5,
         seed      = 1
     ).filter(col("station") == "C")
@@ -293,6 +271,23 @@ def test_a_reference_outside_the_interval_is_not_covered(network: Network):
     assert held.filter(col("station") == "E")["covered"][0] is False
 
 
+def test_only_a_gauge_with_a_reference_is_held_out(network: Network):
+    """
+    Asserts a gauge missing from the references reads no held-out row, while
+    a gauge with one reads whether it falls inside the interval.
+    """
+    held = network.held_out(
+        referenced("C"),
+        resamples = 20,
+        seed      = 1
+    )
+    rows = {row["station"]: row for row in held.iter_rows(named=True)}
+
+    assert rows["C"]["reference"] == ELEVATIONS["C"]
+    assert rows["C"]["covered"] is not None
+    assert "D" not in rows
+
+
 def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
     network: Network
 ):
@@ -311,6 +306,57 @@ def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
 
     assert not unreached["placed"]
     assert isnan(unreached["elevation"])
+
+
+def test_the_gauges_at_one_place_are_held_out_together(network: Network):
+    """
+    Asserts a gauge held out names every gauge at its place and no other,
+    the gauge alone where it has none, and that the rows used are the
+    gauge's own.
+    """
+    places = {"A": "North", "B": "North", "C": "South"}
+
+    assert network.away(places=places, station="A") == ["A", "B"]
+    assert network.away(places=places, station="C") == ["C"]
+    assert network.away(places=places, station="D") == ["D"]
+    assert network.away(places=None, station="A") == ["A"]
+
+    used = network.used("C", places)
+
+    assert used.any()
+    assert not (used & (network.system.owner != network.system.stations.index(
+        "C"
+    ))).any()
+
+
+def test_the_gauges_at_the_held_out_place_stay_out_of_the_fit():
+    """
+    Asserts a gauge held out reads its elevation without the gauges at its
+    place, whose own anchor prior, 3 m from where its readings sit, would
+    otherwise move the offsets the elevation is read through.
+    """
+    priors = concat(
+        [
+            PRIORS,
+            DataFrame(
+                {
+                    "anchor"    : True,
+                    "sigma"     : 0.01,
+                    "elevation" : [ELEVATIONS["C"] + 3],
+                    "station"   : ["C"]
+                }
+            )
+        ],
+        how = "diagonal"
+    )
+    held = Network(priors=priors, rows=branched()).held_out(
+        referenced("A"),
+        places    = {"A": "North", "C": "North"},
+        resamples = 5,
+        seed      = 1
+    ).filter(col("station") == "A").row(0, named=True)
+
+    assert held["elevation"] == approx(ELEVATIONS["A"], abs=0.02)
 
 
 def test_the_held_out_elevation_is_read_from_the_rest(network: Network):
@@ -343,18 +389,80 @@ def test_the_intervals_have_width(network: Network):
     assert (fitted["high"] > fitted["low"]).all()
 
 
+@mark.parametrize(
+    ("seed", "skip", "tilted"),
+    [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
+    ids = [
+        "every pass", "passes drawn and a gauge left out",
+        "noisy tilted passes", "noisy tilted passes drawn and an anchor left out"
+    ]
+)
+def test_the_solve_matches_the_reweighted_normal_equations(
+    network : Network,
+    seed    : int | None,
+    skip    : tuple[str, ...],
+    tilted  : bool
+):
+    """
+    Asserts the elevations, offsets, and tilts equal those of the Student's
+    t reweighting over the whole design's normal equations, to 0.1
+    micrometer.
+    """
+    net    = network if tilted else Network(priors=PRIORS, rows=branched())
+    system = net.system
+    size   = len(system.stations)
+    data   = system.kind == 0
+    counts = None if seed is None else default_rng(seed).integers(
+        0,
+        3,
+        size = system.count
+    )
+    weight = 1 / system.sigma ** 2
+
+    if counts is not None:
+        weight[data] *= counts[system.passes[data]]
+
+    weight[
+        isin(system.owner, [system.stations.index(one) for one in skip])
+        & (system.kind < 2)
+    ] = 0
+
+    robust = ones(data.sum())
+    theta  = zeros(system.design.shape[1])
+
+    for _ in range(ITERATIONS):
+        used        = weight.copy()
+        used[data] *= robust
+        moved       = solve(
+            (system.design.T @ diags_array(used) @ system.design).toarray(),
+            system.design.T @ (used * system.response)
+        )
+        before, theta = theta, moved
+
+        if abs(moved[:size] - before[:size]).max() < TOLERANCE:
+            break
+
+        robust = (FREEDOM + 1) / (
+            FREEDOM + (
+                (system.response - system.design @ theta)[data] / system.sigma[data]
+            ) ** 2
+        )
+
+    assert net.solve(counts, skip=skip) == approx(theta, abs=1e-7)
+
+
 def test_the_only_anchor_is_not_held_out(network: Network):
     """
     Asserts the one anchor, held out, leaves no anchor to reach, so it reads
     no held-out row.
     """
     held = Network(priors=network.priors.head(1), rows=network.rows).held_out(
-        DataFrame({"elevation": [ELEVATIONS["A"]], "station": ["A"]}),
+        referenced("A"),
         resamples = 5,
         seed      = 1
     )
 
-    assert "A" not in held["station"].to_list()
+    assert held.is_empty()
 
 
 def test_the_tilt_is_fitted_across_the_swath():
@@ -391,17 +499,7 @@ def test_the_tilt_is_fitted_across_the_swath():
                 }
             )
 
-    tilted = Network(
-        priors = DataFrame(
-            {
-                "station"   : list(ANCHORS),
-                "elevation" : [ELEVATIONS[one] for one in ANCHORS],
-                "anchor"    : True,
-                "sigma"     : 0.01
-            }
-        ),
-        rows = DataFrame(rows)
-    )
+    tilted = Network(priors=PRIORS, rows=DataFrame(rows))
     fitted = tilted.fit(resamples=5, seed=1)
     held   = tilted.held_out(
         DataFrame(

@@ -43,6 +43,44 @@
         "reads": ["catalog"]
     },
     {
+        "kind" : "table",
+        "name" : "baseline",
+
+        "says":
+            "Takes each gauge's median residual, the single-gauge baseline the network fit is measured against",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores each gauge's median residual over its kept passes, each weighted by the inverse of its variance, with an interval from resampling whole passes, as a table with one row per gauge.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Take the weighted median of each gauge's residuals, resampling its passes whole for the interval",
+                "items"    : [],
+                "runs"     : ["Fitting.baseline"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "BaselineSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`passes` is 1 or more",
+                "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
+    },
+    {
         "kind"     : "object",
         "name"     : "catalog",
         "promises" : null,
@@ -233,12 +271,12 @@
         "name" : "correction",
 
         "says":
-            "Measures the share of a correction recomputing the speed of sound from the air temperature that the ultrasonic gauge's error carries",
+            "Measures the share of a correction recomputing the speed of sound from the air temperature that each low-cost gauge's error carries",
 
         "process": {
             "named"      : false,
             "summary"    :
-                "Stores the share of the full speed of sound correction the ultrasonic gauge's error carries, as a table with one row per gauge.",
+                "Stores the share of the full speed of sound correction each low-cost gauge's error carries, as a table with one row per gauge and reference.",
             "fetched"    : [],
             "operations" : []
         },
@@ -246,10 +284,12 @@
         "promises": {
             "model"     : "CorrectionSchema",
             "sentences" : [
-                "No two rows share a `station`", "`corrected_rmsd` is 0 or more",
-                "`distance_m` is 0 or more", "`rmsd` is 0 or more",
+                "No two rows share the same `station` and `reference`",
+                "`corrected_rmsd` is 0 or more",
+                "`distance_m` is 0 or more",
+                "`rmsd` is 0 or more",
                 "No column is ever empty",
-                "It carries exactly its 10 columns, each of its declared type"
+                "It carries exactly its 13 columns, each of its declared type"
             ]
         },
 
@@ -332,6 +372,46 @@
         },
 
         "reads": ["stations", "tracks"]
+    },
+    {
+        "kind" : "table",
+        "name" : "curves",
+
+        "says":
+            "Takes each gauge's convergence curve, how many passes its median needs",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores each gauge's median residual after its first passes, taken in time order and in random orders, as a table with one row per gauge, order, and count of passes.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Take the median over the first passes for each count of them, with an interval from resampling those passes, and over random orders of the passes the middle of the medians they give",
+                "items"    : [],
+                "runs"     : ["Fitting.curves"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "CurveSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `order`, and `n`",
+                "`n` is 1 or more",
+                "`order` is `random` or `time`",
+                "No column is ever empty",
+                "It carries exactly its 6 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
     },
     {
         "kind" : "table",
@@ -483,6 +563,99 @@
     },
     {
         "kind" : "table",
+        "name" : "fits",
+        "says" : "Fits the network to every kept pass at every gauge",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores the sensor elevation the network fits at every gauge, beside each pass's offset and tilt, as a table with one row per gauge.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Fit every gauge's sensor elevation, every pass's offset, and every pass's tilt together by Student's t reweighted least squares, the anchors holding the zero point",
+                "items"    : [],
+                "runs"     : ["Fitting.fits"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "FitSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`passes` is 1 or more",
+                "Only `elevation`, `high`, and `low` may be empty",
+                "It carries exactly its 7 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "fitting",
+        "promises" : null,
+
+        "says":
+            "Keeps each pass at every gauge the rows leave in, the one level each pass reads from where it holds two, as `Fitting.read` sets out",
+
+        "process": {
+            "named"      : false,
+            "summary"    :
+                "Lays the passes the network fit keeps out once, each beside the level its gauge's distance to water gives and the error the level carries, with the anchors holding the zero point and the elevation each gauge held out is measured against.",
+            "fetched"    : [],
+            "operations" : []
+        },
+
+        "reads": ["heights", "network_rows", "pairs", "residuals", "stations"]
+    },
+    {
+        "kind" : "table",
+        "name" : "folds",
+
+        "says":
+            "Holds each gauge out of the fit in turn, with the sensors at its place",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores the elevation each gauge reads with the gauges at its place held out of the fit, beside the elevation it is measured against and the single-gauge baseline's over the same passes, as a table with one row per gauge held out.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Fit the network without each gauge and the gauges at its place, read the gauge's elevation from its own passes beside the offsets and tilts the rest give them, and measure it against the zero point at an anchor",
+                "items"    : [],
+                "runs"     : ["Fitting.folds"],
+                "settings" : [
+                    {"default": 1000, "name": "resamples"},
+                    {"default": 0, "name": "seed"}
+                ]
+            }]
+        },
+
+        "promises": {
+            "model"     : "FoldSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`passes` is 1 or more",
+                "`role`, where filled, is `anchor` or `survey`",
+                "Only `covered`, `reference`, and `role` may be empty",
+                "It carries exactly its 11 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["fitting"]
+    },
+    {
+        "kind" : "table",
         "name" : "gaps",
 
         "says":
@@ -567,13 +740,13 @@
         "promises" : null,
 
         "says":
-            "Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps under `data/gauges/gomofs/` around each gauge a head read from GoMOFS reads, on every run",
+            "Takes a snapshot of GoMOFS's water level `tidemark fetch tides` keeps under `data/gauges/gomofs/` around each gauge `PipelineConfig.nowcasted` names, on every run",
 
         "process": {
             "named": false,
 
             "summary":
-                "Records a checksum of GoMOFS's water level around each gauge a head reads it at, so the heads step reruns when new hours arrive.",
+                "Records a checksum of GoMOFS's water level around each gauge a head reads it at and each gauge the sweep scores, so the heads and sweep steps rerun when new hours arrive.",
 
             "fetched": ["tidemark fetch tides"],
 
@@ -593,6 +766,20 @@
                         }
                     },
                     {"default": 50000, "name": "reach_m"},
+                    {
+                        "name"    : "scored_anchors",
+                        "default" : [
+                            "NWLON_8410140", "NWLON_8411060", "NWLON_8413320",
+                            "NWLON_8418150", "NWLON_8419870"
+                        ]
+                    },
+                    {
+                        "name"    : "spread_gauges",
+                        "default" : [
+                            "Hohonu_tide_Bath_ME", "Hohonu_tide_Machias_radar",
+                            "Hohonu_tide_Machias_ultrasonic"
+                        ]
+                    },
                     {"default": 10000, "name": "unsmoothed_reach_m"}
                 ]
             }]
@@ -730,7 +917,7 @@
         "name" : "heads",
 
         "says":
-            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.taken` keeps for it, which its height reduces",
+            "Reads the head of each pass at each gauge `PipelineConfig.heads` names, how far the water the pass's pixels see stands above the water at the gauge at the pass's instant, from the source each names, as `Heads` sets out. The pixels of a pass are the samples `Samples.referenced` reads for it, as the `heights` step reads the samples its height reduces, so a head read from `FES` or `GOMOFS` clips the pixels its height clips. No sample is read where no head reads from EC2015, FES, or GoMOFS",
 
         "process": {
             "named": false,
@@ -770,7 +957,7 @@
                                     "does"     :
                                         "Keep the samples each pass reduces to its height",
                                     "items"    : [],
-                                    "runs"     : ["Samples.taken"],
+                                    "runs"     : ["Samples.referenced"],
                                     "settings" : [
                                         {"default": 5000, "name": "radius_m"},
                                         {"default": 5, "name": "min_samples"}
@@ -795,25 +982,32 @@
                             ]
                         },
                         {
-                            "name"       : "GoMOFS",
+                            "name"       : "FES",
                             "operations" : [
                                 {
                                     "does"     :
-                                        "Keep the samples each pass reduces to its height",
+                                        "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
                                     "items"    : [],
-                                    "runs"     : ["Samples.taken"],
+                                    "runs"     : [
+                                        "Samples.referenced", "FrameChange.to_nad83",
+                                        "GeoidGrid.to_navd88"
+                                    ],
                                     "settings" : [
                                         {"default": 5000, "name": "radius_m"},
-                                        {"default": 5, "name": "min_samples"}
+                                        {"default": 5, "name": "min_samples"},
+                                        {"default": "navd88", "name": "reference"}
                                     ]
                                 },
                                 {
                                     "does"     :
-                                        "Refuse a gauge whose nearest wet cell of GoMOFS's grid lies past the farthest distance allowed, interpolate GoMOFS's hourly water level to the pass's instant, and take its median over the cells nearest the pass's pixels less its value at the cell nearest the gauge",
+                                        "Fit the tide to the gauge's own readings over the days its passes span, and reduce the FES2022 tide over the pixels the pass's height keeps the way the height reduces, less the fitted short-period tide at the gauge about its mean",
                                     "items"    : [],
                                     "runs"     : [
-                                        "Heads.gomofs", "GomofsNowcasts.nearest",
-                                        "GomofsNowcasts.levels"
+                                        "Heads.fes", "Heads.transferred",
+                                        "Waters.gauged", "Waters.watered",
+                                        "Waters.tide", "Tide.solved",
+                                        "Tide.tidal", "Gathered.clipped",
+                                        "Gathered.beside", "Gathered.center"
                                     ],
                                     "settings" : [
                                         {
@@ -826,7 +1020,54 @@
                                                 }
                                             }
                                         },
-                                        {"default": 700, "name": "max_cell_distance_m"}
+                                        {"default": null, "name": "clip_deviations"},
+                                        {"default": "median", "name": "reduction"}
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "name"       : "GoMOFS",
+                            "operations" : [
+                                {
+                                    "does"     :
+                                        "Keep the samples each pass reduces to its height, moved onto the reference as the height moves them",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Samples.referenced", "FrameChange.to_nad83",
+                                        "GeoidGrid.to_navd88"
+                                    ],
+                                    "settings" : [
+                                        {"default": 5000, "name": "radius_m"},
+                                        {"default": 5, "name": "min_samples"},
+                                        {"default": "navd88", "name": "reference"}
+                                    ]
+                                },
+                                {
+                                    "does"     :
+                                        "Refuse a gauge whose nearest wet cell of GoMOFS's grid lies past the farthest distance allowed, interpolate GoMOFS's hourly water level to the pass's instant, and reduce it over the cells nearest the pixels the pass's height keeps the way the height reduces, less its value at the cell nearest the gauge",
+                                    "items"    : [],
+                                    "runs"     : [
+                                        "Heads.gomofs", "Heads.transferred",
+                                        "Waters.refused", "Waters.gauged",
+                                        "Waters.watered", "GomofsNowcasts.nearest",
+                                        "GomofsNowcasts.levels", "Gathered.clipped",
+                                        "Gathered.beside", "Gathered.center"
+                                    ],
+                                    "settings" : [
+                                        {
+                                            "name"    : "heads",
+                                            "default" : {
+                                                "NWLON_8419870": {
+                                                    "fitted"  : null,
+                                                    "source"  : "noaa",
+                                                    "station" : "8423898"
+                                                }
+                                            }
+                                        },
+                                        {"default": 700, "name": "max_cell_distance_m"},
+                                        {"default": null, "name": "clip_deviations"},
+                                        {"default": "median", "name": "reduction"}
                                     ]
                                 }
                             ]
@@ -853,8 +1094,8 @@
         },
 
         "reads": [
-            "ec2015", "gomofs", "heights", "predictions",
-            "samples", "series", "stations"
+            "ec2015", "geoid", "gomofs", "heights",
+            "predictions", "samples", "series", "stations"
         ]
     },
     {
@@ -1351,6 +1592,53 @@
         },
 
         "reads": []
+    },
+    {
+        "kind" : "table",
+        "name" : "network_rows",
+
+        "says":
+            "Sets beside each pass the pairs hold, one at a time for each gauge whose series the fetch kept, how far across the swath the gauge sits, the sensor elevation its network applied and the distance to water its level implies, whether its published levels reach the water SWOT measures, and whether the lab records it damaged. A pass over a gauge sitting within 10 km of the nadir track or past 60 km from it holds no cross-track distance and is left out",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Stores what the network fit reads at each pass over each gauge beyond the pairs: how far across the swath the gauge sits, whether the gauge's levels reach the water SWOT measures, whether the lab records the gauge damaged, and the distance to water its readings imply.",
+
+            "fetched": [],
+
+            "operations": [
+                {
+                    "does"     :
+                        "Read the sensor elevation each gauge's network applied in each era between two changes to its sensor, the highest level its series reports where the sensor measures no distance, and subtract the gauge's level at the pass",
+                    "items"    : [],
+                    "runs"     : ["Sensing.zeros", "Sensing.rows"],
+                    "settings" : []
+                },
+                {
+                    "does"     :
+                        "Mark each gauge whose passes' median height sits outside the span of the levels it published, and each pass in a period the lab records the gauge as damaged or out of place",
+                    "items"    : [],
+                    "runs"     : ["Sensing.reaches", "Sensing.within"],
+                    "settings" : []
+                }
+            ]
+        },
+
+        "promises": {
+            "model"     : "RowSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, `pass_number`, and `product`",
+                "`cross_track` lies between −60 and 60",
+                "`half_swath`, where filled, is `left` or `right`",
+                "`product` is `l2` or `l3`",
+                "Only `half_swath` may be empty",
+                "It carries exactly its 10 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["heights", "pairs", "ratings", "series"]
     },
     {
         "kind" : "table",
@@ -1983,12 +2271,12 @@
         "name" : "sensitivity",
 
         "says":
-            "Sets out each term of the fit of the ultrasonic gauge's error against the air temperature, the hour of day, and the season",
+            "Sets out each term of the fit of each low-cost gauge's error against the air temperature, the hour of day, and the season",
 
         "process": {
             "named"      : false,
             "summary"    :
-                "Stores each term of the fit of the ultrasonic gauge's error against the air temperature, the hour, and the season, as a table with one row per term and gauge.",
+                "Stores each term of the fit of each low-cost gauge's error against the air temperature, the hour, and the season, as a table with one row per term, gauge, and reference.",
             "fetched"    : [],
             "operations" : []
         },
@@ -1996,12 +2284,13 @@
         "promises": {
             "model"     : "SensitivitySchema",
             "sentences" : [
-                "No two rows share the same `station` and `term`",
+                "No two rows share the same `station`, `reference`, and `term`",
                 "`explained` lies between 0 and 1",
+                "`reference_distance_m` is 0 or more",
                 "`residual_rmsd` is 0 or more",
                 "`term` is `air`, `hour_cosine`, `hour_sine`, `season_cosine`, `season_sine`, or `trend`",
-                "No column is ever empty",
-                "It carries exactly its 9 columns, each of its declared type"
+                "Only `sensor` may be empty",
+                "It carries exactly its 11 columns, each of its declared type"
             ]
         },
 
@@ -2070,12 +2359,12 @@
         "name" : "sizes",
 
         "says":
-            "Measures the daily and the seasonal size of the ultrasonic gauge's error across every reading and at the instants SWOT passes over it",
+            "Measures the daily and the seasonal size of each low-cost gauge's error across every reading and at the instants SWOT passes over it",
 
         "process": {
             "named"      : false,
             "summary"    :
-                "Stores the daily and the seasonal size of the ultrasonic gauge's fitted error across every reading and at the passes, as a table with one row per gauge and set of instants.",
+                "Stores the daily and the seasonal size of each low-cost gauge's fitted error across every reading and at the passes, as a table with one row per gauge, reference, and set of instants.",
             "fetched"    : [],
             "operations" : []
         },
@@ -2083,7 +2372,7 @@
         "promises": {
             "model"     : "SizeSchema",
             "sentences" : [
-                "No two rows share the same `station` and `sampled`",
+                "No two rows share the same `station`, `reference`, and `sampled`",
                 "`daily` is 0 or more",
                 "`readings` is 0 or more",
                 "`rmsd` is 0 or more",
@@ -2233,7 +2522,7 @@
             "named": true,
 
             "summary":
-                "Works out one SWOT water height per pass at each scored gauge under every setting the sweep's grid writes down, and its residual against the gauge's level. A run computes it only where it names it, since it takes about an hour.",
+                "Works out one SWOT water height per pass at each scored gauge under every setting the sweep's grid writes down, and its residual against the gauge's level. A run computes it only where it names it, since it takes hours.",
 
             "fetched": [],
 
@@ -2242,7 +2531,7 @@
                     "does"     :
                         "Gather the pixels within the widest radius of each anchor and each gauge scored by its spread, once, and move each onto NAVD 88",
                     "items"    : [],
-                    "runs"     : ["Sweep.read", "Grid.shipped"],
+                    "runs"     : ["Sweep.read", "Grid.shipped", "Grid.settings"],
                     "settings" : [
                         {
                             "name"    : "scored_anchors",
@@ -2261,6 +2550,16 @@
                     ]
                 },
                 {
+                    "does"     :
+                        "Fit the tide to each gauge's own readings for the FES2022 transfer, and read GoMOFS's water level at each pixel and at the gauge where GoMOFS reaches it",
+                    "items"    : [],
+                    "runs"     : [
+                        "Waters.gauged", "Waters.watered", "Waters.reaches",
+                        "Waters.refused", "Waters.tide", "Tide.tidal"
+                    ],
+                    "settings" : [{"default": 700, "name": "max_cell_distance_m"}]
+                },
+                {
                     "does"  :
                         "For each setting but its clip and its reduction, keep the pixels the heights step would keep, and stack every pass the default run pairs",
                     "items" : [],
@@ -2268,16 +2567,21 @@
                     "settings": []
                 },
                 {
-                    "does"  :
-                        "Clip and reduce every pass of the stack at once under each clip and reduction, interpolating linearly across the 50 pixels nearest the gauge, and subtract the level the default run pairs it with",
-                    "items" : [],
-                    "runs": ["Gathered.clipped", "Gathered.nearest", "Gathered.center"],
-                    "settings": []
+                    "does"     :
+                        "Clip and reduce every pass of the stack at once under each clip and reduction, interpolating linearly across the 50 pixels nearest the gauge, and subtract the level the default run pairs it with, or under a transfer the gauge's own level plus the median water the transfer sets over the pass's pixels less the water it sets at the gauge",
+                    "items"    : [],
+                    "runs"     : [
+                        "Gathered.clipped", "Gathered.nearest", "Gathered.center",
+                        "Sweep.leveled", "Sweep.level"
+                    ],
+                    "settings" : []
                 }
             ]
         },
 
-        "reads": ["geoid", "heights", "pairs", "samples", "stations"]
+        "reads": [
+            "geoid", "gomofs", "heights", "pairs", "samples", "series", "stations"
+        ]
     },
     {
         "kind" : "table",
@@ -2428,22 +2732,81 @@
         "reads": ["parts"]
     },
     {
-        "kind"     : "object",
-        "name"     : "warming",
-        "promises" : null,
+        "kind" : "table",
+        "name" : "transfers",
 
         "says":
-            "Differences the Machias ultrasonic series against the radar series beside it, which reads the distance to the water without sound, over the days the ultrasonic series holds, and reads that difference beside the air temperature at Cutler Farris Wharf, the nearest NOAA station. Where the fetch kept either Machias series, Cutler's water levels, or Cutler's air temperature not at all, each table is empty",
+            "Finds the best setting under each transfer at each radius, as `Pick.transfers` sets out",
 
         "process": {
             "named": false,
 
             "summary":
-                "Differences the Machias ultrasonic gauge against the radar gauge beside it, reads that difference beside the air temperature at Cutler Farris Wharf, and fits it against the air temperature, the hour of day, and the season.",
+                "Stores the setting of least network score under each transfer at each radius the sweep's grid reads beside it.",
+
+            "fetched": [],
+
+            "operations": [{
+                "does"     :
+                    "Read each setting's radius and transfer off the grid, and keep the least network score under each transfer at each radius",
+                "items"    : [],
+                "runs"     : ["Pick.laid", "Grid.transfer", "Pick.transfers"],
+                "settings" : []
+            }]
+        },
+
+        "promises": {
+            "model"     : "TransferSchema",
+            "sentences" : [
+                "No two rows share the same `transfer` and `radius_m`",
+                "`deviation`, where filled, is 0 or more",
+                "`error` is 0 or more",
+                "`passes` is 1 or more",
+                "`rms` is 0 or more",
+                "`setting` is 0 or more",
+                "`radius_m` is 1 or more",
+                "`transfer` is `fes`, `gomofs`, or `none`",
+                "Only `deviation` may be empty",
+                "It carries exactly its 9 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["sweep"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "warming",
+        "promises" : null,
+
+        "says":
+            "Differences the Machias ultrasonic series against the radar series beside it, which reads the distance to the water without sound, beside the air temperature at Cutler Farris Wharf, and differences each low-cost gauge the lab keeps, the Machias radar among them, against the nearest NOAA station holding an air temperature, beside that station's air temperature, once each series' fitted tide is out. A pair whose series the fetch did not keep, whose tide `Warming.between` cannot fit, or whose paired readings span less than `Warming.shortest` gives no rows",
+
+        "process": {
+            "named": false,
+
+            "summary":
+                "Differences the Machias ultrasonic gauge against the radar gauge beside it, and each low-cost gauge against its nearest NOAA station once both tides are out, and fits each difference against the station's air temperature, the hour of day, and the season.",
 
             "fetched": [],
 
             "operations": [
+                {
+                    "does"     :
+                        "Pair the Machias ultrasonic gauge with the radar beside the air temperature at Cutler Farris Wharf, and each low-cost gauge the lab keeps, the radar among them, with the nearest NOAA station holding an air temperature",
+                    "items"    : [],
+                    "runs"     : ["nearest", "located"],
+                    "settings" : []
+                },
+                {
+                    "does"     :
+                        "Take each gauge's fitted tide less the station's out of their difference, both left without the radiational constituents S1, SA, and SSA, after leaving out each reading a dry-bed gauge takes at its bed",
+                    "items"    : [],
+                    "runs"     : ["Warming.between", "Tide.predicted"],
+                    "settings" : [{
+                        "name"    : "dry_beds",
+                        "default" : ["Hohonu_tide_Fore_River_Portland_ME"]
+                    }]
+                },
                 {
                     "does"     :
                         "Pair the six-minute means of both series at each instant both keep beside an air temperature no NOAA check flagged, leave out each day a sensor change spans, and drop each difference further from the median than the screen's deviations",
@@ -2453,16 +2816,18 @@
                 },
                 {
                     "does"     :
-                        "Read the sensor's elevation from the level the ultrasonic gauge reports where it measures no distance, apart on each side of each of its sensor changes",
+                        "Read the sensor's elevation from the level the gauge reports where it measures no distance, apart on each side of each of its sensor changes, leaving it empty where the gauge reports no such level",
                     "items"    : [],
                     "runs"     : ["Warming.paired_from"],
                     "settings" : []
                 },
                 {
                     "does"     :
-                        "Fit the difference against the air temperature, the hour, the season, a trend, and a step at each sensor change, with an interval from resampling whole days",
+                        "Fit the difference against the air temperature, the hour, the season, a trend, and a step at each sensor change, with an interval from resampling whole days, wherever the paired readings span a year, the period of the seasonal term",
                     "items"    : [],
-                    "runs"     : ["Warming.sensitivity", "Warming.fitted"],
+                    "runs"     : [
+                        "Warming.between", "Warming.sensitivity", "Warming.fitted"
+                    ],
                     "settings" : [
                         {"default": 1000, "name": "resamples"},
                         {"default": 0, "name": "seed"}
@@ -2477,7 +2842,7 @@
                 },
                 {
                     "does"     :
-                        "Measure the share of a correction recomputing the speed of sound from the air temperature that the difference carries",
+                        "Measure the share of a correction recomputing the speed of sound from the air temperature that the difference carries, beside the trend and the steps and again beside the whole fit, wherever the sensor's elevation is known",
                     "items"    : [],
                     "runs"     : ["Warming.correction"],
                     "settings" : [
@@ -2488,6 +2853,6 @@
             ]
         },
 
-        "reads": ["heights", "series"]
+        "reads": ["heights", "ratings", "series", "stations"]
     }
 ]

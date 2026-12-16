@@ -14,6 +14,7 @@ from typing   import Annotated
 
 from tidemark.analysis.geodesy.motion     import MidasTable
 from tidemark.analysis.matchup.comparison import Comparison
+from tidemark.analysis.network.fitted     import Accuracy
 from tidemark.analysis.pipeline.graph     import Graph
 from tidemark.analysis.temperature.fitted import Temperature
 from tidemark.analysis.tides.fitted       import Tides
@@ -64,20 +65,19 @@ def compare(
     beside the tide's reading of the gauge, and the fit at each NOAA station
     set against the constants NOAA publishes, over NOAA's years and over
     stretches as long as each low-cost gauge's record. It rebuilds the air
-    temperature fit as well, meaning each term of the fit of an ultrasonic
+    temperature fit as well, meaning each term of the fit of a low-cost
     gauge's error against the air temperature, the hour, and the season,
     the daily and the seasonal size of that error across every reading and
     at the passes, and the share of the full speed of sound correction that
     error carries.
 
-    A table is read back from the analysis graph's cache wherever its code,
-    the data it reads, and the settings read as they did when a run computed
-    it. A rebuild closes on the folder it wrote beside the time the command
-    took, over a ledger naming each table's file, how many rows it holds,
-    what one row is, and a note read from the table, beneath which it counts
-    the steps it computed and the steps it read back. Where no pass pairs
-    with a gauge's level, it prints a failure line saying so and exits 1
-    without writing anything.
+    A table is read back from the analysis graph's cache as `tidemark run`
+    reads a step back. A rebuild closes on the folder it wrote beside the
+    time the command took, over a ledger naming each table's file, how many
+    rows it holds, what one row is, and a note read from the table, beneath
+    which it counts the steps it computed and the steps it read back. Where
+    no pass pairs with a gauge's level, it prints a failure line saying so
+    and exits 1 without writing anything.
 
     A rebuild also records in the package's `parts.json` every part of each
     SWOT file the samples and the nadir tracks are read from, each by name
@@ -101,14 +101,14 @@ def compare(
     naming `tidemark fetch swot` where the store lacks an Expert pass
     `digests.json` names, and on one where it lacks the `manifest.json` of
     a directory whose parts `digests.json` names, which `parts.json` records
-    beside them.
+    beside them. The two shares write every table bit for bit as one rebuild
+    on the same machine does.
 
     Under `--check`, `--only parts` hashes each SWOT part `parts.json`
     records, prints the failure line `--check` prints for each one
     missing or differing, and keeps the digest of each part it hashed in
     `data/swot/digests.json`. Under `--only tables` it computes the tables
-    from the samples table, the series, and the Expert passes the nadir
-    tracks come from, each of which it hashes, whether or not the store
+    from the same inputs, hashing each Expert pass, whether or not the store
     holds the other parts. It prints the failure lines `--check` prints for
     each such pass, each gauge, and the record itself, then one for each
     directory holding another part `data/swot/digests.json` does not name
@@ -168,6 +168,7 @@ def compare(
         handed = recorded if check else kept if only else None
         live   = Comparison.computed(graph, handed, update=only is None)
         tides  = Tides.computed(graph, handed, update=only is None)
+        held   = Accuracy.computed(graph, handed, update=only is None)
         warmed = Temperature.computed(graph, handed, update=only is None)
 
     if live.residuals.is_empty():
@@ -184,6 +185,7 @@ def compare(
     if kept:
         live.write()
         tides.write()
+        held.write()
         warmed.write()
         kept.write()
         shown.closed(
@@ -192,11 +194,13 @@ def compare(
                 [
                     *live.ledger.items,
                     *tides.ledger.items,
+                    *held.ledger.items,
                     *warmed.ledger.items,
                     *graph.ledger(
                         [
                             *Comparison.model_fields,
                             *Tides.model_fields,
+                            *Accuracy.model_fields,
                             *Temperature.model_fields
                         ]
                     ).items
@@ -211,6 +215,7 @@ def compare(
         [
             *Comparison.shipped().drift(live),
             *Tides.shipped().drift(tides),
+            *Accuracy.shipped().drift(held),
             *Temperature.shipped().drift(warmed)
         ]
     )

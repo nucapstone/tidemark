@@ -2,7 +2,7 @@
 
 Every request ***Tidemark*** sends to a public service is answered in that service's own shape, and the package reads each answer through a typed record, a [Pydantic](https://docs.pydantic.dev/) model that names the fields it expects and refuses a response that lacks one. A service that renames a field therefore stops a rebuild or a fetch with an error naming the field, rather than writing an empty column into a [table](index.md) the package keeps.
 
-[Inside the Station Catalog](stations.md#the-services), [The Gauge Series](series.md#fetching-the-series), and [The Satellite Passes](swot.md) say what each service is for, and the table below names the records each one answers through, written from the declaration in `tidemark.site.docs.holdings` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+[Inside the Station Catalog](stations.md#the-services), [The Gauge Series](series.md#fetching-the-series), and [The Satellite Passes](swot.md) say what each service is for, and the table below, written by [`mise run docs:render`](../reproduce/tasks.md#docs) from the declaration in `tidemark.site.docs.holdings`, names the records each one answers through.
 
 <!-- tidemark-services -->
 
