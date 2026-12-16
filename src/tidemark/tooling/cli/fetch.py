@@ -411,18 +411,13 @@ def gauges(
     catalog = Catalog.shipped()
     page    = documented("reproduce/commands#tidemark-fetch-gauges")
 
-    if unlisted := catalog.unlisted(*gauges):
-        shown.errors.print(
-            *(
-                Failure(
-                    item    = name,
-                    link    = page,
-                    problem = "not in the station catalog",
-                    remedy  = "mise run data:fetch:gauges -- GAUGE"
-                )
-                for name in unlisted
-            ),
-            Choices(names=tuple(catalog.stations[KEY]), word="Gauges")
+    if missing := catalog.unlisted(*gauges):
+        unlisted(
+            catalog = catalog,
+            link    = page,
+            missing = missing,
+            remedy  = "mise run data:fetch:gauges -- GAUGE",
+            shown   = shown
         )
         return 1
 
@@ -1220,14 +1215,26 @@ def tides(
     """
     shown    = screen()
     settings = config or PipelineConfig()
-    catalog  = Catalog.shipped().stations
-    database = TidalDatabase.over(config=settings)
+    catalog  = Catalog.shipped()
+    gauges   = settings.nowcasted
+
+    if missing := catalog.unlisted(*gauges):
+        unlisted(
+            catalog = catalog,
+            missing = missing,
+            remedy  = "mise run data:fetch:tides",
+            link    = documented("reproduce/commands#tidemark-fetch-tides"),
+            shown   = shown
+        )
+        return 1
+
+    database = TidalDatabase.over(catalog=catalog, config=settings)
     stations = [
-        CoopsPredictions(station=station) for station in predicted(settings, catalog)
+        CoopsPredictions(station=station)
+        for station in predicted(settings, catalog.stations)
     ]
     nowcasts = [
-        GomofsNowcasts.over(settings, station, catalog)
-        for station in settings.nowcasted
+        GomofsNowcasts.over(settings, station, catalog.stations) for station in gauges
     ]
     looks = Schedule.shipped().looks if nowcasts else None
 
@@ -1264,3 +1271,29 @@ def tides(
     )
 
     return 0
+
+
+def unlisted(
+    catalog : Catalog,
+    missing : Sequence[str],
+    shown   : Screen,
+    *,
+    link    : str,
+    remedy  : str
+):
+    """
+    Prints one failure for each gauge in `missing`, followed by the keys the
+    station `catalog` lists.
+    """
+    shown.errors.print(
+        *(
+            Failure(
+                item    = name,
+                link    = link,
+                problem = "not in the station catalog",
+                remedy  = remedy
+            )
+            for name in missing
+        ),
+        Choices(names=tuple(catalog.stations[KEY]), word="Gauges")
+    )
