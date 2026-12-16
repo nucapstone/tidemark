@@ -88,7 +88,7 @@ run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d 
 timeout     = "5s"
 
 [env]
-AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf CVE-2026-147483" # GHSA-fc5q-39xc-vjpf is a ReDoS in picomatch, reached only through the site's development tools, and CVE-2026-147483 is in python 3.15.3, the newest 3.15 release, and no release fixes either
+AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf CVE-2026-147483" # A ReDoS in picomatch, reached only through the site's development tools, and a response splitting in python 3.15.3's `http.client`, each with no release that fixes it
 BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 BUN_RELEASE_AGE           = "259200" # The seconds Bun holds a new release back through `--minimum-release-age`, three days like `exclude-newer` in `pyproject.toml`
 HOOKS_STATE_DIR           = "{{config_root}}/.cache/ledger"
