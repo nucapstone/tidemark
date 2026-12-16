@@ -729,7 +729,7 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 @mark.data
 @mark.parametrize(
     "written",
-    ["opened", "biased", "published", "stepped", "brook", "dropped"]
+    ["opened", "biased", "published", "stepped", "settled", "brook", "dropped"]
 )
 def test_each_paragraph_states_the_shipped_numbers(
     catalog    : Catalog,
@@ -855,6 +855,40 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             "stepped",
             "onto the level after it, up by",
             id = "leveled up"
+        ),
+        param(
+            "hourly",
+            STEPPED,
+            {"level_navd88": col("level_navd88") + 2},
+            "settled",
+            "The level after the rise holds near one height. Its monthly mean "
+            "above Cutler Farris Wharf's stays between 247.5",
+            id = "monthly means raised"
+        ),
+        param(
+            "hourly",
+            STEPPED & (col("time") >= utc(2026, 4, 10)),
+            {"level_navd88": col("level_navd88") - 0.1},
+            "settled",
+            "read 8.2 cm lower than the 90 days before, a second step "
+            "`changes.toml` does not record",
+            id = "windows crossed"
+        ),
+        param(
+            "hourly",
+            STEPPED & (col("time") >= utc(2026, 4, 10)),
+            {"level_navd88": col("level_navd88") - 0.1},
+            "settled",
+            "The level after the drop does not hold one height.",
+            id = "windows crossed, level unheld"
+        ),
+        param(
+            "hourly",
+            STEPPED & (col("time").dt.month() == 8),
+            {"level_navd88": col("level_navd88") + 0.2},
+            "settled",
+            "apart from July at 55.3 cm and August at",
+            id = "second month apart"
         ),
         param(
             "traces",

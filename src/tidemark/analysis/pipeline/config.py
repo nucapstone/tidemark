@@ -666,7 +666,10 @@ class PipelineConfig(
     """
     The head of each gauge whose pixels see other water than the gauge
     does, by its key in the station catalog, added to the gauge's level at
-    each pass, every other gauge's level standing as it reads.
+    each pass in the matchup, and so in the median residuals the network
+    fit's baseline and curves take, every other gauge's level standing as
+    it reads, whereas the network fit's elevations read each level
+    without its head.
     The default sets Seavey Island, which sits up the Piscataqua from the
     river mouth its pixels see, on NOAA's predicted tide at Fort Point,
     8423898, a harmonic station NOAA removed in April 2020 whose constants,
