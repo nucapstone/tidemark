@@ -48,3 +48,32 @@ export function ping(part: SVGElement, at: number, r0: number, r1: number, lengt
   part.setAttribute('r', fx(lerp(r0, r1, cubicOut(q))))
   part.setAttribute('opacity', fx(q < 1 && at > 0 ? 0.9 * (1 - q) * clamp(q * 8) : 0))
 }
+
+/**
+ * A stroke drawn along its length to progress `p`, for a part whose
+ * `pathLength` is one.
+ */
+export function drawn(part: SVGElement, p: number): void {
+  part.setAttribute('stroke-dasharray', '1')
+  part.setAttribute('stroke-dashoffset', (1 - clamp(p)).toFixed(3))
+  part.setAttribute('opacity', p > 0 ? '1' : '0')
+}
+
+/**
+ * A part scaled `sx` across and `sy` down about the point (`ox`, `oy`), shown
+ * once either is above zero.
+ */
+export function scaled(part: SVGElement, sx: number, sy: number, ox: number, oy: number): void {
+  part.setAttribute('transform', `translate(${fx(ox)} ${fx(oy)}) scale(${Math.max(sx, 1e-3).toFixed(3)} ${Math.max(sy, 1e-3).toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`)
+  part.setAttribute('opacity', sx > 0 && sy > 0 ? '1' : '0')
+}
+
+/**
+ * A part popped in about (`ox`, `oy`) at progress `p`, growing from `from` of
+ * its size as it fades in.
+ */
+export function popped(part: SVGElement, p: number, from: number, ox: number, oy: number): void {
+  const k = from + (1 - from) * p
+  part.setAttribute('transform', `translate(${fx(ox)} ${fx(oy)}) scale(${k.toFixed(3)}) translate(${fx(-ox)} ${fx(-oy)})`)
+  part.setAttribute('opacity', clamp(p * 3).toFixed(2))
+}
