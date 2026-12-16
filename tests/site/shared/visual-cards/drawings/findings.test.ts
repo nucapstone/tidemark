@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { centimeters } from '../../../../../docs/.vitepress/lib/shared/common/lengths.ts'
+import * as compare  from '../../../../../docs/.vitepress/lib/shared/comparison/passes.ts'
 import * as found      from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
-import { portland, traced } from '../../../../../docs/.vitepress/lib/shared/visual-cards/drawings/findings.ts'
+import { compared, portland, traced } from '../../../../../docs/.vitepress/lib/shared/visual-cards/drawings/findings.ts'
 import { contextOf }   from '../../../../../docs/.vitepress/lib/shared/visual-cards/frame/kit.ts'
 import { KIT }         from '../../../common/preview/preview.ts'
 
@@ -43,5 +44,25 @@ describe('the Portland, Pass by Pass card', () => {
     portland([0, 0, 800, 600], context)
     expect(words.mock.calls.map(([content]) => content))
       .toContain(`Offset ${centimeters(found.offsetOf(traces), { signed: true })}`)
+  })
+})
+
+/**
+ * The number `name` holds in `rect`, or 1 where it holds none.
+ */
+const read = (rect: string, name: string): number => Number(new RegExp(`${name}="([\\d.]+)"`, 'u').exec(rect)?.[1] ?? 1)
+
+/**
+ * The height and opacity the preview draws a column to for `each`, in a card 600 tall.
+ */
+const columnOf = (each: compare.Target): number[] => {
+  const needed = each.needed(compare.GOAL)
+  return [Math.max(1.5, Number((490 * (needed ?? each.at) / compare.MOST).toFixed(2))), needed === null ? 0.3 : 1]
+}
+
+describe('the preview of the passes each target needs', () => {
+  it('draws a column to each count at the opening goal, faint where the target never settles', () => {
+    const rects = [...compared([0, 0, 800, 600], contextOf(KIT)).matchAll(/<rect[^>]*>/gu)].map(each => each[0])
+    expect(rects.map(rect => [read(rect, 'height'), read(rect, 'fill-opacity')])).toStrictEqual(compare.TARGET_LIST.map(columnOf))
   })
 })
