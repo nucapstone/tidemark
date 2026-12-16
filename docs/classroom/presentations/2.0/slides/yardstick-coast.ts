@@ -30,14 +30,14 @@ const NAME_AT: Record<string, readonly [number, number]> = {
 }
 
 /**
- * The shore on the site's plate with its edges feathered out, over the sea's
- * wash.
+ * The shore on the site's plate inside `box` with its edges feathered out by
+ * `blur`, over the sea's wash.
  */
-function shore(sc: Scene) {
-  const ch = site.plate(sc, [...BOX], 26)
+export function feathered(sc: Scene, box: readonly [number, number, number, number], blur: number) {
+  const ch = site.plate(sc, [...box], 26)
   const id = sc.id('feather')
-  const [x, y, width, height] = BOX
-  ch.defs.insertAdjacentHTML('beforeend', `<filter id="${id}f" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="22"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff" filter="url(#${id}f)"/></mask>`)
+  const [x, y, width, height] = box
+  ch.defs.insertAdjacentHTML('beforeend', `<filter id="${id}f" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${blur}"/></filter><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff" filter="url(#${id}f)"/></mask>`)
   ch.group.setAttribute('mask', `url(#${id}m)`)
   ch.group.classList.add('tk-ys-coast')
   return ch
@@ -62,7 +62,7 @@ function head(sc: Scene, ch: site.Plated, parent: Element, index: number) {
  * leaving the bridge at `out`.
  */
 export function coast(sc: Scene, out: number) {
-  const ch    = shore(sc)
+  const ch    = feathered(sc, BOX, 22)
   const heads = ANCHORS.map((_, index) => head(sc, ch, sc.svg, index))
   const bar   = heads[2]!
   return {
