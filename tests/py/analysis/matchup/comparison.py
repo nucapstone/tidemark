@@ -869,7 +869,7 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             STEPPED & (col("time") >= utc(2026, 4, 10)),
             {"level_navd88": col("level_navd88") - 0.1},
             "settled",
-            "cm lower than the 90 days before",
+            "read 8.2 cm lower than the 90 days before",
             id = "windows crossed"
         ),
         param(

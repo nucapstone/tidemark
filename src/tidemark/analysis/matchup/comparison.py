@@ -49,25 +49,6 @@ The key the catalog files the NOAA station at Portland under, whose level the
 offsets page draws against each pass over it.
 """
 
-GAP = (col("level_navd88") - col("neighbor_navd88")) * 100
-"""
-The height of a gauge's hourly level above its neighbor's, in centimeters.
-"""
-
-MIDPOINT = datetime(2026, 4, 10, tzinfo=UTC)
-"""
-The instant `Comparison.settled` centers its two windows of 90 days on,
-which falls within the spring decline the page weighs at Town Pier in
-Jonesport.
-"""
-
-SETTLED = 3
-"""
-The centimeters a month's mean may stand from the median of the months for
-`Comparison.settled` to count it with them, the bound the page sets on how
-far the quarters of a steady gauge's span lie apart.
-"""
-
 LEVEL_SPAN = 8
 """
 The hours each span of the levels `Comparison.leveled` writes covers, which
@@ -1013,10 +994,10 @@ class Comparison(ComparedTables):
         """
         Writes the paragraph the statistics page sets after each gauge whose
         level stepped, on the level it holds afterward, giving the lowest
-        and the highest of the monthly means of the gauge's level less the
-        neighbor's over the months between the step's and the record's last,
-        beside each month whose mean stands more than `SETTLED` from their
-        median, and how far the 90 days after `MIDPOINT` read from the 90
+        and the highest of the monthly means of the gauge's level less
+        the neighbor's over the months between the step's and the record's
+        last, beside each month whose mean stands more than 3 cm from their
+        median, and how far the 90 days after 2026-04-10 read from the 90
         days before.
 
         Args:
@@ -1026,10 +1007,14 @@ class Comparison(ComparedTables):
         sides = self.sides(catalog, neighbors)
 
         def written(entry: Neighbor) -> str:
-            place = sides.filter(col(KEY) == entry.station)["neighbor_place"][0]
-            gaps  = (
+            before, after = sides.filter(col(KEY) == entry.station).to_dicts()
+            place         = before["neighbor_place"]
+            midpoint      = datetime(2026, 4, 10, tzinfo=UTC)
+            gaps          = (
                 self.hourly.filter(col(KEY) == entry.station)
-                    .with_columns(gap=GAP)
+                    .with_columns(
+                        gap = (col("level_navd88") - col("neighbor_navd88")) * 100
+                    )
                     .sort("time")
             )
             months = (
@@ -1041,7 +1026,7 @@ class Comparison(ComparedTables):
                         col("time") < col("time").max()
                     )
             )
-            far   = (col("mean") - months["mean"].median()).abs() > SETTLED
+            far   = (col("mean") - months["mean"].median()).abs() > 3
             apart = months.filter(far)
             kept  = months.filter(~far)["mean"]
             span  = timedelta(days=90)
@@ -1051,12 +1036,14 @@ class Comparison(ComparedTables):
                     col("time").is_between(since, until, closed="left")
                 )["gap"].mean()
 
-            moved = over(MIDPOINT, MIDPOINT + span) - over(MIDPOINT - span, MIDPOINT)
+            moved = over(midpoint, midpoint + span) - over(midpoint - span, midpoint)
             first, last = months["time"].min(), months["time"].max()
             higher      = "higher" if moved > 0 else "lower"
+            stepped     = "drop" if before["gap"] > after["gap"] else "rise"
 
             return (
-                f"The level after the drop holds near one height. Its monthly mean "
+                f"The level after the {stepped} holds near one height. "
+                    f"Its monthly mean "
                     f"above {place}'s stays between {self.said(kept.min())} and "
                     f"{self.said(kept.max())} cm from {first:%B %Y} through "
                     f"{last:%B %Y}"
@@ -1071,10 +1058,16 @@ class Comparison(ComparedTables):
                     if apart.height
                     else ""
                 )
-                + f". The 90 days after {MIDPOINT:%Y-%m-%d} read "
+                + f". The 90 days after {midpoint:%Y-%m-%d} read "
                     f"{self.said(abs(moved))} cm {higher} than "
-                    f"the 90 days before, so `changes.toml` records the one step on "
+                    f"the 90 days before, "
+                + (
+                    f"so `changes.toml` records the one step on "
                     f"{entry.shifted:%Y-%m-%d} and no second."
+                    if abs(moved) <= 3
+                    else f"more than the one step on {entry.shifted:%Y-%m-%d} "
+                        f"in `changes.toml` accounts for."
+                )
             )
 
         return "\n\n".join(
@@ -1131,7 +1124,7 @@ class Comparison(ComparedTables):
         ).floor().clip(upper_bound=3)
         hours = (
             neighbors.sided(self.hourly.drop("neighbor"))
-            .with_columns(gap=GAP)
+            .with_columns(gap=(col("level_navd88") - col("neighbor_navd88")) * 100)
             .with_columns(quarter=quarter.over(KEY, "side"))
             .with_columns(quarterly=col("gap").mean().over(KEY, "side", "quarter"))
             .group_by(KEY, "neighbor", "side")
