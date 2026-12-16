@@ -204,6 +204,10 @@ copyrights = ["Copyright 2010-2021 Mike Bostock"]
 packages   = ["d3-random"]
 
 [[licenses.ISC.holders]]
+copyrights = ["Copyright 2021 Mike Bostock"]
+packages   = ["internmap"]
+
+[[licenses.ISC.holders]]
 copyrights = ["Copyright (c) 2026 Lucide Icons and Contributors"]
 embedded   = true
 packages   = ["vitepress"]

@@ -65,4 +65,4 @@ Where a pass crosses a gauge, SWOT's water surface elevation $h_S$ and the gauge
 
 [^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
 
-[^thompson1936]: Thompson 1936. "On Confidence Ranges for the Median and Other Expectation Distributions for Populations of Unknown Distribution Form." *The Annals of Mathematical Statistics* 7 (3): 122–128. <https://doi.org/10.1214/aoms/1177732502>
+[^thompson1936]: Thompson 1936. "On Confidence Ranges for the Median and Other Expectation Distributions for Populations of Unknown Distribution Form." *The Annals of Mathematical Statistics* 7(3): 122–128. <https://doi.org/10.1214/aoms/1177732502>
