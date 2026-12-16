@@ -876,6 +876,14 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
         ),
         param(
             "hourly",
+            STEPPED & (col("time") >= utc(2026, 4, 10)),
+            {"level_navd88": col("level_navd88") - 0.1},
+            "settled",
+            "The level after the drop does not hold one height.",
+            id = "windows crossed, level unheld"
+        ),
+        param(
+            "hourly",
             STEPPED & (col("time").dt.month() == 8),
             {"level_navd88": col("level_navd88") + 0.2},
             "settled",
