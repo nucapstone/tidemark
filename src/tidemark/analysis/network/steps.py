@@ -56,6 +56,7 @@ from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
 )
 @checked
 def network_rows(
+    config  : PipelineConfig,
     heights : PassHeightFrame,
     pairs   : PairFrame,
     ratings : Ratings,
@@ -71,6 +72,7 @@ def network_rows(
     distance and is left out.
 
     Args:
+        config: The order in which each pass takes the available levels.
         heights: The height each pass gives at each gauge, holding how far
                  across the swath the gauge sits.
         pairs: Each pass paired with its gauge's level.
@@ -81,7 +83,7 @@ def network_rows(
     changes = Changes.shipped()
     damaged = ratings.damaged
     held    = fetched(series)
-    paired  = PassHeightSchema.preferred(pairs)
+    paired  = PassHeightSchema.preferred(pairs, config.levels[0])
 
     def read(station: str) -> DataFrame:
         """
@@ -134,6 +136,7 @@ def network_rows(
     )
 )
 def fitting(
+    config       : PipelineConfig,
     heights      : PassHeightFrame,
     network_rows : RowFrame,
     pairs        : PairFrame,
@@ -145,6 +148,7 @@ def fitting(
     pass reads from where it holds two, as `Fitting.read` sets out.
 
     Args:
+        config: The order in which each pass takes the available levels.
         heights: The height each pass gives at each gauge, whose uncertainty
                  is the pass's spread.
         network_rows: What the fits read at each pass beyond the pairs.
@@ -153,7 +157,7 @@ def fitting(
         stations: Every gauge the catalog holds.
     """
     return Fitting.read(
-        pairs = PassHeightSchema.preferred(pairs).join(
+        pairs = PassHeightSchema.preferred(pairs, config.levels[0]).join(
             heights.select(*READ, "product", spread="uncertainty"),
             on = [*READ, "product"]
         ),
