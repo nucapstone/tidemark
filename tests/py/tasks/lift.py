@@ -6,12 +6,14 @@ case reaches a registry or changes a file.
 """
 
 from common.tasks     import TaskLoader
+from datetime         import UTC, datetime, timedelta
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, param
 from syrupy.assertion import SnapshotAssertion
+from time_machine     import TimeMachineFixture
 from types            import ModuleType
 
-from tidemark.tooling.repo.lifts import Attempt, Lift, Lifts, Packages, Tools, Trial
+from tidemark.tooling.repo.lifts import Attempt, Lift, Lifts, Packages, Tools, Trial, Waiting
 
 CYCLOPTS = Lift(
     current = "4.25.2",
@@ -184,3 +186,76 @@ def test_the_write_names_the_rebuild_a_moved_interpreter_needs(
     lifted[0].main(hold=hold, write=True)
 
     assert ("mise x -- uv venv --clear" in capsys.readouterr().out) is hint
+
+
+def test_a_newer_waiting_release_leaves_the_eligible_lift_and_holds_in_place(
+    capsys      : CaptureFixture[str],
+    lifted      : tuple[ModuleType, list],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that the task prints both tables before applying the holds and
+    writes only the eligible release.
+    """
+    later = Waiting(
+        eligible=None, pin=CYCLOPTS.model_copy(update={"newest": "5.1.2"})
+    )
+    monkeypatch.setattr(
+        Lifts,
+        "read",
+        classmethod(
+            lambda cls: cls(
+                found = (
+                    Packages(lifts=(CYCLOPTS,), waiting=(later,)),
+                    Tools(lifts=(PYTHON,))
+                )
+            )
+        )
+    )
+
+    assert lifted[0].main(hold=("python",), trial=True, write=True) == 0
+    out = capsys.readouterr().out
+    assert "\n\n Pin " in out
+    assert all(
+        cell in out
+        for cell in ("Days", "Clears", "python", "5.1.1", "5.1.2", "unknown")
+    )
+    assert lifted[1] == [
+        ("tried", Path(".cache/lift")),
+        ("write", (Path.cwd(), ("cyclopts",)))
+    ]
+
+
+def test_waiting_alone_reports_once_without_a_trial_or_write(
+    capsys       : CaptureFixture[str],
+    lifted       : tuple[ModuleType, list],
+    monkeypatch  : MonkeyPatch,
+    time_machine : TimeMachineFixture
+):
+    """
+    Asserts that the only newer release waits in its own table and never
+    reaches a trial or write while it waits.
+    """
+    now = datetime(2026, 10, 6, 12, tzinfo=UTC)
+    time_machine.move_to(now, tick=False)
+    release = Waiting.for_pin(
+        CYCLOPTS.model_copy(update={"released": now - timedelta(days=1)}),
+        timedelta(days=3)
+    )
+    monkeypatch.setattr(
+        Lifts,
+        "read",
+        classmethod(
+            lambda cls: cls(found=(Packages(lifts=(), waiting=(release, release)),))
+        )
+    )
+
+    assert lifted[0].main(trial=True, write=True) == 0
+    out = capsys.readouterr().out
+    assert "Every pin" not in out
+    assert "Eligible (UTC)" in out
+    assert out.count("5.1.1") == 1
+    assert [cell.strip() for cell in out.splitlines()[-1].split("|")] == [
+        "cyclopts", "uv", "uv.lock", "4.25.2", "5.1.1", "2026-10-08T12:00:00Z"
+    ]
+    assert lifted[1] == []
