@@ -26,6 +26,16 @@ export const prog = (seconds: number, length: number, inOut = false): number => 
 }
 
 /**
+ * The value `p` of the way along `stops`, which are spread evenly over the
+ * motion and joined by straight lines.
+ */
+export function keyed(stops: readonly number[], p: number): number {
+  const at   = clamp(p) * (stops.length - 1)
+  const from = Math.min(Math.floor(at), stops.length - 2)
+  return lerp(stops[from]!, stops[from + 1]!, at - from)
+}
+
+/**
  * A part faded in over progress `p`.
  */
 export const show = (part: SVGElement, p: number): void => part.setAttribute('opacity', fx(clamp(p)))

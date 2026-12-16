@@ -1,0 +1,83 @@
+/* Slide 8 of the 2.0 talk, a small, steady offset: the five anchors each in a hue a part takes from its
+   own --ys and --ys-text, the bridge's two scenes on one water line, and the chart's band, rule, and
+   median figures. */
+
+@utility tk-yardstick {
+  & .tk-ys-fill { fill: var(--ys); }
+
+  & .tk-ys-ring {
+    fill         : none;
+    stroke       : var(--ys);
+    stroke-width : 2;
+  }
+
+  & .tk-ys-ink {
+    fill            : none;
+    stroke          : var(--tm-ink);
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+  }
+
+  & .tk-ys-water {
+    fill           : none;
+    stroke         : var(--toronto);
+    stroke-linecap : round;
+  }
+
+  & .tk-ys-halo {
+    fill           : none;
+    stroke         : var(--tm-page);
+    stroke-linecap : round;
+  }
+
+  & .tk-ys-rule {
+    fill   : none;
+    stroke : var(--tm-rule);
+  }
+
+  & .tk-ys-sea { fill: color-mix(in srgb, var(--toronto) 14%, transparent); }
+
+  & .tk-ys-band { fill: color-mix(in srgb, var(--toronto) 9%, transparent); }
+
+  & .tk-ys-staff {
+    fill         : var(--tm-page);
+    stroke       : var(--tm-ink);
+    stroke-width : 2;
+  }
+
+  & .tk-ys-wing {
+    fill         : color-mix(in srgb, var(--toronto) 30%, var(--tm-page));
+    stroke       : var(--toronto);
+    stroke-width : 2;
+  }
+
+  & .tk-ys-coast { will-change: opacity; }
+
+  & .tk-ys-place {
+    fill           : var(--tm-ink);
+    font-family    : var(--tm-font-display);
+    font-size      : 30px;
+    letter-spacing : 0.005em;
+    line-height    : 1;
+  }
+
+  & .tk-ys-med {
+    fill                 : var(--ys-text);
+    font-family          : var(--vp-font-family-mono);
+    font-size            : 24px;
+    font-variant-numeric : tabular-nums;
+    font-weight          : 800;
+    letter-spacing       : 0.02em;
+    stroke-width         : 8px;
+  }
+
+  & .tk-ys-mad {
+    fill                 : var(--tm-quiet);
+    font-family          : var(--vp-font-family-mono);
+    font-size            : 18px;
+    font-variant-numeric : tabular-nums;
+    font-weight          : 400;
+    letter-spacing       : 0.02em;
+    stroke-width         : 8px;
+  }
+}

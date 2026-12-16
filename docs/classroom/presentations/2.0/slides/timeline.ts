@@ -21,13 +21,14 @@ export interface Recording {
 type Ease = (share: number) => number
 
 /**
- * The easings a mark arrives along: out, in and out, in, a spring that
- * overshoots and settles, and a pen's stroke, quick off the mark and easing
- * into its end.
+ * The easings a mark arrives along: out, in and out, in, a steady pace, a
+ * spring that overshoots and settles, and a pen's stroke, quick off the mark
+ * and easing into its end.
  */
 export const EASE = {
   in     : (u: number): number => clamp(u) ** 2,
   inOut  : cubicInOut,
+  line   : (u: number): number => clamp(u),
   out    : cubicOut,
   pen    : (u: number): number => 1 - (1 - clamp(u)) ** 1.7,
   spring : (u: number): number => u >= 1 ? 1 : 1 - Math.exp(-6 * clamp(u)) * Math.cos(10.5 * clamp(u))
