@@ -705,7 +705,7 @@ class ErddapRanges(Ranges):
             if each != due:
                 (self.directory / each.name).unlink()
 
-    def patch(self, request: ErddapRequest, span: Range) -> int:
+    def patch(self, request: ErddapRequest, span: Range) -> tuple[int, list[Range]]:
         """
         Asks the NERACOOS ERDDAP for every reading inside `span` again and
         writes the answer into the files the directory holds, each reading
@@ -713,12 +713,13 @@ class ErddapRanges(Ranges):
         added a reading to or revised reads as it now answers, with no range
         of its own.
 
-        Each file is rewritten through `write`. An answer holding no reading
-        is set aside, since the readings it covers would otherwise read
-        as removed.
+        Each file is rewritten through `write`. A day missing from the
+        answer keeps every reading held for it, even where the answer covers
+        another day of the same run.
 
         Returns:
-            How many readings the answer holds.
+            How many readings the answer holds inside `span` and the runs
+            of consecutive days they fall on.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -730,13 +731,15 @@ class ErddapRanges(Ranges):
 
         try:
             # pyarrow raises `ArrowInvalid` on an answer that is not Parquet.
-            fresh = read_parquet(partial, use_pyarrow=True)
+            fresh = read_parquet(partial, use_pyarrow=True).filter(span.within)
         finally:
             partial.unlink()
 
         if fresh.is_empty():
-            return 0
+            return 0, []
 
+        day  = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
+        days = fresh.select(day.unique().sort()).to_series()
         held = self.held
 
         for order, covered in enumerate(held):
@@ -748,15 +751,17 @@ class ErddapRanges(Ranges):
                 covered,
                 concat(
                     [
-                        scan_parquet(self.directory / covered.name).remove(owned),
+                        scan_parquet(self.directory / covered.name).remove(
+                            owned & day.is_in(days.implode())
+                        ),
                         fresh.lazy().filter(owned)
                     ],
                     how = "diagonal_relaxed"
-                ).sort("time"),
+                ).sort("time", maintain_order=True),
                 request
             )
 
-        return fresh.height
+        return fresh.height, Range.runs(days)
 
     def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
         """

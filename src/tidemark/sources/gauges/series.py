@@ -1017,8 +1017,9 @@ class ErddapSeries(Series):
         held ends, which covers every run after it and leaves no instant
         before `now` outside every range.
 
-        Each run patched with a reading, and the run reaching past `last`
-        where its answer is kept, is recorded as `replaced` sets out.
+        A patch records only the runs of days the ERDDAP returned readings
+        for. The run reaching past `last` is recorded where its answer is
+        kept, as `replaced` sets out.
 
         Returns:
             What the fetch added, nothing where no run of days differs or
@@ -1041,9 +1042,9 @@ class ErddapSeries(Series):
 
                 break
 
-            if patched := self.ranges.patch(request, run):
-                fetched += patched
-                kept.append(run)
+            patched, revised = self.ranges.patch(request, run)
+            fetched         += patched
+            kept.extend(revised)
 
         return self.counted(
             fetched,
