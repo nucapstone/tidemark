@@ -1,3 +1,5 @@
 /* The 2.0 talk's sheets: one for each slide, transition, and cue, each a set of utilities built on
    the stage's. */
+@import './type.css';
 @import '../slides/opening.css';
+@import '../slides/readers.css';
