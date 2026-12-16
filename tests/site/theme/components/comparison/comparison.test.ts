@@ -6,6 +6,7 @@ import { describe, expect } from 'vitest'
 import * as compared             from '../../../../../docs/.vitepress/lib/shared/comparison/gauges.ts'
 import * as passes               from '../../../../../docs/.vitepress/lib/shared/comparison/passes.ts'
 import { PassesNeeded }          from '../../../../../docs/.vitepress/theme/components/comparison/comparison.tsx'
+import { MARKS }             from '../../../../../docs/.vitepress/theme/components/comparison/marks.ts'
 import { after, resizing, test } from '../../../common/harness/mounting.ts'
 
 /**
@@ -142,5 +143,119 @@ describe('the reach each pin on the coast takes', () => {
     expect(pins.flatMap((one, at) => pins.slice(at + 1)
       .filter(other => one.r + other.r > Math.hypot(one.x - other.x, one.y - other.y) + 0.25)
       .map(other => [one, other]))).toStrictEqual([])
+  })
+})
+
+/**
+ * A figure at `goal`, opened on `station` where one is named.
+ */
+async function drawnAt(goal: number, station = ''): Promise<ReturnType<typeof mount>> {
+  window.history.replaceState(null, '', `/?gauge=${station}`)
+  const widget = mount(PassesNeeded)
+  await widget.vm.$nextTick()
+  await widget.findAll('[role=radiogroup][aria-label=Goal] input[type=radio]')[passes.GOALS.indexOf(goal as never)]!.trigger('click')
+  return widget
+}
+
+/**
+ * How far each settled column's tick stands from where its held pass falls
+ * in proportion to the column's own height and count, in pixels.
+ */
+function tickMisses(widget: ReturnType<typeof mount>, goal: number): number[] {
+  const chart = widget.findAll('svg[role=group]')[0]!
+  return passes.TARGET_LIST.filter(each => each.needed(goal) !== null).map(each => {
+    const column = chart.find(`[data-station="${each.station}"] [data-part=column]`).attributes()
+    const tick   = chart.find(`[data-station="${each.station}"] [data-part=tick]`).attributes()
+    const floor  = Number(column.y) + Number(column.height)
+    return Math.abs(Number(tick.y1) - (floor - Number(column.height) * each.held(goal)! / each.needed(goal)!))
+  })
+}
+
+/**
+ * The span the time funnel of `target` reaches at `goal`, in centimeters.
+ */
+function spanAt(target: passes.Target, goal: number): number {
+  const values = target.steps.flatMap(step => step.bounded ? [step.estimate, step.low, step.high] : [step.estimate])
+  return Math.max(target.final + goal, ...values) - Math.min(target.final - goal, ...values) + 4
+}
+
+/**
+ * Where the knob stands across the goal band as a share of its width, to two
+ * places, or null where the target settles nowhere.
+ */
+function knobShare(time: ReturnType<ReturnType<typeof mount>['find']>): number | null {
+  const knob = time.find('[data-part=knob] circle')
+  const goal = time.findAll('path, rect').find(each => each.attributes('class')?.includes(MARKS.goal()))!.attributes()
+  return knob.exists() ? Number(((Number(knob.attributes('cx')) - Number(goal.x)) / Number(goal.width)).toFixed(2)) : null
+}
+
+/**
+ * Where the knob of `target` stands across the goal band at `goal`, from the
+ * log of its count over the log of the most passes, to two places.
+ */
+const shareOf = (target: passes.Target, goal: number): number | null => {
+  const needed = target.needed(goal)
+  return needed === null ? null : Number((Math.log(needed) / Math.log(target.at)).toFixed(2))
+}
+
+/**
+ * The attributes of the plot and the orderings with the figure `width` wide.
+ */
+async function laidAt(width: number): Promise<{ grid: string, orders: number, time: number }> {
+  const resize = resizing()
+  const widget = mount(PassesNeeded)
+  await resize(width)
+  return {
+    grid   : widget.find('div.grid.gap-18').attributes('style') ?? '',
+    orders : Number(widget.find('[data-part=orderings]').attributes('width')),
+    time   : Number(widget.find('[data-part=time]').attributes('width'))
+  }
+}
+
+const NEVER = passes.GOALS.flatMap(goal => passes.TARGET_LIST.filter(each => each.needed(goal) === null).map(each => ({ each, goal })))[0]!
+const NONE  = passes.GOALS.flatMap(goal => passes.TARGET_LIST.filter(each => each.settles(goal).every(at => at === null)).map(each => ({ each, goal })))[0]!
+
+describe('what each goal draws', () => {
+  test.for(passes.GOALS)('puts each tick at ±%i where nine in ten orderings hold, in proportion to its column', async goal => {
+    expect(Math.max(...tickMisses(await drawnAt(goal), goal))).toBeLessThan(0.6)
+  })
+
+  test('draws a target that never settles to the passes it holds, led by a greater-than sign', async () => {
+    const widget = await drawnAt(NEVER.goal, NEVER.each.station)
+    const column = widget.findAll('svg[role=group]')[0]!.find(`[data-station="${NEVER.each.station}"] [data-part=column]`).attributes()
+    expect([Number(column.height) > 0, widget.find('p span.text-apricot-text').text()]).toStrictEqual([true, expect.stringMatching(/^>/u)])
+  })
+
+  test('says no ordering holds where none do', async () => {
+    const widget = await drawnAt(NONE.goal, NONE.each.station)
+    expect([widget.text().includes(`None hold within ${NONE.each.at} passes`), widget.find('[data-part=rule]').exists()])
+      .toStrictEqual([true, NONE.each.needed(NONE.goal) !== null])
+  })
+
+  test.for(passes.TARGET_LIST.map(each => each.station))('heads the orderings with the count that settle for %s', async station => {
+    const each   = passes.targetAt(station)!
+    const widget = await drawnAt(passes.GOAL, station)
+    expect(widget.text()).toMatch(new RegExp(`(?<!\\d)${each.settles(passes.GOAL).filter(at => at !== null).length} hold`, 'u'))
+  })
+
+  test.for(passes.GOALS)('draws the band, the goal band, and the knob of the picked target at ±%i', async goal => {
+    const target = passes.OPENS_ON
+    const time   = (await drawnAt(goal)).find('[data-part=time]')
+    const marks  = (mark: string) => time.findAll('path, rect').filter(each => each.attributes('class')?.includes(mark))
+    const needed = target.needed(goal)
+    expect([marks(MARKS.band()), time.find('[data-part=knob]').exists(), knobShare(time)]).toStrictEqual([
+      expect.arrayContaining([expect.anything()]),
+      needed !== null,
+      shareOf(target, goal)
+    ])
+    expect(Number(marks(MARKS.goal())[0]!.attributes('height'))).toBeCloseTo((Number(time.attributes('height')) - 48) * 2 * goal / spanAt(target, goal), 0)
+  })
+
+  test('lays the plot beside the columns from 1100 pixels, two parts to three', async () => {
+    const below = await laidAt(1099)
+    const from  = await laidAt(1100)
+    const past  = await laidAt(1900)
+    expect([below.grid.includes('fr'), from.grid]).toStrictEqual([false, expect.stringMatching(/lead.*2fr.*3fr/u)])
+    expect((past.time - from.time) / (past.orders - from.orders)).toBeCloseTo(1.5, 1)
   })
 })

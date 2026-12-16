@@ -97,10 +97,18 @@ const halfAt = (values: readonly number[], n: number): number => {
 }
 
 describe('the rank each end of the interval stands at', () => {
-  it.each([[6, 1], [9, 2], [17, 5]])('stands at %i values on the order statistic %i', (n, rank) => {
+  it.each([[6, 1], [8, 1], [9, 2], [11, 2], [17, 5]])('stands at %i values on the order statistic %i', (n, rank) => {
     expect(passes.rankOf(n)).toBe(rank)
   })
 })
+
+/**
+ * The median of `values`, the mean of the middle two where they hold an even count.
+ */
+const median = (values: readonly number[]): number => {
+  const sorted = values.toSorted((a, b) => a - b)
+  return (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.ceil((sorted.length - 1) / 2)]!) / 2
+}
 
 /**
  * The residuals `each` keeps, in the order SWOT made the passes.
@@ -115,7 +123,7 @@ const residuals = (each: passes.Target): number[] => tracesAt(each.station)
  * keep their median within `goal` of the final median, from the sixth pass.
  */
 const keeps = (each: passes.Target, goal: number): boolean[] => each.steps.map((step, at) =>
-  step.n >= passes.FIRST && each.shuffled.filter(medians => Math.abs(medians[at]! - each.final) <= goal).length / passes.ORDERINGS >= 0.9)
+  step.n >= passes.FIRST && each.orders.filter(order => Math.abs(median(order.slice(0, at + 1)) - each.final) <= goal).length / passes.ORDERINGS >= 0.9)
 
 describe('the counts each goal gives, from a computation of their own', () => {
   it('keeps the screened passes out and the rest in the order SWOT made them', () => {
