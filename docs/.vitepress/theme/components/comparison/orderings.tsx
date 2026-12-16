@@ -1,12 +1,12 @@
-import { markKey } from '@tidemark/kit/chrome'
-import { fmt }     from '@tidemark/kit/drawing'
-import { rollup }  from 'd3-array'
+import { markKey }    from '@tidemark/kit/chrome'
+import { fmt }        from '@tidemark/kit/drawing'
+import { rollup }     from 'd3-array'
 import { type VNode } from 'vue'
 
-import { ORDERINGS, type Target, neededAt, settlesAt } from '../../../lib/shared/comparison/passes.ts'
-import { sketched }                                    from '../../shared/drawn.tsx'
-import { MARKS, logAt, logMarks }                      from './marks.ts'
-import { partOf }                                      from './parts.tsx'
+import { ORDERINGS, type Target } from '../../../lib/shared/comparison/passes.ts'
+import { sketched }               from '../../shared/drawn.tsx'
+import { MARKS, logAt, logMarks } from './marks.ts'
+import { partOf }                 from './parts.tsx'
 
 /**
  * The key to the orderings: a bead and the rule time order settles at.
@@ -17,9 +17,9 @@ const orderingsKey = (): VNode => markKey('static flex-row', [
 ])
 
 /**
- * How many orderings settle at `goal`, one entry per ordering.
+ * How many of the orderings of `target` settle at `goal`.
  */
-const settledOf = (target: Target, goal: number): number => settlesAt(target, goal).filter(each => each !== null).length
+const settledOf = (target: Target, goal: number): number => target.settles(goal).filter(each => each !== null).length
 
 /**
  * The sixty random orderings of the picked target's passes as beads, each
@@ -29,7 +29,7 @@ const settledOf = (target: Target, goal: number): number => settlesAt(target, go
  */
 function orderingsOf(target: Target, look: { goal: number, height: number, narrow: boolean, rise: number, width: number }): VNode {
   const { goal, height, narrow, rise, width } = look
-  const settle = settlesAt(target, goal)
+  const settle = target.settles(goal)
   const axis   = height - 22
   const base   = axis - 6
   const x      = (passes: number): number => logAt(passes, 20, width - 12, target.at)
@@ -37,7 +37,7 @@ function orderingsOf(target: Target, look: { goal: number, height: number, narro
   const step   = Math.min(rise, (base - 14) / Math.max(1, ...stacks.values()))
   const bead   = Math.max(1.5, Math.min(rise / 2 - 0.4, step / 2 - 0.2))
   const seen   = new Map<number, number>()
-  const needed = neededAt(target, goal)
+  const needed = target.needed(goal)
   return (
     <svg aria-label='The pass from which each random ordering holds' class='block overflow-visible' data-part='orderings' height={fmt(height)} role='img' width={fmt(width)}>
       {logMarks(narrow, target.at).map(passes => <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x(passes))} y={height - 4}>{passes}</text>)}

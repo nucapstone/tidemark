@@ -1,14 +1,14 @@
-import { markKey }           from '@tidemark/kit/chrome'
-import { Choice }            from '@tidemark/kit/controls'
-import { clamp, fmt, lerp }  from '@tidemark/kit/drawing'
-import { ticks }             from 'd3-array'
-import { type Ref, type VNode, ref, useId } from 'vue'
+import { markKey }                           from '@tidemark/kit/chrome'
+import { Choice }                            from '@tidemark/kit/controls'
+import { clamp, fmt, lerp }                  from '@tidemark/kit/drawing'
+import { ticks }                             from 'd3-array'
+import { type Ref, type VNode, ref, useId }  from 'vue'
 
-import { GOAL, GOALS, HELD, type Target, TARGET_LIST, heldAt, neededAt } from '../../../lib/shared/comparison/passes.ts'
-import { sketched }                                                      from '../../shared/drawn.tsx'
-import { GROWS, MARKS }                                                  from './marks.ts'
-import { Counted, partOf }                                               from './parts.tsx'
-import type { Take }                                                     from './picked.ts'
+import { GOAL, GOALS, HELD, type Target, TARGET_LIST } from '../../../lib/shared/comparison/passes.ts'
+import { sketched }                                   from '../../shared/drawn.tsx'
+import { GROWS, MARKS }                               from './marks.ts'
+import { Counted, partOf }                            from './parts.tsx'
+import type { Take }                                  from './picked.ts'
 
 /**
  * The share of the orderings the columns' tick counts, as a whole percent.
@@ -19,13 +19,16 @@ const PERCENT = Math.round(HELD * 100)
  * The goal a reader picks and the pattern id hatching an unsettled column,
  * made once in a component's setup.
  */
-export interface Pick {
+export interface GoalPick {
   goal   : Ref<number>
   hatch  : string
   pills  : Choice<number>
 }
 
-export function goalPick(): Pick {
+/**
+ * The goal's choice and the hatch id, opening on the survey's goal.
+ */
+export function goalPick(): GoalPick {
   const goal = ref<number>(GOAL)
   return { goal, hatch: useId(), pills: new Choice(goal, GOALS) }
 }
@@ -57,31 +60,19 @@ const GUTTER = 40
 const ROOM   = 84
 
 /**
- * Each target's name on two lines, in full and cut to fit a phone's columns,
- * in the order the targets are drawn.
- */
-const NAMES: readonly (readonly [full: readonly [string, string], short: readonly [string, string]])[] = [
-  [['Machias', 'radar'], ['Mach.', 'radar']],
-  [['Machias', 'sonic'], ['Mach.', 'sonic']],
-  [['Bath', 'museum'], ['Bath', '']],
-  [['Stonington', 'harbor'], ['Ston.', '']],
-  [['Jordan’s', 'pier'], ['Jord.', '']],
-  [['Jonesport', 'pier'], ['Jones.', '']]
-]
-
-/**
- * The names on one line each, staggered across two rows where the columns run
- * narrower still.
- */
-const TIGHT: readonly string[] = ['M. radar', 'M. sonic', 'Bath', 'Ston.', 'Jord.', 'Jones.']
-
-/**
  * The top of the scale for `goal`: room over the most passes any target needs.
  */
 function topOf(goal: number): number {
-  const needed = TARGET_LIST.flatMap(each => neededAt(each, goal) ?? [])
+  const needed = TARGET_LIST.flatMap(each => each.needed(goal) ?? [])
   return Math.max(LEAST, Math.ceil(Math.max(0, ...needed) * HEADROOM / 5) * 5)
 }
+
+/**
+ * Where a target's column ends under `y`: at the passes it needs for `goal`,
+ * or at the passes it holds where it never settles, held at the scale's `top`.
+ */
+const endOf = (target: Target, goal: number, top: number, y: (passes: number) => number): number =>
+  y(Math.min(target.needed(goal) ?? target.at, top))
 
 /**
  * What one column reads to draw itself: the card's size, goal, and hatch, the
@@ -93,7 +84,7 @@ interface Geometry {
   field : number
   goal  : number
   hatch : string
-  names : 0 | 1
+  names : 'full' | 'short'
   pitch : number
   top   : number
   x     : number
@@ -106,10 +97,11 @@ interface Geometry {
  */
 function columnOf(take: Take, each: Target, slot: number, geo: Geometry): VNode {
   const { bar, field, goal, hatch, names, pitch, top, x, y } = geo
-  const needed = neededAt(each, goal)
-  const held   = heldAt(each, goal)
-  const end    = y(Math.min(needed ?? each.at, top))
-  const [one, two] = NAMES[slot]![names]!
+  const needed = each.needed(goal)
+  const held   = each.held(goal)
+  const end    = endOf(each, goal, top, y)
+  const tickAt = held === null ? 0 : fmt(y(Math.min(held, top)))
+  const [one, two] = each.names[names]
   return (
     <g class='cursor-pointer outline-none' data-station={each.station} {...take.picked.choosing(each.station)}>
       <desc>{`${each.label}: ${needed === null ? `not inside after ${each.at} passes` : `${needed} passes`}`}</desc>
@@ -125,9 +117,9 @@ function columnOf(take: Take, each: Target, slot: number, geo: Geometry): VNode 
         y={fmt(end)}
       />
       {needed === null && <rect class={[MARKS.open(), 'fill-none']} height={fmt(field - end)} rx={3} width={fmt(bar)} x={fmt(x - bar / 2)} y={fmt(end)} />}
-      {held !== null && <line class={MARKS.tick()} data-part='tick' x1={fmt(x - bar / 2 - 6)} x2={fmt(x + bar / 2 + 6)} y1={fmt(y(Math.min(held, top)))} y2={fmt(y(Math.min(held, top)))} />}
+      {held !== null && <line class={MARKS.tick()} data-part='tick' x1={fmt(x - bar / 2 - 6)} x2={fmt(x + bar / 2 + 6)} y1={tickAt} y2={tickAt} />}
       {pitch < 46
-        ? <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x)} y={field + (slot % 2 ? 34 : 18)}>{TIGHT[slot]}</text>
+        ? <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x)} y={field + (slot % 2 ? 34 : 18)}>{each.names.tight}</text>
         : [
           <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x)} y={field + 18}>{one}</text>,
           <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x)} y={field + 34}>{two}</text>
@@ -150,9 +142,9 @@ function columnsOf(take: Take, look: { field: number, goal: number, hatch: strin
   const bar    = Math.min(54, pitch * 0.5)
   const y      = (passes: number): number => lerp(field, 8, clamp(passes / top))
   const mid    = (slot: number): number => GUTTER + pitch * (slot + 0.5)
-  const names  = pitch < ROOM ? 1 : 0
+  const names  = pitch < ROOM ? 'short' : 'full'
   const picked = take.picked.target.value
-  const tip    = y(Math.min(neededAt(picked, goal) ?? picked.at, top))
+  const tip    = endOf(picked, goal, top, y)
   return (
     <svg aria-label='Passes each target needs to hold inside the goal' class='block overflow-visible' height={field + 40} role='group' width={fmt(width)}>
       <defs>
@@ -184,7 +176,7 @@ function columnsOf(take: Take, look: { field: number, goal: number, hatch: strin
  */
 function readout(take: Take, goal: number): VNode {
   const target = take.picked.target.value
-  const needed = neededAt(target, goal)
+  const needed = target.needed(goal)
   return (
     <p class='m-0 flex min-w-0 items-baseline gap-10'>
       <span class='truncate text-15/1.3 text-ink'>{target.label}</span>
@@ -200,7 +192,7 @@ function readout(take: Take, goal: number): VNode {
  * The columns' card: the goal's choice over the columns, headed by the picked
  * target's count.
  */
-export function leadOf(take: Take, pick: Pick, look: { field: number, width: number }): VNode {
+export function leadOf(take: Take, pick: GoalPick, look: { field: number, width: number }): VNode {
   const goal = pick.goal.value
   return partOf(`Passes to ±${goal} cm`, readout(take, goal), (
     <div class='grid gap-12'>

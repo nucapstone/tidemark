@@ -49,7 +49,7 @@ describe('the targets the comparison draws', () => {
 /**
  * The passes `each` needs at each goal that settles, from the narrowest goal.
  */
-const needs = (each: passes.Target): number[] => passes.GOALS.map(goal => passes.neededAt(each, goal)).filter(needed => needed !== null)
+const needs = (each: passes.Target): number[] => passes.GOALS.map(goal => each.needed(goal)).filter(needed => needed !== null)
 
 describe('the passes a goal needs', () => {
   it('never needs fewer passes than the first the interval bounds, nor more than the target holds', () => {
@@ -63,14 +63,14 @@ describe('the passes a goal needs', () => {
 
   it('counts one settling pass for each ordering, and keeps the count it already made', () => {
     const [target] = passes.TARGET_LIST
-    const settles  = passes.settlesAt(target!, passes.GOAL)
+    const settles  = target!.settles(passes.GOAL)
     expect(settles).toHaveLength(passes.ORDERINGS)
-    expect(passes.settlesAt(target!, passes.GOAL)).toBe(settles)
+    expect(target!.settles(passes.GOAL)).toBe(settles)
     expect(Math.min(...settles.filter(at => at !== null))).toBeGreaterThanOrEqual(passes.FIRST)
   })
 
   it('holds from a pass no earlier than the first the interval bounds', () => {
-    const held = passes.TARGET_LIST.map(each => passes.heldAt(each, passes.GOAL)).filter(at => at !== null)
+    const held = passes.TARGET_LIST.map(each => each.held(passes.GOAL)).filter(at => at !== null)
     expect(Math.min(...held)).toBeGreaterThanOrEqual(passes.FIRST)
   })
 })

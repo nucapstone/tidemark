@@ -21,19 +21,14 @@ export interface Step {
 }
 
 /**
- * One target: the passes the robust screen keeps in the order SWOT made them,
- * the median after all of them, every step of its time order, and the sixty
- * shuffles of the same passes.
+ * A target's name a column runs under its bar: on two lines in full, on two
+ * lines cut to fit a phone's columns, and on one line where the columns run
+ * narrower still.
  */
-export interface Target {
-  readonly at       : number
-  readonly final    : number
-  readonly lab      : boolean
-  readonly label    : string
-  readonly orders   : readonly (readonly number[])[]
-  readonly shuffled : readonly (readonly number[])[]
-  readonly station  : string
-  readonly steps    : readonly Step[]
+export interface Names {
+  readonly full  : readonly [string, string]
+  readonly short : readonly [string, string]
+  readonly tight : string
 }
 
 /**
@@ -58,18 +53,17 @@ export const ORDERINGS = 60
 
 /**
  * The targets in the order the figure draws them, the surveys the lab made
- * itself first, each beside whether the lab made it.
+ * itself first, each beside whether the lab made it and the names its column
+ * runs under.
  */
-const TARGETS = [
-  ['Hohonu_tide_Machias_radar', true],
-  ['Hohonu_tide_Machias_ultrasonic', true],
-  ['Hohonu_tide_Bath_ME', true],
-  ['Hohonu_tide_Stonington_Harbor_ME', false],
-  ['Hohonu_tide_Jordans_Pier_ME', false],
-  ['Hohonu_tide_ME_JON', false]
-] as const
-
-const SETTLES = new Map<string, readonly (number | null)[]>()
+const TARGETS: readonly { lab: boolean, names: Names, station: string }[] = [
+  { lab: true, names: { full: ['Machias', 'radar'], short: ['Mach.', 'radar'], tight: 'M. radar' }, station: 'Hohonu_tide_Machias_radar' },
+  { lab: true, names: { full: ['Machias', 'sonic'], short: ['Mach.', 'sonic'], tight: 'M. sonic' }, station: 'Hohonu_tide_Machias_ultrasonic' },
+  { lab: true, names: { full: ['Bath', 'museum'], short: ['Bath', ''], tight: 'Bath' }, station: 'Hohonu_tide_Bath_ME' },
+  { lab: false, names: { full: ['Stonington', 'harbor'], short: ['Ston.', ''], tight: 'Ston.' }, station: 'Hohonu_tide_Stonington_Harbor_ME' },
+  { lab: false, names: { full: ['Jordan’s', 'pier'], short: ['Jord.', ''], tight: 'Jord.' }, station: 'Hohonu_tide_Jordans_Pier_ME' },
+  { lab: false, names: { full: ['Jonesport', 'pier'], short: ['Jones.', ''], tight: 'Jones.' }, station: 'Hohonu_tide_ME_JON' }
+]
 
 /**
  * The order statistic each end of a median's 95% interval stands at among `n`
@@ -112,36 +106,74 @@ function runOf(values: readonly number[]): { bounded: boolean, estimate: number,
 }
 
 /**
- * The target at `station`, its sixty shuffles seeded by `seed`.
+ * One target: the passes the robust screen keeps in the order SWOT made them,
+ * the median after all of them, every step of its time order, and the sixty
+ * shuffles of the same passes, seeded by `seed`.
  */
-function targetOf(station: string, lab: boolean, seed: number): Target {
-  const values   = tracesAt(station)
-    .filter(trace => !trace.screened)
-    .toSorted((a, b) => a.time.localeCompare(b.time))
-    .map(trace => trace.residual)
-  const shuffle  = shuffler(randomLcg(seed))
-  const orders   = Array.from({ length: ORDERINGS }, () => shuffle([...values]))
-  const shuffled = orders.map(order => runOf(order).map(step => step.estimate))
-  const steps    = runOf(values).map((step, at): Step => {
-    const over = shuffled.map(each => each[at]!).toSorted((a, b) => a - b)
-    return Object.assign(step, { n: at + 1, over: [quantileSorted(over, (1 - HELD) / 2)!, quantileSorted(over, (1 + HELD) / 2)!] as const })
-  })
-  return {
-    at    : values.length,
-    final : quantileSorted(values.toSorted((a, b) => a - b), 0.5)!,
-    lab,
-    label : GAUGES.find(gauge => gauge.station === station)!.label,
-    orders,
-    shuffled,
-    station,
-    steps
+export class Target {
+  readonly at       : number
+  readonly final    : number
+  readonly lab      : boolean
+  readonly label    : string
+  readonly names    : Names
+  readonly orders   : readonly (readonly number[])[]
+  readonly shuffled : readonly (readonly number[])[]
+  readonly station  : string
+  readonly steps    : readonly Step[]
+  readonly #settles = new Map<number, readonly (number | null)[]>()
+
+  constructor({ lab, names, station }: (typeof TARGETS)[number], seed: number) {
+    const values  = tracesAt(station)
+      .filter(trace => !trace.screened)
+      .toSorted((a, b) => a.time.localeCompare(b.time))
+      .map(trace => trace.residual)
+    const shuffle = shuffler(randomLcg(seed))
+    this.orders   = Array.from({ length: ORDERINGS }, () => shuffle([...values]))
+    this.shuffled = this.orders.map(order => runOf(order).map(step => step.estimate))
+    this.steps    = runOf(values).map((step, at): Step => {
+      const over = this.shuffled.map(each => each[at]!).toSorted((a, b) => a - b)
+      return Object.assign(step, { n: at + 1, over: [quantileSorted(over, (1 - HELD) / 2)!, quantileSorted(over, (1 + HELD) / 2)!] as const })
+    })
+    this.at       = values.length
+    this.final    = this.steps.at(-1)!.estimate
+    this.lab      = lab
+    this.label    = GAUGES.find(gauge => gauge.station === station)!.label
+    this.names    = names
+    this.station  = station
+  }
+
+  /**
+   * The first pass from which the span the orderings' medians keep stays
+   * within `goal` centimeters of the final median, or null where it does not.
+   */
+  held(goal: number): number | null {
+    return settledFrom(this.steps.map(step =>
+      step.n >= FIRST && step.over[0] >= this.final - goal && step.over[1] <= this.final + goal))
+  }
+
+  /**
+   * The first pass from which the half-width of the median's interval stays
+   * within `goal` centimeters through the last pass, or null where it does
+   * not.
+   */
+  needed(goal: number): number | null {
+    return settledFrom(this.steps.map(step => halfOf(step) <= goal))
+  }
+
+  /**
+   * The first pass from which each random ordering's own interval stays within
+   * `goal` centimeters, one entry per ordering, null where it never does.
+   */
+  settles(goal: number): readonly (number | null)[] {
+    if (!this.#settles.has(goal)) this.#settles.set(goal, this.orders.map(order => settledFrom(runOf(order).map(step => halfOf(step) <= goal))))
+    return this.#settles.get(goal)!
   }
 }
 
 /**
  * Every target, in the order the figure draws them.
  */
-export const TARGET_LIST: readonly Target[] = TARGETS.map(([station, lab], at) => targetOf(station, lab, 179 + at))
+export const TARGET_LIST: readonly Target[] = TARGETS.map((each, at) => new Target(each, 179 + at))
 
 /**
  * The most passes any target holds.
@@ -164,28 +196,3 @@ export const halfOf = (step: Pick<Step, 'bounded' | 'high' | 'low'>): number =>
  * The target at `station`.
  */
 export const targetAt = (station: string): Target | undefined => TARGET_LIST.find(each => each.station === station)
-
-/**
- * The first pass from which the half-width of the median's interval stays
- * within `goal` centimeters through the target's last pass, or null where it
- * does not.
- */
-export const neededAt = (target: Target, goal: number): number | null =>
-  settledFrom(target.steps.map(step => halfOf(step) <= goal))
-
-/**
- * The first pass from which the span the orderings' medians keep stays within
- * `goal` centimeters of the final median, or null where it does not.
- */
-export const heldAt = (target: Target, goal: number): number | null => settledFrom(target.steps.map(step =>
-  step.n >= FIRST && step.over[0] >= target.final - goal && step.over[1] <= target.final + goal))
-
-/**
- * The first pass from which each random ordering's own interval stays within
- * `goal` centimeters, one entry per ordering, null where it never does.
- */
-export function settlesAt(target: Target, goal: number): readonly (number | null)[] {
-  const key = `${target.station}:${goal}`
-  if (!SETTLES.has(key)) SETTLES.set(key, target.orders.map(order => settledFrom(runOf(order).map(step => halfOf(step) <= goal))))
-  return SETTLES.get(key)!
-}

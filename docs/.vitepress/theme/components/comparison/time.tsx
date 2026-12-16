@@ -1,8 +1,8 @@
-import { markKey }                              from '@tidemark/kit/chrome'
+import { markKey }                               from '@tidemark/kit/chrome'
 import { type Point, fmt, lerp, polygon, trail } from '@tidemark/kit/drawing'
-import { type Ref, type VNode }                from 'vue'
+import { type Ref, type VNode }                  from 'vue'
 
-import { type Target, neededAt }          from '../../../lib/shared/comparison/passes.ts'
+import type { Target }                   from '../../../lib/shared/comparison/passes.ts'
 import { sketched }                      from '../../shared/drawn.tsx'
 import { GROWS, MARKS, logAt, logMarks } from './marks.ts'
 import { partOf }                        from './parts.tsx'
@@ -70,7 +70,7 @@ function timeOf(target: Target, look: { goal: number, height: number, narrow: bo
   const x      = (passes: number): number => logAt(passes, left, width - right, target.at)
   const y      = (value: number): number => lerp(top, height - bottom, (target.final + span[1] - value) / (span[1] - span[0]))
   const bound  = target.steps.filter(step => step.bounded)
-  const needed = neededAt(target, goal)
+  const needed = target.needed(goal)
   const knob   = needed === null ? undefined : target.steps[needed - 1]
   const goalAt = y(target.final + goal)
   return (

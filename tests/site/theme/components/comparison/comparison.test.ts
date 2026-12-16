@@ -14,7 +14,7 @@ import { after, resizing, test } from '../../../common/harness/mounting.ts'
 const OTHER = passes.TARGET_LIST.find(one => one.station !== passes.OPENS_ON.station)!
 
 describe('the passes each target needs', () => {
-  test('draws one column for each target, with a ring about the one it opens on', () => {
+  test('draws one column for each target, and opens on the target holding the most passes', () => {
     const widget = mount(PassesNeeded)
     expect(widget.findAll('[data-part=column]')).toHaveLength(passes.TARGET_LIST.length)
     expect(widget.findAll('svg[role=group]')[0]!.findAll('[data-station]').map(each => each.attributes('data-station')))
@@ -55,6 +55,20 @@ describe('the passes each target needs', () => {
     await radio.trigger('click')
     expect(label().map(words => words.split(': ')[0])).toStrictEqual(passes.TARGET_LIST.map(each => each.label))
     expect(label()).not.toStrictEqual(first)
+  })
+})
+
+describe('the name under each column', () => {
+  test.for([
+    ['full', 688],
+    ['short', 358],
+    ['tight', 300]
+  ] as const)('runs each target’s %s name in a column %i wide', async ([form, width]) => {
+    const resize = resizing()
+    const widget = mount(PassesNeeded)
+    await resize(width)
+    const words = widget.findAll('svg[role=group]')[0]!.findAll('g[data-station]').map(column => column.findAll('text').map(each => each.text()).filter(Boolean))
+    expect(words).toStrictEqual(passes.TARGET_LIST.map(({ names }) => [names[form]].flat().filter(Boolean)))
   })
 })
 

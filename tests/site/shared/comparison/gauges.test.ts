@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import * as compared          from '../../../../docs/.vitepress/lib/shared/comparison/gauges.ts'
-import { OPENS_AT, tracesAt } from '../../../../docs/.vitepress/lib/shared/findings/traces.ts'
-import * as residuals         from '../../../../docs/.vitepress/lib/shared/residuals/residuals.ts'
+import * as compared  from '../../../../docs/.vitepress/lib/shared/comparison/gauges.ts'
+import { tracesAt }   from '../../../../docs/.vitepress/lib/shared/findings/traces.ts'
+import * as residuals from '../../../../docs/.vitepress/lib/shared/residuals/residuals.ts'
 
 describe('how far a median departs from zero', () => {
   it.each([
@@ -22,12 +22,5 @@ describe('the gauges the comparison draws', () => {
     const west = compared.GAUGES.map(one => one.where.longitude)
     expect(west).toStrictEqual(west.toSorted((a, b) => a - b))
     expect(compared.GAUGES.map(one => one.traces)).toStrictEqual(compared.GAUGES.map(one => tracesAt(one.station)))
-  })
-
-  it.each([
-    [OPENS_AT, OPENS_AT],
-    ['nowhere', undefined]
-  ])('finds %s as %s', (station, found) => {
-    expect(compared.gaugeOf(station)?.station).toBe(found)
   })
 })

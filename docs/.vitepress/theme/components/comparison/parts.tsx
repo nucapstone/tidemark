@@ -3,8 +3,8 @@ import { useSettled } from '@tidemark/kit/motion'
 import { type PropType, type VNode, defineComponent } from 'vue'
 
 import { centimeters } from '../../../lib/shared/common/lengths.ts'
-import { type Step }             from '../../../lib/shared/comparison/gauges.ts'
-import { LOOK }                 from '../../shared/drawn.tsx'
+import { type Step }   from '../../../lib/shared/comparison/gauges.ts'
+import { LOOK }        from '../../shared/drawn.tsx'
 
 /**
  * The paint each step of how far a median departs from zero takes, the class

@@ -40,8 +40,3 @@ export const GAUGES: readonly Gauge[] = SUMMARIES
  * The step `value`, in centimeters, falls in by how far it departs from zero.
  */
 export const stepOf = (value: number): Step => Math.abs(value) <= GOAL ? 'within' : Math.abs(value) <= FAR ? 'near' : 'far'
-
-/**
- * The gauge named `station`.
- */
-export const gaugeOf = (station: string): Gauge | undefined => GAUGES.find(one => one.station === station)

@@ -156,7 +156,7 @@ export const compared: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => {
   const yOf   = (value: number): number => svg.lerp(y + h - 50, y + 60, value / comparison.MOST)
   return [
     ...comparison.TARGET_LIST.map((target, at) => {
-      const needed = comparison.neededAt(target, comparison.GOAL)
+      const needed = target.needed(comparison.GOAL)
       const tip    = yOf(needed ?? target.at)
       return svg.el('rect', {
         'fill'         : target.lab ? pen.cold : pen.sand,
