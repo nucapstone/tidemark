@@ -729,7 +729,7 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 @mark.data
 @mark.parametrize(
     "written",
-    ["opened", "biased", "published", "stepped", "brook", "dropped"]
+    ["opened", "biased", "published", "stepped", "settled", "brook", "dropped"]
 )
 def test_each_paragraph_states_the_shipped_numbers(
     catalog    : Catalog,
@@ -855,6 +855,14 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             "stepped",
             "onto the level after it, up by",
             id = "leveled up"
+        ),
+        param(
+            "hourly",
+            STEPPED,
+            {"level_navd88": col("level_navd88") + 2},
+            "settled",
+            "stays between 2",
+            id = "monthly means raised"
         ),
         param(
             "traces",

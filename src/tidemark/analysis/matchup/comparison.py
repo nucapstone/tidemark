@@ -11,6 +11,7 @@ paragraphs the statistics page sets out.
 """
 
 from collections.abc import Iterable
+from datetime        import UTC, datetime, timedelta
 from pathlib         import Path
 from polars          import DataFrame, Float64, Int64, List, String, col, corr, format, max_horizontal, when
 from typing          import Self
@@ -46,6 +47,19 @@ PORTLAND = "NWLON_8418150"
 """
 The key the catalog files the NOAA station at Portland under, whose level the
 offsets page draws against each pass over it.
+"""
+
+MIDPOINT = datetime(2026, 4, 10, tzinfo=UTC)
+"""
+The instant `Comparison.settled` centers its two windows of 90 days on, the
+middle of the spring decline at Town Pier in Jonesport.
+"""
+
+SETTLED = 3
+"""
+The centimeters a month's mean may stand from the median of the months for
+`Comparison.settled` to count it with them, the 3 the page holds each steady
+gauge's quarters within.
 """
 
 LEVEL_SPAN = 8
@@ -987,6 +1001,72 @@ class Comparison(ComparedTables):
         return (
             f"Heights within {radius:g} km of each gauge below still pair with its "
             f"level, though no swath covers it:\n\n{Bullets(items=lines)}"
+        )
+
+    def settled(self, catalog: Catalog, neighbors: Neighbors) -> str:
+        """
+        Writes the paragraph the statistics page sets after each gauge
+        whose level stepped, on the level it holds afterward: the lowest
+        and the highest of the monthly means of the gauge's level less the
+        neighbor's over the months between the step's and the record's last, beside each month
+        whose mean stands more than `SETTLED` from their median, and how far
+        the 90 days after `MIDPOINT` read from the 90 days before.
+
+        Args:
+            catalog: The station catalog naming each gauge.
+            neighbors: Each gauge set beside a neighbor.
+        """
+        sides = self.sides(catalog, neighbors)
+
+        def written(entry: Neighbor) -> str:
+            place = sides.filter(col(KEY) == entry.station)["neighbor_place"][0]
+            gaps  = (
+                self.hourly.filter(col(KEY) == entry.station)
+                    .with_columns(gap=(col("level_navd88") - col("neighbor_navd88")) * 100)
+                    .sort("time")
+            )
+            months = (
+                gaps.filter(col("time") >= entry.settled)
+                    .group_by_dynamic("time", every="1mo")
+                    .agg(mean=col("gap").mean())
+                    .filter(
+                        col("time") > col("time").min(),
+                        col("time") < col("time").max()
+                    )
+            )
+            median = months["mean"].median()
+            apart  = months.filter((col("mean") - median).abs() > SETTLED)
+            kept   = months.filter((col("mean") - median).abs() <= SETTLED)["mean"]
+            span   = timedelta(days=90)
+            moved  = (
+                gaps.filter(col("time").is_between(MIDPOINT, MIDPOINT + span, closed="left"))["gap"].mean()
+                - gaps.filter(col("time").is_between(MIDPOINT - span, MIDPOINT, closed="left"))["gap"].mean()
+            )
+            first, last = months["time"].min(), months["time"].max()
+
+            return (
+                f"The level after the drop holds near one height. Its monthly mean "
+                f"above {place}'s stays between {self.said(kept.min())} and "
+                f"{self.said(kept.max())} cm from {first:%B %Y} through {last:%B %Y}"
+                + (
+                    ", apart from "
+                    + Promises.listed(
+                        [
+                            f"{month:%B} at {self.said(mean)} cm"
+                            for month, mean in apart.select("time", "mean").iter_rows()
+                        ]
+                    )
+                    if apart.height
+                    else ""
+                )
+                + f". The 90 days after {MIDPOINT:%Y-%m-%d} read "
+                f"{self.said(abs(moved))} cm {'higher' if moved > 0 else 'lower'} than "
+                f"the 90 days before, so `changes.toml` records the one step on "
+                f"{entry.shifted:%Y-%m-%d} and no second."
+            )
+
+        return "\n\n".join(
+            written(entry) for entry in neighbors.neighbors if entry.shifted
         )
 
     def sides(self, catalog: Catalog, neighbors: Neighbors) -> DataFrame:
