@@ -2,10 +2,11 @@ import { type Point, distance, fmt } from '@tidemark/kit/drawing'
 import { type VNode }                from 'vue'
 
 import { GAUGES, GOAL, type Gauge, REACH, stepOf } from '../../../lib/shared/comparison/gauges.ts'
-import { SHORE, mapping }                        from '../../../lib/shared/gauges/map/coast.ts'
+import { targetAt }                                from '../../../lib/shared/comparison/passes.ts'
+import { SHORE, mapping }                          from '../../../lib/shared/gauges/map/coast.ts'
 import { LOOK }                                    from '../../shared/drawn.tsx'
 import type { Take }                               from './picked.ts'
-import { GLIDE, STEPS, placed }                    from './parts.tsx'
+import { GLIDE, STEPS, cm, partOf, placed }        from './parts.tsx'
 
 /**
  * The longest stem a median draws on the coast, in pixels, at the reach, and
@@ -88,12 +89,12 @@ const keyOf = (w: number, h: number): VNode => (
  * above the gauge and down where below, as long as its median out to the
  * reach and broken at its end past it, pin and stem in the hue of the
  * median's step and set off from the land by a hairline of the ground, and
- * one ring gliding from pin to pin. A press inside a pin's reach picks its
- * gauge.
+ * one ring gliding from pin to pin. A press inside the reach of a pin that
+ * stands for a target picks that target.
  */
-export function coastOf(take: Take, w: number, h: number, margin: number, apart: number): VNode {
+function coastOf(take: Take, w: number, h: number, margin: number, apart: number): VNode {
   const plate    = plateOf(w, h, margin, apart)
-  const [rx, ry] = plate.pins[GAUGES.indexOf(take.picked.gauge.value)]!
+  const [rx, ry] = plate.pins[GAUGES.findIndex(one => take.picked.shows(one.station))]!
   return (
     <svg aria-label='Each gauge on the coast with its median residual' class='block overflow-hidden rounded-6' height={fmt(h)} role='group' width={fmt(w)}>
       <g class='pointer-events-none'>
@@ -104,12 +105,13 @@ export function coastOf(take: Take, w: number, h: number, margin: number, apart:
       </g>
       {GAUGES.map((one, index) => {
         const [x, y] = plate.pins[index]!
-        const on     = take.picked.shows(one)
+        const on     = take.picked.shows(one.station)
+        const pick   = targetAt(one.station) ? take.picked.pressing(one.station) : {}
         const step   = STEPS[stepOf(one.median)]
         const up     = one.median > 0 ? -1 : 1
         const tip    = up * Math.max(Math.min(REACH, Math.abs(one.median)) * PER, 0.01)
         return (
-          <g class='cursor-pointer' data-station={one.station} transform={`translate(${fmt(x)} ${fmt(y)})`} {...take.picked.pressing(one)}>
+          <g class={targetAt(one.station) ? 'cursor-pointer' : undefined} data-station={one.station} transform={`translate(${fmt(x)} ${fmt(y)})`} {...pick}>
             <g class='pointer-events-none'>
               <line class={[step.pen, on ? 'stroke-3' : 'stroke-2', 'duration-settle ease-glide motion-safe:transition-[stroke-width]']} x1={0} x2={0} y1={0} y2={fmt(tip)} />
               {Math.abs(one.median) > REACH && [3, 7].map(back => <line class={[step.pen, 'stroke-2']} x1={-4} x2={4} y1={fmt(tip - up * back)} y2={fmt(tip - up * (back - 2))} />)}
@@ -124,3 +126,30 @@ export function coastOf(take: Take, w: number, h: number, margin: number, apart:
     </svg>
   )
 }
+
+/**
+ * The coast's card, `width` pixels across, whose pins pick a target.
+ */
+export const coastCard = (take: Take, look: { narrow: boolean, width: number }): VNode =>
+  partOf('Up: SWOT higher', null, coastOf(take, look.width, look.narrow ? 300 : 240, look.narrow ? 50 : 40, look.narrow ? 12 : 14), null, true)
+
+/**
+ * Every gauge's numbers as a table, from the gauge nearest zero outward.
+ */
+export const tableOf = (): VNode[] => [
+  <table>
+    <thead>
+      <tr>{['Gauge', 'Median', 'MAD', 'Passes'].map(head => <th>{head}</th>)}</tr>
+    </thead>
+    <tbody>
+      {GAUGES.toSorted((a, b) => Math.abs(a.median) - Math.abs(b.median)).map(one => (
+        <tr>
+          <td>{one.label}</td>
+          <td>{cm(one.median)}</td>
+          <td>{cm(one.mad, false)}</td>
+          <td>{one.passes}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+]

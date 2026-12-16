@@ -4,90 +4,97 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
 import * as compared             from '../../../../../docs/.vitepress/lib/shared/comparison/gauges.ts'
-import { OPENS_AT, passNamed }   from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
-import { ElevationsCompared }    from '../../../../../docs/.vitepress/theme/components/comparison/comparison.tsx'
-import { cm }                    from '../../../../../docs/.vitepress/theme/components/comparison/parts.tsx'
+import * as passes               from '../../../../../docs/.vitepress/lib/shared/comparison/passes.ts'
+import { PassesNeeded }          from '../../../../../docs/.vitepress/theme/components/comparison/comparison.tsx'
 import { after, resizing, test } from '../../../common/harness/mounting.ts'
 
 /**
- * A gauge other than the one the figure opens on whose screen sets a pass
- * aside.
+ * A target other than the one the figure opens on.
  */
-const SCREENED = compared.GAUGES.find(one => one.station !== OPENS_AT && one.traces.some(trace => trace.screened))!
+const OTHER = passes.TARGET_LIST.find(one => one.station !== passes.OPENS_ON.station)!
 
-describe('the comparison of the two elevations', () => {
-  test('draws one column for each gauge, lowest median to highest, and counts every gauge in its runs', () => {
-    const widget = mount(ElevationsCompared)
-    expect(widget.findAll('[data-part=column]')).toHaveLength(compared.GAUGES.length)
+describe('the passes each target needs', () => {
+  test('draws one column for each target, with a ring about the one it opens on', () => {
+    const widget = mount(PassesNeeded)
+    expect(widget.findAll('[data-part=column]')).toHaveLength(passes.TARGET_LIST.length)
     expect(widget.findAll('svg[role=group]')[0]!.findAll('[data-station]').map(each => each.attributes('data-station')))
-      .toStrictEqual(compared.LOW_TO_HIGH.map(one => one.station))
-    expect(widget.findAll('[data-part=run]')).toHaveLength(compared.RUNS.length)
-  })
-
-  test('opens on Portland, its passes stacked and its median ridden over its column', () => {
-    const widget = mount(ElevationsCompared)
-    const one    = compared.gaugeOf(OPENS_AT)!
-    expect(widget.text()).toContain(one.label)
-    expect(widget.findAll('[data-part=pass]')).toHaveLength(one.traces.length)
+      .toStrictEqual(passes.TARGET_LIST.map(one => one.station))
+    expect(widget.text()).toContain(passes.OPENS_ON.label)
+    expect(widget.findAll('[data-part=bead]').length).toBeGreaterThan(0)
+    expect(widget.find('[data-part=time]').exists()).toBe(true)
   })
 
   test.each([
     ['column', 0],
     ['pin', 1]
-  ])('picks a gauge on a press on its %s, writes it to the address, and crosses each pass the screen sets aside', async (_, chart) => {
-    const widget = mount(ElevationsCompared)
-    await widget.findAll('svg[role=group]')[chart]!.find(`[data-station="${SCREENED.station}"]`).trigger('click')
-    expect(new URLSearchParams(location.search).get('gauge')).toBe(SCREENED.station)
-    expect(widget.text()).toContain(SCREENED.label)
-    expect(widget.findAll('[data-part=pass] [data-mark=screened]')).toHaveLength(SCREENED.traces.filter(trace => trace.screened).length)
+  ])('picks a target on a press on its %s and writes it to the address', async (_, chart) => {
+    const widget = mount(PassesNeeded)
+    await widget.findAll('svg[role=group]')[chart]!.find(`[data-station="${OTHER.station}"]`).trigger('click')
+    expect(new URLSearchParams(location.search).get('gauge')).toBe(OTHER.station)
+    expect(widget.find('[data-part=time]').attributes('aria-label')).toContain(OTHER.label)
   })
 
-  test('opens on the gauge the address names', async () => {
-    window.history.replaceState(null, '', `/?gauge=${SCREENED.station}`)
-    const widget = mount(ElevationsCompared)
+  test.each(['Enter', ' '])('picks a target on the %j key', async key => {
+    const widget = mount(PassesNeeded)
+    await widget.findAll('svg[role=group]')[0]!.find(`[data-station="${OTHER.station}"]`).trigger('keydown', { key })
+    expect(widget.find('[data-part=time]').attributes('aria-label')).toContain(OTHER.label)
+  })
+
+  test('opens on the target the address names', async () => {
+    window.history.replaceState(null, '', `/?gauge=${OTHER.station}`)
+    const widget = mount(PassesNeeded)
     await widget.vm.$nextTick()
-    expect(widget.text()).toContain(SCREENED.label)
+    expect(widget.find('[data-part=time]').attributes('aria-label')).toContain(OTHER.label)
   })
 
-  test('names the pass a press holds beneath the passes, and lets it go on a new gauge', async () => {
-    const widget = mount(ElevationsCompared)
-    const one    = compared.gaugeOf(OPENS_AT)!
-    await widget.findAll('[data-part=pass]')[0]!.trigger('click')
-    expect(widget.text()).toContain(passNamed(one.traces[0]!))
-    expect(widget.text()).toContain(cm(one.traces[0]!.residual))
-    await widget.findAll('svg[role=group]')[0]!.find(`[data-station="${SCREENED.station}"]`).trigger('click')
-    expect(widget.text()).toContain('Each mark is one pass')
+  test('regrows the columns to the goal a pill picks', async () => {
+    const widget = mount(PassesNeeded)
+    const label  = (): string[] => widget.findAll('svg[role=group]')[0]!.findAll('[data-station] desc').map(each => each.text())
+    const first  = label()
+    const radio  = widget.findAll('[role=radiogroup][aria-label=Goal] input[type=radio]')[0]!
+    await radio.trigger('click')
+    expect(label().map(words => words.split(': ')[0])).toStrictEqual(passes.TARGET_LIST.map(each => each.label))
+    expect(label()).not.toStrictEqual(first)
   })
+})
 
+describe('the numbers folded beneath the figure', () => {
   test('folds every gauge’s numbers shut as a table', () => {
-    const widget = mount(ElevationsCompared)
+    const widget = mount(PassesNeeded)
     expect(widget.findAll('details tbody tr')).toHaveLength(compared.GAUGES.length)
   })
 })
 
-describe('reaching a gauge with a pointer', () => {
-  test('names the gauge it rests on for the hold over the columns, moves on at once to the next, and lets go after the reach', async () => {
-    const widget = mount(ElevationsCompared)
-    const [first, next] = compared.LOW_TO_HIGH.filter(one => one.station !== OPENS_AT)
-    const column = (one: compared.Gauge) => widget.findAll('svg[role=group]')[0]!.find(`[data-station="${one.station}"]`)
-    const rider  = (): string => widget.find('.h-72').text()
-    await column(first!).trigger('pointerenter')
-    const early = rider().includes(first!.label)
+describe('reaching a pin with a pointer', () => {
+  test('picks a target only after the hold, moves on at once to the next, and lets go after the reach', async () => {
+    const widget = mount(PassesNeeded)
+    const [first, next] = passes.TARGET_LIST.filter(one => one.station !== passes.OPENS_ON.station)
+    const pin    = (one: passes.Target) => widget.findAll('svg[role=group]')[1]!.find(`[data-station="${one.station}"]`)
+    const shown  = (one: passes.Target): boolean => widget.find('[data-part=time]').attributes('aria-label')!.includes(one.label)
+    await pin(first!).trigger('pointerenter')
+    const early = shown(first!)
     await after(PAUSES.hold)
-    const held = rider().includes(first!.label)
-    await column(first!).trigger('pointerleave')
-    await column(next!).trigger('pointerenter')
-    const moved = rider().includes(next!.label)
-    await column(next!).trigger('pointerleave')
+    const held = shown(first!)
+    await pin(first!).trigger('pointerleave')
+    await pin(next!).trigger('pointerenter')
+    const moved = shown(next!)
+    await pin(next!).trigger('pointerleave')
     await after(PAUSES.reach)
-    expect([early, held, moved, rider().includes(compared.gaugeOf(OPENS_AT)!.label)]).toStrictEqual([false, true, true, true])
+    expect([early, held, moved, shown(passes.OPENS_ON)]).toStrictEqual([false, true, true, true])
+  })
+
+  test('presses no pin that stands for no target', async () => {
+    const widget = mount(PassesNeeded)
+    const anchor = compared.GAUGES.find(one => !passes.targetAt(one.station))!
+    await widget.findAll('svg[role=group]')[1]!.find(`[data-station="${anchor.station}"]`).trigger('click')
+    expect(widget.find('[data-part=time]').attributes('aria-label')).toContain(passes.OPENS_ON.label)
   })
 })
 
 describe('the reach each pin on the coast takes', () => {
   test.for([358, 688])('gives every pin on the coast in a column %i wide a reach of its own, none overlapping another', async width => {
     const resize = resizing()
-    const widget = mount(ElevationsCompared)
+    const widget = mount(PassesNeeded)
     await resize(width)
     const pins = widget.find('svg[aria-label^="Each gauge on the coast"]').findAll('g[data-station]').map(pin => {
       const [x, y] = pin.attributes('transform')!.match(/-?[\d.]+/gu)!.map(Number)

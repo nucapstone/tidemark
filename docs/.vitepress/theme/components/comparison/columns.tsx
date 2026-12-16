@@ -1,115 +1,211 @@
-import { clamp, fmt } from '@tidemark/kit/drawing'
-import { type VNode } from 'vue'
+import { markKey }           from '@tidemark/kit/chrome'
+import { Choice }            from '@tidemark/kit/controls'
+import { clamp, fmt, lerp }  from '@tidemark/kit/drawing'
+import { ticks }             from 'd3-array'
+import { type Ref, type VNode, ref, useId } from 'vue'
 
-import { FAR, GOAL, LOW_TO_HIGH, REACH, RUNS, type Step, stepOf } from '../../../lib/shared/comparison/gauges.ts'
-import { LOOK }                                        from '../../shared/drawn.tsx'
-import type { Take }                                   from './picked.ts'
-import { Counted, GLIDE, STEPS, cm, placed, tick } from './parts.tsx'
-
-/**
- * The height of the columns' field, and the room under it for the runs.
- */
-const FIELD = 132
-const UNDER = 36
-/**
- * The room the scale's words take at the field's start, in pixels.
- */
-const GUTTER = 60
-/**
- * About how wide a character of a run's label runs, in pixels.
- */
-const CHAR = 7.4
-/**
- * The width of the readout riding over the gauge shown, in pixels.
- */
-const RIDER = 196
+import { GOAL, GOALS, HELD, type Target, TARGET_LIST, heldAt, neededAt } from '../../../lib/shared/comparison/passes.ts'
+import { sketched }                                                      from '../../shared/drawn.tsx'
+import { GROWS, MARKS }                                                  from './marks.ts'
+import { Counted, partOf }                                               from './parts.tsx'
+import type { Take }                                                     from './picked.ts'
 
 /**
- * The words naming a run of `n` gauges in `step`, its medians below zero
- * where `negative` holds.
+ * The share of the orderings the columns' tick counts, as a whole percent.
  */
-function runSaid(n: number, step: Step, negative: boolean): string {
-  const sign = negative ? '−' : '+'
-  if (step === 'within') return `${n} within ±${GOAL}`
-  if (step === 'near') return `${n} at ${sign}${GOAL} to ${sign}${FAR}`
-  return `${n} ${negative ? 'below' : 'above'} ${sign}${FAR}`
+const PERCENT = Math.round(HELD * 100)
+
+/**
+ * The goal a reader picks and the pattern id hatching an unsettled column,
+ * made once in a component's setup.
+ */
+export interface Pick {
+  goal   : Ref<number>
+  hatch  : string
+  pills  : Choice<number>
+}
+
+export function goalPick(): Pick {
+  const goal = ref<number>(GOAL)
+  return { goal, hatch: useId(), pills: new Choice(goal, GOALS) }
 }
 
 /**
- * Each column's pitch across `full` pixels, and the middle of the column at
- * `at`.
+ * The key to the columns: each mark named once a reader reaches for it.
  */
-const columnsAt = (full: number) => {
-  const pitch = (full - GUTTER) / LOW_TO_HIGH.length
-  return { mid: (at: number) => GUTTER + pitch * (at + 0.5), pitch }
+const columnKey = (goal: number): VNode => markKey('static flex-row', [
+  { mark: sketched([<rect class={MARKS.column()} height={15} rx={1.5} width={8} x={6} y={3} />]), name: `Passes until its interval holds inside ±${goal} cm` },
+  {
+    mark : sketched([<rect class={['fill-none', MARKS.open()]} height={15} width={8} x={6} y={3} />, <path class={MARKS.hatch()} d='M6 12 L14 4 M6 18 L14 10' />]),
+    name : 'Not inside after every pass it has'
+  },
+  { mark: sketched([<path class={MARKS.tick()} d='M2 10 H18' />]), name: `Pass ${PERCENT}% of random orderings hold from` }
+])
+
+/**
+ * How far the columns' scale reaches over the most passes any target needs,
+ * and its least reach, in passes.
+ */
+const HEADROOM = 1.2
+const LEAST    = 30
+
+/**
+ * The room the scale's numbers take at the field's start, in pixels, and the
+ * least width a column's name runs on two lines.
+ */
+const GUTTER = 40
+const ROOM   = 84
+
+/**
+ * Each target's name on two lines, in full and cut to fit a phone's columns,
+ * in the order the targets are drawn.
+ */
+const NAMES: readonly (readonly [full: readonly [string, string], short: readonly [string, string]])[] = [
+  [['Machias', 'radar'], ['Mach.', 'radar']],
+  [['Machias', 'sonic'], ['Mach.', 'sonic']],
+  [['Bath', 'museum'], ['Bath', '']],
+  [['Stonington', 'harbor'], ['Ston.', '']],
+  [['Jordan’s', 'pier'], ['Jord.', '']],
+  [['Jonesport', 'pier'], ['Jones.', '']]
+]
+
+/**
+ * The names on one line each, staggered across two rows where the columns run
+ * narrower still.
+ */
+const TIGHT: readonly string[] = ['M. radar', 'M. sonic', 'Bath', 'Ston.', 'Jord.', 'Jones.']
+
+/**
+ * The top of the scale for `goal`: room over the most passes any target needs.
+ */
+function topOf(goal: number): number {
+  const needed = TARGET_LIST.flatMap(each => neededAt(each, goal) ?? [])
+  return Math.max(LEAST, Math.ceil(Math.max(0, ...needed) * HEADROOM / 5) * 5)
 }
 
 /**
- * Every gauge a column from zero across `full` pixels, lowest median to
- * highest, in the hue of its step, the goal a band across them and twice the
- * goal a dashed rule either side, a column past the reach broken at its end,
- * and under them each run of one step ruled in its hue and labeled with its
- * count, so the chart is its own key. One outline glides to the column of the
- * gauge shown, and a press on a column picks its gauge.
+ * What one column reads to draw itself: the card's size, goal, and hatch, the
+ * scale's top and its map to pixels, the bar's width, the pitch between
+ * columns, which of its two name forms it runs, and the column's center.
  */
-export function columnsOf(take: Take, full: number): VNode {
-  const { mid, pitch } = columnsAt(full)
-  const k    = (FIELD / 2 - 6) / REACH
-  const zero = FIELD / 2
-  const y    = (value: number): number => zero - clamp(value, -REACH, REACH) * k
-  const bar  = Math.max(5, Math.min(18, pitch * 0.62))
-  const one  = take.picked.gauge.value
-  const top  = Math.min(y(one.median), zero) - 5
+interface Geometry {
+  bar   : number
+  field : number
+  goal  : number
+  hatch : string
+  names : 0 | 1
+  pitch : number
+  top   : number
+  x     : number
+  y     : (passes: number) => number
+}
+
+/**
+ * The column at `slot` for `each`: its bar, its hatch where its interval never
+ * settles, its tick where 90% of the orderings hold, and its name.
+ */
+function columnOf(take: Take, each: Target, slot: number, geo: Geometry): VNode {
+  const { bar, field, goal, hatch, names, pitch, top, x, y } = geo
+  const needed = neededAt(each, goal)
+  const held   = heldAt(each, goal)
+  const end    = y(Math.min(needed ?? each.at, top))
+  const [one, two] = NAMES[slot]![names]!
   return (
-    <svg aria-label='Every gauge by its median residual, lowest to highest' class='block' height={FIELD + UNDER} role='group' width={fmt(full)}>
-      <rect class='pointer-events-none fill-toronto-shown opacity-15' height={fmt(y(-GOAL) - y(GOAL))} width={fmt(full - GUTTER)} x={GUTTER} y={fmt(y(GOAL))} />
-      {[FAR, -FAR].map(value => <line class='pointer-events-none stroke-rule stroke-1' stroke-dasharray='2 3' x1={GUTTER} x2={fmt(full)} y1={fmt(y(value))} y2={fmt(y(value))} />)}
-      <line class='pointer-events-none stroke-ink stroke-1 opacity-40' x1={GUTTER} x2={fmt(full)} y1={zero} y2={zero} />
-      {[REACH, FAR, 0, -FAR, -REACH].map(value => (
-        <text class={LOOK.label()} dominant-baseline='middle' text-anchor='end' x={GUTTER - 8} y={fmt(y(value))}>{value === REACH ? `${tick(value)} cm` : tick(value)}</text>
+    <g class='cursor-pointer outline-none' data-station={each.station} {...take.picked.choosing(each.station)}>
+      <desc>{`${each.label}: ${needed === null ? `not inside after ${each.at} passes` : `${needed} passes`}`}</desc>
+      <rect class='fill-transparent' height={field + 38} rx={6} width={fmt(pitch - 4)} x={fmt(x - pitch / 2 + 2)} y={0} />
+      <rect
+        class={[needed === null ? '' : MARKS.column(), GROWS]}
+        data-part='column'
+        fill={needed === null ? `url(#${hatch})` : undefined}
+        height={fmt(field - end)}
+        rx={3}
+        width={fmt(bar)}
+        x={fmt(x - bar / 2)}
+        y={fmt(end)}
+      />
+      {needed === null && <rect class={[MARKS.open(), 'fill-none']} height={fmt(field - end)} rx={3} width={fmt(bar)} x={fmt(x - bar / 2)} y={fmt(end)} />}
+      {held !== null && <line class={MARKS.tick()} data-part='tick' x1={fmt(x - bar / 2 - 6)} x2={fmt(x + bar / 2 + 6)} y1={fmt(y(Math.min(held, top)))} y2={fmt(y(Math.min(held, top)))} />}
+      {pitch < 46
+        ? <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x)} y={field + (slot % 2 ? 34 : 18)}>{TIGHT[slot]}</text>
+        : [
+          <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x)} y={field + 18}>{one}</text>,
+          <text class={MARKS.ticker()} text-anchor='middle' x={fmt(x)} y={field + 34}>{two}</text>
+        ]}
+    </g>
+  )
+}
+
+/**
+ * Every target's passes as a column across `width` pixels, `field` pixels
+ * tall: the passes its median needs to settle inside `goal`, hatched to the
+ * passes it holds where its interval never settles, a tick across it at the
+ * pass from which 90% of the random orderings hold, and a ring about the one
+ * picked. A press or Enter or Space picks one.
+ */
+function columnsOf(take: Take, look: { field: number, goal: number, hatch: string, width: number }): VNode {
+  const { field, goal, hatch, width } = look
+  const top    = topOf(goal)
+  const pitch  = (width - GUTTER) / TARGET_LIST.length
+  const bar    = Math.min(54, pitch * 0.5)
+  const y      = (passes: number): number => lerp(field, 8, clamp(passes / top))
+  const mid    = (slot: number): number => GUTTER + pitch * (slot + 0.5)
+  const names  = pitch < ROOM ? 1 : 0
+  const picked = take.picked.target.value
+  const tip    = y(Math.min(neededAt(picked, goal) ?? picked.at, top))
+  return (
+    <svg aria-label='Passes each target needs to hold inside the goal' class='block overflow-visible' height={field + 40} role='group' width={fmt(width)}>
+      <defs>
+        <pattern height={6} id={hatch} patternTransform='rotate(45)' patternUnits='userSpaceOnUse' width={6}>
+          <path class={MARKS.hatch()} d='M0 0 V6' />
+        </pattern>
+      </defs>
+      {ticks(0, top, 4).map(value => (
+        <g>
+          <line class={MARKS.grid()} x1={GUTTER} x2={fmt(width)} y1={fmt(y(value))} y2={fmt(y(value))} />
+          <text class={MARKS.ticker()} dominant-baseline='middle' text-anchor='end' x={GUTTER - 8} y={fmt(y(value))}>{value}</text>
+        </g>
       ))}
-      {LOW_TO_HIGH.map((each, at) => {
-        const tip = y(each.median)
-        const x   = mid(at)
-        return (
-          <g class='cursor-pointer' data-station={each.station} {...take.picked.pressing(each)}>
-            <rect class='fill-transparent' height={FIELD} width={fmt(pitch)} x={fmt(x - pitch / 2)} y={0} />
-            <rect class={STEPS[stepOf(each.median)].fill} data-part='column' height={fmt(Math.max(1.5, Math.abs(tip - zero)))} rx={1.5} width={fmt(bar)} x={fmt(x - bar / 2)} y={fmt(Math.min(tip, zero))} />
-            {Math.abs(each.median) > REACH && [8, 14].map(back => <line class='stroke-raised stroke-2' x1={fmt(x - bar / 2 - 1)} x2={fmt(x + bar / 2 + 1)} y1={fmt(tip - back + 2)} y2={fmt(tip - back - 2)} />)}
-          </g>
-        )
-      })}
-      <rect class={['pointer-events-none fill-none stroke-ink stroke-1.5', GLIDE]} height={fmt(Math.abs(Math.max(y(one.median), zero) - top) + 5)} rx={3} style={placed(mid(LOW_TO_HIGH.indexOf(one)) - bar / 2 - 4, top)} width={fmt(bar + 8)} />
-      {RUNS.map(run => {
-        const x0    = mid(run.from) - pitch / 2 + 2
-        const x1    = mid(run.from + run.n - 1) + pitch / 2 - 2
-        const words = runSaid(run.n, run.step, run.negative)
-        return (
-          <g data-part='run'>
-            <rect class={STEPS[run.step].fill} height={3} rx={1.5} width={fmt(x1 - x0)} x={fmt(x0)} y={FIELD + 6} />
-            <text class={LOOK.label()} text-anchor='middle' x={fmt((x0 + x1) / 2)} y={FIELD + 26}>{words.length * CHAR < run.n * pitch - 4 ? words : String(run.n)}</text>
-          </g>
-        )
-      })}
+      {TARGET_LIST.map((each, slot) => columnOf(take, each, slot, { ...look, bar, names, pitch, top, x: mid(slot), y }))}
+      <rect
+        class={[MARKS.ring(), 'pointer-events-none', GROWS]}
+        height={fmt(field - tip + 8)}
+        rx={5}
+        style={{ transform: `translate(${fmt(mid(TARGET_LIST.indexOf(picked)) - bar / 2 - 5)}px, ${fmt(tip - 4)}px)` }}
+        width={fmt(bar + 10)}
+      />
     </svg>
   )
 }
 
 /**
- * The readout riding over the column of the gauge shown, across `full`
- * pixels: its name in the book serif over its median in the display serif, in
- * the words' hue of its step, gliding along and held inside the ends.
+ * The picked target's name and its count of passes, the count gliding to each
+ * pick and led by a greater-than sign where its interval never settles.
  */
-export function riderOf(take: Take, full: number): VNode {
-  const one  = take.picked.gauge.value
-  const x    = columnsAt(full).mid(LOW_TO_HIGH.indexOf(one))
-  const left = Math.max(0, Math.min(full - RIDER, x - RIDER / 2))
+function readout(take: Take, goal: number): VNode {
+  const target = take.picked.target.value
+  const needed = neededAt(target, goal)
   return (
-    <div class='relative h-72'>
-      <div class='absolute top-0 left-0 grid justify-items-center duration-settle ease-glide motion-safe:transition-transform' style={{ transform: `translateX(${fmt(left)}px)`, width: `${RIDER}px` }}>
-        <span class='block max-w-full truncate font-text text-15/normal text-ink'>{one.label}</span>
-        <Counted class={['font-title text-32/normal duration-settle ease-glide motion-safe:transition-colors', STEPS[stepOf(one.median)].text]} said={value => cm(value)} value={one.median} />
-      </div>
-    </div>
+    <p class='m-0 flex min-w-0 items-baseline gap-10'>
+      <span class='truncate text-15/1.3 text-ink'>{target.label}</span>
+      <span class={['flex items-baseline font-title text-32/1 tabular-nums', needed === null ? 'text-apricot-text' : 'text-celadon-text']}>
+        {needed === null && <span class='mr-2 text-18'>&gt;</span>}
+        <Counted said={value => String(Math.round(value))} value={needed ?? target.at} />
+      </span>
+    </p>
   )
+}
+
+/**
+ * The columns' card: the goal's choice over the columns, headed by the picked
+ * target's count.
+ */
+export function leadOf(take: Take, pick: Pick, look: { field: number, width: number }): VNode {
+  const goal = pick.goal.value
+  return partOf(`Passes to ±${goal} cm`, readout(take, goal), (
+    <div class='grid gap-12'>
+      {pick.pills.pills('Goal', value => `±${value}`)}
+      {columnsOf(take, { field: look.field, goal, hatch: pick.hatch, width: look.width })}
+    </div>
+  ), columnKey(goal))
 }
