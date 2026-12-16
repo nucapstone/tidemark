@@ -7,9 +7,9 @@ land motion from.
 NGL rewrites the table every week, so a fetch keeps the table data/gnss/ holds  
 and records the day NGL wrote it, downloading the newest only under --refresh.  
 Where the directory holds no table and --refresh is not set, it first seeds the 
-table from the newest release the repository has published that carries it, as  
-tidemark fetch geoid seeds the grid, and downloads it only where the seed takes 
-none.                                                                           
+table from the newest release the repository has published that carries it, the 
+way tidemark fetch coast seeds the cut, and only where the seed takes none      
+downloads it.                                                                   
 
 Closes on Fetched or Kept beside the folder holding the table, over a ledger    
 naming the table's file, its stations, and the day NGL wrote it, and exits 1    
