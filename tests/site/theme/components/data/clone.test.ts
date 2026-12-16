@@ -214,7 +214,7 @@ describe('a place partway unpacked', () => {
     const share = unpacking.shares(1)[key]!
     const well  = nodeOf(figure, key).get('[data-well]')
     expect([well.get('[aria-hidden="true"]').attributes('style'), well.find('[style*="scaleX"]').attributes('style')])
-      .toStrictEqual([`clip-path: inset(0 ${((1 - share) * 100).toFixed(1)}% 0 0);`, `transform: scaleX(${share.toFixed(3)});`])
+      .toStrictEqual([`clip-path: inset(0 ${Number(((1 - share) * 100).toFixed(1))}% 0 0);`, `transform: scaleX(${Number(share.toFixed(3))});`])
   })
 })
 

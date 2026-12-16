@@ -8,7 +8,9 @@ steps in `tidemark.analysis.tides.steps` to read.
 
 from collections.abc import Collection, Iterable
 from datetime        import timedelta
-from numpy           import concatenate, ndarray, where
+from numpy           import (
+    arange, concatenate, diff, flatnonzero, full, nan, ndarray, pi, setdiff1d, union1d, where
+)
 from polars          import DataFrame, Series, col, datetime_ranges, duration, lit
 from pydantic        import BaseModel, InstanceOf
 from typing          import ClassVar, Self
@@ -68,6 +70,11 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     instant.
     """
 
+    step: ClassVar[int] = 10
+    """
+    The minutes between the samples `coarse` predicts first.
+    """
+
     @property
     def constituents(self) -> DataFrame:
         """
@@ -105,6 +112,43 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         return ut_constants.const.doodson[self.coefficients.aux.lind, 0] == 0
 
+    def coarse(self, grid: Series) -> Series:
+        """
+        Predicts the tide on `grid` only where `phased` can read a high,
+        leaving every other minute empty, since `peak_max` never keeps an
+        empty one. It predicts every `step`-th minute and the ends of each
+        run of whole minutes first, then the minutes beside each end, and
+        every minute between two samples whose rise is within what the fit's
+        curvature allows a high or low between them to leave, `A * omega**2`
+        summed over the constituents and doubled for the nodal factors,
+        along with the minute outside each of the two, which `peak_max`
+        reads where the highest minute is one of the samples.
+
+        Returns:
+            The tide on `grid`, empty at each minute it skips.
+        """
+        fit    = self.coefficients
+        bend   = 2 * (fit.A * (2 * pi * fit.aux.frq / 60) ** 2).sum()
+        breaks = flatnonzero(diff(grid.dt.epoch("s").to_numpy() // 60) != 1)
+        ends   = union1d([0, grid.len() - 1], concatenate([breaks, breaks + 1]))
+        first  = union1d(arange(0, grid.len(), self.step), ends)
+        tides  = full(grid.len(), nan)
+
+        tides[first] = self.predicted(grid.gather(first)).to_numpy()
+        still        = flatnonzero(abs(diff(tides[first])) <= bend * self.step**2 / 2)
+        second       = setdiff1d(
+            concatenate(
+                [
+                    concatenate([ends - 1, ends, ends + 1]),
+                    *(arange(first[index] - 1, first[index + 1] + 2) for index in still)
+                ]
+            ).clip(0, grid.len() - 1),
+            first
+        )
+        tides[second] = self.predicted(grid.gather(second)).to_numpy()
+
+        return Series("tide", tides, nan_to_null=True)
+
     def phased(self, times: Series) -> Series:
         """
         Measures how far each of `times` sits from the nearest high water
@@ -128,7 +172,7 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             .to_series()
         )
         highs = (
-            DataFrame({"high": grid, "tide": self.predicted(grid)})
+            DataFrame({"high": grid, "tide": self.coarse(grid)})
             .filter(col("tide").peak_max())
             .select("high")
         )

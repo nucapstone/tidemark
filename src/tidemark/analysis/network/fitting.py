@@ -120,7 +120,7 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             resamples,
             seed,
             self.places
-        ).filter(col(KEY).is_in(self.references[KEY]))
+        )
 
         if held.is_empty():
             return FoldSchema.empty()

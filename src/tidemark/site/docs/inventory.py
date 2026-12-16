@@ -102,13 +102,15 @@ class Outputs(RootModel[list[Output]]):
         portland     = cache(lambda: catalog().series(PORTLAND)[0])
         products     = cache(lambda: Products.drawn(example(), catalog()))
         schedule     = cache(Schedule.shipped)
-        summary      = cache(lambda: Summary.read(catalog(), comparison()))
-        temperature  = cache(Temperature.shipped)
-        tides        = cache(Tides.shipped)
-        tuning       = cache(Tuning.shipped)
-        tracked      = ("counts", "ground_tracks")
-        licensing    = cache(Licensing.shipped)
-        stations     = example().stations or sorted(
+        summary      = cache(
+            lambda: Summary.read(accuracy(), catalog(), comparison(), neighbors())
+        )
+        temperature = cache(Temperature.shipped)
+        tides       = cache(Tides.shipped)
+        tuning      = cache(Tuning.shipped)
+        tracked     = ("counts", "ground_tracks")
+        licensing   = cache(Licensing.shipped)
+        stations    = example().stations or sorted(
             [
                 Example.STATION,
                 *(
@@ -487,10 +489,10 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/summary.md"),
                 "summary-",
                 {
-                    "anchors"   : lambda: summary().anchors,
+                    "anchors"   : lambda: summary().held,
                     "concluded" : lambda: summary().concluded,
                     "table"     : lambda: summary().table,
-                    "targets"   : lambda: summary().targets
+                    "targets"   : lambda: summary().counted
                 }
             ),
             *Region.each(
@@ -516,14 +518,17 @@ class Outputs(RootModel[list[Output]]):
                 {
                     "dropped": lambda: comparison().dropped(catalog(), neighbors()),
                     "raised": lambda: findings().raised(comparison().labels(catalog())),
-                    "sensors"  : lambda: findings().changed(
+
+                    "sensors": lambda: findings().changed(
                         comparison().labels(catalog()),
                         True
                     ),
-                    "switched" : lambda: findings().switched(
+
+                    "switched": lambda: findings().switched(
                         comparison().labels(catalog())
                     ),
-                    "switches" : lambda: findings().changed(
+
+                    "switches": lambda: findings().changed(
                         comparison().labels(catalog()),
                         False
                     )
