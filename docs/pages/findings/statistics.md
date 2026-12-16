@@ -130,7 +130,11 @@ Town Pier in Jonesport sat the same way above NAVD 88 until 2025-10-20, when its
 
 <!-- /tidemark-statistics-stepped -->
 
-The level after the drop holds near one height. Its monthly mean above Cutler Farris Wharf's stays between 47.5 and 50.0 cm from November 2025 through June 2026, rises to 55.3 cm in July, and returns to 49.6 cm in August. The 90 days after 2026-04-10 read 1.8 cm higher than the 90 days before, so `changes.toml` records the one step on 2025-10-20 and no second.
+<!-- tidemark-statistics-settled -->
+
+The level after the drop holds near one height. Its monthly mean above Cutler Farris Wharf's stays between 47.5 and 50.0 cm from November 2025 through October 2026, apart from July at 55.3 cm. The 90 days after 2026-04-10 read 1.8 cm higher than the 90 days before, so `changes.toml` records the one step on 2025-10-20 and no second.
+
+<!-- /tidemark-statistics-settled -->
 
 ## The Brook Against the Harbor
 
