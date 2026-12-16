@@ -1,0 +1,3 @@
+/* The 2.0 drawings use the shared stage and its existing drawing utilities. */
+@import '../../stage/stage.css';
+@import '../talk/talk.css';

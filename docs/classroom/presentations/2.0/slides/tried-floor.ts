@@ -62,7 +62,7 @@ export function floor(sc: Scene) {
       place(shown, 0, 0, run(now, SAID.average, 0.9), 1)
       rise(tag, run(now, SAID.away, 0.7), 10)
       rise(close, run(now, SAID.every + 0.2, 0.7), 14)
-      const p = ((now - SAID.away - 0.3) / 5.2) % 1
+      const p = (Math.max(0, now - SAID.away - 0.3) / 5.2) % 1
       const n = 1 + 13 * (1 - (1 - p) * (1 - p))
       rider.setAttribute('cx', at(n).toFixed(1))
       rider.setAttribute('cy', err(n).toFixed(1))

@@ -54,17 +54,11 @@ function canvasIn(frame: HTMLElement): HTMLCanvasElement {
  * the voice around it, and the stamp naming the speaker.
  */
 export class Corner implements loop.Framed {
-  /**
-   * The clock the corner runs on, in seconds, which an entrance lands by.
-   */
+  /** The clock the corner runs on, in seconds, which an entrance lands by. */
   clock = 0
-  /**
-   * The person standing in the corner now.
-   */
+  /** The person standing in the corner now. */
   person : Speaker | null = null
-  /**
-   * The voice the rings follow, where the viewer has allowed the microphone.
-   */
+  /** The recorded or live voice the rings follow. */
   voice  : rings.Voice | null   = null
 
   readonly svg : SVGSVGElement
@@ -83,7 +77,7 @@ export class Corner implements loop.Framed {
   #shown            = { alpha: 1, size: 1 }
   #tuck             = [0, 0]
 
-  constructor(frame: HTMLElement) {
+  constructor(frame: HTMLElement, externalClock = false) {
     const { cx, cy, r } = schemas.SPOT
     this.#canvas = canvasIn(frame)
     this.svg     = node('svg', { 'aria-hidden': 'true', 'class': 'tk-corner', 'viewBox': schemas.VIEW_BOX })
@@ -116,7 +110,7 @@ export class Corner implements loop.Framed {
     this.#moves.from.setTranslate(-cx, -cy)
     this.#observer = useResizeObserver(this.#canvas, () => this.#rings.fit(this.#canvas))
     this.restyle()
-    loop.add(this)
+    if (!externalClock) loop.add(this)
   }
 
   /**
@@ -148,11 +142,26 @@ export class Corner implements loop.Framed {
     this.#entering(this.clock)
   }
 
+  /** Fades the portrait and the rings together as the closing cue plays. */
+  fade(alpha: number): void {
+    const opacity = String(alpha)
+    if (this.svg.style.opacity === opacity) return
+    this.svg.style.opacity     = opacity
+    this.#canvas.style.opacity = opacity
+  }
+
   frame(now: number): void {
     this.clock = now / 1000
     if (this.#entry) this.#entering(this.clock)
     this.voice?.read()
     this.#rings.draw(this.#canvas, now, this.voice, this.#shown)
+  }
+
+  /** Clears the old voice and entrance when the recording jumps to a new moment. */
+  reset(): void {
+    this.settle()
+    this.voice = null
+    this.#rings.reset()
   }
 
   /**

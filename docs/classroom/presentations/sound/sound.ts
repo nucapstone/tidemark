@@ -86,14 +86,17 @@ export function join({ cues, loudest, transitions }: Sounds): void {
 
 /**
  * Plays the voice `name` a moment from now at its level, handing back the
- * context so a caller can tell whether sound runs.
+ * context so a caller can tell whether sound runs. An interrupted transition
+ * disconnects its whole voice, including notes scheduled for later.
  */
-export function play(name: string): AudioContext | null {
+export function play(name: string, signal?: AbortSignal): AudioContext | null {
+  if (signal?.aborted) return null
   const ctx   = ready()
   const voice = VOICES[name]
   if (!ctx || !voice) return null
   const level = new GainNode(ctx, { gain: levelOf(name) })
   level.connect(out(ctx))
+  signal?.addEventListener('abort', () => { level.disconnect() }, { once: true })
   voice(ctx, ctx.currentTime + 0.03, level)
   return ctx
 }

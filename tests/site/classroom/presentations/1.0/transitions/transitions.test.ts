@@ -53,6 +53,20 @@ describe('each transition', () => {
     }
   )
 
+  test('drops the veil and leaves the cue silent when interrupted before the first frame', async () => {
+    const audio                         = hearing({ sounds: SOUNDS })
+    const { frame, incoming, outgoing } = stacked(1)
+    const stop                          = new AbortController()
+    const running                       = run(frame, outgoing, incoming, GAPS[0], stop.signal)
+    stop.abort()
+    expect(frame.querySelector('.tk-veil')).toBeNull()
+    await after(GAPS[0].duration + FRAME)
+    await running
+    expect(audio.tones()).toBe(0)
+    await run(frame, outgoing, incoming, GAPS[0], stop.signal)
+    expect(frame.querySelector('.tk-veil')).toBeNull()
+  })
+
   test('lands at once while the site’s drawings hold', async () => {
     await holding()
     const { frame, incoming, outgoing } = stacked(1)

@@ -81,3 +81,82 @@ describe('the rings the voice prints', () => {
     expect(() => { rings.draw(bare, 0, voiced(0.7), { alpha: 1, size: 1 }) }).not.toThrow()
   })
 })
+
+/**
+ * The two edges of the first wave at the time given, in stage units about
+ * the portrait. Keep the voice silent while its last wave travels.
+ */
+function wave(bright: number, level: number, now: number) {
+  const canvas = drawnOn()
+  const rings  = printing()
+  const ctx    = canvas.getContext('2d')!
+  const move   = vi.spyOn(ctx, 'moveTo')
+  const line   = vi.spyOn(ctx, 'lineTo')
+  const voice  = voiced()
+  const shown  = { alpha: 1, size: 1 }
+  voice.bright = bright
+  rings.draw(canvas, 0, voice, shown)
+  voice.level = level
+  rings.draw(canvas, 20, voice, shown)
+  rings.draw(canvas, 20 + now, null, shown)
+  const points = [...move.mock.calls, ...line.mock.calls]
+  const outer  = points[14]!
+  const inner  = points[43]!
+  return {
+    angle : Math.atan2(outer[1], outer[0]),
+    inner : Math.hypot(...inner),
+    outer : Math.hypot(...outer),
+    points
+  }
+}
+
+describe('the waves on the portrait rim', () => {
+  test('opens a tapered arc at the top left for a low tone and toward the right for a bright one', () => {
+    const low  = wave(0, 0.9, 1)
+    const high = wave(1, 0.9, 1)
+    expect(low.points).toHaveLength(58)
+    expect(low.inner).toBeCloseTo(77.5, 0)
+    expect(low.angle).toBeLessThan(-Math.PI / 2)
+    expect(high.angle).toBeGreaterThan(-Math.PI / 2)
+  })
+
+  test('prints a thicker wave that travels farther for a louder syllable', () => {
+    const soft = wave(0.5, 0.25, 150)
+    const loud = wave(0.5, 0.9, 150)
+    expect(loud.outer - loud.inner).toBeGreaterThan(soft.outer - soft.inner)
+    expect(wave(0.5, 0.9, 450).outer).toBeGreaterThan(loud.outer)
+  })
+
+  test('fans equal tones apart and lets both waves fade after the voice falls silent', () => {
+    const rings  = printing()
+    const canvas = drawnOn()
+    const ctx    = canvas.getContext('2d')!
+    const line   = vi.spyOn(ctx, 'lineTo')
+    const fill   = vi.spyOn(ctx, 'fill')
+    const shown  = { alpha: 1, size: 1 }
+    for (const at of [0, 180]) {
+      rings.draw(canvas, at, voiced(0), shown)
+      rings.draw(canvas, at + 20, voiced(0.9), shown)
+    }
+    line.mockClear()
+    rings.draw(canvas, 240, null, shown)
+    const angles = [13, 70].map(i => {
+      const [x, y] = line.mock.calls[i]!
+      return Math.atan2(y, x) * 180 / Math.PI
+    })
+    expect(Math.abs(angles[0]! - angles[1]!)).toBeCloseTo(26)
+    fill.mockClear()
+    rings.draw(canvas, 2100, null, shown)
+    expect(fill).not.toHaveBeenCalled()
+  })
+
+  test('forgets waves and the previous onset when a reader seeks', () => {
+    const rings  = printing()
+    const canvas = drawnOn()
+    const first  = spoken(rings, canvas, [0, 0.8, 0.8])
+    rings.reset()
+    const reset = spoken(rings, canvas, [0.8, 0.8, 0.8])
+    const again = spoken(rings, canvas, [0, 0.8, 0.8])
+    expect([first, reset, again]).toStrictEqual([1, 0, 1])
+  })
+})
