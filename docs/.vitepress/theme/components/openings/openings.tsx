@@ -218,7 +218,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   coast           : () => <CoastMap />,
   brook           : () => <findings.BrookAgainstHarbor />,
   causes          : () => <findings.TwoCauses />,
-  compared        : () => <network.ElevationsCompared />,
+  compared        : () => <network.PassesNeeded />,
   crossing        : ({ words }) => <findings.PassAcross>{{ default: words }}</findings.PassAcross>,
   'command-line'  : () => <CommandLine />,
   corrections     : ({ words }) => <findings.CorrectionsFilter>{{ default: words }}</findings.CorrectionsFilter>,

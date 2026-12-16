@@ -166,6 +166,14 @@
         "year"    : "2023"
     },
     {
+        "authors" : "Thompson",
+        "journal" : "The Annals of Mathematical Statistics",
+        "key"     : "thompson1936",
+        "title"   :
+            "On Confidence Ranges for the Median and Other Expectation Distributions for Populations of Unknown Distribution Form",
+        "year"    : "1936"
+    },
+    {
         "authors" : "Ubelmann et al.",
         "journal" : "Remote Sensing",
         "key"     : "ubelmann2024",

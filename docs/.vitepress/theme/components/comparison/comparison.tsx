@@ -1,90 +1,63 @@
-import { everyValue } from '@tidemark/kit/chrome'
-import { type VNode, defineComponent, ref, watch } from 'vue'
+import { everyValue }               from '@tidemark/kit/chrome'
+import { useElementSize }           from '@vueuse/core'
+import { defineComponent, ref }     from 'vue'
 
-import { GAUGES }       from '../../../lib/shared/comparison/gauges.ts'
-import { LOOK }         from '../../shared/drawn.tsx'
-import { coastOf }      from './coast.tsx'
-import { columnsOf, riderOf }      from './columns.tsx'
-import { Counted, cm, partOf }     from './parts.tsx'
-import { StackedPasses, passFoot } from './passes.tsx'
-import { type Take, useTake }      from './picked.ts'
-
-/**
- * The room between two cards, in pixels.
- */
-const GAP = 18
+import { LOOK }               from '../../shared/drawn.tsx'
+import { coastCard, tableOf } from './coast.tsx'
+import { goalPick, leadOf }   from './columns.tsx'
+import { orderingsCard }      from './orderings.tsx'
+import { useTake }            from './picked.ts'
+import { timeCard }           from './time.tsx'
 
 /**
- * How many passes the screen keeps at the gauge shown and how widely they
- * scatter, each counting over to the next gauge's.
+ * The room between two cards, and the room a card's padding and hairline take
+ * from its drawing, in pixels.
  */
-const passesSaid = (take: Take): VNode => (
-  <span>
-    <Counted said={value => String(Math.round(value))} value={take.picked.gauge.value.passes} />
-    {' kept · MAD '}
-    <Counted said={value => cm(value, false)} value={take.picked.gauge.value.mad} />
-  </span>
-)
+const GAP   = 18
+const INSET = 30
 
 /**
- * Every gauge's numbers as a table, nearest zero first.
+ * How many passes each target needs before its median is known to within a
+ * goal: a card of each target's passes as a column under the goal's choice,
+ * the picked target's median and interval after each pass in time order, the
+ * same passes in sixty random orders as beads, and beneath, the coast, whose
+ * pins pick a target, with every value folded shut beneath. At 1100 pixels the
+ * columns stand over the orderings beside the time order, which fills their
+ * height, and below that the three stack.
  */
-const table = (): VNode[] => [
-  <table>
-    <thead>
-      <tr>{['Gauge', 'Median', 'MAD', 'Passes'].map(head => <th>{head}</th>)}</tr>
-    </thead>
-    <tbody>
-      {GAUGES.toSorted((a, b) => Math.abs(a.median) - Math.abs(b.median)).map(one => (
-        <tr>
-          <td>{one.label}</td>
-          <td>{cm(one.median)}</td>
-          <td>{cm(one.mad, false)}</td>
-          <td>{one.passes}</td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-]
-
-/**
- * How far SWOT's water surface elevation departs from each gauge's: a card of
- * every gauge's median residual as a column from zero, lowest to highest,
- * under a readout riding over the gauge shown, and beside it beneath, the
- * coast, whose pins pick the gauge, and every pass at that gauge stacked by
- * its residual, one card under the next where the column runs narrow, with
- * every value folded shut beneath.
- */
-export const ElevationsCompared = defineComponent({
-  name: 'ElevationsCompared',
+export const PassesNeeded = defineComponent({
+  name: 'PassesNeeded',
   setup() {
     const take = useTake()
-    const pass = ref<number | null>(null)
-    watch(take.picked.shown, () => { pass.value = null })
+    const pick = goalPick()
+    const fill = ref<HTMLElement>()
+    const { height } = useElementSize(fill)
     return () => {
-      const narrow = take.narrow.value
-      const full   = take.full.value
-      const one    = take.picked.gauge.value
-      const half   = narrow ? full : Math.floor((take.across.value - GAP) / 2) - 30
-      const tall   = narrow ? Math.round(full * 0.8) : Math.round(half * 0.95)
-      const lead   = partOf(narrow ? 'Every median' : 'Every gauge’s median, lowest to highest', null, (
-        <div class='grid gap-8'>
-          {riderOf(take, full)}
-          {columnsOf(take, full)}
-        </div>
-      ))
-      const coast  = partOf('Up: SWOT higher', null, coastOf(take, half, tall, narrow ? 50 : 40, narrow ? 12 : 14), null, true)
-      const passes = partOf('Each pass', passesSaid(take),
-        <StackedPasses one={one} pass={pass} strip={narrow ? 168 : tall - 40} width={half} />, passFoot(one, pass.value), true)
+      const { narrow, wide } = take
+      const across = take.across.value
+      const colW   = wide.value ? Math.floor((across - GAP) * 0.4) : across
+      const plotW  = wide.value ? across - GAP - colW : across
+      const stand  = (area: string): Record<string, string> => wide.value ? { gridArea: area } : {}
+      const target = take.picked.target.value
+      const goal   = pick.goal.value
+      const lead   = leadOf(take, pick, { field: narrow.value ? 170 : 200, width: colW - INSET })
+      const time   = timeCard(target, { fill, goal, height: height.value, narrow: narrow.value, wide: wide.value, width: plotW - INSET })
+      const orders = orderingsCard(target, { goal, narrow: narrow.value, width: colW - INSET })
+      const coast  = coastCard(take, { narrow: narrow.value, width: across - INSET })
       return (
         <div class={LOOK.base()} data-visual='comparison' ref={take.box}>
-          <div class='grid gap-18'>
-            {lead}
-            {narrow
-              ? [coast, passes]
-              : <div class='grid grid-cols-2 items-stretch gap-18'>{coast}{passes}</div>}
+          <div
+            class='grid gap-18'
+            style={wide.value
+              ? { gridTemplateAreas: '"lead plot" "orders plot" "coast coast"', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }
+              : undefined}
+          >
+            <div class='grid min-w-0' style={stand('lead')}>{lead}</div>
+            <div class='grid min-w-0' style={stand('plot')}>{time}</div>
+            <div class='grid min-w-0' style={stand('orders')}>{orders}</div>
+            <div class='grid min-w-0' style={stand('coast')}>{coast}</div>
           </div>
-          {everyValue(table)}
+          {everyValue(tableOf)}
         </div>
       )
     }
