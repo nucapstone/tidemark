@@ -34,3 +34,5 @@
 @utility tk-is-toronto { fill: var(--toronto-text); }
 
 @utility tk-is-ink { fill: var(--tm-ink); }
+
+@utility tk-is-quiet { fill: var(--tm-quiet); }
