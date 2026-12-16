@@ -207,12 +207,12 @@ def pack(
     `revisions.json` its fetches wrote, wherever they replaced a range or a
     pass once its source revised it.
 
-    Ahead of packing, it adds to each Level 3 part `coastline_distance`,
-    the distance to the OpenStreetMap coastline of each sample within reach
-    of a gauge, which makes the part a Value-Added Product rather than
-    a copy of AVISO's file, leaving every variable the fetch kept as it
-    stood. It removes `correction`, `height`, and `gauge_distance` from a
-    part an earlier pack gave them, since each is worked out again from the
+    Ahead of packing, it adds `coastline_distance`, the distance to the
+    OpenStreetMap coastline of each sample within reach of a gauge, to
+    each Level 3 part lacking it, as `tidemark fetch swot l3` adds it to
+    each part it keeps, leaving every variable the fetch kept as it stood.
+    It removes `correction`, `height`, and `gauge_distance` from a part
+    an earlier pack gave them, since each is worked out again from the
     variables a part keeps.
 
     `NOTICE.md` beside the tars holds the notice of every source whose

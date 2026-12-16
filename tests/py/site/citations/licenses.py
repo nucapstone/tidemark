@@ -684,14 +684,14 @@ def test_the_level_3_tar_carries_each_modification_beside_the_coastline_s_licens
 
 
 @mark.parametrize("name", AvisoSubset.added)
-def test_the_credits_and_the_notice_name_each_variable_a_pack_adds(
+def test_the_credits_and_the_notice_name_each_variable_the_fetch_adds(
     name       : str,
     references : Bibliography,
     shipped    : Licensing
 ):
     """
     Asserts that the data page's credits and the release's notice each name
-    the variable `name` that a pack adds to the Level 3 tar.
+    the variable `name` that the fetch adds to each Level 3 part.
     """
     assert [
         f"`{name}`" in written for written in (
