@@ -6,7 +6,7 @@ published readings reach, and the periods the lab records it damaged.
 
 from datetime import UTC, date, datetime
 from polars   import DataFrame, col
-from pytest   import approx
+from pytest   import approx, mark
 
 from tidemark.analysis.matchup.changes import Change, Kind
 from tidemark.analysis.network.sensing import Sensing
@@ -105,6 +105,48 @@ def test_a_sensor_change_starts_a_new_era():
     )
 
     assert rows["sensor_navd88"].to_list() == approx([0.0])
+
+
+@mark.parametrize("during", [(3,), (4,), (5,), (3, 5), (4, 5)])
+def test_a_change_cannot_hide_or_replace_the_earlier_elevation(during: tuple[int, ...]):
+    """
+    Asserts the higher sensor level on one or two days of a change leaves
+    the earlier elevation intact, even for a second change lasting one day.
+    Passes through each change's last day keep the earlier elevation.
+    """
+    change = Change(
+        days = Span(date(2026, 1, 3), date(2026, 1, 5)),
+        kind = Kind.SENSOR,
+        name = "Sensor raised"
+    )
+    replacement = Change(
+        days = Span(date(2026, 1, 8), date(2026, 1, 8)),
+        kind = Kind.SENSOR,
+        name = "Sensor replaced"
+    )
+    gauge = Sensing(
+        changes  = (change, replacement),
+        damaged  = DataFrame(schema={"end": date, "start": date}),
+        readings = DataFrame(
+            {
+                "navd88_meters" : [4.0, 4.0] + [5.0] * (len(during) + 2) + [6.0] * 3,
+                "time"          : [
+                    datetime(2026, 1, day, 23, 59, tzinfo=UTC)
+                    for day in (1, 2, *during, 6, 7, 8, 9, 10)
+                ]
+            }
+        )
+    )
+    rows = gauge.rows(
+        DataFrame(
+            {
+                "gauge_navd88": [2.0] * 8,
+                "time": [datetime(2026, 1, day, tzinfo=UTC) for day in range(2, 10)]
+            }
+        )
+    )
+
+    assert rows.sort("time")["sensor_navd88"].to_list() == [4.0] * 4 + [5.0] * 3 + [6.0]
 
 
 def test_each_era_takes_the_sensor_level_its_readings_report():
