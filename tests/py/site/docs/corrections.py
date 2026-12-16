@@ -4,9 +4,11 @@ table and the file `docs:render` writes from it and from the comparison the
 package ships.
 """
 
-from polars   import col
-from pydantic import ValidationError
-from pytest   import fixture, mark, param, raises
+from common.hooks import ROOT
+from polars       import col
+from pydantic     import ValidationError
+from pytest       import fixture, mark, param, raises
+from re           import search
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.site.citations.schemas      import Bibliography
@@ -234,6 +236,26 @@ def test_the_document_groups_the_corrections_in_the_order_the_page_sets_them(
     )
 
 
+def test_the_list_of_verdicts_and_the_file_the_widget_reads_share_one_declaration(
+    catalog     : Catalog,
+    corrections : Corrections
+):
+    """
+    Asserts the list of verdicts writes each verdict under its words and its
+    meaning in the order the declaration holds them, and the file the widget
+    reads carries the same meanings.
+    """
+    assert set(Corrections.MEANINGS) == set(Corrections.VERDICTS)
+    assert corrections.meant().splitlines() == [
+        f"- {Corrections.VERDICTS[verdict]} means {Corrections.MEANINGS[verdict]}"
+        for verdict in ("failed", "open", "none", "held")
+    ]
+    assert (
+        corrections.document(catalog, Comparison.shipped())["meanings"]
+        == Corrections.MEANINGS
+    )
+
+
 def test_the_table_sets_a_row_under_each_correction_with_its_study_marks(
     catalog     : Catalog,
     corrections : Corrections
@@ -252,6 +274,22 @@ def test_the_table_sets_a_row_under_each_correction_with_its_study_marks(
             assert each.found.rstrip(".") not in found[each.name]
         assert found[each.name].endswith("".join(f"[^{key}]" for key in each.studies))
         assert (f"/issues/{each.issue})" in found[each.name]) == bool(each.issue)
+
+
+def test_the_widget_lists_the_verdicts_in_the_order_the_page_does():
+    """
+    Asserts `Corrections.LISTED` holds the verdicts in the order the
+    widget's `VERDICTS` array does, since each is declared in its own
+    language.
+    """
+    source = (
+        ROOT / "docs/.vitepress/lib/shared/findings/corrections.ts"
+    ).read_text(encoding="utf-8")
+    declared = search(r"export const VERDICTS[^=]*=\s*\[([^\]]*)\]", source)
+    assert declared is not None
+    assert tuple(
+        word.strip(" '") for word in declared.group(1).split(",")
+    ) == Corrections.LISTED
 
 
 def test_two_corrections_sharing_a_key_are_refused():
