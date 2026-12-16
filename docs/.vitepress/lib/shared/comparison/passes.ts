@@ -60,7 +60,7 @@ const TARGETS: readonly { lab: boolean, names: Names, station: string }[] = [
   { lab: true, names: { full: ['Machias', 'sonic'], short: ['Mach.', 'sonic'], tight: 'M. sonic' }, station: 'Hohonu_tide_Machias_ultrasonic' },
   { lab: true, names: { full: ['Bath', 'museum'], short: ['Bath', ''], tight: 'Bath' }, station: 'Hohonu_tide_Bath_ME' },
   { lab: false, names: { full: ['Stonington', 'harbor'], short: ['Ston.', ''], tight: 'Ston.' }, station: 'Hohonu_tide_Stonington_Harbor_ME' },
-  { lab: false, names: { full: ['Jordan’s', 'pier'], short: ['Jord.', ''], tight: 'Jord.' }, station: 'Hohonu_tide_Jordans_Pier_ME' },
+  { lab: false, names: { full: ['Milbridge', 'pier'], short: ['Milb.', ''], tight: 'Milb.' }, station: 'Hohonu_tide_Jordans_Pier_ME' },
   { lab: false, names: { full: ['Jonesport', 'pier'], short: ['Jones.', ''], tight: 'Jones.' }, station: 'Hohonu_tide_ME_JON' }
 ]
 
