@@ -1213,13 +1213,14 @@ def test_the_statement_of_modifications_names_each_variable_added(
 ):
     """
     Asserts that the statement of a part's modifications names the variable
-    `name` that `AvisoSubset.added` declares, and the fetch as the command
-    that adds it.
+    `name` that `AvisoSubset.added` declares in a sentence naming the fetch
+    as the command that adds it, and that the credit names no pack as one.
     """
     modified = AvisoSubset(reach=reach).declared.modified
+    sentence = next(each for each in modified.split(". ") if f"`{name}`" in each)
 
-    assert f"`{name}`" in modified
-    assert "`tidemark fetch swot l3`" in modified
+    assert sentence.startswith("`tidemark fetch swot l3`")
+    assert "`tidemark pack`" not in AvisoSubset.credit.cut
 
 
 @mark.usefixtures("release", "saved", "shore", "threaded", "unstrided")
