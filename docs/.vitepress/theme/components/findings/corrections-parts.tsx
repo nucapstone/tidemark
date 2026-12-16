@@ -18,7 +18,7 @@ export const PARTS = tv({
     bar     : 'relative flex min-w-max flex-col justify-center gap-4 rounded-9 px-10 py-8 ringed-ink/12',
     base    : '@container grid gap-16',
     band    : 'sticky z-5 grid gap-6 rounded-12 border border-rule bg-raised px-14 py-10 motion-safe:transition-shadow',
-    card    : 'grid min-h-0 gap-20 overflow-hidden px-12 @min-660:pl-36 @min-600:grid-cols-compact @min-600:gap-x-28',
+    card    : 'grid min-h-0 gap-20 overflow-hidden px-12 @min-600:grid-cols-compact @min-600:gap-x-28 @min-660:pl-36',
     caption : 'm-0 min-h-20 text-14/1.4 text-quiet',
     cell    : 'group/cell relative z-1 flex h-24 min-w-3 flex-1 items-center focus-visible:focus-ring',
     chart   : 'flex flex-wrap gap-6',
