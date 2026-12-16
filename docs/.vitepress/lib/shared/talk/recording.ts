@@ -2,7 +2,7 @@ import { bisector, bisectRight } from 'd3-array'
 
 /**
  * One line of the transcript, set to begin `at` seconds into the recording,
- * which ends where the next line begins.
+ * which ends at the next line or the end of that speaker's voice.
  */
 export interface Line {
   readonly at    : number
@@ -24,6 +24,8 @@ export interface Recording {
   readonly sha256   : string
   readonly slides   : readonly (readonly number[])[]
   readonly talk     : string
+  /** The start and end of the voice on each slide, inside its chapter. */
+  readonly voices?  : readonly (readonly number[])[]
 }
 
 /**
@@ -89,21 +91,33 @@ export const chapters = (recording: Recording, names: readonly string[]): Cue[] 
 
 /**
  * The cues of the captions track, one for each line of the transcript from its
- * moment to the next line's, the last to the recording's end.
+ * moment to the next line or the end of the voice on that slide.
  */
 export const captions = (recording: Recording): Cue[] =>
   recording.lines.map(({ at, words }, index) => ({
     at   : at,
-    end  : recording.lines[index + 1]?.at ?? recording.duration,
+    end  : Math.min(recording.lines[index + 1]?.at ?? recording.duration, voiceEnd(recording.voices, at)),
     text : words
   }))
 
 /**
- * The index of the transcript line being spoken at `seconds`, or `-1` before
- * the first.
+ * Where the voice speaking a line ends. In an uncut recording each line
+ * runs until the following one, or the end of the recording.
  */
-export const lineAt = (lines: readonly Line[], seconds: number): number =>
-  bisector<Line, number>(({ at }) => at).right(lines, seconds) - 1
+function voiceEnd(voices: Recording['voices'], at: number): number {
+  if (!voices) return Number.POSITIVE_INFINITY
+  const index = bisector<readonly number[], number>(pair => pair[0]!).right(voices, at) - 1
+  return voices[index]?.[1] ?? 0
+}
+
+/**
+ * The index of the transcript line being spoken at `seconds`, or `-1` during
+ * the opening, the pauses between voices and the outro.
+ */
+export function lineAt(lines: readonly Line[], seconds: number, voices?: Recording['voices']): number {
+  const index = bisector<Line, number>(({ at }) => at).right(lines, seconds) - 1
+  return index >= 0 && seconds < voiceEnd(voices, lines[index]!.at) ? index : -1
+}
 
 /**
  * The stop the recording stands at `seconds` in, which is the first stop
@@ -125,9 +139,9 @@ export const heldIn = (hash: string): number | undefined => {
 
 /**
  * Writes `seconds` as the fragment of the address that opens a page there,
- * to a tenth of a second.
+ * to a millisecond, the same precision as the tracks.
  */
-export const addressOf = (seconds: number): string => `#t=${Math.round(seconds * 10) / 10}`
+export const addressOf = (seconds: number): string => `#t=${Math.round(seconds * 1000) / 1000}`
 
 /**
  * Whether every moment of `list` comes after the one before it.
@@ -150,6 +164,18 @@ export function problems(recording: Recording, beats: readonly number[]): string
       found.push(`slide ${slide + 1} times ${moments.length} beats where it holds ${beats[slide]}`)
     }
   })
+  if (recording.voices) {
+    if (recording.voices.length !== slides.length) found.push('each chapter needs one voice interval')
+    recording.voices.forEach((pair, index) => {
+      const [begin, end] = pair
+      const starts       = slides[index]
+      const next         = slides[index + 1]?.[0] ?? duration
+      if (pair.length !== 2 || !starts?.length || begin === undefined || end === undefined ||
+          !(starts[0]! <= begin && begin < (starts[1] ?? end) && end > starts.at(-1)! && end <= next)) {
+        found.push(`slide ${index + 1} has a voice outside its first or last beat`)
+      }
+    })
+  }
   const moments = [...slides.flat(), ...lines.map(({ at }) => at)]
   if (moments.some(at => at < 0 || at >= duration)) found.push('a moment lies outside the recording')
   if (!ordered(slides.flat())) found.push('the slides and beats do not begin in order')

@@ -1,20 +1,36 @@
+import { hash }                           from 'node:crypto'
 import { once }                           from 'node:events'
+import { existsSync, readFileSync }       from 'node:fs'
 import { type AddressInfo, createServer } from 'node:net'
+import path                               from 'node:path'
 
 import { defineConfig } from '@playwright/test'
 
-import { cacheDir, docsDir } from '../lib/shared/site/paths.ts'
-import { RECORDING }         from '../lib/shared/talk/recorded.ts'
-import { FOLDER }            from '../lib/shared/talk/tracks.ts'
+import * as paths    from '../lib/shared/site/paths.ts'
+import { RECORDING } from '../lib/shared/talk/recorded.ts'
+import { FOLDER }    from '../lib/shared/talk/tracks.ts'
 
 const ENGINES = ['chromium', 'firefox', 'webkit'] as const
 const SCHEMES = ['light', 'dark'] as const
+
 /**
- * The recording the talk page plays under test, a short placeholder a release
- * stands in for, copied beside the built site unless a recording is already
- * there.
+ * Pages puts the release asset in the build. In a checkout the same master
+ * can sit in the cache shared by its worktrees. Verify it before the site's
+ * server copies it, leaving any recording already in the build for the test.
  */
-const PLACEHOLDER = '../tests/site/common/browser/media/placeholder.webm'
+function master(): string | undefined {
+  const root   = paths.repoRoot(import.meta.url)
+  const cache  = path.join('.cache', `talk-${RECORDING.talk}`, RECORDING.file)
+  const parent = path.dirname(root)
+  const files  = [path.join(paths.publicDir(import.meta.url), FOLDER, RECORDING.file), path.join(root, cache)]
+  if (path.basename(parent) === 'worktrees') files.push(path.join(path.dirname(parent), cache))
+  const source = process.env.TIDEMARK_TALK_MASTER ?? files.find(file => existsSync(file))
+  if (!source) return undefined
+  if (hash('sha256', readFileSync(source)) !== RECORDING.sha256) {
+    throw new Error(`The talk master does not match the SHA-256 pinned for ${RECORDING.file}`)
+  }
+  return path.resolve(source)
+}
 
 /**
  * Reserves a port the system holds free, which keeps runs in several checkouts
@@ -33,10 +49,16 @@ async function freePort(): Promise<string> {
 const port    = (process.env.TIDEMARK_SITE_PORT ??= await freePort())
 const baseURL = `http://localhost:${port}`
 
+const folder = path.join(paths.siteDir(import.meta.url), 'dist', FOLDER)
+const file   = path.join(folder, RECORDING.file)
+const source = existsSync(file) ? undefined : master()
+if (source) process.env.TIDEMARK_TALK_MASTER = source
+const stage = source ? 'mkdir -p "$TALK_FOLDER" && cp -n "$TALK_SOURCE" "$TALK_FILE" && ' : ''
+
 export default defineConfig({
   forbidOnly    : true,
   fullyParallel : true,
-  outputDir     : cacheDir(import.meta.url, 'playwright-test'),
+  outputDir     : paths.cacheDir(import.meta.url, 'playwright-test'),
   projects      : [
     ...SCHEMES.map(scheme => ({ name: scheme, testMatch: ['axe.spec.ts', 'previews.spec.ts'], use: { colorScheme: scheme } })),
     { name: 'width', testMatch: ['picker.spec.ts', 'tuning.spec.ts', 'width.spec.ts'], use: { colorScheme: 'light' } },
@@ -65,9 +87,9 @@ export default defineConfig({
   },
 
   webServer: {
-    command : `mkdir -p .vitepress/dist/${FOLDER} && cp -n ${PLACEHOLDER} .vitepress/dist/${FOLDER}/${RECORDING.file}; `
-            + `node_modules/.bin/vitepress serve --port ${port}`,
-    cwd     : docsDir(import.meta.url),
+    command : `${stage}node_modules/.bin/vitepress serve --port ${port}`,
+    env     : { TALK_FILE: file, TALK_FOLDER: folder, TALK_SOURCE: source ?? '' },
+    cwd     : paths.docsDir(import.meta.url),
     timeout : 180_000,
     url     : baseURL
   }

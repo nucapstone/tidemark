@@ -1,6 +1,46 @@
 import { describe, expect, it } from 'vitest'
 
+import { RECORDING }  from '../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import * as recording from '../../../../docs/.vitepress/lib/shared/talk/recording.ts'
+
+const STARTS = [0, 30.8, 79.4, 108.85, 147.2, 199.17, 237.5, 282.75, 328.16, 381.94, 436.21, 491.31, 559.32]
+const BEATS  = [3, 4, 5, 5, 4, 4, 5, 4, 5, 6, 5, 4, 3]
+
+describe('the 2.0 recording', () => {
+  it('times the thirteen chapters and all their beats within the edited master', () => {
+    expect(RECORDING.talk).toBe('2.0')
+    expect(RECORDING.duration).toBeCloseTo(599.65, 1)
+    expect(RECORDING.slides.map(([at]) => at)).toStrictEqual(STARTS)
+    expect(recording.problems(RECORDING, BEATS)).toStrictEqual([])
+  })
+
+  it('switches to each new chapter exactly at its first beat', () => {
+    STARTS.forEach((seconds, slide) => {
+      expect(recording.stopAt(RECORDING.slides, seconds)).toStrictEqual({ beat: 0, slide })
+    })
+    STARTS.slice(1).forEach((seconds, slide) => {
+      const previous = { beat: BEATS[slide]! - 1, slide }
+      expect(recording.stopAt(RECORDING.slides, seconds - 0.001)).toStrictEqual(previous)
+    })
+  })
+
+  it('ends the caption and spoken line when each voice falls silent', () => {
+    const { lines, voices } = RECORDING
+    const captions          = recording.captions(RECORDING)
+    expect(voices).toHaveLength(13)
+    expect(captions.every(({ at, end }) => end > at)).toBe(true)
+    for (const [, end] of voices!) {
+      const last = recording.lineAt(lines, end! - 0.001, voices)
+      expect(captions[last]?.end).toBe(end)
+      expect(recording.lineAt(lines, end!, voices)).toBe(-1)
+    }
+    expect(captions.at(-1)?.end).toBe(591.35)
+  })
+
+  it.each([2, 31, 559.32, 598])('leaves no line highlighted at %f in the quiet gaps', seconds => {
+    expect(recording.lineAt(RECORDING.lines, seconds, RECORDING.voices)).toBe(-1)
+  })
+})
 
 const SLIDES = [[0, 2, 4], [6, 8]]
 const MADE   = {
@@ -35,9 +75,14 @@ describe('the recording\'s moments', () => {
 })
 
 describe('the address of a moment', () => {
-  it('writes a moment to a tenth of a second', () => {
-    expect(recording.addressOf(83.54)).toBe('#t=83.5')
+  it('preserves milliseconds in a shared moment', () => {
+    expect(recording.addressOf(83.54)).toBe('#t=83.54')
     expect(recording.addressOf(6)).toBe('#t=6')
+    expect(recording.addressOf(83.5427)).toBe('#t=83.543')
+  })
+
+  it.each([108.85, 381.94])('opens a shared chapter exactly at %f', seconds => {
+    expect(recording.heldIn(recording.addressOf(seconds))).toBe(seconds)
   })
 
   it.each([['#t=83.5', 83.5], ['#t=6', 6], ['#t=', undefined], ['#t=-1', undefined], ['#other', undefined]])(
@@ -75,6 +120,13 @@ describe('the WebVTT tracks', () => {
 describe('the inputs against their talk', () => {
   it('finds nothing wrong where the moments and lines run in order inside the recording', () => {
     expect(recording.problems(MADE, [3, 2])).toStrictEqual([])
+  })
+
+  it('reports a missing voice and one that starts after the second beat', () => {
+    expect(recording.problems({ ...MADE, voices: [[3, 5]] }, [3, 2])).toStrictEqual([
+      'each chapter needs one voice interval',
+      'slide 1 has a voice outside its first or last beat'
+    ])
   })
 
   it('names each way the inputs disagree with the talk', () => {

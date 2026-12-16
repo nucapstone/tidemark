@@ -1,53 +1,59 @@
-import '../../../../classroom/presentations/styles/stage/stage.css'
+import '../../../../classroom/presentations/styles/2.0/stage/stage.css'
 
+import { useEventListener }                            from '@vueuse/core'
 import { type Ref, onBeforeUnmount, onMounted, watch } from 'vue'
 
-import { TALK }      from '../../../../classroom/presentations/1.0/talk/talk.ts'
-import { Scene }     from '../../../../classroom/presentations/beats/scene.ts'
-import { define }    from '../../../../classroom/presentations/stage/defs.ts'
-import { ZOOM }      from '../../../../classroom/presentations/stage/schemas.ts'
-import type { Stop } from '../../../lib/shared/talk/recording.ts'
+import * as loop             from '../../../../classroom/presentations/beats/loop.ts'
+import { TITLE, define }     from '../../../../classroom/presentations/stage/defs.ts'
+import { ZOOM }              from '../../../../classroom/presentations/stage/schemas.ts'
+import { RECORDING }         from '../../../lib/shared/talk/recorded.ts'
+import { type Stop, stopAt } from '../../../lib/shared/talk/recording.ts'
+import type { Playback }     from './playback.ts'
+import { speaker }           from './speaker.ts'
+import { stage }             from './stage-drawing.ts'
 
 /**
- * Whether the page already holds the drawing every slide's symbols and filters
- * are declared in, which a page declares once.
+ * Follows the recording on the stage's one frame loop while the player runs.
+ * Paused seeks and manual steps draw once. The SVG definitions belong to the
+ * page and survive a return to the talk.
  */
-let declared = false
-
-/**
- * Draws the slide of `stop` in the frame `host` names, as the talk's own
- * step-through draws it at that beat, and moves it to each stop `stop` takes
- * on: a beat of the slide on show stepped to with its own easing while
- * `instant` is false, and a slide not on show drawn afresh at its beat,
- * the one before it taken down.
- *
- * Args:
- *   host    : The frame the slide is drawn in.
- *   stop    : The slide and beat to show.
- *   instant : Whether a beat is set at once rather than eased into place.
- */
-export function useStage(host: Ref<HTMLElement | undefined>, stop: () => Stop, instant: () => boolean): void {
-  let scene: Scene | undefined
+export function useStage(
+  host     : Ref<HTMLElement | undefined>,
+  stop     : () => Stop,
+  playback : Playback,
+  audio    : Ref<HTMLAudioElement | undefined>
+): void {
+  let showing: ReturnType<typeof stage> | undefined
+  let portrait: ReturnType<typeof speaker> | undefined
   const place = (): void => {
-    const { beat, slide } = stop()
-    const { slides }      = TALK
-    const now             = slides[slide]!.slide
-    if (scene?.slide !== now) {
-      scene?.dispose()
-      const folio = slide > 0 && slide < slides.length - 1 ? slide + 1 : null
-      scene       = new Scene(host.value!, now, { folio })
-      scene.go(beat, true)
-      return
-    }
-    scene.go(beat, instant())
+    const seconds = audio.value?.currentTime ?? 0
+    const stepped = playback.stepped.value
+    const next    = stepped ? stop() : stopAt(RECORDING.slides, seconds)
+    showing?.place(next, seconds, stepped, playback.playing.value)
+    portrait?.place(next.slide, seconds, playback.playing.value, audio.value, stepped)
   }
-  onMounted(() => {
-    if (!declared) define(document.body)
-    declared = true
-    host.value!.classList.add('tk-frame', 'tk-stage')
-    host.value!.style.setProperty('--tk-zoom', String(ZOOM))
+  const running = { frame: place }
+  useEventListener(audio, 'seeked', () => {
+    portrait?.reset()
     place()
-    watch(() => `${stop().slide}.${stop().beat}`, place)
   })
-  onBeforeUnmount(() => { scene?.dispose() })
+  onMounted(() => {
+    if (!document.querySelector(`#${TITLE}`)) define(document.body)
+    const frame = host.value!
+    frame.classList.add('tk-frame', 'tk-stage')
+    frame.style.setProperty('--tk-zoom', String(ZOOM))
+    showing  = stage(frame)
+    portrait = speaker(frame)
+    watch(playback.playing, playing => {
+      if (playing) loop.add(running)
+      else loop.drop(running)
+      place()
+    }, { immediate: true })
+    watch([stop, playback.stepped, loop.paused], place)
+  })
+  onBeforeUnmount(() => {
+    loop.drop(running)
+    showing?.dispose()
+    portrait?.dispose()
+  })
 }
