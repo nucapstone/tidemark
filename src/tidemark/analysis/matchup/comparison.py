@@ -1040,9 +1040,11 @@ class Comparison(ComparedTables):
             first, last = months["time"].min(), months["time"].max()
             higher      = "higher" if moved > 0 else "lower"
             stepped     = "drop" if before["gap"] > after["gap"] else "rise"
+            held        = abs(moved) <= 3
 
             return (
-                f"The level after the {stepped} holds near one height. "
+                f"The level after the {stepped} "
+                    f"{'holds near' if held else 'does not hold'} one height. "
                     f"Its monthly mean "
                     f"above {place}'s stays between {self.said(kept.min())} and "
                     f"{self.said(kept.max())} cm from {first:%B %Y} through "
@@ -1064,9 +1066,9 @@ class Comparison(ComparedTables):
                 + (
                     f"so `changes.toml` records the one step on "
                     f"{entry.shifted:%Y-%m-%d} and no second."
-                    if abs(moved) <= 3
-                    else f"more than the one step on {entry.shifted:%Y-%m-%d} "
-                        f"in `changes.toml` accounts for."
+                    if held
+                    else f"a second step `changes.toml` does not record beside the "
+                        f"one on {entry.shifted:%Y-%m-%d}."
                 )
             )
 

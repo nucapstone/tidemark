@@ -861,7 +861,8 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             STEPPED,
             {"level_navd88": col("level_navd88") + 2},
             "settled",
-            "stays between 2",
+            "The level after the rise holds near one height. Its monthly mean "
+            "above Cutler Farris Wharf's stays between 247.5",
             id = "monthly means raised"
         ),
         param(
@@ -869,7 +870,8 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
             STEPPED & (col("time") >= utc(2026, 4, 10)),
             {"level_navd88": col("level_navd88") - 0.1},
             "settled",
-            "read 8.2 cm lower than the 90 days before",
+            "read 8.2 cm lower than the 90 days before, a second step "
+            "`changes.toml` does not record",
             id = "windows crossed"
         ),
         param(
