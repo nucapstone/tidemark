@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import * as passes from '../../../../docs/.vitepress/lib/shared/comparison/passes.ts'
+import * as passes   from '../../../../docs/.vitepress/lib/shared/comparison/passes.ts'
+import { tracesAt } from '../../../../docs/.vitepress/lib/shared/findings/traces.ts'
 
 describe('the targets the comparison draws', () => {
   it('holds six distinct targets, the surveys the lab made first, each with a pass for every step', () => {
@@ -72,5 +73,83 @@ describe('the passes a goal needs', () => {
   it('holds from a pass no earlier than the first the interval bounds', () => {
     const held = passes.TARGET_LIST.map(each => each.held(passes.GOAL)).filter(at => at !== null)
     expect(Math.min(...held)).toBeGreaterThanOrEqual(passes.FIRST)
+  })
+})
+
+/**
+ * The first count from which every later flag holds, found from the last
+ * failing flag backward.
+ */
+const from = (flags: boolean[]): number | null => {
+  const last = flags.lastIndexOf(false)
+  return last === flags.length - 1 ? null : last + 2
+}
+
+/**
+ * The half-width of the interval of the first `n` of `values`, taken from the
+ * order statistics alone.
+ */
+const halfAt = (values: readonly number[], n: number): number => {
+  if (n < passes.FIRST) return Infinity
+  const sorted = values.slice(0, n).toSorted((a, b) => a - b)
+  const rank   = passes.rankOf(n)
+  return (sorted[n - rank]! - sorted[rank - 1]!) / 2
+}
+
+describe('the rank each end of the interval stands at', () => {
+  it.each([[6, 1], [9, 2], [17, 5]])('stands at %i values on the order statistic %i', (n, rank) => {
+    expect(passes.rankOf(n)).toBe(rank)
+  })
+})
+
+/**
+ * The residuals `each` keeps, in the order SWOT made the passes.
+ */
+const residuals = (each: passes.Target): number[] => tracesAt(each.station)
+  .filter(trace => !trace.screened)
+  .toSorted((a, b) => a.time.localeCompare(b.time))
+  .map(trace => trace.residual)
+
+/**
+ * Whether, at each count of passes, at least nine in ten of `each`'s orderings
+ * keep their median within `goal` of the final median, from the sixth pass.
+ */
+const keeps = (each: passes.Target, goal: number): boolean[] => each.steps.map((step, at) =>
+  step.n >= passes.FIRST && each.shuffled.filter(medians => Math.abs(medians[at]! - each.final) <= goal).length / passes.ORDERINGS >= 0.9)
+
+describe('the counts each goal gives, from a computation of their own', () => {
+  it('keeps the screened passes out and the rest in the order SWOT made them', () => {
+    for (const each of passes.TARGET_LIST) {
+      const values = residuals(each)
+      expect(each.at).toBe(values.length)
+      const sorted = values.toSorted((a, b) => a - b)
+      expect(each.final).toBeCloseTo((sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.ceil((sorted.length - 1) / 2)]!) / 2, 9)
+    }
+  })
+
+  it('needs the pass from which the interval stays inside each goal', () => {
+    for (const each of passes.TARGET_LIST) {
+      const values = residuals(each)
+      for (const goal of passes.GOALS)
+        expect(each.needed(goal)).toBe(from(values.map((_, at) => halfAt(values, at + 1) <= goal)))
+    }
+  })
+
+  it('settles each ordering at the pass from which its own interval stays inside each goal', () => {
+    for (const each of passes.TARGET_LIST)
+      for (const goal of passes.GOALS)
+        expect(each.settles(goal)).toStrictEqual(each.orders.map(order => from(order.map((_, at) => halfAt(order, at + 1) <= goal))))
+  })
+
+  it('holds from the pass at which at least nine in ten orderings keep their median inside each goal', () => {
+    for (const each of passes.TARGET_LIST)
+      for (const goal of passes.GOALS)
+        expect(each.held(goal)).toBe(from(keeps(each, goal)))
+  })
+
+  it('draws the same orderings from the same seed', () => {
+    const [target] = passes.TARGET_LIST
+    const again    = new passes.Target({ lab: target!.lab, names: target!.names, station: target!.station }, 179)
+    expect(again.orders).toStrictEqual(target!.orders)
   })
 })

@@ -8,8 +8,8 @@ export { GOAL }
 
 /**
  * One count of passes along a target's time order: the median of the passes
- * so far, the ends of its distribution-free 95% interval, whether the interval
- * exists, and the span the sixty orderings' medians keep at that count.
+ * so far, the ends of its distribution-free 95% interval, and whether the
+ * interval exists.
  */
 export interface Step {
   readonly bounded  : boolean
@@ -17,7 +17,6 @@ export interface Step {
   readonly high     : number
   readonly low      : number
   readonly n        : number
-  readonly over     : readonly [low: number, high: number]
 }
 
 /**
@@ -71,7 +70,7 @@ const TARGETS: readonly { lab: boolean, names: Names, station: string }[] = [
  * at most 2.5%, and at least the first. The ends are the kth smallest and kth
  * largest values.
  */
-function rankOf(n: number): number {
+export function rankOf(n: number): number {
   let [tail, term, k] = [0, 0.5 ** n, 0]
   while (k < n && tail + term <= 0.025) {
     tail += term
@@ -130,10 +129,7 @@ export class Target {
     const shuffle = shuffler(randomLcg(seed))
     this.orders   = Array.from({ length: ORDERINGS }, () => shuffle([...values]))
     this.shuffled = this.orders.map(order => runOf(order).map(step => step.estimate))
-    this.steps    = runOf(values).map((step, at): Step => {
-      const over = this.shuffled.map(each => each[at]!).toSorted((a, b) => a - b)
-      return Object.assign(step, { n: at + 1, over: [quantileSorted(over, (1 - HELD) / 2)!, quantileSorted(over, (1 + HELD) / 2)!] as const })
-    })
+    this.steps    = runOf(values).map((step, at): Step => Object.assign(step, { n: at + 1 }))
     this.at       = values.length
     this.final    = this.steps.at(-1)!.estimate
     this.lab      = lab
@@ -143,12 +139,12 @@ export class Target {
   }
 
   /**
-   * The first pass from which the span the orderings' medians keep stays
-   * within `goal` centimeters of the final median, or null where it does not.
+   * The first pass from which at least 90% of the orderings keep their median
+   * within `goal` centimeters of the final median, or null where they do not.
    */
   held(goal: number): number | null {
-    return settledFrom(this.steps.map(step =>
-      step.n >= FIRST && step.over[0] >= this.final - goal && step.over[1] <= this.final + goal))
+    return settledFrom(this.steps.map((step, at) => step.n >= FIRST
+      && this.shuffled.filter(each => Math.abs(each[at]! - this.final) <= goal).length >= HELD * ORDERINGS))
   }
 
   /**

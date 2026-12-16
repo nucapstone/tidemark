@@ -58,6 +58,28 @@ describe('the passes each target needs', () => {
   })
 })
 
+describe('what the columns and orderings draw at the opening goal', () => {
+  test('draws each column to its count, a tick where it holds, and a hatch where it never settles', () => {
+    const chart = mount(PassesNeeded).findAll('svg[role=group]')[0]!
+    const drawn = passes.TARGET_LIST.map(each => {
+      const column = chart.find(`[data-station="${each.station}"]`)
+      return [column.find('desc').text(), String(column.find('[data-part=column]').attributes('fill')).startsWith('url('), column.find('[data-part=tick]').exists()]
+    })
+    expect(drawn).toStrictEqual(passes.TARGET_LIST.map(each => [
+      `${each.label}: ${[`not inside after ${each.at} passes`, `${each.needed(passes.GOAL)} passes`][Number(each.needed(passes.GOAL) !== null)]}`,
+      each.needed(passes.GOAL) === null,
+      each.held(passes.GOAL) !== null
+    ]))
+  })
+
+  test('draws a bead for each ordering that settles, and the rule at the count time order settles at', () => {
+    const widget  = mount(PassesNeeded)
+    const settles = passes.OPENS_ON.settles(passes.GOAL)
+    expect([widget.findAll('[data-part=bead]').length, widget.find('[data-part=rule]').exists(), widget.text().includes('None hold')])
+      .toStrictEqual([settles.filter(at => at !== null).length, passes.OPENS_ON.needed(passes.GOAL) !== null, settles.every(at => at === null)])
+  })
+})
+
 describe('the name under each column', () => {
   test.for([
     ['full', 688],
