@@ -416,8 +416,9 @@ def test_the_table_and_figure_round_the_same_way_at_a_boundary(
     meters      : float
 ):
     """
-    Asserts that the median in centimeters and the correlation round to the
-    even neighbor at a tie and that the table never gives zero a minus sign.
+    Asserts that the table and the figures show the same median in
+    centimeters and correlation where the float lands on a halfway value,
+    and that the table never gives zero a minus sign.
     """
     changed = moved(
         comparison  = comparison,
