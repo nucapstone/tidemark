@@ -11,9 +11,10 @@ from polars         import DataFrame, Float64, col, lit
 from pytest         import Subtests, approx, mark, param, raises
 
 from tidemark.analysis.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
+from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.swot.exceptions  import Unattributed
-from tidemark.sources.swot.frames      import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema
-from tidemark.sources.swot.frames      import SampleSchema, Temporality, TrackSchema
+from tidemark.sources.swot.frames      import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema
+from tidemark.sources.swot.frames      import PassHeightSchema, PassSchema, SampleSchema, Temporality, TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
@@ -284,15 +285,25 @@ def test_a_part_missing_an_attribute_the_table_reads_is_refused_by_name():
         )
 
 
-def test_a_table_missing_a_declared_column_fails_its_schema():
+def test_a_pass_holding_both_levels_keeps_level_3_unless_another_is_given():
     """
-    Asserts that a table missing a column its schema declares fails the
-    schema, naming the column, rather than escaping as the error polars
-    raises for a column it cannot find, which a schema that coerces would
-    let through.
+    Asserts a pass holding a height from both levels keeps the Level 3 row
+    when no level is given, and the Level 2 row when Level 2 is.
     """
-    with raises(SchemaError, match="start"):
-        CycleSchema.validate(DataFrame({"cycle_number": [1]}))
+    frame = DataFrame(
+        {
+            "cycle_number" : [1, 1],
+            "pass_number"  : [1, 1],
+            "product"      : [Level.L2, Level.L3],
+            KEY            : ["S", "S"]
+        }
+    )
+
+    assert PassHeightSchema.preferred(frame)["product"].to_list() == [Level.L3]
+    assert PassHeightSchema.preferred(
+        frame,
+        Level.L2
+    )["product"].to_list() == [Level.L2]
 
 
 @mark.usefixtures("data")
@@ -543,3 +554,14 @@ def test_a_level_2_sample_meets_the_surface_condition_over_a_kept_surface(
 
     assert selected(frame)["surface"] is kept
     assert selected(frame, surfaces=[Surface.LAND])["surface"] is (surface == "land")
+
+
+def test_a_table_missing_a_declared_column_fails_its_schema():
+    """
+    Asserts that a table missing a column its schema declares fails the
+    schema, naming the column, rather than escaping as the error polars
+    raises for a column it cannot find, which a schema that coerces would
+    let through.
+    """
+    with raises(SchemaError, match="start"):
+        CycleSchema.validate(DataFrame({"cycle_number": [1]}))
