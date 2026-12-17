@@ -3031,23 +3031,6 @@ def test_a_series_outside_the_erddap_pins_every_column_it_holds(bath: ErddapSeri
     assert series.pinned == Pinned.read(series.ranges.scanned(series.ranges.held))
 
 
-def test_an_erddap_series_pins_a_reading_stored_twice_as_it_pins_it_stored_once(
-    bath : ErddapSeries
-):
-    """
-    Asserts that the pin of an ERDDAP series is the same where a reading is
-    stored twice as where it is stored once, since `distinct` keeps one.
-    """
-    pins = []
-
-    for levels, minutes in (([0.2, 0.3], [0, 6]), ([0.2, 0.2, 0.3], [0, 0, 6])):
-        saved(bath, readings=erddap_readings(levels, minutes))
-        pins.append(bath.pinned)
-
-    assert pins[0] == pins[1]
-    assert pins[0].rows == 2
-
-
 def test_a_series_reads_each_instant_from_the_last_range_fetched_covering_it(
     bath : ErddapSeries,
     june : Span
@@ -3070,6 +3053,30 @@ def test_a_series_reads_each_instant_from_the_last_range_fetched_covering_it(
     )
 
     assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.3]
+
+
+def test_a_series_reads_one_row_per_reading_in_time_order(
+    bath : ErddapSeries,
+    june : Span
+):
+    """
+    Asserts that a series reads the readings in time order whatever order
+    the file holds them in, each carrying the station it was read under and
+    an empty flag where the dataset publishes none.
+    """
+    saved(
+        series   = bath,
+        readings = erddap_readings([0.204, 0.259], [6, 0])
+    )
+
+    assert (
+        bath.frame(june)
+            .select(KEY, "navd88_meters", "qartod_qc_rollup")
+            .rows()
+    ) == [
+        ("Hohonu_tide_Bath_ME", 0.259, None),
+        ("Hohonu_tide_Bath_ME", 0.204, None)
+    ]
 
 
 @mark.parametrize(
@@ -3135,30 +3142,6 @@ def gardiner(
         return UsgsSeries(station="USGS_tide_Gardiner_ME", usgs_id="USGS-01049505")
 
     return build
-
-
-def test_a_series_reads_one_row_per_reading_in_time_order(
-    bath : ErddapSeries,
-    june : Span
-):
-    """
-    Asserts that a series reads the readings in time order whatever order
-    the file holds them in, each carrying the station it was read under and
-    an empty flag where the dataset publishes none.
-    """
-    saved(
-        series   = bath,
-        readings = erddap_readings([0.204, 0.259], [6, 0])
-    )
-
-    assert (
-        bath.frame(june)
-            .select(KEY, "navd88_meters", "qartod_qc_rollup")
-            .rows()
-    ) == [
-        ("Hohonu_tide_Bath_ME", 0.259, None),
-        ("Hohonu_tide_Bath_ME", 0.204, None)
-    ]
 
 
 def test_a_series_reads_only_the_readings_inside_the_span(
@@ -3320,6 +3303,22 @@ def test_a_usgs_location_recording_no_gage_height_series_fetches_nothing(
     assert (fetched.added, fetched.word) == (0, "Found")
     assert series.ranges.held == []
     assert answering.calls(UsgsPage) == []
+
+
+def test_a_usgs_range_records_how_it_was_fetched_in_its_footer(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a USGS range's footer records, under its `tidemark` key,
+    the query its window was asked with, through the one writer a NOAA
+    month's footer pins the rest of.
+    """
+    path = fetched_once(answering, gardiner, *GARDINER_JUNE).ranges.files[0]
+
+    assert from_json(read_parquet_metadata(path)["tidemark"])["query"] == {
+        "time": "2025-06-01T00:00:00+00:00/2025-06-10T13:45:00+00:00"
+    }
 
 
 @mark.usefixtures("clone", "frozen", "in_turn")
@@ -3554,22 +3553,6 @@ def test_a_usgs_rerun_records_each_day_before_the_newest_holding_a_modified_read
     ]
 
 
-def test_a_usgs_range_records_how_it_was_fetched_in_its_footer(
-    answering : Answering,
-    gardiner  : Callable[..., UsgsSeries]
-):
-    """
-    Asserts that a USGS range's footer records, under its `tidemark` key,
-    the query its window was asked with, through the one writer a NOAA
-    month's footer pins the rest of.
-    """
-    path = fetched_once(answering, gardiner, *GARDINER_JUNE).ranges.files[0]
-
-    assert from_json(read_parquet_metadata(path)["tidemark"])["query"] == {
-        "time": "2025-06-01T00:00:00+00:00/2025-06-10T13:45:00+00:00"
-    }
-
-
 def test_a_usgs_refresh_records_each_day_holding_a_reading_modified_since(
     answering : Answering,
     frozen    : datetime,
@@ -3607,6 +3590,31 @@ def test_a_usgs_refresh_records_each_day_holding_a_reading_modified_since(
     ]
 
 
+def test_a_usgs_refresh_stopping_partway_keeps_the_ranges_held(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a fetch under `refresh` that the API's refusal stops keeps
+    every range the gauge held, so a refresh cut off partway leaves the
+    gauge with the readings it had.
+    """
+    reading = (
+        "2025-06-01T00:00:00+00:00", 3.0, "Provisional",
+        None, "2025-06-01T00:08:00+00:00"
+    )
+    held = fetched_once(answering, gardiner, reading).ranges.held
+    answering(UsgsTimeSeries, usgs_series("2025-06-01T00:00:00+00:00"))
+    answering(UsgsPage, Answered(status_code=400, text="Bad Request"))
+    series = gardiner()
+
+    with raises(HTTPError):
+        series.fetch(refresh=True)
+
+    assert held
+    assert series.ranges.held == held
+
+
 @mark.parametrize(
     "readings, altitude, lags",
     [
@@ -3632,31 +3640,6 @@ def test_a_usgs_gauge_lags_where_it_holds_no_reading_or_another_request(
         fetched_once(answering, gardiner, *readings)
 
     assert gardiner(altitude=altitude).lags(utc(2026, 1, 1)) is lags
-
-
-def test_a_usgs_refresh_stopping_partway_keeps_the_ranges_held(
-    answering : Answering,
-    gardiner  : Callable[..., UsgsSeries]
-):
-    """
-    Asserts that a fetch under `refresh` that the API's refusal stops keeps
-    every range the gauge held, so a refresh cut off partway leaves the
-    gauge with the readings it had.
-    """
-    reading = (
-        "2025-06-01T00:00:00+00:00", 3.0, "Provisional",
-        None, "2025-06-01T00:08:00+00:00"
-    )
-    held = fetched_once(answering, gardiner, reading).ranges.held
-    answering(UsgsTimeSeries, usgs_series("2025-06-01T00:00:00+00:00"))
-    answering(UsgsPage, Answered(status_code=400, text="Bad Request"))
-    series = gardiner()
-
-    with raises(HTTPError):
-        series.fetch(refresh=True)
-
-    assert held
-    assert series.ranges.held == held
 
 
 def test_a_usgs_refresh_whose_metadata_names_no_series_keeps_the_ranges_held(
@@ -3764,6 +3747,41 @@ def test_a_usgs_rerun_finding_no_modified_reading_saves_nothing_and_says_so(
     assert (fetched.added, fetched.word) == (0, "Found")
     assert series.ranges.held == held.ranges.held
     assert not list(series.directory.glob("*.part"))
+
+
+def test_a_usgs_series_holding_no_range_pins_no_reading(
+    gardiner: Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a USGS series no fetch has saved a range of has no pin,
+    since `distinct` reads the empty frame of its schema as no reading.
+    """
+    assert gardiner().pinned is None
+
+
+def test_a_usgs_series_pins_a_reading_revised_in_a_second_range_as_one_row(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that the pin of a USGS series is the same where a second range
+    holds a reading of an instant the first holds, revised later, as where
+    no range revises it, since `distinct` keeps the one modified last.
+    """
+    series  = fetched_once(answering, gardiner, *GARDINER_JUNE)
+    pins    = [series.pinned]
+    revised = (
+        read_parquet(series.ranges.files[0])
+        .head(1)
+        .with_columns(col("last_modified") + duration(minutes=5))
+    )
+    revised.write_parquet(
+        series.directory / Range(start=utc(2025, 6, 1), end=utc(2025, 6, 1, 12)).name
+    )
+    pins.append(series.pinned)
+
+    assert pins[0] == pins[1]
+    assert pins[1].rows == 3
 
 
 @fixture
@@ -3881,29 +3899,6 @@ def test_an_erddap_pin_holds_through_a_regrade_no_screen_reads(
     assert (pins[0] == pins[1]) == held
 
 
-def test_a_usgs_series_pins_a_reading_revised_in_a_second_range_as_one_row(
-    answering : Answering,
-    gardiner  : Callable[..., UsgsSeries]
-):
-    """
-    Asserts that the pin of a USGS series is the same where a second range
-    holds a reading of an instant the first holds, revised later, as where
-    no range revises it, since `distinct` keeps the one modified last.
-    """
-    series = fetched_once(answering, gardiner, *GARDINER_JUNE)
-    before = series.pinned
-    revised = (
-        read_parquet(series.ranges.files[0])
-            .head(1)
-            .with_columns(col("last_modified") + duration(minutes=5))
-    )
-    revised.write_parquet(
-        series.directory / Range(start=utc(2025, 6, 1), end=utc(2025, 6, 1, 12)).name
-    )
-
-    assert (series.pinned, series.pinned.rows) == (before, 3)
-
-
 def test_a_usgs_series_reads_a_span_no_range_reaches_as_no_reading(
     answering : Answering,
     gardiner  : Callable[..., UsgsSeries]
@@ -3940,35 +3935,6 @@ def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address(
             assert opening not in passage
 
 
-@mark.usefixtures("in_turn")
-def test_a_noaa_air_month_reads_each_reading_and_flag_into_the_air_directory(
-    answering : Answering,
-    portland  : CoopsSeries
-):
-    """
-    Asserts that a fetch saves a month of air temperature in the station's
-    `air` directory, apart from its water levels, each reading's three flags
-    landing in the columns the Data API's header orders them in, and counts
-    its readings among those the fetch added.
-    """
-    answering(
-        CoopsLevels,
-        coops_air(
-            ("2025-06-01 00:00", 15.3),
-            ("2025-06-01 00:06", None),
-            flags = "1,0,1"
-        ),
-        coops_means()
-    )
-    assert portland.save([Month(air=True, covered=whole_month(2025, 6))]).added == 2
-    assert portland.ranges.held == []
-    assert read_parquet(portland.air.directory / whole_month(2025, 6).name).rows() == [
-        (utc(2025, 6, 1), 15.3, 1, 0, 1),
-        (utc(2025, 6, 1, 0, 6), None, 1, 0, 1)
-    ]
-    assert answering.calls(CoopsLevels)[0]["params"]["product"] == "air_temperature"
-
-
 def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
     answering : Answering,
     gardiner  : Callable[..., UsgsSeries],
@@ -4003,6 +3969,56 @@ def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
     for number, call in enumerate(answering.calls(UsgsPage)):
         with subtests.test(call=number):
             assert "time" in call["params"]
+
+
+@mark.usefixtures("in_turn")
+def test_a_noaa_air_month_reads_each_reading_and_flag_into_the_air_directory(
+    answering : Answering,
+    portland  : CoopsSeries
+):
+    """
+    Asserts that a fetch saves a month of air temperature in the station's
+    `air` directory, apart from its water levels, each reading's three flags
+    landing in the columns the Data API's header orders them in, and counts
+    its readings among those the fetch added.
+    """
+    answering(
+        CoopsLevels,
+        coops_air(
+            ("2025-06-01 00:00", 15.3),
+            ("2025-06-01 00:06", None),
+            flags = "1,0,1"
+        ),
+        coops_means()
+    )
+    assert portland.save([Month(air=True, covered=whole_month(2025, 6))]).added == 2
+    assert portland.ranges.held == []
+    assert read_parquet(portland.air.directory / whole_month(2025, 6).name).rows() == [
+        (utc(2025, 6, 1), 15.3, 1, 0, 1),
+        (utc(2025, 6, 1, 0, 6), None, 1, 0, 1)
+    ]
+    assert answering.calls(CoopsLevels)[0]["params"]["product"] == "air_temperature"
+
+
+def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
+    answering : Answering,
+    bath      : ErddapSeries
+):
+    """
+    Asserts that an answer whose bytes are not a Parquet file, such as an
+    error page a proxy sends in place of the server's answer, raises before
+    it is saved under a name a later fetch reads as a range.
+    """
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        Answered(content=b"<html>Bad Gateway</html>")
+    )
+
+    with raises(ArrowInvalid):
+        bath.fetch()
+
+    assert bath.ranges.held == []
 
 
 @mark.usefixtures("frozen")
@@ -4099,27 +4115,6 @@ def test_a_noaa_station_asks_for_every_air_month_under_refresh_or_another_reques
     ] == [(whole_month(2025, 3), False)]
 
 
-def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
-    answering : Answering,
-    bath      : ErddapSeries
-):
-    """
-    Asserts that an answer whose bytes are not a Parquet file, such as an
-    error page a proxy sends in place of the server's answer, raises before
-    it is saved under a name a later fetch reads as a range.
-    """
-    answering(
-        ErddapRecord,
-        erddap_info(),
-        Answered(content=b"<html>Bad Gateway</html>")
-    )
-
-    with raises(ArrowInvalid):
-        bath.fetch()
-
-    assert bath.ranges.held == []
-
-
 def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
     bath    : ErddapSeries,
     stocked : Range
@@ -4135,6 +4130,31 @@ def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
     assert sorted(path.name for path in bath.files) == [
         stocked.name, "manifest.json", "revisions.json"
     ]
+
+
+def test_an_erddap_series_holding_no_range_pins_no_reading(bath: ErddapSeries):
+    """
+    Asserts that an ERDDAP series no fetch has saved a range of has no pin,
+    since `distinct` reads the empty frame of its schema as no reading.
+    """
+    assert bath.pinned is None
+
+
+def test_an_erddap_series_pins_a_reading_stored_twice_as_it_pins_it_stored_once(
+    bath: ErddapSeries
+):
+    """
+    Asserts that the pin of an ERDDAP series is the same where a reading is
+    stored twice as where it is stored once, since `distinct` keeps one.
+    """
+    pins = []
+
+    for levels, minutes in (([0.2, 0.3], [0, 6]), ([0.2, 0.2, 0.3], [0, 0, 6])):
+        saved(bath, readings=erddap_readings(levels, minutes))
+        pins.append(bath.pinned)
+
+    assert pins[0] == pins[1]
+    assert pins[0].rows == 2
 
 
 def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(

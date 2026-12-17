@@ -654,14 +654,16 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         Reads every reading the ranges hold that `reached` keeps, as
         `distinct` keeps them, through the columns `pinning` selects, so the
-        pin holds whatever revisions or duplicates the fetch history left
-        in the ranges.
+        pin holds whatever revisions or duplicates the fetch history left in
+        the ranges.
         """
         return (
             self.distinct(
-                self.ranges.scanned(self.ranges.held)
-                    .filter(self.reached)
-                    .collect()
+                (
+                    self.ranges.scanned(self.ranges.held)
+                        .filter(self.reached)
+                        .collect()
+                )
             )
             .lazy()
             .select(self.pinning)
