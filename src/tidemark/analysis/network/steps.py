@@ -26,6 +26,15 @@ from tidemark.sources.gauges.series     import GaugeSeries, fetched
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
 
+PREFERRED = Operation(
+    does = (
+        "Keep one row for each pass at each gauge, from the first level the "
+        "settings name that holds a height there"
+    ),
+    runs     = (PassHeightSchema.preferred,),
+    settings = ("levels",)
+)
+
 
 @Process(
     summary = (
@@ -35,6 +44,7 @@ from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
         "and the distance to water its readings imply."
     ),
     operations = (
+        PREFERRED,
         Operation(
             does = (
                 "Read the sensor elevation each gauge's network applied in each era "
@@ -128,7 +138,8 @@ def network_rows(
 
 
 @Process(
-    summary = (
+    operations = (PREFERRED,),
+    summary    = (
         "Lays the passes the network fit keeps out once, each beside the level its "
         "gauge's distance to water gives and the error the level carries, with the "
         "anchors holding the zero point and the elevation each gauge held out is "
