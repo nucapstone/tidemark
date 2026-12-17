@@ -56,6 +56,21 @@ keeps each list of them within the points the sandbox draws.
 """
 
 
+STATISTICS = (
+    ("Bias", "bias", 1),
+    ("Standard Deviation", "deviation", 1),
+    ("RMSD", "rmsd", 1),
+    ("Mean Absolute", "mean_absolute", 1),
+    ("Median", "median", 1),
+    ("MAD", "mad", 1),
+    ("Correlation", "correlation", 3)
+)
+"""
+The heading, column and decimal places for each residual statistic in the
+statistics tables and the figures that draw the same values.
+"""
+
+
 class ComparedTables(Tables):
     """
     The tables `tidemark compare` ships, which a rebuild computes again
@@ -430,6 +445,19 @@ class Comparison(ComparedTables):
 
         return "\n\n".join(map(written, sides.to_dicts()))
 
+    @staticmethod
+    def displayed(frame: DataFrame) -> list[dict[str, object]]:
+        """
+        Rounds the statistics present in each row for both the tables and
+        the figures. Rounding the same value as a Python float after the
+        frame hands it back can put a halfway value on the other side.
+        """
+        return frame.with_columns(
+            col(column).round(digits)
+            for _, column, digits in STATISTICS
+            if column in frame
+        ).to_dicts()
+
     def document(self, catalog: Catalog) -> dict[str, object]:
         """
         Writes what the site's residuals, statistics, and pairing figures
@@ -448,55 +476,35 @@ class Comparison(ComparedTables):
             product and stream's under `pairs`, and the default
             `window_minutes` under `window`.
         """
-        gauges = (
-            self.named(catalog)
-                .select(
-                    KEY,
-                    "anchor",
-                    "bias",
-                    "correlation",
-                    "deviation",
-                    "label",
-                    "mad",
-                    "mean_absolute",
-                    "median",
-                    "offset",
-                    "passes",
-                    "rmsd",
-                    "screened",
-                    "tier",
-                    "uncertain"
-                )
-                .with_columns(
-                    col(
-                        "bias",
-                        "deviation",
-                        "mad",
-                        "mean_absolute",
-                        "median",
-                        "offset",
-                        "rmsd"
-                    ).round(1),
-                    col("correlation").round(3)
-                )
-                .to_dicts()
+        gauges = self.named(catalog).select(
+            KEY,
+            "anchor",
+            "bias",
+            "correlation",
+            "deviation",
+            "label",
+            "mad",
+            "mean_absolute",
+            "median",
+            col("offset").round(1),
+            "passes",
+            "rmsd",
+            "screened",
+            "tier",
+            "uncertain"
         )
-
-        pairs = (
-            self.residuals.select(
-                KEY,
-                "anchor",
-                (col("median") * 100).round(1),
-                "product",
-                "stream",
-                "uncertain"
-            )
-            .to_dicts()
+        pairs = self.residuals.select(
+            KEY,
+            "anchor",
+            col("median") * 100,
+            "product",
+            "stream",
+            "uncertain"
         )
 
         return {
-            "gauges" : gauges,
-            "pairs"  : pairs,
+            "gauges" : self.displayed(gauges),
+            "pairs"  : self.displayed(pairs),
             "window" : PipelineConfig().window_minutes
         }
 
@@ -1258,15 +1266,6 @@ class Comparison(ComparedTables):
             anchor: Whether the table covers the anchors or the targets.
             catalog: The station catalog naming each gauge.
         """
-        shown = [
-            ("Bias", "bias", 1),
-            ("Standard Deviation", "deviation", 1),
-            ("RMSD", "rmsd", 1),
-            ("Mean Absolute", "mean_absolute", 1),
-            ("Median", "median", 1),
-            ("MAD", "mad", 1),
-            ("Correlation", "correlation", 3)
-        ]
         products = {Level.L2: "Level 2", Level.L3: "Level 3"}
         streams  = {Temporality.FORWARD: "Forward", Temporality.REPROC: "Reprocessed"}
         gauges   = (
@@ -1285,7 +1284,7 @@ class Comparison(ComparedTables):
             Table(
                 headers = [
                     "Product", "Stream", "Gauge", "Passes", "Screened",
-                    *(header for header, _, _ in shown)
+                    *(header for header, _, _ in STATISTICS)
                 ],
                 rows = [
                     [
@@ -1299,10 +1298,10 @@ class Comparison(ComparedTables):
                                 gauge[column],
                                 digits
                             )
-                            for _, column, digits in shown
+                            for _, column, digits in STATISTICS
                         )
                     ]
-                    for gauge in gauges.to_dicts()
+                    for gauge in self.displayed(gauges)
                 ]
             )
         )
