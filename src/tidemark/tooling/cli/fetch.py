@@ -1183,7 +1183,9 @@ def tides(
     and exits 1 when a server refuses a request or cuts an answer short
     past the last retry, when the database answers with bytes whose digest
     differs, or when a GoMOFS file holds another instant than its name
-    reads.
+    reads. Prints a failure line for each gauge whose GoMOFS water level a
+    run reads that the station catalog does not list, over a line listing
+    the gauges it does, and exits 1 without fetching anything.
 
     Takes the settings `tidemark run` takes, so a `--heads` given here
     changes the stations whose predictions it fetches and the gauges whose
@@ -1217,13 +1219,15 @@ def tides(
     settings = config or PipelineConfig()
     catalog  = Catalog.shipped()
     gauges   = settings.nowcasted
+    page     = documented("reproduce/commands#tidemark-fetch-tides")
+    remedy   = "mise run data:fetch:tides"
 
     if missing := catalog.unlisted(*gauges):
         unlisted(
             catalog = catalog,
+            link    = page,
             missing = missing,
-            remedy  = "mise run data:fetch:tides",
-            link    = documented("reproduce/commands#tidemark-fetch-tides"),
+            remedy  = remedy,
             shown   = shown
         )
         return 1
@@ -1251,9 +1255,9 @@ def tides(
         shown.errors.print(
             Failure(
                 item    = "the tides each gauge's head reads",
-                link    = documented("reproduce/commands#tidemark-fetch-tides"),
+                link    = page,
                 problem = str(error),
-                remedy  = "mise run data:fetch:tides"
+                remedy  = remedy
             )
         )
         return 1
