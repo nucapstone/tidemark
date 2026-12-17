@@ -998,7 +998,7 @@ class ErddapSeries(Series):
         where those changed, and counts it new where it holds a reading past
         `last`, as `Extent.past` reads it.
         """
-        answer = self.ranges.save(Range.whole(now), self.published) or Extent()
+        answer, _ = self.ranges.save(Range.whole(now), self.published) or (Extent(), [])
 
         return self.counted(answer.rows, new=answer.past(last), revised=0)
 
@@ -1032,13 +1032,16 @@ class ErddapSeries(Series):
 
         for run in runs:
             if run.end > last:
-                if answer := self.ranges.save(
+                if saved := self.ranges.save(
                     Range(end=now, start=min(run.start, self.ranges.held[-1].end)),
                     request
                 ):
-                    fetched += answer.rows
-                    new      = answer.past(last)
-                    kept.append(run)
+                    answer, days = saved
+                    fetched     += answer.rows
+                    new          = answer.past(last)
+                    kept.extend(
+                        Range.runs(day for day in days if run.start <= day < run.end)
+                    )
 
                 break
 

@@ -566,7 +566,7 @@ class ErddapRanges(Ranges):
         partial : Path,
         request : ErddapRequest,
         stored  : LazyFrame | None = None
-    ) -> int:
+    ) -> tuple[int, list[datetime]]:
         """
         Adds to the answer to `asked` that `partial` holds each reading the
         directory holds inside `asked`, or each reading of `stored` where it
@@ -578,18 +578,20 @@ class ErddapRanges(Ranges):
         `keep` to set aside.
 
         Returns:
-            How many readings it added.
+            How many readings it added, and the first instant of each day the
+            answer held a reading for, in order.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
         """
         if not Extent.read(partial).rows and self.held:
-            return 0
+            return 0, []
 
-        answer = read_parquet(partial)
-        absent = (
+        answer   = read_parquet(partial)
+        answered = answer.select(self.day.unique().sort()).to_series()
+        absent   = (
             (self.inside(asked) if stored is None else stored)
-            .filter(~self.day.is_in(answer.select(self.day)["time"].implode()))
+            .filter(~self.day.is_in(answered.implode()))
             .collect()
         )
 
@@ -601,7 +603,7 @@ class ErddapRanges(Ranges):
                 .write_parquet(partial)
             )
 
-        return absent.height
+        return absent.height, answered.to_list()
 
     def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
         """
@@ -769,7 +771,11 @@ class ErddapRanges(Ranges):
 
         return fresh.height, Range.runs(days)
 
-    def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
+    def save(
+        self,
+        asked   : Range,
+        request : ErddapRequest
+    ) -> tuple[Extent, list[datetime]] | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
         for, as a range the directory holds, once `prepare` has readied
@@ -780,8 +786,9 @@ class ErddapRanges(Ranges):
 
         Returns:
             How many readings the answer holds, those `carry` added aside, and
-            the instants of its first and newest, or `None` where the answer was
-            set aside.
+            the instants of its first and newest, beside the first instant of
+            each day the answer held a reading for, or `None` where the answer
+            was set aside.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -799,11 +806,13 @@ class ErddapRanges(Ranges):
 
         self.prepare(request)
         request.save(asked, partial := self.unfinished(asked))
-        carried = self.carry(asked, partial, request, stored)
+        carried, days = self.carry(asked, partial, request, stored)
 
         answer = self.keep(asked)
 
-        return answer and answer.model_copy(update={"rows": answer.rows - carried})
+        return (
+            answer and (answer.model_copy(update={"rows": answer.rows - carried}), days)
+        )
 
     def tally(self, every: Tally, request: ErddapRequest, wanted: Range) -> DataFrame:
         """

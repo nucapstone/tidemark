@@ -659,6 +659,37 @@ def test_a_fetch_patches_the_days_it_revised_and_saves_the_days_after_as_a_range
     ]
 
 
+def test_a_fetch_records_only_the_days_before_the_newest_ones_the_erddap_answers(
+    answering : Answering,
+    bath      : ErddapSeries
+):
+    """
+    Asserts that a run of days reaching past the newest reading held leaves
+    out of the replacements a day before it that the ERDDAP answers with no
+    reading, which keeps its stored readings.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 5)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(
+        ErddapRecord,
+        *tallied(
+            held = erddap_readings(
+                [0.2, 0.35, 0.55, 0.7],
+                [0, 60 * 24, 60 * 48, 60 * 72]
+            )
+        ),
+        erddap_series([0.55, 0.7], [60 * 48, 60 * 72])
+    )
+
+    fetched = bath.fetch()
+
+    assert (fetched.added, fetched.new, fetched.revised) == (2, 1, 0)
+    assert Replacements.read(bath.directory).root == []
+
+
 def test_a_fetch_removes_each_range_one_fetched_after_it_covers(
     answering : Answering,
     bath      : ErddapSeries,
