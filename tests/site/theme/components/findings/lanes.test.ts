@@ -5,7 +5,6 @@ import { nextTick }                         from 'vue'
 
 import { LANES, type Lane }               from '../../../../../docs/.vitepress/lib/shared/findings/coverage.ts'
 import * as found                         from '../../../../../docs/.vitepress/lib/shared/findings/traces.ts'
-import { capsWidth }                      from '../../../../../docs/.vitepress/theme/components/findings/key.tsx'
 import { PassLanes }                      from '../../../../../docs/.vitepress/theme/components/findings/lanes.tsx'
 import { LanesFilter }                    from '../../../../../docs/.vitepress/theme/components/findings/reached.tsx'
 import { test }                           from '../../../common/findings/page.ts'
@@ -129,16 +128,13 @@ describe('the lanes’ key and the page’s filter', () => {
 
 describe('the filter over where each gauge sits', () => {
   test('sizes its words for the widest name and detail of any place, the same on every pick', async () => {
-    // Give the earlier page both widths even when the shuffle puts this test first.
     const day   = found.dayOf(found.OPENS)
     const empty = 'No pass pairs'
-    const pen   = { font: '', measureText: (words: string) => ({ width: words.length }) }
+    const pen   = { font: '', measureText: vi.fn<(words: string) => { width: number }>(words => ({ width: words.length * 9 })) }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockReturnValue(pen as unknown as CanvasRenderingContext2D)
-    capsWidth(day)
-    capsWidth(empty)
 
-    // The filter needs fresh widths and the figure must share its choice of gauge.
+    // Fresh modules hold no width an earlier test measured, and the figure loads beside the filter to share its choice of gauge.
     vi.resetModules()
     const [{ LanesFilter: filter }, { PassLanes: figure }] = await Promise.all([
       import('../../../../../docs/.vitepress/theme/components/findings/reached.tsx'),
@@ -146,7 +142,6 @@ describe('the filter over where each gauge sits', () => {
     ])
     document.documentElement.style.setProperty('--tm-text-11.2', '10px')
     document.documentElement.style.setProperty('--tm-tracking-0.1', '3em')
-    pen.measureText = vi.fn((words: string) => ({ width: words.length * 9 }))
     const page  = await mounted(filter, figure)
     const sized = () => {
       const named = page.get<HTMLElement>('[data-filter=key] .grid')
