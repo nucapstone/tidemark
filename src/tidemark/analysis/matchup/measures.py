@@ -383,12 +383,15 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
 
     On Level 2 the `ssh_karin` setting reads `ssh_karin` with
     `ssh_karin_quality`. Both `ssh_karin_2` and the default
-    `tide_free_height` read `ssh_karin_2` and `ssh_karin_2_quality`. The
-    pass height in `SampleSchema.rebuilt` keeps the crust tides for the
-    two product heights. The departure subtracts `mean_sea_surface_cnescls`
-    and the ground motion `Correction` reads from `solid_earth_tide`,
-    `pole_tide` and `load_tide_fes` under every setting (JPL D-56407
-    §4.3.5). It adds `height_cor_xover` only where `corrected` (§4.1.8).
+    `tide_free_height` read `ssh_karin_2` and `ssh_karin_2_quality`.
+    The departure subtracts `mean_sea_surface_cnescls` and the ground
+    motion `Correction` reads from `solid_earth_tide`, `pole_tide` and
+    `load_tide_fes` under every setting (JPL D-56407 §4.3.5), adding
+    `height_cor_xover` only where `corrected` (§4.1.8). The pass height
+    `SampleSchema.rebuilt` gives differs from it: it keeps the crust tides
+    under the two product heights, adds `height_cor_xover` whether or not
+    the departure is corrected, and under `tide_free_height` takes out the
+    permanent tide, which the departure never takes out.
 
     On Level 3 the height is `ssha_unfiltered` with `dac`, `ocean_tide`, and
     `internal_tide` added back and the load tide `ocean_tide` carries taken
