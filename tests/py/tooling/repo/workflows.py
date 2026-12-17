@@ -248,6 +248,15 @@ def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):
             "docs/public/mise",
             id = "installer-ignored"
         ),
+        param(
+            r"      - '\*\*'\n",
+            "",
+            ".mise/config.toml, .mise/mise.lock, .mise/tasks/gha/summarize.py, "
+            ".mise/tasks/gha/summarize.py.lock, docs/bun.lock, "
+            "docs/kit/package.json, docs/package.json, docs/public/mise, "
+            "pyproject.toml, and uv.lock",
+            id = "include-dropped"
+        ),
         param(r"    paths:\n(?:      - .*\n)+", "", "", id="unfiltered"),
         param(
             r"  pull_request:\n(?:    .*\n)+",
@@ -266,7 +275,8 @@ def test_the_row_check_names_each_lock_input_that_cannot_trigger_ci(
     """
     Asserts that a missing or misplaced exception skips the site test
     manifest, that excluding a script also catches its lockfile when both
-    match, and that a workflow without a path filter skips nothing.
+    match, that a filter without `**` skips each input no other pattern
+    matches, and that a workflow without a path filter skips nothing.
     """
     audited.drift(".github/workflows/ci.yml", pattern, replacement)
 
