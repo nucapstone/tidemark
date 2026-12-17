@@ -121,16 +121,14 @@ def test_the_cross_track_distance_is_in_kilometers_with_its_side():
 
 def test_the_graph_distinguishes_a_fitted_elevation_from_a_sensor_elevation():
     """
-    Asserts the fit explains when it estimates the sensor elevation and when
-    it offsets the published level. The rows still use the sensor elevation
-    to recover the distance to water.
+    Asserts the `fits` summary states when the fitted elevation estimates
+    the sensor elevation and when it offsets the published level. The rows
+    still use the sensor elevation to recover the distance to water.
     """
-    summary = fits.process.summary
-
-    assert "fitted elevation" in summary
-    assert "sensor elevation" in summary
-    assert "zero distance" in summary
-    assert "offset" in summary
-    assert "published level" in summary
+    assert (
+        "If the series reports a water level at which the sensor measures zero "
+        "distance, the fitted elevation estimates the sensor elevation. Otherwise "
+        "it gives the offset to add to the gauge's published level."
+    ) in fits.process.summary
     assert "fitted elevation" in fits.process.operations[0].does
     assert "sensor elevation" in network_rows.process.operations[0].does

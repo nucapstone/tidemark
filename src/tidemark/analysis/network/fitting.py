@@ -97,8 +97,8 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def fits(self, resamples: int, seed: int) -> DataFrame:
         """
-        Returns each gauge's fitted elevation after accounting for each
-        pass's offset and tilt. The table is empty if no passes remain.
+        Solves for each gauge's fitted elevation beside each pass's offset
+        and tilt, empty where no pass is kept.
         """
         if self.passes.is_empty():
             return FitSchema.empty()
