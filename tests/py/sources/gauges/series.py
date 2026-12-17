@@ -1968,6 +1968,30 @@ def test_a_refresh_records_each_day_before_the_newest_whose_tally_changed(
     ]
 
 
+def test_a_provided_file_replaces_the_erddap_across_two_ranges_it_spans(
+    bath : ErddapSeries,
+    june : Span
+):
+    """
+    Asserts that a stretch of a provided file reaching across the instant
+    where one saved range gives way to the next replaces the ERDDAP's
+    readings from both, while the readings outside the stretch stay.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 1, 0, 15)),
+        readings = erddap_readings([0.1, 0.2, 0.3], [0, 6, 12])
+    )
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1, 0, 15)),
+        readings = erddap_readings([0.4, 0.5, 0.6], [18, 24, 30])
+    )
+    furnished(bath, readings=erddap_readings([9.2, 9.5], [6, 24]))
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 9.2, 9.5, 0.6]
+
+
 @mark.parametrize(
     "name",
     [
@@ -2027,28 +2051,27 @@ def test_a_series_reads_a_span_no_range_reaches_as_no_reading(bath: ErddapSeries
     assert later.columns == SeriesSchema.columns()
 
 
-def test_a_provided_file_replaces_the_erddap_across_two_ranges_it_spans(
+def test_a_provided_file_with_a_gap_leaves_the_erddap_readings_inside_it(
     bath : ErddapSeries,
     june : Span
 ):
     """
-    Asserts that a stretch of a provided file reaching across the instant
-    where one saved range gives way to the next replaces the ERDDAP's
-    readings from both, while the readings outside the stretch stay.
+    Asserts that a provided file whose readings sit more than an hour
+    apart replaces the ERDDAP's readings across each stretch alone, so the
+    ERDDAP's readings between the two stretches stay.
     """
     saved(
         series   = bath,
-        covered  = Range.whole(utc(2025, 6, 1, 0, 15)),
-        readings = erddap_readings([0.1, 0.2, 0.3], [0, 6, 12])
+        readings = erddap_readings(
+            [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+            [0, 6, 12, 120, 126, 240, 246]
+        )
     )
-    saved(
-        series   = bath,
-        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1, 0, 15)),
-        readings = erddap_readings([0.4, 0.5, 0.6], [18, 24, 30])
-    )
-    furnished(bath, readings=erddap_readings([9.2, 9.5], [6, 24]))
+    furnished(bath, readings=erddap_readings([9.1, 9.2, 9.3, 9.4], [6, 12, 240, 246]))
 
-    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 9.2, 9.5, 0.6]
+    assert bath.frame(june)["navd88_meters"].to_list() == [
+        0.1, 9.1, 9.2, 0.4, 0.5, 9.3, 9.4
+    ]
 
 
 @mark.usefixtures("frozen")
@@ -2134,29 +2157,6 @@ def test_a_noaa_station_asks_for_every_month_under_refresh_or_another_request(
     ] == [(whole_month(2025, 3), held[0], None), (whole_month(2025, 4), held[1], None)]
 
 
-def test_a_provided_file_with_a_gap_leaves_the_erddap_readings_inside_it(
-    bath : ErddapSeries,
-    june : Span
-):
-    """
-    Asserts that a provided file whose readings sit more than an hour
-    apart replaces the ERDDAP's readings across each stretch alone, so the
-    ERDDAP's readings between the two stretches stay.
-    """
-    saved(
-        series   = bath,
-        readings = erddap_readings(
-            [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
-            [0, 6, 12, 120, 126, 240, 246]
-        )
-    )
-    furnished(bath, readings=erddap_readings([9.1, 9.2, 9.3, 9.4], [6, 12, 240, 246]))
-
-    assert bath.frame(june)["navd88_meters"].to_list() == [
-        0.1, 9.1, 9.2, 0.4, 0.5, 9.3, 9.4
-    ]
-
-
 def test_a_provided_file_without_flags_leaves_its_span_unflagged(
     bath : ErddapSeries,
     june : Span
@@ -2220,6 +2220,44 @@ def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
 
     assert loaded.is_empty()
     assert loaded.columns == SeriesSchema.columns()
+
+
+def test_a_refresh_records_only_the_days_the_erddap_answers(
+    answering : Answering,
+    bath      : ErddapSeries,
+    frozen    : datetime
+):
+    """
+    Asserts that a refresh of a gauge holding a reading on each of the first
+    three days of June, the ERDDAP tallying a changed reading on each of
+    the first three days but answering the first, the third, and a fourth,
+    records as revised the first day alone, and keeps the reading of the
+    second day.
+    """
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 5), start=utc(2025, 6, 1)),
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        *tallied(
+            held = erddap_readings(
+                [0.25, 0.35, 0.5, 0.7],
+                [60 * 24 * day for day in range(4)]
+            )
+        ),
+        erddap_series([0.25, 0.5, 0.7], [0, 60 * 24 * 2, 60 * 24 * 3])
+    )
+
+    assert bath.fetch(refresh=True).revised == 1
+    assert Replacements.read(bath.directory).root == [
+        Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)).revised(
+            Evidence.TALLY,
+            frozen
+        )
+    ]
 
 
 def test_a_refresh_replaces_every_reading_of_a_day_the_erddap_still_answers(
