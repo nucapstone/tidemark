@@ -399,6 +399,23 @@ def test_a_site_release_inside_the_window_makes_no_lift_and_the_newest_older_one
     ]
 
 
+def test_a_tag_github_dates_by_neither_release_nor_commit_has_no_time(fp: FakeProcess):
+    """
+    Asserts that a tag with no release and no readable commit date stays
+    undated.
+    """
+    for route, field in (
+        ("releases/tags", ".published_at"),
+        ("commits", ".commit.committer.date")
+    ):
+        fp.register(
+            ["gh", "api", f"repos/actions/cache/{route}/v6.1.0", "--jq", field],
+            returncode = 1
+        )
+
+    assert Actions.published("actions/cache", "v6.1.0") is None
+
+
 def test_a_wait_ends_at_the_instant_the_release_reaches_the_window(
     time_machine: TimeMachineFixture
 ):
@@ -415,25 +432,6 @@ def test_a_wait_ends_at_the_instant_the_release_reaches_the_window(
 
     time_machine.move_to(NOW, tick=False)
     assert Waiting.for_pin(pin, window) is None
-
-
-def test_an_attempt_junks_a_clone_whose_setup_fails(
-    fp       : FakeProcess,
-    scratch  : Path,
-    tmp_path : Path
-):
-    """
-    Asserts that an attempt whose uncommitted changes fail to apply over
-    the clone raises the failure and still renames the scratch to end in
-    `.junk`.
-    """
-    fp.register(CLONE)
-    fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
-    fp.register(["git", "-C", fp.any(max=1, min=1), "apply"], returncode=1)
-
-    with raises(CalledProcessError):
-        Lifts(found=()).attempt(None, tmp_path / "logs")
-    assert [path.suffix for path in scratch.glob("tidemark-lift.*")] == [".junk"]
 
 
 @mark.parametrize(
@@ -455,7 +453,10 @@ def test_the_tool_window_reads_the_days_the_minimum_release_age_holds_back(
 
 
 @mark.usefixtures("windowed")
-def test_the_action_report_names_each_repository_pinact_would_move(fp: FakeProcess):
+def test_the_action_report_names_each_repository_pinact_would_move(
+    fp           : FakeProcess,
+    time_machine : TimeMachineFixture
+):
     """
     Asserts that the report reads each pin out of the diff `pinact run
     --update --diff` prints under the window `.mise/config.toml` sets,
@@ -478,6 +479,17 @@ def test_the_action_report_names_each_repository_pinact_would_move(fp: FakeProce
         [*PINACT[:-1], "0", "--diff"],
         returncode = 1,
         stderr     = diff.replace("v6.1.0", "v6.2.0")
+        + f"-  uses: actions/checkout@{PINNED} # v5.0.0\n"
+        + f"+  uses: actions/checkout@{TARGET} # v5.0.0\n"
+    )
+    time_machine.move_to(NOW, tick=False)
+    recent = NOW - timedelta(days=1)
+    fp.register(
+        [
+            "gh", "api", "repos/actions/cache/releases/tags/v6.2.0",
+            "--jq", ".published_at"
+        ],
+        stdout = f"{recent.isoformat()}\n"
     )
 
     report = Actions.read()
@@ -497,33 +509,34 @@ def test_the_action_report_names_each_repository_pinact_would_move(fp: FakeProce
         )
     )
     assert report.waiting == (Waiting(
-        eligible = None,
+        eligible = NOW + timedelta(days=2),
         pin      = lift(
-            current = "v6.0.0",
-            home    = ".github",
-            name    = "actions/cache",
-            newest  = "v6.2.0"
+            current  = "v6.0.0",
+            home     = ".github",
+            name     = "actions/cache",
+            newest   = "v6.2.0",
+            released = recent
         )
     ),)
 
 
-def test_holding_a_pin_leaves_its_lift_out_of_every_manager():
+def test_an_attempt_junks_a_clone_whose_setup_fails(
+    fp       : FakeProcess,
+    scratch  : Path,
+    tmp_path : Path
+):
     """
-    Asserts that holding a pin back by its name leaves its lift out of the
-    manager naming it, with the lift of every other pin in place, and adds
-    the name to the pins held before it.
+    Asserts that an attempt whose uncommitted changes fail to apply over
+    the clone raises the failure and still renames the scratch to end in
+    `.junk`.
     """
-    lifts = Lifts(
-        found = (
-            Packages(lifts=(lift(), lift(name="pandera"))),
-            Requirements(lifts=(lift(name="hatchling"),))
-        )
-    )
+    fp.register(CLONE)
+    fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
+    fp.register(["git", "-C", fp.any(max=1, min=1), "apply"], returncode=1)
 
-    held = lifts.holding({"cyclopts"})
-
-    assert [kept.name for kept in held.lifts] == ["pandera", "hatchling"]
-    assert held.holding({"pandera"}).holds == {"cyclopts", "pandera"}
+    with raises(CalledProcessError):
+        Lifts(found=()).attempt(None, tmp_path / "logs")
+    assert [path.suffix for path in scratch.glob("tidemark-lift.*")] == [".junk"]
 
 
 @mark.usefixtures("windowed")
@@ -600,6 +613,25 @@ def test_the_requirements_write_refuses_a_pin_its_file_spells_other_than_once(
     assert path.read_text(encoding="utf-8") == f"requires = [{spelled}]\n"
 
 
+def test_holding_a_pin_leaves_its_lift_out_of_every_manager():
+    """
+    Asserts that holding a pin back by its name leaves its lift out of the
+    manager naming it, with the lift of every other pin in place, and adds
+    the name to the pins held before it.
+    """
+    lifts = Lifts(
+        found = (
+            Packages(lifts=(lift(), lift(name="pandera"))),
+            Requirements(lifts=(lift(name="hatchling"),))
+        )
+    )
+
+    held = lifts.holding({"cyclopts"})
+
+    assert [kept.name for kept in held.lifts] == ["pandera", "hatchling"]
+    assert held.holding({"pandera"}).holds == {"cyclopts", "pandera"}
+
+
 def test_the_action_report_lists_a_skipped_tag_until_pinact_admits_it(
     fp           : FakeProcess,
     time_machine : TimeMachineFixture,
@@ -607,34 +639,50 @@ def test_the_action_report_lists_a_skipped_tag_until_pinact_admits_it(
 ):
     """
     Asserts that a tag pinact skips during cooldown appears only among the
-    waiting tags, with no publication time, and moves to the lifts when the
-    configured diff admits it.
+    waiting tags, dated by its commit where it has no release, and moves to
+    the lifts when the configured diff admits it.
     """
     time_machine.move_to(NOW, tick=False)
     diff = (
         f"-  uses: actions/cache@{PINNED} # v6.0.0\n"
         f"+  uses: actions/cache@{TARGET} # v6.1.0\n"
     )
-    pin = lift(
-        current = "v6.0.0",
-        home    = ".github",
-        name    = "actions/cache",
-        newest  = "v6.1.0"
+    committed = NOW - timedelta(days=1)
+    pin       = lift(
+        current  = "v6.0.0",
+        home     = ".github",
+        name     = "actions/cache",
+        newest   = "v6.1.0",
+        released = committed
     )
     fp.register([*PINACT, "--diff"], stderr="Skipping actions/cache during cooldown\n")
     fp.register([*PINACT[:-1], "0", "--diff"], occurrences=2, returncode=1, stderr=diff)
+    fp.register(
+        [
+            "gh", "api", "repos/actions/cache/releases/tags/v6.1.0",
+            "--jq", ".published_at"
+        ],
+        returncode = 1
+    )
+    fp.register(
+        [
+            "gh", "api", "repos/actions/cache/commits/v6.1.0",
+            "--jq", ".commit.committer.date"
+        ],
+        stdout = f"{committed.isoformat()}\n"
+    )
 
     report = Actions.read()
 
     assert report.lifts == ()
-    assert report.waiting == (Waiting(eligible=None, pin=pin),)
+    assert report.waiting == (Waiting(eligible=NOW + timedelta(days=2), pin=pin),)
     report.write(windowed)
 
     time_machine.move_to(NOW + timedelta(days=2), tick=False)
     fp.register(["gh", "auth", "token"], occurrences=2, stdout="secret\n")
     fp.register([*PINACT, "--diff"], returncode=1, stderr=diff)
 
-    assert Actions.read() == Actions(lifts=(pin,))
+    assert Actions.read() == Actions(lifts=(pin.model_copy(update={"released": None}),))
 
 
 def test_the_action_write_has_pinact_move_only_the_repositories_it_names(

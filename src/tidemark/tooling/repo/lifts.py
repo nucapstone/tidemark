@@ -341,24 +341,52 @@ class Actions(Manager):
 
         return done.stderr
 
+    @staticmethod
+    def published(name: str, tag: str) -> datetime | None:
+        """
+        Reads when `tag` of the repository `name` was published as a release
+        or, where the tag has no release, when its commit was committed, the
+        two times `pinact` holds a release back by, or nothing where GitHub
+        names neither.
+        """
+        for route, field in (
+            (f"repos/{name}/releases/tags/{tag}", ".published_at"),
+            (f"repos/{name}/commits/{tag}", ".commit.committer.date")
+        ):
+            done = run(
+                ["gh", "api", route, "--jq", field],
+                capture_output = True,
+                text           = True
+            )
+            if not done.returncode and done.stdout.strip():
+                return datetime.fromisoformat(done.stdout.strip())
+
+        return None
+
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the pins `pinact` would move under the configured window. A
-        tag the diff names only at zero days must wait, even where the first
-        diff names an older lift for that repository. Neither diff dates
-        the tags.
+        Reads the pins `pinact` would move under the configured window.
+        A tag the diff names only at zero days must wait, even where the
+        first diff names an older lift for that repository, and is dated as
+        `pinact` dates it.
         """
-        days  = Tools.window()
-        lifts = cls.reported(cls.pinact("--diff", days=days))
-        fresh = cls.reported(cls.pinact("--diff", days=0)) if days else {}
+        days   = Tools.window()
+        lifts  = cls.reported(cls.pinact("--diff", days=days))
+        fresh  = cls.reported(cls.pinact("--diff", days=0)) if days else {}
+        recent = [
+            pin.model_copy(update={"released": cls.published(name, pin.newest)})
+            for name, pin in fresh.items()
+            if pin.newest != pin.current
+            and (name not in lifts or pin.newest != lifts[name].newest)
+        ]
         return cls(
             lifts   = tuple(lifts.values()),
             waiting = tuple(
-                Waiting(eligible=None, pin=pin)
-                for name, pin in fresh.items()
-                if pin.newest != pin.current
-                and (name not in lifts or pin.newest != lifts[name].newest)
+                filter(
+                    None,
+                    (Waiting.for_pin(pin, timedelta(days=days)) for pin in recent)
+                )
             )
         )
 
