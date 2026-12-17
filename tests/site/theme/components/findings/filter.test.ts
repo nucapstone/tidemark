@@ -86,11 +86,20 @@ describe('the page filter key', () => {
   test('keeps its words to the widest detail whatever the gauge, cutting a longer name short', async () => {
     const pen = { font: '', measureText: (words: string) => ({ width: words.length * 9 }) }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
-    const widget  = await mounted()
+    // Fresh modules hold no width an earlier test measured.
+    vi.resetModules()
+    const [{ PageFilter: filter }, { STATION: station }] = await Promise.all([
+      import('../../../../../docs/.vitepress/theme/components/findings/filter.tsx'),
+      import('../../../../../docs/.vitepress/theme/shared/picks.ts')
+    ])
+    void facing()
+    mount(filter, { attachTo: document.body })
+    await nextTick()
+    const widget  = new DOMWrapper(document.body)
     const words   = (): string | undefined => widget.get('[data-filter=key] [style*=width]').attributes('style')
     const opened  = words()
     const longest = greatest(gauges.TRACED, one => one.name.length)!
-    STATION.value = longest.station
+    station.value = longest.station
     await nextTick()
     expect([opened, words(), longest.name.length > found.dayOf(found.OPENS).length])
       .toStrictEqual([`width: ${9 * found.dayOf(found.OPENS).length}px;`, opened, true])

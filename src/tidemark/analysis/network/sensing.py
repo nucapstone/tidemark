@@ -73,13 +73,24 @@ class Sensing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Reads the sensor elevation of each era, the highest level the series
         reports in that era at the readings where its sensor measures no
         distance, one row per era holding `era` and `sensor_navd88`, none
-        for an era whose readings include no such level.
+        for an era whose readings include no such level. Readings during a
+        sensor change cannot establish the elevation on either side.
         """
+        readings = self.readings
+
+        if self.changes:
+            readings = readings.filter(
+                *(
+                    ~col("time").dt.date().is_between(*change.days)
+                    for change in self.changes
+                )
+            )
+
         return (
-            self.readings.with_columns(era=self.era)
-                .filter(SeriesSchema.no_distance().over("era"))
-                .group_by("era")
-                .agg(sensor_navd88=col("navd88_meters").max())
+            readings.with_columns(era=self.era)
+                    .filter(SeriesSchema.no_distance().over("era"))
+                    .group_by("era")
+                    .agg(sensor_navd88=col("navd88_meters").max())
         )
 
     def reaches(self, heights: Series) -> bool:
