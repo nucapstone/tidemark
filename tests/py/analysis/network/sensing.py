@@ -6,7 +6,7 @@ published readings reach, and the periods the lab records it damaged.
 
 from datetime import UTC, date, datetime
 from polars   import DataFrame, col
-from pytest   import approx, mark
+from pytest   import approx, mark, param
 
 from tidemark.analysis.matchup.changes import Change, Kind
 from tidemark.analysis.network.sensing import Sensing
@@ -107,7 +107,16 @@ def test_a_sensor_change_starts_a_new_era():
     assert rows["sensor_navd88"].to_list() == approx([0.0])
 
 
-@mark.parametrize("during", [(3,), (4,), (5,), (3, 5), (4, 5)])
+@mark.parametrize(
+    "during",
+    [
+        param((3,),   id="first day"),
+        param((4,),   id="middle day"),
+        param((5,),   id="last day"),
+        param((3, 5), id="first and last days"),
+        param((4, 5), id="middle and last days")
+    ]
+)
 def test_a_change_cannot_hide_or_replace_the_earlier_elevation(during: tuple[int, ...]):
     """
     Asserts the higher sensor level on one or two days of a change leaves
