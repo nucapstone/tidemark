@@ -674,7 +674,8 @@ class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the series' `distinct` keeps them, as the instant of the newest beside
     the SHA-256 of every reading up to it, which a fetch that only adds
     readings after that instant leaves as it stands, whichever files hold
-    them and however often a source stored or revised one.
+    them and however many copies or earlier revisions of a reading they
+    hold.
 
     Each digest reads the values alone, whatever order the rows come in,
     however the frame is chunked, and whichever Parquet file held them,
