@@ -8,7 +8,8 @@ zero point, and the fit of the network with each gauge held out in turn.
 from collections.abc      import Collection, Mapping
 from functools            import cached_property
 from numpy                import abs, arange, array, bincount, concatenate, diag, full, isfinite, isin, nan, ndarray
-from numpy                import ones, quantile, repeat, where, zeros
+from numpy                import ones, quantile, repeat, unique, where, zeros
+from numpy.linalg         import norm
 from numpy.random         import Generator, default_rng
 from polars               import DataFrame, col
 from pydantic             import BaseModel, InstanceOf
@@ -376,29 +377,30 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         system = self.system
         size   = len(system.stations)
-        count  = system.count
         data   = system.kind == 0
         prior  = system.kind == 1
-        owner  = system.owner[data]
-        passes = system.passes[data]
-        cross  = system.cross[data]
-        level  = system.response[data]
-        sigma  = system.sigma[data]
-        cell   = owner * count + passes
         gone   = isin(arange(size), [system.stations.index(one) for one in skip])
         base   = where(
-            gone[owner],
+            gone[system.owner[data]],
             0,
-            1 / sigma ** 2 * (1 if counts is None else counts[passes])
+            1 / system.sigma[data] ** 2
+            * (1 if counts is None else counts[system.passes[data]])
         )
+        live   = base > 0
+        owner  = system.owner[data][live]
+        sigma  = system.sigma[data][live]
+        cross  = system.cross[data][live]
+        level  = system.response[data][live]
+        base   = base[live]
+        seen, passes = unique(system.passes[data][live], return_inverse=True)
+        count  = len(seen)
+        cell   = owner * count + passes
         known  = system.owner[prior]
         anchor = where(gone[known], 0, 1 / system.sigma[prior] ** 2)
         pinned = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
         pulled = bincount(known, anchor * system.response[prior], minlength=size)
-        robust = ones(len(base))
-        theta  = zeros(size)
 
-        for _ in range(ITERATIONS):
+        def fit(robust: ndarray) -> ndarray:
             weight = base * robust
             lean   = weight * cross
             a      = bincount(passes, weight, minlength=count) + RIDGE_OFFSET ** -2
@@ -425,21 +427,50 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
             g0     = r0 - e0.T @ moved
             g1     = r1 - e1.T @ moved
-            offset = (c * g0 - b * g1) / det
-            tilt   = (a * g1 - b * g0) / det
 
-            if abs(moved - theta).max(initial=0) < TOLERANCE:
-                return concatenate([moved, offset, tilt])
+            return concatenate([moved, (c * g0 - b * g1) / det, (a * g1 - b * g0) / det])
 
-            theta  = moved
-            robust = (FREEDOM + 1) / (
-                FREEDOM + (
-                    (level - theta[owner] - offset[passes] - tilt[passes] * cross)
-                    / sigma
-                ) ** 2
+        def step(theta: ndarray) -> ndarray:
+            moved, offset, tilt = theta[:size], theta[size:size + count], theta[size + count:]
+
+            return fit(
+                (FREEDOM + 1) / (
+                    FREEDOM + (
+                        (level - moved[owner] - offset[passes] - tilt[passes] * cross)
+                        / sigma
+                    ) ** 2
+                )
             )
 
-        return concatenate([theta, offset, tilt])
+        def settled(new: ndarray, old: ndarray) -> bool:
+            return abs(new[:size] - old[:size]).max(initial=0) < TOLERANCE
+
+        theta = fit(ones(len(base)))
+
+        for _ in range(ITERATIONS // 3):
+            first = step(theta)
+
+            if settled(first, theta):
+                theta = first
+                break
+
+            second = step(first)
+
+            if settled(second, first):
+                theta = second
+                break
+
+            move  = first - theta
+            bend  = second - 2 * first + theta
+            alpha = max(1, norm(move) / norm(bend)) if bend.any() else 1
+            theta = step(theta + 2 * alpha * move + alpha ** 2 * bend)
+
+        out = zeros(size + 2 * system.count)
+        out[:size] = theta[:size]
+        out[size + seen] = theta[size:size + count]
+        out[size + system.count + seen] = theta[size + count:]
+
+        return out
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
