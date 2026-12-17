@@ -8,6 +8,7 @@ every pass a sweep reduces at once.
 """
 
 from dataclasses   import fields, replace
+from itertools     import product
 from math          import pi, sqrt
 from numpy         import arange, array, exp, full, hypot, isnan, nan, nanmedian, stack
 from numpy.random  import default_rng
@@ -15,6 +16,7 @@ from polars        import DataFrame, Datetime, col, lit
 from pytest        import approx, mark
 from scipy.special import ndtri
 from scipy.stats   import bootstrap
+from warnings      import catch_warnings
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Reduction, Reference, Uncertainty
 from tidemark.sources.swot.heights     import Gathered
@@ -219,11 +221,12 @@ def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
 
 def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples():
     """
-    Asserts that the bootstrap's uncertainty is twice the standard error
-    resampling single samples gives on the same draws, the square root of
-    the four samples each resolution cell holds.
+    Asserts that the bootstrap's uncertainty under a clip that keeps every
+    height is twice the standard error resampling single samples gives on
+    the same draws, the square root of the four samples each resolution
+    cell holds.
     """
-    config = PipelineConfig()
+    config = PipelineConfig(clip_deviations=100.0)
     row    = gathered().reduced(config, default_rng(7))
     plain  = bootstrap(
         (array(HEIGHTS),),
@@ -235,6 +238,52 @@ def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples()
     )
 
     assert row["uncertainty_bootstrap"] == approx(2 * plain.standard_error)
+
+
+@mark.parametrize(
+    "heights",
+    [
+        [1.00, 1.02, 0.98, 1.01, 1.30],
+        [1.00, 1.02, nan, 1.01, 1.30],
+        [1.00, nan, nan, 1.01, 0.96, nan],
+        [0.50, 1.00, 1.00, 2.00],
+        [1.00, nan, nan],
+        [1.25]
+    ]
+)
+def test_the_default_bootstrap_is_the_deviation_of_every_resample(heights):
+    """
+    Asserts that the default median's bootstrap uncertainty matches the
+    standard deviation over every resample of a small pass that gives a
+    height, within 1e-12 m, scaled by the square root of the four samples
+    each resolution cell holds, whether or not some heights are empty or
+    tie, and draws nothing from the generator.
+    """
+    count = len(heights)
+    every = array(list(product(range(count), repeat=count)))
+    drawn = array(heights)[every]
+
+    with catch_warnings(action="ignore", category=RuntimeWarning):
+        medians = nanmedian(drawn, axis=-1)
+
+    exact = 2 * medians[~isnan(medians)].std()
+    rng   = default_rng(0)
+    row   = gathered(heights=heights).reduced(PipelineConfig(), rng)
+
+    assert row["uncertainty_bootstrap"] == approx(exact, abs=1e-12)
+    assert rng.bit_generator.state == default_rng(0).bit_generator.state
+
+
+def test_a_pass_past_the_exact_limit_keeps_the_draws():
+    """
+    Asserts that a pass of more samples than the exact form reads draws its
+    resamples from the generator, which two seeds then state differently.
+    """
+    heights = list(arange(1_001) / 1_000)
+    first   = gathered(heights=heights).reduced(PipelineConfig(), default_rng(0))
+    second  = gathered(heights=heights).reduced(PipelineConfig(), default_rng(1))
+
+    assert first["uncertainty_bootstrap"] != second["uncertainty_bootstrap"]
 
 
 @mark.parametrize("reduction", Reduction)
