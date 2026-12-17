@@ -1256,12 +1256,12 @@ class PassHeightSchema(PassSchema):
         unique = [KEY, "cycle_number", "pass_number", "product"]
 
     @staticmethod
-    def preferred(frame: DataFrame) -> DataFrame:
+    def preferred(frame: DataFrame, level: Level = Level.L3) -> DataFrame:
         """
-        Keeps one row of `frame` for each pass at each gauge, the row read
-        from Level 3 where it holds one and the Level 2 row otherwise.
+        Keeps one row of `frame` for each pass at each gauge, taking the row
+        from `level` where both levels qualify.
         """
-        return frame.sort(col("product") == Level.L3, descending=True).unique(
+        return frame.sort(col("product") == level, descending=True).unique(
             [KEY, "cycle_number", "pass_number"],
             keep           = "first",
             maintain_order = True
