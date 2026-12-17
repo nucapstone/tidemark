@@ -38,13 +38,41 @@ function measured(analyser: AnalyserNode): Voice {
   }
 }
 
+/** The player's sound routed through one context, which an element allows once. */
+const routes = new WeakMap<HTMLAudioElement, { context: AudioContext, source: MediaElementAudioSourceNode }>()
+
 /**
- * Reads only the recording, with no connection to the speakers or microphone.
- * A browser without capture still plays the native audio and shows the portrait.
+ * Reads the recording through the player's own route to the speakers, for a
+ * browser that cannot copy the player's stream. Closing leaves that route
+ * standing, since the element cannot take another.
+ */
+function routedVoice(audio: Player): { close: () => void, voice: Voice } | undefined {
+  try {
+    let route = routes.get(audio)
+    if (!route) {
+      const context = new AudioContext()
+      const source  = context.createMediaElementSource(audio)
+      source.connect(context.destination)
+      route = { context, source }
+      routes.set(audio, route)
+    }
+    const { context, source } = route
+    const analyser = new AnalyserNode(context, { fftSize: 2048 })
+    source.connect(analyser)
+    return { close: () => { source.disconnect(analyser) }, voice: measured(analyser) }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Reads only the recording, with no connection to the microphone. A browser
+ * with neither capture nor a route still plays the native audio and shows the
+ * portrait.
  */
 export function recordedVoice(audio: Player): { close: () => void, voice: Voice } | undefined {
   const capture = audio.captureStream ?? audio.mozCaptureStream
-  if (!capture) return
+  if (!capture) return routedVoice(audio)
   let stream: MediaStream | undefined
   let context: AudioContext | undefined
   let stopWaiting: (() => void) | undefined

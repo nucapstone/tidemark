@@ -114,7 +114,11 @@ describe('the recording’s voice', () => {
     copy.close()
     const unsupported = document.createElement('audio')
     Object.defineProperty(unsupported, 'captureStream', { value: undefined })
-    expect(recordedVoice(unsupported)).toBeUndefined()
+    const first  = recordedVoice(unsupported)!
+    first.close()
+    const second = recordedVoice(unsupported)!
+    second.close()
+    expect(sound.nodes(sound.contexts.at(-1)!, 'MediaElementAudioSourceNode')).toHaveLength(1)
     expect(recordedVoice(Object.assign(player, { captureStream: () => { throw new Error('Unavailable') } }))).toBeUndefined()
     expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
   })

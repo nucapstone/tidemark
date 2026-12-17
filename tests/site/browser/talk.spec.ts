@@ -46,6 +46,17 @@ async function loaded(page: Page): Promise<void> {
 }
 
 /**
+ * Presses the chapter of a slide, which plays that slide, then holds the
+ * recording at its start without having sounded it.
+ */
+async function chosen(page: Page, slide: number): Promise<void> {
+  const audio = page.locator('audio')
+  await audio.evaluate(player => { (player as HTMLAudioElement).muted = true })
+  await page.getByRole('button', { name: new RegExp(`^${slide}\\. `, 'u') }).click()
+  await audio.evaluate(player => { (player as HTMLAudioElement).pause() })
+}
+
+/**
  * Starts the recording without sounding it and reads its length in seconds.
  */
 const played = (page: Page) => page.locator('audio').evaluate(async player => {
@@ -127,7 +138,7 @@ for (const width of WIDTHS) {
     test('seeks to a chapter and sets the moment in the address', async ({ page }) => {
       await opened(page, PAGE, width)
       await loaded(page)
-      await page.getByRole('button', { name: /^3\. /u }).click()
+      await chosen(page, 3)
       await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(MEASURE, 0)
       await expect.poll(() => new URL(page.url()).hash).toBe(`#t=${MEASURE}`)
       await expect(page.getByRole('button', { name: /^3\. /u })).toHaveAttribute('aria-current', 'true')
@@ -141,7 +152,7 @@ for (const width of WIDTHS) {
     test('draws the figure at the beat of the moment', async ({ page }) => {
       await opened(page, PAGE, width)
       await loaded(page)
-      await page.getByRole('button', { name: /^3\. /u }).click()
+      await chosen(page, 3)
       await expect.poll(() => new URL(page.url()).hash).toBe(`#t=${MEASURE}`)
       const status = page.locator('figcaption [aria-live]')
       await page.getByRole('button', { name: 'Next beat' }).click()
@@ -188,7 +199,7 @@ for (const width of WIDTHS) {
     test('hands the figure to the reader while paused and takes it back on play', async ({ page }) => {
       await opened(page, PAGE, width)
       await loaded(page)
-      await page.getByRole('button', { name: /^2\. /u }).click()
+      await chosen(page, 2)
       const status = page.locator('figcaption [aria-live]')
       await expect(status).toHaveText('Who reads Maine\'s tide, beat 1')
       await expect(page.locator(SPEAKER)).toHaveText('Kaylee')

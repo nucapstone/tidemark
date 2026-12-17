@@ -100,7 +100,7 @@ const figure = (frame: ReturnType<typeof ref<HTMLElement>>, { playing, shown, st
 /** Play the slide in view, leaving continuous playback to the native controls. */
 const slidePlayer = ({ playSlide, single }: Playback): VNode => (
   <div class={PARTS.steps()}>
-    <button class='tm-button' onClick={playSlide} type='button'>Play this slide</button>
+    <button class='tm-button' onClick={() => { playSlide() }} type='button'>Play this slide</button>
     {single.value && <span class='caps text-quiet' role='status'>Playing this slide only</span>}
   </div>
 )
@@ -121,7 +121,7 @@ function caption(slide: number, spoken: number): VNode {
 }
 
 /** Each chapter's title, speaker and start time. */
-const rail = ({ shown, seek }: Playback): VNode => (
+const rail = ({ playSlide, shown }: Playback): VNode => (
   <nav aria-label='Chapters'>
     <ol class={PARTS.chapters()}>
       {CHAPTERS.map(({ at, by, title }, slide) => {
@@ -131,7 +131,7 @@ const rail = ({ shown, seek }: Playback): VNode => (
             <button
               aria-current={here ? 'true' : undefined}
               class={[PARTS.chapter(), here ? 'bg-tint text-link italic' : 'bg-transparent text-ink']}
-              onClick={() => { seek(at) }}
+              onClick={() => { playSlide(slide) }}
               type='button'
             >
               <span>{title}</span>

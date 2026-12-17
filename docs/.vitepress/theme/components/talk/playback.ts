@@ -10,8 +10,8 @@ import { STOPS, indexOfStop }                           from './stops.ts'
  * What the page reads of the recording's playback.
  */
 export interface Playback {
-  /** Plays the slide on the stage from its start to the end of its narration. */
-  playSlide : () => void
+  /** Plays a slide from its start to the end of its narration, the one on the stage by default. */
+  playSlide : (slide?: number) => void
   /** Whether the recording plays. */
   playing   : Ref<boolean>
   /** Seeks the recording to a moment. */
@@ -90,10 +90,9 @@ function oneSlide(
   const clip = shallowRef<Clip>()
   limitSlide(audio, clip, seek)
   return {
-    playSlide() {
+    playSlide(slide = shown.value.slide) {
       const player = audio.value
       if (!player) return
-      const { slide } = shown.value
       const start     = RECORDING.slides[slide]![0]!
       const next      = RECORDING.slides[slide + 1]?.[0]
       const end       = next === undefined ? RECORDING.duration : RECORDING.voices?.[slide]?.[1] ?? next

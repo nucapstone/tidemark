@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync }                   from 'node:fs'
+
 import { flushPromises, mount }           from '@vue/test-utils'
 import { describe, expect, vi }           from 'vitest'
 import { type Ref, nextTick, shallowRef } from 'vue'
@@ -56,13 +58,15 @@ describe('the recorded talk', () => {
   })
 
   const chapters = RECORDING.slides.map(([at], index) => ({ at, index }))
-  test.each(chapters)('seeks to $at and keeps the chapter in the address', async ({ at, index }) => {
+  test.each(chapters)('plays only slide $index from $at and keeps the chapter in the address', async ({ at, index }) => {
     const talk = mounted()
+    const play = vi.spyOn(talk.get('audio').element, 'play').mockResolvedValue()
     await nextTick()
     const rows = talk.findAll('ol')[0]!.findAll('button')
     const row  = rows[index]!
     await row.trigger('click')
-    expect(media.currentTime.value).toBe(at)
+    expect(play).toHaveBeenCalledOnce()
+    expect([media.currentTime.value, talk.find('[role="status"]').text()]).toStrictEqual([at, 'Playing this slide only'])
     expect(row.attributes('aria-current')).toBe('true')
     talk.get('audio').element.dispatchEvent(new Event('seeked'))
     expect(window.location.hash).toBe(`#t=${at}`)
@@ -139,7 +143,7 @@ describe('sharing a moment', () => {
     const pending = Promise.withResolvers<void>()
     const write   = vi.spyOn(navigator.clipboard, 'writeText').mockReturnValue(pending.promise)
     const talk    = mounted()
-    Object.defineProperty(talk.get('audio').element, 'currentTime', { value: 79.4567 })
+    Object.defineProperty(talk.get('audio').element, 'currentTime', { configurable: true, get: () => 79.4567, set: () => {} })
     await talk.findAll('button').find(button => button.text() === 'Copy link')!.trigger('click')
     expect(write).toHaveBeenCalledWith(`${location.origin}/under/background/talk?from=site#t=79.457`)
     expect(talk.text()).not.toContain('Copied')
@@ -155,7 +159,7 @@ describe('sharing a moment', () => {
     Object.defineProperty(audio, 'currentTime', { configurable: true, value: 9 })
     await talk.findAll('button').find(button => button.text() === 'Copy link')!.trigger('click')
     await flushPromises()
-    Object.defineProperty(audio, 'currentTime', { value: 10 })
+    Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => 10, set: () => {} })
     audio.dispatchEvent(new Event('timeupdate'))
     await nextTick()
     const field = talk.get<HTMLInputElement>('input[aria-label="Link to this moment"]')
@@ -245,5 +249,14 @@ describe('the clocks of the edited talk', () => {
     const closing = { beat: 2, slide: 12 }
     expect(localTime(closing, 591.35)).toBeCloseTo(30.12)
     expect(localTime(closing, 598)).toBeCloseTo(30.58)
+  })
+})
+
+describe('the pages naming the talk', () => {
+  const pages = ['background/talk.md', 'background/index.md', 'index.md']
+  test.each(pages)('%s names the release the recording comes from', page => {
+    const text = readFileSync(new URL(`../../../../../docs/pages/${page}`, import.meta.url), 'utf8')
+    expect(text.match(/\d+\.\d+\.\d+/gu)).toContain(RECORDING.release)
+    expect(text).toContain(`as of \`${RECORDING.release}\``)
   })
 })
