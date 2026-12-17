@@ -52,7 +52,7 @@ A rerun asks the ERDDAP how many readings each month or day holds and what each 
 
 - A reading that reaches the ERDDAP after a rerun has already asked past its time, and one the ERDDAP revises, each change the tally of their day, so the next rerun finds them wherever they fall, with no `--refresh` needed.
 - The newest reading's spike flag reads 2 until the next reading arrives, since the [QARTOD spike test](https://ioos.github.io/ioos_qc/api/ioos_qc.html#ioos_qc.qartod.spike_test) judges a reading against the ones on either side of it, so its day's tally changes, and the next rerun reads that day again.
-- The first run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, so a day the gauge was silent stays inside a range for a reading the ERDDAP receives late. An earlier day that differs is written into the file already holding it, so each instant is still read from the file fetched last.
+- The first run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, so a day the gauge was silent stays inside a range for a reading the ERDDAP receives late. An earlier day that differs is written into the file already holding it, so each instant is still read from the file fetched last. A day the ERDDAP answers with no reading keeps the readings the gauge holds, and `revisions.json` records only the runs of days the answer holds readings for.
 - The fetch asks for no reading at a gauge whose tallies all agree.
 
 ### Revised Readings
