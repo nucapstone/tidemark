@@ -26,6 +26,15 @@ from tidemark.sources.gauges.series     import GaugeSeries, fetched
 from tidemark.sources.storage.store     import Snapshot
 from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
 
+PREFERRED = Operation(
+    does = (
+        "Keep one row for each pass at each gauge, from the first level the "
+        "settings name that holds a height there"
+    ),
+    runs     = (PassHeightSchema.preferred,),
+    settings = ("levels",)
+)
+
 
 @Process(
     summary = (
@@ -35,6 +44,7 @@ from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
         "and the distance to water its readings imply."
     ),
     operations = (
+        PREFERRED,
         Operation(
             does = (
                 "Read the sensor elevation each gauge's network applied in each era "
@@ -56,6 +66,7 @@ from tidemark.sources.swot.frames       import PassHeightFrame, PassHeightSchema
 )
 @checked
 def network_rows(
+    config  : PipelineConfig,
     heights : PassHeightFrame,
     pairs   : PairFrame,
     ratings : Ratings,
@@ -71,6 +82,7 @@ def network_rows(
     distance and is left out.
 
     Args:
+        config: The order in which each pass takes the available levels.
         heights: The height each pass gives at each gauge, holding how far
                  across the swath the gauge sits.
         pairs: Each pass paired with its gauge's level.
@@ -81,7 +93,7 @@ def network_rows(
     changes = Changes.shipped()
     damaged = ratings.damaged
     held    = fetched(series)
-    paired  = PassHeightSchema.preferred(pairs)
+    paired  = PassHeightSchema.preferred(pairs, config.levels[0])
 
     def read(station: str) -> DataFrame:
         """
@@ -126,7 +138,8 @@ def network_rows(
 
 
 @Process(
-    summary = (
+    operations = (PREFERRED,),
+    summary    = (
         "Lays the passes the network fit keeps out once, each beside the level its "
         "gauge's distance to water gives and the error the level carries, with the "
         "anchors holding the zero point and the elevation each gauge held out is "
@@ -134,6 +147,7 @@ def network_rows(
     )
 )
 def fitting(
+    config       : PipelineConfig,
     heights      : PassHeightFrame,
     network_rows : RowFrame,
     pairs        : PairFrame,
@@ -145,6 +159,7 @@ def fitting(
     pass reads from where it holds two, as `Fitting.read` sets out.
 
     Args:
+        config: The order in which each pass takes the available levels.
         heights: The height each pass gives at each gauge, whose uncertainty
                  is the pass's spread.
         network_rows: What the fits read at each pass beyond the pairs.
@@ -153,7 +168,7 @@ def fitting(
         stations: Every gauge the catalog holds.
     """
     return Fitting.read(
-        pairs = PassHeightSchema.preferred(pairs).join(
+        pairs = PassHeightSchema.preferred(pairs, config.levels[0]).join(
             heights.select(*READ, "product", spread="uncertainty"),
             on = [*READ, "product"]
         ),
