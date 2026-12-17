@@ -652,13 +652,19 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def pinnable(self) -> LazyFrame:
         """
-        Reads every reading the ranges hold that `reached` keeps, through
-        the columns `pinning` selects.
+        Reads every reading the ranges hold that `reached` keeps, as
+        `distinct` keeps them, through the columns `pinning` selects, so the
+        pin holds whatever revisions or duplicates the fetch history left
+        in the ranges.
         """
         return (
-            self.ranges.scanned(self.ranges.held)
-                .filter(self.reached)
-                .select(self.pinning)
+            self.distinct(
+                self.ranges.scanned(self.ranges.held)
+                    .filter(self.reached)
+                    .collect()
+            )
+            .lazy()
+            .select(self.pinning)
         )
 
     @property

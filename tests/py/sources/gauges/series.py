@@ -25,7 +25,7 @@ from json               import dumps
 from math               import nan
 from operator           import attrgetter, methodcaller
 from pathlib            import Path
-from polars             import DataFrame, Expr, col, read_parquet, read_parquet_metadata
+from polars             import DataFrame, Expr, col, duration, read_parquet, read_parquet_metadata
 from polars.testing     import assert_frame_equal
 from pyarrow            import ArrowInvalid
 from pyarrow.parquet    import read_metadata
@@ -3031,6 +3031,23 @@ def test_a_series_outside_the_erddap_pins_every_column_it_holds(bath: ErddapSeri
     assert series.pinned == Pinned.read(series.ranges.scanned(series.ranges.held))
 
 
+def test_an_erddap_series_pins_a_reading_stored_twice_as_it_pins_it_stored_once(
+    bath : ErddapSeries
+):
+    """
+    Asserts that the pin of an ERDDAP series is the same where a reading is
+    stored twice as where it is stored once, since `distinct` keeps one.
+    """
+    pins = []
+
+    for levels, minutes in (([0.2, 0.3], [0, 6]), ([0.2, 0.2, 0.3], [0, 0, 6])):
+        saved(bath, readings=erddap_readings(levels, minutes))
+        pins.append(bath.pinned)
+
+    assert pins[0] == pins[1]
+    assert pins[0].rows == 2
+
+
 def test_a_series_reads_each_instant_from_the_last_range_fetched_covering_it(
     bath : ErddapSeries,
     june : Span
@@ -3862,6 +3879,29 @@ def test_an_erddap_pin_holds_through_a_regrade_no_screen_reads(
         pins.append(bath.pinned)
 
     assert (pins[0] == pins[1]) == held
+
+
+def test_a_usgs_series_pins_a_reading_revised_in_a_second_range_as_one_row(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that the pin of a USGS series is the same where a second range
+    holds a reading of an instant the first holds, revised later, as where
+    no range revises it, since `distinct` keeps the one modified last.
+    """
+    series = fetched_once(answering, gardiner, *GARDINER_JUNE)
+    before = series.pinned
+    revised = (
+        read_parquet(series.ranges.files[0])
+            .head(1)
+            .with_columns(col("last_modified") + duration(minutes=5))
+    )
+    revised.write_parquet(
+        series.directory / Range(start=utc(2025, 6, 1), end=utc(2025, 6, 1, 12)).name
+    )
+
+    assert (series.pinned, series.pinned.rows) == (before, 3)
 
 
 def test_a_usgs_series_reads_a_span_no_range_reaches_as_no_reading(
