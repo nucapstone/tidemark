@@ -21,7 +21,6 @@ from pytest_subprocess            import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from rich.console                 import Console
 from subprocess   import CalledProcessError
-from sysconfig    import get_path
 from time_machine import TimeMachineFixture
 
 from hooks.sweep import Sweep
@@ -48,17 +47,16 @@ BUN_OUTDATED = [
 ]
 UPDATE = ["bun", "update", "--ignore-scripts", "--lockfile-only", AGE]
 
-NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
-OUTDATED = ["mise", "outdated", "--bump", "--json"]
-PINACT   = ["pinact", "run", "--update", "--min-age", "3"]
-PINNED   = "a" * 40
-SCRIPTS  = get_path("scripts")
-BAR      = "\N{BOX DRAWINGS LIGHT VERTICAL}"
-EMPTY    = (
+NOW   = datetime(2026, 10, 6, 12, tzinfo=UTC)
+BAR   = "\N{BOX DRAWINGS LIGHT VERTICAL}"
+EMPTY = (
     "| Package | Current | Update | Latest |\n"
     "|---------|---------|--------|--------|\n"
 )
-PIPED = (
+OUTDATED = ["mise", "outdated", "--bump", "--json"]
+PINACT   = ["pinact", "run", "--update", "--min-age", "3"]
+PINNED   = "a" * 40
+PIPED    = (
     "bun outdated v1.4.4 (38afee6c8)\n"
     "|---------------------------------------------|\n"
     "| Package         | Current | Update | Latest |\n"
@@ -562,8 +560,7 @@ def test_the_action_report_holds_pinact_to_the_window_the_mise_config_sets(
 @mark.usefixtures("windowed")
 def test_the_action_report_raises_where_pinact_fails_printing_no_diff(fp: FakeProcess):
     """
-    Asserts that a `pinact` exit of 1 beside no change in its diff raises,
-    since `--diff` exits 1 on a change alone.
+    Asserts that a `pinact` exit of 1 beside no change in its diff raises.
     """
     fp.register([*PINACT, "--diff"], returncode=1, stderr="ERRO bad token\n")
 
@@ -734,6 +731,33 @@ def test_the_package_report_keeps_the_eligible_lift_beside_the_waiting_release(
             pin      = lift(newest="5.1.2", released=recent)
         ),
     )
+
+
+@mark.parametrize(
+    "setting",
+    [param("P0D", id="a zero window"), param("2026-10-01T00:00:00Z", id="a timestamp")]
+)
+def test_the_package_report_reads_once_where_exclude_newer_sets_no_day_window(
+    compiled    : Compiler,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    setting     : str,
+    tree        : TreeWriter
+):
+    """
+    Asserts that an `exclude-newer` setting holding no whole number of days
+    reads uv once and lists no waiting release.
+    """
+    tree("pyproject.toml", f'[tool.uv]\nexclude-newer = "{setting}"\n')
+    fp.register(LISTING, stdout="[]")
+    fp.register(DRY, stderr="Update cyclopts v4.25.2 -> v5.1.1\n")
+    compiled(("cyclopts", "5.1.1", NOW), flags=("--no-deps",))
+    monkeypatch.setattr(Vulnerability, "audited", classmethod(lambda cls, *scope: []))
+
+    report = Packages.read()
+
+    assert [pin.newest for pin in report.lifts] == ["5.1.1"]
+    assert report.waiting == ()
 
 
 def test_the_package_report_reads_each_package_the_dry_run_moves(
@@ -1032,9 +1056,9 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
                 "vite": [
                     Advisory(
                         url                 = f"https://example.test/{name}",
-                        vulnerable_versions = range
+                        vulnerable_versions = affected
                     )
-                    for name, range in (("GHSA-1", "<8.3.3"), ("GHSA-2", "<9.0.0"))
+                    for name, affected in (("GHSA-1", "<8.3.3"), ("GHSA-2", "<9.0.0"))
                 ]
             }
         )
@@ -1149,6 +1173,31 @@ def test_the_site_write_pins_each_release_and_refreshes_the_lockfile_where_one_l
 
     assert loads(manifest.read_text(encoding="utf-8")) == pinned
     assert fp.call_count(UPDATE) == updates
+
+
+def test_the_site_report_lists_no_wait_where_the_latest_is_no_version(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a zero-age latest PEP 440 cannot read leaves the lift at
+    the age-limited release and lists nothing waiting.
+    """
+    fp.register(BUN_OUTDATED, stdout=f"{EMPTY}| vite | 8.2.9 | 8.2.9 | 8.3.1 * |\n")
+    fp.register(
+        [*BUN_OUTDATED[:-1], "--minimum-release-age=0"],
+        stdout = f"{EMPTY}| vite | 8.2.9 | 8.2.9 | next |\n"
+    )
+    fp.register(
+        ["bun", "info", "vite", "time", "--json"],
+        stdout = dumps({"8.3.1": (NOW - timedelta(days=4)).isoformat()})
+    )
+    monkeypatch.setattr(Advisory, "audited", classmethod(lambda cls, folder: {}))
+
+    report = Site.read()
+
+    assert [pin.newest for pin in report.lifts] == ["8.3.1"]
+    assert report.waiting == ()
 
 
 def test_the_site_report_moves_a_waiting_release_to_the_lift_at_the_cutoff(
@@ -1466,6 +1515,21 @@ def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
     )
 
 
+def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
+    """
+    Asserts that the table draws a header, the rule Markdown puts beneath
+    it, and one row per lift in the managers' order.
+    """
+    lifts   = Lifts(found=(Packages(lifts=(lift(),)), Tools(lifts=(lift(name="uv"),))))
+    console = Console(width=200)
+
+    with console.capture() as captured:
+        console.print(lifts.table)
+
+    first = [row.split("|")[0].strip() for row in captured.get().splitlines()]
+    assert (first[0], set(first[1]), first[2:]) == ("Pin", {"-"}, ["cyclopts", "uv"])
+
+
 @mark.parametrize(
     "clock, ready",
     [
@@ -1618,19 +1682,35 @@ def test_the_tool_write_locks_each_tool_at_its_release_and_moves_the_floor_and_u
     assert list(fp.calls) == ([locked] if locked else [])
 
 
-def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
+def test_the_tool_report_reads_once_and_lists_nothing_waiting_under_a_zero_window(
+    fp   : FakeProcess,
+    tree : TreeWriter
+):
     """
-    Asserts that the table draws a header, the rule Markdown puts beneath
-    it, and one row per lift in the managers' order.
+    Asserts that a `minimum_release_age` of zero days reads each report
+    once, since no release can wait, and lists no waiting bump.
     """
-    lifts   = Lifts(found=(Packages(lifts=(lift(),)), Tools(lifts=(lift(name="uv"),))))
-    console = Console(width=200)
+    tree(
+        ".mise/config.toml",
+        'min_version = "2026.10.0"\n[settings]\nminimum_release_age = "0d"\n'
+    )
+    fp.register(
+        [*OUTDATED, "--no-global"],
+        stdout = dumps({"gh": {"bump": "2.102.0", "requested": "2.101.0"}})
+    )
+    fp.register(
+        [*OUTDATED, "aqua:jdx/mise@2026.10.0"],
+        stdout = dumps({"aqua:jdx/mise": {"bump": None, "requested": "2026.10.0"}})
+    )
+    fp.register(
+        ["mise", "ls-remote", "--json", "gh", "2.102.0"],
+        stdout = dumps([{"version": "2.102.0"}])
+    )
 
-    with console.capture() as captured:
-        console.print(lifts.table)
+    found = Tools.read()
 
-    first = [row.split("|")[0].strip() for row in captured.get().splitlines()]
-    assert (first[0], set(first[1]), first[2:]) == ("Pin", {"-"}, ["cyclopts", "uv"])
+    assert [pin.name for pin in found.lifts] == ["gh"]
+    assert found.waiting == ()
 
 
 def test_the_write_runs_each_manager_then_installs_relocks_and_renders(

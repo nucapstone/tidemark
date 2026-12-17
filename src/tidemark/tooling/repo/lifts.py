@@ -90,7 +90,8 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     @property
     def cells(self) -> tuple[str, ...]:
         """
-        Writes the row the lift takes in the table `Lifts.table` draws.
+        Lists the cells of the row the lift takes in the table `Lifts.table`
+        draws.
         """
         return (
             self.name, self.home,
@@ -216,14 +217,6 @@ class Manager(BaseModel, extra="forbid", frozen=True):
         """
         return dict(sorted(map_reduce(self.lifts, attrgetter("home")).items()))
 
-    @classmethod
-    def built[T](cls, items: Iterable[T], work: Callable[[T], Lift | None]) -> Self:
-        """
-        Builds the manager from the lift `work` makes of each of `items`,
-        run concurrently, leaving out each item `work` makes no lift of.
-        """
-        return cls(lifts=tuple(filter(None, concurrently(items, work))))
-
     def holding(self, names: Collection[str]) -> Self:
         """
         Copies the manager with the lift of each pin `names` lists left out,
@@ -264,7 +257,7 @@ class Trial(BaseModel, extra="forbid", frozen=True):
         Reads the exit status the trial ends on, nonzero where the whole
         lift fails.
         """
-        return int(not self.attempts[0].passed)
+        return 0 if self.attempts[0].passed else 1
 
     @property
     def verdict(self) -> str:
@@ -931,11 +924,16 @@ class Tools(Manager):
         config   = Tree().parsed(cls.home)
         floor    = config["min_version"]
         outdated = cls.outdated(floor)
-        eligible = cls.built(sorted(outdated.items()), lambda pair: cls.lifted(*pair))
+        eligible = tuple(
+            filter(
+                None,
+                concurrently(sorted(outdated.items()), lambda pair: cls.lifted(*pair))
+            )
+        )
         if "minimum_release_age" not in config.get("settings", {}) or not (
             days := cls.window(config)
         ):
-            return eligible
+            return cls(lifts=eligible)
 
         window = timedelta(days=days)
         recent = [
@@ -944,7 +942,7 @@ class Tools(Manager):
             if entry["bump"] != outdated.get(name, {}).get("bump")
         ]
         return cls(
-            lifts   = eligible.lifts,
+            lifts   = eligible,
             waiting = tuple(
                 waiting
                 for pin in concurrently(recent, lambda pair: cls.lifted(*pair))

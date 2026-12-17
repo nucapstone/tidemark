@@ -50,9 +50,10 @@ def main(
 ) -> int:
     """
     Prints the table of every pin behind its newest release, the held pins
-    among them, then tries the lift, writes it, or both, leaving each held
-    pin where it stands, and returns the exit status, which is nonzero where
-    the trial fails and 2 where `--hold` names a pin the table does not.
+    among them, and the table of releases still waiting, then tries the
+    lift, writes it, or both, leaving each held pin where it stands, and
+    returns the exit status, which is nonzero where the trial fails and 2
+    where `--hold` names a pin the table does not.
     """
     found   = Lifts.read()
     console = Console(

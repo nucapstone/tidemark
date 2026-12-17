@@ -168,7 +168,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 
 ## Lifting the Pins
 
-`lock:lift` reads each pin from the report of the manager that resolves it and prints one table of every pin behind its newest release, shaped as Markdown so it pastes into a pull request as it prints. Each row names the current and the newest version, whether the lift crosses a major version, the newest release's age in days, and each advisory `uv audit` or `bun audit` reports against the current version that the newest one is past.
+`lock:lift` reads each pin from the report of the manager that resolves it and prints one table of every pin behind its newest release, shaped as Markdown so it pastes into a pull request as it prints. Each row names the current and the newest version, whether the lift crosses a major version, the newest release's age in days, and each advisory `uv audit` or `bun audit` reports against the current version that the newest one is past. A second table names each newer release only the age limit holds back, with its pin, manager, and the UTC instant it becomes eligible, or `unknown` where no publication time exists, and prints even where no pin can lift today. Waiting releases enter no trial or write.
 
 | **Pins** | **Read Through** |
 |---|---|

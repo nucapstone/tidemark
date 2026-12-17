@@ -1,8 +1,7 @@
 """
 Pins what the lift task prints, tries, and writes for each flag it takes,
 loading the task with the lifts it reads posed in memory and the trial and
-the write each replaced by a stand-in recording how it was called, so no
-case reaches a registry or changes a file.
+the write each replaced by a stand-in recording how it was called.
 """
 
 from common.tasks     import TaskLoader
@@ -15,18 +14,25 @@ from types            import ModuleType
 
 from tidemark.tooling.repo.lifts import Attempt, Lift, Lifts, Packages, Tools, Trial, Waiting
 
-CYCLOPTS = Lift(
+cyclopts = Lift(
     current = "4.25.2",
     home    = "uv.lock",
     name    = "cyclopts",
     newest  = "5.1.1"
 )
-PYTHON = Lift(
+python = Lift(
     current = "3.14.6",
     home    = ".mise/config.toml",
     name    = "python",
     newest  = "3.14.8"
 )
+
+
+def posing(monkeypatch: MonkeyPatch, *found: Packages | Tools):
+    """
+    Poses the given lift groups as what `Lifts.read` returns.
+    """
+    monkeypatch.setattr(Lifts, "read", classmethod(lambda cls: cls(found=found)))
 
 
 @fixture
@@ -39,17 +45,10 @@ def lifted(load_task: TaskLoader, monkeypatch: MonkeyPatch) -> tuple[ModuleType,
 
     Returns:
         The task, beside the list of `(step, argument)` pairs each stand-in
-        records, the write's argument holding its root beside the name of
-        each pin it writes.
+        records.
     """
     called = []
-    monkeypatch.setattr(
-        Lifts,
-        "read",
-        classmethod(
-            lambda cls: cls(found=(Packages(lifts=(CYCLOPTS,)), Tools(lifts=(PYTHON,))))
-        )
-    )
+    posing(monkeypatch, Packages(lifts=(cyclopts,)), Tools(lifts=(python,)))
 
     def tried(self: Lifts, logs: Path) -> Trial:
         """
@@ -138,7 +137,7 @@ def test_a_hold_naming_no_pin_in_the_table_stops_the_task(
     "posed, hold",
     [
         param(
-            Lifts(found=(Packages(lifts=(CYCLOPTS,)),)),
+            Lifts(found=(Packages(lifts=(cyclopts,)),)),
             ("cyclopts",),
             id = "held"
         ),
@@ -179,9 +178,9 @@ def test_the_write_names_the_rebuild_a_moved_interpreter_needs(
     lifted : tuple[ModuleType, list]
 ):
     """
-    Asserts that a write moving the `python` pin prints the hint the
-    `venv` check in `mise doctor project` gives, since `.venv` stays on the
-    interpreter it was built on, and that one holding it back prints none.
+    Asserts that a write moving the `python` pin prints the hint the `venv`
+    check in `mise doctor project` gives, and that one holding it back
+    prints none.
     """
     lifted[0].main(hold=hold, write=True)
 
@@ -198,19 +197,12 @@ def test_a_newer_waiting_release_leaves_the_eligible_lift_and_holds_in_place(
     writes only the eligible release.
     """
     later = Waiting(
-        eligible=None, pin=CYCLOPTS.model_copy(update={"newest": "5.1.2"})
+        eligible=None, pin=cyclopts.model_copy(update={"newest": "5.1.2"})
     )
-    monkeypatch.setattr(
-        Lifts,
-        "read",
-        classmethod(
-            lambda cls: cls(
-                found = (
-                    Packages(lifts=(CYCLOPTS,), waiting=(later,)),
-                    Tools(lifts=(PYTHON,))
-                )
-            )
-        )
+    posing(
+        monkeypatch,
+        Packages(lifts=(cyclopts,), waiting=(later,)),
+        Tools(lifts=(python,))
     )
 
     assert lifted[0].main(hold=("python",), trial=True, write=True) == 0
@@ -239,16 +231,10 @@ def test_waiting_alone_reports_once_without_a_trial_or_write(
     now = datetime(2026, 10, 6, 12, tzinfo=UTC)
     time_machine.move_to(now, tick=False)
     release = Waiting.for_pin(
-        CYCLOPTS.model_copy(update={"released": now - timedelta(days=1)}),
+        cyclopts.model_copy(update={"released": now - timedelta(days=1)}),
         timedelta(days=3)
     )
-    monkeypatch.setattr(
-        Lifts,
-        "read",
-        classmethod(
-            lambda cls: cls(found=(Packages(lifts=(), waiting=(release, release)),))
-        )
-    )
+    posing(monkeypatch, Packages(lifts=(), waiting=(release, release)))
 
     assert lifted[0].main(trial=True, write=True) == 0
     out = capsys.readouterr().out
