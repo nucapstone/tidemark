@@ -1,7 +1,8 @@
 """
-Pins the rows step of the network fit, covering the passes it screens by the
-levels a gauge published, the cross-track distance it takes in kilometers
-with its sign, and the passes the schedule gives no crossing.
+Pins the rows and fitting steps of the network fit, covering the passes the
+rows step screens by the levels a gauge published, the cross-track distance
+it takes in kilometers with its sign, the passes the schedule gives no
+crossing, and the level both steps take for a pass.
 """
 
 from datetime import UTC, datetime
