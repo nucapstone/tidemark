@@ -2229,10 +2229,10 @@ def test_a_refresh_records_only_the_days_the_erddap_answers(
 ):
     """
     Asserts that a refresh of a gauge holding a reading on each of the first
-    three days of June, the ERDDAP tallying a changed reading on each of
-    the first three days but answering the first, the third, and a fourth,
-    records as revised the first day alone, and keeps the reading of the
-    second day.
+    three days of June, the ERDDAP tallying a changed reading on each of the
+    first two days and a reading on a fourth but answering the first, the
+    third, and the fourth, records as revised the first day alone, and keeps
+    the reading of the second day.
     """
     saved(
         series   = bath,
@@ -2257,6 +2257,11 @@ def test_a_refresh_records_only_the_days_the_erddap_answers(
             Evidence.TALLY,
             frozen
         )
+    ]
+    assert bath.ranges.inside(
+        Range.whole(frozen)
+    ).collect()["navd88_meters"].to_list() == [
+        0.25, 0.3, 0.5, 0.7
     ]
 
 
