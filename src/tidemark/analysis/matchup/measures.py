@@ -381,18 +381,24 @@ def surfaced(level: Level, *, corrected: bool, height: Height) -> list[Expr]:
     above the mean sea surface, with the solid Earth and load tides and the
     body pole tide out, since each moves the crust a gauge stands on.
 
-    On Level 2 the height is the variable `height` reads, in its own
-    quality band, less `mean_sea_surface_cnescls` and what `Correction`
-    takes out of each tide `CRUST` names, `solid_earth_tide`, `pole_tide`,
-    and `load_tide_fes`, as JPL D-56407 sets each term out (§4.3.5),
-    adding `height_cor_xover` where `corrected`, which the product
-    leaves the user to add (§4.1.8). On Level 3 it is `ssha_unfiltered`
-    with `dac`, `ocean_tide`, and `internal_tide` added back and the
-    load tide `ocean_tide` carries taken out through the Level 2 Expert
-    `load_tide_fes`, taking out `calibration` unless `corrected`, as the
-    DUACS Level 3 handbook sets each term out (§6.1), where the solid Earth
-    and pole tides are already out and the ocean's part of the pole tide
-    goes back in.
+    On Level 2 the `ssh_karin` setting reads `ssh_karin` with
+    `ssh_karin_quality`. Both `ssh_karin_2` and the default
+    `tide_free_height` read `ssh_karin_2` and `ssh_karin_2_quality`.
+    The departure subtracts `mean_sea_surface_cnescls` and the ground
+    motion `Correction` reads from `solid_earth_tide`, `pole_tide` and
+    `load_tide_fes` under every setting (JPL D-56407 §4.3.5), adding
+    `height_cor_xover` only where `corrected` (§4.1.8). The pass height
+    `SampleSchema.rebuilt` gives differs from it: it keeps the crust tides
+    under the two product heights, adds `height_cor_xover` whether or not
+    the departure is corrected, and under `tide_free_height` takes out the
+    permanent tide, which the departure never takes out.
+
+    On Level 3 the height is `ssha_unfiltered` with `dac`, `ocean_tide`, and
+    `internal_tide` added back and the load tide `ocean_tide` carries taken
+    out through the Level 2 Expert `load_tide_fes`, taking out `calibration`
+    unless `corrected`, as the DUACS Level 3 handbook sets each term out
+    (§6.1), where the solid Earth and pole tides are already out and the
+    ocean's part of the pole tide goes back in.
 
     Each sample's processing baseline is the `crid` of a Level 2 pass and
     the `product_version` of a Level 3 one, and its temporality is read

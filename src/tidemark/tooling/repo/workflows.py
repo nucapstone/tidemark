@@ -248,14 +248,59 @@ class RowCheck(Check):
     """
     The rows of every pull-request workflow run exactly the tasks
     `repo:verify` depends on, so the local sweep and a pull request run the
-    same checks however the rows are split across workflows.
+    same checks however the rows are split across workflows. A change to any
+    input of the Lockfile row alone must start CI.
     """
+
+    def lock_inputs(self) -> Iterator[Finding]:
+        """
+        Names each input of `lock:check` the pull request filter leaves out.
+        The last matching pattern decides whether a path starts CI. This
+        matters for the site tests, whose manifest must start CI even though
+        the other files beside it start only the site workflow.
+        """
+        ci       = Path(".github/workflows/ci.yml")
+        triggers = self.tree.triggers(ci)
+        request  = triggers.get("pull_request") or {}
+        patterns = request.get("paths", ["**"])
+        ignored  = request.get("paths-ignore", [])
+
+        def watched(path: Path) -> bool:
+
+            if "pull_request" not in triggers:
+                return False
+            if any(path.full_match(pattern) for pattern in ignored):
+                return False
+            for pattern in reversed(patterns):
+                if path.full_match(pattern.removeprefix("!")):
+                    return not pattern.startswith("!")
+            return False
+
+        inputs = {
+            ".mise/config.toml",
+            ".mise/mise.lock",
+            "docs/bun.lock",
+            "docs/kit/package.json",
+            "docs/package.json",
+            "docs/public/mise",
+            "pyproject.toml",
+            "tests/site/package.json",
+            "uv.lock",
+            *(script.as_posix() for script in self.tree.standalone),
+            *(f"{script}.lock" for script in self.tree.standalone)
+        }
+        yield from self.listed(
+            {name for name in inputs if not watched(Path(name))},
+            "the pull request filter omits lock:check inputs",
+            ci
+        )
 
     def scan(self) -> Iterator[Finding]:
         """
         Names each task a pull-request row runs that `repo:verify` does not
         depend on, and each task `repo:verify` depends on that no row runs,
-        reading the rows of every job that carries a matrix.
+        reading the rows of every job that carries a matrix. Also checks
+        that CI watches the Lockfile row's inputs.
         """
         ran = {
             task
@@ -271,6 +316,7 @@ class RowCheck(Check):
             "a row runs tasks repo:verify does not depend on"
         )
         yield from self.listed(swept - ran, "repo:verify depends on tasks no row runs")
+        yield from self.lock_inputs()
 
 
 class SummaryCheck(Check):
