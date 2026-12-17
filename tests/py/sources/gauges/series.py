@@ -4118,6 +4118,12 @@ def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
             [Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))],
             id = "the second day alone"
         ),
+        param(
+            {1: 0.25, 3: 0.9},
+            [0.25, 0.3, 0.5],
+            [Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))],
+            id = "a day past the range"
+        ),
         param({}, [0.2, 0.3, 0.5], [], id="neither day")
     ]
 )
@@ -4132,7 +4138,8 @@ def test_a_patch_replaces_only_the_days_the_erddap_answers(
     """
     Asserts that a change in the tallies of June 1 and 2 prompts one query
     for both days. The gauge replaces and records only the days the ERDDAP
-    answers, keeping any day it omits and the June 3 range as they were.
+    answers inside them, keeping any day it omits, any reading it answers
+    for June 3 or later, and the June 3 range as they were.
     """
     saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
     saved(
@@ -4151,7 +4158,7 @@ def test_a_patch_replaces_only_the_days_the_erddap_answers(
 
     assert (
         fetched.added, fetched.new, fetched.revised
-    ) == (len(levels), 0, len(revised))
+    ) == (sum(day < 3 for day in levels), 0, len(revised))
     assert len(answering.calls(ErddapRecord)) == 5
     assert "time<1748908800.0" in answering.calls(ErddapRecord)[4]["url"]
     assert bath.ranges.held == [

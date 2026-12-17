@@ -528,6 +528,13 @@ class ErddapRanges(Ranges):
     """
 
     @property
+    def day(self) -> Expr:
+        """
+        Truncates the time of each reading to the first instant of its day.
+        """
+        return col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
+
+    @property
     def due(self) -> Range | None:
         """
         Decides whether the ranges shorter than 30 days saved since the
@@ -580,10 +587,9 @@ class ErddapRanges(Ranges):
             return 0
 
         answer = read_parquet(partial)
-        day    = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
         absent = (
             (self.inside(asked) if stored is None else stored)
-            .filter(~day.is_in(answer.select(day)["time"].implode()))
+            .filter(~self.day.is_in(answer.select(self.day)["time"].implode()))
             .collect()
         )
 
@@ -738,9 +744,9 @@ class ErddapRanges(Ranges):
         if fresh.is_empty():
             return 0, []
 
-        day  = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
-        days = fresh.select(day.unique().sort()).to_series()
-        held = self.held
+        days     = fresh.select(self.day.unique().sort()).to_series()
+        answered = self.day.is_in(days.implode())
+        held     = self.held
 
         for order, covered in enumerate(held):
             if not covered.overlaps(span):
@@ -752,7 +758,7 @@ class ErddapRanges(Ranges):
                 concat(
                     [
                         scan_parquet(self.directory / covered.name).remove(
-                            owned & day.is_in(days.implode())
+                            owned & answered
                         ),
                         fresh.lazy().filter(owned)
                     ],
