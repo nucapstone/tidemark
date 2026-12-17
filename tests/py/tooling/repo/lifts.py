@@ -410,7 +410,8 @@ def test_a_tag_github_dates_by_neither_release_nor_commit_has_no_time(fp: FakePr
     ):
         fp.register(
             ["gh", "api", f"repos/actions/cache/{route}/v6.1.0", "--jq", field],
-            returncode = 1
+            returncode = 1,
+            stdout     = '{"message":"Not Found","status":"404"}'
         )
 
     assert Actions.published("actions/cache", "v6.1.0") is None
@@ -662,7 +663,8 @@ def test_the_action_report_lists_a_skipped_tag_until_pinact_admits_it(
             "gh", "api", "repos/actions/cache/releases/tags/v6.1.0",
             "--jq", ".published_at"
         ],
-        returncode = 1
+        returncode = 1,
+        stdout     = '{"message":"Not Found","status":"404"}'
     )
     fp.register(
         [
