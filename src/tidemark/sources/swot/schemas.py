@@ -15,16 +15,18 @@ from concurrent.futures import Executor, Future
 from contextlib         import contextmanager, suppress
 from datetime           import UTC, datetime
 from earthaccess        import __auth__, download, search_data
-from functools          import cache
+from functools          import cache, cached_property
 from importlib          import import_module
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
-from numpy              import array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
+from numpy              import arcsin, array, column_stack, cos, cumsum, degrees, flatnonzero, full, nan, ndarray
+from numpy              import radians, sin, split, zeros
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat, lit
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
+from scipy.spatial      import KDTree
 from shutil             import rmtree
 from threading          import RLock
 from typing             import ClassVar, NamedTuple, Protocol, Self
@@ -640,6 +642,7 @@ class Reach(Request):
     """
 
     RADIUS : ClassVar[float] = 6_371_008.8
+    TOLERANCE : ClassVar[float] = 1e-6
     WIDEST : ClassVar[int]   = 75_000
     """
     The largest `cross_track_distance` in meters JPL D-56407 (Tables 11 and
@@ -777,6 +780,13 @@ class Reach(Request):
         Marks each position within `meters` of a gauge, as `distances`
         measures it.
 
+        The nearest gauge of each position inside the box is the one at the
+        shortest chord between unit vectors, which a k-d tree finds in one
+        query, and the chord `c` gives the angle `2 * arcsin(c / 2)`. A
+        position whose distance lies within a relative `TOLERANCE` of
+        `meters` is measured again through `distances`, since the two
+        roundings can put it on either side.
+
         Args:
             latitude: Latitudes in decimal degrees, in any shape.
             longitude: Longitudes in decimal degrees, in the same shape.
@@ -784,7 +794,43 @@ class Reach(Request):
         Returns:
             One boolean per position, in the shape of `latitude`.
         """
-        return self.distances(latitude, longitude) <= self.meters
+        inside = self.covers(latitude, longitude)
+        marked = zeros(latitude.shape, dtype=bool)
+        chord, _ = self.tree.query(
+            self.vectors(latitude[inside], self.centered(longitude)[inside])
+        )
+        meters = self.RADIUS * 2 * arcsin(chord / 2)
+        near   = meters <= self.meters
+        edge   = abs(meters - self.meters) <= self.TOLERANCE * self.meters
+
+        if edge.any():
+            at        = inside.copy()
+            at[inside] = edge
+            near[edge] = self.distances(latitude[at], longitude[at]) <= self.meters
+
+        marked[inside] = near
+
+        return marked
+
+    @cached_property
+    def tree(self) -> KDTree:
+        """
+        Indexes the unit vectors of the gauges for the nearest-chord query
+        `near` makes.
+        """
+        return KDTree(self.vectors(*array(self.gauges).T))
+
+    @staticmethod
+    def vectors(latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Turns each position, in decimal degrees, into its unit vector.
+
+        Returns:
+            One row of three coordinates per position.
+        """
+        phi, lam = radians(latitude), radians(longitude)
+
+        return column_stack((cos(phi) * cos(lam), cos(phi) * sin(lam), sin(phi)))
 
     @staticmethod
     def run(marked: ndarray) -> range:

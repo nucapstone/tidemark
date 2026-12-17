@@ -15,7 +15,8 @@ from common.services     import Answered, Answering
 from concurrent.futures  import Executor, Future, ThreadPoolExecutor
 from datetime            import UTC, datetime
 from earthaccess         import Auth
-from numpy               import arange, array, cos, datetime64, degrees, full, meshgrid, nan, ndarray, radians
+from numpy               import arange, array, clip, cos, datetime64, degrees, full, meshgrid, nan, ndarray, pi, radians
+from numpy.random        import default_rng
 from operator            import itemgetter
 from pathlib             import Path
 from polars              import DataFrame, col
@@ -2103,6 +2104,41 @@ def test_a_reach_spans_longitude_widened_for_the_gauge_farthest_from_the_equator
     north_south, east_west = Reach.spans(latitudes, 5_000)
 
     assert east_west == approx(widening * north_south, rel=1e-2)
+
+
+@mark.parametrize(
+    "gauges",
+    [
+        param(((44.0, -68.0), (44.8, -67.5)), id="mid-latitude"),
+        param(((10.0, 179.9), (11.0, -179.9)), id="antimeridian"),
+        param(((89.9, 20.0), (-89.9, -100.0)), id="poles")
+    ]
+)
+def test_near_marks_each_position_as_the_distances_do(gauges: tuple, subtests: Subtests):
+    """
+    Asserts that `Reach.near` marks every position as `Reach.distances`
+    measures it against `meters`, over a scatter of positions that
+    includes each at either edge of the band the tree measures again, the
+    longitudes written either way, across the antimeridian and near the
+    poles.
+    """
+    reach = Reach(gauges=gauges, meters=50_000)
+    rng   = default_rng(659)
+    gauge = array(gauges)[rng.integers(len(gauges), size=4000)]
+    reached = reach.meters / Reach.RADIUS
+    angles  = reached * rng.uniform(0.9, 1.1, size=4000)
+    angles[:200] = reached * (1 + rng.uniform(-3e-6, 3e-6, size=200))
+    angles[200:400] = reached
+    azimuths = rng.uniform(0, 2 * pi, size=4000)
+    latitude, longitude = Position(*gauge.T).toward(angles, azimuths)
+    latitude  = clip(latitude, -90, 90)
+
+    for written in (longitude, longitude % 360):
+        with subtests.test(written=written is longitude):
+            assert (
+                reach.near(latitude, written)
+                == (reach.distances(latitude, written) <= reach.meters)
+            ).all()
 
 
 def test_the_box_widens_at_the_gauge_furthest_from_the_equator():
