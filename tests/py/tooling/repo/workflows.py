@@ -248,7 +248,13 @@ def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):
             "docs/public/mise",
             id = "installer-ignored"
         ),
-        param(r"    paths:\n(?:      - .*\n)+", "", "", id="unfiltered")
+        param(r"    paths:\n(?:      - .*\n)+", "", "", id="unfiltered"),
+        param(
+            r"  pull_request:\n(?:    .*\n)+",
+            "  pull_request:\n",
+            "",
+            id = "trigger-bare"
+        )
     ]
 )
 def test_the_row_check_names_each_lock_input_that_cannot_trigger_ci(
