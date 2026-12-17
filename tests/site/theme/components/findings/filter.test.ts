@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { greatest }                         from 'd3-array'
-import { describe, expect, vi }             from 'vitest'
+import { beforeEach, describe, expect, vi } from 'vitest'
 import { nextTick }                         from 'vue'
 
 import * as gauges                                 from '../../../../../docs/.vitepress/lib/shared/findings/gauges.ts'
@@ -10,6 +10,10 @@ import { PageFilter }                              from '../../../../../docs/.vi
 import { PASS, STATION }                           from '../../../../../docs/.vitepress/theme/shared/picks.ts'
 import { mounted, test }                           from '../../../common/findings/page.ts'
 import { FRAME, after, asking, facing, observing } from '../../../common/harness/mounting.ts'
+
+beforeEach(() => {
+  vi.spyOn(document.fonts, 'check').mockReturnValue(false)
+})
 
 /**
  * The page's body, which holds the filter's head and the card it sets on the
