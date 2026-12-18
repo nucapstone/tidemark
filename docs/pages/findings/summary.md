@@ -8,7 +8,7 @@ The anchors fix the zero point of the fit, so no median anchor offset is taken f
 
 <!-- tidemark-summary-anchors -->
 
-The network fit holds 6 anchors and reads each from its own passes with the sensors at its place held out, which sets the elevation less the zero point at Bar Harbor −1.0 cm, Cutler Farris Wharf −0.4 cm, Eastport 0.1 cm, Portland 0.7 cm, Saco River at Camp Ellis near Saco −0.6 cm, Seavey Island −0.4 cm, 6 of 6 within 5 cm, and the zero point falls inside the interval at 6 of 6, as [Held-Out Accuracy at the Anchors](accuracy.md) tabulates.
+The network fit holds 6 anchors and reads each from its own passes with the sensors at its place held out, which sets the elevation less the zero point at Bar Harbor −0.3 cm, Cutler Farris Wharf −1.5 cm, Eastport −2.8 cm, Portland 2.4 cm, Saco River at Camp Ellis near Saco 0.7 cm, Seavey Island −0.2 cm, 6 of 6 within 5 cm, and the zero point falls inside the interval at 4 of 6, as [Held-Out Accuracy at the Anchors](accuracy.md) tabulates.
 
 <!-- /tidemark-summary-anchors -->
 
@@ -18,7 +18,7 @@ The interval is the 95% interval of the elevation from drawing the passes again,
 
 <!-- tidemark-summary-targets -->
 
-The fit sets 16 of the 17 targets' elevations, 13 of them with the ends of the 95% interval within 5 cm of the elevation, and leaves out Lindsey Brook, Rockland, whose gauge reads the brook rather than the harbor, as [The Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) sets out, so no pass over it enters the fit.
+The fit sets 16 of the 17 targets' elevations, 14 of them with the ends of the 95% interval within 5 cm of the elevation, and leaves out Lindsey Brook, Rockland, whose gauge reads the brook rather than the harbor, as [The Brook Against the Harbor](statistics.md#the-brook-against-the-harbor) sets out, so no pass over it enters the fit.
 
 <!-- /tidemark-summary-targets -->
 
@@ -29,23 +29,23 @@ The fit sets 16 of the 17 targets' elevations, 13 of them with the ends of the 9
 
 | **Gauge** | **Elevation** | **Low** | **High** | **Within 5 cm** |
 |---|---|---|---|---|
-| [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 2.0 | 0.4 | 4.3 | Yes |
-| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 611.2 | 609.3 | 613.2 | Yes |
-| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 406.9 | 404.8 | 409.0 | Yes |
-| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 6.0 | 3.8 | 8.1 | Yes |
-| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | −1.4 | −3.1 | 0.4 | Yes |
-| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 412.9 | 410.7 | 415.1 | Yes |
-| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | −1.9 | −5.0 | 4.9 | No |
-| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 445.9 | 444.4 | 447.9 | Yes |
-| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 397.8 | 395.8 | 399.7 | Yes |
+| [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 3.2 | 1.6 | 4.5 | Yes |
+| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 612.6 | 610.7 | 614.5 | Yes |
+| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 408.8 | 406.9 | 410.3 | Yes |
+| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 8.0 | 5.9 | 9.9 | Yes |
+| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 0.2 | −1.4 | 1.6 | Yes |
+| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 408.6 | 406.3 | 410.7 | Yes |
+| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | −1.5 | −4.9 | 2.8 | Yes |
+| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 445.6 | 444.4 | 447.0 | Yes |
+| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 398.8 | 397.0 | 400.6 | Yes |
 | [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | — | — | — | No |
-| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 529.5 | 520.0 | 535.2 | No |
-| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 521.8 | 517.7 | 524.7 | Yes |
-| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 356.1 | 346.0 | 361.7 | No |
-| [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | 364.3 | 362.5 | 366.1 | Yes |
-| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 2.8 | 1.3 | 5.2 | Yes |
-| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 374.6 | 373.0 | 376.6 | Yes |
-| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −49.5 | −51.3 | −47.4 | Yes |
+| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 525.0 | 513.3 | 529.8 | No |
+| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 517.8 | 515.8 | 521.0 | Yes |
+| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 353.3 | 348.6 | 359.2 | No |
+| [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | −0.4 | −1.8 | 0.9 | Yes |
+| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 3.3 | 1.5 | 5.0 | Yes |
+| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 374.6 | 373.1 | 375.9 | Yes |
+| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −49.8 | −51.5 | −48.3 | Yes |
 
 <!-- /tidemark-summary-table -->
 
@@ -55,7 +55,7 @@ The fit sets 16 of the 17 targets' elevations, 13 of them with the ends of the 9
 
 <!-- tidemark-summary-concluded -->
 
-13 of the 17 targets hold both ends of the 95% interval of their elevation within 5 cm of it, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 4 do not, 1 of them with no elevation to give. Whether each elevation matches a survey waits on [the comparison with the surveys](https://github.com/nucapstone/tidemark/issues/615).
+14 of the 17 targets hold both ends of the 95% interval of their elevation within 5 cm of it, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 3 do not, 1 of them with no elevation to give. Whether each elevation matches a survey waits on [the comparison with the surveys](https://github.com/nucapstone/tidemark/issues/615).
 
 <!-- /tidemark-summary-concluded -->
 

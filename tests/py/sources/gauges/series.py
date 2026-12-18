@@ -3764,25 +3764,24 @@ def test_a_usgs_series_pins_a_reading_revised_in_a_second_range_as_one_row(
     gardiner  : Callable[..., UsgsSeries]
 ):
     """
-    Asserts that the pin of a USGS series reads a reading a second range
-    holds revised later as one row, the revision, so it differs from the
-    pin no range revises only where the revision changed a value, since
-    `distinct` keeps the one modified last.
-    """
-    series = fetched_once(answering, gardiner, *GARDINER_JUNE)
-    pins   = [series.pinned]
+    Asserts that the pin of a USGS series reads a reading that one or two
+    later ranges revise as one row, the revision USGS modified last.
 
-    for minutes, raised in ((5, 0.0), (10, 0.5)):
+    A revision keeping the reading's value leaves the pin as it stood, and a
+    revision changing the value moves it.
+    """
+    series   = fetched_once(answering, gardiner, *GARDINER_JUNE)
+    original = read_parquet(series.ranges.files[0]).head(1)
+    pins     = [series.pinned]
+
+    for hour, raised in ((12, 0.0), (13, 0.5)):
         (
-            read_parquet(series.ranges.files[0])
-            .head(1)
-            .with_columns(
+            original.with_columns(
                 col("gage_feet") + raised,
-                col("last_modified") + duration(minutes=minutes)
-            )
-            .write_parquet(
+                col("last_modified") + duration(minutes=hour)
+            ).write_parquet(
                 series.directory
-                / Range(start=utc(2025, 6, 1), end=utc(2025, 6, 1, 12)).name
+                / Range(start=utc(2025, 6, 1), end=utc(2025, 6, 1, hour)).name
             )
         )
         pins.append(series.pinned)

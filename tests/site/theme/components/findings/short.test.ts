@@ -42,8 +42,8 @@ describe('the short records figure', () => {
   test('opens on the first gauge past 200 days, its worst departures set large', () => {
     const widget = mount(ShortRecords)
     const fort   = records.GAUGES.find(gauge => gauge.place === 'Fort Popham')!
-    expect(widget.get('button[aria-pressed=true]').text()).toBe('Fort Popham266d')
-    expect(widget.text()).toContain('Phippsburg266 days of record')
+    expect(widget.get('button[aria-pressed=true]').text()).toBe('Fort Popham279d')
+    expect(widget.text()).toContain('Phippsburg279 days of record')
     expect(saidIn(widget)).toBe(records.gaugeSaid(fort))
     expect(widget.text()).toContain(`Worst height${fort.worst.height}`)
     expect(widget.text()).toContain(`Worst timing${fort.worst.minutes}`)
@@ -52,8 +52,8 @@ describe('the short records figure', () => {
   test('draws the gauge a reader presses, naming its hits from the highest', async () => {
     const widget = mount(ShortRecords)
     await tileOf(widget, 'Lindsey Brook').trigger('click')
-    expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook79d')
-    expect(saidIn(widget)).toMatch(/^Lindsey Brook, Rockland, 79 days of record, fit 23 times/u)
+    expect(widget.get('button[aria-pressed=true]').text()).toBe('Lindsey Brook90d')
+    expect(saidIn(widget)).toMatch(/^Lindsey Brook, Rockland, 90 days of record, fit 20 times/u)
     expect(wordsOf(widget, 'name')).toHaveLength(tides.WAVES.length)
   })
 
@@ -62,7 +62,7 @@ describe('the short records figure', () => {
     expect(largeIn(widget).findAll('[data-part=ghost]')).toStrictEqual([])
     expect(noteIn(widget)).toMatch(/^Point at a tile/u)
     await tileOf(widget, 'Port Clyde').trigger('pointerenter')
-    expect(noteIn(widget)).toBe('Dashed: Port Clyde, 1,122 days of record, beside the picked gauge.')
+    expect(noteIn(widget)).toBe('Dashed: Port Clyde, 1,133 days of record, beside the picked gauge.')
     await after(1)
     expect(largeIn(widget).findAll('[data-part=ghost]')).toHaveLength(tides.WAVES.length)
   })

@@ -25,7 +25,7 @@ interface Drawn {
  */
 const LAID: Readonly<Record<parts.Tier, { beside: number, km: number, ratio: number }>> = {
   desk   : { beside: 336, ...data.WIDEST },
-  phone  : { beside: 0, km: 4, ratio: 0.8 },
+  phone  : { beside: 0, ...data.NARROWEST },
   tablet : { beside: 0, km: 7, ratio: 0.5 }
 }
 const { PARTS } = parts

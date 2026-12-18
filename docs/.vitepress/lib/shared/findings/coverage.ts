@@ -155,9 +155,9 @@ function stateOf(station: string, cycle: number): State {
 }
 
 /**
- * Every cycle from the first to the last any pass pairs in, a cycle past
- * the schedule's last dated one mean repeat of the orbit after the one
- * before it.
+ * Every cycle from the first to the last the schedule dates or any pass
+ * pairs in, each cycle past the schedule's last dated one starting one mean
+ * repeat of the orbit after the one before it.
  */
 export const CYCLES: readonly Cycle[] = Array.from(
   { length: Math.max(SCHEDULED, ...TRACES.map(trace => trace.cycle)) },

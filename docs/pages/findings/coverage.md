@@ -31,7 +31,7 @@ Each gauge below pairs on 4 pass numbers, the most of any:
 
 <!-- tidemark-schedule-held -->
 
-Of the 3,309 looks due at the gauges, which count two sensors at one place apart, the fetched passes hold 3,173.
+Of the 3,514 looks due at the gauges, which count two sensors at one place apart, the fetched passes hold 3,375.
 
 <!-- /tidemark-schedule-held -->
 
