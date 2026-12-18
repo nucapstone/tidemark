@@ -10,7 +10,7 @@ every pass a sweep reduces at once.
 from dataclasses   import fields, replace
 from itertools     import product
 from math          import pi, sqrt
-from numpy         import arange, array, exp, full, hypot, isnan, nan, nanmedian, stack
+from numpy         import arange, array, exp, full, hypot, isnan, nan, nanmedian, nanstd, stack
 from numpy.random  import default_rng
 from polars        import DataFrame, Datetime, col, lit
 from pytest        import approx, mark
@@ -130,6 +130,39 @@ def test_a_level_stating_no_random_error_leaves_its_columns_empty():
     assert row["spread_excess"] is None
 
 
+def test_a_pass_at_the_exact_limit_draws_nothing():
+    """
+    Asserts that the default median's bootstrap reads a pass of 1,000
+    samples, the most the exact form reads, leaving the generator untouched,
+    within a tenth of the resamples a clip keeping every height draws.
+    """
+    heights = list(arange(1_000) / 1_000)
+    rng     = default_rng(0)
+    exact   = gathered(heights=heights).reduced(PipelineConfig(), rng)
+    drawn   = gathered(heights=heights).reduced(
+        PipelineConfig(clip_deviations=100.0),
+        default_rng(0)
+    )
+
+    assert rng.bit_generator.state == default_rng(0).bit_generator.state
+    assert exact["uncertainty_bootstrap"] == approx(
+        drawn["uncertainty_bootstrap"],
+        rel = 0.1
+    )
+
+
+def test_a_pass_past_the_exact_limit_keeps_the_draws():
+    """
+    Asserts that a pass of more samples than the exact form reads draws its
+    resamples from the generator, so two seeds give different uncertainties.
+    """
+    heights = list(arange(1_001) / 1_000)
+    first   = gathered(heights=heights).reduced(PipelineConfig(), default_rng(0))
+    second  = gathered(heights=heights).reduced(PipelineConfig(), default_rng(1))
+
+    assert first["uncertainty_bootstrap"] != second["uncertainty_bootstrap"]
+
+
 def test_every_uncertainty_reads_a_quarter_of_the_samples_as_independent():
     """
     Asserts that the analytic uncertainty and the product's own each divide
@@ -163,16 +196,6 @@ def test_inverse_distance_gives_a_sample_at_the_gauge_every_weight():
     )
 
 
-def test_linear_interpolation_gives_no_height_across_samples_on_one_line():
-    """
-    Asserts that linear interpolation gives no height where the samples lie
-    along one line through the gauge, since they span no triangle.
-    """
-    line = replace(grid(PLANE), north=grid(PLANE).north * 0.0)
-
-    assert isnan(line.center(PipelineConfig(reduction=Reduction.LINEAR)))
-
-
 @mark.parametrize("held", [0, 2])
 def test_linear_interpolation_gives_no_height_from_fewer_than_three_samples(held: int):
     """
@@ -191,6 +214,29 @@ def test_linear_interpolation_gives_no_height_from_fewer_than_three_samples(held
     )
 
 
+def test_linear_interpolation_gives_no_height_across_samples_on_one_line():
+    """
+    Asserts that linear interpolation gives no height where the samples lie
+    along one line through the gauge, since they span no triangle.
+    """
+    line = replace(grid(PLANE), north=grid(PLANE).north * 0.0)
+
+    assert isnan(line.center(PipelineConfig(reduction=Reduction.LINEAR)))
+
+
+@mark.parametrize("uncertainty", list(Uncertainty))
+def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
+    uncertainty: Uncertainty
+):
+    """
+    Asserts that the uncertainty the row names as the height's own is the
+    one the settings name.
+    """
+    row = gathered().reduced(PipelineConfig(uncertainty=uncertainty), default_rng(0))
+
+    assert row["uncertainty"] == row[uncertainty.column]
+
+
 def test_linear_interpolation_gives_no_height_off_the_samples():
     """
     Asserts that linear interpolation gives no height where the gauge lies
@@ -206,17 +252,36 @@ def test_linear_interpolation_gives_no_height_off_the_samples():
     ) is None
 
 
-@mark.parametrize("uncertainty", list(Uncertainty))
-def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
-    uncertainty: Uncertainty
-):
+@mark.parametrize(
+    "heights",
+    [
+        [1.00, 1.02, 0.98, 1.01, 1.30],
+        [1.00, 1.02, nan, 1.01, 1.30],
+        [1.00, nan, nan, 1.01, 0.96, nan],
+        [0.50, 1.00, 1.00, 2.00],
+        [1.00, nan, nan],
+        [1.25]
+    ]
+)
+def test_the_default_bootstrap_is_the_deviation_of_every_resample(heights: list[float]):
     """
-    Asserts that the uncertainty the row names as the height's own is the
-    one the settings name.
+    Asserts that the default median's bootstrap uncertainty matches the
+    standard deviation over every resample of a small pass that gives a
+    height, within 1e-12 m, scaled by the square root of the four samples
+    each resolution cell holds, whether or not some heights are empty or
+    tie, and draws nothing from the generator.
     """
-    row = gathered().reduced(PipelineConfig(uncertainty=uncertainty), default_rng(0))
+    count = len(heights)
+    drawn = array(heights)[array(list(product(range(count), repeat=count)))]
 
-    assert row["uncertainty"] == row[uncertainty.column]
+    with catch_warnings(action="ignore", category=RuntimeWarning):
+        medians = nanmedian(drawn, axis=-1)
+
+    rng = default_rng(0)
+    row = gathered(heights=heights).reduced(PipelineConfig(), rng)
+
+    assert row["uncertainty_bootstrap"] == approx(2 * nanstd(medians), abs=1e-12)
+    assert rng.bit_generator.state == default_rng(0).bit_generator.state
 
 
 def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples():
@@ -238,52 +303,6 @@ def test_the_bootstrap_doubles_the_standard_error_of_resampling_single_samples()
     )
 
     assert row["uncertainty_bootstrap"] == approx(2 * plain.standard_error)
-
-
-@mark.parametrize(
-    "heights",
-    [
-        [1.00, 1.02, 0.98, 1.01, 1.30],
-        [1.00, 1.02, nan, 1.01, 1.30],
-        [1.00, nan, nan, 1.01, 0.96, nan],
-        [0.50, 1.00, 1.00, 2.00],
-        [1.00, nan, nan],
-        [1.25]
-    ]
-)
-def test_the_default_bootstrap_is_the_deviation_of_every_resample(heights):
-    """
-    Asserts that the default median's bootstrap uncertainty matches the
-    standard deviation over every resample of a small pass that gives a
-    height, within 1e-12 m, scaled by the square root of the four samples
-    each resolution cell holds, whether or not some heights are empty or
-    tie, and draws nothing from the generator.
-    """
-    count = len(heights)
-    every = array(list(product(range(count), repeat=count)))
-    drawn = array(heights)[every]
-
-    with catch_warnings(action="ignore", category=RuntimeWarning):
-        medians = nanmedian(drawn, axis=-1)
-
-    exact = 2 * medians[~isnan(medians)].std()
-    rng   = default_rng(0)
-    row   = gathered(heights=heights).reduced(PipelineConfig(), rng)
-
-    assert row["uncertainty_bootstrap"] == approx(exact, abs=1e-12)
-    assert rng.bit_generator.state == default_rng(0).bit_generator.state
-
-
-def test_a_pass_past_the_exact_limit_keeps_the_draws():
-    """
-    Asserts that a pass of more samples than the exact form reads draws its
-    resamples from the generator, which two seeds then state differently.
-    """
-    heights = list(arange(1_001) / 1_000)
-    first   = gathered(heights=heights).reduced(PipelineConfig(), default_rng(0))
-    second  = gathered(heights=heights).reduced(PipelineConfig(), default_rng(1))
-
-    assert first["uncertainty_bootstrap"] != second["uncertainty_bootstrap"]
 
 
 @mark.parametrize("reduction", Reduction)
@@ -659,7 +678,7 @@ def test_the_same_seed_draws_the_same_bootstrap():
     Asserts that two reductions seeded alike state the same bootstrap
     uncertainty, so a run reproduces its own rows.
     """
-    config = PipelineConfig()
+    config = PipelineConfig(clip_deviations=100.0)
 
     assert (
         gathered().reduced(config, default_rng(3))["uncertainty_bootstrap"]
