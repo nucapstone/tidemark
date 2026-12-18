@@ -1,6 +1,6 @@
 """
 Holds `Network`, the fit of every gauge and every pass together, which sets
-each gauge's sensor elevation, each pass's offset, and each pass's tilt from
+each gauge's fitted elevation, each pass's offset, and each pass's tilt from
 the SWOT heights beside the gauges' levels, with the anchors holding the
 zero point, and the fit of the network with each gauge held out in turn.
 """

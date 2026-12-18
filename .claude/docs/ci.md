@@ -168,7 +168,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 
 ## Lifting the Pins
 
-`lock:lift` reads each pin from the report of the manager that resolves it and prints one table of every pin behind its newest release, shaped as Markdown so it pastes into a pull request as it prints. Each row names the current and the newest version, whether the lift crosses a major version, the newest release's age in days, and each advisory `uv audit` or `bun audit` reports against the current version that the newest one is past.
+`lock:lift` reads each pin from the report of the manager that resolves it and prints one table of every pin behind its newest release, shaped as Markdown so it pastes into a pull request as it prints. Each row names the current and the newest version, whether the lift crosses a major version, the newest release's age in days, and each advisory `uv audit` or `bun audit` reports against the current version that the newest one is past. A second table names each newer release only the age limit holds back, with its pin, manager, and the UTC instant it becomes eligible, or `unknown` where no publication time exists, and prints even where no pin can lift today. Waiting releases enter no trial or write.
 
 | **Pins** | **Read Through** |
 |---|---|
@@ -177,7 +177,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 | `uv.lock` and each task script's lockfile | *`uv lock --upgrade --dry-run`, each release dated through the PEP 751 lockfile `uv pip compile --format pylock.toml` writes, which names each file's upload time* |
 | The hatchling build requirement, the build constraints, and each task script's inline pins | *That same `uv pip compile` lockfile, since no lockfile upgrade moves an exact requirement* |
 | `docs/package.json` | *`bun outdated`, each release dated through `bun info`* |
-| Each action a workflow or the composite action pins by commit | *The diff `pinact run --update --min-age <days> --diff` prints, where the days are the `minimum_release_age` `.mise/config.toml` sets* |
+| Each action a workflow or the composite action pins by commit | *The diff `pinact run --update --min-age <days> --diff` prints, where the days are the `minimum_release_age` `.mise/config.toml` sets, each waiting tag dated by its release's `published_at` or, with no release, its commit's date* |
 
 - A lift crosses a major version where it changes the left-most non-zero part of the version, the part a caret range holds steady in npm's semver, so `0.33.1` to `0.34.0` crosses one as `4.25.2` to `5.1.1` does, whereas `2026.7.0` to `2026.9.0` crosses none
 - `-- --try` lifts every pin in a scratch clone carrying the checkout's uncommitted changes and untracked files, builds `.venv` again on the interpreter the lift pins, and runs `mise verify` there. Where the whole lift fails, it tries again holding back each major lift in turn, so the report names the lift that breaks the tree. Each attempt writes its log under `.cache/lift/`, and the clone is renamed for the sweep, leaving the checkout as it was
