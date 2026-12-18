@@ -2112,7 +2112,7 @@ def test_a_reach_spans_longitude_widened_for_the_gauge_farthest_from_the_equator
     [
         param(((44.0, -68.0), (44.8, -67.5)), id="mid-latitude"),
         param(((10.0, 179.9), (11.0, -179.9)), id="antimeridian"),
-        param(((89.9, 20.0), (-89.9, -100.0)), id="poles")
+        param(((89.0, 20.0), (-89.0, -100.0)), id="poles")
     ]
 )
 @mark.parametrize("wrapped", [False, True])

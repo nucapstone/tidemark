@@ -584,8 +584,10 @@ def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
     functions staging a part of each file calls, a Level 2 Expert part,
     a Level 2 Unsmoothed part joining the Expert part of its pass, and a
     Level 3 part, beside the class holding each method among them and each
-    class the samples schema or a fetch record inherits, so a read calling a
-    function the list leaves out fails here.
+    class the samples schema or a fetch record inherits, and the functions
+    a read calls only on a reach's first read or for a position at the edge
+    of `Reach.TOLERANCE`, so a read calling a function the list leaves out
+    fails here.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.63, 43.65, 43.67])
@@ -637,6 +639,9 @@ def test_the_samples_manifest_names_every_definition_a_read_of_any_level_runs(
 
     assert {
         *called,
+        "tidemark.analysis.geodesy.sphere:Position.separation",
+        "tidemark.sources.swot.schemas:Reach.distances",
+        "tidemark.sources.swot.schemas:Reach.tree",
         *declared,
         *(name.rpartition(".")[0] for name in called if "." in name.partition(":")[2])
     } == set(Sampling.definitions)
