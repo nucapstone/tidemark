@@ -81,9 +81,11 @@ def _median_deviation(heights: ndarray) -> float:
     every  = arange(1, count + 1)
     weight = binom.pmf(every, count, held / count)
     share  = arange(held + 1) / held
-    draws  = every[weight > 0, None]
-    rank   = (draws + 1) // 2
-    even   = draws % 2 == 0
+    # Counts under 1e-20 hold under 1e-17 of the weight across at most 1,000 counts
+    kept  = weight > 1e-20
+    draws = every[kept, None]
+    rank  = (draws + 1) // 2
+    even  = draws % 2 == 0
 
     def mass(order: ndarray) -> ndarray:
         """
@@ -108,7 +110,7 @@ def _median_deviation(heights: ndarray) -> float:
         ((lower + upper) @ values**2 + 2 * cross) / 4,
         lower @ values**2
     )
-    weight = weight[weight > 0] / weight.sum()
+    weight = weight[kept] / weight[kept].sum()
 
     return sqrt(max(weight @ moment - (weight @ mean) ** 2, 0.0))
 
