@@ -75,6 +75,8 @@ def _median_deviation(heights: ndarray) -> float:
     count  = len(heights)
     values = sort(heights[isfinite(heights)])
     held   = len(values)
+    # Centers on the middle height, since moments of heights far from zero lose digits
+    values = values - values[held // 2]
 
     every  = arange(1, count + 1)
     weight = binom.pmf(every, count, held / count)

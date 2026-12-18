@@ -163,6 +163,25 @@ def test_a_pass_past_the_exact_limit_keeps_the_draws():
     assert first["uncertainty_bootstrap"] != second["uncertainty_bootstrap"]
 
 
+@mark.parametrize(
+    "reduction",
+    [reduction for reduction in Reduction if reduction is not Reduction.MEDIAN]
+)
+def test_every_other_reduction_draws_its_bootstrap(reduction: Reduction):
+    """
+    Asserts that the bootstrap of every reduction but the median draws its
+    resamples from the generator.
+    """
+    rng = default_rng(0)
+    row = grid([1.00, 1.02, 0.98, 1.01, 1.03, 0.99, 1.00, 0.97, 1.02]).reduced(
+        PipelineConfig(levels=[Level.L2], reduction=reduction),
+        rng
+    )
+
+    assert row is not None
+    assert rng.bit_generator.state != default_rng(0).bit_generator.state
+
+
 def test_every_uncertainty_reads_a_quarter_of_the_samples_as_independent():
     """
     Asserts that the analytic uncertainty and the product's own each divide
@@ -258,6 +277,7 @@ def test_linear_interpolation_gives_no_height_off_the_samples():
         [1.00, 1.02, 0.98, 1.01, 1.30],
         [1.00, 1.02, nan, 1.01, 1.30],
         [1.00, nan, nan, 1.01, 0.96, nan],
+        [-25.00, nan, nan, -24.99, -25.04, nan],
         [0.50, 1.00, 1.00, 2.00],
         [1.00, nan, nan],
         [1.25]
@@ -717,3 +737,15 @@ def test_the_weighted_mean_reads_the_product_s_random_error():
     )
     assert isnan(grid(heights, [nan] * 9).center(config))
     assert grid(heights, [nan] * 9).reduced(config, default_rng(0)) is None
+
+
+@mark.parametrize("heights", [[1.1] * 8, [0.3, 0.3, 0.3, nan], [-27.01] * 5])
+def test_tied_heights_give_no_bootstrap_uncertainty(heights: list[float]):
+    """
+    Asserts that the default bootstrap of a pass whose heights all tie
+    states no uncertainty.
+    """
+    assert gathered(heights=heights).reduced(
+        PipelineConfig(),
+        default_rng(0)
+    )["uncertainty_bootstrap"] == 0
