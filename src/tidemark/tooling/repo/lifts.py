@@ -1,13 +1,13 @@
 """
-Holds what the `lock:lift` task reads and writes, meaning `Lift`, one pin
-beside the newest release of what it pins, and `Manager`, the pins one
-manager resolves as its own report names them, which `Actions`, `Packages`,
-`Requirements`, `Site`, and `Tools` each read and write into a checkout.
-`Lifts` gathers every manager's lifts into the table the task prints, writes
-them, and tries them in a scratch clone, recording each `Attempt` in a
-`Trial`. The module writes TOML through tomlkit from the dev group and reads
-`gh` through `tidemark.tooling.repo.registries`, so it imports only inside
-a checkout.
+Holds what the `lock:lift` task reads and writes, meaning `Lift`, one
+pin beside the newest release of what it pins, and `Manager`, the pins
+one manager resolves as its own report names them, which `Actions`,
+`Packages`, `Requirements`, `Site`, and `Tools` each read and write into
+a checkout. `Lifts` prints each manager's eligible lifts and the releases
+still `Waiting` in separate tables. It writes the eligible lifts and tries
+them in a scratch clone, recording each `Attempt` in a `Trial`. The module
+writes TOML through tomlkit from the dev group and reads `gh` through
+`tidemark.tooling.repo.registries`, so it imports only inside a checkout.
 """
 
 from abc                import abstractmethod
@@ -90,7 +90,8 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     @property
     def cells(self) -> tuple[str, ...]:
         """
-        Writes the row the lift takes in the table `Lifts.table` draws.
+        Lists the cells of the row the lift takes in the table `Lifts.table`
+        draws.
         """
         return (
             self.name, self.home,
@@ -174,6 +175,28 @@ class Attempt(BaseModel, extra="forbid", frozen=True):
         return f"{lift} {verdict} mise verify, as {self.log} records."
 
 
+class Waiting(BaseModel, extra="forbid", frozen=True):
+    """
+    A release the manager reports only with its age limit lifted. Its
+    publication time, where known, gives the instant the wait ends.
+    """
+
+    eligible : datetime | None
+    pin      : Lift
+
+    @classmethod
+    def for_pin(cls, pin: Lift, window: timedelta) -> Self | None:
+        """
+        Dates a waiting release in UTC, leaving out a release already at or
+        past the cutoff and keeping an undated one as unknown.
+        """
+        eligible = pin.released.astimezone(UTC) + window if pin.released else None
+        if eligible and eligible <= datetime.now(UTC):
+            return None
+
+        return cls(eligible=eligible, pin=pin)
+
+
 class Manager(BaseModel, extra="forbid", frozen=True):
     """
     The pins one manager resolves that trail their newest release, as the
@@ -181,7 +204,10 @@ class Manager(BaseModel, extra="forbid", frozen=True):
     a checkout.
     """
 
-    lifts: tuple[Lift, ...]
+    command: ClassVar[str]
+
+    lifts   : tuple[Lift, ...]
+    waiting : tuple[Waiting, ...] = ()
 
     @property
     def homes(self) -> dict[str, list[Lift]]:
@@ -190,14 +216,6 @@ class Manager(BaseModel, extra="forbid", frozen=True):
         order.
         """
         return dict(sorted(map_reduce(self.lifts, attrgetter("home")).items()))
-
-    @classmethod
-    def built[T](cls, items: Iterable[T], work: Callable[[T], Lift | None]) -> Self:
-        """
-        Builds the manager from the lift `work` makes of each of `items`,
-        run concurrently, leaving out each item `work` makes no lift of.
-        """
-        return cls(lifts=tuple(filter(None, concurrently(items, work))))
 
     def holding(self, names: Collection[str]) -> Self:
         """
@@ -225,6 +243,44 @@ class Manager(BaseModel, extra="forbid", frozen=True):
         """
 
 
+class Trial(BaseModel, extra="forbid", frozen=True):
+    """
+    Every attempt one `--try` runs, the whole lift first and then, where it
+    fails, the lift holding back each major release in turn.
+    """
+
+    attempts: tuple[Attempt, ...]
+
+    @property
+    def status(self) -> int:
+        """
+        Reads the exit status the trial ends on, nonzero where the whole
+        lift fails.
+        """
+        return 0 if self.attempts[0].passed else 1
+
+    @property
+    def verdict(self) -> str:
+        """
+        Names the lift that breaks the tree, meaning each major lift whose
+        holding back alone lets `mise verify` pass where the whole lift
+        fails, or says no one of them does.
+        """
+        whole, *held = self.attempts
+        if whole.passed:
+            return "Every pin lifts with mise verify passing."
+
+        breaking = [
+            f"{attempt.held.name} {attempt.held.newest}"
+            for attempt in held
+            if attempt.passed
+        ]
+        if not breaking:
+            return "No major lift held back alone lets mise verify pass."
+
+        return f"The lift that breaks the tree is {Check.serial(breaking)}."
+
+
 class Actions(Manager):
     """
     The third-party actions each workflow and the composite action pin
@@ -234,7 +290,8 @@ class Actions(Manager):
     the version comment beside it together.
     """
 
-    home: ClassVar[str] = ".github"
+    command : ClassVar[str] = "pinact"
+    home    : ClassVar[str] = ".github"
 
     moved: ClassVar[Pattern[str]] = compile(
         r"(?m)^-\s*uses\s*:\s*(?P<name>[^@\s]+)@\S+ # (?P<old>\S+)\n"
@@ -246,10 +303,14 @@ class Actions(Manager):
     """
 
     @staticmethod
-    def pinact(*arguments: str, cwd: Path = Path()) -> str:
+    def pinact(
+        *arguments : str,
+        cwd        : Path       = Path(),
+        days       : int | None = None
+    ) -> str:
         """
-        Runs `pinact run --update` in `cwd` under the window
-        `.mise/config.toml` sets, with the token `gh` holds, and returns
+        Runs `pinact run --update` in `cwd` under the configured window
+        unless a diff requests `days`, with the token `gh` holds. Returns
         what it printed on standard error, where `--diff` prints its diff
         and exits 1 whenever the diff holds a change.
 
@@ -257,12 +318,10 @@ class Actions(Manager):
             CalledProcessError: Where `pinact` fails, which `--diff` does
                                 only where it prints no change.
         """
+        if days is None or "--diff" not in arguments:
+            days = Tools.window()
         done = run(
-            [
-                "pinact", "run", "--update", "--min-age",
-                str(Tools.window()),
-                *arguments
-            ],
+            ["pinact", "run", "--update", "--min-age", str(days), *arguments],
             capture_output = True,
             cwd            = cwd,
             env            = environ | {
@@ -282,26 +341,74 @@ class Actions(Manager):
 
         return done.stderr
 
+    @staticmethod
+    def published(name: str, tag: str) -> datetime | None:
+        """
+        Reads when `tag` of the repository `name` was published as a release
+        or, where the tag has no release, when its commit was committed, the
+        two times `pinact` holds a release back by, or nothing where GitHub
+        names neither.
+        """
+        for route, field in (
+            (f"repos/{name}/releases/tags/{tag}", ".published_at"),
+            (f"repos/{name}/commits/{tag}", ".commit.committer.date")
+        ):
+            done = run(
+                ["gh", "api", route, "--jq", field],
+                capture_output = True,
+                text           = True
+            )
+            if not done.returncode and done.stdout.strip():
+                return datetime.fromisoformat(done.stdout.strip())
+
+        return None
+
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the pins `pinact` would move, one lift for each repository.
+        Reads the pins `pinact` would move under the configured window.
+        A tag the diff names only at zero days must wait, even where the
+        first diff names an older lift for that repository, and is dated as
+        `pinact` dates it.
+        """
+        days   = Tools.window()
+        lifts  = cls.reported(cls.pinact("--diff", days=days))
+        fresh  = cls.reported(cls.pinact("--diff", days=0)) if days else {}
+        recent = [
+            pin.model_copy(update={"released": cls.published(name, pin.newest)})
+            for name, pin in fresh.items()
+            if pin.newest != pin.current
+            and (name not in lifts or pin.newest != lifts[name].newest)
+        ]
+        return cls(
+            lifts   = tuple(lifts.values()),
+            waiting = tuple(
+                filter(
+                    None,
+                    (Waiting.for_pin(pin, timedelta(days=days)) for pin in recent)
+                )
+            )
+        )
+
+    @classmethod
+    def reported(cls, diff: str) -> dict[str, Lift]:
+        """
+        Reads one lift per repository in the diff `pinact` prints, grouping
+        subactions with their repository.
         """
         pins = {
             "/".join(found["name"].split("/")[:2]): found
-            for found in cls.moved.finditer(cls.pinact("--diff"))
+            for found in cls.moved.finditer(diff)
         }
-        return cls(
-            lifts = tuple(
-                Lift(
-                    current = found["old"],
-                    home    = cls.home,
-                    name    = name,
-                    newest  = found["new"]
-                )
-                for name, found in sorted(pins.items())
+        return {
+            name: Lift(
+                current = found["old"],
+                home    = cls.home,
+                name    = name,
+                newest  = found["new"]
             )
-        )
+            for name, found in sorted(pins.items())
+        }
 
     def write(self, root: Path):
         """
@@ -323,14 +430,49 @@ class Packages(Manager):
     against the advisories `uv audit` reports on its lockfile.
     """
 
-    home: ClassVar[str] = "uv.lock"
+    command : ClassVar[str] = "uv"
+    home    : ClassVar[str] = "uv.lock"
     """
     The project's own lockfile, which a `uv` command reads unless it is
     pointed at a script.
     """
 
     @staticmethod
-    def moved(home: str) -> Iterator[Lift]:
+    def excluded(
+        lifts  : Iterable[Lift],
+        report : Callable[[tuple[str, ...]], Iterable[Lift]],
+        tree   : Tree
+    ) -> Iterator[Waiting]:
+        """
+        Compares uv's ordinary `lifts` with the same read-only `report`
+        through the present instant. A changed dependency graph can also
+        move older releases, so a waiting version must exceed both the pin
+        and its eligible upgrade and still be inside the window.
+        """
+        setting = (
+            tree.pyproject.get("tool", {})
+                .get("uv", {})
+                .get("exclude-newer")
+        )
+        days = fullmatch(r"P(\d+)D", setting or "P0D")
+        if not days or not (window := timedelta(days=int(days[1]))):
+            return
+
+        eligible = {
+            (lift.home, lift.name): Version(lift.newest)
+            for lift in lifts if lift.newest
+        }
+        for pin in report(("--exclude-newer", datetime.now(UTC).isoformat())):
+            if not pin.moves or Version(pin.newest) <= Version(pin.current):
+                continue
+            target = eligible.get((pin.home, pin.name))
+            if target and Version(pin.newest) <= target:
+                continue
+            if waiting := Waiting.for_pin(pin, window):
+                yield waiting
+
+    @staticmethod
+    def moved(home: str, *flags: str) -> Iterator[Lift]:
         """
         Reads each lift `uv lock --upgrade --dry-run` reports for the
         lockfile `home`, reading a package the lockfile resolves at one
@@ -341,7 +483,8 @@ class Packages(Manager):
             [
                 "uv", "lock", "--color", "never",
                 "--dry-run", "--no-locked", "--upgrade",
-                *Packages.scope(home)
+                *Packages.scope(home),
+                *flags
             ],
             capture_output = True,
             check          = True,
@@ -377,22 +520,34 @@ class Packages(Manager):
         Reads the dry run and the audit of `uv.lock` and of each script's
         lockfile at once, each dating the releases its packages move to.
         """
-        homes = [cls.home, *(f"{script}.lock" for script in Tree().standalone)]
-        return cls(lifts=tuple(*found for found in concurrently(homes, cls.reported)))
+        tree  = Tree()
+        homes = [cls.home, *(f"{script}.lock" for script in tree.standalone)]
+
+        def report(flags: tuple[str, ...] = ()) -> tuple[Lift, ...]:
+            """
+            Resolves every lockfile under the same age limit.
+            """
+            reports = concurrently(homes, lambda home: cls.reported(home, *flags))
+            return tuple(*found for found in reports)
+
+        lifts = report()
+        return cls(lifts=lifts, waiting=tuple(cls.excluded(lifts, report, tree)))
 
     @staticmethod
-    def reported(home: str) -> list[Lift]:
+    def reported(home: str, *flags: str) -> list[Lift]:
         """
         Dates each lift `moved` reads for the lockfile `home` by the
         earliest upload of its newest release, beside the advisories `uv
         audit` names against the package's current version that its newest
-        version is past.
+        version is past. The comparison passes the same cutoff to both reads
+        and leaves the audit to the ordinary report.
         """
-        moved    = list(Packages.moved(home))
-        audited  = Vulnerability.audited(*Packages.scope(home))
+        moved    = list(Packages.moved(home, *flags))
+        audited  = () if flags else Vulnerability.audited(*Packages.scope(home))
         released = Pylock.compiled(
             (f"{lift.name}=={lift.newest}" for lift in moved if lift.newest),
-            "--no-deps"
+            "--no-deps",
+            *flags
         ).named
         return [
             lift.model_copy(
@@ -442,6 +597,8 @@ class Requirements(Manager):
     of each beside its dependencies and dates each release it pins.
     """
 
+    command: ClassVar[str] = "uv"
+
     @classmethod
     def read(cls) -> Self:
         """
@@ -464,25 +621,35 @@ class Requirements(Manager):
                 for script, metadata in tree.standalone.items()
             }
         }
-        return cls(
-            lifts = tuple(
-                *cls.resolved(home=home, pinned=pinned, resolved=resolved)
+
+        def report(flags: tuple[str, ...] = ()) -> tuple[Lift, ...]:
+            """
+            Resolves every group of exact pins under the same age limit.
+            """
+            return tuple(
+                *cls.resolved(home, pinned, resolved, *flags)
                 for home, (resolved, pinned) in groups.items()
             )
-        )
+
+        lifts = report()
+        return cls(lifts=lifts, waiting=tuple(Packages.excluded(lifts, report, tree)))
 
     @staticmethod
     def resolved(
         home     : str,
         pinned   : Iterable[str],
-        resolved : Iterable[str]
+        resolved : Iterable[str],
+        *flags   : str
     ) -> Iterator[Lift]:
         """
         Resolves the newest release of each package `resolved` requires,
         and names a lift for each exact pin in `pinned` that the resolution
         moves past, dated by that release's earliest upload.
         """
-        locked = Pylock.compiled(Requirement(spec).name for spec in resolved).named
+        locked = Pylock.compiled(
+            (Requirement(spec).name for spec in resolved),
+            *flags
+        ).named
         for pin in filter(ParityCheck.exact, map(Requirement, pinned)):
             current = next(iter(pin.specifier)).version
             newest  = locked.get(canonicalize_name(pin.name))
@@ -524,24 +691,25 @@ class Site(Manager):
     checked against the advisories `bun audit` reports.
     """
 
-    folder: ClassVar[Path] = Path("docs")
+    command : ClassVar[str]  = "bun"
+    folder  : ClassVar[Path] = Path("docs")
 
     @classmethod
     def lifted(
         cls,
         audited : dict[str, list[Advisory]],
         current : str,
+        latest  : str,
         name    : str,
-        newest  : str
-    ) -> Lift | None:
+        newest  : str,
+        window  : timedelta
+    ) -> Self:
         """
-        Builds the lift of the package `name` from `current` to the newest
-        stable release no later than `newest` that is older than the window
-        `BUN_RELEASE_AGE` sets in `.mise/config.toml`, dated through `bun
-        info`, with each advisory `audited` names against the package whose
-        range leaves it out, or nothing where no release inside that bound
-        passes `current`. A version PEP 440 cannot read is passed over,
-        since npm's semver allows one only with a prerelease tag.
+        Lifts `name` to the newest stable release past the window, bounded
+        by `newest` from Bun's age-limited report. Lists newer releases
+        still inside the window up to `latest` from the unrestricted report.
+        Where `bun info` gives no time, only a change in Bun's reported
+        latest identifies a release the window holds back.
         """
         published = from_json(
             check_output(
@@ -549,83 +717,116 @@ class Site(Manager):
                 cwd  = cls.folder,
                 text = True
             )
-        )
-        cutoff = datetime.now(UTC) - timedelta(seconds=cls.window())
-        aged   = {}
+        ) or {}
+        floor = Version(current)
+        limit = Version(newest)
+        try:
+            ceiling = max(limit, Version(latest))
+        except InvalidVersion:
+            ceiling = limit
+        if ceiling > limit:
+            published.setdefault(latest, None)
+
+        available = None
+        waiting   = []
         for version, stamp in published.items():
             try:
                 parsed = Version(version)
             except InvalidVersion:
                 continue
-            released = datetime.fromisoformat(stamp)
-            if (
-                released <= cutoff
-                and not parsed.is_prerelease
-                and Version(current) < parsed <= Version(newest)
-            ):
-                aged[version] = released
-        if not aged:
-            return None
+            if parsed.is_prerelease or not floor < parsed <= ceiling:
+                continue
+            if not stamp and (version != latest or parsed <= limit):
+                continue
+            pin = Lift(
+                current  = current,
+                home     = str(cls.folder / "package.json"),
+                name     = name,
+                newest   = version,
+                released = datetime.fromisoformat(stamp) if stamp else None
+            )
+            if held := Waiting.for_pin(pin, window):
+                waiting.append(held)
+            elif parsed <= limit:
+                available, floor = pin, parsed
 
-        newest = max(aged, key=Version)
-        return Lift(
-            clears = tuple(
-                advisory.id
-                for advisory in audited.get(name, [])
-                if not advisory.affects(newest)
-            ),
-            current  = current,
-            home     = str(cls.folder / "package.json"),
-            name     = name,
-            newest   = newest,
-            released = aged[newest]
+        if available is None:
+            return cls(lifts=(), waiting=tuple(waiting))
+
+        clears = tuple(
+            advisory.id
+            for advisory in audited.get(name, [])
+            if not advisory.affects(available.newest)
+        )
+        return cls(
+            lifts   = (available.model_copy(update={"clears": clears}),),
+            waiting = tuple(
+                held for held in waiting if Version(held.pin.newest) > floor
+            )
         )
 
     @classmethod
-    def read(cls) -> Self:
+    def outdated(cls, seconds: int) -> dict[tuple[str, str], str]:
         """
-        Reads the rows of the table `bun outdated` draws, in the
-        ASCII form a pipe receives and the box-drawing form a terminal
-        receives, its package, its current version, the newest its range
-        admits, and its latest release, without the ` *` Bun adds where
-        `--minimum-release-age` holds the true latest back, beside the
-        advisories `bun audit` reports. Output holding nothing past the
-        version line Bun prints first yields no lift, and output holding
-        more lines yet no row raises an error naming `bun outdated`.
+        Reads the latest release `bun outdated` names for each package and
+        current version, keeping the ` *` Bun adds where the window holds
+        the true latest back. Both workspaces can name the same pin. A table
+        with no readable row raises an error.
         """
         drawn = Text.from_ansi(
             check_output(
                 [
                     "bun", "outdated",
                     "--filter=tidemark", "--filter=@tidemark/site-tests",
-                    f"--minimum-release-age={cls.window()}"
+                    f"--minimum-release-age={seconds}"
                 ],
                 cwd  = cls.folder,
                 text = True
             )
         ).plain.splitlines()
-        audited = Advisory.audited(cls.folder)
-        tabled  = [
+        tabled = [
             [cell.strip() for cell in line.replace("│", "|").split("|")[1:-1]]
             for line in drawn
             if line.startswith(("|", "│"))
         ]
-        rows = [
-            cells
+        rows = {
+            (cells[0].partition(" ")[0], cells[1]): cells[3]
             for cells in tabled
             if cells[0] != "Package" and set(cells[0]) != {"-"}
-        ]
+        }
         if not rows and any(line.strip() for line in drawn[1:]):
             raise ValueError("`bun outdated` drew a table with no row to read")
+        return rows
 
-        return cls.built(
-            items = rows,
-            work  = lambda row: cls.lifted(
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads Bun's age-limited report and, where a star hides the latest
+        release, finds that bound by asking Bun again at zero seconds.
+        """
+        seconds = cls.window()
+        window  = timedelta(seconds=seconds)
+        rows    = cls.outdated(seconds)
+        newest  = {key: value.removesuffix(" *") for key, value in rows.items()}
+        latest  = cls.outdated(0) if newest != rows else {}
+        for key in latest:
+            newest.setdefault(key, key[1])
+
+        audited = Advisory.audited(cls.folder)
+        reports = concurrently(
+            items = newest,
+            work  = lambda key: cls.lifted(
                 audited = audited,
-                current = row[1],
-                name    = row[0].partition(" ")[0],
-                newest  = row[3].removesuffix(" *")
+                current = key[1],
+                latest  = latest.get(key, newest[key]),
+                name    = key[0],
+                newest  = newest[key],
+                window  = window
             )
+        )
+        return cls(
+            lifts   = tuple(*report.lifts for report in reports),
+            waiting = tuple(*report.waiting for report in reports)
         )
 
     @classmethod
@@ -686,7 +887,8 @@ class Tools(Manager):
     `pyproject.toml` with it, which `repo:audit` holds to the same release.
     """
 
-    floor: ClassVar[str] = "aqua:jdx/mise"
+    command : ClassVar[str] = "mise"
+    floor   : ClassVar[str] = "aqua:jdx/mise"
     """
     The name mise's report gives mise itself, the package the aqua registry
     publishes it under.
@@ -721,41 +923,69 @@ class Tools(Manager):
             )
         )
 
-    @staticmethod
-    def outdated(*arguments: str) -> dict[str, dict]:
+    @classmethod
+    def outdated(cls, floor: str, *, unrestricted: bool = False) -> dict[str, dict]:
         """
-        Reads mise's report of each tool `arguments` names behind its newest
-        release, under the name the report gives it.
+        Reads mise's reports for the checkout's tools and for mise itself at
+        `floor`. The unrestricted reports set the window to zero for those
+        two commands alone.
         """
-        return from_json(
-            check_output(
-                ["mise", "outdated", "--bump", "--json", *arguments],
-                text = True
+        env     = environ | {"MISE_MINIMUM_RELEASE_AGE": "0d"} if unrestricted else None
+        reports = {}
+        for scope in ("--no-global", f"{cls.floor}@{floor}"):
+            reports |= from_json(
+                check_output(
+                    ["mise", "outdated", "--bump", "--json", scope],
+                    env  = env,
+                    text = True
+                )
             )
-        )
+        return reports
 
     @classmethod
     def read(cls) -> Self:
         """
-        Reads mise's report of the tools the checkout pins and of the floor,
-        named to it as that release of mise, then dates each newest release.
+        Keeps each lift mise reports under the configured window and dates
+        each distinct bump it reports only at zero days, including a tool
+        absent from the first report.
         """
-        floor    = Tree().parsed(cls.home)["min_version"]
-        outdated = cls.outdated("--no-global") | cls.outdated(f"{cls.floor}@{floor}")
-        return cls.built(sorted(outdated.items()), lambda pair: cls.lifted(*pair))
+        config   = Tree().parsed(cls.home)
+        floor    = config["min_version"]
+        outdated = cls.outdated(floor)
+        eligible = tuple(
+            filter(
+                None,
+                concurrently(sorted(outdated.items()), lambda pair: cls.lifted(*pair))
+            )
+        )
+        if "minimum_release_age" not in config.get("settings", {}) or not (
+            days := cls.window(config)
+        ):
+            return cls(lifts=eligible)
+
+        window = timedelta(days=days)
+        recent = [
+            (name, entry)
+            for name, entry in sorted(cls.outdated(floor, unrestricted=True).items())
+            if entry["bump"] != outdated.get(name, {}).get("bump")
+        ]
+        return cls(
+            lifts   = eligible,
+            waiting = tuple(
+                waiting
+                for pin in concurrently(recent, lambda pair: cls.lifted(*pair))
+                if pin and (waiting := Waiting.for_pin(pin, window))
+            )
+        )
 
     @classmethod
-    def window(cls) -> int:
+    def window(cls, config: dict | None = None) -> int:
         """
         Reads the days `minimum_release_age` in `.mise/config.toml` holds a
         release back for, which mise applies to every lift it reports.
         """
-        return int(
-            fullmatch(
-                r"(\d+)d",
-                Tree().parsed(cls.home)["settings"]["minimum_release_age"]
-            )[1]
-        )
+        settings = (config or Tree().parsed(cls.home))["settings"]
+        return int(fullmatch(r"(\d+)d", settings["minimum_release_age"])[1])
 
     def write(self, root: Path):
         """
@@ -780,44 +1010,6 @@ class Tools(Manager):
         if "uv" in newest:
             with edited(root / "pyproject.toml") as manifest:
                 manifest["tool"]["uv"]["required-version"] = f"=={newest['uv']}"
-
-
-class Trial(BaseModel, extra="forbid", frozen=True):
-    """
-    Every attempt one `--try` runs, the whole lift first and then, where it
-    fails, the lift holding back each major release in turn.
-    """
-
-    attempts: tuple[Attempt, ...]
-
-    @property
-    def status(self) -> int:
-        """
-        Reads the exit status the trial ends on, nonzero where the whole
-        lift fails.
-        """
-        return int(not self.attempts[0].passed)
-
-    @property
-    def verdict(self) -> str:
-        """
-        Names the lift that breaks the tree, meaning each major lift whose
-        holding back alone lets `mise verify` pass where the whole lift
-        fails, or says no one of them does.
-        """
-        whole, *held = self.attempts
-        if whole.passed:
-            return "Every pin lifts with mise verify passing."
-
-        breaking = [
-            f"{attempt.held.name} {attempt.held.newest}"
-            for attempt in held
-            if attempt.passed
-        ]
-        if not breaking:
-            return "No major lift held back alone lets mise verify pass."
-
-        return f"The lift that breaks the tree is {Check.serial(breaking)}."
 
 
 class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -891,6 +1083,41 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         for lift in self.lifts:
             table.add_row(*lift.cells)
         return table
+
+    @property
+    def waiting(self) -> Table | None:
+        """
+        Draws one row per waiting release and pin, even where several
+        workspaces share a pin. Leaves the table out where none waits.
+        """
+        table = Table(
+            "Pin",
+            "Manager",
+            "In",
+            "Current",
+            "Waiting",
+            "Eligible (UTC)",
+            box          = MARKDOWN,
+            header_style = None,
+            show_edge    = False
+        )
+        for manager in self.found:
+            for release in dict.fromkeys(manager.waiting):
+                pin = release.pin
+                table.add_row(
+                    pin.name,
+                    manager.command,
+                    pin.home,
+                    pin.current,
+                    pin.newest,
+                    (
+                        release.eligible.astimezone(UTC)
+                               .isoformat()
+                               .replace("+00:00", "Z")
+                    )
+                    if release.eligible else "unknown"
+                )
+        return table if table.row_count else None
 
     def attempt(self, held: Lift | None, logs: Path) -> Attempt:
         """

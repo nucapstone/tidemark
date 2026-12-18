@@ -2,14 +2,14 @@
 # MISE alias       = "lift"
 # MISE description = "List the pins behind their newest release, and try or write them"
 """
-Prints one table of every pin the repository carries behind the newest
-release of what it pins, as the `lock:lift` task, through `Lifts` in
-`tidemark.tooling.repo.lifts`, each row naming the current and the newest
-version, whether the lift crosses a major version, the newest release's age
-in days, and each advisory the lift clears. Under `--try`, it lifts every
-pin in a scratch clone and runs `mise verify` there, and under `--write`,
-it writes the lift into the checkout, after a passing trial where both are
-given.
+Prints every pin the repository can lift, as the `lock:lift` task, through
+`Lifts` in `tidemark.tooling.repo.lifts`, each row naming the current and
+the newest version, whether the lift crosses a major version, the newest
+release's age in days, and each advisory the lift clears. A second table
+names the releases still waiting and when they become eligible. Under
+`--try`, it lifts every pin in a scratch clone and runs `mise verify` there,
+and under `--write`, it writes the lift into the checkout, after a passing
+trial where both are given.
 """
 
 from cyclopts     import App, Parameter
@@ -50,22 +50,31 @@ def main(
 ) -> int:
     """
     Prints the table of every pin behind its newest release, the held pins
-    among them, then tries the lift, writes it, or both, leaving each held
-    pin where it stands, and returns the exit status, which is nonzero where
-    the trial fails and 2 where `--hold` names a pin the table does not.
+    among them, and the table of releases still waiting, then tries the
+    lift, writes it, or both, leaving each held pin where it stands, and
+    returns the exit status, which is nonzero where the trial fails and 2
+    where `--hold` names a pin the table does not.
     """
-    found = Lifts.read()
-    if not found.lifts:
-        print("Every pin stands at its newest release.")
-        return 0
-
-    Console(
+    found   = Lifts.read()
+    console = Console(
         emoji     = False,
         highlight = False,
         markup    = False,
         width     = maxsize
-    ).print(found.table)
-    if unknown := sorted(set(hold) - {lift.name for lift in found.lifts}):
+    )
+    available = found.lifts
+    if available:
+        console.print(found.table)
+    if waiting := found.waiting:
+        if available:
+            console.print()
+        console.print(waiting)
+    elif not available:
+        print("Every pin stands at its newest release.")
+    if not available:
+        return 0
+
+    if unknown := sorted(set(hold) - {lift.name for lift in available}):
         app.error_console.print(
             f"The table names no pin {Check.serial(unknown)} to hold."
         )
