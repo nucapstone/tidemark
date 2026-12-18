@@ -15,16 +15,18 @@ from concurrent.futures import Executor, Future
 from contextlib         import contextmanager, suppress
 from datetime           import UTC, datetime
 from earthaccess        import __auth__, download, search_data
-from functools          import cache
+from functools          import cache, cached_property
 from importlib          import import_module
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
-from numpy              import array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
+from numpy              import arcsin, array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
+from numpy              import zeros
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat, lit
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
+from scipy.spatial      import KDTree
 from shutil             import rmtree
 from threading          import RLock
 from typing             import ClassVar, NamedTuple, Protocol, Self
@@ -639,8 +641,16 @@ class Reach(Request):
     ellipsoid over the tens of kilometers a reach spans.
     """
 
-    RADIUS : ClassVar[float] = 6_371_008.8
-    WIDEST : ClassVar[int]   = 75_000
+    RADIUS    : ClassVar[float] = 6_371_008.8
+    TOLERANCE : ClassVar[float] = 1e-6
+    """
+    The relative margin around `meters` within which `near` measures a
+    position again through `distances`, far wider than the float64
+    rounding of the chord and of `Position.separation` at the distances a
+    reach spans.
+    """
+
+    WIDEST: ClassVar[int] = 75_000
     """
     The largest `cross_track_distance` in meters JPL D-56407 (Tables 11 and
     14) and the Level 3 file each declare valid, the farthest a sample of
@@ -665,6 +675,14 @@ class Reach(Request):
         as `over the box around every gauge's 50 km reach`.
         """
         return f"over the box around every gauge's {self.meters / 1000:g} km reach"
+
+    @cached_property
+    def tree(self) -> KDTree:
+        """
+        Indexes the unit vectors of the gauges for the nearest-chord query
+        `near` makes.
+        """
+        return KDTree(Position(*array(self.gauges).T).vectors)
 
     @classmethod
     def around(cls, meters: int, catalog: Catalog | None = None) -> Self:
@@ -777,6 +795,14 @@ class Reach(Request):
         Marks each position within `meters` of a gauge, as `distances`
         measures it.
 
+        The nearest gauge of each position inside the box is the one at
+        the shortest chord between unit vectors, which a k-d tree finds in
+        one query, and the chord `c` gives the angle `2 * arcsin(c / 2)`.
+        A position whose distance lies within a relative `TOLERANCE` of
+        `meters` is measured again through `distances`, since the chord's
+        distance and the one `distances` measures can fall on opposite sides
+        of `meters` there.
+
         Args:
             latitude: Latitudes in decimal degrees, in any shape.
             longitude: Longitudes in decimal degrees, in the same shape.
@@ -784,7 +810,23 @@ class Reach(Request):
         Returns:
             One boolean per position, in the shape of `latitude`.
         """
-        return self.distances(latitude, longitude) <= self.meters
+        inside   = self.covers(latitude, longitude)
+        marked   = zeros(latitude.shape, dtype=bool)
+        chord, _ = self.tree.query(
+            Position(latitude[inside], self.centered(longitude)[inside]).vectors
+        )
+        measured = self.RADIUS * 2 * arcsin(chord / 2)
+        within   = measured <= self.meters
+        edge     = abs(measured - self.meters) <= self.TOLERANCE * self.meters
+
+        if edge.any():
+            at           = inside.copy()
+            at[inside]   = edge
+            within[edge] = self.distances(latitude[at], longitude[at]) <= self.meters
+
+        marked[inside] = within
+
+        return marked
 
     @staticmethod
     def run(marked: ndarray) -> range:
