@@ -80,6 +80,13 @@ def moved(
     )
 
 
+def statistic(cell: str) -> float | None:
+    """
+    Reads the number a statistics cell shows, or none where it is empty.
+    """
+    return float(cell.replace("\N{MINUS SIGN}", "-")) if cell else None
+
+
 def test_a_pass_whose_nadir_gap_holds_a_gauge_still_pairs_there(
     catalog    : Catalog,
     comparison : Comparison,
@@ -326,8 +333,8 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
     one, then in the order of the gauge's label, the label linking to the
     offsets page opened on the gauge, each difference in centimeters to a
     tenth and the correlation to a thousandth with a true minus sign beside
-    the passes the screen keeps and those it screens out, under the headers
-    the page sets.
+    the passes the screen keeps and those it screens out. Each pair's median
+    and the statistics of the row chosen at each gauge match the figures.
     """
     table  = Table.read(comparison.statistics(anchor, catalog))
     labels = {
@@ -335,11 +342,13 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
         for entry in document["gauges"]
         if entry["anchor"] == anchor
     }
+    differences = ("bias", "deviation", "rmsd", "mean_absolute", "median", "mad")
+    rounded     = comparison.residuals.with_columns(
+        (col(*differences) * 100).round(1),
+        col("correlation").round(3)
+    )
     rows = sorted(
-        (
-            row for row in comparison.residuals.iter_rows(named=True)
-            if row[KEY] in labels
-        ),
+        (row for row in rounded.iter_rows(named=True) if row[KEY] in labels),
         key = lambda row: (
             row["product"] != Level.L3,
             row["stream"] != Temporality.REPROC,
@@ -362,15 +371,74 @@ def test_the_statistics_table_lists_each_product_and_stream_of_each_gauge_of_its
             str(row["passes"]),
             str(row["screened"]),
             *(
-                "" if row[column] is None else Comparison.said(row[column] * 100)
-                for column in (
-                    "bias", "deviation", "rmsd", "mean_absolute", "median", "mad"
-                )
+                "" if row[column] is None else Comparison.said(row[column])
+                for column in differences
             ),
             "" if row["correlation"] is None else Comparison.said(row["correlation"], 3)
         ]
         for row in rows
     ]
+
+    fields    = ("passes", "screened", *differences, "correlation")
+    displayed = {
+        (row[KEY], row["product"], row["stream"]): dict(
+            zip(fields, map(statistic, cells[3:]), strict=True)
+        )
+        for row, cells in zip(rows, table.rows, strict=True)
+    }
+    pairs = [pair for pair in document["pairs"] if pair["anchor"] == anchor]
+    assert len(pairs) == len(displayed) == len(table.rows)
+    assert {
+        (pair[KEY], pair["product"], pair["stream"]): pair["median"] for pair in pairs
+    } == {key: row["median"] for key, row in displayed.items()}
+
+    chosen = {key[0]: key for key in comparison.chosen.iter_rows()}
+    for entry in document["gauges"]:
+        if entry["anchor"] == anchor:
+            row = displayed[chosen[entry[KEY]]]
+            assert {field: entry[field] for field in fields} == row
+
+
+@mark.parametrize(
+    ("meters", "correlation", "median", "coefficient"),
+    [
+        param(0.4155, 0.9985, "41.6", "0.998", id="positive ties"),
+        param(-0.4155, -0.9985, "−41.6", "−0.998", id="negative ties"),
+        param(-0.0001, -0.0001, "0.0", "0.000", id="rounded to zero")
+    ]
+)
+def test_the_table_and_figure_round_the_same_way_at_a_boundary(
+    catalog     : Catalog,
+    coefficient : str,
+    comparison  : Comparison,
+    correlation : float,
+    median      : str,
+    meters      : float
+):
+    """
+    Asserts that the table and the figures show the same median in
+    centimeters and correlation where the float lands on a halfway value,
+    and that the table never gives zero a minus sign.
+    """
+    changed = moved(
+        comparison  = comparison,
+        rows        = col(KEY) == JONESPORT,
+        correlation = correlation,
+        median      = meters,
+        table       = "residuals"
+    )
+    table = Table.read(changed.statistics(False, catalog))
+    chart = changed.document(catalog)
+    gauge = next(entry for entry in chart["gauges"] if entry[KEY] == JONESPORT)
+
+    assert {(row[9], row[11]) for row in table.rows if JONESPORT in row[2]} == {
+        (median, coefficient)
+    }
+    assert gauge["median"] == statistic(median)
+    assert gauge["correlation"] == statistic(coefficient)
+    assert {pair["median"] for pair in chart["pairs"] if pair[KEY] == JONESPORT} == {
+        gauge["median"]
+    }
 
 
 def test_the_document_carries_the_default_window(document: dict[str, object]):
@@ -1033,35 +1101,29 @@ def test_the_statistics_table_leaves_an_undefined_statistic_empty(
     each rather than a number.
     """
     first   = comparison.summaries[KEY][0]
-    emptied = comparison.model_copy(
-        update = {
-            "residuals": comparison.residuals.with_columns(
-                (
-                    when(col(KEY) == first)
-                    .then(None)
-                    .otherwise(col(name))
-                    .alias(name)
-                )
-                for name in ("correlation", "deviation")
-            )
-        }
+    emptied = moved(
+        comparison  = comparison,
+        rows        = col(KEY) == first,
+        correlation = None,
+        deviation   = None,
+        table       = "residuals"
     )
     anchor = comparison.summaries.row(0, named=True)["anchor"]
     table  = Table.read(emptied.statistics(anchor, catalog))
-    label  = next(
-        entry["label"] for entry in emptied.document(
-            catalog
-        )["gauges"] if entry[KEY] == first
+    gauge  = next(
+        entry for entry in emptied.document(catalog)["gauges"] if entry[KEY] == first
     )
     cells = dict(
         zip(
             table.headers,
-            next(row for row in table.rows if row[2].startswith(f"[{label}]")),
+            next(row for row in table.rows if row[2].startswith(f"[{gauge['label']}]")),
             strict = True
         )
     )
 
     assert (cells["Standard Deviation"], cells["Correlation"]) == ("", "")
+    assert gauge["deviation"] is None
+    assert gauge["correlation"] is None
 
 
 @mark.parametrize(

@@ -1,8 +1,9 @@
 """
-Pins the rows and fitting steps of the network fit, covering the passes the
-rows step screens by the levels a gauge published, the cross-track distance
-it takes in kilometers with its sign, the passes the schedule gives no
-crossing, and the level both steps take for a pass.
+Pins the rows and fitting steps of the network fit and the fitted elevation
+description of its fits step, covering the passes the rows step screens
+by the levels a gauge published, the cross-track distance it takes in
+kilometers with its sign, the passes the schedule gives no crossing, and the
+level both steps take for a pass.
 """
 
 from datetime import UTC, datetime
@@ -10,7 +11,7 @@ from polars   import DataFrame, col
 from pytest   import approx, mark
 from types    import SimpleNamespace
 
-from tidemark.analysis.network.steps   import fitting, network_rows
+from tidemark.analysis.network.steps   import fits, fitting, network_rows
 from tidemark.analysis.pipeline.config import Level, PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, SeriesSchema
 from tidemark.sources.gauges.ratings   import Ratings
@@ -197,3 +198,20 @@ def test_the_cross_track_distance_is_in_kilometers_with_its_side():
 
     assert reads["cycle_number"].to_list() == [1, 2]
     assert reads["cross_track"].to_list() == approx([20.0, -30.0])
+
+
+def test_the_graph_distinguishes_a_fitted_elevation_from_a_sensor_elevation():
+    """
+    Asserts the `fits` summary states when the fitted elevation estimates
+    the sensor elevation and when it offsets the published level. The rows
+    still use the sensor elevation to recover the distance to water.
+    """
+    assert (
+        "If the series reports a water level at which the sensor measures zero "
+        "distance, the fitted elevation estimates the sensor elevation. Otherwise "
+        "it gives the offset to add to the gauge's published level."
+    ) in fits.process.summary
+    assert any("fitted elevation" in step.does for step in fits.process.operations)
+    assert any(
+        "sensor elevation" in step.does for step in network_rows.process.operations
+    )
