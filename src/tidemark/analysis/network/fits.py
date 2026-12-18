@@ -7,8 +7,8 @@ zero point, and the fit of the network with each gauge held out in turn.
 
 from collections.abc      import Collection, Mapping
 from functools            import cached_property
-from numpy                import abs, arange, array, bincount, concatenate, diag, full, isfinite, isin, nan, ndarray
-from numpy                import ones, quantile, repeat, unique, where, zeros
+from numpy                import arange, array, bincount, concatenate, diag, flatnonzero, full, isfinite, isin, nan
+from numpy                import ndarray, ones, quantile, repeat, split, unique, where, zeros
 from numpy.linalg         import norm
 from numpy.random         import Generator, default_rng
 from polars               import DataFrame, col
@@ -229,7 +229,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         size   = len(system.stations)
         theta  = self.solve(counts, skip=skip)
         passed = system.passes[used]
-        weight = 1 / system.sigma[used] ** 2 * (1 if counts is None else counts[passed])
+        weight = self.weight(counts, used)
 
         if not weight.any():
             return nan
@@ -375,32 +375,33 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Returns:
             The elevations, offsets, and tilts in the order `system` sets.
         """
-        system = self.system
-        size   = len(system.stations)
-        data   = system.kind == 0
-        prior  = system.kind == 1
-        gone   = isin(arange(size), [system.stations.index(one) for one in skip])
-        base   = where(
-            gone[system.owner[data]],
-            0,
-            1 / system.sigma[data] ** 2
-            * (1 if counts is None else counts[system.passes[data]])
-        )
-        live   = base > 0
-        owner  = system.owner[data][live]
-        sigma  = system.sigma[data][live]
-        cross  = system.cross[data][live]
-        level  = system.response[data][live]
-        base   = base[live]
-        seen, passes = unique(system.passes[data][live], return_inverse=True)
-        count  = len(seen)
-        cell   = owner * count + passes
-        known  = system.owner[prior]
-        anchor = where(gone[known], 0, 1 / system.sigma[prior] ** 2)
-        pinned = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
-        pulled = bincount(known, anchor * system.response[prior], minlength=size)
+        system       = self.system
+        size         = len(system.stations)
+        data         = system.kind == 0
+        prior        = system.kind == 1
+        gone         = isin(arange(size), [system.stations.index(one) for one in skip])
+        base         = where(gone[system.owner[data]], 0, self.weight(counts, data))
+        live         = base > 0
+        kept         = flatnonzero(data)[live]
+        owner        = system.owner[kept]
+        sigma        = system.sigma[kept]
+        cross        = system.cross[kept]
+        level        = system.response[kept]
+        base         = base[live]
+        seen, passes = unique(system.passes[kept], return_inverse=True)
+        count        = len(seen)
+        cell         = owner * count + passes
+        known        = system.owner[prior]
+        anchor       = where(gone[known], 0, 1 / system.sigma[prior] ** 2)
+        pinned       = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
+        pulled       = bincount(known, anchor * system.response[prior], minlength=size)
 
         def fit(robust: ndarray) -> ndarray:
+            """
+            Solves the normal equations with each row's weight scaled by
+            `robust`, eliminating each pass's offset and tilt in closed form
+            before solving for the elevations.
+            """
             weight = base * robust
             lean   = weight * cross
             a      = bincount(passes, weight, minlength=count) + RIDGE_OFFSET ** -2
@@ -425,13 +426,19 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     minlength = size
                 ) + pulled - f0 @ r0 - f1 @ r1
             )
-            g0     = r0 - e0.T @ moved
-            g1     = r1 - e1.T @ moved
+            g0 = r0 - e0.T @ moved
+            g1 = r1 - e1.T @ moved
 
-            return concatenate([moved, (c * g0 - b * g1) / det, (a * g1 - b * g0) / det])
+            return concatenate(
+                [moved, (c * g0 - b * g1) / det, (a * g1 - b * g0) / det]
+            )
 
         def step(theta: ndarray) -> ndarray:
-            moved, offset, tilt = theta[:size], theta[size:size + count], theta[size + count:]
+            """
+            Reweighs each row by the Student's t weight of its residual
+            under `theta` and fits again.
+            """
+            moved, offset, tilt = split(theta, [size, size + count])
 
             return fit(
                 (FREEDOM + 1) / (
@@ -443,6 +450,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
 
         def settled(new: ndarray, old: ndarray) -> bool:
+            """
+            Tells whether every elevation moved less than `TOLERANCE`
+            between `old` and `new`.
+            """
             return abs(new[:size] - old[:size]).max(initial=0) < TOLERANCE
 
         theta = fit(ones(len(base)))
@@ -466,9 +477,9 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             theta = step(theta + 2 * alpha * move + alpha ** 2 * bend)
 
         out = zeros(size + 2 * system.count)
-        out[:size] = theta[:size]
-        out[size + seen] = theta[size:size + count]
-        out[size + system.count + seen] = theta[size + count:]
+        out[concatenate(
+            [arange(size), size + seen, size + system.count + seen]
+        )] = theta
 
         return out
 
@@ -492,6 +503,17 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         passes = where(system.passes < 0, 0, system.passes)
 
         return own & shared[passes] & self.reached(skip=away)[size + passes]
+
+    def weight(self, counts: ndarray | None, rows: ndarray) -> ndarray:
+        """
+        Weighs the rows of `system` that `rows` marks by their inverse
+        variance, each counting as often as `counts` draws its pass.
+        """
+        system = self.system
+
+        return 1 / system.sigma[rows] ** 2 * (
+            1 if counts is None else counts[system.passes[rows]]
+        )
 
 
 def resample(*, count: int, rng: Generator) -> ndarray:
