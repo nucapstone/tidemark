@@ -1,7 +1,7 @@
 """
 Pins the rows and fitting steps of the network fit and the fitted elevation
-description of its fits step, covering the passes the rows step screens by
-the levels a gauge published, the cross-track distance it takes in
+description of its fits step, covering the passes the rows step screens
+by the levels a gauge published, the cross-track distance it takes in
 kilometers with its sign, the passes the schedule gives no crossing, and the
 level both steps take for a pass.
 """
