@@ -8,7 +8,8 @@ library's warning prints where `Screen` prints every log line:
 - `route`, which hands loguru each record Python writes to standard error
   when no handler takes it and each warning Python shows
 - `pool`, the pool of worker processes each command and step opens, whose
-  workers each route theirs into the logger of the process that opened it
+  workers each start on one BLAS thread and route theirs into the logger
+  of the process that opened it
 """
 
 import logging
@@ -17,6 +18,7 @@ import warnings
 from concurrent.futures import ProcessPoolExecutor
 from inspect            import currentframe
 from loguru             import Logger, logger
+from os                 import environ
 
 
 class InterceptHandler(logging.Handler):
@@ -56,7 +58,25 @@ def pool() -> ProcessPoolExecutor:
     it do, each worker starts by running `route` over this process's logger,
     whose queued sinks then take each line the worker logs, as loguru's
     documentation sets out for a pool.
+
+    Each worker loads NumPy on its own, whose BLAS (OpenBLAS on Linux,
+    Accelerate on macOS) otherwise opens a thread for each core in
+    every worker. The thread limit each BLAS reads at its load, `1`
+    for OpenBLAS, OpenMP, MKL, and Accelerate's vecLib, is set in this
+    process's environment and left there, since a spawned worker copies that
+    environment at its start and the forkserver copies it once at the first
+    worker's.
     """
+    environ.update(
+        dict.fromkeys(
+            (
+                "MKL_NUM_THREADS", "OMP_NUM_THREADS",
+                "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"
+            ),
+            "1"
+        )
+    )
+
     if warnings.showwarning is warned:
         return ProcessPoolExecutor(initargs=(logger,), initializer=route)
 
