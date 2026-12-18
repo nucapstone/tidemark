@@ -11,9 +11,7 @@ import { PASS, STATION }                           from '../../../../../docs/.vi
 import { mounted, test }                           from '../../../common/findings/page.ts'
 import { FRAME, after, asking, facing, observing } from '../../../common/harness/mounting.ts'
 
-beforeEach(() => {
-  vi.spyOn(document.fonts, 'check').mockReturnValue(false)
-})
+beforeEach(() => { vi.spyOn(document.fonts, 'check').mockReturnValue(false) })
 
 /**
  * The page's body, which holds the filter's head and the card it sets on the
