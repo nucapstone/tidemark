@@ -19,8 +19,8 @@ from functools          import cache, cached_property
 from importlib          import import_module
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
-from numpy              import arcsin, array, column_stack, cos, cumsum, degrees, flatnonzero, full, nan, ndarray
-from numpy              import radians, sin, split, zeros
+from numpy              import arcsin, array, cos, cumsum, degrees, flatnonzero, full, nan, ndarray, radians, split
+from numpy              import zeros
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Series, String, col, concat, lit
@@ -641,9 +641,16 @@ class Reach(Request):
     ellipsoid over the tens of kilometers a reach spans.
     """
 
-    RADIUS : ClassVar[float] = 6_371_008.8
+    RADIUS    : ClassVar[float] = 6_371_008.8
     TOLERANCE : ClassVar[float] = 1e-6
-    WIDEST : ClassVar[int]   = 75_000
+    """
+    The relative margin around `meters` within which `near` measures a
+    position again through `distances`, far wider than the float64
+    rounding of the chord and of `Position.separation` at the distances a
+    reach spans.
+    """
+
+    WIDEST: ClassVar[int] = 75_000
     """
     The largest `cross_track_distance` in meters JPL D-56407 (Tables 11 and
     14) and the Level 3 file each declare valid, the farthest a sample of
@@ -668,6 +675,14 @@ class Reach(Request):
         as `over the box around every gauge's 50 km reach`.
         """
         return f"over the box around every gauge's {self.meters / 1000:g} km reach"
+
+    @cached_property
+    def tree(self) -> KDTree:
+        """
+        Indexes the unit vectors of the gauges for the nearest-chord query
+        `near` makes.
+        """
+        return KDTree(Position(*array(self.gauges).T).vectors)
 
     @classmethod
     def around(cls, meters: int, catalog: Catalog | None = None) -> Self:
@@ -780,12 +795,13 @@ class Reach(Request):
         Marks each position within `meters` of a gauge, as `distances`
         measures it.
 
-        The nearest gauge of each position inside the box is the one at the
-        shortest chord between unit vectors, which a k-d tree finds in one
-        query, and the chord `c` gives the angle `2 * arcsin(c / 2)`. A
-        position whose distance lies within a relative `TOLERANCE` of
-        `meters` is measured again through `distances`, since the two
-        roundings can put it on either side.
+        The nearest gauge of each position inside the box is the one at
+        the shortest chord between unit vectors, which a k-d tree finds in
+        one query, and the chord `c` gives the angle `2 * arcsin(c / 2)`.
+        A position whose distance lies within a relative `TOLERANCE` of
+        `meters` is measured again through `distances`, since the chord's
+        distance and the one `distances` measures can fall on opposite sides
+        of `meters` there.
 
         Args:
             latitude: Latitudes in decimal degrees, in any shape.
@@ -794,43 +810,23 @@ class Reach(Request):
         Returns:
             One boolean per position, in the shape of `latitude`.
         """
-        inside = self.covers(latitude, longitude)
-        marked = zeros(latitude.shape, dtype=bool)
+        inside   = self.covers(latitude, longitude)
+        marked   = zeros(latitude.shape, dtype=bool)
         chord, _ = self.tree.query(
-            self.vectors(latitude[inside], self.centered(longitude)[inside])
+            Position(latitude[inside], self.centered(longitude)[inside]).vectors
         )
-        meters = self.RADIUS * 2 * arcsin(chord / 2)
-        near   = meters <= self.meters
-        edge   = abs(meters - self.meters) <= self.TOLERANCE * self.meters
+        measured = self.RADIUS * 2 * arcsin(chord / 2)
+        within   = measured <= self.meters
+        edge     = abs(measured - self.meters) <= self.TOLERANCE * self.meters
 
         if edge.any():
-            at        = inside.copy()
-            at[inside] = edge
-            near[edge] = self.distances(latitude[at], longitude[at]) <= self.meters
+            at           = inside.copy()
+            at[inside]   = edge
+            within[edge] = self.distances(latitude[at], longitude[at]) <= self.meters
 
-        marked[inside] = near
+        marked[inside] = within
 
         return marked
-
-    @cached_property
-    def tree(self) -> KDTree:
-        """
-        Indexes the unit vectors of the gauges for the nearest-chord query
-        `near` makes.
-        """
-        return KDTree(self.vectors(*array(self.gauges).T))
-
-    @staticmethod
-    def vectors(latitude: ndarray, longitude: ndarray) -> ndarray:
-        """
-        Turns each position, in decimal degrees, into its unit vector.
-
-        Returns:
-            One row of three coordinates per position.
-        """
-        phi, lam = radians(latitude), radians(longitude)
-
-        return column_stack((cos(phi) * cos(lam), cos(phi) * sin(lam), sin(phi)))
 
     @staticmethod
     def run(marked: ndarray) -> range:
