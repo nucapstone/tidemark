@@ -185,6 +185,7 @@ class Sampling(Request):
         "tidemark.sources.swot.schemas:Reach.distances",
         "tidemark.sources.swot.schemas:Reach.near",
         "tidemark.sources.swot.schemas:Reach.spans",
+        "tidemark.sources.swot.schemas:Reach.tree",
         "tidemark.sources.swot.schemas:Reach.widened",
         "tidemark.sources.swot.schemas:Subset",
         "tidemark.sources.swot.schemas:Subset.beside",

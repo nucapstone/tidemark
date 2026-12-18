@@ -2416,6 +2416,56 @@ def test_a_heads_setting_changes_the_stations_the_tides_fetch_predicts(
     assert [each.args for each in asked.call_args_list] == [("8418150",), ("8418230",)]
 
 
+@mark.parametrize(
+    "arguments, missing",
+    [
+        param(["--scored-anchors", "NWLON_0000000"], ["NWLON_0000000"], id="anchor"),
+        param(["--spread-gauges", "NWLON_0000000"], ["NWLON_0000000"], id="spread"),
+        param(
+            ["--heads", '{NWLON_0000000 = {source = "gomofs"}}'],
+            ["NWLON_0000000"],
+            id = "head"
+        ),
+        param(
+            [
+                "--heads", '{NWLON_0000001 = {source = "gomofs"}}', "--scored-anchors",
+                "NWLON_0000000", "--spread-gauges", "NWLON_0000001"
+            ],
+            ["NWLON_0000001", "NWLON_0000000"],
+            id = "a head also scored"
+        )
+    ]
+)
+def test_a_tides_fetch_names_each_unlisted_gomofs_gauge_once_before_fetching(
+    arguments   : list[str],
+    catalog     : Catalog,
+    data        : Store,
+    missing     : list[str],
+    monkeypatch : MonkeyPatch,
+    release     : Releasing
+):
+    """
+    Asserts that an unlisted GoMOFS gauge stops the fetch before any release
+    is read or file written. Each missing gauge appears once, in request
+    order, above the gauges the station catalog lists.
+    """
+    fetched = Mock()
+    for source in (TidalDatabase, CoopsPredictions, GomofsNowcasts):
+        monkeypatch.setattr(source, "fetch", fetched)
+
+    result   = invoke("fetch", "tides", *arguments)
+    failures = " ".join(
+        f"Failed ▌ {name} not in the station catalog · mise run data:fetch:tides"
+        for name in missing
+    )
+
+    assert result.code == 1
+    assert result.reported == f"{failures} Gauges {' '.join(catalog.stations[KEY])}"
+    assert not release.calls
+    fetched.assert_not_called()
+    assert not any(data.root.iterdir())
+
+
 @mark.usefixtures("scheduled")
 def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
     monkeypatch: MonkeyPatch
@@ -2450,6 +2500,35 @@ def test_a_gomofs_head_fetches_its_gauge_s_levels_around_the_schedule_s_looks(
         )
     ]
     assert "NWLON_8413320" in fetched.output
+
+
+@mark.usefixtures("scheduled")
+def test_tides_without_gomofs_gauges_still_fetch_the_database_and_predictions(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a sweep scoring no gauges with only a NOAA head still
+    fetches the tidal database and each station's predictions, without
+    reading the pass schedule or asking GoMOFS for a water level.
+    """
+    asked, schedule, nowcasts = [], Mock(), Mock()
+    config = PipelineConfig(scored_anchors=[], spread_gauges=[])
+    monkeypatch.setattr(fetch, "PipelineConfig", lambda: config)
+    monkeypatch.setattr(Schedule, "shipped", schedule)
+    monkeypatch.setattr(GomofsNowcasts, "fetch", nowcasts)
+    monkeypatch.setattr(
+        CoopsPredictions,
+        "fetch",
+        lambda self: asked.append(self.station) or 1
+    )
+
+    fetched = invoke("fetch", "tides", "--refresh")
+
+    assert fetched.code == 0
+    assert "nodes.parquet" in fetched.output
+    assert asked == ["8419870", "8423898"]
+    schedule.assert_not_called()
+    nowcasts.assert_not_called()
 
 
 @mark.parametrize(
