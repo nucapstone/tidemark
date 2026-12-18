@@ -820,11 +820,12 @@ class PipelineConfig(
 
     resamples: Annotated[int, Field(ge=2)] = 1000
     """
-    The resamples the bootstrap draws of each pass's samples, and of the
-    whole passes on either side of a known change for a jump's interval,
-    and of whole days for each term of the air temperature fit, 1,000 by
-    default and at least 2, since the standard error of one
-    resample is undefined.
+    The resamples the bootstrap draws of each pass's samples, of the whole
+    passes on either side of a known change for a jump's interval, and of
+    whole days for each term of the air temperature fit, 1,000 by default
+    and at least 2, since the standard error of one resample is undefined.
+    A pass of at most 1,000 samples under the median with no clip draws
+    none, since its bootstrap is read exactly.
     """
 
     scored_anchors: Names = [
