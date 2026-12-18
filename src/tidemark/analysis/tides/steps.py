@@ -8,8 +8,8 @@ and each pass the window between two readings leaves unpaired beside the
 tide's reading of the gauge. The `modeled` step sets each gauge's fitted
 tide against the FES2022 ocean tide at its passes, and the `checks` step
 reads each NOAA station's series once to set the fit against the constants
-NOAA publishes and against them again over records as short as the low-cost
-gauges'. The `heads` step reads the head of each pass at each gauge
+NOAA publishes and against them again over records as long as each low-cost
+gauge's, the days the `lengths` step takes. The `heads` step reads the head of each pass at each gauge
 `PipelineConfig.heads` names, from NOAA's predicted tides the `predictions`
 step snapshots, from the EC2015 tidal database the `ec2015` step snapshots,
 or from GoMOFS's water level the `gomofs` step snapshots, for the `pairings`
@@ -157,9 +157,9 @@ def harmonics() -> Harmonics:
 
 @Process(
     summary = (
-        "Checks the tide fit at each NOAA station against the constants NOAA "
-        "publishes for it, over the years NOAA's analysis spans and again over "
-        "stretches as short as each low-cost gauge's record."
+        "Takes each kept low-cost gauge's record length, the days its series holds "
+        "between its first pass and its last, for the checks step to fit NOAA's "
+        "stations over."
     ),
     operations = (
         Operation(
@@ -167,8 +167,61 @@ def harmonics() -> Harmonics:
                 "Take each kept low-cost gauge's record length as the days its "
                 "readings span between its first pass and its last"
             ),
-            runs = ("checks",)
+            runs = ("lengths",)
         ),
+    )
+)
+def lengths(
+    heights  : PassHeightFrame,
+    ratings  : Ratings,
+    series   : list[Snapshot[GaugeSeries]],
+    stations : StationFrame
+) -> dict[str, int]:
+    """
+    Takes the record each low-cost gauge's own fit reads, the days its
+    series holds between its first pass and its last, both ends included,
+    for each gauge the lab keeps.
+
+    Args:
+        heights: The height each pass gives at each gauge, whose first and
+                 last instants bound the days each gauge's fit reads.
+        ratings: The lab's rating of each gauge, whose dropped gauges are
+                 fit no tide and so set no record length.
+        series: The snapshot of each gauge's series.
+        stations: Every gauge the catalog holds and whether it is an anchor.
+
+    Returns:
+        The days of each gauge's record under the gauge's key, with no entry
+        for an anchor, a dropped gauge, a gauge with no pass, or a gauge
+        whose series holds no day among its passes.
+    """
+    held   = fetched(series)
+    placed = Placement.placed(stations)
+    spans  = heights.group_by(KEY).agg(
+        first = col("time").min().dt.date(),
+        last  = col("time").max().dt.date()
+    )
+
+    return {
+        station: days
+        for station, first, last in spans.iter_rows()
+        if station in held and not placed[station].anchor
+        and station not in ratings.dropped
+        and (extent := held[station].ranges.extent).first is not None
+        and (days := (min(last, extent.last.date()) - max(
+            first,
+            extent.first.date()
+        )).days + 1) > 0
+    }
+
+
+@Process(
+    summary = (
+        "Checks the tide fit at each NOAA station against the constants NOAA "
+        "publishes for it, over the years NOAA's analysis spans and again over "
+        "stretches as short as each low-cost gauge's record."
+    ),
+    operations = (
         Operation(
             does = (
                 "Fit the tide at each NOAA station once for each calendar year NOAA's "
@@ -188,8 +241,7 @@ def harmonics() -> Harmonics:
 )
 def checks(
     harmonics : Harmonics,
-    heights   : PassHeightFrame,
-    ratings   : Ratings,
+    lengths   : dict[str, int],
     series    : list[Snapshot[GaugeSeries]],
     stations  : StationFrame
 ) -> Referenced:
@@ -197,37 +249,17 @@ def checks(
     Checks the tide fit at each NOAA station whose series `tidemark fetch
     gauges` kept against the constants NOAA publishes for it, over the
     calendar years NOAA's analysis spans, and over stretches of those years
-    as long as the record each low-cost gauge's own fit reads, the days its
-    series holds between its first pass and its last, both ends included,
-    for each gauge the lab keeps, several stations at a time.
+    as long as each record `lengths` names, several stations at a time.
 
     Args:
         harmonics: The constants NOAA publishes for each NOAA station.
-        heights: The height each pass gives at each gauge, whose first and
-                 last instants bound the days each gauge's fit reads.
-        ratings: The lab's rating of each gauge, whose dropped gauges are
-                 fit no tide and so set no record length.
+        lengths: The days of each low-cost gauge's record, under the gauge's
+                 key.
         series: The snapshot of each gauge's series.
-        stations: Every gauge the catalog holds, its latitude and whether it
-                  is an anchor.
+        stations: Every gauge the catalog holds and its latitude.
     """
-    held   = fetched(series)
-    placed = Placement.placed(stations)
-    spans  = heights.group_by(KEY).agg(
-        first = col("time").min().dt.date(),
-        last  = col("time").max().dt.date()
-    )
-    lengths = {
-        station: days
-        for station, first, last in spans.iter_rows()
-        if station in held and not placed[station].anchor
-        and station not in ratings.dropped
-        and (extent := held[station].ranges.extent).first is not None
-        and (days := (min(last, extent.last.date()) - max(
-            first,
-            extent.first.date()
-        )).days + 1) > 0
-    }
+    held    = fetched(series)
+    placed  = Placement.placed(stations)
     checked = gathered(
         read   = lambda reference: (reference.references, reference.shortened(lengths)),
         gauges = [
