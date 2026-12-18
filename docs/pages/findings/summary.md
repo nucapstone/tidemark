@@ -8,7 +8,7 @@ The anchors fix the zero point of the fit, so no median anchor offset is taken f
 
 <!-- tidemark-summary-anchors -->
 
-The network fit holds 6 anchors and reads each from its own passes with the sensors at its place held out, which sets the elevation less the zero point at Bar Harbor −0.3 cm, Cutler Farris Wharf −1.5 cm, Eastport −2.8 cm, Portland 2.4 cm, Saco River at Camp Ellis near Saco 0.7 cm, Seavey Island −0.2 cm, 6 of 6 within 5 cm, and the zero point falls inside the interval at 4 of 6, as [Held-Out Accuracy at the Anchors](accuracy.md) tabulates.
+The network fit holds 6 anchors and reads each from its own passes with the sensors at its place held out, which sets the elevation less the zero point at Bar Harbor −0.3 cm, Cutler Farris Wharf −0.9 cm, Eastport −2.4 cm, Portland 2.4 cm, Saco River at Camp Ellis near Saco 0.7 cm, Seavey Island −0.2 cm, 6 of 6 within 5 cm, and the zero point falls inside the interval at 4 of 6, as [Held-Out Accuracy at the Anchors](accuracy.md) tabulates.
 
 <!-- /tidemark-summary-anchors -->
 
@@ -30,22 +30,22 @@ The fit sets 16 of the 17 targets' elevations, 14 of them with the ends of the 9
 | **Gauge** | **Elevation** | **Low** | **High** | **Within 5 cm** |
 |---|---|---|---|---|
 | [Apprenticeshop, Rockland](offsets.md?gauge=Greenstream_tide_ME_RKL) | 3.2 | 1.6 | 4.5 | Yes |
-| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 612.6 | 610.7 | 614.5 | Yes |
-| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 408.8 | 406.9 | 410.3 | Yes |
-| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 8.0 | 5.9 | 9.9 | Yes |
-| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 0.2 | −1.4 | 1.6 | Yes |
-| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 408.6 | 406.3 | 410.7 | Yes |
-| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | −1.5 | −4.9 | 2.8 | Yes |
-| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 445.6 | 444.4 | 447.0 | Yes |
-| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 398.8 | 397.0 | 400.6 | Yes |
+| [Cape Neddick River at Shore Road, York](offsets.md?gauge=Hohonu_tide_Cape_Neddick_River_York_ME) | 612.5 | 610.7 | 614.4 | Yes |
+| [Chebeague Island](offsets.md?gauge=Hohonu_tide_Chebague_Island_ME) | 408.7 | 406.8 | 410.3 | Yes |
+| [Damariscotta River, East Boothbay](offsets.md?gauge=Hohonu_tide_East_Boothbay_ME) | 7.9 | 5.9 | 9.9 | Yes |
+| [Department of Marine Resources, Boothbay Harbor](offsets.md?gauge=Hohonu_tide_Boothbay_Harbor_ME) | 0.1 | −1.4 | 1.6 | Yes |
+| [Fore River, Portland](offsets.md?gauge=Hohonu_tide_Fore_River_Portland_ME) | 408.5 | 406.2 | 410.7 | Yes |
+| [Fort Popham, Phippsburg](offsets.md?gauge=Greenstream_tide_ME_FPP) | −1.6 | −4.9 | 2.8 | Yes |
+| [Jordan's Pier, Milbridge](offsets.md?gauge=Hohonu_tide_Jordans_Pier_ME) | 445.5 | 444.2 | 446.9 | Yes |
+| [Kennebunkport](offsets.md?gauge=Hohonu_tide_Kennebunkport_ME_KBT) | 398.8 | 397.0 | 400.7 | Yes |
 | [Lindsey Brook, Rockland](offsets.md?gauge=brown_tide_ME_RLB) | — | — | — | No |
-| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 525.0 | 513.3 | 529.8 | No |
-| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 517.8 | 515.8 | 521.0 | Yes |
-| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 353.3 | 348.6 | 359.2 | No |
-| [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | −0.4 | −1.8 | 0.9 | Yes |
-| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 3.3 | 1.5 | 5.0 | Yes |
-| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 374.6 | 373.1 | 375.9 | Yes |
-| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −49.8 | −51.5 | −48.3 | Yes |
+| [Machias, radar](offsets.md?gauge=Hohonu_tide_Machias_radar) | 510.6 | 507.6 | 518.9 | No |
+| [Machias, ultrasonic](offsets.md?gauge=Hohonu_tide_Machias_ultrasonic) | 517.1 | 515.0 | 519.5 | Yes |
+| [Maine Maritime Museum, Bath](offsets.md?gauge=Hohonu_tide_Bath_ME) | 353.3 | 348.7 | 359.2 | No |
+| [Port Clyde, St. George](offsets.md?gauge=Hohonu_tide_Port_Clyde_ME) | −0.5 | −1.9 | 0.8 | Yes |
+| [Rockland Public Landing, Rockland](offsets.md?gauge=brown_tide_ME_RPL) | 3.3 | 1.4 | 4.9 | Yes |
+| [Stonington Harbor](offsets.md?gauge=Hohonu_tide_Stonington_Harbor_ME) | 374.5 | 373.0 | 375.8 | Yes |
+| [Town Pier, Jonesport](offsets.md?gauge=Hohonu_tide_ME_JON) | −49.9 | −51.6 | −48.4 | Yes |
 
 <!-- /tidemark-summary-table -->
 

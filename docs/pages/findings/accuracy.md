@@ -8,7 +8,7 @@ The fit reads each residual without the correction [Corrections That Did Not Hol
 
 <!-- tidemark-accuracy-spread -->
 
-Holding out each of 6 anchors with the sensors at its place, the held-out elevation sits a median 1.1 cm from the zero point, at most 2.8 cm, and the zero point falls inside the interval at 4 of 6.
+Holding out each of 6 anchors with the sensors at its place, the held-out elevation sits a median 0.8 cm from the zero point, at most 2.4 cm, and the zero point falls inside the interval at 4 of 6.
 
 <!-- /tidemark-accuracy-spread -->
 
@@ -19,12 +19,12 @@ Holding out each of 6 anchors with the sensors at its place, the held-out elevat
 
 | **Anchor** | **Passes** | **Held Out** | **Low** | **High** | **Baseline** |
 |---|---|---|---|---|---|
-| Bar Harbor | 162 | −0.3 | −1.9 | 1.3 | 6.0 |
-| Cutler Farris Wharf | 104 | −1.5 | −3.5 | 0.1 | 5.5 |
-| Eastport | 60 | −2.8 | −4.7 | −0.3 | 5.0 |
-| Portland | 170 | 2.4 | 0.2 | 5.1 | 8.6 |
-| Saco River at Camp Ellis near Saco | 115 | 0.7 | −0.8 | 2.6 | 6.0 |
-| Seavey Island | 108 | −0.2 | −2.4 | 4.7 | 8.0 |
+| Bar Harbor | 162 | −0.3 | −1.9 | 1.2 | 6.0 |
+| Cutler Farris Wharf | 104 | −0.9 | −2.9 | 0.7 | 5.5 |
+| Eastport | 60 | −2.4 | −4.7 | −0.4 | 5.0 |
+| Portland | 170 | 2.4 | 0.2 | 5.2 | 8.6 |
+| Saco River at Camp Ellis near Saco | 115 | 0.7 | −0.9 | 2.6 | 6.0 |
+| Seavey Island | 108 | −0.2 | −2.2 | 4.7 | 8.0 |
 
 <!-- /tidemark-accuracy-anchored -->
 
