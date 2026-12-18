@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync }                   from 'node:fs'
-
 import { flushPromises, mount }           from '@vue/test-utils'
 import { describe, expect, vi }           from 'vitest'
 import { type Ref, nextTick, shallowRef } from 'vue'
@@ -253,9 +251,11 @@ describe('the clocks of the edited talk', () => {
 })
 
 describe('the pages naming the talk', () => {
-  const pages = ['background/talk.md', 'background/index.md', 'index.md']
-  test.each(pages)('%s names the release the recording comes from', page => {
-    const text = readFileSync(new URL(`../../../../../docs/pages/${page}`, import.meta.url), 'utf8')
+  const pages = import.meta.glob<string>('../../../../../docs/pages/{index,background/index,background/talk}.md', { eager: true, import: 'default', query: '?raw' })
+  test('reads every page that links the talk', () => {
+    expect(Object.keys(pages)).toHaveLength(3)
+  })
+  test.each(Object.entries(pages))('%s names the release the recording comes from', (_, text) => {
     expect(text.match(/\d+\.\d+\.\d+/gu)).toContain(RECORDING.release)
     expect(text).toContain(`as of \`${RECORDING.release}\``)
   })
