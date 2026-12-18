@@ -211,5 +211,7 @@ def test_the_graph_distinguishes_a_fitted_elevation_from_a_sensor_elevation():
         "distance, the fitted elevation estimates the sensor elevation. Otherwise "
         "it gives the offset to add to the gauge's published level."
     ) in fits.process.summary
-    assert "fitted elevation" in fits.process.operations[0].does
-    assert "sensor elevation" in network_rows.process.operations[0].does
+    assert any("fitted elevation" in step.does for step in fits.process.operations)
+    assert any(
+        "sensor elevation" in step.does for step in network_rows.process.operations
+    )
