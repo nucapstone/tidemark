@@ -1,17 +1,18 @@
 """
-Pins the fitted elevation description and the rows step of the network
-fit, covering the passes it screens by the levels a gauge published, the
-cross-track distance it takes in kilometers with its sign, and the passes
-the schedule gives no crossing.
+Pins the rows and fitting steps of the network fit and the fitted elevation
+description of its fits step, covering the passes the rows step screens by
+the levels a gauge published, the cross-track distance it takes in
+kilometers with its sign, the passes the schedule gives no crossing, and the
+level both steps take for a pass.
 """
 
 from datetime import UTC, datetime
 from polars   import DataFrame, col
-from pytest   import approx
+from pytest   import approx, mark
 from types    import SimpleNamespace
 
-from tidemark.analysis.network.steps   import fits, network_rows
-from tidemark.analysis.pipeline.config import Level
+from tidemark.analysis.network.steps   import fits, fitting, network_rows
+from tidemark.analysis.pipeline.config import Level, PipelineConfig
 from tidemark.sources.gauges.frames    import KEY, SeriesSchema
 from tidemark.sources.gauges.ratings   import Ratings
 
@@ -61,6 +62,7 @@ def rows() -> DataFrame:
     )
 
     return network_rows(
+        PipelineConfig(),
         heights,
         pairs,
         Ratings(ratings=[]),
@@ -106,6 +108,85 @@ def test_a_gauge_whose_levels_miss_the_passes_heights_is_screened():
         "S" : (False, False),
         "T" : (True, True)
     }
+
+
+@mark.parametrize("levels", [[Level.L2, Level.L3], [Level.L3, Level.L2]])
+@mark.parametrize("reverse", [False, True])
+def test_the_screen_and_fit_take_the_same_product(levels: list[Level], reverse: bool):
+    """
+    Asserts the screen and fit take the first available level in either
+    input order, keeping its height, spread and distance together. Both
+    products cover the first pass at each gauge, but only the Level 3 height
+    reaches the levels T published.
+    """
+    config = PipelineConfig(levels=levels)
+    pairs  = DataFrame(
+        {
+            "gauge_navd88"       : [1.0] * 6,
+            "tide_error"         : [0.0] * 6,
+            "cycle_number"       : [1, 1, 1, 2, 1, 1],
+            "height_navd88_2010" : [1.2, 1.3, 1.4, 1.5, 1.6, 6.0],
+            "pass_number"        : [1, 1, 2, 1, 1, 1],
+            "product"            : ["l2", "l3", "l2", "l3", "l3", "l2"],
+            KEY    : ["S", "S", "S", "S", "T", "T"],
+            "time" : [DAYS[index].replace(tzinfo=None) for index in (0, 0, 1, 2, 0, 0)]
+        }
+    )
+    heights = pairs.select(KEY, "cycle_number", "pass_number", "product").hstack(
+        DataFrame(
+            {
+                "cross_track_distance": [
+                    -20000.0, 30000.0, 40000.0, 50000.0, 60000.0, -40000.0
+                ],
+                "half_swath"  : ["left", "right", "right", "right", "right", "left"],
+                "uncertainty" : [0.02, 0.03, 0.04, 0.05, 0.06, 0.07]
+            }
+        )
+    )
+
+    if reverse:
+        pairs = pairs.reverse()
+    else:
+        heights = heights.reverse()
+
+    screened = network_rows(
+        config,
+        heights,
+        pairs,
+        Ratings(ratings=[]),
+        [stored([1.0, 2.0, 3.0], station) for station in ("S", "T")]
+    )
+    passes = fitting(
+        config,
+        heights,
+        screened,
+        pairs,
+        DataFrame({"level_sigma": [0.01, 0.01], KEY: ["S", "T"]}),
+        DataFrame({"anchor": [True, False], "name": ["S", "T"], KEY: ["S", "T"]})
+    ).passes
+    expected = [
+        (
+            Level.L2, -20.0, 1.2, 0.02
+        ) if levels[0] == Level.L2 else (Level.L3, 30.0, 1.3, 0.03),
+        (Level.L2, 40.0, 1.4, 0.04),
+        (Level.L3, 50.0, 1.5, 0.05),
+        (
+            Level.L2, -40.0, 6.0, 0.07
+        ) if levels[0] == Level.L2 else (Level.L3, 60.0, 1.6, 0.06)
+    ]
+
+    assert screened["screened"].to_list() == [
+        False, False, False,
+        levels[0] == Level.L2
+    ]
+    assert screened.select(
+        "product",
+        "cross_track"
+    ).rows() == [row[:2] for row in expected]
+    assert (
+        passes.select("product", "cross_track", "height_navd88_2010", "spread")
+              .rows()
+    ) == (expected[:-1] if levels[0] == Level.L2 else expected)
 
 
 def test_the_cross_track_distance_is_in_kilometers_with_its_side():

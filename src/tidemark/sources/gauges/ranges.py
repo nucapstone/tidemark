@@ -528,6 +528,13 @@ class ErddapRanges(Ranges):
     """
 
     @property
+    def day(self) -> Expr:
+        """
+        Truncates the time of each reading to the first instant of its day.
+        """
+        return col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
+
+    @property
     def due(self) -> Range | None:
         """
         Decides whether the ranges shorter than 30 days saved since the
@@ -559,7 +566,7 @@ class ErddapRanges(Ranges):
         partial : Path,
         request : ErddapRequest,
         stored  : LazyFrame | None = None
-    ) -> int:
+    ) -> tuple[int, list[datetime]]:
         """
         Adds to the answer to `asked` that `partial` holds each reading the
         directory holds inside `asked`, or each reading of `stored` where it
@@ -571,19 +578,20 @@ class ErddapRanges(Ranges):
         `keep` to set aside.
 
         Returns:
-            How many readings it added.
+            How many readings it added, and the first instant of each day the
+            answer held a reading for, in order.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
         """
         if not Extent.read(partial).rows and self.held:
-            return 0
+            return 0, []
 
-        answer = read_parquet(partial)
-        day    = col("time").dt.truncate(Tally.DAY.polars).cast(Instant)
-        absent = (
+        answer   = read_parquet(partial)
+        answered = answer.select(self.day.unique().sort()).to_series()
+        absent   = (
             (self.inside(asked) if stored is None else stored)
-            .filter(~day.is_in(answer.select(day)["time"].implode()))
+            .filter(~self.day.is_in(answered.implode()))
             .collect()
         )
 
@@ -595,7 +603,7 @@ class ErddapRanges(Ranges):
                 .write_parquet(partial)
             )
 
-        return absent.height
+        return absent.height, answered.to_list()
 
     def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
         """
@@ -705,7 +713,7 @@ class ErddapRanges(Ranges):
             if each != due:
                 (self.directory / each.name).unlink()
 
-    def patch(self, request: ErddapRequest, span: Range) -> int:
+    def patch(self, request: ErddapRequest, span: Range) -> tuple[int, list[Range]]:
         """
         Asks the NERACOOS ERDDAP for every reading inside `span` again and
         writes the answer into the files the directory holds, each reading
@@ -713,12 +721,13 @@ class ErddapRanges(Ranges):
         added a reading to or revised reads as it now answers, with no range
         of its own.
 
-        Each file is rewritten through `write`. An answer holding no reading
-        is set aside, since the readings it covers would otherwise read
-        as removed.
+        Each file is rewritten through `write`. A day missing from the
+        answer keeps every reading held for it, even where the answer covers
+        another day of the same run.
 
         Returns:
-            How many readings the answer holds.
+            How many readings the answer holds inside `span` and the runs
+            of consecutive days they fall on.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -730,14 +739,16 @@ class ErddapRanges(Ranges):
 
         try:
             # pyarrow raises `ArrowInvalid` on an answer that is not Parquet.
-            fresh = read_parquet(partial, use_pyarrow=True)
+            fresh = read_parquet(partial, use_pyarrow=True).filter(span.within)
         finally:
             partial.unlink()
 
         if fresh.is_empty():
-            return 0
+            return 0, []
 
-        held = self.held
+        days     = fresh.select(self.day.unique().sort()).to_series()
+        answered = self.day.is_in(days.implode())
+        held     = self.held
 
         for order, covered in enumerate(held):
             if not covered.overlaps(span):
@@ -748,17 +759,23 @@ class ErddapRanges(Ranges):
                 covered,
                 concat(
                     [
-                        scan_parquet(self.directory / covered.name).remove(owned),
+                        scan_parquet(self.directory / covered.name).remove(
+                            owned & answered
+                        ),
                         fresh.lazy().filter(owned)
                     ],
                     how = "diagonal_relaxed"
-                ).sort("time"),
+                ).sort("time", maintain_order=True),
                 request
             )
 
-        return fresh.height
+        return fresh.height, Range.runs(days)
 
-    def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
+    def save(
+        self,
+        asked   : Range,
+        request : ErddapRequest
+    ) -> tuple[Extent, list[datetime]] | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
         for, as a range the directory holds, once `prepare` has readied
@@ -769,8 +786,9 @@ class ErddapRanges(Ranges):
 
         Returns:
             How many readings the answer holds, those `carry` added aside, and
-            the instants of its first and newest, or `None` where the answer was
-            set aside.
+            the instants of its first and newest, beside the first instant of
+            each day the answer held a reading for, or `None` where the answer
+            was set aside.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -788,11 +806,13 @@ class ErddapRanges(Ranges):
 
         self.prepare(request)
         request.save(asked, partial := self.unfinished(asked))
-        carried = self.carry(asked, partial, request, stored)
+        carried, days = self.carry(asked, partial, request, stored)
 
         answer = self.keep(asked)
 
-        return answer and answer.model_copy(update={"rows": answer.rows - carried})
+        return (
+            answer and (answer.model_copy(update={"rows": answer.rows - carried}), days)
+        )
 
     def tally(self, every: Tally, request: ErddapRequest, wanted: Range) -> DataFrame:
         """
