@@ -7,7 +7,7 @@ gauges each change touches, and the median of a resample.
 
 from collections.abc import Callable
 from common.matchup  import STEPPED, SWITCHED
-from datetime        import date, timedelta
+from datetime        import UTC, date, datetime, timedelta
 from numpy           import array
 from polars          import DataFrame, Expr, col
 from pytest          import approx, mark, param
@@ -168,17 +168,39 @@ def test_a_window_shortens_to_the_repeats_the_shorter_side_spans(stepped: Steppe
     assert set(DataFrame(SWITCH.jumps(PipelineConfig(), samples))["days"]) == {42}
 
 
-def test_switched_reads_each_processing_change_the_samples_hold(stepped: Stepped):
+def test_shipped_sensor_changes_assign_eras_after_each_end_day():
     """
-    Asserts that the samples' one switch from reprocessed to forward passes
-    reads as a change spanning the days from the last reprocessed pass to
-    the first forward one, and that the shipped sensor changes sit beside
-    it.
+    Asserts that `Changes.era` increments each touched gauge's era only on
+    days strictly after each sensor change's end day and leaves untouched
+    gauges in era zero.
     """
-    changes = Changes.read(stepped())
+    frame = DataFrame(
+        {
+            KEY    : [
+                "Hohonu_tide_Machias_radar", "Hohonu_tide_Machias_radar",
+                "Hohonu_tide_Machias_radar", "Hohonu_tide_Machias_radar",
+                "Hohonu_tide_Machias_ultrasonic", "Hohonu_tide_Machias_ultrasonic",
+                "Hohonu_tide_ME_JON", "Hohonu_tide_ME_JON",
+                "NWLON_8411060"
+            ],
+            "time" : [
+                datetime(2024, 10, 2, 23, 59, tzinfo=UTC),
+                datetime(2024, 10, 3, 0, 0, tzinfo=UTC),
+                datetime(2025, 10, 20, 23, 59, tzinfo=UTC),
+                datetime(2025, 10, 21, 0, 0, tzinfo=UTC),
+                datetime(2024, 10, 2, 12, 0, tzinfo=UTC),
+                datetime(2025, 10, 25, 12, 0, tzinfo=UTC),
+                datetime(2025, 10, 20, 12, 0, tzinfo=UTC),
+                datetime(2025, 10, 21, 12, 0, tzinfo=UTC),
+                datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+            ]
+        }
+    )
 
-    assert changes.changes[0] == SWITCH
-    assert {change.kind for change in changes.changes[1:]} == {Kind.SENSOR}
+    assert frame.select(era=Changes.shipped().era)["era"].to_list() == [
+        0, 1, 1, 2, 0,
+        1, 0, 1, 0
+    ]
 
 
 @mark.parametrize(
@@ -228,6 +250,19 @@ def test_a_resample_draws_each_pass_whole(counts: list[int], median: float):
     )
 
     assert resampled(2, Drawn(counts), side).tolist() == approx([median] * 2)
+
+
+def test_switched_reads_each_processing_change_the_samples_hold(stepped: Stepped):
+    """
+    Asserts that the samples' one switch from reprocessed to forward passes
+    reads as a change spanning the days from the last reprocessed pass to
+    the first forward one, and that the shipped sensor changes sit beside
+    it.
+    """
+    changes = Changes.read(stepped())
+
+    assert changes.changes[0] == SWITCH
+    assert {change.kind for change in changes.changes[1:]} == {Kind.SENSOR}
 
 
 def test_the_shipped_sensor_changes_touching_a_gauge_are_those_naming_it():
