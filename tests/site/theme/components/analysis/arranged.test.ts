@@ -9,7 +9,7 @@ import * as plate        from '../../../../../docs/.vitepress/lib/shared/analysi
 import { Arranged }      from '../../../../../docs/.vitepress/theme/components/analysis/arranged.ts'
 import { AnalysisGraph } from '../../../../../docs/.vitepress/theme/components/analysis/graph.tsx'
 import { between, controls, expanded, opening, told, topOf } from '../../../common/analysis/mounted.ts'
-import { after, test }   from '../../../common/harness/mounting.ts'
+import { FRAME, after, test } from '../../../common/harness/mounting.ts'
 
 const SUMMARY = analysis.by(analysis.STEPS, 'heights')!.process!.summary
 const PLAN    = analysis.laid()
@@ -203,15 +203,13 @@ describe('expanding the graph over the window', () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     expect(told(drawn, 'heights')).toBe('')
     await controls(drawn, 'Expand')[0]!.trigger('click')
-    expect(expanded(drawn)).toBe(true)
+    expect([expanded(drawn), drawn.attributes('role'), drawn.attributes('aria-modal')]).toStrictEqual([true, 'dialog', 'true'])
     expect(drawn.attributes('style')).toContain('z-index: calc(var(--vp-z-index-backdrop) + var(--tm-stack-1))')
-    expect(controls(drawn, 'Minimize')[0]!.attributes('aria-expanded')).toBe('true')
-    expect(told(drawn, 'heights')).toBe(SUMMARY)
+    expect([controls(drawn, 'Minimize')[0]!.attributes('aria-expanded'), told(drawn, 'heights')]).toStrictEqual(['true', SUMMARY])
     await after(0)
     expect(document.documentElement.style.overflow).toBe('hidden')
     await controls(drawn, 'Minimize')[0]!.trigger('click')
-    expect(expanded(drawn)).toBe(false)
-    expect(told(drawn, 'heights')).toBe('')
+    expect([expanded(drawn), drawn.attributes('role'), told(drawn, 'heights')]).toStrictEqual([false, undefined, ''])
     await after(0)
     expect(document.documentElement.style.overflow).not.toBe('hidden')
   })
@@ -261,15 +259,17 @@ describe('holding the page still behind the expanded graph', () => {
 })
 
 describe('keeping the focus inside the expanded graph', () => {
-  test('sets the page beside the expanded graph inert, handing the focus back to Expand on minimize', async () => {
+  test.override({ frame: 'clocked' })
+
+  test('hides the page beside the expanded graph from assistive technology, handing the focus back to Expand on minimize', async () => {
     const link  = Object.assign(document.createElement('a'), { href: '#anchors', textContent: 'Anchors and Targets' })
     document.body.append(link)
     const drawn = await opening()
-    await after(0)
-    expect([link.inert, drawn.element.inert]).toStrictEqual([true, false])
+    await after(2 * FRAME)
+    expect([link.getAttribute('aria-hidden'), drawn.element.getAttribute('aria-hidden')]).toStrictEqual(['true', null])
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    await after(0)
-    expect(link.inert).toBe(false)
+    await after(2 * FRAME)
+    expect(link.getAttribute('aria-hidden')).toBeNull()
     expect(document.activeElement).toBe(controls(drawn, 'Expand')[0]!.element)
   })
 })

@@ -101,36 +101,12 @@ export const PARTS = tv({
 const FIGURE = /(\d[\d,.]*(?:\s?(?:cm|km|m|%|min|minutes|passes|cycles|anchors|gauges))?)/u
 
 /**
- * How far each key moves the focus among the row headings, the ends as far
- * as the first or last.
- */
-const MOVES: Readonly<Partial<Record<string, number>>> = {
-  ArrowDown : 1,
-  ArrowUp   : -1,
-  End       : Infinity,
-  Home      : -Infinity
-}
-
-/**
  * A line of a correction's words with each figure set in bold and each span
  * between backticks set as code.
  */
 export const words = (line: string): (VNode | string)[] => coded(line).flatMap(piece => piece.code
   ? [<code>{piece.text}</code>]
   : piece.text.split(FIGURE).map((text, index) => index % 2 === 1 ? <strong class='font-700'>{text}</strong> : text))
-
-/**
- * Moves the focus along the row headings of the widget holding `event`'s
- * target on an arrow key, Home, or End.
- */
-export const roved = (event: KeyboardEvent): void => {
-  const move = MOVES[event.key]
-  if (move === undefined) return
-  event.preventDefault()
-  const heading  = event.currentTarget as HTMLElement
-  const headings = [...heading.closest('[data-corrections]')!.querySelectorAll<HTMLElement>('button[data-heading]')]
-  headings[Math.max(0, Math.min(headings.length - 1, headings.indexOf(heading) + move))]?.focus()
-}
 
 /**
  * One verdict as a bar as wide as its share of the corrections, its name and
@@ -140,19 +116,17 @@ export const roved = (event: KeyboardEvent): void => {
  */
 export const barOf = (held: Held, verdict: corrections.Verdict, counted: ReturnType<typeof corrections.counts>): VNode => {
   const parts   = PARTS({ verdict })
-  const pressed = held.picked.value === verdict
+  const pressed = held.verdicts.pressed(verdict)
   const dimmed  = held.picked.value !== null && !pressed
   const meaning = `${corrections.WORDS[verdict]} means ${corrections.MEANINGS[verdict]}`
   return (
     <div class={parts.bar()} key={verdict} style={{ flex: `${counted[verdict]} 1 0` }}>
       <button
+        {...held.verdicts.item(verdict)}
         aria-description={meaning}
         aria-label={`${corrections.WORDS[verdict]}, ${counted[verdict]} corrections`}
-        aria-pressed={pressed}
         class={parts.key()}
         title={meaning}
-        type='button'
-        onClick={() => { held.press(verdict) }}
       />
       <span class={[parts.pick(), dimmed ? 'text-quiet' : '']}>
         <span>{corrections.WORDS[verdict]}</span><b class='font-700'>{counted[verdict]}</b>

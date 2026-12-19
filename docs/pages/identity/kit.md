@@ -48,6 +48,10 @@
 
 <<< @/../kit/chrome/pinning.ts
 
+`docs/kit/controls/accordion.ts` holds **Accordion**.
+
+<<< @/../kit/controls/accordion.ts
+
 `docs/kit/controls/choice.tsx` holds **Choice**.
 
 <<< @/../kit/controls/choice.tsx
@@ -59,6 +63,18 @@
 `docs/kit/controls/pager.tsx` holds **Pager**.
 
 <<< @/../kit/controls/pager.tsx
+
+`docs/kit/controls/collapsible.ts` holds **Collapsible**.
+
+<<< @/../kit/controls/collapsible.ts
+
+`docs/kit/controls/combobox.ts` holds **Combobox**.
+
+<<< @/../kit/controls/combobox.ts
+
+`docs/kit/controls/dialog.ts` holds **Dialog**.
+
+<<< @/../kit/controls/dialog.ts
 
 `docs/kit/controls/filter.tsx` holds **Filter**.
 
@@ -76,9 +92,21 @@
 
 <<< @/../kit/controls/meter.tsx
 
+`docs/kit/controls/slider.ts` holds **Slider**.
+
+<<< @/../kit/controls/slider.ts
+
 `docs/kit/controls/stack.tsx` holds **Stack**.
 
 <<< @/../kit/controls/stack.tsx
+
+`docs/kit/controls/tabs.ts` holds **Tabs**.
+
+<<< @/../kit/controls/tabs.ts
+
+`docs/kit/controls/toggle-group.ts` holds **Toggle Group**.
+
+<<< @/../kit/controls/toggle-group.ts
 
 `docs/kit/drawing/svg.ts` holds **Markup**.
 

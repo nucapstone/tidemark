@@ -89,7 +89,7 @@ const showing = (widget: VueWrapper): string => shownOf(widget).get('p').text().
 /**
  * The layer of the strip shown, which every other layer stands behind.
  */
-const shownOf = (widget: VueWrapper): Found => widget.get('[id] > .tm-stack > .tm-stack-now')
+const shownOf = (widget: VueWrapper): Found => widget.get('[data-strip] > .tm-stack > .tm-stack-now')
 
 /**
  * The title a citation quotes.
@@ -111,7 +111,7 @@ describe('the badges', () => {
     const widget = wall.walled()
     expect([
       widget.classes('grid-cols-3'),
-      ['order-1', 'col-span-3'].map(name => widget.get('[id]').classes(name)),
+      ['order-1', 'col-span-3'].map(name => widget.get('[data-strip]').classes(name)),
       widget.findAll('button').map(badge => badge.classes('order-2'))
     ]).toStrictEqual([true, [true, true], [false, false, false, true, true, true]])
   })
@@ -119,7 +119,7 @@ describe('the badges', () => {
   test('name the strip as the panel each one controls', () => {
     const widget = wall.walled()
     expect(widget.findAll('button').map(badge => badge.attributes('aria-controls')))
-      .toStrictEqual(credited.kinds.map(() => widget.get('[id]').attributes('id')))
+      .toStrictEqual(credited.kinds.map(() => widget.get('[data-strip]').attributes('id')))
   })
 
   test('write no coordinate past the places a drawing rounds to', () => {
@@ -138,7 +138,7 @@ describe('the strip', () => {
     await wall.badgeAt(widget, at).trigger('click')
     const chips = shownOf(widget).findAll('a').map(chip => [chip.attributes('href'), chip.text()])
     const named = grouped.get(kind)!.map(({ link, short, year }) => [link, `${short}${year}`])
-    expect([wall.badgeAt(widget, at).attributes('aria-pressed'), shownOf(widget).get('p').text(), chips])
+    expect([wall.badgeAt(widget, at).attributes('aria-selected'), shownOf(widget).get('p').text(), chips])
       .toStrictEqual(['true', `${kind} · ${counted.get(kind)}`, named])
   })
 
@@ -155,10 +155,10 @@ describe('the strip', () => {
     const widget = wall.walled()
     await wall.badgeAt(widget, 4).trigger('pointerenter')
     await wall.badgeAt(widget, 4).trigger('pointerleave')
-    await widget.get('[id]').trigger('pointerenter')
+    await widget.get('[data-strip]').trigger('pointerenter')
     await after(PAUSES.reach)
     const kept = showing(widget)
-    await widget.get('[id]').trigger('pointerleave')
+    await widget.get('[data-strip]').trigger('pointerleave')
     await after(PAUSES.reach)
     expect([kept, showing(widget)]).toStrictEqual([credited.kinds[4], credited.kinds[0]])
   })
@@ -167,10 +167,10 @@ describe('the strip', () => {
     const widget = wall.walled()
     await wall.badgeAt(widget, 2).trigger('pointerenter')
     await wall.badgeAt(widget, 2).trigger('pointerleave')
-    await widget.get('[id]').trigger('focusin')
+    await widget.get('[data-strip]').trigger('focusin')
     await after(PAUSES.reach)
     const kept = showing(widget)
-    await widget.get('[id]').trigger('focusout')
+    await widget.get('[data-strip]').trigger('focusout')
     await after(PAUSES.reach)
     expect([kept, showing(widget)]).toStrictEqual([credited.kinds[2], credited.kinds[0]])
   })
@@ -181,8 +181,8 @@ describe('the page read with script turned off', () => {
     const holder = await wall.written()
     expect([
       holder.querySelectorAll('[inert]').length,
-      [...holder.querySelectorAll('[id] a')].map(chip => chip.getAttribute('href')),
-      [...holder.querySelectorAll('[id] .tm-stack .tm-stack p')].map(line => line.textContent)
+      [...holder.querySelectorAll('[data-strip] a')].map(chip => chip.getAttribute('href')),
+      [...holder.querySelectorAll('[data-strip] .tm-stack .tm-stack p')].map(line => line.textContent)
     ]).toStrictEqual([
       0,
       credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => source.link)),
@@ -194,7 +194,7 @@ describe('the page read with script turned off', () => {
 describe('the citation of each source', () => {
   test('sets its title as a cited work and the work it appears in quiet in roman', async () => {
     const holder = await wall.written()
-    expect([...holder.querySelectorAll('[id] .tm-stack .tm-stack p')]
+    expect([...holder.querySelectorAll('[data-strip] .tm-stack .tm-stack p')]
       .map(line => [...line.children].map(part => [part.localName, part.className, part.innerHTML])))
       .toStrictEqual(credited.kinds.flatMap(kind => grouped.get(kind)!.map(source => setOf(source.citation))))
   })

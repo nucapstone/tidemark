@@ -67,14 +67,14 @@ export const FourSources = defineComponent({
         <div>
           {before}
           <figure class={PLATE.base()} ref={box}>
-            <div class={PLATE.frame()}>
+            <div {...mixer.tabs.root} class={PLATE.frame()}>
               {chartOf(mixer, across.value)}
-              <div class='grid gap-16 border-t border-t-rule px-20 pt-16 pb-20'>
+              <div {...mixer.tabs.list} class='grid gap-16 border-t border-t-rule px-20 pt-16 pb-20'>
                 {FOCUSES.map((focus, at) => faderOf(mixer, focus, rows[at]?.name ?? '', across.value))}
               </div>
               <div class='border-t border-t-rule px-20 pt-20 pb-24'>
                 <Stack aria-live='polite' shown={mixer.held.value}>
-                  {{ default: () => rows.map(row => <Card columns={columns} key={row.focus} row={row} />) }}
+                  {{ default: () => rows.map(row => <div {...mixer.tabs.panel(row.focus, true)} key={row.focus}><Card columns={columns} row={row} /></div>) }}
                 </Stack>
               </div>
             </div>

@@ -1,16 +1,16 @@
-import { WORDS }                                                  from '@tidemark/kit/chrome'
-import * as svg                                                   from '@tidemark/kit/drawing'
-import { ticks }                                                  from 'd3-array'
-import { type Ref, type VNode, defineComponent, ref, shallowRef } from 'vue'
+import { WORDS }                       from '@tidemark/kit/chrome'
+import * as svg                        from '@tidemark/kit/drawing'
+import { ticks }                       from 'd3-array'
+import { type VNode, defineComponent } from 'vue'
 
-import { centimeters, figure }   from '../../../lib/shared/common/lengths.ts'
-import { useFigure }             from '../../shared/cards.tsx'
-import { inDrawing, screenedAt } from '../../shared/drawn.tsx'
-import * as figured              from './figure.tsx'
-import { passesTable }           from './pass.tsx'
+import { centimeters, figure } from '../../../lib/shared/common/lengths.ts'
+import { useFigure }           from '../../shared/cards.tsx'
+import { screenedAt }          from '../../shared/drawn.tsx'
+import * as figured            from './figure.tsx'
+import { passesTable }         from './pass.tsx'
 import {
-  DATE, GAP, KEPT, LOWER, MONTH, OFFSET, ONE, PASSES, SPREAD, TIDE_HI, TIDE_LO, UPPER, YEARS,
-  type Frame, type Trace, bandOf, frameOf, nearest, timeOf
+  GAP, KEPT, LOWER, MONTH, OFFSET, ONE, PASSES, SPREAD, TIDE_HI, TIDE_LO, UPPER, YEARS,
+  type Frame, type Trace, bandOf, readout, timeOf, usePortland
 } from './portlandframe.ts'
 
 /**
@@ -158,77 +158,6 @@ function loupeOf(frame: Frame, reached: Trace | undefined): VNode[] {
 }
 
 /**
- * Writes a level on NAVD 88 in meters.
- */
-const meters = (value: number): string => `${figure(value / 100, { places: 2, signed: true })} m`
-
-/**
- * Reads out the pass reached, or how to reach one.
- */
-function readout(trace: Trace | undefined): string {
-  if (!trace) {
-    return 'Drag along the tide, or move to it with the Tab key and step with the arrow keys, to open other passes; point at one below to read it.'
-  }
-  const day = DATE.format(timeOf(trace))
-  return trace.screened
-    ? `${day}: NOAA at ${meters(trace.level)}, a pass the screen sets aside`
-    : `${day}: NOAA at ${meters(trace.level)}, SWOT ${centimeters(trace.residual, { signed: true })} from it`
-}
-
-/**
- * Where a pointer event falls in the drawing beneath its target.
- */
-const place = (event: PointerEvent) =>
-  inDrawing((event.currentTarget as Element).querySelector('svg') ?? undefined, event)
-
-/**
- * Binds the drag along the tide, the arrow, Home, End, and page keys that step
- * the pass the keyboard stands on and carry the window to it, and pointing at
- * a pass in the loupe, to the passes `frame` opens.
- */
-function eventsOf(
-  frame   : Frame,
-  start   : Ref<number | null>,
-  cursor  : Ref<number | null>,
-  pointed : Ref<Trace | undefined>
-): Record<string, unknown> {
-  const { count, first } = frame
-  const centerOn = (x: number): void => {
-    cursor.value = null
-    start.value  =svg.clamp(nearest(frame.at(x)) - Math.floor(count / 2), 0, PASSES.length - count)
-  }
-  const steps: Readonly<Record<string, number>> =
-    { ArrowLeft: -1, ArrowRight: 1, End: PASSES.length, Home: -PASSES.length, PageDown: count, PageUp: -count }
-  return {
-    onBlur       : () => { cursor.value = null },
-    onKeydown    : (event: KeyboardEvent) => {
-      const step = steps[event.key]
-      if (step === undefined || event.altKey || event.ctrlKey || event.metaKey) return
-      event.preventDefault()
-      const to = svg.clamp((cursor.value ?? (step < 0 ? first + count : first - 1)) + step, 0, PASSES.length - 1)
-      cursor.value = to
-      start.value  = to < first ? to : to >= first + count ? to - count + 1 : first
-    },
-    onPointerdown: (event: PointerEvent) => {
-      const [x, y] = place(event)
-      if (y > frame.tideH + 20) return
-      ;(event.currentTarget as Element).setPointerCapture?.(event.pointerId)
-      centerOn(x)
-    },
-    onPointerleave: () => { pointed.value = undefined },
-    onPointermove : (event: PointerEvent) => {
-      const [x, y] = place(event)
-      if ((event.currentTarget as Element).hasPointerCapture?.(event.pointerId)) {
-        centerOn(x)
-        return
-      }
-      const index   = Math.floor((x - frame.left) / frame.slot)
-      pointed.value = y > frame.lensT && y < frame.lensB && index >= 0 && index < count ? PASSES[first + index] : undefined
-    }
-  }
-}
-
-/**
  * Draws Portland's NOAA level hour by hour and the height SWOT gives at each
  * pass, a window a reader drags along the tide, or steps with the arrow keys,
  * opening the passes whose residuals the loupe beneath draws in centimeters
@@ -241,15 +170,13 @@ export const PortlandPasses = defineComponent({
   slots : WORDS,
 
   setup(_, { slots }) {
-    const column  = useFigure()
-    const start   = ref<number | null>(null)
-    const cursor  = ref<number | null>(null)
-    const pointed = shallowRef<Trace>()
+    const column = useFigure()
+    const { events, frame, reached, slider } = usePortland(() => column.width())
     return () => {
-      const frame   = frameOf(column.width(), start.value)
-      const reached = pointed.value ?? (cursor.value === null ? undefined : PASSES[cursor.value])
+      const shown = frame.value
+      const on    = reached.value
       return (
-        <div>
+        <div {...slider.root}>
           {slots.default?.()}
           {figured.figureOf(column, 'portland-passes', [
             figured.head(column, figured.readout(
@@ -260,16 +187,17 @@ export const PortlandPasses = defineComponent({
             )),
             figured.cardOf(
               'NOAA’s level, and SWOT less NOAA',
-              `${frame.count} of ${PASSES.length} passes`,
-              <div aria-label={`The tide at ${ONE.name}; the arrow, Home, End, and page keys step through its passes`}
-                class='relative min-w-0 cursor-ew-resize touch-pan-y rounded-6 focus-visible:focus-ring' role='group' tabindex={0}
-                {...eventsOf(frame, start, cursor, pointed)}>
-                <svg aria-label={`${ONE.name}’s tide hour by hour with every pass, and ${frame.count} passes opened in centimeters below it`}
-                  class='block h-auto w-full select-none overflow-visible' role='img' viewBox={`0 0 ${frame.wide} ${frame.tall}`}>
-                  {[...tideOf(frame, reached), ...loupeOf(frame, reached)]}
+              `${shown.count} of ${PASSES.length} passes`,
+              <div
+                class='relative min-w-0 cursor-ew-resize touch-pan-y rounded-6 focus-visible:focus-ring'
+                {...events(shown)}
+              >
+                <svg aria-label={`${ONE.name}’s tide hour by hour with every pass, and ${shown.count} passes opened in centimeters below it`}
+                  class='block h-auto w-full select-none overflow-visible' role='img' viewBox={`0 0 ${shown.wide} ${shown.tall}`}>
+                  {[...tideOf(shown, on), ...loupeOf(shown, on)]}
                 </svg>
               </div>,
-              <p aria-live='polite' class='m-0 min-h-40 text-15/normal text-quiet tabular-nums'>{readout(reached)}</p>
+              <p aria-live='polite' class='m-0 min-h-40 text-15/normal text-quiet tabular-nums'>{readout(on)}</p>
             )
           ], () => passesTable(ONE))}
         </div>

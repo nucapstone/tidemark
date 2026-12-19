@@ -7,6 +7,7 @@ import { contrast } from '../../../../lib/shared/identity/color.ts'
 import * as palette from '../../../../lib/shared/identity/palette.ts'
 import { offered }  from '../../../shared/places.ts'
 import { tile }     from '../series/series.tsx'
+import { FilterGauges, KeepOrDrop, KeyFold, LinearRadius, ModalSheet, ThreeSteps, ThreeViews } from './more-controls.tsx'
 import { PARTS, PLACED, type Scened, ringed, stepping, swatch, useParts } from './parts.tsx'
 
 const HUES    = ['toronto', 'seacaller', 'celadon', 'ube'] as const
@@ -112,7 +113,8 @@ const ringFilter = (name: string, km: Ref<number>): VNode => (
  * a filter in the plate's head opening the same grip,
  * a choice of the ring's hue beside a meter reading that hue's contrast, and a
  * pager stepping through the facts the catalog keeps on the gauge, one at a
- * time in a stack.
+ * time in a stack, alongside the kit's accordion, collapsible, combobox,
+ * dialog, linear slider, tabs, and toggle group.
  */
 const Controls = defineComponent({
   setup() {
@@ -138,6 +140,7 @@ const Controls = defineComponent({
           {ringed(station.value, radius.value, palette.swatch(hue.value))}
         </div>
         {part('grip', <Radius km={radius.value} onUpdate:km={(km: number) => { radius.value = km }} />)}
+        {part('slider', <LinearRadius km={radius.value} onUpdate:km={(km: number) => { radius.value = km }} />)}
         {part('filter', ringFilter(station.value.name, radius))}
         {part('choice', <div class={PARTS.head()}>
           <span class={PARTS.caps()}>Ring</span>
@@ -153,6 +156,12 @@ const Controls = defineComponent({
         {part('stack', <Stack shown={fact.value}>
           {{ default: () => known.value.map(([name, field]) => <p class={PARTS.said()} key={name}>{String(station.value[field])}</p>) }}
         </Stack>, PARTS.full())}
+        {part('accordion', <ThreeSteps />)}
+        {part('collapsible', <KeyFold />)}
+        {part('combobox', <FilterGauges />)}
+        {part('dialog', <ModalSheet />)}
+        {part('tabs', <ThreeViews />)}
+        {part('toggle-group', <KeepOrDrop />)}
       </div>
     )
   }
@@ -171,24 +180,22 @@ const picked = <T extends string>(options: readonly T[], label: string, face: (o
 export const CONTROLS: Scened = {
   scene    : Controls,
   examples : {
-    choice: {
+    accordion   : { 'Three Steps': ThreeSteps },
+    choice      : {
       'Swatches'     : picked(HUES, 'Hues', swatch, name => palette.NAMES[name]),
       'Three Across' : picked(SCHEMES, 'Schemes', scheme => scheme, scheme => scheme)
     },
-    filter: {
+    collapsible : { 'A Key Fold': KeyFold },
+    combobox    : { 'Filter Gauges': FilterGauges },
+    dialog      : { 'A Modal Sheet': ModalSheet },
+    filter      : {
       'A Radius in the Head': defineComponent({
-        setup() {
-          const km = ref(20)
-          return () => ringFilter('Portland, ME', km)
-        }
+        setup() { const km = ref(20); return () => ringFilter('Portland, ME', km) }
       })
     },
     grip: {
       'A Radius': defineComponent({
-        setup() {
-          const km = ref(20)
-          return () => <Radius km={km.value} onUpdate:km={(value: number) => { km.value = value }} />
-        }
+        setup() { const km = ref(20); return () => <Radius km={km.value} onUpdate:km={(value: number) => { km.value = value }} /> }
       })
     },
     menu: {
@@ -196,14 +203,7 @@ export const CONTROLS: Scened = {
         setup() {
           const groups = offered(true)
           const shown  = ref(groups[0]!.options[0]!.key)
-          return () => (
-            <Menu
-              groups={groups}
-              label='Gauge'
-              onUpdate:picked={(key: string) => { shown.value = key }}
-              picked={shown.value}
-            />
-          )
+          return () => <Menu groups={groups} label='Gauge' onUpdate:picked={(key: string) => { shown.value = key }} picked={shown.value} />
         }
       })
     },
@@ -211,12 +211,7 @@ export const CONTROLS: Scened = {
       'Contrast on Cararra': defineComponent({
         setup() {
           const hue = useCycleList([...HUES])
-          return () => (
-            <div class={PARTS.well()}>
-              {metered(hue.state.value)}
-              {stepping('Next color', () => { hue.next() })}
-            </div>
-          )
+          return () => <div class={PARTS.well()}>{metered(hue.state.value)}{stepping('Next color', () => { hue.next() })}</div>
         }
       })
     },
@@ -226,16 +221,16 @@ export const CONTROLS: Scened = {
           const shown = ref<string>(PAGES[0])
           return () => (
             <div class={PARTS.well()}>
-              <Pager
-                items={PAGES}
-                label='Four pages'
-                onUpdate:shown={(page: string) => { shown.value = page }}
-                shown={shown.value}
-              />
+              <Pager items={PAGES} label='Four pages' onUpdate:shown={(page: string) => { shown.value = page }} shown={shown.value} />
               <p class={PARTS.said()}>{`The ${shown.value.toLowerCase()} page`}</p>
             </div>
           )
         }
+      })
+    },
+    slider: {
+      'Linear Reach': defineComponent({
+        setup() { const km = ref(20); return () => <LinearRadius km={km.value} onUpdate:km={(value: number) => { km.value = value }} /> }
       })
     },
     stack: {
@@ -244,9 +239,7 @@ export const CONTROLS: Scened = {
           const layer = useCycleList([...LAYERS])
           return () => (
             <div class={PARTS.well()}>
-              <Stack shown={layer.state.value}>
-                {{ default: () => LAYERS.map(line => <p class={PARTS.said()} key={line}>{line}</p>) }}
-              </Stack>
+              <Stack shown={layer.state.value}>{{ default: () => LAYERS.map(line => <p class={PARTS.said()} key={line}>{line}</p>) }}</Stack>
               {stepping('Next layer', () => { layer.next() })}
             </div>
           )
@@ -257,13 +250,11 @@ export const CONTROLS: Scened = {
       'Off and On': defineComponent({
         setup() {
           const on = ref(false)
-          return () => (
-            <Switch on={on.value} onUpdate:on={(now: boolean) => { on.value = now }}>
-              {{ default: () => 'Gauge names' }}
-            </Switch>
-          )
+          return () => <Switch on={on.value} onUpdate:on={(now: boolean) => { on.value = now }}>{{ default: () => 'Gauge names' }}</Switch>
         }
       })
-    }
+    },
+    tabs           : { 'Three Views': ThreeViews },
+    'toggle-group' : { 'Keep or Drop': KeepOrDrop }
   }
 }

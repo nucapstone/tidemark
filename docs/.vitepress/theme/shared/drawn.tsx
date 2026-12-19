@@ -82,14 +82,6 @@ export function useLayout<Laid extends Readonly<Record<'narrow' | 'wide', object
 }
 
 /**
- * How far across `element` a pointer stands, as a share of its width.
- */
-export function shareAcross(element: Element, event: PointerEvent): number {
-  const box = element.getBoundingClientRect()
-  return (event.clientX - box.left) / box.width
-}
-
-/**
  * Where a pointer stands in a drawing's own units.
  */
 export function inDrawing(drawing: SVGSVGElement | undefined, event: PointerEvent): Point {

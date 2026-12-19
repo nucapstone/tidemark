@@ -1,8 +1,8 @@
+import { Accordion }                from '@tidemark/kit/controls'
 import { tv }                         from 'tailwind-variants/lite'
 import { type DefaultTheme, useData } from 'vitepress'
-import { type PropType, type VNode, computed, defineComponent, ref, useId } from 'vue'
+import { type PropType, type VNode, computed, defineComponent, reactive, ref, useId, watch } from 'vue'
 
-import { Fold }                        from '../../../lib/shared/reproduce/fold.ts'
 import type { Replayable }             from '../../../lib/shared/sandbox/schemas.ts'
 import { type Picked, Releases, Rose } from './parts.tsx'
 import type { Widgets }                from './previews.tsx'
@@ -37,6 +37,20 @@ const CHART = tv({
   }
 })
 /**
+ * Starts the walkthrough's step accordion on step 1, keeping a set of every
+ * step opened so far so panels stay mounted while folding away in motion.
+ */
+function useSteps(id: string) {
+  const opened = ref<readonly string[]>(['1'])
+  const seen   = reactive(new Set<string>(['1']))
+  const fold   = new Accordion(opened, {
+    ids: { itemContent: value => `${id}-panel-${value}`, itemTrigger: value => `${id}-head-${value}` }
+  })
+  watch(opened, keys => { for (const key of keys) seen.add(key) }, { flush: 'sync' })
+  return { fold, seen }
+}
+
+/**
  * The Reproduce overview's walkthrough, from an empty machine to a replayed
  * release: a chart titled with the page's section and the walkthrough's name,
  * which stand in for the page's title and the section's heading, beside the
@@ -61,8 +75,8 @@ export const Walkthrough = defineComponent({
       release : computed(() => replayable.find(release => release.tag === tag.value)!),
       tag
     } satisfies Picked
-    const fold            = new Fold(LEGS.length, 1)
     const id              = useId()
+    const { fold, seen }  = useSteps(id)
     return (): VNode => {
       const chart = CHART()
       const legs  = LEGS.map((leg, n) => Object.assign(leg(tag.value), { n }))
@@ -82,11 +96,11 @@ export const Walkthrough = defineComponent({
               </div>
               <div class={chart.side()}><Releases picked={picked} replayable={replayable} /></div>
             </header>
-            <ol class={chart.folds()}>
+            <ol {...fold.root} class={chart.folds()}>
               {legs.map(leg => (
                 <Step
                   fold={fold} id={id} key={leg.n} leg={leg} legs={legs}
-                  picked={picked} widgets={props.widgets}
+                  picked={picked} seen={seen} widgets={props.widgets}
                 />
               ))}
             </ol>

@@ -33,14 +33,20 @@ export const Corrections = defineComponent({
             <p class={parts.hint()}>
               Press a verdict to show only its corrections, and press the verdict shown to bring back every verdict
             </p>
-            <div class={parts.chart()}>{corrections.VERDICTS.map(verdict => barOf(held, verdict, counted))}</div>
+            <div {...held.verdicts.root} aria-label='Filter by verdict' class={parts.chart()}>
+              {corrections.VERDICTS.map(verdict => barOf(held, verdict, counted))}
+            </div>
             <p aria-live='polite' class={parts.caption()}>
               {resting
                 ? `${resting.name}, ${corrections.WORDS[resting.verdict]}`
                 : `${held.seen.value.size} corrections in view, outlined above. Press a square to go to it`}
             </p>
           </div>
-          {held.groups.value.map(group => section(held, group))}
+          <div {...held.sections.root} class='grid gap-16'>
+            <div {...held.rows.root} class='grid gap-16'>
+              {held.groups.value.map(group => section(held, group))}
+            </div>
+          </div>
           {everyValue(slots.default)}
         </div>
       )

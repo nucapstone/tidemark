@@ -8,7 +8,7 @@ import { figureOf, useFigure }                                                  
 import { LOOK, MATH }                                                                 from '../../shared/drawn.tsx'
 import { PASS, STATION }                                                              from '../../shared/picks.ts'
 import { nameOf }                                                                     from './places.ts'
-import { SURFACES, at, sceneOf }                                                      from './scene.tsx'
+import { type ClimbTabs, SURFACES, at, sceneOf, useClimbTabs }                        from './scene.tsx'
 
 /**
  * A term in the math italic with its subscript.
@@ -44,19 +44,17 @@ const table = (): VNode[] => [
  * Apricot. A press steps the drawing to the beat `b` names, and ends the
  * play-through where `opened`.
  */
-function rowOf(each: Beat, i: number, b: number, opened: Ref<boolean>, beat: Ref<number>, narrow: boolean): VNode {
+function rowOf(each: Beat, i: number, b: number, opened: Ref<boolean>, tabs: ClimbTabs, narrow: boolean): VNode {
   return (
     <button
-      aria-pressed={i === b ? 'true' : 'false'}
+      {...tabs.trigger(String(i))}
       class={[
         'grid min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-12 rounded-6 py-8 pe-10 ps-12 text-start',
         'hover:wash-ink/6 focus-visible:focus-ring motion-safe:transition-colors',
         i === b ? 'wash-ink/6' : i > b ? 'opacity-60' : '',
         opened.value ? '' : SURFACES
       ]}
-      onClick={() => { opened.value = true; beat.value = i }}
       style={{ ...(opened.value ? {} : at(i)), borderInlineStart: `var(--tm-stroke-3) solid var(--tm-${each.hue}-shown)` }}
-      type='button'
     >
       <span class='grid min-w-0 gap-2'>
         <span class='flex min-w-0 items-baseline gap-8'>{letterOf(each.letter, each.sub)}<span class='min-w-0 text-15/normal text-ink'>{each.name}</span></span>
@@ -87,6 +85,7 @@ export const PassClimb = defineComponent({
     const settled = [0, 1, 2, 3, 4].map(i => useSettled(() => stands.value[i]!))
     const beat    = ref(3)
     const opened  = ref(false)
+    const tabs    = useClimbTabs(beat, opened)
     return () => {
       const across = Math.max(held.width(), 280)
       const tier   = tierOf(across)
@@ -100,14 +99,14 @@ export const PassClimb = defineComponent({
       const ledger = (
         <div class='grid min-w-0 gap-6'>
           <div class='grid grid-cols-[minmax(0,1fr)_auto] gap-12 ps-14 pe-10 caps text-quiet'><span>Each step</span><span>The sea reads</span></div>
-          <div aria-label='Steps to NAVD 88' class={['grid min-w-0 gap-6', by(tier, '', 'grid-cols-2', '')]} role='group'>
-            {beats.map((each, i) => rowOf(each, i, b, opened, beat, tier === 'narrow'))}
+          <div {...tabs.list} class={['grid min-w-0 gap-6', by(tier, '', 'grid-cols-2', '')]}>
+            {beats.map((each, i) => rowOf(each, i, b, opened, tabs, tier === 'narrow'))}
           </div>
         </div>
       )
       const body = tier === 'wide'
-        ? <div class='grid grid-cols-[58fr_42fr] items-center gap-24'>{art}{ledger}</div>
-        : <div class='grid gap-14'>{art}{ledger}</div>
+        ? <div {...tabs.root} class='grid grid-cols-[58fr_42fr] items-center gap-24'>{art}{ledger}</div>
+        : <div {...tabs.root} class='grid gap-14'>{art}{ledger}</div>
       return figureOf(held, 'pass-climb', [<div class={[LOOK.chart(), 'p-14']}>{body}</div>], table)
     }
   }
