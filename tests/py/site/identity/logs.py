@@ -1,7 +1,7 @@
 """
 Pins the route into loguru, covering the warnings Python's `logging` and
 `warnings` write in this process and in each worker of the pool it opens,
-and the one Polars thread each worker starts on.
+and the one BLAS and one Polars thread each worker starts on.
 """
 
 import multiprocessing
@@ -19,6 +19,34 @@ from warnings        import warn
 from tidemark.site.identity.logs import pool, route
 
 pytestmark = mark.reads("src/tidemark")
+
+
+@mark.parametrize("method", ["forkserver", "spawn"])
+def test_each_worker_of_a_pool_starts_on_one_blas_thread(
+    method      : str,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a worker of a pool started by `method` reads `1` from each
+    thread limit OpenBLAS, OpenMP, MKL, and Accelerate's vecLib read at
+    their load, whatever limit this process held before opening the pool.
+    """
+    limits = (
+        "MKL_NUM_THREADS", "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"
+    )
+
+    for limit in limits:
+        monkeypatch.setenv(limit, "8")
+
+    monkeypatch.setattr(
+        multiprocessing,
+        "get_context",
+        partial(multiprocessing.get_context, method)
+    )
+
+    with pool() as cores:
+        assert set(cores.map(getenv, limits)) == {"1"}
 
 
 @mark.parametrize(

@@ -8,8 +8,8 @@ library's warning prints where `Screen` prints every log line:
 - `route`, which hands loguru each record Python writes to standard error
   when no handler takes it and each warning Python shows
 - `pool`, the pool of worker processes each command and step opens, whose
-  workers each start on one Polars thread and route theirs into the logger
-  of the process that opened it
+  workers each start on one BLAS and one Polars thread and route theirs
+  into the logger of the process that opened it
 """
 
 import logging
@@ -59,14 +59,24 @@ def pool() -> ProcessPoolExecutor:
     whose queued sinks then take each line the worker logs, as loguru's
     documentation sets out for a pool.
 
-    Each worker loads Polars on its own, whose Rayon pool otherwise
-    opens a thread for each core in every worker. The thread limits
-    Polars and Rayon read at their load, `1` for `POLARS_MAX_THREADS` and
-    `RAYON_NUM_THREADS`, are set in this process's environment and left
-    there, since a spawned worker copies that environment at its start and
-    the forkserver copies it once at the first worker's.
+    Each worker loads NumPy and Polars on its own, whose BLAS (OpenBLAS
+    on Linux, Accelerate on macOS) and Rayon pool otherwise open a thread
+    for each core in every worker. The thread limits each BLAS and Polars
+    read at their load, `1` for OpenBLAS, OpenMP, MKL, Accelerate's
+    vecLib, `POLARS_MAX_THREADS`, and `RAYON_NUM_THREADS`, are set in this
+    process's environment and left there, since a spawned worker copies that
+    environment at its start and the forkserver copies it once at the first
+    worker's.
     """
-    environ.update(dict.fromkeys(("POLARS_MAX_THREADS", "RAYON_NUM_THREADS"), "1"))
+    environ.update(
+        dict.fromkeys(
+            (
+                "MKL_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                "POLARS_MAX_THREADS", "RAYON_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"
+            ),
+            "1"
+        )
+    )
 
     if warnings.showwarning is warned:
         return ProcessPoolExecutor(initargs=(logger,), initializer=route)
