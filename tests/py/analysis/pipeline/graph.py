@@ -837,7 +837,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "anchors"      : ("catalog",),
         "baseline"     : ("fitting",),
         "catalog"      : (),
-        "checks"       : ("harmonics", "heights", "ratings", "series", "stations"),
+        "checks"       : ("harmonics", "lengths", "series", "stations"),
         "chosen"       : ("sweep",),
         "coasts"       : ("samples", "stations"),
         "constituents" : ("pairings",),
@@ -871,6 +871,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "hourly"   : ("neighbors", "pairs", "series"),
         "jumps"    : ("measurements",),
         "learning" : ("heights", "pick", "sweep"),
+        "lengths"  : ("heights", "ratings", "series", "stations"),
         "looks"    : ("crossings", "cycles"),
 
         "measurements": ("heads", "pairs", "ratings", "samples", "series", "stations"),
