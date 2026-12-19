@@ -51,9 +51,10 @@ class Summary(BaseModel, extra="forbid", frozen=True):
     @property
     def concluded(self) -> str:
         """
-        Writes the sentence stating how many targets hold their interval
-        within the goal of their elevation and how many fall outside it or
-        have no elevation, and that the survey comparison waits.
+        Writes the sentences stating how many targets hold their interval
+        within the goal of their elevation, how many fall outside it or have
+        no elevation, and that surveyed target elevations are unavailable so
+        direct accuracy against surveys rests on the held-out anchors.
         """
         targets = self.targets
         near    = targets.filter(col("near")).height
@@ -65,9 +66,9 @@ class Summary(BaseModel, extra="forbid", frozen=True):
             f"survey protocol is designed to hold the total vertical uncertainty "
             f"under[^baranes2026], and the other "
             f"{targets.height - near} do not, {left} of them with no elevation "
-            f"to give. Whether each elevation matches a survey waits on [the "
-            f"comparison with the surveys]"
-            f"(https://github.com/nucapstone/tidemark/issues/615)."
+            f"to give. Field-surveyed sensor elevations for these targets are not "
+            f"available to compare against, so direct accuracy against surveys "
+            f"rests on [Held-Out Accuracy at the Anchors](accuracy.md)."
         )
 
     @property

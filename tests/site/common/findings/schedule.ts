@@ -19,6 +19,7 @@ export async function pastSchedule<T>(modules: () => Promise<T>): Promise<T> {
   })
   vi.resetModules()
   try {
+    await import('../../../../docs/.vitepress/lib/shared/schedule/schedule.ts')
     return await modules()
   } finally {
     vi.doUnmock(SCHEDULE)
