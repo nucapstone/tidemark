@@ -59,13 +59,16 @@ export function aroundTable(words?: () => VNode[]): Around {
  * widget drawn with no table beneath it sets nothing.
  *
  * Args:
- *   words: The region's own table, as the widget takes it in.
+ *   words : The region's own table, as the widget takes it in.
+ *   label : The words the fold's summary opens on.
  */
-export function everyValue(words?: () => VNode[]): VNode | null {
+export function everyValue(words?: () => VNode[], label = 'Every value as a table'): VNode | null {
   if (!words) return null
   const fold = (
-    <details class='tm-values'>
-      <summary class='caps'>{ring()}Every value as a table</summary>
+    <details class='group/values tm-values'>
+      <summary class='flex w-fit cursor-pointer list-none items-center gap-10 caps text-quiet hover:text-link marker-none group-open/values:mb-8 motion-safe:transition-colors motion-safe:duration-hover'>
+        {ring()}{label}
+      </summary>
       {words()}
     </details>
   )
@@ -80,8 +83,11 @@ export function everyValue(words?: () => VNode[]): VNode | null {
  * control's own state.
  */
 export const ring = (): VNode => (
-  <span aria-hidden='true' class='tm-values-ring'>
-    <span class='tm-values-bar' />
-    <span class='tm-values-bar tm-values-upright group-aria-expanded:rotate-180' />
+  <span
+    aria-hidden='true'
+    class='tm-values-ring relative size-18 flex-none rounded-10 border border-current/60 group-open/values:border-link group-open/values:bg-tint group-open/values:text-link motion-safe:transition-colors motion-safe:duration-move'
+  >
+    <span class='tm-values-bar absolute top-1/2 left-1/2 h-1.5 w-8 -translate-1/2 rounded-1 bg-current motion-safe:transition-transform motion-safe:duration-move' />
+    <span class='tm-values-bar tm-values-upright absolute top-1/2 left-1/2 h-1.5 w-8 -translate-1/2 rotate-90 rounded-1 bg-current group-open/values:rotate-180 group-aria-expanded:rotate-180 motion-safe:transition-transform motion-safe:duration-move' />
   </span>
 )

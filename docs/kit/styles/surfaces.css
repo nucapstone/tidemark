@@ -15,7 +15,7 @@
 
 /* One card, a face on the elevated ground under a hairline ring and a lift, a band washed in the
    card's own hue, and a well its foot sinks into. */
-.tm-card {
+@utility tm-card {
   border-radius : var(--tm-radius-6);
   overflow      : hidden;
   background    : var(--tm-elevated);
@@ -23,17 +23,17 @@
   box-shadow    : var(--tm-lift);
 }
 
-.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) var(--tm-tint-card), var(--tm-elevated)); }
+@utility tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) var(--tm-tint-card), var(--tm-elevated)); }
 
-.tm-card-well {
+@utility tm-card-well {
   background : var(--tm-page);
   box-shadow : var(--tm-well);
 }
 
 /* A card seated beside its mark stands in the window over everything else the page lays. */
-.tm-card-seated {
+@utility tm-card-seated {
   position : fixed;
-  z-index  : 100;
+  z-index  : var(--tm-stack-100);
 }
 
 /* A card eases in beside its mark and out again rather than appearing whole, rising from the
@@ -54,7 +54,7 @@
 /* The bubble every widget over the front page's water stands on, which the cards under The Data, the
    strip's key, First Soundings, and the team lay alike, meaning the sheer surface under a rounded
    corner with its content set in from the edge. */
-.tm-bubble {
+@utility tm-bubble {
   box-sizing    : border-box;
   padding       : var(--tm-space-24);
   border-radius : var(--tm-radius-12);
@@ -62,10 +62,10 @@
 }
 
 /* A stamp, a word in small capitals framed in its own ink. */
-.tm-stamp {
-  font           : 500 var(--tm-text-11) var(--vp-font-family-mono);
+@utility tm-stamp {
+  font           : var(--tm-weight-500) var(--tm-text-11) var(--vp-font-family-mono);
   line-height    : var(--tm-leading-1);
-  letter-spacing : calc(0.14 * var(--tm-text-11));
+  letter-spacing : var(--tm-tracking-0\.14);
   text-transform : uppercase;
   color          : var(--tm-cashmere-text);
   border         : var(--tm-stroke-1\.5) solid currentColor;
@@ -79,7 +79,7 @@
    the keyboard's focus, the link's color rises through it as water, a row of crests rolling a
    wave along its surface and the link's tint wetting the pill just ahead of it, and the words
    turn to the page's ground as it passes them, so the button reads as a key held down. */
-.tm-button {
+@utility tm-button {
   border              : var(--tm-hairline);
   border-radius       : var(--tm-radius-12);
   padding             : var(--tm-space-7) var(--tm-space-12) var(--tm-space-5);
@@ -93,7 +93,7 @@
   color               : var(--tm-link);
   font                : var(--tm-text-11) var(--vp-font-family-mono);
   line-height         : var(--tm-leading-1\.4);
-  letter-spacing      : calc(0.1 * var(--tm-text-11));
+  letter-spacing      : var(--tm-tracking-0\.1);
   text-transform      : uppercase;
   cursor              : pointer;
   transition          : --tm-water var(--tm-time-rise) var(--tm-glide), border-color var(--tm-time-rise) var(--tm-glide),
@@ -121,10 +121,10 @@
     outline        : var(--tm-stroke-2) solid var(--tm-link);
     outline-offset : var(--tm-space-2);
   }
+}
 
-  /* A compact button stands in a row of words, such as a card's facts, at the height of its words. */
-  &.tm-button-compact {
-    padding     : var(--tm-space-4) var(--tm-space-7) var(--tm-space-2);
-    line-height : var(--tm-leading-1\.25);
-  }
+/* A compact button stands in a row of words, such as a card's facts, at the height of its words. */
+@utility tm-button-compact {
+  padding     : var(--tm-space-4) var(--tm-space-7) var(--tm-space-2);
+  line-height : var(--tm-leading-1\.25);
 }
