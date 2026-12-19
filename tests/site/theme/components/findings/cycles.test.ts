@@ -76,10 +76,10 @@ describe('the card in the cycles’ slot', () => {
   })
 
   test('sets a cycle past the schedule apart, its looks uncounted', async () => {
-    const [{ CycleSlots: cut }, { SCHEDULED }] = await pastSchedule(() => Promise.all([
-      import('../../../../../docs/.vitepress/theme/components/findings/cycles.tsx'),
-      import('../../../../../docs/.vitepress/lib/shared/findings/coverage.ts')
-    ]))
+    const [{ CycleSlots: cut }, { SCHEDULED }] = await pastSchedule(async () => [
+      await import('../../../../../docs/.vitepress/theme/components/findings/cycles.tsx'),
+      await import('../../../../../docs/.vitepress/lib/shared/findings/coverage.ts')
+    ] as const)
     const widget = mount(cut)
     await cellOf(widget, SCHEDULED + 1).trigger('click')
     expect(widget.findAll('[data-slot] .grid-cols-3 > div').at(-1)!.text()).toBe('—Past the schedule')

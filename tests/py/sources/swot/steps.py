@@ -1428,3 +1428,49 @@ def test_a_pass_on_the_ellipsoid_carries_the_fes_tide_of_its_samples():
     (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
 
     assert row["tide_fes"] == approx(0.2)
+
+
+@mark.usefixtures("data")
+def test_heights_keeps_single_row_passes_null_columns_and_null_streams(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `heights` reduces a single-row pass, a pass with nulls in
+    read columns, and a pass with an empty `stream` key, while dropping a
+    pass whose heights are all empty.
+    """
+    taken_frame = DataFrame(
+        {
+            KEY                : [GAUGE] * 5,
+            "cycle_number"     : [29, 29, 29, 30, 31],
+            "distance"         : [500.0, 1_000.0, 1_500.0, 500.0, 500.0],
+            "east"             : [500.0, 1_000.0, 1_500.0, 500.0, 500.0],
+            "height_ellipsoid" : [-27.0, -27.2, None, -26.5, None],
+            "north"            : [0.0, 0.0, 0.0, 0.0, 0.0],
+            "pass_number"      : [214, 214, 214, 214, 214],
+            "product"          : [Level.L2, Level.L2, Level.L2, Level.L3, Level.L3],
+            "sample_uncertainty" : [0.02, None, 0.04, None, None],
+            "stream"             : [None, None, None, "reproc", None],
+            "tide_fes"           : [0.3, None, 0.5, None, None],
+            "time"               : [OPENING + timedelta(seconds=k) for k in range(5)]
+        }
+    )
+    monkeypatch.setattr(Samples, "referenced", lambda *_, **__: taken_frame)
+
+    rows = reduced(reference=Reference.ELLIPSOID).sort(
+        "cycle_number",
+        "product"
+    )
+
+    assert rows.select(
+        "cycle_number",
+        "product",
+        "samples",
+        "stream",
+        "height_ellipsoid",
+        "sample_uncertainty",
+        "tide_fes"
+    ).rows() == [
+        (29, Level.L2, 2, None, approx(-27.1), approx(0.02), approx(0.3)),
+        (30, Level.L3, 1, "reproc", approx(-26.5), None, None)
+    ]
