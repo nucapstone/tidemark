@@ -1,4 +1,4 @@
-import { type Named, Reach, WORDS, markKey } from '@tidemark/kit/chrome'
+import { type Named, Reach, WORDS, drawn, markKey } from '@tidemark/kit/chrome'
 import { PAUSES, fmt }                      from '@tidemark/kit/drawing'
 import { refDebounced }                     from '@vueuse/core'
 import { type VNode, computed, defineComponent } from 'vue'
@@ -39,7 +39,7 @@ const FADING = 'duration-settle ease-glide motion-safe:transition-opacity'
  */
 const MARKS: readonly Named[] = ([['ring', 6.5, 'Spread of its passes'], ['move', 4.5, 'Screen’s move'], ['datum', 6.5, 'Datum’s uncertainty']] as const)
   .map(([part, r, name]) => ({
-    mark : <span class='tm-mark-key-mark'><svg viewBox='0 0 18 18'><circle class={DRAWN[part]} cx='9' cy='9' r={r} /></svg></span>,
+    mark : drawn(<svg viewBox='0 0 18 18'><circle class={DRAWN[part]} cx='9' cy='9' r={r} /></svg>),
     name
   }))
 

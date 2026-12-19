@@ -35,7 +35,7 @@ const PARTS = tv({
     bar     : 'flex h-8 gap-3',
     caption : 'm-0 flex items-center gap-10 caps text-quiet',
     foot    : 'tm-card-well',
-    held    : 'tm-stamp mr-2 self-center px-5 pt-3 pb-2 text-9.5',
+    held    : 'mr-2 self-center tm-stamp px-5 pt-3 pb-2 text-9.5',
     keys    : 'm-0 grid list-none gap-1 p-0 *:m-0',
     line    : 'flex-1 border-t border-dashed border-rule',
     none    : 'text-14/1.4 text-quiet',

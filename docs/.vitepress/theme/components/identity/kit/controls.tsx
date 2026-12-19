@@ -1,3 +1,4 @@
+import { drawn }                                                       from '@tidemark/kit/chrome'
 import { Choice, Filter, Grip, Menu, Meter, Pager, Stack, Switch, leftAt } from '@tidemark/kit/controls'
 import * as svg                    from '@tidemark/kit/drawing'
 import { useCycleList, useVModel } from '@vueuse/core'
@@ -93,11 +94,7 @@ const Radius = defineComponent({
 const ringFilter = (name: string, km: Ref<number>): VNode => (
   <Filter detail={`${km.value} km about it`} label='Filter: change the radius'
     marks={HUES.map(hue => ({
-      mark : (
-        <span class='tm-mark-key-mark'>
-          <svg viewBox='0 0 18 18'><circle cx='9' cy='9' fill={palette.swatch(hue)} r='6' /></svg>
-        </span>
-      ),
+      mark : drawn(<svg viewBox='0 0 18 18'><circle cx='9' cy='9' fill={palette.swatch(hue)} r='6' /></svg>),
       name : palette.NAMES[hue]
     }))}
     title={name} width={300}>

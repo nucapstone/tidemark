@@ -8,7 +8,7 @@ case reaches GitHub. The calls are compared against a plain snapshot under
 a diff.
 """
 
-from common.hooks     import ROOT
+from common.repo      import ROOT
 from common.tasks     import Placer
 from pathlib          import Path
 from pytest           import MonkeyPatch, mark, param

@@ -24,9 +24,9 @@ const PARTS = tv({
   slots: {
     arc    : 'fill-none stroke-5.5',
     aside  : 'flex min-w-0 flex-col gap-8',
-    band   : 'tm-card-band grid grid-cols-tile items-center gap-16 max-40:gap-10',
+    band   : 'grid grid-cols-tile items-center gap-16 tm-card-band max-40:gap-10',
     body   : 'grid',
-    card   : 'tm-card grid grid-cols-1',
+    card   : 'grid grid-cols-1 tm-card',
     column : 'bg-transparent p-0 text-19/1.3 font-500 text-link',
     count  : 'm-0 flex items-center gap-12',
     frame  : 'relative overflow-hidden rounded-8 border border-rule',

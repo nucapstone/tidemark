@@ -134,6 +134,14 @@
         "year"    : "2017"
     },
     {
+        "authors" : "Pujol et al.",
+        "journal" : "Ocean Science",
+        "key"     : "pujol2016",
+        "title"   :
+            "DUACS DT2014: The New Multi-Mission Altimeter Data Set Reprocessed over 20 Years",
+        "year"    : "2016"
+    },
+    {
         "authors" : "Ray et al.",
         "journal" : "Journal of Geodesy",
         "key"     : "ray2023",

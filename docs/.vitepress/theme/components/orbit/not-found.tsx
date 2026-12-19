@@ -18,7 +18,7 @@ import { OrbitPlate, type Reached } from './orbit.tsx'
 const PARTS = tv({
   slots: {
     base  : 'mx-auto grid max-w-688 justify-items-center gap-16 px-24 pt-32 pb-96 text-center',
-    card  : 'tm-card grid min-h-76 w-lead grid-cols-mark items-center gap-x-13.6 gap-y-2.4 px-16 py-12.8 text-left',
+    card  : 'grid min-h-76 w-lead grid-cols-mark items-center gap-x-13.6 gap-y-2.4 tm-card px-16 py-12.8 text-left',
     lead  : 'font-600 no-underline hover:underline',
     note  : 'm-0 max-w-544 text-15.2 text-pretty text-quiet',
     said  : 'col-start-2 m-0 text-14.4/1.45 text-quiet',

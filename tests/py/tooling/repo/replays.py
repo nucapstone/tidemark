@@ -11,8 +11,8 @@ the shipped files, which a replay finds by name.
 from asyncio            import run as awaited
 from collections.abc    import Callable, Mapping
 from common.clones      import tagging
-from common.hooks       import ROOT
 from common.releases    import Releasing, tarred, viewed
+from common.repo        import ROOT
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack, nullcontext
 from datetime           import UTC, datetime

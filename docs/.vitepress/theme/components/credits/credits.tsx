@@ -1,4 +1,4 @@
-import { WORDS, ring }     from '@tidemark/kit/chrome'
+import { WORDS, everyValue } from '@tidemark/kit/chrome'
 import { tv }              from 'tailwind-variants/lite'
 import { useData }         from 'vitepress'
 import { defineComponent } from 'vue'
@@ -56,10 +56,7 @@ export const Credits = defineComponent({
               </figcaption>
             </div>
           </figure>
-          <details class='tm-values'>
-            <summary class='caps'>{ring()}Every source’s notice in full</summary>
-            {words.filter(word => word.type === 'ul')}
-          </details>
+          {everyValue(() => words.filter(word => word.type === 'ul'), 'Every source’s notice in full')}
         </div>
       )
     }

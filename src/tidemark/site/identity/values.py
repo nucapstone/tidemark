@@ -1118,6 +1118,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         bar      = "var(--tm-space-64) minmax(0, 1fr) var(--tm-space-64)",
         cabinet  = "max-content minmax(0, 1fr) max-content",
         cards    = "repeat(auto-fit, minmax(var(--tm-space-176), 1fr))",
+        climb    = "58fr 42fr",
         compact  = "minmax(0, 1.45fr) minmax(0, 1fr)",
         counted  = "repeat(var(--tm-count), minmax(0, 1fr))",
         cycle    = "minmax(0, 3fr) minmax(0, 2fr)",
@@ -1131,8 +1132,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             "var(--tm-space-54))"
         ),
         indexed  = "minmax(0, 1fr) repeat(var(--tm-count), var(--tm-space-44))",
+        keyed    = "var(--tm-space-88) minmax(0, 1fr)",
         ledger   = "var(--tm-space-152) minmax(0, 1fr)",
         mark     = "auto minmax(0, 1fr)",
+        menu     = "var(--tm-space-18) minmax(0, 1fr) auto",
         numeral  = "var(--tm-space-92\\.8) minmax(0, 1fr)",
         paired   = "repeat(2, max-content)",
         passes   = "var(--tm-space-56) minmax(0, 1fr) var(--tm-space-52)",
@@ -1331,8 +1334,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "color-vp-danger"  : "--vp-c-danger-1",
         "color-vp-inline"  : "--vp-code-bg",
         "color-vp-inverse" : "--vp-c-neutral-inverse",
+        "color-vp-sidebar" : "--vp-sidebar-bg-color",
         "color-vp-switch"  : "--vp-input-switch-bg-color",
-        "shadow-vp-1"      : "--vp-shadow-1"
+        "shadow-vp-1"      : "--vp-shadow-1",
+        "spacing-vp-nav"   : "--vp-nav-height"
     }
     """
     The default theme's own values a widget reads where it takes the look
@@ -1359,6 +1364,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         "color-hue-ink"         : "--tm-hue-ink",
         "color-hue-pocket"      : "--tm-hue-pocket",
         "color-hue-text"        : "--tm-hue-text",
+        "color-key-hue"         : "--tm-key-hue",
         "grid-column-spanned"   : "--tm-span",
         "grid-row-placed"       : "--tm-row",
         "height-narrow"         : "--tm-narrow-down",
@@ -1608,6 +1614,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             | {key: key for key in self.keywords}
             | {f"dash-{name}": f"dash-{name}" for name in self.shapes.dashes}
             | {f"spacing-{name}": name for name in self.measures}
+            | {"spacing-key-mark": "key-mark"}
             | {f"text-{name}": name for name in self.grows}
             | {"text-formula": "formula"}
             | dict.fromkeys(
@@ -1749,21 +1756,22 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 26, 27, 28, 28.8, 30, 31, 32, 33,
                 34, 35.2, 36, 38, 40, 42, 43, 44,
                 45, 46, 48, 48.6, 49, 50, 52, 53.6,
-                54, 54.4, 56, 57, 58, 62.4, 64, 66,
-                68, 70, 72, 73, 74, 76, 78, 80,
-                84, 88, 92, 92.8, 96, 104, 112, 121,
-                128, 132, 140, 144, 150, 152, 160, 168,
-                170, 176, 204, 240, 264, 304, 340, 368,
+                54, 54.4, 56, 57, 58, 60, 62.4,
+                64, 66, 68, 70, 72, 73, 74,
+                76, 78, 80, 84, 88, 92, 92.8,
+                96, 104, 112, 121, 128, 132, 140,
+                144, 150, 152, 160, 168, 170, 176,
+                204, 240, 264, 304, 320, 340, 368,
                 480, 544, 688, 704, 736, 912, 1280
             ],
-            stacks  = [0, 1, 2, 3, 4, 5, 10],
+            stacks  = [0, 1, 2, 3, 4, 5, 10, 20, 100],
             strokes = [
                 0.75, 0.9, 1, 1.1, 1.15, 1.2, 1.25, 1.3,
                 1.4, 1.5, 1.6, 1.7, 1.75, 1.8, 2, 2.2,
                 2.25, 2.3, 2.4, 2.5, 2.6, 2.75, 2.8, 3,
                 3.25, 3.5, 4, 4.5, 5, 5.5, 8, 9
             ],
-            trackings = [0, 0.01, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12],
+            trackings = [0, 0.01, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12, 0.14],
             weights   = [300, 400, 500, 600, 700, 760, 800]
         )
 

@@ -27,7 +27,7 @@ interface Barred {
  */
 const PARTS = tv({
   slots: {
-    bar   : 'tm-card-well grid gap-6 px-14 pt-12 pb-10',
+    bar   : 'grid gap-6 px-14 pt-12 pb-10 tm-card-well',
     ends  : 'flex justify-between leading-16 text-quiet',
     knot  : 'absolute top-0 left-0 z-2 -mt-9 -ml-9 size-18 translate-x-along translate-y-6 rounded-pill shadow-knotted',
     rule  : 'absolute inset-0 rounded-pill shadow-groove ramped',

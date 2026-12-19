@@ -4,7 +4,6 @@
 # MISE outputs     = ["checks.json"]
 # MISE quiet       = true
 # MISE sources     = [
-# MISE     "repo/.claude/CLAUDE.md",
 # MISE     "repo/.github/**/*",
 # MISE     "repo/.mise/**/*",
 # MISE     "repo/data/**/manifest.json",

@@ -76,7 +76,6 @@ def test_an_interpreter_starts_under_the_mode_the_entry_point_sets(
     [
         *(param(f"{package}.module", False, id=package) for package in sorted(EAGER)),
         param("tidemark.tooling.cli.fetch", True, id="the-package"),
-        param("hooks.gh", True, id="the-hooks"),
         param("json.decoder", True, id="the-standard-library"),
         param("xarray.core.dataset", True, id="another-library"),
         param("pandasx", True, id="a-name-an-entry-prefixes"),
@@ -90,9 +89,8 @@ def test_the_filter_lets_every_import_but_the_named_packages_load_lazily(
 ):
     """
     Asserts that an import a module of one of `EAGER` makes loads as it
-    runs, while one that a module of the package, the hooks, the standard
-    library, or any other library makes, or one made outside a module, may
-    load lazily.
+    runs, while one that a module of the package, the standard library, or
+    any other library makes, or one made outside a module, may load lazily.
     """
     assert lazily(importer, "polars", None) is lazy
 

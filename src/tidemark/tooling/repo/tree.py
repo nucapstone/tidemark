@@ -2,9 +2,7 @@
 Holds `Tree`, which reads the checkout in the working directory for the
 repository audit, opening each file and parsing each document once however
 many checks read it. Every path it reads is relative to the working
-directory, so the audit runs from the root of a clone. `Tree` reads a
-shebang through `hooks.shell`, which sits under `.claude/` rather than in
-the package, so this module imports only inside a checkout.
+directory, so the audit runs from the root of a clone.
 """
 
 from functools     import cached_property
@@ -17,8 +15,8 @@ from tomllib       import loads
 from urllib.parse  import urlsplit
 from yaml          import safe_load
 
-from hooks.shell import Interpreter, argv, captures, stripped
 from tidemark.tooling.repo.schemas import Job, Task
+from tidemark.tooling.repo.shell   import Interpreter, argv, captures, stripped
 
 
 class Tree(BaseModel, extra="forbid", frozen=True):
@@ -103,11 +101,11 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     def sources(self) -> list[Path]:
         """
         Finds every Python file under the folders holding the project's
-        source, its hooks, its tasks, and its tests.
+        source, its tasks, and its tests.
         """
         return sorted(
             path
-            for folder in (".claude", ".mise/tasks", "src", "tests")
+            for folder in (".mise/tasks", "src", "tests")
             for path in Path(folder).rglob("*.py")
         )
 

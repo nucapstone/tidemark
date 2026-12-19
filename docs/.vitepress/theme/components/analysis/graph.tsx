@@ -1,4 +1,4 @@
-import { Card, markKey, reaching } from '@tidemark/kit/chrome'
+import { Card, markKey, onPressKey, reaching } from '@tidemark/kit/chrome'
 import { PAUSES }                  from '@tidemark/kit/drawing'
 import { tv }                      from 'tailwind-variants/lite'
 import { type Ref, type VNode, defineComponent, onMounted, watch } from 'vue'
@@ -251,11 +251,10 @@ export const AnalysisGraph = defineComponent({
       command.write(at.dataset.step!, event instanceof KeyboardEvent)
       emit('pressed', at.dataset.step!)
     }
-    const keyed = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') card.release()
-      if (arranged.keyed(event) || !['Enter', ' '].includes(event.key) || !reaching(event.target, 'step')) return
-      event.preventDefault()
-      press(event)
+    const activate = onPressKey(press)
+    const keyed    = (event: KeyboardEvent): void => {
+      if (arranged.keyed(event) || !reaching(event.target, 'step')) return
+      activate(event)
     }
 
     arranged.redrawing(redrawn)

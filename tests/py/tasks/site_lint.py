@@ -12,7 +12,7 @@ status the case sets.
 """
 
 from collections.abc import Callable
-from common.hooks    import ROOT
+from common.repo     import ROOT
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark
 from subprocess      import CompletedProcess, run

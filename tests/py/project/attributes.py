@@ -3,9 +3,9 @@ Pins the attributes git applies to every file the repository tracks, which
 decide the line endings a clone checks each one out with.
 """
 
-from common.hooks import ROOT
-from pytest       import mark
-from subprocess   import check_output
+from common.repo import ROOT
+from pytest      import mark
+from subprocess  import check_output
 
 pytestmark = mark.reads("**")
 

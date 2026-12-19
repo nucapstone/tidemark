@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { Reach, reaching, touching } from '@tidemark/kit/chrome'
-import { PAUSES }                    from '@tidemark/kit/drawing'
-import { describe, expect, it }      from 'vitest'
+import { Reach, onPressKey, reaching, touching } from '@tidemark/kit/chrome'
+import { PAUSES }                                from '@tidemark/kit/drawing'
+import { describe, expect, it, vi }              from 'vitest'
 import { ref }                       from 'vue'
 
 import { after, clicked, test } from '../../common/harness/mounting.ts'
@@ -73,5 +73,21 @@ describe('what a reader picks and reaches', () => {
     handler(reach, 'samples', 'onClick')()
     expect([reach.picked.value, reach.marks('samples')['aria-pressed'], reach.marks('catalog')['aria-pressed'], reach.marks('catalog').type])
       .toStrictEqual(['samples', 'true', 'false', 'button'])
+  })
+})
+
+describe('keyboard activation on interactive SVG marks', () => {
+  it.each(['Enter', ' '])('runs the handler and prevents default on %j', key => {
+    const act   = vi.fn<() => void>()
+    const event = new KeyboardEvent('keydown', { cancelable: true, key })
+    onPressKey(act)(event)
+    expect([act.mock.calls.length, event.defaultPrevented]).toStrictEqual([1, true])
+  })
+
+  it('ignores keys other than Enter and Space', () => {
+    const act   = vi.fn<() => void>()
+    const event = new KeyboardEvent('keydown', { cancelable: true, key: 'Escape' })
+    onPressKey(act)(event)
+    expect([act.mock.calls.length, event.defaultPrevented]).toStrictEqual([0, false])
   })
 })

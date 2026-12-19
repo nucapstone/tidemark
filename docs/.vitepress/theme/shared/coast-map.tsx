@@ -31,12 +31,12 @@ const PARTS = tv({
     key    : 'right-11.2 bottom-chart-key',
     label  : 'caps text-quiet',
     map    : 'relative rounded-8 border border-rule bg-sunken p-8',
-    name   : 'tm-card-band block px-12.8 pt-8 pb-6.4 font-title text-15.2 text-hue-text',
+    name   : 'block px-12.8 pt-8 pb-6.4 font-title text-15.2 text-hue-text tm-card-band',
     plate  : 'wide-children',
     rest   : 'text-center caps text-quiet',
-    says   : 'tm-card-well m-0 px-12.8 py-8.8 text-12.16 text-quiet',
+    says   : 'm-0 px-12.8 py-8.8 text-12.16 text-quiet tm-card-well',
     value  : 'm-0 wrap-anywhere text-ink',
-    where  : 'tm-card-band block px-12.8 pb-8.8'
+    where  : 'block px-12.8 pb-8.8 tm-card-band'
   }
 })()
 
