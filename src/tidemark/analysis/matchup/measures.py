@@ -11,12 +11,10 @@ passes sets its outlying passes aside by.
 from collections.abc import Iterable, Iterator
 from contextlib      import contextmanager
 from functools       import cached_property
-from pathlib         import Path
 from polars          import Categorical, DataFrame, Expr, Float32, LazyFrame, col, concat, concat_list, corr, cov, lit
-from polars          import scan_parquet, struct
+from polars          import struct
 from pydantic        import BaseModel, InstanceOf
 from statistics      import NormalDist
-from tempfile        import TemporaryDirectory
 from typing          import Self
 
 from tidemark.analysis.matchup.pairing import Pairing, headed
@@ -229,16 +227,15 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     ) -> Iterator[Iterator[Self]]:
         """
         Sets each gauge's samples beside its series, one for each gauge the
-        lab keeps whose series `tidemark fetch gauges` has kept, leaving
-        out the samples of each pass the screen sets aside at that gauge and
-        reading no gauge's samples until a caller reads its `differences`.
+        lab keeps whose series `tidemark fetch gauges` has kept, leaving out
+        the samples of each pass the screen sets aside at that gauge.
 
-        One streaming scan of the samples table first writes every sample
-        within `radius_m` of those gauges to one Parquet file, holding each
-        gauge's key and the columns `corrections` reads, which the block's
-        end removes. Each gauge then reads its own rows of that file on the
-        streaming engine, so a caller reading the gauges one at a time holds
-        one gauge's samples at once.
+        One streaming scan of the samples table collects every sample within
+        `radius_m` of those gauges, holding each gauge's key and the columns
+        `corrections` reads, and splits them by gauge, so each gauge reads
+        its own rows with no further scan, and a gauge with no sample near
+        it reads none. The block holds every gauge's samples at once until
+        it ends.
 
         Args:
             config: The settings naming the radius and the window.
@@ -271,15 +268,23 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for name in term.meta.root_names()
         }
 
-        with TemporaryDirectory() as folder:
-            spilled = Path(folder) / "near.parquet"
-            near.drop(near.collect_schema().keys() - terms).sink_parquet(spilled)
-            written = scan_parquet(spilled)
+        frame = (
+            near.drop(near.collect_schema().keys() - terms)
+                .collect(engine="streaming")
+        )
+        parts = frame.partition_by(KEY, as_dict=True)
 
-            yield (
-                cls.at(config, gauge, heads, screened, table, written)
-                for gauge in kept
+        yield (
+            cls.at(
+                config,
+                gauge,
+                heads,
+                screened,
+                table,
+                parts.get((gauge.station,), frame.clear()).lazy()
             )
+            for gauge in kept
+        )
 
 
 def corrections(height: Height, level: Level) -> list[Expr]:
