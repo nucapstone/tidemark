@@ -73,3 +73,58 @@ describe('the toggle-group initial tab stop', () => {
     expect(shown.findAll('button').map(each => each.attributes('tabindex'))).toStrictEqual(['-1', '0', '-1'])
   })
 })
+
+function groupOf(initial: readonly string[], options: ConstructorParameters<typeof ToggleGroup>[1]) {
+  const value  = ref<readonly string[]>(initial)
+  let control! : ToggleGroup
+  const shown  = mount({
+    setup() {
+      control = new ToggleGroup(value, options)
+      return () => h('div', control.root, CHIPS.map(chip => h('button', control.item(chip), chip)))
+    }
+  }, { attachTo: document.body })
+  return { buttons: shown.findAll<HTMLButtonElement>('button'), control, value }
+}
+
+describe('the toggle-group navigation modes', () => {
+  test('clamps non-looping vertical groups and exposes value, pressed, and setValue', async () => {
+    const { buttons, control, value } = groupOf(['north'], { loopFocus: false, orientation: 'vertical' })
+    expect([control.value, control.pressed('north')]).toStrictEqual([['north'], true])
+    control.setValue(['east'])
+    await nextTick()
+    expect(value.value).toStrictEqual(['east'])
+
+    buttons[0]!.element.focus()
+    await buttons[0]!.trigger('keydown', { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(buttons[0]!.element)
+    await buttons[0]!.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(buttons[1]!.element)
+    await buttons[1]!.trigger('keydown', { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(buttons[1]!.element)
+    await buttons[1]!.trigger('keydown', { key: 'Home' })
+    expect(document.activeElement).toBe(buttons[0]!.element)
+  })
+
+  test('supports both-axes wrapping and horizontal ArrowLeft', async () => {
+    const { buttons: cells } = groupOf([], { bothAxes: true })
+    cells[0]!.element.focus()
+    await cells[0]!.trigger('keydown', { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(cells[2]!.element)
+    await cells[2]!.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(cells[0]!.element)
+    await cells[0]!.trigger('keydown', { key: 'a' })
+    expect(document.activeElement).toBe(cells[0]!.element)
+
+    const { buttons: row } = groupOf([], { orientation: 'horizontal' })
+    row[1]!.element.focus()
+    await row[1]!.trigger('keydown', { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(row[0]!.element)
+    await row[0]!.trigger('keydown', { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(row[0]!.element)
+
+    const { buttons: staticRow } = groupOf([], { rovingFocus: false })
+    staticRow[0]!.element.focus()
+    await staticRow[0]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(staticRow[0]!.element)
+  })
+})

@@ -76,6 +76,20 @@ describe('the tabs', () => {
   })
 })
 
+describe('keyboard switching across subcommand tabs', () => {
+  test('moves to the next subcommand on ArrowRight and clears errand preview on pointerleave', async () => {
+    const shown = await panel()
+    const tabs  = shown.findAll<HTMLButtonElement>('[role="tab"]')
+    tabs[0]!.element.focus()
+    await tabs[0]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true')
+    await shown.find('nav [data-option]').trigger('click')
+    await row(shown, 'tidemark cite').trigger('pointerenter')
+    await shown.find('[role="listbox"]').trigger('pointerleave')
+    expect(shown.find('[data-token="peek"]').exists()).toBe(false)
+  })
+})
+
 describe('the sentence', () => {
   test('lays the sentence of every subcommand the panel offers in one stack, each but the live '
      + 'one inert and holding no control, so the panel keeps one height', async () => {

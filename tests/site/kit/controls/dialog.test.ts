@@ -35,4 +35,32 @@ describe('the dialog control', () => {
     await after(0)
     expect([open.value, shown.find('[role="dialog"]').exists()]).toStrictEqual([false, false])
   })
+
+  test('supports keepMounted backdrop and content and programmatic setOpen', async () => {
+    const open   = ref(false)
+    let control! : Dialog
+    const shown  = mount({
+      setup() {
+        control = new Dialog(open, { ariaLabel: 'Sheet', preventScroll: false })
+        return () => h('div', [
+          h('div', { ...control.backdrop(), 'data-default-backdrop': '' }),
+          h('div', { ...control.backdrop(true), 'data-kept-backdrop': '' }),
+          h('div', { ...control.content(true), 'data-kept-content': '' })
+        ])
+      }
+    }, { attachTo: document.body })
+
+    expect([
+      shown.get('[data-default-backdrop]').attributes('hidden'),
+      shown.get('[data-kept-backdrop]').attributes('hidden'),
+      shown.get('[data-kept-content]').attributes('hidden')
+    ]).toStrictEqual(['', undefined, undefined])
+
+    control.setOpen(true)
+    await after(0)
+    expect(open.value).toBe(true)
+    control.setOpen(false)
+    await after(0)
+    expect(open.value).toBe(false)
+  })
 })

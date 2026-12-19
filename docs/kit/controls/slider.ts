@@ -54,21 +54,13 @@ export class Slider {
         largeStep        : toValue(this.#options.largeStep) ?? step * 10,
         max              : toValue(this.#options.max),
         min              : toValue(this.#options.min),
-        onValueChange    : ({ value: next }: slider.ValueChangeDetails) => {
-          const at = next[0]
-          if (at !== undefined) this.#value.value = at
-        },
-        onValueChangeEnd : ({ value: next }: slider.ValueChangeDetails) => {
-          const at = next[0]
-          if (at !== undefined) this.#options.onEnd?.(at)
-        },
-        orientation    : this.#options.orientation ?? 'horizontal',
+        orientation      : this.#options.orientation ?? 'horizontal',
         step,
-        thumbAlignment : 'center' as const,
-        value          : [this.#value.value]
+        thumbAlignment   : 'center' as const,
+        value            : [this.#value.value]
       }
     })
-    this.dragging = computed(() => this.#api.value.dragging || this.#drag.value)
+    this.dragging = computed(() => this.#drag.value)
   }
 
   /**

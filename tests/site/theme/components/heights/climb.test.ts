@@ -55,3 +55,23 @@ describe('the climb of a pass', () => {
     expect(widget.findAll('tbody tr')).toHaveLength(climb.USUAL.length)
   })
 })
+
+describe('the climb layout and keyboard stepping', () => {
+  test('steps beats with vertical arrow keys and adapts labels across narrow widths', async () => {
+    const resize = harness.resizing()
+    const widget = mount(PassClimb, { attachTo: document.body })
+    await resize(340)
+    const rows = widget.findAll<HTMLButtonElement>('button[role=tab]')
+    rows[0]!.element.focus()
+    await rows[0]!.trigger('keydown', { key: 'ArrowDown' })
+    expect(rows[1]!.attributes('aria-selected')).toBe('true')
+    expect(widget.get('svg[role=img]').text()).not.toContain('Tide')
+    expect(widget.get('svg[role=img]').text()).not.toContain('to scale above and below')
+    await resize(500)
+    expect(widget.get('svg[role=img]').text()).toContain('Tide')
+    await resize(750)
+    expect(widget.get('svg[role=img]').text()).toContain('Tide gauge')
+    await resize(1200)
+    expect(widget.findAll('button[role=tab]')).toHaveLength(4)
+  })
+})
