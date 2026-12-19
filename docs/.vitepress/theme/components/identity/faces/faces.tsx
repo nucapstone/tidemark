@@ -18,7 +18,7 @@ const PARTS = tv({
   slots: {
     base    : '@container grid gap-12',
     facts   : 'border-t border-t-rule pt-10',
-    lead    : 'tm-card grid gap-10 px-16 pt-14 pb-12',
+    lead    : 'grid gap-10 tm-card px-16 pt-14 pb-12',
     letters : 'text-24/1.05',
     name    : 'flex-1 truncate text-16/1.25',
     said    : 'flex flex-wrap items-center justify-between gap-x-10 gap-y-6 text-quiet',

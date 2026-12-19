@@ -9,8 +9,8 @@ the environment's own `pytest`.
 """
 
 from collections.abc import Callable, Mapping
-from common.hooks    import ROOT
 from common.reads    import SUITE, passed_modules
+from common.repo     import ROOT
 from common.tasks    import IDENTITY, MISE, Placer
 from dataclasses     import dataclass
 from functools       import cache

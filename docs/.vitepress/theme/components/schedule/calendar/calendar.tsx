@@ -23,7 +23,7 @@ const PARTS = tv({
     menu  : 'min-w-0 basis-schedule-chip @max-600:basis-full',
     note  : 'px-14 pb-6 text-right caps text-8.96 text-quiet',
     stat  : 'caps text-quiet',
-    well  : 'tm-card-well mt-8 min-h-73 px-14 pt-12 pb-13 text-14.4/1.6 text-quiet @max-480:min-h-121'
+    well  : 'mt-8 min-h-73 px-14 pt-12 pb-13 text-14.4/1.6 text-quiet tm-card-well @max-480:min-h-121'
   }
 })()
 

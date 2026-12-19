@@ -93,6 +93,11 @@ export class Card<T> {
       { flush: 'post' }
     )
     useEventListener(this.mark, 'transitionend', () => { this.#reached.update() })
+    const dismiss = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && this.held.value !== undefined) this.release()
+    }
+    useEventListener(this.mark, 'keydown', dismiss)
+    useEventListener('keydown', dismiss)
     onMounted(async () => { this.#placing.value = await seating(this.#room) })
   }
 

@@ -1,6 +1,6 @@
 # The Tasks
 
-Beside the subcommands [The Command Line](commands.md) sets out, [`mise`](https://mise.jdx.dev) runs the development loop as [tasks](https://mise.jdx.dev/tasks/), most of them an executable file at `.mise/tasks/<group>/<name>` and the rest declared inline in `.mise/config.toml`, and `mise tasks` lists both. This page says what each group is for and names every task in it, with the form a reader types first, whereas a task declaring `hide = true`, which exists for a workflow or a hook rather than for a reader, appears neither here nor in `mise tasks`.
+Beside the subcommands [The Command Line](commands.md) sets out, [`mise`](https://mise.jdx.dev) runs the development loop as [tasks](https://mise.jdx.dev/tasks/), most of them an executable file at `.mise/tasks/<group>/<name>` and the rest declared inline in `.mise/config.toml`, and `mise tasks` lists both. This page says what each group is for and names every task in it, with the form a reader types first, whereas a task declaring `hide = true`, which exists for a workflow or an internal check rather than for a reader, appears neither here nor in `mise tasks`.
 
 ## Running a Task
 
@@ -167,15 +167,3 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise weigh` | `site:weigh` | *Weigh the theme, the CSS, the sheet KaTeX ships, the entry every page loads, each page's first load, and each visual's data against their budgets* |
 
 <!-- /tidemark-tasks-site -->
-
-### Workspace
-
-The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links what a session reads from this checkout's `.claude/` into that directory, so a session started there reads the same configuration as one inside a worktree.
-
-<!-- tidemark-tasks-workspace -->
-
-| **Run** | **Task** | **What It Does** |
-|---|---|---|
-| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the `.claude` directory above the worktrees* |
-
-<!-- /tidemark-tasks-workspace -->
