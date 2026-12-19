@@ -254,7 +254,7 @@
                         "If Seavey Island's problem was geometry, other gauges with offshore pixels might share it.",
 
                     "figures":
-                        ["Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 59"],
+                        ["Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 60"],
 
                     "studies": []
                 },
@@ -943,7 +943,7 @@
                         "An anchor that moves shifts the datum of every gauge measured against it, with nothing in the record to show it.",
 
                     "figures":
-                        ["Cutler Farris Wharf has a median offset of 3.4 cm over its 71 passes, cycles 1 to 59"],
+                        ["Cutler Farris Wharf has a median offset of 3.4 cm over its 71 passes, cycles 1 to 60"],
 
                     "studies": []
                 },
@@ -1099,7 +1099,7 @@
 
                     "figures": [
                         "Bar Harbor has an RMSD of 6.3 cm over its 87 passes, cycles 1 to 60",
-                        "Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 59"
+                        "Portland has an RMSD of 8.6 cm over its 84 passes, cycles 1 to 60"
                     ],
 
                     "studies": []
