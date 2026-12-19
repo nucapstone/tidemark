@@ -21,12 +21,17 @@ describe('the fold beneath a widget', () => {
     expect(everyValue()).toBeNull()
   })
 
+  it('accepts a custom summary label when a caller names its own fold', () => {
+    const custom = mount(defineComponent({ setup: () => () => everyValue(() => [h('ul', 'items')], 'Every source’s notice in full') }))
+    expect(custom.get('summary').text()).toBe('Every source’s notice in full')
+  })
+
   it('stands a stamp beside the fold, leaving its summary free of any control', () => {
     const page = mount(defineComponent({ setup: () => () => everyValue(() => [h('table', 'every value')]) }), {
       global: { provide: { [STAMPED as symbol]: () => h('button', 'stamp') } }
     })
-    expect([page.element.className, page.find('.tm-values + button').text(), page.find('summary button').exists()])
-      .toStrictEqual(['tm-values-stamped', 'stamp', false])
+    expect([page.classes('tm-values-stamped'), page.find('.tm-values + button').text(), page.find('summary button').exists()])
+      .toStrictEqual([true, 'stamp', false])
   })
 })
 

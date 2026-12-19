@@ -4,11 +4,11 @@ table and the file `docs:render` writes from it and from the comparison the
 package ships.
 """
 
-from common.hooks import ROOT
-from polars       import col
-from pydantic     import ValidationError
-from pytest       import fixture, mark, param, raises
-from re           import search
+from common.repo import ROOT
+from polars      import col
+from pydantic    import ValidationError
+from pytest      import fixture, mark, param, raises
+from re          import search
 
 from tidemark.analysis.matchup.comparison import Comparison
 from tidemark.site.citations.schemas      import Bibliography

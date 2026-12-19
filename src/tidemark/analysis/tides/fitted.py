@@ -14,7 +14,7 @@ task run.
 from polars import DataFrame, col
 from utide  import hours_per_cycle
 
-from tidemark.analysis.matchup.comparison import ComparedTables
+from tidemark.analysis.matchup.comparison import ComparedTables, PORTLAND
 from tidemark.analysis.matchup.measures   import rms
 from tidemark.analysis.pipeline.promises  import Promises
 from tidemark.analysis.tides.frames       import CHECKED, ConstituentFrame, GapFrame, ModeledFrame, OutageFrame
@@ -23,6 +23,12 @@ from tidemark.site.docs.outputs           import Table
 from tidemark.site.identity.terminal      import Sheet
 from tidemark.sources.gauges.catalog      import Catalog
 from tidemark.sources.gauges.frames       import KEY
+
+FORE_RIVER = "Hohonu_tide_Fore_River_Portland_ME"
+"""
+The Fore River gauge's catalog key, contrasted beside Portland beneath the
+FES tide table.
+"""
 
 
 class Tides(ComparedTables):
@@ -41,6 +47,30 @@ class Tides(ComparedTables):
     outages      : OutageFrame
     references   : ReferenceFrame
     shortened    : ShortenedFrame
+
+    @property
+    def contrasted(self) -> str:
+        """
+        Writes the paragraph beneath the FES tide table noting where the
+        standard deviation stays near the Bass Strait range, where it
+        reaches several decimeters, and Fore River's departure beside
+        Portland's in millimeters to a tenth.
+        """
+        by_gauge = {
+            row[KEY]: row["deviation"] * 1000
+            for row in self.modeled.select(KEY, "deviation").to_dicts()
+        }
+
+        return (
+            "The standard deviation stays near the Bass Strait range at most "
+            "gauges on open water, and reaches several decimeters where the "
+            "gauge's tide departs from the tide at the samples a few kilometers "
+            "away, at the gauges up the Kennebec and Machias rivers, and at "
+            "Lindsey Brook, whose fit reads almost no tide. Fore River reaches "
+            f"{self.said(by_gauge[FORE_RIVER])} mm a few kilometers from "
+            f"Portland's {self.said(by_gauge[PORTLAND])} mm, a difference "
+            "neither the river nor the fit yet accounts for."
+        )
 
     @property
     def ledger(self) -> Sheet:

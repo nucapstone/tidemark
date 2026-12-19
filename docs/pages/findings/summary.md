@@ -55,7 +55,7 @@ The fit sets 16 of the 17 targets' elevations, 14 of them with the ends of the 9
 
 <!-- tidemark-summary-concluded -->
 
-14 of the 17 targets hold both ends of the 95% interval of their elevation within 5 cm of it, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 3 do not, 1 of them with no elevation to give. Whether each elevation matches a survey waits on [the comparison with the surveys](https://github.com/nucapstone/tidemark/issues/615).
+14 of the 17 targets hold both ends of the 95% interval of their elevation within 5 cm of it, the bar the survey protocol is designed to hold the total vertical uncertainty under[^baranes2026], and the other 3 do not, 1 of them with no elevation to give. Field-surveyed sensor elevations for these targets are not available to compare against, so direct accuracy against surveys rests on [Held-Out Accuracy at the Anchors](accuracy.md).
 
 <!-- /tidemark-summary-concluded -->
 
