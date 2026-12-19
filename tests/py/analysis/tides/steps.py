@@ -1,19 +1,22 @@
 """
-Pins the `checks` step of the tide fit, covering the record length it sets
-for each low-cost gauge whose fit it measures against NOAA's constants, the
-`modeled` step, covering the fitted tide less the FES tide at each gauge,
-the `heads` step, covering the gauges whose pixels it reads and what it
-hands `Heads`, and the `gomofs` step, covering the gauges it snapshots.
+Pins the `lengths` step of the tide fit, covering the record length it
+sets for each low-cost gauge whose fit the `checks` step measures against
+NOAA's constants, the `checks` step, covering the lengths it fits and when a
+rebuild reads it back, the `modeled` step, covering the fitted tide less the
+FES tide at each gauge, the `heads` step, covering the gauges whose pixels
+it reads and what it hands `Heads`, and the `gomofs` step, covering the
+gauges it snapshots.
 """
 
 from datetime import UTC, datetime
 from math     import sqrt
-from polars   import DataFrame
-from pytest   import MonkeyPatch, approx
+from polars   import DataFrame, concat
+from pytest   import MonkeyPatch, approx, fixture, mark
 from types    import SimpleNamespace
 
 from tidemark.analysis.matchup.frames  import TraceSchema
 from tidemark.analysis.pipeline.config import Head, HeadSource, Level, PipelineConfig, Span
+from tidemark.analysis.pipeline.graph  import Graph
 from tidemark.analysis.tides           import steps
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.ranges    import Extent
@@ -47,24 +50,14 @@ def test_a_gauge_whose_samples_all_lie_over_land_has_no_fes_tide():
     assert steps.modeled(traces).rows() == [(GMRI, approx(sqrt(0.02)), approx(0.2), 2)]
 
 
-def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
-    catalog     : Catalog,
-    monkeypatch : MonkeyPatch
-):
+@fixture(scope="module")
+def spanned() -> DataFrame:
     """
-    Asserts that `checks` sets each low-cost gauge's record as the days its
-    series holds between its first pass and its last, both ends included,
-    leaving out an anchor, a gauge the lab drops, a gauge whose series
-    holds no day among its passes, and a gauge whose series the fetch did
-    not keep.
+    Builds the instants of the passes over a low-cost gauge whose series
+    holds part of them, one the lab drops, one whose series holds none of
+    them, and an anchor.
     """
-    asked: list[dict[str, int]] = []
-    shown = SimpleNamespace(
-        references = DataFrame(),
-        shortened  = lambda lengths: asked.append(lengths) or DataFrame()
-    )
-    monkeypatch.setattr(steps, "gathered", lambda gauges, read: [read(shown)])
-    heights = DataFrame(
+    return DataFrame(
         {
             "station" : [FORE, FORE, FORE, GMRI, GMRI, JORDAN, NOAA, NOAA],
             "time"    : [
@@ -79,15 +72,25 @@ def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
             ]
         }
     )
+
+
+@fixture(scope="module")
+def snapshotted() -> list[SimpleNamespace]:
+    """
+    Builds the snapshot of each gauge's series, the days each holds beside a
+    gauge with no pass, leaving out a gauge the fetch did not keep.
+    """
     held = {
+        BATH   : (datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)),
         FORE   : (datetime(2025, 1, 3, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)),
         GMRI   : (datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)),
         JORDAN : (datetime(2025, 4, 1, tzinfo=UTC), datetime(2025, 5, 1, tzinfo=UTC)),
         NOAA   : (datetime(2020, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC))
     }
-    kept = [
+
+    return [
         SimpleNamespace(
-            paths  = [object()],
+            paths  = [f"{station}.parquet"],
             record = SimpleNamespace(
                 ranges  = SimpleNamespace(extent=Extent(first=first, last=last)),
                 station = station
@@ -96,15 +99,81 @@ def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
         for station, (first, last) in held.items()
     ]
 
-    steps.checks(
-        harmonics = SimpleNamespace(years=lambda station: []),
-        heights   = heights,
-        ratings   = SimpleNamespace(dropped=[GMRI]),
-        series    = kept,
-        stations  = catalog.stations
+
+def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
+    catalog     : Catalog,
+    snapshotted : list[SimpleNamespace],
+    spanned     : DataFrame
+):
+    """
+    Asserts that `lengths` sets each low-cost gauge's record as the days its
+    series holds between its first pass and its last, both ends included,
+    leaving out an anchor, a gauge the lab drops, a gauge with no pass,
+    a gauge whose series holds no day among its passes, and a gauge whose
+    series the fetch did not keep.
+    """
+    assert steps.lengths(
+        heights  = spanned,
+        ratings  = SimpleNamespace(dropped=[GMRI]),
+        series   = snapshotted,
+        stations = catalog.stations
+    ) == {FORE: 8}
+
+
+@mark.usefixtures("data")
+def test_a_rebuild_that_moves_no_length_computes_no_checks(
+    catalog     : Catalog,
+    monkeypatch : MonkeyPatch,
+    snapshotted : list[SimpleNamespace],
+    spanned     : DataFrame
+):
+    """
+    Asserts that a rebuild adding a pass inside every gauge's span computes
+    the `lengths` step again and reads `checks` back from the cache, while
+    one moving a gauge's last pass computes `checks` again.
+    """
+    monkeypatch.setattr(
+        steps,
+        "gathered",
+        lambda gauges, read: [read(
+            SimpleNamespace(
+                references = DataFrame(),
+                shortened  = lambda lengths: DataFrame()
+            )
+        )]
     )
 
-    assert asked == [{FORE: 8}]
+    def executed(*added: datetime) -> list[str]:
+        """
+        Computes the `checks` step over the passes `spanned` holds and a
+        pass over Fore River at each instant `added` names, and returns the
+        steps the run computed rather than read back.
+        """
+        graph = Graph.over(PipelineConfig())
+        graph.compute(
+            "checks",
+            overrides = {
+                "heights"  : concat(
+                    [
+                        spanned,
+                        DataFrame({"station": [FORE] * len(added), "time": added})
+                    ],
+                    how = "vertical_relaxed"
+                ),
+                "ratings"  : SimpleNamespace(dropped=[GMRI]),
+                "series"   : snapshotted,
+                "stations" : catalog.stations
+            }
+        )
+
+        return graph.executed
+
+    executed()
+
+    assert {"checks", "lengths"} & {*executed(datetime(2025, 1, 7, tzinfo=UTC))} == {
+        "lengths"
+    }
+    assert {"checks", "lengths"} <= {*executed(datetime(2025, 1, 20, tzinfo=UTC))}
 
 
 def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
@@ -127,6 +196,31 @@ def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
     assert steps.modeled(traces).rows() == [
         (FORE, approx(sqrt(0.005)), approx(0.15), 2)
     ]
+
+
+def test_the_checks_step_fits_each_record_the_lengths_step_takes(
+    catalog     : Catalog,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `checks` hands `ReferenceCheck.shortened` the record
+    lengths the `lengths` step takes, as they stand.
+    """
+    asked: list[dict[str, int]] = []
+    shown = SimpleNamespace(
+        references = DataFrame(),
+        shortened  = lambda lengths: asked.append(lengths) or DataFrame()
+    )
+    monkeypatch.setattr(steps, "gathered", lambda gauges, read: [read(shown)])
+
+    steps.checks(
+        harmonics = SimpleNamespace(years=lambda station: []),
+        lengths   = {FORE: 8, GMRI: 17},
+        series    = [],
+        stations  = catalog.stations
+    )
+
+    assert asked == [{FORE: 8, GMRI: 17}]
 
 
 def test_the_gomofs_step_snapshots_each_gauge_read_from_gomofs(data: object):
