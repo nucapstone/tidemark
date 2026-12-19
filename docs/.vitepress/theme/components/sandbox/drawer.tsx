@@ -1,14 +1,16 @@
+import type { Accordion }       from '@tidemark/kit/controls'
 import { DURATIONS, SINE }        from '@tidemark/kit/drawing'
 import { tv }                     from 'tailwind-variants/lite'
 import { withBase }               from 'vitepress'
 import type { ShallowRef, VNode } from 'vue'
 
 import { CARD, RENDITIONS } from '../../../lib/shared/preview/renditions.ts'
-import * as cabinet            from '../../../lib/shared/sandbox/cabinet.ts'
-import { dataFound }           from '../../../lib/shared/sandbox/replay.ts'
-import type { Stamped }        from '../../../lib/shared/sandbox/schemas.ts'
-import { mark }                from './pieces.tsx'
-import type { Reading }        from './readout.tsx'
+import * as cabinet           from '../../../lib/shared/sandbox/cabinet.ts'
+import { dataFound }          from '../../../lib/shared/sandbox/replay.ts'
+import { mark }               from './pieces.tsx'
+import type { Reading }       from './readout.tsx'
+
+type Stamped = cabinet.Drawer['visuals'][number]
 
 /**
  * A drawer's parts: a raised front under a hairline with its name on a label
@@ -76,11 +78,12 @@ const PARTS = tv({
  * lifts a visual onto the glass.
  */
 export interface Held {
-  lift    : (visual: Stamped, from?: HTMLElement) => void
-  lifted  : ShallowRef<Stamped>
-  open    : ShallowRef<string | null>
-  opened  : ReadonlySet<string>
-  reading : () => Reading
+  accordion : Accordion
+  lift      : (visual: Stamped, from?: HTMLElement) => void
+  lifted    : ShallowRef<Stamped>
+  open      : ShallowRef<string | null>
+  opened    : ReadonlySet<string>
+  reading   : () => Reading
 }
 
 /**
@@ -151,22 +154,16 @@ const piece = (held: Held, out: boolean, shown: boolean) => (visual: Stamped, at
  * holds beside its pull, over the tray it draws out to.
  */
 export function drawerOf(held: Held, drawer: cabinet.Drawer): VNode {
-  const out   = held.open.value === drawer.key
+  const out   = held.accordion.opens(drawer.key)
   const parts = PARTS({ out })
   return (
-    <section class={parts.drawer()} data-out={out ? '' : undefined}>
-      <button
-        aria-controls={`tm-cabinet-${drawer.key}`}
-        aria-expanded={out}
-        class={parts.front()}
-        onClick={() => { held.open.value = out ? null : drawer.key }}
-        type='button'
-      >
+    <section {...held.accordion.item(drawer.key)} class={parts.drawer()} data-out={out ? '' : undefined}>
+      <button {...held.accordion.trigger(drawer.key)} class={parts.front()}>
         <span class={parts.label()}><span class='caps'>{drawer.name}</span></span>
         <span class={parts.count()}>{`${drawer.visuals.length} ${drawer.visuals.length === 1 ? 'visual' : 'visuals'}`}</span>
         <span aria-hidden='true' class={parts.pull()} />
       </button>
-      <div class={parts.tray()} id={`tm-cabinet-${drawer.key}`} inert={!out}>
+      <div {...held.accordion.content(drawer.key, true)} class={parts.tray()} inert={!out}>
         <div class={parts.room()}>{drawer.visuals.map(piece(held, out, held.opened.has(drawer.key)))}</div>
       </div>
     </section>

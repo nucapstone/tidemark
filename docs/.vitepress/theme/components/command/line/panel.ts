@@ -1,3 +1,4 @@
+import { Tabs }                                          from '@tidemark/kit/controls'
 import { onClickOutside, useClipboard, useElementSize }      from '@vueuse/core'
 import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 
@@ -51,11 +52,13 @@ export class Panel {
   readonly chosen    = ref<commands.Chosen>({})
   readonly clipboard = useClipboard()
   readonly current   = shallowRef(NAMED.get(sentences.TABS[0]!.subcommand)!)
+  focusOption        : (() => void) | null = null
   readonly id        = useId()
   readonly opened    = ref<string | null>(null)
   readonly peeked    = shallowRef<Peek | null>(null)
   readonly ribbon    = ref('')
   readonly root      = ref<HTMLElement>()
+  readonly tabs      : Tabs
   readonly typing    = ref(false)
 
   readonly #size = useElementSize(this.root)
@@ -68,6 +71,15 @@ export class Panel {
 
   constructor() {
     this.chosen.value = commands.started(this.current.value)
+    this.tabs         = new Tabs(computed({
+      get : () => sentences.TABS.some(tab => tab.subcommand === this.current.value.name)
+        ? this.current.value.name
+        : null,
+      set : name => {
+        const next = name ? NAMED.get(name) : undefined
+        if (next) this.switched(next)
+      }
+    }), { label: 'Subcommands' })
     onClickOutside(this.root, () => this.close(false))
     watch([this.opened, this.chosen, this.peeked, this.#size.width], () => this.#draw(), { flush: 'post' })
   }

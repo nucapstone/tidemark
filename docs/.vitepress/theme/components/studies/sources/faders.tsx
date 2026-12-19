@@ -55,9 +55,9 @@ export const chartOf = ({ levels }: Mixer, across: number): VNode => {
  * The knob on a fader, the quantity its source enters, or a dot for
  * the source that enters none.
  */
-const knobOf = ({ grips, levels }: Mixer, focus: Focus): VNode => (
+const knobOf = ({ levels, sliders }: Mixer, focus: Focus): VNode => (
   <span
-    {...grips[focus].slider}
+    {...sliders[focus].thumb}
     class={['absolute top-4 grid size-32 -translate-x-1/2 place-items-center rounded-pill border-2 bg-raised shadow-knob outline-none focus-visible:focus-ring', TONES[focus].disc]}
     style={{ left: leftAt(levels[focus]) }}
   >
@@ -73,24 +73,21 @@ const knobOf = ({ grips, levels }: Mixer, focus: Focus): VNode => (
  */
 export const faderOf = (mixer: Mixer, focus: Focus, name: string, across: number): VNode => {
   const width = Math.max(120, across - 40 - 2 * KNOB)
-  const on    = mixer.held.value === focus
+  const on    = mixer.tabs.selected(focus)
   const wedged = (pen: string, style?: Record<string, string>, under = false): VNode => (
     <svg aria-hidden='true' class={['block h-40 w-full', under ? '' : 'absolute inset-0']} preserveAspectRatio='none' style={style} viewBox={`0 0 ${width} 40`}>
       <path class={[TONES[focus].pen, pen]} d={wedge(SHAPES[focus], width, 40)} vector-effect='non-scaling-stroke' />
     </svg>
   )
   return (
-    <div class='grid gap-6 @min-520:grid-cols-3 @min-520:items-center @min-520:gap-x-20' key={focus}>
+    <div {...mixer.sliders[focus].root} class='grid gap-6 @min-520:grid-cols-3 @min-520:items-center @min-520:gap-x-20' key={focus}>
       <button
-        aria-pressed={on}
+        {...mixer.tabs.trigger(focus)}
         class={[TAB, on ? ['font-600 text-ink', TONES[focus].disc, TONES[focus].veil] : 'border-l-transparent text-quiet hover:text-ink']}
-        onClick={() => { mixer.held.value = focus }}
-        type='button'
       >{name}</button>
       <div
-        {...mixer.grips[focus].track}
+        {...mixer.sliders[focus].track}
         class='relative mx-18 h-40 cursor-ew-resize @min-520:col-span-2'
-        ref={(element: unknown) => { if (element) mixer.tracks.set(focus, element as HTMLElement) }}
       >
         {wedged('stroke-1.5 opacity-40', undefined, true)}
         {wedged('stroke-2.5', { clipPath: `inset(0 ${percent(1 - mixer.levels[focus])} 0 0)` })}

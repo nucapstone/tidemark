@@ -25,15 +25,15 @@ describe('the climb of a pass', () => {
   test('opens on the last beat, reading the pass’s height on NAVD 88 at 2010.0', async () => {
     const widget = await still()
     const trace  = gauges.traceAt(gauges.tracedOf(STATION.value), PASS.value)
-    const rows   = widget.findAll('button[aria-pressed]')
-    expect(rows.map(row => row.attributes('aria-pressed'))).toStrictEqual(['false', 'false', 'false', 'true'])
+    const rows   = widget.findAll('button[role=tab]')
+    expect(rows.map(row => row.attributes('aria-selected'))).toStrictEqual(['false', 'false', 'false', 'true'])
     expect(widget.get('svg[role=img]').attributes('aria-label')).toContain(`the sea reads ${climb.cm(found.standsOf(trace).heights[4])} on NAVD 88 at 2010.0`)
   })
 
   test('steps the drawing to the beat a row names, the zero gliding to its level', async () => {
     const widget = await still()
-    await widget.findAll('button[aria-pressed]')[0]!.trigger('click')
-    expect(widget.findAll('button[aria-pressed]')[0]!.attributes('aria-pressed')).toBe('true')
+    await widget.findAll('button[role=tab]')[0]!.trigger('click')
+    expect(widget.findAll('button[role=tab]')[0]!.attributes('aria-selected')).toBe('true')
     expect(widget.get('svg[role=img]').attributes('aria-label')).toContain('from ITRF2014’s ellipsoid')
     expect(widget.get('svg[role=img]').html()).toContain('Zero')
   })

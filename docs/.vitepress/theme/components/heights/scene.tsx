@@ -1,5 +1,6 @@
-import * as svg                      from '@tidemark/kit/drawing'
-import type { CSSProperties, VNode } from 'vue'
+import { Tabs }                                  from '@tidemark/kit/controls'
+import * as svg                                  from '@tidemark/kit/drawing'
+import { type CSSProperties, type Ref, type VNode, computed } from 'vue'
 
 import * as marks                                                                    from '../../../lib/shared/drawing/marks.ts'
 import { tone }                                                                      from '../../../lib/shared/drawing/paint.ts'
@@ -11,6 +12,22 @@ import { LOOK, MATH }                                                           
  * The classes of a part that surfaces as the play-through reaches it.
  */
 export const SURFACES = 'motion-safe:animate-prose-surfaces'
+
+/**
+ * Builds the vertical tablist stepping the climb drawing across its four beats.
+ */
+export function useClimbTabs(beat: Ref<number>, opened: Ref<boolean>): Tabs {
+  return new Tabs(computed({
+    get : () => String(beat.value),
+    set : value => {
+      if (value === null) return
+      opened.value = true
+      beat.value   = Number(value)
+    }
+  }), { label: 'Steps to NAVD 88', orientation: 'vertical' })
+}
+
+export type ClimbTabs = Tabs
 
 /**
  * The delay of a part of the play-through, in beats of the declared travel time.

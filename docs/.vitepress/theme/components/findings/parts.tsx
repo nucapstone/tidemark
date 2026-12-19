@@ -1,4 +1,4 @@
-import { Grip }  from '@tidemark/kit/controls'
+import { Slider } from '@tidemark/kit/controls'
 import * as svg  from '@tidemark/kit/drawing'
 import { least } from 'd3-array'
 import { tv }    from 'tailwind-variants/lite'
@@ -69,20 +69,20 @@ export const PARTS = tv({
  */
 export class Scrub {
   readonly drawing = ref<SVGSVGElement>()
-  readonly grip    : Grip
+  readonly slider  : Slider
 
   readonly #scrubbing : Scrubbing
 
   constructor(at: Ref<number>, scrubbing: Scrubbing) {
     this.#scrubbing = scrubbing
-    this.grip       = new Grip(at, {
+    this.slider     = new Slider(at, {
       fromPointer : event => this.#nearest(event) ?? at.value,
       label       : scrubbing.label,
-      get max() { return Math.max(0, ...scrubbing.marks.value.map(([index]) => index)) },
-      min       : 0,
-      pans      : true,
-      step      : 1,
-      valueText : scrubbing.valueText
+      max         : () => Math.max(0, ...scrubbing.marks.value.map(([index]) => index)),
+      min         : 0,
+      pans        : true,
+      step        : 1,
+      valueText   : scrubbing.valueText
     })
   }
 
@@ -91,9 +91,10 @@ export class Scrub {
    * handlers beside a reach of the item nearest the pointer as it moves.
    */
   get plot(): Record<string, unknown> {
-    const [slider, track] = [this.grip.slider, this.grip.track]
+    const [thumb, track] = [this.slider.thumb, this.slider.track]
+    const thumbRef       = thumb.ref as ((element: unknown) => void) | undefined
     return {
-      ...slider,
+      ...thumb,
       ...track,
       class          : PARTS.plot(),
       onPointerleave : this.#scrubbing.release,
@@ -103,7 +104,7 @@ export class Scrub {
         if (index !== undefined) this.#scrubbing.hold(index)
       },
       ref : (element: Element | null) => {
-        slider.ref.value   = element as HTMLElement | null ?? undefined
+        thumbRef?.(element)
         this.drawing.value = element as SVGSVGElement | null ?? undefined
       }
     }

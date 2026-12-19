@@ -65,6 +65,7 @@ export const CommandLine = defineComponent({
       const slots = PARTS({ open: panel.folded.value })
       return (
         <div
+          {...panel.tabs.root}
           class={slots.base()}
           onFocusout={leave}
           onKeydown={escape}

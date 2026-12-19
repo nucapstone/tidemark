@@ -1,8 +1,8 @@
 import { Reach }                                from '@tidemark/kit/chrome'
-import { Stack }                                from '@tidemark/kit/controls'
+import { Stack, Tabs }                          from '@tidemark/kit/controls'
 import { useBrowserLocation }                   from '@vueuse/core'
 import { tv }                                   from 'tailwind-variants/lite'
-import { type PropType, type VNode, defineComponent, shallowRef, watch } from 'vue'
+import { type PropType, type VNode, computed, defineComponent, mergeProps, shallowRef, watch } from 'vue'
 
 import * as seals                               from '../../../lib/shared/data/seal.ts'
 import type { Sealed }                          from '../../../lib/shared/site/content-schemas.ts'
@@ -17,14 +17,14 @@ const LEDE = 'Each seal opens one source’s credit, its license, and what Tidem
  * widens its edge and fills its core, turning its drawing to the page's color.
  */
 const PAINT: seals.Paint = {
-  core    : { class: 'stroke-deep veil-deep/7 group-hover/seal:fill-tint group-aria-pressed/seal:fill-deep' },
-  edge    : { class: 'pen-deep group-aria-pressed/seal:stroke-2.6' },
+  core    : { class: 'stroke-deep veil-deep/7 group-hover/seal:fill-tint group-aria-selected/seal:fill-deep' },
+  edge    : { class: 'pen-deep group-aria-selected/seal:stroke-2.6' },
   hair    : { class: 'pen-quiet group-hover/seal:stroke-deep group-hover/seal:veil-deep/14' },
-  land    : { class: 'veil-deep/22 stroke-none group-aria-pressed/seal:veil-page/30' },
-  line    : { class: 'pen-deep group-aria-pressed/seal:stroke-page' },
+  land    : { class: 'veil-deep/22 stroke-none group-aria-selected/seal:veil-page/30' },
+  line    : { class: 'pen-deep group-aria-selected/seal:stroke-page' },
   rim     : { class: 'fill-ink font-numerals font-500 tabular-nums whitespace-pre' },
-  solid   : { class: 'solid-deep group-aria-pressed/seal:fill-page' },
-  surface : { class: 'pen-deep group-aria-pressed/seal:stroke-page' }
+  solid   : { class: 'solid-deep group-aria-selected/seal:fill-page' },
+  surface : { class: 'pen-deep group-aria-selected/seal:stroke-page' }
 }
 /**
  * The parts of the seals: the lede, the strip of seals over their short names,
@@ -58,13 +58,13 @@ const PARTS = tv({
 
     name: [
       'border-b-2 border-transparent pb-4 text-center caps text-balance',
-      'group-aria-pressed/seal:border-deep'
+      'group-aria-selected/seal:border-deep'
     ],
 
     pick: [
       'group/seal grid min-w-0 cursor-pointer content-start justify-items-center gap-10 rounded-10 border-0',
       'bg-transparent px-4 pt-8 pb-6 text-quiet hover:text-ink focus-visible:focus-ring',
-      'aria-pressed:text-ink @max-520:px-0'
+      'aria-selected:text-ink @max-520:px-0'
     ],
 
     strip: [
@@ -135,6 +135,33 @@ const record = (source: Sealed): VNode => {
  */
 const struck = (source: Sealed): string => seals.seal(source, `rim-${source.key}`, PAINT, seals.stamped)
 
+const sealButton = (
+  source : Sealed,
+  drawn  : string,
+  reach  : Reach<Sealed>,
+  tabs   : Tabs,
+  parts  : ReturnType<typeof PARTS>
+): VNode => (
+  <button
+    {...mergeProps(tabs.trigger(source.key), {
+      class          : parts.pick(),
+      onBlur         : reach.release,
+      onFocus        : () => { reach.hold(source) },
+      onPointerenter : () => { reach.hold(source) },
+      onPointerleave : reach.release
+    })}
+    key={source.key}
+  >
+    <svg
+      aria-hidden='true'
+      class={parts.seal()}
+      innerHTML={drawn}
+      viewBox={`0 0 ${seals.RIM.size} ${seals.RIM.size}`}
+    />
+    <span class={parts.name()}>{source.short}</span>
+  </button>
+)
+
 /**
  * The seals crediting each source whose license requires its credit, in one
  * strip under a lede, each over its short name. Reaching or pressing a seal
@@ -153,6 +180,13 @@ export const Seals = defineComponent({
     const reach    = new Reach(shallowRef(props.sealed[0]!))
     const location = useBrowserLocation()
     const drawn    = Object.fromEntries(props.sealed.map(source => [source.key, struck(source)]))
+    const tabs     = new Tabs(computed({
+      get : () => reach.picked.value.key,
+      set : key => {
+        const named = props.sealed.find(source => source.key === key)
+        if (named) reach.picked.value = named
+      }
+    }), { ids: { trigger: value => value }, label: 'The sources credited' })
     watch(() => location.value.hash, hash => {
       const named = props.sealed.find(({ key }) => hash === `#${key}`)
       if (named) reach.picked.value = named
@@ -160,23 +194,13 @@ export const Seals = defineComponent({
     return () => {
       const parts = PARTS()
       return (
-        <div class={parts.base()}>
+        <div {...tabs.root} class={parts.base()}>
           <p class={parts.lede()}>{LEDE}</p>
-          <div aria-label='The sources credited' class={parts.strip()} role='group'>
-            {props.sealed.map(source => (
-              <button {...reach.marks(source)} class={parts.pick()} id={source.key} key={source.key}>
-                <svg
-                  aria-hidden='true'
-                  class={parts.seal()}
-                  innerHTML={drawn[source.key]}
-                  viewBox={`0 0 ${seals.RIM.size} ${seals.RIM.size}`}
-                />
-                <span class={parts.name()}>{source.short}</span>
-              </button>
-            ))}
+          <div {...tabs.list} class={parts.strip()}>
+            {props.sealed.map(source => sealButton(source, drawn[source.key]!, reach, tabs, parts))}
           </div>
           <Stack aria-live='polite' shown={reach.shown.value.key}>
-            {{ default: () => props.sealed.map(record) }}
+            {{ default: () => props.sealed.map(source => <div {...tabs.panel(source.key, true)} key={source.key}>{record(source)}</div>) }}
           </Stack>
         </div>
       )

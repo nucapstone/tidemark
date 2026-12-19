@@ -1,26 +1,14 @@
-import { useMediaQuery, useResizeObserver }                            from '@vueuse/core'
-import { type DefaultTheme, useData }                                  from 'vitepress'
-import { type Ref, type VNode, defineComponent, reactive, ref, useId } from 'vue'
+import { useMediaQuery, useResizeObserver }                                      from '@vueuse/core'
+import { type DefaultTheme, useData }                                            from 'vitepress'
+import { type Ref, type VNode, defineComponent, mergeProps, reactive, ref, useId } from 'vue'
 
 import { FRONT_KEY, type Front }            from '../../../../lib/shared/site/content-schemas.ts'
 import { SOUNDINGS, STACKED, type Sounded } from '../../../../lib/shared/front/plate/schemas.ts'
 import { openerOf }                         from '../../../../lib/shared/site/routes.ts'
 import type { Held }                        from './live.tsx'
-import { sounding, useRising }              from './rising.ts'
-import { rungOf, staffOf }                  from './staff.tsx'
+import { useRising }                        from './rising.ts'
+import { type StaffTabs, rungOf, staffOf, useStaffTabs } from './staff.tsx'
 import * as windowing                       from './window.tsx'
-
-/**
- * Where each key a rung takes moves the water from the section at `index`,
- * where the rungs stand upward from the datum, so the up arrow reaches the
- * next section and the down arrow the one before.
- */
-const MOVES: Readonly<Record<string, (index: number) => number>> = {
-  ArrowDown : index => Math.max(0, index - 1),
-  ArrowUp   : index => Math.min(SOUNDINGS.length - 1, index + 1),
-  End       : () => SOUNDINGS.length - 1,
-  Home      : () => 0
-}
 
 /**
  * Tells whether a pointer is heading for the window beside the staff, from
@@ -43,47 +31,43 @@ function useHeading(): (event: MouseEvent) => boolean {
 
 /**
  * What each rung takes from a reader, by its index, as the handlers its link
- * carries. The lit rung alone sits in the tab order, and the arrow keys, Home,
- * and End move the water and the focus between the rungs. A pointer raises
- * the water after a rest, a longer one while it heads for the window, and on a
- * device that only touches a first press raises the water to its rung and a
- * press on the lit rung follows its link.
+ * carries. The lit rung alone sits in the tab order via `tabs`, and the arrow
+ * keys, Home, and End move the water and the focus between the rungs. A
+ * pointer raises the water after a rest, a longer one while it heads for the
+ * window, and on a device that only touches a first press raises the water to
+ * its rung and a press on the lit rung follows its link.
  *
  * Args:
  *   at     : Which section the water stands at.
  *   rising : The staff's water.
- *   staff  : The element the rungs stand in.
+ *   tabs   : The vertical tablist backing the rungs.
  *   touch  : Whether the reader's device only touches.
  */
 function useReaching(
   at     : Ref<number>,
   rising : ReturnType<typeof useRising>,
-  staff  : Ref<HTMLElement | undefined>,
+  tabs   : StaffTabs,
   touch  : Ref<boolean>
 ): (index: number) => Record<string, unknown> {
   const heading = useHeading()
-  return index => ({
-    onClick      : (event: MouseEvent) => {
-      if (!touch.value || index === at.value) return
-      event.preventDefault()
-      rising.reach(index)
-    },
-    onFocus      : () => { if (index !== at.value) rising.reach(index) },
-    onKeydown    : (event: KeyboardEvent) => {
-      const to = MOVES[event.key]?.(index)
-      if (to === undefined) return
-      event.preventDefault()
-      rising.reach(to)
-      staff.value?.querySelectorAll<HTMLElement>(sounding('rung'))[to]?.focus()
-    },
-    onMouseleave : rising.leave,
-    onMousemove  : (event: MouseEvent) => {
-      const aiming = heading(event)
-      if (touch.value || index === at.value) rising.leave()
-      else rising.rest(index, aiming)
-    },
-    tabindex     : index === at.value ? 0 : -1
-  })
+  return index => {
+    const slug = SOUNDINGS[index]!.slug
+    return mergeProps({
+      onClick: (event: MouseEvent) => {
+        if (!touch.value || index === at.value) return
+        event.preventDefault()
+        rising.reach(index)
+      }
+    }, tabs.trigger(slug, { link: true }), {
+      onFocus      : () => { if (index !== at.value) rising.reach(index) },
+      onMouseleave : rising.leave,
+      onMousemove  : (event: MouseEvent) => {
+        const aiming = heading(event)
+        if (touch.value || index === at.value) rising.leave()
+        else rising.rest(index, aiming)
+      }
+    })
+  }
 }
 
 /**
@@ -112,7 +96,8 @@ export const FirstSoundings = defineComponent({
     const touch                  = useMediaQuery('(hover: none)')
     const rising                 = useRising(staff, water, at, () =>
       stacked.value ? 0 : windowing.unstretched(framed.value!))
-    const reaching               = useReaching(at, rising, staff, touch)
+    const tabs                   = useStaffTabs(at, rising.reach)
+    const reaching               = useReaching(at, rising, tabs, touch)
     useResizeObserver(framed, rising.lay)
 
     return (): VNode => {
@@ -128,8 +113,8 @@ export const FirstSoundings = defineComponent({
       }
       // The staff stands in a bubble rather than laying one, since its water and ladder sit on its edge.
       return (
-        <div class='tr @container mt-24 grid grid-cols-2 gap-16 *:@max-832:col-span-full'>
-          <div class='tm-bubble'>{staffOf(staffed, at.value, rungs)}</div>
+        <div {...tabs.root} class='tr @container mt-24 grid grid-cols-2 gap-16 *:@max-832:col-span-full'>
+          <div class='tm-bubble'>{staffOf(staffed, at.value, rungs, tabs.list)}</div>
           {windowing.panelOf(opened, `${id}-today`, (slug, now) => { held[slug] = now }, touch.value)}
         </div>
       )

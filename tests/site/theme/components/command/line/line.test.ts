@@ -43,9 +43,9 @@ function typed(shown: VueWrapper): string {
 }
 
 describe('the tabs', () => {
-  test('opens on the first tab, pressed, and paints the panel in its hue', async () => {
+  test('opens on the first tab, selected, and paints the panel in its hue', async () => {
     const shown = await panel()
-    expect(shown.findAll('[aria-pressed="true"]').map(tab => tab.text())).toStrictEqual(['login earthdata'])
+    expect(shown.findAll('[role="tab"][aria-selected="true"]').map(tab => tab.text())).toStrictEqual(['login earthdata'])
     expect((shown.element as HTMLElement).style.getPropertyValue('--tm-hue'))
       .toBe(swatch('seacaller'))
   })
