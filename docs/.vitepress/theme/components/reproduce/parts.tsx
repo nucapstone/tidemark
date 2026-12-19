@@ -53,7 +53,7 @@ const CHIP = tv({
  */
 const DRESSED = {
   chip   : 'min-h-56 gap-10 py-10 pr-14 pl-12 unhinted',
-  detail : 'text-left whitespace-nowrap group-opened/chip:text-ink group-pointed/chip:text-ink',
+  detail : 'text-left whitespace-nowrap group-hot/chip:text-ink',
   group  : 'py-8',
   mark   : 'row-span-2',
   name   : 'gap-3',

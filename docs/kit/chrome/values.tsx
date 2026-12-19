@@ -76,6 +76,9 @@ export function everyValue(words?: () => VNode[], label = 'Every value as a tabl
   return stamp ? <div class='tm-values-stamped'>{fold}{stamp}</div> : fold
 }
 
+const BAR = 'tm-values-bar absolute top-1/2 left-1/2 h-1.5 w-8 -translate-1/2 rounded-1 bg-current '
+          + 'motion-safe:transition-transform motion-safe:duration-move'
+
 /**
  * The ring the summary opens on, holding a plus whose upright folds down into
  * a minus as the table opens, or as the control holding it in a group marks
@@ -87,7 +90,7 @@ export const ring = (): VNode => (
     aria-hidden='true'
     class='tm-values-ring relative size-18 flex-none rounded-10 border border-current/60 group-open/values:border-link group-open/values:bg-tint group-open/values:text-link motion-safe:transition-colors motion-safe:duration-move'
   >
-    <span class='tm-values-bar absolute top-1/2 left-1/2 h-1.5 w-8 -translate-1/2 rounded-1 bg-current motion-safe:transition-transform motion-safe:duration-move' />
-    <span class='tm-values-bar tm-values-upright absolute top-1/2 left-1/2 h-1.5 w-8 -translate-1/2 rotate-90 rounded-1 bg-current group-open/values:rotate-180 group-aria-expanded:rotate-180 motion-safe:transition-transform motion-safe:duration-move' />
+    <span class={BAR} />
+    <span class={[BAR, 'tm-values-upright rotate-90 group-open/values:rotate-180 group-aria-expanded:rotate-180']} />
   </span>
 )

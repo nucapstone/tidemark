@@ -55,26 +55,24 @@ const PARTS = tv({
     base   : 'tm-menu relative max-w-full',
     caret  : 'tm-menu-caret ml-auto size-10 flex-none fill-none stroke-current stroke-1.5 opacity-60 '
            + 'group-opened/chip:rotate-180 motion-safe:transition-transform motion-safe:duration-move',
-    chip   : 'group/chip tm-menu-chip flex w-full cursor-pointer items-center rounded-12 '
-           + 'border-0 raised-hue/14 text-left font-title text-16/1.25 text-ink '
-           + 'haloed-hue/45 focus-visible:focus-ring '
-           + 'motion-safe:transition motion-safe:duration-hover opened:raised-hue/20 opened:ring-1.5 '
-           + 'opened:ring-hue pointed:raised-hue/20 pointed:ring-1.5 pointed:ring-hue '
-           + 'base:min-h-40 base:gap-8 base:py-6 base:pr-12 base:pl-9',
-    detail : 'tm-menu-detail caps text-quiet base:leading-1.25',
-    group  : 'tm-menu-group sticky top-0 z-1 border-t border-rule px-12 caps text-quiet '
-           + 'raised-page/70 group-first/set:border-t-0 base:py-6',
+    chip   : 'group/chip tm-menu-chip flex min-h-40 w-full cursor-pointer items-center gap-8 rounded-12 '
+           + 'border-0 raised-hue/14 py-6 pr-12 pl-9 text-left font-title text-16/1.25 text-ink '
+           + 'haloed-hue/45 focus-visible:focus-ring motion-safe:transition '
+           + 'motion-safe:duration-hover hot:raised-hue/20 hot:ring-1.5 hot:ring-hue',
+    detail : 'tm-menu-detail caps leading-1.25 text-quiet',
+    group  : 'tm-menu-group sticky top-0 z-1 border-t border-rule px-12 py-6 caps text-quiet '
+           + 'raised-page/70 group-first/set:border-t-0',
     list   : 'tm-menu-list relative max-h-320 overflow-y-auto overscroll-contain focus:outline-none',
-    mark   : 'tm-menu-mark inline-flex flex-none base-child:block base-child:size-18 base-child:overflow-visible',
-    name   : 'tm-menu-name base:grid base:gap-3',
-    option : 'tm-menu-option grid cursor-pointer items-center border-l-2 '
-           + 'border-l-transparent font-title text-15/1.25 data-highlighted:border-l-hue '
+    mark   : 'tm-menu-mark inline-flex flex-none *:block *:overflow-visible child:size-18',
+    name   : 'tm-menu-name grid gap-3',
+    option : 'tm-menu-option grid min-h-32 cursor-pointer items-center gap-8 border-l-2 '
+           + 'border-l-transparent px-10 py-4 font-title text-15/1.25 data-highlighted:border-l-hue '
            + 'data-highlighted:raised-hue/10 motion-safe:transition-colors motion-safe:duration-hover '
-           + 'base:min-h-32 base:grid-cols-menu base:gap-8 base:px-10 base:py-4 on:base:raised-hue/16',
-    panel  : 'tm-menu-panel pointer-events-none absolute top-full left-0 z-20 mt-6 rounded-6 '
+           + 'base:grid-cols-menu on:base:raised-hue/16',
+    panel  : 'tm-menu-panel pointer-events-none absolute top-full left-0 z-20 mt-6 w-304 rounded-6 '
            + 'bg-raised opacity-0 shadow-lift outline-1 outline-rule menu-clip-shut '
            + 'motion-safe:menu-reveal opened:pointer-events-auto opened:opacity-100 '
-           + 'opened:menu-clip-open base:w-304',
+           + 'opened:menu-clip-open',
     prompt : 'tm-menu-prompt text-quiet',
     set    : 'group/set tm-menu-set',
     title  : 'tm-menu-title base:text-balance'
@@ -112,7 +110,7 @@ function reveal(row: HTMLElement | null, centered: boolean): void {
 const worded = (offered: Offered, dressed: Dressing, row = false): VNode[] => [
   <span class={[PARTS.title(), dressed.title]}>{offered.title ?? offered.label}</span>,
   ...offered.detail
-    ? [<span class={[PARTS.detail(), row ? 'base:text-right base:whitespace-nowrap' : '', dressed.detail]}>{offered.detail}</span>]
+    ? [<span class={[PARTS.detail(), row ? 'whitespace-nowrap base:text-right' : '', dressed.detail]}>{offered.detail}</span>]
     : []
 ]
 
