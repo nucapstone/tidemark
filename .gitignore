@@ -11,7 +11,7 @@ __pycache__/
 .dodsrc
 .urs_cookies
 
-.claude/settings.local.json
+.claude/
 .mcp.json
 
 docs/public/coverage*.json
@@ -26,5 +26,3 @@ node_modules/
 
 .vscode/
 .idea/
-
-!.claude/

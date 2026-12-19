@@ -5,11 +5,11 @@ folder named for its kind, that `tests/` holds no module at its top but
 `conftest.py`, and that the suite loads that conftest once.
 """
 
-from collections  import Counter
-from common.hooks import ROOT
-from pathlib      import Path
-from pytest       import Config, fixture
-from sys          import modules
+from collections import Counter
+from common.repo import ROOT
+from pathlib     import Path
+from pytest      import Config, fixture
+from sys         import modules
 
 TESTS = ROOT / "tests/py"
 

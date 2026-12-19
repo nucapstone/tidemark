@@ -6,7 +6,7 @@ in a clone of a scratch origin that holds each pull request's head under
 pull requests.
 """
 
-from common.hooks import Command, ROOT
+from common.repo  import Command, ROOT
 from common.tasks import IDENTITY, Placer
 from dataclasses  import dataclass
 from pathlib      import Path

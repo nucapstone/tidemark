@@ -6,7 +6,7 @@ checkout holding the task and the files its `sources` name, behind a
 stand-in for `prose` or `pytest` that records each call in the checkout.
 """
 
-from common.hooks import ROOT
+from common.repo  import ROOT
 from common.tasks import MISE, Placer
 from json         import loads
 from os           import environ
@@ -42,11 +42,10 @@ READS = {
     "site:weigh"     : {"bun.lock", "package.json"}
 }
 SOURCES = (
-    ".claude/a.py", ".mise/config.toml", "pyproject.toml",
-    "src/a.py", "tests/a.py", "uv.lock"
+    ".mise/config.toml", "pyproject.toml", "src/a.py", "tests/a.py", "uv.lock"
 )
 TESTED = (
-    ".claude/a.py", ".gitattributes", ".gitignore", ".github/a.yml", "CITATION.cff",
+    ".gitattributes", ".gitignore", ".github/a.yml", "CITATION.cff",
     "LICENSE.md", "docs/a.md", "docs/bun.lock", "docs/package.json",
     "pyproject.toml", "src/a.py", "tests/a.py", "uv.lock"
 )

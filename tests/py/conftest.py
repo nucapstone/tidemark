@@ -930,18 +930,16 @@ def waited(monkeypatch: MonkeyPatch) -> list[float]:
 def withhold(patch: MonkeyPatch, root: Path):
     """
     Clears every shell variable `Withheld` lists, where the docstring
-    of each group says what its variables hold, then points `HOME`,
-    `HOOKS_STATE_DIR`, and `HOOKS_SCRATCH_DIR` at empty directories made
-    under `root`, so a tool that falls back to `~` finds none of the
-    developer's files there, nothing reads or writes the advisory ledger a
-    real session keeps, and nothing sweeps the machine's own `/tmp`.
+    of each group says what its variables hold, then points `HOME` and
+    `TIDEMARK_SCRATCH_DIR` at empty directories made under `root`, so a tool
+    that falls back to `~` finds none of the developer's files there and
+    scratch clones never touch the machine's temporary directory.
     """
     for name in Withheld().names:
         patch.delenv(name, raising=False)
 
     # `mkdtemp` makes each directory without reading the entries beside it.
-    patch.setenv("HOOKS_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
-    patch.setenv("HOOKS_STATE_DIR", mkdtemp(dir=root, prefix="ledger"))
+    patch.setenv("TIDEMARK_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
     patch.setenv("HOME", mkdtemp(dir=root, prefix="home"))
 
 
