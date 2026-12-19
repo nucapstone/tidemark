@@ -67,6 +67,11 @@ describe('what the configuration adds to a page', () => {
       .toStrictEqual({ aside: false, outline: false, pageClass: 'tm-splash', title: 'Kept' })
   })
 
+  it('gives the talk page the full column beside the sidebar, with no On This Page, keeping its own keys', () => {
+    expect(added('background/talk.md', { title: 'Kept' })?.frontmatter)
+      .toStrictEqual({ aside: false, outline: false, title: 'Kept' })
+  })
+
   it('opens the Reproduce overview on a splash on top of what the drawing it places reads', () => {
     const walkthrough = { steps: [] }
     const reads       = { ...READS, walkthrough }

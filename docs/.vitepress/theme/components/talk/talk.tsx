@@ -18,20 +18,20 @@ const PARTS = tv({
   slots: {
     audio    : 'w-full min-w-0',
     base     : 'tr @container my-24',
-    caption  : 'grid min-h-160 content-center gap-8 rounded-12 border border-rule bg-raised p-16 @min-660:p-20',
+    caption  : 'grid min-h-160 content-center gap-8 rounded-12 border border-rule bg-raised p-16 @min-660:p-24 @min-832:p-40',
     chapter  : 'flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-8 rounded-8 '
              + 'border-0 border-l-3 px-8 py-6 text-left font-text text-16/1.35 hover:bg-tint focus-visible:focus-ring',
     chapters : 'm-0 list-none p-0',
-    deck     : 'grid min-w-0 content-start gap-12 @min-660:col-span-3 @min-1000:col-span-2',
+    deck     : 'grid min-w-0 content-start gap-12 @min-660:col-span-3 @min-832:col-span-2',
     figure   : 'relative m-0 grid min-w-0 gap-8',
     frame    : 'w-full! border border-grid @max-660:min-w-736',
-    grid     : 'grid grid-cols-1 items-start gap-16 @min-660:grid-cols-5 @min-1000:grid-cols-3',
+    grid     : 'grid grid-cols-1 items-start gap-16 @min-660:grid-cols-5 @min-832:grid-cols-3',
     line     : 'w-full cursor-pointer border-0 border-l-3 bg-transparent px-10 py-4 '
              + 'text-left text-16/1.6 hover:text-ink focus-visible:focus-ring',
     lines    : 'relative col-span-full m-0 max-h-304 list-none overflow-y-auto p-4',
     meta     : 'caps whitespace-nowrap text-quiet not-italic tabular-nums',
     quote    : 'm-0 font-text text-18/1.25 text-balance text-ink italic @min-660:text-24/1.25',
-    side     : 'grid min-w-0 gap-8 @min-660:col-span-2 @min-1000:col-span-1',
+    side     : 'grid min-w-0 gap-8 @min-660:col-span-2 @min-832:col-span-1',
     steps    : 'flex flex-wrap items-center gap-8',
     turn     : 'tm-button disabled:pointer-events-none disabled:opacity-40'
   }
@@ -214,7 +214,7 @@ export const RecordedTalk = defineComponent({
             </button>
             <ShareMoment audio={audio} />
           </div>
-          <ol {...fold.content()} aria-label='Transcript' class={PARTS.lines()} hidden={!open.value} ref={lines}>
+          <ol {...fold.content()} aria-label='Transcript' class={PARTS.lines()} ref={lines}>
             {open.value && transcript(spoken.value, playback.seek)}
           </ol>
         </div>

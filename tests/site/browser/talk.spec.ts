@@ -83,6 +83,17 @@ test('pans the figure with the keyboard on a phone without widening the page', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
+for (const width of [1280, 1920] as const) {
+  test(`sets the chapters beside the stage at ${width} px with no On This Page column`, async ({ page }) => {
+    await opened(page, PAGE, width)
+    await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
+    const figure   = (await page.locator('section[aria-label="The recorded talk"] figure').boundingBox())!
+    const chapters = (await page.getByRole('navigation', { name: 'Chapters' }).boundingBox())!
+    expect(chapters.x).toBeGreaterThan(figure.x + figure.width)
+    expect(chapters.y).toBeLessThan(figure.y + figure.height)
+  })
+}
+
 for (const width of WIDTHS) {
   test.describe(`at ${width} px`, () => {
     test('offers the recording and both tracks from the site\'s own origin', async ({ baseURL, page }) => {

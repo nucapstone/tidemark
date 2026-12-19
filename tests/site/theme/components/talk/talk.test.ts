@@ -6,7 +6,7 @@ import { type Ref, nextTick, shallowRef } from 'vue'
 import { RECORDING }    from '../../../../../docs/.vitepress/lib/shared/talk/recorded.ts'
 import { localTime }    from '../../../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { RecordedTalk } from '../../../../../docs/.vitepress/theme/components/talk/talk.tsx'
-import { test }         from '../../../common/harness/mounting.ts'
+import { frames, test } from '../../../common/harness/mounting.ts'
 
 const media  = vi.hoisted(() => ({
   currentTime : undefined as unknown as Ref<number>,
@@ -83,6 +83,8 @@ describe('the transcript', () => {
     await lines[5]!.trigger('click')
     expect(media.currentTime.value).toBe(RECORDING.lines[5]!.at)
     await toggle.trigger('click')
+    frames(1 / 60)
+    await nextTick()
     expect(list.attributes()).toHaveProperty('hidden')
   })
 
