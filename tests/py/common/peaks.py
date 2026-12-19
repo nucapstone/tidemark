@@ -1,34 +1,28 @@
 """
 Holds `baseline`, which resets the largest resident set a Linux process has
-held, `crowded`, which writes a samples file of many gauges, `read`, which
-reads the samples of every gauge such a file holds through `Measure.over`
-one gauge at a time, as the measurements step reads them, `held`, which
-reads them all at once, `gauged`, which saves the series of many gauges,
-`kept`, which pairs them holding every gauge's readings at once, `matched`,
-which pairs the passes over such gauges through the pairings step, and
-`growth`, which runs `read`, `held`, `kept`, or `matched` in a fresh
-interpreter, so the tests bounding the memory each step holds read the
-growth of that interpreter alone.
+held, `gauged`, which saves the series of many gauges, `kept`, which pairs
+them holding every gauge's readings at once, `matched`, which pairs the
+passes over such gauges through the pairings step, and `growth`, which runs
+`kept` or `matched` in a fresh interpreter, so the tests bounding the memory
+the pairings step holds read the growth of that interpreter alone.
 """
 
 from collections.abc     import Callable
 from common.interpreters import started
-from common.matchup      import GOOD, HEADLESS, TERMS, UNSCREENED, sampled
+from common.matchup      import GOOD, HEADLESS
 from common.series       import saved, utc
 from common.services     import FLAGGED, erddap_readings
 from datetime            import date, timedelta
 from numpy.random        import default_rng
 from os       import environ
 from pathlib  import Path
-from polars   import DataFrame, concat, lit, scan_parquet
+from polars   import DataFrame
 from re       import search
 from resource import RUSAGE_SELF, getrusage
 from sys      import platform
-from types    import SimpleNamespace
 from typing   import Any
 
 from tidemark.analysis.matchup           import steps
-from tidemark.analysis.matchup.measures  import Measure
 from tidemark.analysis.matchup.neighbors import Neighbors
 from tidemark.analysis.pipeline.config   import PipelineConfig, Span
 from tidemark.sources.gauges.frames      import KEY
@@ -56,28 +50,6 @@ def baseline() -> int:
         Path("/proc/self/clear_refs").write_text("5")
 
     return peak()
-
-
-def crowded(folder: Path, gauges: int) -> tuple[Path, int]:
-    """
-    Writes the samples of `gauges` gauges to one file under `folder`, each
-    gauge holding 50,000 copies of `TERMS`, through a streaming sink, one
-    gauge after another.
-
-    Returns:
-        The file's path beside the bytes Polars estimates its samples to
-        take once read.
-    """
-    gauge   = DataFrame([TERMS] * 50_000)
-    samples = folder / "samples.parquet"
-    concat(
-        [
-            gauge.lazy().with_columns(lit(f"Gauge_{each}").alias(KEY))
-            for each in range(gauges)
-        ]
-    ).sink_parquet(samples)
-
-    return samples, gauges * gauge.estimated_size()
 
 
 def gauged(gauges: int) -> int:
@@ -128,16 +100,6 @@ def growth(program: Callable[..., None], *args: object) -> int:
     return after - before
 
 
-def held(samples: str):
-    """
-    Reads every sample the file at `samples` holds into one frame at once,
-    and prints the largest resident set before and after.
-    """
-    print(baseline())
-    scan_parquet(samples).collect()
-    print(peak())
-
-
 def kept(gauges: int, root: str):
     """
     Runs `matched` while keeping every frame `ErddapSeries.frame` returns,
@@ -180,11 +142,8 @@ def peak() -> int:
     """
     Reads the largest resident set this process has held, in bytes, which
     `getrusage` reports on macOS and `/proc/self/status` on Linux. The
-    resident set leaves out the pages macOS's memory compressor holds, so on
-    a Mac under memory pressure a read holding every gauge's samples at once
-    passed the samples bound in 3 of 33 runs, growing by 0.558 to 0.699 of
-    what `held` grew by, which makes a pass on a loaded Mac weaker than one
-    on Linux.
+    resident set leaves out the pages macOS's memory compressor holds, which
+    makes a pass on a Mac under memory pressure weaker than one on Linux.
     """
     if platform == "darwin":
         return getrusage(RUSAGE_SELF).ru_maxrss
@@ -222,40 +181,3 @@ def placed(gauges: int, root: str) -> dict[str, Any]:
         "ratings" : Ratings(ratings=[]),
         "series"  : [Snapshot.of(ErddapSeries(station=each)) for each in stations]
     }
-
-
-def read(samples: str):
-    """
-    Reads the samples of every gauge the file at `samples` holds through
-    `Measure.over`, collecting each gauge's in turn with no pass screened
-    out, as `Measure.differences` collects them, and prints the largest
-    resident set before and after.
-    """
-    stations = (
-        scan_parquet(samples)
-        .select(KEY)
-        .unique()
-        .sort(KEY)
-        .collect()
-    )
-    print(baseline())
-
-    with Measure.over(
-        config  = PipelineConfig(),
-        heads   = HEADLESS,
-        ratings = Ratings(ratings=[]),
-        samples = SimpleNamespace(
-            paths  = [samples],
-            record = sampled(scan_parquet(samples))
-        ),
-        screened = UNSCREENED,
-        series   = [
-            SimpleNamespace(paths=[samples], record=ErddapSeries(station=station))
-            for station in stations[KEY]
-        ],
-        stations = stations
-    ) as measures:
-        for measure in measures:
-            measure.near.collect(engine="streaming")
-
-    print(peak())
