@@ -5,6 +5,7 @@ samples table in the store, from which `docs:render` writes the table the
 SWOT page sets under The Passes Kept and what the page's widget draws.
 """
 
+from functools     import reduce
 from polars        import DataFrame, Expr, Int64, col
 from pydantic      import BaseModel
 from scipy.spatial import KDTree
@@ -16,7 +17,7 @@ from tidemark.site.docs.outputs        import Table
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.swot.example     import Example
-from tidemark.sources.swot.frames      import GOOD, SampleSchema
+from tidemark.sources.swot.frames      import SampleSchema
 from tidemark.sources.swot.samples     import Samples
 
 
@@ -115,7 +116,7 @@ class Product(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The three products the fetch keeps, beside the samples each holds around
-    the gauge `STATION` names on the pass `Example` draws there, whose Level
+    the gauge `STATION` names on the pass `drawn` takes there, whose Level
     3 file was read through AVISO's service and whose two Level 2 files
     through PO.DAAC's.
 
@@ -124,6 +125,13 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     band of the height is one they admit and the Expert ones in any band.
     A Level 3 sample is drawn at `ssha_unfiltered`, where `quality_flag` is
     one `GOOD` names.
+    """
+
+    NARROWEST: ClassVar[tuple[int, int]] = (4_000, 3_200)
+    """
+    The narrowest map the widget draws, a phone's, west to east and south to
+    north, in meters, with the gauge at its middle, which every wider map
+    holds.
     """
 
     SERVED: ClassVar[dict[Level, str]] = {
@@ -180,8 +188,8 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     middle: float
     """
     The middle of the Level 2 scale in meters above the ellipsoid, the median
-    of every Level 2 Unsmoothed sample `Example.RADIUS` of the gauge holds,
-    whereas the Level 3 scale's middle is zero.
+    of every Level 2 Unsmoothed sample the pass holds within `Example.RADIUS`
+    of the gauge, whereas the Level 3 scale's middle is zero.
     """
 
     number: int
@@ -201,14 +209,15 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         them.
 
         Returns:
-            Every field beside the span, the steps, and the view the widget
-            draws its colors and its map by.
+            Every field beside the span, the steps, and the widest and
+            narrowest views the widget draws its colors and its maps by.
         """
         return {
             **self.model_dump(mode="json"),
-            "span"  : self.SPAN,
-            "steps" : self.STEPS,
-            "view"  : self.VIEW
+            "narrowest" : self.NARROWEST,
+            "span"      : self.SPAN,
+            "steps"     : self.STEPS,
+            "view"      : self.VIEW
         }
 
     @property
@@ -228,61 +237,89 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         )
 
     @classmethod
-    def drawn(cls, example: Example, catalog: Catalog | None = None) -> Self | None:
+    def drawn(cls, catalog: Catalog | None = None) -> Self | None:
         """
-        Draws the products out of the store, each one's samples out of the
-        samples table, on the pass `example` holds at the gauge.
+        Draws the products out of the store, each one's samples out of
+        the samples table, on the gauge's pass nearest the median of its
+        heights, as `Example.ranked` ranks them, among the passes on which
+        every product holds a sample within `NARROWEST`, its edge included.
 
         Args:
-            example: The pass drawn at each gauge.
             catalog: The gauges, or nothing to take the catalog the package
                      ships.
 
         Returns:
             The products, or `None` where the store holds no part of one of
-            them or no sample of one on the pass, as in a clone that has
-            fetched none or fetched Level 2 alone.
+            them or no pass at the gauge holding a sample of each on the
+            map, as in a clone that has fetched none or fetched Level 2
+            alone.
         """
-        if cls.STATION not in example.stations:
+        catalog = catalog or Catalog.shipped()
+        config  = PipelineConfig()
+        table   = Samples.over(catalog, config)
+        l2, l3  = (
+            {
+                expression.meta.output_name(): expression
+                for expression in SampleSchema.selected(config, level)
+            }
+            for level in (Level.L2, Level.L3)
+        )
+        fetches = (
+            (table.expert, l2["height_ellipsoid"], l2["surface"]),
+            (table.unsmoothed, l2["height_ellipsoid"], l2["surface"] & l2["quality"]),
+            (table.level3, "ssha_unfiltered", l3["quality"])
+        )
+
+        if not all(fetch.passes for fetch, _, _ in fetches):
             return None
 
-        catalog  = catalog or Catalog.shipped()
-        config   = PipelineConfig()
-        pictured = example.document(catalog, cls.STATION)
-        station  = catalog.stations.filter(col(KEY) == cls.STATION)
-        table    = Samples.over(catalog, config)
-        around   = (
+        station = catalog.rated.filter(col(KEY) == cls.STATION)
+        ranked  = Example.ranked(catalog, station).collect(engine="streaming")
+        around  = (
             table.near(Example.RADIUS, station, table.tables)
-                 .filter(
-                     cycle_number = pictured["cycle"],
-                     pass_number  = pictured["number"]
-                 )
+                 .join(ranked.lazy(), how="semi", on=Example.KEYS)
                  .sort("time", "cross_track_distance")
                  .collect(engine="streaming")
         )
-        water  = col("ancillary_surface_classification_flag").is_in(config.surfaces)
-        band   = col(config.height.band).is_in(config.quality_flag.admitted)
-        level2 = SampleSchema.rebuilt(config, Level.L2)
-        held   = {
+        candidates = {
             fetch: around.filter(fetch.rows, kept).select(
+                *Example.KEYS,
                 "east",
                 "north",
                 value = value
             ).drop_nulls()
-            for fetch, value, kept in (
-                (table.expert, level2, water),
-                (table.unsmoothed, level2, water & band),
-                (table.level3, "ssha_unfiltered", col("quality_flag").is_in(GOOD))
-            )
+            for fetch, value, kept in fetches
         }
+        grids = {fetch: Variant.SPACING // fetch.variant.stride for fetch in candidates}
+        shown = reduce(
+            lambda passes, frame: passes.join(
+                frame.filter(cls.reaching(cls.NARROWEST)),
+                how            = "semi",
+                maintain_order = "left",
+                on             = Example.KEYS
+            ),
+            candidates.values(),
+            ranked
+        )
 
-        if any(frame.is_empty() or not fetch.passes for fetch, frame in held.items()):
+        if shown.is_empty():
             return None
 
+        pictured = (
+            Example.held(catalog, shown.head(1).lazy(), station)
+                   .document(catalog, cls.STATION)
+        )
+        held = {
+            fetch: frame.filter(
+                cycle_number = pictured["cycle"],
+                pass_number  = pictured["number"]
+            ).select("east", "north", "value")
+            for fetch, frame in candidates.items()
+        }
         middle = held[table.unsmoothed]["value"].median()
         spots  = held[table.unsmoothed].select("east", "north")
         away   = KDTree(held[table.level3].select("east", "north")).query(spots)[0]
-        fine   = Variant.SPACING // Variant.UNSMOOTHED.stride
+        fine   = grids[table.unsmoothed]
 
         return cls(
             cross  = pictured["grid"]["cross"],
@@ -298,7 +335,7 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             ),
             products = [
                 Product(
-                    grid  = (grid := Variant.SPACING // fetch.variant.stride),
+                    grid  = grids[fetch],
                     level = fetch.level,
                     name  = fetch.kind,
                     part  = round(
@@ -316,7 +353,7 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                                     - (middle if fetch.level is Level.L2 else 0)
                                 )
                             ),
-                            grid
+                            grids[fetch]
                         ).to_dict(as_series=False)
                     ),
                     served = cls.SERVED[fetch.level]
@@ -324,6 +361,17 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                 for fetch, frame in held.items()
             ]
         )
+
+    @staticmethod
+    def reaching(view: tuple[int, int], slack: int = 0) -> list[Expr]:
+        """
+        Keeps the samples within `slack` meters of a map spanning `view`
+        meters west to east and south to north around the gauge.
+        """
+        return [
+            col(axis).abs() <= span / 2 + slack
+            for axis, span in zip(("east", "north"), view, strict=True)
+        ]
 
     @classmethod
     def stepped(cls, off: Expr) -> Expr:
@@ -342,7 +390,7 @@ class Products(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         the widget draws, so a cell reaching into the map from past its edge
         is drawn, with each place in whole meters.
         """
-        return frame.filter(
-            col("east").abs() <= cls.VIEW[0] / 2 + grid,
-            col("north").abs() <= cls.VIEW[1] / 2 + grid
-        ).with_columns(col("east", "north").round().cast(Int64))
+        return (
+            frame.filter(cls.reaching(cls.VIEW, grid))
+                 .with_columns(col("east", "north").round().cast(Int64))
+        )
