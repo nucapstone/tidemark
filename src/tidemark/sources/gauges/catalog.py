@@ -26,6 +26,7 @@ from tidemark.analysis.pipeline.config import Days
 from tidemark.site.docs.outputs        import Table
 from tidemark.site.identity.terminal   import Failure, Item, Notice, Sheet, documented, relative
 from tidemark.sources.gauges.frames    import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
+from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.schemas import (
     CoopsRoster,
     CoopsSensors,
@@ -226,6 +227,13 @@ class Catalog(BaseModel, extra="forbid"):
                 )
                 .to_dicts()
         )
+
+    @property
+    def rated(self) -> StationFrame:
+        """
+        Narrows the table to the gauges the shipped ratings do not drop.
+        """
+        return self.stations.filter(~col(KEY).is_in(Ratings.shipped().dropped))
 
     @property
     def unsurveyed(self) -> StationFrame:

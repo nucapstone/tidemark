@@ -652,14 +652,20 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def pinnable(self) -> LazyFrame:
         """
-        Reads every reading the ranges hold that `reached` keeps, through
-        the columns `pinning` selects.
+        Reads every reading the ranges hold that `reached` keeps, one row
+        per reading as `distinct` keeps them, through the columns `pinning`
+        selects.
+
+        A copy or an earlier revision of a reading the ranges still hold
+        drops out as `distinct` drops it. Until a pin is taken, the frame
+        reads only the schema each range's file declares.
         """
-        return (
-            self.ranges.scanned(self.ranges.held)
-                .filter(self.reached)
-                .select(self.pinning)
-        )
+        readings = self.ranges.scanned(self.ranges.held).filter(self.reached)
+
+        return readings.map_batches(
+            self.distinct,
+            schema = self.distinct(readings.clear().collect()).schema
+        ).select(self.pinning)
 
     @property
     def pinned(self) -> Pinned | None:
