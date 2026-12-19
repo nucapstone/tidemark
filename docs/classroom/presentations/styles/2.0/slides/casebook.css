@@ -4,7 +4,7 @@
 @utility tk-casebook {
   & .tk-cb-pen {
     fill            : none;
-    stroke          : var(--toronto);
+    stroke          : var(--tm-toronto);
     stroke-linecap  : round;
     stroke-linejoin : round;
   }

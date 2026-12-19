@@ -14,7 +14,7 @@ export const HUE = {
   celadon : 'fill:var(--tm-celadon-text)!important',
   page    : 'fill:var(--tm-page)!important',
   quiet   : 'fill:var(--tm-quiet)!important',
-  toronto : 'fill:var(--toronto-text)!important'
+  toronto : 'fill:var(--tm-deep)!important'
 } as const
 
 /**
@@ -128,7 +128,7 @@ export const ICON = {
     const group = sc.g({ transform: `scale(${scale})` }, parent)
     const craft = site.craft(group, 0.36)
     for (const part of craft.querySelectorAll<SVGElement>('path,rect')) {
-      part.style.cssText = inverse ? 'fill:var(--toronto);stroke:var(--tm-page);stroke-width:5' : 'stroke-width:5'
+      part.style.cssText = inverse ? 'fill:var(--tm-toronto);stroke:var(--tm-page);stroke-width:5' : 'stroke-width:5'
     }
     return group
   }
@@ -161,7 +161,7 @@ export function tag(sc: Scene, parent: Element, xr: number, y: number, words: st
  */
 export function badge(sc: Scene, parent: Element, x: number, y: number, ok: boolean, r = 11): void {
   const group = sc.g({ transform: `translate(${x} ${y})` }, parent)
-  sc.el('circle', { r, style: `fill:var(--${ok ? 'toronto' : 'tm-apricot'});stroke:var(--tm-page);stroke-width:2.5` }, group)
+  sc.el('circle', { r, style: `fill:var(--${ok ? 'tm-toronto' : 'tm-apricot'});stroke:var(--tm-page);stroke-width:2.5` }, group)
   const k = r / 11
   const d = ok ? `M${-5 * k} 0L${-1.5 * k} ${4 * k}L${5.5 * k} ${-4 * k}` : `M${-4 * k} ${-4 * k}L${4 * k} ${4 * k}M${4 * k} ${-4 * k}L${-4 * k} ${4 * k}`
   stroke(sc, group, d, 'stroke:var(--tm-page)', 2.6)

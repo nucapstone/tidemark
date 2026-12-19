@@ -133,9 +133,36 @@ describe('listening from the keyboard', () => {
     expect(document.activeElement).toBe(toggle.element)
     expect(talk.get('div[aria-live="polite"]').text()).toBe(RECORDING.lines[2]!.words)
   })
+
+  test('silences caption live announcements while playing and restores them on pause', async () => {
+    const talk = mounted(RECORDING.lines[2]!.at, true)
+    expect(talk.get('div[aria-live]').attributes('aria-live')).toBe('off')
+    media.playing.value = false
+    await nextTick()
+    expect(talk.get('div[aria-live]').attributes('aria-live')).toBe('polite')
+  })
 })
 
 describe('sharing a moment', () => {
+  test('refreshes the shown share address on seek and pause rather than every timeupdate', async () => {
+    const talk  = mounted(0, true)
+    await nextTick()
+    let at = 0
+    const audio = talk.get('audio').element
+    Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => at, set: (v: number) => { at = v } })
+    const shown = (): string => talk.find('span.wrap-anywhere').text()
+    const send  = async (time: number, event: string): Promise<string> => {
+      at = time
+      audio.dispatchEvent(new Event(event))
+      await nextTick()
+      return shown()
+    }
+    expect(shown()).toBe(new URL('#t=0', location.href).href)
+    expect(await send(14, 'timeupdate')).toBe(new URL('#t=0', location.href).href)
+    expect(await send(14, 'pause')).toBe(new URL('#t=14', location.href).href)
+    expect(await send(27, 'seeked')).toBe(new URL('#t=27', location.href).href)
+  })
+
   test('copies the native playhead under the page base, confirming only after the write', async () => {
     history.replaceState(null, '', '/under/background/talk?from=site#t=1')
     const pending = Promise.withResolvers<void>()

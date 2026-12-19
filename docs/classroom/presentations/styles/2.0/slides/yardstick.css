@@ -20,7 +20,7 @@
 
   & .tk-ys-water {
     fill           : none;
-    stroke         : var(--toronto);
+    stroke         : var(--tm-toronto);
     stroke-linecap : round;
   }
 
@@ -35,9 +35,9 @@
     stroke : var(--tm-rule);
   }
 
-  & .tk-ys-sea { fill: color-mix(in srgb, var(--toronto) 14%, transparent); }
+  & .tk-ys-sea { fill: color-mix(in srgb, var(--tm-toronto) 14%, transparent); }
 
-  & .tk-ys-band { fill: color-mix(in srgb, var(--toronto) 9%, transparent); }
+  & .tk-ys-band { fill: color-mix(in srgb, var(--tm-toronto) 9%, transparent); }
 
   & .tk-ys-staff {
     fill         : var(--tm-page);
@@ -46,8 +46,8 @@
   }
 
   & .tk-ys-wing {
-    fill         : color-mix(in srgb, var(--toronto) 30%, var(--tm-page));
-    stroke       : var(--toronto);
+    fill         : color-mix(in srgb, var(--tm-toronto) 30%, var(--tm-page));
+    stroke       : var(--tm-toronto);
     stroke-width : 2;
   }
 

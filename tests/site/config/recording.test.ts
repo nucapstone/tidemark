@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { recorded, talkDefines } from '../../../docs/.vitepress/lib/config/recording.ts'
 import { projectFacts }          from '../../../docs/.vitepress/lib/shared/site/manifest.ts'
 import { RECORDING }             from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
-import { TRACKS }                from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
+import { TALK_SHEET, TRACKS }    from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
 import { NAMES }                 from '../../../docs/.vitepress/theme/components/talk/stops.ts'
 import { test }                  from '../common/harness/checkout.ts'
 
@@ -49,6 +49,17 @@ describe('the recording\'s tracks', () => {
   it('serves the captions, a cue for each line of the transcript', async () => {
     const { body } = await requested(`/tidemark/${TRACKS.captions}`)
     expect(String(body[0]).match(/-->/gu)).toHaveLength(RECORDING.lines.length)
+  })
+
+  it('serves the compiled 2.0 talk sheet on its own with no undefined palette tokens', async () => {
+    const { body, header } = await requested(`/tidemark/${TALK_SHEET}`)
+    const css              = String(body[0])
+    expect(header).toStrictEqual(['Content-Type', 'text/css; charset=utf-8'])
+    expect(css).toContain('.tk-frame')
+    expect(css).toContain('.tk-is-toronto')
+    expect(css).toContain('var(--tm-deep)')
+    expect(css).not.toContain('@utility')
+    expect(css).not.toMatch(/var\(--(?:toronto|toronto-text|apricot|celadon|tm-font-mono)\b/u)
   })
 
   it('passes on every request for anything but a track', async () => {

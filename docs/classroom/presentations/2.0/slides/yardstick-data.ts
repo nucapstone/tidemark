@@ -15,7 +15,7 @@ import { EASE }      from './timeline.ts'
  * properties a drawn part reads its fill and its text from.
  */
 export const HUES = [
-  '--ys:var(--toronto);--ys-text:var(--toronto-text)',
+  '--ys:var(--tm-toronto);--ys-text:var(--tm-deep)',
   '--ys:var(--tm-celadon);--ys-text:var(--tm-celadon-text)',
   '--ys:var(--tm-apricot);--ys-text:var(--tm-apricot-text)',
   '--ys:var(--tm-ube);--ys-text:var(--tm-ube-text)',

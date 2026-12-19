@@ -24,10 +24,10 @@ const VIEW  = [{ latitude: 45.0, longitude: -70.85 }, { latitude: 43.0, longitud
  */
 export function overpass(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
-  const swath = sc.el('path', { d: `M${x0} ${OPEN + 30}L${x0 + 40} ${OPEN + 30}L${x1} ${OPEN - 34}L${x1 - 40} ${OPEN - 34}Z`, style: `fill:${mix(22, 'var(--toronto)')}` }, group)
+  const swath = sc.el('path', { d: `M${x0} ${OPEN + 30}L${x0 + 40} ${OPEN + 30}L${x1} ${OPEN - 34}L${x1 - 40} ${OPEN - 34}Z`, style: `fill:${mix(22, 'var(--tm-toronto)')}` }, group)
   const spots = [[x0 + 70, OPEN + 12], [x0 + 150, OPEN - 18]] as const
-  const rings = spots.map(([cx, cy]) => sc.el('circle', { cx, cy, r: 10, style: 'fill:var(--tm-page);stroke:var(--toronto);stroke-width:4' }, group))
-  const harbor = sc.el('circle', { cx: spots[1][0], cy: spots[1][1], r: 6, style: 'fill:var(--toronto)' }, group)
+  const rings = spots.map(([cx, cy]) => sc.el('circle', { cx, cy, r: 10, style: 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:4' }, group))
+  const harbor = sc.el('circle', { cx: spots[1][0], cy: spots[1][1], r: 6, style: 'fill:var(--tm-toronto)' }, group)
   return {
     paint(now: number): void {
       const at = SAID.partner
@@ -47,7 +47,7 @@ export function leveling(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const base  = LEVEL + 34
   const stair = `M${map} ${base}H${map + 44}V${LEVEL + 10}H${map + 92}V${LEVEL - 14}H${map + 140}V${LEVEL - 38}H${map + 176}`
-  const gap   = sc.el('path', { d: `${stair}V${base}H${map}Z`, style: `fill:${mix(30, 'var(--apricot)')}` }, group)
+  const gap   = sc.el('path', { d: `${stair}V${base}H${map}Z`, style: `fill:${mix(30, 'var(--tm-apricot)')}` }, group)
   stroke(sc, group, `M${map} ${base}H${map + 176}`, `stroke:${mix(45, 'var(--tm-ink)')}`, 2, { 'stroke-dasharray': '6 6' })
   const steps = stroke(sc, group, stair, 'stroke:var(--tm-ink)', 3.5, { pathLength: 1 })
   return {
@@ -72,8 +72,8 @@ export function pinned(sc: Scene, parent: Element, r: Row, at: number) {
   ch.group.setAttribute('clip-path', `url(#${clip.id})`)
   group.append(ch.group)
   const [px, py] = ch.P(gauges.BY_STATION.get(r.station!)!)
-  const ring = sc.el('circle', { cx: fx(px), cy: fx(py), fill: 'none', r: 9, stroke: 'var(--toronto)', 'stroke-width': 3 }, group)
-  const pin  = sc.el('circle', { cx: fx(px), cy: fx(py), r: 6, style: 'fill:var(--toronto)' }, group)
+  const ring = sc.el('circle', { cx: fx(px), cy: fx(py), fill: 'none', r: 9, stroke: 'var(--tm-toronto)', 'stroke-width': 3 }, group)
+  const pin  = sc.el('circle', { cx: fx(px), cy: fx(py), r: 6, style: 'fill:var(--tm-toronto)' }, group)
   return {
     paint(now: number): void {
       alpha(ch.group, run(now, at - 0.3, 0.5))

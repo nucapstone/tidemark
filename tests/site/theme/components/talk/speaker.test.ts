@@ -115,10 +115,15 @@ describe('the recording’s voice', () => {
     const unsupported = document.createElement('audio')
     Object.defineProperty(unsupported, 'captureStream', { value: undefined })
     const first  = recordedVoice(unsupported)!
+    const routed = sound.contexts.at(-1)!
+    const resume = vi.spyOn(routed, 'resume')
+    Object.defineProperty(routed, 'state', { configurable: true, value: 'suspended' })
     first.close()
     const second = recordedVoice(unsupported)!
     second.close()
-    expect(sound.nodes(sound.contexts.at(-1)!, 'MediaElementAudioSourceNode')).toHaveLength(1)
+    expect(resume).toHaveBeenCalledOnce()
+    expect(second.voice).toBe(first.voice)
+    expect(sound.nodes(routed, 'MediaElementAudioSourceNode')).toHaveLength(1)
     expect(recordedVoice(Object.assign(player, { captureStream: () => { throw new Error('Unavailable') } }))).toBeUndefined()
     expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
   })

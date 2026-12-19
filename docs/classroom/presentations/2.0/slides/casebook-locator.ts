@@ -77,10 +77,10 @@ export function locator(sc: Scene) {
     const [px, py] = ch.P(place0)
     const pin = sc.g({}, group)
     target(sc, pin, px, py, 7)
-    const check = sc.el('circle', { cx: px, cy: py, r: 4, style: 'fill:var(--toronto)' }, pin)
+    const check = sc.el('circle', { cx: px, cy: py, r: 4, style: 'fill:var(--tm-toronto)' }, pin)
     return { check, pin, px, py }
   })
-  const ring  = sc.el('circle', { cx: 0, cy: 0, fill: 'none', r: 16, stroke: 'var(--toronto)', 'stroke-width': 3 }, group)
+  const ring  = sc.el('circle', { cx: 0, cy: 0, fill: 'none', r: 16, stroke: 'var(--tm-toronto)', 'stroke-width': 3 }, group)
   const spots: Pins = pins.map(({ px, py }) => [px, py])
   return {
     paint(now: number): void {

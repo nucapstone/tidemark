@@ -1,30 +1,17 @@
-import { tv }                                                                 from 'tailwind-variants/lite'
-import { withBase }                                                           from 'vitepress'
+import { tv }                                                                  from 'tailwind-variants/lite'
+import { withBase }                                                            from 'vitepress'
 import { type VNode, computed, defineComponent, onMounted, ref, useId, watch } from 'vue'
 
-import { SLIDES }                     from '../../../../classroom/presentations/2.0/talk/slides.ts'
+import { linked }                     from '../../../lib/shared/site/sheets.ts'
 import { RECORDING }                  from '../../../lib/shared/talk/recorded.ts'
-import { addressOf, chapters }        from '../../../lib/shared/talk/recording.ts'
-import { FOLDER, TRACKS }             from '../../../lib/shared/talk/tracks.ts'
+import { FOLDER, TALK_SHEET, TRACKS } from '../../../lib/shared/talk/tracks.ts'
 import { type Playback, usePlayback } from './playback.ts'
+import { ShareMoment }                from './share.tsx'
 import { useStage }                   from './stage.ts'
-import { NAMES, STOPS, indexOfStop }  from './stops.ts'
+import * as stops                     from './stops.ts'
 
 /** Chapter times in minutes and whole seconds. */
 const clock = (at: number): string => `${Math.floor(at / 60)}:${String(Math.floor(at % 60)).padStart(2, '0')}`
-
-/** Transcript lines grouped by slide, keeping their place in the recording. */
-const LINES    = RECORDING.lines.map((line, index) => ({ ...line, index }))
-const CHAPTERS = chapters(RECORDING, NAMES).map(({ at, end, text }, index) => {
-  const { speaker } = SLIDES[index]!
-  const name        = speaker[0]!.toUpperCase() + speaker.slice(1)
-  return {
-    at    : at,
-    by    : name,
-    lines : LINES.filter(line => line.at >= at && line.at < end),
-    title : `${index + 1}. ${text}`
-  }
-})
 
 /** The transcript spans both the stage and the chapter rail. */
 const PARTS = tv({
@@ -51,11 +38,8 @@ const PARTS = tv({
 })()
 
 /** Site audio with native controls and both WebVTT tracks. */
-const player = (audio: ReturnType<typeof ref<HTMLAudioElement>>, update: () => void): VNode => (
-  <audio
-    aria-label='The 2.0 talk' class={PARTS.audio()} controls
-    onSeeked={update} onTimeupdate={update} preload='metadata' ref={audio}
-  >
+const player = (audio: ReturnType<typeof ref<HTMLAudioElement>>): VNode => (
+  <audio aria-label='The 2.0 talk' class={PARTS.audio()} controls preload='metadata' ref={audio}>
     <source src={withBase(`/${FOLDER}/${RECORDING.file}`)} type='audio/webm' />
     <track default kind='captions' label='English' src={withBase(`/${TRACKS.captions}`)} srclang='en' />
     <track kind='chapters' label='Slides' src={withBase(`/${TRACKS.chapters}`)} srclang='en' />
@@ -68,7 +52,7 @@ const player = (audio: ReturnType<typeof ref<HTMLAudioElement>>, update: () => v
  */
 const figure = (frame: ReturnType<typeof ref<HTMLElement>>, { playing, shown, step }: Playback): VNode => {
   const { beat, slide } = shown.value
-  const index           = indexOfStop(shown.value)
+  const index           = stops.indexOfStop(shown.value)
   return (
     <figure class={PARTS.figure()}>
       <div
@@ -85,13 +69,13 @@ const figure = (frame: ReturnType<typeof ref<HTMLElement>>, { playing, shown, st
         </button>
         <button
           class={PARTS.turn()}
-          disabled={playing.value || index === STOPS.length - 1}
+          disabled={playing.value || index === stops.STOPS.length - 1}
           onClick={() => { step(1) }}
           type='button'
         >
           Next beat<span aria-hidden='true'> →</span>
         </button>
-        <span aria-live='polite' class='caps text-quiet'>{`${NAMES[slide]}, beat ${beat + 1}`}</span>
+        <span aria-live='polite' class='caps text-quiet'>{`${stops.NAMES[slide]}, beat ${beat + 1}`}</span>
       </figcaption>
     </figure>
   )
@@ -105,15 +89,18 @@ const slidePlayer = ({ playSlide, single }: Playback): VNode => (
   </div>
 )
 
-/** Show the chapter title between spoken lines, announcing only the current line. */
-function caption(slide: number, spoken: number): VNode {
-  const chapter = CHAPTERS[slide]!
+/**
+ * Show the chapter title between spoken lines, announcing the current line
+ * only while paused so a screen reader does not speak over the audio track.
+ */
+function caption(slide: number, spoken: number, playing: boolean): VNode {
+  const chapter = stops.CHAPTERS[slide]!
   const line    = RECORDING.lines[spoken]
   const next    = line && RECORDING.lines[spoken + 1]
   return (
     <div class={PARTS.caption()}>
       <span class='caps text-quiet'>{`${chapter.by} · ${clock(line?.at ?? chapter.at)}`}</span>
-      <div aria-live='polite'>{line && <p class={PARTS.quote()}>{line.words}</p>}</div>
+      <div aria-live={playing ? 'off' : 'polite'}>{line && <p class={PARTS.quote()}>{line.words}</p>}</div>
       {!line && <span>{chapter.title}</span>}
       {next && <p class='m-0 text-15/1.5 text-quiet'>Next · {next.words}</p>}
     </div>
@@ -124,7 +111,7 @@ function caption(slide: number, spoken: number): VNode {
 const rail = ({ playSlide, shown }: Playback): VNode => (
   <nav aria-label='Chapters'>
     <ol class={PARTS.chapters()}>
-      {CHAPTERS.map(({ at, by, title }, slide) => {
+      {stops.CHAPTERS.map(({ at, by, title }, slide) => {
         const here = shown.value.slide === slide
         return (
           <li key={at}>
@@ -146,7 +133,7 @@ const rail = ({ playSlide, shown }: Playback): VNode => (
 
 /** Transcript lines that seek the recording, grouped under chapter headings. */
 const transcript = (spoken: number, seek: Playback['seek']): VNode[] =>
-  CHAPTERS.map(({ at, by, lines, title }) => (
+  stops.CHAPTERS.map(({ at, by, lines, title }) => (
     <li key={at}>
       <span class='block py-8 caps text-quiet'>{`${title} · ${by} · ${clock(at)}`}</span>
       {lines.map(line => (
@@ -162,50 +149,6 @@ const transcript = (spoken: number, seek: Playback['seek']): VNode[] =>
       ))}
     </li>
   ))
-
-/**
- * Share the native playhead at the instant of the press. A refused write
- * leaves that same address available even as the recording plays on.
- */
-function sharing(audio: ReturnType<typeof ref<HTMLAudioElement>>) {
-  const address = (): string => new URL(addressOf(audio.value?.currentTime ?? 0), location.href).href
-  const link    = ref('')
-  const manual  = ref('')
-  const copied  = ref('')
-  const writing = ref(false)
-  const update  = (): void => { link.value = address() }
-  onMounted(update)
-  const copy = async (): Promise<void> => {
-    if (writing.value) return
-    const moment  = address()
-    writing.value = true
-    manual.value  = ''
-    copied.value  = ''
-    try {
-      await navigator.clipboard.writeText(moment)
-      copied.value = new URL(moment).hash
-    } catch {
-      manual.value = moment
-    } finally {
-      writing.value = false
-    }
-  }
-  const share = (): VNode => (
-    <div class='grid min-w-0 gap-6'>
-      <div class={PARTS.steps()}>
-        <button aria-disabled={writing.value} class='tm-button' onClick={() => { void copy() }} type='button'>Copy link</button>
-        <span aria-live='polite' class='text-14 text-quiet'>{copied.value && `Copied ${copied.value}`}</span>
-      </div>
-      {manual.value
-        ? <div class='text-14 text-quiet'>
-            <span role='status'>Copy this link manually</span>
-            <input aria-label='Link to this moment' class='w-full min-w-0 text-ink' readonly value={manual.value} />
-          </div>
-        : <span class='text-12 wrap-anywhere text-quiet'>{link.value}</span>}
-    </div>
-  )
-  return { share, update }
-}
 
 /**
  * Center the current line, or the chapter's opening in a pause. Keyboard
@@ -242,8 +185,8 @@ export const RecordedTalk = defineComponent({
     const frame    = ref<HTMLElement>()
     const panel    = useId()
     const playback = usePlayback(audio)
-    const { share, update } = sharing(audio)
     const { lines, open, slide, spoken, toggle } = drawer(playback)
+    onMounted(() => { void linked(`/${TALK_SHEET}`) })
     useStage(frame, () => playback.shown.value, playback, audio)
 
     return (): VNode => (
@@ -251,9 +194,9 @@ export const RecordedTalk = defineComponent({
         <div class={PARTS.grid()}>
           <div class={PARTS.deck()}>
             {figure(frame, playback)}
-            {player(audio, update)}
+            {player(audio)}
             {slidePlayer(playback)}
-            {caption(slide.value, spoken.value)}
+            {caption(slide.value, spoken.value, playback.playing.value)}
           </div>
           <div class={PARTS.side()}>
             <span class='caps text-quiet'>Chapters</span>
@@ -267,7 +210,7 @@ export const RecordedTalk = defineComponent({
             >
               {open.value ? 'Close the transcript' : 'Open the transcript'}
             </button>
-            {share()}
+            <ShareMoment audio={audio} />
           </div>
           <ol aria-label='Transcript' class={PARTS.lines()} hidden={!open.value} id={panel} ref={lines}>
             {open.value && transcript(spoken.value, playback.seek)}

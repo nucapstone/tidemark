@@ -18,7 +18,10 @@ import type { Talk }                        from '../deck/deck.ts'
 /**
  * The sheet a talk's utilities are built from, which builds on the site's.
  */
-const ENTRY = 'classroom/presentations/styles/stage/stage.css'
+const ENTRIES = [
+  'classroom/presentations/styles/stage/stage.css',
+  'classroom/presentations/styles/2.0/stage/stage.css'
+]
 /**
  * The list of every file a build read, beside the build.
  */
@@ -104,7 +107,7 @@ export default defineConfig({
   base     : './',
   build    : { emptyOutDir: true, reportCompressedSize: false },
   cacheDir : paths.cacheDir(import.meta.url, 'vite'),
-  plugins  : [...layered(ENTRY), stylesheets(), components(), listed(paths.repoRoot(import.meta.url)), outlined()],
+  plugins  : [...layered(ENTRIES), stylesheets(), components(), listed(paths.repoRoot(import.meta.url)), outlined()],
   preview  : { host: '127.0.0.1' },
 
   // The facts a slide names that the package's manifest declares: the site's host and the repository's path.

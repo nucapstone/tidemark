@@ -39,27 +39,33 @@ function measured(analyser: AnalyserNode): Voice {
 }
 
 /** The player's sound routed through one context, which an element allows once. */
-const routes = new WeakMap<HTMLAudioElement, { context: AudioContext, source: MediaElementAudioSourceNode }>()
+const routes = new WeakMap<
+  HTMLAudioElement,
+  { analyser: AnalyserNode, context: AudioContext, source: MediaElementAudioSourceNode, voice: Voice }
+>()
 
 /**
  * Reads the recording through the player's own route to the speakers, for a
- * browser that cannot copy the player's stream. Closing leaves that route
- * standing, since the element cannot take another.
+ * browser that cannot copy the player's stream. Closing disconnects the
+ * analyser while leaving the audio route standing, since the element cannot
+ * take another, and each resume wakes a suspended context so Safari does not
+ * silence the native player.
  */
 function routedVoice(audio: Player): { close: () => void, voice: Voice } | undefined {
   try {
     let route = routes.get(audio)
     if (!route) {
-      const context = new AudioContext()
-      const source  = context.createMediaElementSource(audio)
+      const context  = new AudioContext()
+      const source   = context.createMediaElementSource(audio)
+      const analyser = new AnalyserNode(context, { fftSize: 2048 })
       source.connect(context.destination)
-      route = { context, source }
+      route = { analyser, context, source, voice: measured(analyser) }
       routes.set(audio, route)
     }
-    const { context, source } = route
-    const analyser = new AnalyserNode(context, { fftSize: 2048 })
+    const { analyser, context, source, voice } = route
+    if (context.state === 'suspended') void context.resume()
     source.connect(analyser)
-    return { close: () => { source.disconnect(analyser) }, voice: measured(analyser) }
+    return { close: () => { source.disconnect(analyser) }, voice }
   } catch {
     return undefined
   }
@@ -86,6 +92,7 @@ export function recordedVoice(audio: Player): { close: () => void, voice: Voice 
     const copy = capture.call(audio)
     stream = copy
     context = new AudioContext()
+    if (context.state === 'suspended') void context.resume()
     const analyser = new AnalyserNode(context, { fftSize: 2048 })
     if (copy.getTracks().length > 0) context.createMediaStreamSource(copy).connect(analyser)
     else {

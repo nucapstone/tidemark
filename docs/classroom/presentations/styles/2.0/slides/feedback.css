@@ -5,7 +5,7 @@
   --tk-graphite : color-mix(in srgb, var(--tm-ink) 62%, var(--tm-page));
   --tk-line     : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
 
-  & .tk-fb-toronto { --hue: var(--tm-toronto); --hue-text: var(--toronto-text); }
+  & .tk-fb-toronto { --hue: var(--tm-toronto); --hue-text: var(--tm-deep); }
 
   & .tk-fb-celadon { --hue: var(--tm-celadon); --hue-text: var(--tm-celadon-text); }
 
@@ -51,7 +51,7 @@
   & .tk-fb-label { font-size: 24px; }
 
   & .tk-fb-plan {
-    font-family : var(--tm-font-mono);
+    font-family : var(--vp-font-family-mono);
     font-size   : 24px;
     font-weight : 400;
   }
@@ -75,7 +75,7 @@
     stroke-width : 2;
   }
 
-  & .tk-fb-chip-words { fill: var(--toronto-text); }
+  & .tk-fb-chip-words { fill: var(--tm-deep); }
 
   & .tk-fb-swath-bar { fill: color-mix(in srgb, var(--tm-toronto) 32%, transparent); }
 

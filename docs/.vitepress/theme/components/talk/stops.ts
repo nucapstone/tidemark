@@ -1,12 +1,31 @@
-import { SLIDES }    from '../../../../classroom/presentations/2.0/talk/slides.ts'
-import { RECORDING } from '../../../lib/shared/talk/recorded.ts'
-import type { Stop } from '../../../lib/shared/talk/recording.ts'
+import { SLIDES }              from '../../../../classroom/presentations/2.0/talk/slides.ts'
+import { RECORDING }           from '../../../lib/shared/talk/recorded.ts'
+import { type Stop, chapters } from '../../../lib/shared/talk/recording.ts'
 
 /**
  * The name of each slide of the talk, which a reader hears in place of its
  * drawing.
  */
 export const NAMES: readonly string[] = SLIDES.map(({ slide }) => slide.name)
+
+/**
+ * Transcript lines grouped by slide, keeping their place in the recording.
+ */
+const LINES = RECORDING.lines.map((line, index) => ({ ...line, index }))
+
+/**
+ * Each chapter's title, speaker, opening second, and spoken lines.
+ */
+export const CHAPTERS = chapters(RECORDING, NAMES).map(({ at, end, text }, index) => {
+  const { speaker } = SLIDES[index]!
+  const name        = speaker[0]!.toUpperCase() + speaker.slice(1)
+  return {
+    at    : at,
+    by    : name,
+    lines : LINES.filter(line => line.at >= at && line.at < end),
+    title : `${index + 1}. ${text}`
+  }
+})
 
 /**
  * Every stop of the talk in order, each beat of each slide.

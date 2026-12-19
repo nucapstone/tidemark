@@ -2,7 +2,7 @@
    cycle's swaths, and each gauge in its source's hue, sized by its passes a cycle. */
 
 @utility tk-data {
-  & .tk-dt-lowcost { --dt-hue: var(--toronto); --dt-hue-text: var(--toronto-text); }
+  & .tk-dt-lowcost { --dt-hue: var(--tm-toronto); --dt-hue-text: var(--tm-deep); }
 
   & .tk-dt-noaa { --dt-hue: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); --dt-hue-text: var(--dt-hue); }
 
@@ -11,7 +11,7 @@
     --dt-hue-text : var(--dt-hue);
   }
 
-  & .tk-dt-t-lowcost { fill: var(--toronto-text); }
+  & .tk-dt-t-lowcost { fill: var(--tm-deep); }
 
   & .tk-dt-t-noaa { fill: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift)); }
 
@@ -40,7 +40,7 @@
 
   & .tk-dt-mesh {
     fill          : none;
-    stroke        : color-mix(in srgb, var(--toronto) 60%, transparent);
+    stroke        : color-mix(in srgb, var(--tm-toronto) 60%, transparent);
     stroke-width  : 1.1;
     vector-effect : non-scaling-stroke;
   }
@@ -75,7 +75,7 @@
 
   & .tk-dt-ping {
     fill         : none;
-    stroke       : var(--toronto);
+    stroke       : var(--tm-toronto);
     stroke-width : 2.5;
   }
 

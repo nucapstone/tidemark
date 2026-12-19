@@ -8,7 +8,8 @@ import { projectFacts }                        from '../shared/site/manifest.ts'
 import { docsDir }                             from '../shared/site/paths.ts'
 import { RECORDING }                           from '../shared/talk/recorded.ts'
 import { captions, chapters, problems, track } from '../shared/talk/recording.ts'
-import { TRACKS }                              from '../shared/talk/tracks.ts'
+import { TALK_SHEET, TRACKS }                  from '../shared/talk/tracks.ts'
+import { compileTalkSheet }                    from './talk-sheet.ts'
 
 /**
  * The facts the closing slide names that the package's manifest declares, as
@@ -56,12 +57,17 @@ async function slidesOf(metaUrl: string): Promise<{ beats: number[], names: stri
  *   metaUrl: Where the configuration sits.
  */
 export function recorded(metaUrl: string): Plugin {
-  const files = new Set<string>(Object.values(TRACKS))
-  const made  = async (): Promise<Record<string, string>> => {
-    const { beats, names } = await slidesOf(metaUrl)
-    const found            = problems(RECORDING, beats)
+  const types: Readonly<Record<string, string>> = {
+    [TALK_SHEET]      : 'text/css; charset=utf-8',
+    [TRACKS.captions] : 'text/vtt; charset=utf-8',
+    [TRACKS.chapters] : 'text/vtt; charset=utf-8'
+  }
+  const made = async (): Promise<Record<string, string>> => {
+    const [{ beats, names }, sheet] = await Promise.all([slidesOf(metaUrl), compileTalkSheet(docsDir(metaUrl))])
+    const found                     = problems(RECORDING, beats)
     if (found.length > 0) throw new Error(`the recording of ${RECORDING.talk} disagrees with its talk: ${found.join('; ')}`)
     return {
+      [TALK_SHEET]      : sheet,
       [TRACKS.captions] : track(captions(RECORDING)),
       [TRACKS.chapters] : track(chapters(RECORDING, names))
     }
@@ -72,8 +78,9 @@ export function recorded(metaUrl: string): Plugin {
     configureServer(server: ViteDevServer) {
       server.middlewares.use((request, response, next) => {
         const file = request.url?.slice(server.config.base.length) ?? ''
-        if (!files.has(file)) return next()
-        written().then(tracks => response.setHeader('Content-Type', 'text/vtt; charset=utf-8').end(tracks[file]), next)
+        const type = types[file]
+        if (!type) return next()
+        written().then(assets => response.setHeader('Content-Type', type).end(assets[file]), next)
       })
     },
     name: 'tidemark-recording',

@@ -5,6 +5,11 @@
 export const FOLDER = 'recording'
 
 /**
+ * Where the site serves the compiled stylesheet for the embedded 2.0 talk.
+ */
+export const TALK_SHEET = `${FOLDER}/talk.css`
+
+/**
  * Where the site serves each WebVTT track of the recording, from its base.
  */
 export const TRACKS = {

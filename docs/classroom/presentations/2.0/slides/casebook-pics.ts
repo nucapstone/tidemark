@@ -13,7 +13,7 @@ export type Piece = (sc: Scene, g: SVGGElement) => void
 const INK   = 'stroke:var(--tm-ink)'
 const QUIET = 'stroke:color-mix(in srgb, var(--tm-ink) 35%, transparent)'
 const APR   = 'stroke:var(--tm-apricot)'
-const TOR   = 'stroke:var(--toronto)'
+const TOR   = 'stroke:var(--tm-toronto)'
 const IN    = [[8, 80], [16, 70], [24, 66], [33, 57], [41, 50], [50, 44], [58, 35], [66, 30], [75, 20], [82, 13]] as const
 const OUT   = [[10, 30], [20, 72], [30, 48], [38, 18], [46, 64], [55, 36], [62, 80], [70, 26], [78, 58], [84, 42]] as const
 const GREY  = 'fill:color-mix(in srgb, var(--tm-ink) 12%, var(--tm-page))'
@@ -43,7 +43,7 @@ function calendar(sc: Scene, g: SVGGElement): void {
  * brook's.
  */
 function scatters(sc: Scene, g: SVGGElement): void {
-  for (const [x0, points, hue] of [[0, IN, 'toronto'], [104, OUT, 'tm-apricot']] as const) {
+  for (const [x0, points, hue] of [[0, IN, 'tm-toronto'], [104, OUT, 'tm-apricot']] as const) {
     sc.el('rect', { height: 88, rx: 6, style: 'fill:none;stroke:color-mix(in srgb, var(--tm-ink) 30%, transparent);stroke-width:1.5', width: 92, x: x0, y: 2 }, g)
     for (const [x, y] of points) sc.el('circle', { cx: x0 + x + 2, cy: y + 2, r: 4.5, style: `fill:var(--${hue})` }, g)
   }
@@ -57,7 +57,7 @@ function scatters(sc: Scene, g: SVGGElement): void {
 function culvert(sc: Scene, g: SVGGElement): void {
   sc.el('rect', { height: 11, rx: 3, style: 'fill:var(--tm-ink);opacity:.72', width: 116, x: 222, y: 12 }, g)
   filled(sc, g, 'M232 104V23H328V104H306V66A26 26 0 0 0 254 66V104Z', `${GREY};stroke:var(--tm-ink);stroke-width:2;stroke-linejoin:round`)
-  sc.el('rect', { height: 12, style: 'fill:color-mix(in srgb, var(--toronto) 45%, transparent)', width: 48, x: 256, y: 92 }, g)
+  sc.el('rect', { height: 12, style: 'fill:color-mix(in srgb, var(--tm-toronto) 45%, transparent)', width: 48, x: 256, y: 92 }, g)
   placed(sc, g, 'gauge', 280, 80)
 }
 
@@ -66,7 +66,7 @@ function culvert(sc: Scene, g: SVGGElement): void {
  */
 function harbor(sc: Scene, g: SVGGElement): void {
   const wave = sine(362, 460, 84, 3, 4, 2 * Math.PI / 32)
-  filled(sc, g, `${wave}V106H362Z`, 'fill:color-mix(in srgb, var(--toronto) 30%, transparent)')
+  filled(sc, g, `${wave}V106H362Z`, 'fill:color-mix(in srgb, var(--tm-toronto) 30%, transparent)')
   stroke(sc, g, wave, TOR, 3)
   stroke(sc, g, 'M398 42L384 74M424 42L438 74', TOR, 2, { 'stroke-dasharray': '3 5' })
   placed(sc, g, 'swot', 411, 30, 1.2)
@@ -139,7 +139,7 @@ export const PICS: readonly (readonly Piece[])[] = [
   [(sc, g) => {
     placed(sc, g, 'swot', 54, 54, 1.4)
     stroke(sc, g, 'M14 46A42 42 0 0 1 84 22M94 62A42 42 0 0 1 24 86', TOR, 2.6)
-    filled(sc, g, 'M90 14L86 30L76 20ZM18 94L22 78L32 88Z', 'fill:var(--toronto)')
+    filled(sc, g, 'M90 14L86 30L76 20ZM18 94L22 78L32 88Z', 'fill:var(--tm-toronto)')
   }, bars],
   [(sc, g) => {
     for (let i = 0; i < 5; i++) {

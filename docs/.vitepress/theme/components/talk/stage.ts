@@ -1,5 +1,3 @@
-import '../../../../classroom/presentations/styles/2.0/stage/stage.css'
-
 import { useEventListener }                            from '@vueuse/core'
 import { type Ref, onBeforeUnmount, onMounted, watch } from 'vue'
 

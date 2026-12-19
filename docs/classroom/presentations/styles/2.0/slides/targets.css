@@ -13,9 +13,9 @@
     stroke : var(--hue);
   }
 
-  & .tk-tg-disc { fill: var(--toronto); }
+  & .tk-tg-disc { fill: var(--tm-toronto); }
 
-  & .tk-tg-wash { fill: color-mix(in srgb, var(--toronto) 32%, transparent); }
+  & .tk-tg-wash { fill: color-mix(in srgb, var(--tm-toronto) 32%, transparent); }
 
   & .tk-tg-miss {
     fill             : none;
@@ -48,33 +48,33 @@
     font-variant-numeric: tabular-nums;
   }
 
-  & .tk-tg-band { fill: color-mix(in srgb, var(--toronto) 10%, transparent); }
+  & .tk-tg-band { fill: color-mix(in srgb, var(--tm-toronto) 10%, transparent); }
 
   & .tk-tg-edge {
     fill             : none;
-    stroke           : var(--toronto);
+    stroke           : var(--tm-toronto);
     stroke-dasharray : 8 6;
     stroke-width     : 2;
   }
 
-  & .tk-tg-square { fill: color-mix(in srgb, var(--toronto) 16%, transparent); }
+  & .tk-tg-square { fill: color-mix(in srgb, var(--tm-toronto) 16%, transparent); }
 
   & .tk-tg-pen {
     fill         : none;
-    stroke       : var(--toronto);
+    stroke       : var(--tm-toronto);
     stroke-width : 3;
   }
 
   & .tk-tg-lead {
     fill           : none;
-    stroke         : var(--toronto);
+    stroke         : var(--tm-toronto);
     stroke-linecap : round;
     stroke-width   : 3;
   }
 
   & .tk-tg-ripple {
     fill         : none;
-    stroke       : var(--toronto);
+    stroke       : var(--tm-toronto);
     stroke-width : 2;
   }
 

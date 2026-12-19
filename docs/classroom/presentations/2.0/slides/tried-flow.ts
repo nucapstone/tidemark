@@ -64,7 +64,7 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
     const yb = b0 + (i + 0.5) * cell
     return sc.el('path', { 'd': `M${left + width} ${ya}C${m} ${ya} ${m} ${yb} ${ribbon} ${yb}`, 'fill': 'none', 'stroke-dasharray': '11 5', 'stroke-width': cell - 3, 'style': `stroke:${r.lane}` }, ribs)
   })
-  const style = r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--toronto);stroke-width:2' : 'fill:var(--' + r.hue + ')'
+  const style = r.key === 'open' ? 'fill:var(--tm-page);stroke:var(--tm-toronto);stroke-width:2' : 'fill:var(--tm-' + r.hue + ')'
   const cells = Array.from({ length: r.n }, (_, i) => sc.el('rect', { height: cell - 2, rx: 2, style, width: 22, x: ribbon, y: b0 + i * cell + 1 }, gone))
   pivot(cells)
   for (const c of cells) c.style.transformOrigin = 'left center'
@@ -78,7 +78,7 @@ function verdict(sc: Scene, gone: SVGGElement, verdicts: SVGGElement, r: Row, a0
     sc.text(COL.fig, r.mid + 38, r.tag, 'tk-label tk-is-ink', {}, vals)
   ]
   const rms   = r.key === 'held' ? held(sc, ex[0]!) : null
-  const edge  = sc.el('rect', { height: 88, rx: 4, style: `fill:${r.key === 'failed' ? 'var(--apricot)' : mix(r.key === 'open' ? 45 : 100, 'var(--toronto)')}`, width: 6, x: text - 16, y: r.mid + 6 - 44 }, gone)
+  const edge  = sc.el('rect', { height: 88, rx: 4, style: `fill:${r.key === 'failed' ? 'var(--tm-apricot)' : mix(r.key === 'open' ? 45 : 100, 'var(--tm-toronto)')}`, width: 6, x: text - 16, y: r.mid + 6 - 44 }, gone)
   return { cells, edge, ex, label, lanes, num, r, rms, tg, wipe }
 }
 
@@ -114,7 +114,7 @@ export function ledger(sc: Scene, gone: SVGGElement, verdicts: SVGGElement) {
   const n27  = sc.el('tspan', { text: '0' }, head)
   sc.el('tspan', { text: ' JUDGED' }, head)
   const src  = sc.g({}, gone)
-  sc.el('rect', { height: 27 * cell, rx: 6, style: 'fill:var(--toronto)', width, x: left, y: bar }, src)
+  sc.el('rect', { height: 27 * cell, rx: 6, style: 'fill:var(--tm-toronto)', width, x: left, y: bar }, src)
   for (let i = 1; i < 27; i++) sc.el('path', { 'd': `M${left} ${bar + i * cell}h${width}`, 'fill': 'none', 'stroke-width': 1.5, 'style': 'stroke:var(--tm-page)' }, src)
   pivot(src)
   src.style.transformOrigin = 'center top'

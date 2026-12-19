@@ -96,7 +96,7 @@ function flag(sc: Scene, parent: Element) {
   const group = sc.g({}, parent)
   const [hot, cold] = [{}, { style: 'filter:grayscale(1);opacity:.45' }].map(attributes => {
     const piece = sc.g({}, sc.g(attributes, group))
-    sc.el('rect', { height: 42, rx: 21, style: 'fill:var(--toronto)', width: 80 + widthOf(FLAG_WORDS.length), x: 80, y: COLUMN.flag }, piece)
+    sc.el('rect', { height: 42, rx: 21, style: 'fill:var(--tm-toronto)', width: 80 + widthOf(FLAG_WORDS.length), x: 80, y: COLUMN.flag }, piece)
     ICON.swot(sc, sc.g({ transform: `translate(${80 + 16 + 21} ${COLUMN.flag + 21})` }, piece), 1, true)
     label(sc, 80 + 16 + 42 + 12, COLUMN.flag + 30, FLAG_WORDS, { hue: HUE.page }, piece)
     return piece

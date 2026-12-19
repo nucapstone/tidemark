@@ -74,7 +74,7 @@
   }
 
   & .tk-partner-label {
-    fill      : var(--toronto-text);
+    fill      : var(--tm-deep);
     font-size : 24px;
   }
 
@@ -85,5 +85,5 @@
 
   & .tk-partner-lab { font-style: italic; }
 
-  & .tk-gauge-mark.on { fill: var(--toronto); }
+  & .tk-gauge-mark.on { fill: var(--tm-toronto); }
 }

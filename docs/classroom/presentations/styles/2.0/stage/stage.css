@@ -1,3 +1,26 @@
-/* The 2.0 drawings use the shared stage and its existing drawing utilities. */
-@import '../../stage/stage.css';
+/* The 2.0 talk's standalone stage sheet: the site's theme and utilities, the shared stage
+   utilities, and the 2.0 talk's own slide sheets, without the 1.0 talk's sheets. */
+@import '../../../../../.vitepress/theme/tailwind/site.css';
+@import '../../stage/shared.css';
 @import '../talk/talk.css';
+
+@source '../../../2.0';
+@source '../../../beats';
+@source '../../../corner';
+@source '../../../deck';
+@source '../../../stage';
+@source '../../../transition';
+
+@layer base {
+  :root {
+    color-scheme : light;
+
+    @variant dark { color-scheme: dark; }
+  }
+
+  body {
+    margin     : 0;
+    background : var(--tm-page);
+    color      : var(--tm-ink);
+  }
+}

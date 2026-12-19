@@ -48,9 +48,9 @@ const mix = (pct: number, hue: string): string => `color-mix(in srgb, ${hue} ${p
  * ribbon's end stands, its tints, the place it pins, and when it draws.
  */
 export const ROWS: readonly Row[] = [
-  { at: SAID.n4 - 0.3, fig: '', hue: 'toronto', key: 'held', lane: mix(62, 'var(--toronto)'), mid: 300, n: 4, ring: false, station: 'NWLON_8419870', tag: 'SEAVEY ISLAND', tint: mix(20, 'var(--toronto)'), verdict: 'held.' },
-  { at: SAID.n16 - 0.3, fig: 'Made it worse', hue: 'apricot', key: 'failed', lane: mix(52, 'var(--apricot)'), mid: 452, n: 16, ring: false, tag: 'GNSS · LEVELING', tint: mix(14, 'var(--apricot)'), verdict: 'failed.' },
-  { at: SAID.n7 - 0.3, fig: 'Partner gauges', hue: 'toronto', key: 'open', lane: mix(34, 'var(--toronto)'), mid: 604, n: 7, ring: true, station: 'NWLON_8413320', tag: 'HELPED BAR HARBOR', tint: mix(12, 'var(--toronto)'), verdict: 'open.' }
+  { at: SAID.n4 - 0.3, fig: '', hue: 'toronto', key: 'held', lane: mix(62, 'var(--tm-toronto)'), mid: 300, n: 4, ring: false, station: 'NWLON_8419870', tag: 'SEAVEY ISLAND', tint: mix(20, 'var(--tm-toronto)'), verdict: 'held.' },
+  { at: SAID.n16 - 0.3, fig: 'Made it worse', hue: 'apricot', key: 'failed', lane: mix(52, 'var(--tm-apricot)'), mid: 452, n: 16, ring: false, tag: 'GNSS · LEVELING', tint: mix(14, 'var(--tm-apricot)'), verdict: 'failed.' },
+  { at: SAID.n7 - 0.3, fig: 'Partner gauges', hue: 'toronto', key: 'open', lane: mix(34, 'var(--tm-toronto)'), mid: 604, n: 7, ring: true, station: 'NWLON_8413320', tag: 'HELPED BAR HARBOR', tint: mix(12, 'var(--tm-toronto)'), verdict: 'open.' }
 ]
 
 export { mix }

@@ -1,0 +1,14 @@
+/* The 2.0 talk's stage and slide utilities for the embedded talk page, referencing the site's
+   theme and utilities without re-emitting them or importing the 1.0 talk's sheets. */
+@reference '../../../../../.vitepress/theme/tailwind/site.css';
+@import '../../stage/shared.css';
+@import '../talk/talk.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source '../../../2.0';
+@source '../../../beats';
+@source '../../../corner';
+@source '../../../stage';
+@source '../../../transition';
+@source '../../../../../.vitepress/theme/components/talk/layers.ts';
+@source '../../../../../.vitepress/theme/components/talk/stage.ts';

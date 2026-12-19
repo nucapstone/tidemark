@@ -108,7 +108,7 @@ function satellite(sc: Scene, parent: Element) {
   const wings = [1334, 1420].map(x => sc.el('rect', { class: 'tk-ys-wing', height: 14, rx: 2, width: 26, x, y: 359 }, body))
   sc.el('rect', { class: 'tk-ys-staff', height: 24, rx: 4, width: 28, x: 1376, y: 354 }, body)
   const beam    = sc.el('path', { class: 'tk-ys-water', d: '', 'stroke-dasharray': '5 6', 'stroke-width': 2 }, sea.group)
-  const ping    = sc.el('circle', { class: 'tk-ys-fill', cx: SAT, cy: 382, opacity: 0, r: 6, style: '--ys:var(--toronto)' }, sea.group)
+  const ping    = sc.el('circle', { class: 'tk-ys-fill', cx: SAT, cy: 382, opacity: 0, r: 6, style: '--ys:var(--tm-toronto)' }, sea.group)
   const reading = sc.el('path', { class: 'tk-ys-water', d: `M1356 ${WATER - GAP}H1424`, 'stroke-linecap': 'round', 'stroke-width': 4 }, sea.group)
   const bracket = sc.el('path', { class: 'tk-ys-ink', d: `M1432 ${WATER - GAP}h8V${WATER}h-8M1440 ${WATER - GAP / 2}h7`, 'stroke-width': 2.5 }, sea.group)
   sc.text(SAT, 300, 'SWOT', 'tk-label tk-mid tk-is-ink', {}, sea.group)

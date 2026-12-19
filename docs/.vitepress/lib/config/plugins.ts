@@ -41,25 +41,27 @@ export function styled(id: string): boolean {
 
 /**
  * Builds the site's utilities through Tailwind and lays every other stylesheet
- * beneath them, where `entry` is the sheet the utilities are built from, the
- * site's own or a talk's that builds on it.
+ * beneath them, where `entry` is the sheet or sheets the utilities are built
+ * from, the site's own or a talk's that builds on it.
  */
-export const layered = (entry = ENTRY): PluginOption[] => [tailwindcss(), legacyLayer(entry)]
+export const layered = (entry: string | readonly string[] = ENTRY): PluginOption[] => [tailwindcss(), legacyLayer(entry)]
 
 /**
  * Wraps every stylesheet the build reads in the `legacy` cascade layer except
- * `entry`, the sheet declaring the order of the layers, so the default theme's,
- * KaTeX's, the generated sheets, and the theme's own keep their cascade among
- * themselves, and each utility outranks every rule among them but one marked
- * `!important`.
+ * `entry`, the sheet or sheets declaring or building Tailwind utilities, so
+ * the default theme's, KaTeX's, the generated sheets, and the theme's own keep
+ * their cascade among themselves, and each utility outranks every rule among
+ * them but one marked `!important`.
  */
-export function legacyLayer(entry = ENTRY): Plugin {
+export function legacyLayer(entry: string | readonly string[] = ENTRY): Plugin {
+  const entries = typeof entry === 'string' ? [entry] : entry
   return {
     enforce : 'pre',
     name    : 'tidemark-legacy-layer',
 
     transform(code, id) {
-      return id.split('?', 1)[0]!.endsWith(entry) || !styled(id) ? null : { code: legacy(code), map: null }
+      const file = id.split('?', 1)[0]!
+      return entries.some(path => file.endsWith(path)) || !styled(id) ? null : { code: legacy(code), map: null }
     }
   }
 }

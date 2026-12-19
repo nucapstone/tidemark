@@ -36,7 +36,7 @@
 
 @utility tk-is-ube { fill: var(--tm-ube-text); }
 
-@utility tk-is-toronto { fill: var(--toronto-text); }
+@utility tk-is-toronto { fill: var(--tm-deep); }
 
 @utility tk-is-ink { fill: var(--tm-ink); }
 
