@@ -51,6 +51,18 @@
 /* A part a machine marks open, such as a menu's chip or panel. */
 @custom-variant opened (&[data-state='open']);
 
+/* A part hovered by any pointer, without the hover-capable media gate, matching `:hover` even where
+   a touch tap leaves hover sticky. */
+@custom-variant pointed (&:hover);
+
+/* A kit part's own default utility, set at zero specificity so a widget's dressing overrides it
+   regardless of stylesheet order. */
+@custom-variant base (:where(&));
+
+/* A kit part's own default child utility, set at zero specificity so a child's own class overrides
+   it regardless of stylesheet order. */
+@custom-variant base-child (:where(& > *));
+
 /* Glyphs set at their unrounded advances, unhinted, which Chromium on Linux at a device scale of 1
    otherwise rounds to whole pixels, so words set this way measure the same on every system. */
 @utility unhinted { text-rendering: geometricPrecision; }
