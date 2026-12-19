@@ -1,11 +1,11 @@
 """
 Holds the network fit the package ships, one Parquet file for each gauge's
 baseline, one for the curves of how its median settles with the passes
-taken, one for the sensor elevation the network fits at each gauge, and
-one for the fold that holds each gauge out. `Accuracy` reads those files
-back and computes them again beside the comparison, which is what `tidemark
-compare` and the `data:compare` task run, and `docs:render` writes the
-findings page's tables and figures from them.
+taken, one for each gauge's fitted elevation, and one for the fold that
+holds each gauge out. `Accuracy` reads those files back and computes them
+again beside the comparison, which is what `tidemark compare` and the
+`data:compare` task run, and `docs:render` writes the findings page's tables
+and figures from them.
 """
 
 from polars import col
@@ -20,10 +20,9 @@ from tidemark.sources.gauges.frames       import KEY
 
 class Accuracy(ComparedTables):
     """
-    How closely SWOT sets a gauge's sensor elevation, meaning each gauge's
-    median residual, how many passes that median needs, the sensor elevation
-    the network fits at each gauge, and the elevation each gauge reads held
-    out beside the one it is measured against.
+    Each gauge's median residual, the number of passes that median needs,
+    and the gauge's fitted elevation. The held-out results pair each gauge's
+    estimate with its reference elevation.
 
     Constructing one validates each table against its schema.
     """

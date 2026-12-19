@@ -30,6 +30,7 @@ from tidemark.sources.gauges.frames     import KEY
 from tidemark.sources.gauges.ratings    import Rating, Ratings, Tier
 from tidemark.sources.gauges.series     import ErddapSeries, GaugeSeries
 from tidemark.sources.storage.store     import Snapshot
+from tidemark.sources.swot.frames       import SampleSchema
 
 pytestmark = mark.reads("src/tidemark")
 
@@ -81,44 +82,75 @@ def aside(
     )
 
 
+@mark.parametrize("corrected", [False, True])
 @mark.parametrize(
-    ("level", "corrected", "above"),
+    ("height", "given", "band", "pass_height"),
     [
-        param(Level.L2, False, -27.0 + 28.0 - 0.2 - 0.04 - SOLID, id="l2"),
-        param(Level.L2, True, -27.0 + 28.0 - 0.2 - 0.04 - SOLID + 0.03, id="l2-xover"),
+        (Height.SSH_KARIN, -26.0, "suspect", -26.0 + 0.03),
+        (Height.SSH_KARIN_2, -27.0, "degraded", -27.0 + 0.03),
         param(
-            Level.L3,
-            False,
-            0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID - 0.02,
-            id = "l3-uncalibrated"
-        ),
-        param(Level.L3, True, 0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID, id="l3")
+            None,
+            -27.0,
+            "degraded",
+            -27.0 + 0.03 - 0.2 - 0.04 - SOLID + 0.03014375,
+            id = "default"
+        )
     ]
 )
-def test_surfaced_reads_the_height_above_the_mean_sea_surface(
-    level     : Level,
-    corrected : bool,
-    above     : float
+def test_surfaced_removes_the_crust_tides_for_every_level_2_height(
+    band        : str,
+    corrected   : bool,
+    given       : float,
+    height      : Height | None,
+    pass_height : float
 ):
     """
-    Asserts that a Level 2 sample's height is `ssh_karin` less the mean sea
-    surface, the solid Earth and load tides, and the solid part of the pole
-    tide, adding the crossover correction where corrected, and that a Level
-    3 sample's adds back the atmosphere's response, the ocean tide, the
-    internal tide, and the ocean part of the pole tide, takes out the load
-    tide, and takes out the calibration where not corrected.
+    Asserts that the departure reads the chosen height and its own band,
+    defaulting to `ssh_karin_2`. It removes the solid Earth, load and body
+    pole tides even when the pass height keeps them. Only the default pass
+    height also removes the permanent tide, adding 30.14375 mm at 45° north.
     """
-    row = DataFrame([TERMS]).select(
-        surfaced(level, corrected=corrected, height=Height.SSH_KARIN_2)
-    ).row(
-        0,
-        named = True
-    )
+    config = PipelineConfig() if height is None else PipelineConfig(height=height)
+    sample = TERMS | {
+        "latitude"            : 45.0,
+        "ssh_karin_2_quality" : "degraded",
+        "ssh_karin_quality"   : "suspect"
+    }
+    row = DataFrame([sample]).select(
+        *surfaced(Level.L2, corrected=corrected, height=config.height),
+        SampleSchema.rebuilt(config, Level.L2).alias("pass_height")
+    ).row(0, named=True)
 
-    assert row["above"] == approx(above, abs=1e-7)
+    assert row["above"] == approx(
+        given + 28.0 - 0.2 - 0.04 - SOLID + (0.03 if corrected else 0.0),
+        abs = 1e-7
+    )
+    assert row["band"] == band
+    assert row["pass_height"] == approx(pass_height, abs=1e-7)
     assert row["corrected"] is corrected
     assert row["cross_track"] == approx(25.0)
-    assert row["baseline"] == {Level.L2: "PID0", Level.L3: "v3.0"}[level]
+    assert row["baseline"] == "PID0"
+
+
+@mark.parametrize("corrected", [False, True])
+def test_surfaced_restores_the_terms_the_level_3_anomaly_leaves_out(corrected: bool):
+    """
+    Asserts that a Level 3 sample adds back the atmosphere's response, the
+    ocean tide, the internal tide and the ocean part of the pole tide, takes
+    out the load tide and takes out the calibration unless corrected.
+    """
+    row = DataFrame([TERMS | {"level": "l3", "quality_flag": "eclipse"}]).select(
+        surfaced(Level.L3, corrected=corrected, height=Height.SSH_KARIN_2)
+    ).row(0, named=True)
+
+    assert row["above"] == approx(
+        0.3 + 0.1 + 0.5 + 0.01 - 0.04 + 0.002 - SOLID - (0.0 if corrected else 0.02),
+        abs = 1e-7
+    )
+    assert row["band"] == "eclipse"
+    assert row["corrected"] is corrected
+    assert row["cross_track"] == approx(25.0)
+    assert row["baseline"] == "v3.0"
 
 
 @mark.parametrize("level", list(Level))
