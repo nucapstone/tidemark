@@ -557,12 +557,13 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/findings/tides.md"),
                 "tides-",
                 {
-                    "checked"  : lambda: tides().checked(catalog()),
-                    "matched"  : lambda: tides().matched(catalog()),
-                    "missed"   : lambda: tides().missed,
-                    "modeled"  : lambda: tides().differed(catalog()),
-                    "short"    : lambda: tides().short(catalog()),
-                    "unpaired" : lambda: tides().unpaired
+                    "checked"    : lambda: tides().checked(catalog()),
+                    "contrasted" : lambda: tides().contrasted,
+                    "matched"    : lambda: tides().matched(catalog()),
+                    "missed"     : lambda: tides().missed,
+                    "modeled"    : lambda: tides().differed(catalog()),
+                    "short"      : lambda: tides().short(catalog()),
+                    "unpaired"   : lambda: tides().unpaired
                 }
             ),
             *Region.each(
