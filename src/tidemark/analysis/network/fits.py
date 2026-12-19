@@ -7,17 +7,17 @@ holding the zero point, and the fit of the network with each gauge held out
 in turn.
 """
 
-from collections.abc      import Collection, Mapping
-from functools            import cached_property, partial
-from numpy                import arange, array, bincount, column_stack, concatenate, einsum, empty, flatnonzero, full
-from numpy                import isfinite, isin, log1p, nan, ndarray, ones, quantile, repeat, trace, where, zeros
-from numpy.linalg         import LinAlgError, solve as linear_solve
-from numpy.random         import Generator, default_rng
-from os                   import cpu_count
-from polars               import DataFrame, Int64, col, concat, lit, when
-from pydantic             import BaseModel, Field, InstanceOf
-from scipy.linalg         import cho_factor, cho_solve
-from scipy.sparse         import coo_array, csr_array, diags_array, vstack
+from collections.abc import Collection, Mapping
+from functools       import cached_property, partial
+from numpy           import arange, array, bincount, column_stack, concatenate, einsum, empty, flatnonzero, full
+from numpy           import isfinite, isin, log1p, nan, ndarray, ones, quantile, repeat, trace, where, zeros
+from numpy.linalg    import LinAlgError, solve as linear_solve
+from numpy.random    import Generator, default_rng
+from os              import cpu_count
+from polars          import DataFrame, Int64, col, concat, lit, when
+from pydantic        import BaseModel, Field, InstanceOf
+from scipy.linalg    import cho_factor, cho_solve
+from scipy.sparse    import coo_array, csr_array, diags_array, vstack
 from scipy.sparse.csgraph import connected_components
 from typing               import NamedTuple
 
@@ -123,19 +123,6 @@ class Prepared(NamedTuple):
     size           : int
 
 
-class Held(NamedTuple):
-    """
-    One held-out gauge's prepared solve beside its own observation arrays.
-    """
-
-    globals    : ndarray
-    inv_var    : ndarray
-    pass_basis : ndarray
-    passes     : ndarray
-    prepared   : Prepared
-    response   : ndarray
-
-
 class Solved(NamedTuple):
     """
     The parameter vector of one network solve beside its convergence flag,
@@ -171,6 +158,19 @@ class System(NamedTuple):
     response     : ndarray
     sigma        : ndarray
     stations     : list[str]
+
+
+class Held(NamedTuple):
+    """
+    One held-out gauge's prepared solve beside its own observation arrays.
+    """
+
+    globals    : ndarray
+    inv_var    : ndarray
+    pass_basis : ndarray
+    passes     : ndarray
+    prepared   : Prepared
+    response   : ndarray
 
 
 class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -888,6 +888,13 @@ def chunked[T](items: list[T], parts: int) -> list[list[T]]:
     return chunks
 
 
+def resample(*, count: int, rng: Generator) -> ndarray:
+    """
+    Draws `count` passes with replacement, as how many times each is drawn.
+    """
+    return bincount(rng.integers(count, size=count), minlength=count)
+
+
 def fit_draws(
     batches  : list[tuple[ndarray, ndarray | None]],
     prepared : Prepared
@@ -898,73 +905,10 @@ def fit_draws(
     """
     return array(
         [
-            solved(prepared, counts, prior_shift=prior_shift).parameters[
-                :prepared.size
-            ]
+            solved(prepared, counts, prior_shift=prior_shift).parameters[:prepared.size]
             for counts, prior_shift in batches
         ]
     )
-
-
-def held_draws(
-    task: tuple[Held, list[tuple[ndarray, ndarray | None]]]
-) -> ndarray:
-    """
-    Reads one held-out gauge's elevation across each draw in `task`.
-    """
-    held, batches = task
-    prepared      = held.prepared
-    out           = empty(len(batches))
-
-    for index, (counts, prior_shift) in enumerate(batches):
-        if not (held.inv_var * counts[held.passes]).any():
-            out[index] = nan
-            continue
-
-        theta      = solved(prepared, counts, prior_shift=prior_shift).parameters
-        out[index] = held_elevation(held, theta, counts)
-
-    return out
-
-
-def held_elevation(
-    held   : Held,
-    theta  : ndarray,
-    counts : ndarray | None = None
-) -> float:
-    """
-    Reads one held-out gauge's elevation from `theta` over the passes
-    `counts` draws, empty where no drawn pass is left.
-    """
-    weight = (
-        held.inv_var
-        if counts is None
-        else held.inv_var * counts[held.passes]
-    )
-
-    if not weight.any():
-        return nan
-
-    prepared = held.prepared
-    size     = prepared.size
-    count    = prepared.count
-    degree   = held.pass_basis.shape[1]
-    terms    = sum(
-        theta[size + d * count + held.passes] * held.pass_basis[:, d]
-        for d in range(degree)
-    )
-
-    if held.globals.shape[1] > 0:
-        terms = terms + held.globals @ theta[size + degree * count :]
-
-    return float(weighted_median(held.response - terms, weight))
-
-
-def resample(*, count: int, rng: Generator) -> ndarray:
-    """
-    Draws `count` passes with replacement, as how many times each is drawn.
-    """
-    return bincount(rng.integers(count, size=count), minlength=count)
 
 
 def solved(
@@ -974,10 +918,10 @@ def solved(
     prior_shift : ndarray | None = None
 ) -> Solved:
     """
-    Fits `prepared` by safeguarded Type-II Anderson-accelerated Student's t
-    reweighted least squares, safeguarding exact negative log-posterior
-    decrease and checking full-vector convergence across per-era
-    elevations, global offsets, and active pass parameters.
+    Fits `prepared` by safeguarded Type-II Anderson-accelerated Student's
+    t reweighted least squares, safeguarding exact negative log-posterior
+    decrease and checking full-vector convergence across per-era elevations,
+    global offsets, and active pass parameters.
     """
     size     = prepared.size
     degree   = prepared.pass_basis.shape[1]
@@ -1023,8 +967,8 @@ def solved(
     def fit(robust: ndarray) -> tuple[ndarray, ndarray]:
         """
         Solves the normal equations with each row's weight scaled by
-        `robust`, eliminating each active pass's basis in closed form
-        before solving the reduced Schur complement.
+        `robust`, eliminating each active pass's basis in closed form before
+        solving the reduced Schur complement.
         """
         weight = base * robust
         matrix = zeros((dim, dim), dtype=float)
@@ -1109,8 +1053,7 @@ def solved(
 
     def scaled_sq(eta: ndarray, theta: ndarray) -> ndarray:
         """
-        Computes the squared standardized residuals under `theta` and
-        `eta`.
+        Computes the squared standardized residuals under `theta` and `eta`.
         """
         fitted = theta[owner] + einsum("ij,ij->i", basis, eta[passes])
 
@@ -1224,3 +1167,55 @@ def solved(
         max_delta  = max_delta,
         parameters = out
     )
+
+
+def held_draws(task: tuple[Held, list[tuple[ndarray, ndarray | None]]]) -> ndarray:
+    """
+    Reads one held-out gauge's elevation across each draw in `task`.
+    """
+    held, batches = task
+    prepared      = held.prepared
+    out           = empty(len(batches))
+
+    for index, (counts, prior_shift) in enumerate(batches):
+        if not (held.inv_var * counts[held.passes]).any():
+            out[index] = nan
+            continue
+
+        theta      = solved(prepared, counts, prior_shift=prior_shift).parameters
+        out[index] = held_elevation(held, theta, counts)
+
+    return out
+
+
+def held_elevation(
+    held   : Held,
+    theta  : ndarray,
+    counts : ndarray | None = None
+) -> float:
+    """
+    Reads one held-out gauge's elevation from `theta` over the passes
+    `counts` draws, empty where no drawn pass is left.
+    """
+    weight = (
+        held.inv_var
+        if counts is None
+        else held.inv_var * counts[held.passes]
+    )
+
+    if not weight.any():
+        return nan
+
+    prepared = held.prepared
+    size     = prepared.size
+    count    = prepared.count
+    degree   = held.pass_basis.shape[1]
+    terms    = sum(
+        theta[size + d * count + held.passes] * held.pass_basis[:, d]
+        for d in range(degree)
+    )
+
+    if held.globals.shape[1] > 0:
+        terms = terms + held.globals @ theta[size + degree * count :]
+
+    return float(weighted_median(held.response - terms, weight))
