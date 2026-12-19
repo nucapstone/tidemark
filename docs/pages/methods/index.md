@@ -21,6 +21,8 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 
 [Comparing the Two Elevations](comparison.md) sets out the comparison in the stakeholder's words, the residual's parts, the sensor elevation a pass sets at a gauge no survey has reached, and the statistics of each gauge's residuals.
 
+[Fitting the Network](network.md) sets out how each gauge's sensor eras and zero-distance readings split fitted elevations between sensor elevations and offsets, how Student's t reweighted least squares with SQUAREM solves for every gauge and pass together, and how whole-pass resampling and held-out folds measure uncertainty.
+
 [Tuning the Height](tuning.md) sets out the grid of settings the sweep scores on the anchors held out in turn, the two transfers that move a pass's height to its gauge, the setting the sweep keeps, and the record a gauge needs.
 
 [Reproduce](../reproduce/index.md) then sets out how a fresh clone computes each table again and what a change passes before it reaches `main`.
