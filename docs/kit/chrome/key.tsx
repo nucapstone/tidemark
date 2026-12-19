@@ -1,4 +1,3 @@
-import { tv }         from 'tailwind-variants/lite'
 import type { VNode } from 'vue'
 
 /**
@@ -41,32 +40,12 @@ export interface Tile {
 }
 
 /**
- * The parts of a key set out in tiles: each tile stands on a bubble with its
- * mark in a well above its words, ringing and washing in its own hue when lit
- * while the rest of the key dims its contents.
- */
-const TILES = tv({
-  slots: {
-    base : 'tr tm-key-tiles m-0 grid list-none p-0 base:gap-16 max-48:base:grid-cols-1',
-    tile : 'tm-key-tile relative isolate m-0 tm-bubble flex min-w-0 flex-col outline-none '
-         + 'before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:corners-inherit '
-         + 'before:border before:edge-key-hue/55 before:wash-key-hue/9 before:opacity-0 '
-         + 'focus-visible:before:border-2 focus-visible:before:border-key-hue '
-         + 'focus-visible:before:opacity-100 *:motion-safe:transition-opacity '
-         + 'before:motion-safe:transition-opacity max-48:grid max-48:grid-cols-keyed '
-         + 'base:p-8 max-48:base:items-start'
-  }
-})()
-
-const MARK = 'tm-mark-key-mark *:block child:size-key-mark'
-
-/**
  * The glyph of a mark a chart draws from markup or a node, at the size a key
  * sets it.
  */
 export const drawn = (shape: string | VNode): VNode => typeof shape === 'string'
-  ? <span class={MARK} innerHTML={shape} />
-  : <span class={MARK}>{shape}</span>
+  ? <span class='tm-mark-key-mark' innerHTML={shape} />
+  : <span class='tm-mark-key-mark'>{shape}</span>
 
 /**
  * A chart's key, a column of marks in a corner of the drawing, each holding its
@@ -78,15 +57,15 @@ export const drawn = (shape: string | VNode): VNode => typeof shape === 'string'
  *   marks  : Each mark the chart draws, in the order the key stacks them.
  */
 export const markKey = (corner: string, marks: readonly Named[]): VNode => (
-  <div aria-label='What each mark stands for' class={['tm-mark-key absolute z-2 flex flex-col items-center base:gap-5', corner]} role='list'>
+  <div aria-label='What each mark stands for' class={['tm-mark-key', corner]} role='list'>
     {marks.map(one => (
       <div
-        class={['group/row tm-mark-key-row relative flex items-center rounded-8 p-2 focus-visible:outline-2 focus-visible:outline-mark-ink', one.hue]}
+        class={['group/row tm-mark-key-row', one.hue]}
         role='listitem'
         style={{ '--tm-mark-ink': one.ink, '--tm-mark-word': one.word }}
         tabindex={0}
       >
-        <span class='tm-mark-key-name pointer-events-none absolute top-1/2 right-full mr-6 translate-x-5 -translate-y-1/2 rounded-5 border border-rule bg-page px-6 py-3 caps whitespace-nowrap text-mark-word opacity-0 group-reached/row:translate-x-0 group-reached/row:opacity-100 motion-safe:transition motion-safe:duration-move'>
+        <span class='tm-mark-key-name'>
           {one.shows ? <span class='visually-hidden'>{one.name}</span> : one.name}
           {one.shows}
         </span>
@@ -111,23 +90,27 @@ export const markKey = (corner: string, marks: readonly Named[]): VNode => (
 export const keyTiles = (tiles: readonly Tile[], lit?: string, dressed: Dressing = {}): VNode => {
   const lighting = Boolean(lit)
   return (
-    <ul class={[TILES.base(), lighting ? 'tm-key-lighting' : '', dressed.tiles]}>
+    <ul class={['tr tm-key-tiles', lighting ? 'tm-key-lighting' : '', dressed.tiles]}>
       {tiles.map(tile => {
         const on = tile.entry === lit
         return (
           <li
-            class={[TILES.tile(), on ? 'tm-key-lit before:opacity-100' : lighting ? '*:opacity-45' : '', tile.class]}
+            class={[
+              'tm-bubble tm-key-tile focus-visible:before:border-2 focus-visible:before:border-key-hue focus-visible:before:opacity-100',
+              on ? 'tm-key-lit before:opacity-100' : lighting ? '*:opacity-45' : '',
+              tile.class
+            ]}
             data-entry={tile.entry}
             style={{ '--tm-key-hue': tile.hue }}
             tabindex={0}
           >
-            <div class={['tm-key-well relative grid flex-none place-items-center rounded-4 tm-card-well bg-sunken base:h-96 max-48:base:h-88', dressed.well]}>
-              <span class={['tm-key-drawn child:h-64 child:w-60 max-48:child:h-48 max-48:child:w-45', dressed.drawn]} innerHTML={tile.drawn} />
+            <div class={['tm-card-well tm-key-well', dressed.well]}>
+              <span class={['tm-key-drawn', dressed.drawn]} innerHTML={tile.drawn} />
               {tile.beside}
             </div>
-            <div class={['tm-key-words base:p-16 max-48:base:pt-6 max-48:base:pb-10', dressed.words]}>
-              <p class={['tm-key-head m-0 leading-1.55 text-ink', dressed.head]}>{tile.name}</p>
-              <p class={['tm-key-told mb-0 font-500 text-pretty text-quiet base:mt-8 base:text-14/1.55 max-48:base:mt-4', dressed.told]}>{tile.told}</p>
+            <div class={['tm-key-words', dressed.words]}>
+              <p class={['tm-key-head', dressed.head]}>{tile.name}</p>
+              <p class={['tm-key-told', dressed.told]}>{tile.told}</p>
             </div>
           </li>
         )
