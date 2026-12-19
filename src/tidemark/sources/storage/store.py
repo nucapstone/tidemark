@@ -670,10 +670,13 @@ class Stamps(RootModel[frozendict[str, Stamp]]):
 
 class Pinned(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The readings of a series a table was built from, as the instant of the
-    newest beside the SHA-256 of every reading up to it, which a fetch that
-    only adds readings after that instant leaves as it stands, whichever
-    files hold them.
+    The readings of a series a table was built from, one row per reading
+    as the series' `distinct` keeps them, held as the instant of the newest
+    reading beside the SHA-256 of every reading up to it.
+
+    A fetch that only adds readings after that instant leaves the pin as
+    it stands, whichever files hold the readings and however many copies or
+    earlier revisions of a reading they hold.
 
     Each digest reads the values alone, whatever order the rows come in,
     however the frame is chunked, and whichever Parquet file held them,

@@ -100,7 +100,7 @@ class Outputs(RootModel[list[Output]]):
         findings     = cache(Findings.shipped)
         neighbors    = cache(Neighbors.shipped)
         portland     = cache(lambda: catalog().series(PORTLAND)[0])
-        products     = cache(lambda: Products.drawn(example(), catalog()))
+        products     = cache(lambda: Products.drawn(catalog()))
         schedule     = cache(Schedule.shipped)
         summary      = cache(
             lambda: Summary.read(accuracy(), catalog(), comparison(), neighbors())

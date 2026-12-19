@@ -36,6 +36,7 @@ from tidemark.site.identity.terminal   import Item, Notice, Sheet
 from tidemark.sources.gauges.catalog   import Catalog, load_series
 from tidemark.sources.gauges.frames    import COOPS, Instant, KEY, NERACOOS, SeriesSchema, StationSchema
 from tidemark.sources.gauges.ranges    import Range
+from tidemark.sources.gauges.ratings   import Ratings
 from tidemark.sources.gauges.schemas import (
     CoopsRoster,
     CoopsSensors,
@@ -678,6 +679,18 @@ def test_labeled_names_each_gauge_by_its_place_and_a_shared_place_by_its_sensor(
     assert alone == {radar: "Machias"}
 
 
+def test_rated_keeps_every_gauge_but_those_the_shipped_ratings_drop(catalog: Catalog):
+    """
+    Asserts that the rated subset leaves out each gauge the shipped ratings
+    drop, at least one of which the catalog holds, and keeps every other.
+    """
+    dropped = set(Ratings.shipped().dropped)
+    keys    = set(catalog.stations[KEY])
+
+    assert dropped & keys
+    assert set(catalog.rated[KEY]) == keys - dropped
+
+
 def test_the_offsets_table_sets_out_each_offset_beside_vdatums(catalog: Catalog):
     """
     Asserts that the table the page on the catalog carries opens on its
@@ -760,18 +773,6 @@ def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text(catalog: C
     assert positions[0].keys() == set(StationSchema.columns())
 
 
-def test_the_series_of_a_usgs_gauge_reads_from_the_location_its_row_names(
-    catalog: Catalog
-):
-    """
-    Asserts that a USGS gauge's series reads from the USGS Water Data API at
-    the monitoring location its row names, rather than from the ERDDAP.
-    """
-    assert catalog.series("USGS_tide_Gardiner_ME") == [
-        UsgsSeries(station="USGS_tide_Gardiner_ME", usgs_id="USGS-01049505")
-    ]
-
-
 @mark.network
 def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
     """
@@ -797,6 +798,18 @@ def test_the_shipped_table_holds_the_rockland_gauges_as_brown_university_targets
         "datum",
         "anchor"
     ).rows() == [("Brown University", Datum.NAVD, False)]
+
+
+def test_the_series_of_a_usgs_gauge_reads_from_the_location_its_row_names(
+    catalog: Catalog
+):
+    """
+    Asserts that a USGS gauge's series reads from the USGS Water Data API at
+    the monitoring location its row names, rather than from the ERDDAP.
+    """
+    assert catalog.series("USGS_tide_Gardiner_ME") == [
+        UsgsSeries(station="USGS_tide_Gardiner_ME", usgs_id="USGS-01049505")
+    ]
 
 
 def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
@@ -874,18 +887,6 @@ def test_the_vendors_table_sets_out_every_declared_vendor_in_its_declared_order(
         keys     = list(Vendor.known()),
         rendered = catalog.vendors
     )
-
-
-def test_unlisted_names_each_gauge_the_table_does_not_carry(catalog: Catalog):
-    """
-    Asserts that every name the table carries, a NOAA station's among them,
-    passes, and that each name it does not carry is named in the order
-    given.
-    """
-    assert catalog.unlisted("Hohonu_tide_Bath_ME", "NWLON_8418150") == []
-    assert catalog.unlisted("Hohonu_tide_Bath_ME", "Nowhere", "Elsewhere") == [
-        "Nowhere", "Elsewhere"
-    ]
 
 
 @mark.parametrize(
@@ -1106,6 +1107,18 @@ def test_assembled_notices_a_station_no_route_reaches(
             reason =
                 "lists no NAVD 88 tie, and neither a bench mark nor VDatum reaches it"
         )
+    ]
+
+
+def test_unlisted_names_each_gauge_the_table_does_not_carry(catalog: Catalog):
+    """
+    Asserts that every name the table carries, a NOAA station's among them,
+    passes, and that each name it does not carry is named in the order
+    given.
+    """
+    assert catalog.unlisted("Hohonu_tide_Bath_ME", "NWLON_8418150") == []
+    assert catalog.unlisted("Hohonu_tide_Bath_ME", "Nowhere", "Elsewhere") == [
+        "Nowhere", "Elsewhere"
     ]
 
 

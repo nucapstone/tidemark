@@ -25,11 +25,11 @@
             "correlation"   : 0.999,
             "deviation"     : 4.4,
             "label"         : "Apprenticeshop, Rockland",
-            "mad"           : 3.2,
+            "mad"           : 2.8,
             "mean_absolute" : 11.2,
-            "median"        : 10.2,
+            "median"        : 10.5,
             "offset"        : null,
-            "passes"        : 39,
+            "passes"        : 40,
             "rmsd"          : 12.0,
             "screened"      : 2,
             "station"       : "Greenstream_tide_ME_RKL",
@@ -142,13 +142,13 @@
             "anchor"        : false,
             "bias"          : -64.3,
             "correlation"   : 0.999,
-            "deviation"     : 5.6,
+            "deviation"     : 5.5,
             "label"         : "Jordan's Pier, Milbridge",
             "mad"           : 3.3,
             "mean_absolute" : 64.3,
-            "median"        : -64.9,
+            "median"        : -65.1,
             "offset"        : null,
-            "passes"        : 78,
+            "passes"        : 79,
             "rmsd"          : 64.6,
             "screened"      : 1,
             "station"       : "Hohonu_tide_Jordans_Pier_ME",
@@ -161,11 +161,11 @@
             "correlation"   : 0.999,
             "deviation"     : 4.7,
             "label"         : "Kennebunkport",
-            "mad"           : 3.3,
-            "mean_absolute" : 4.8,
-            "median"        : 3.9,
+            "mad"           : 3.2,
+            "mean_absolute" : 4.7,
+            "median"        : 3.8,
             "offset"        : null,
-            "passes"        : 70,
+            "passes"        : 71,
             "rmsd"          : 5.8,
             "screened"      : 1,
             "station"       : "Hohonu_tide_Kennebunkport_ME_KBT",
@@ -242,16 +242,16 @@
         },
         {
             "anchor"        : false,
-            "bias"          : -72.0,
+            "bias"          : -72.2,
             "correlation"   : 0.999,
-            "deviation"     : 4.8,
+            "deviation"     : 4.9,
             "label"         : "Stonington Harbor",
             "mad"           : 3.7,
-            "mean_absolute" : 72.0,
-            "median"        : -72.7,
+            "mean_absolute" : 72.2,
+            "median"        : -72.9,
             "offset"        : null,
-            "passes"        : 49,
-            "rmsd"          : 72.2,
+            "passes"        : 50,
+            "rmsd"          : 72.3,
             "screened"      : 0,
             "station"       : "Hohonu_tide_Stonington_Harbor_ME",
             "tier"          : "lower",
@@ -352,7 +352,7 @@
             "mean_absolute" : 9.3,
             "median"        : 9.0,
             "offset"        : 131.1,
-            "passes"        : 80,
+            "passes"        : 81,
             "rmsd"          : 10.9,
             "screened"      : 0,
             "station"       : "USGS_tide_Saco_ME",
@@ -361,16 +361,16 @@
         },
         {
             "anchor"        : false,
-            "bias"          : -292.4,
-            "correlation"   : 0.509,
-            "deviation"     : 76.6,
+            "bias"          : -278.4,
+            "correlation"   : 0.418,
+            "deviation"     : 82.9,
             "label"         : "Lindsey Brook, Rockland",
-            "mad"           : 74.4,
-            "mean_absolute" : 292.4,
-            "median"        : -301.4,
+            "mad"           : 76.5,
+            "mean_absolute" : 278.4,
+            "median"        : -277.5,
             "offset"        : null,
-            "passes"        : 8,
-            "rmsd"          : 301.0,
+            "passes"        : 9,
+            "rmsd"          : 289.2,
             "screened"      : 0,
             "station"       : "brown_tide_ME_RLB",
             "tier"          : "pending",
@@ -378,16 +378,16 @@
         },
         {
             "anchor"        : false,
-            "bias"          : 11.4,
+            "bias"          : 11.5,
             "correlation"   : 1.0,
-            "deviation"     : 2.9,
+            "deviation"     : 2.7,
             "label"         : "Rockland Public Landing, Rockland",
-            "mad"           : 2.2,
-            "mean_absolute" : 11.4,
+            "mad"           : 1.8,
+            "mean_absolute" : 11.5,
             "median"        : 11.6,
             "offset"        : null,
-            "passes"        : 9,
-            "rmsd"          : 11.7,
+            "passes"        : 10,
+            "rmsd"          : 11.8,
             "screened"      : 0,
             "station"       : "brown_tide_ME_RPL",
             "tier"          : "lower",
@@ -398,7 +398,7 @@
     "pairs": [
         {
             "anchor"    : false,
-            "median"    : 4.9,
+            "median"    : -0.3,
             "product"   : "l2",
             "station"   : "Greenstream_tide_ME_FPP",
             "stream"    : "forward",
@@ -414,7 +414,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 12.5,
+            "median"    : 4.0,
             "product"   : "l2",
             "station"   : "Greenstream_tide_ME_RKL",
             "stream"    : "forward",
@@ -422,7 +422,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 10.2,
+            "median"    : 10.5,
             "product"   : "l3",
             "station"   : "Greenstream_tide_ME_RKL",
             "stream"    : "forward",
@@ -430,7 +430,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 9.8,
+            "median"    : 6.4,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Bath_ME",
             "stream"    : "forward",
@@ -438,7 +438,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -14.1,
+            "median"    : 2.8,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Bath_ME",
             "stream"    : "reproc",
@@ -462,7 +462,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 0.9,
+            "median"    : 1.7,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Boothbay_Harbor_ME",
             "stream"    : "forward",
@@ -470,7 +470,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -84.6,
+            "median"    : 0.8,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Boothbay_Harbor_ME",
             "stream"    : "reproc",
@@ -494,7 +494,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 9.4,
+            "median"    : 3.5,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Cape_Neddick_River_York_ME",
             "stream"    : "forward",
@@ -502,7 +502,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -10.5,
+            "median"    : 5.0,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Cape_Neddick_River_York_ME",
             "stream"    : "reproc",
@@ -526,10 +526,18 @@
         },
         {
             "anchor"    : false,
-            "median"    : 3.2,
+            "median"    : -2.2,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Chebague_Island_ME",
             "stream"    : "forward",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "median"    : 2.6,
+            "product"   : "l2",
+            "station"   : "Hohonu_tide_Chebague_Island_ME",
+            "stream"    : "reproc",
             "uncertain" : false
         },
         {
@@ -550,7 +558,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 6.2,
+            "median"    : 7.8,
             "product"   : "l2",
             "station"   : "Hohonu_tide_East_Boothbay_ME",
             "stream"    : "forward",
@@ -590,7 +598,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -71.9,
+            "median"    : -72.4,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Jordans_Pier_ME",
             "stream"    : "forward",
@@ -598,7 +606,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -64.9,
+            "median"    : -65.1,
             "product"   : "l3",
             "station"   : "Hohonu_tide_Jordans_Pier_ME",
             "stream"    : "forward",
@@ -606,7 +614,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -0.6,
+            "median"    : -2.6,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Kennebunkport_ME_KBT",
             "stream"    : "forward",
@@ -614,7 +622,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 3.9,
+            "median"    : 3.8,
             "product"   : "l3",
             "station"   : "Hohonu_tide_Kennebunkport_ME_KBT",
             "stream"    : "forward",
@@ -622,10 +630,18 @@
         },
         {
             "anchor"    : false,
-            "median"    : -12.0,
+            "median"    : -49.3,
             "product"   : "l2",
             "station"   : "Hohonu_tide_ME_JON",
             "stream"    : "forward",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "median"    : -47.3,
+            "product"   : "l2",
+            "station"   : "Hohonu_tide_ME_JON",
+            "stream"    : "reproc",
             "uncertain" : false
         },
         {
@@ -646,7 +662,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 7.1,
+            "median"    : 5.2,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Machias_radar",
             "stream"    : "forward",
@@ -654,7 +670,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 21.0,
+            "median"    : 12.0,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Machias_radar",
             "stream"    : "reproc",
@@ -678,7 +694,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 12.0,
+            "median"    : 6.3,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Machias_ultrasonic",
             "stream"    : "forward",
@@ -686,7 +702,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 17.3,
+            "median"    : 8.5,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Machias_ultrasonic",
             "stream"    : "reproc",
@@ -710,7 +726,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 3.4,
+            "median"    : 1.7,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Port_Clyde_ME",
             "stream"    : "forward",
@@ -718,7 +734,15 @@
         },
         {
             "anchor"    : false,
-            "median"    : 8.9,
+            "median"    : 1.6,
+            "product"   : "l2",
+            "station"   : "Hohonu_tide_Port_Clyde_ME",
+            "stream"    : "reproc",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : false,
+            "median"    : 9.3,
             "product"   : "l3",
             "station"   : "Hohonu_tide_Port_Clyde_ME",
             "stream"    : "forward",
@@ -734,7 +758,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -86.7,
+            "median"    : -79.1,
             "product"   : "l2",
             "station"   : "Hohonu_tide_Stonington_Harbor_ME",
             "stream"    : "forward",
@@ -742,7 +766,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -72.7,
+            "median"    : -72.9,
             "product"   : "l3",
             "station"   : "Hohonu_tide_Stonington_Harbor_ME",
             "stream"    : "forward",
@@ -750,7 +774,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 9.4,
+            "median"    : -2.4,
             "product"   : "l2",
             "station"   : "NWLON_8410140",
             "stream"    : "forward",
@@ -758,7 +782,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 5.3,
+            "median"    : -0.4,
             "product"   : "l2",
             "station"   : "NWLON_8410140",
             "stream"    : "reproc",
@@ -766,7 +790,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 4.4,
+            "median"    : 4.5,
             "product"   : "l3",
             "station"   : "NWLON_8410140",
             "stream"    : "forward",
@@ -782,7 +806,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : -6.5,
+            "median"    : 0.7,
             "product"   : "l2",
             "station"   : "NWLON_8411060",
             "stream"    : "forward",
@@ -790,7 +814,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 0.3,
+            "median"    : -0.3,
             "product"   : "l2",
             "station"   : "NWLON_8411060",
             "stream"    : "reproc",
@@ -814,10 +838,18 @@
         },
         {
             "anchor"    : true,
-            "median"    : -0.8,
+            "median"    : 1.7,
             "product"   : "l2",
             "station"   : "NWLON_8413320",
             "stream"    : "forward",
+            "uncertain" : false
+        },
+        {
+            "anchor"    : true,
+            "median"    : 1.5,
+            "product"   : "l2",
+            "station"   : "NWLON_8413320",
+            "stream"    : "reproc",
             "uncertain" : false
         },
         {
@@ -838,7 +870,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 0.5,
+            "median"    : 2.6,
             "product"   : "l2",
             "station"   : "NWLON_8418150",
             "stream"    : "forward",
@@ -846,7 +878,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 4.7,
+            "median"    : 4.1,
             "product"   : "l2",
             "station"   : "NWLON_8418150",
             "stream"    : "reproc",
@@ -854,7 +886,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 10.0,
+            "median"    : 9.7,
             "product"   : "l3",
             "station"   : "NWLON_8418150",
             "stream"    : "forward",
@@ -870,7 +902,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : 8.8,
+            "median"    : 1.5,
             "product"   : "l2",
             "station"   : "NWLON_8419870",
             "stream"    : "forward",
@@ -878,7 +910,7 @@
         },
         {
             "anchor"    : true,
-            "median"    : -8.8,
+            "median"    : -0.3,
             "product"   : "l2",
             "station"   : "NWLON_8419870",
             "stream"    : "reproc",
@@ -902,10 +934,18 @@
         },
         {
             "anchor"    : true,
-            "median"    : 1.6,
+            "median"    : 2.1,
             "product"   : "l2",
             "station"   : "USGS_tide_Saco_ME",
             "stream"    : "forward",
+            "uncertain" : true
+        },
+        {
+            "anchor"    : true,
+            "median"    : 2.5,
+            "product"   : "l2",
+            "station"   : "USGS_tide_Saco_ME",
+            "stream"    : "reproc",
             "uncertain" : true
         },
         {
@@ -926,7 +966,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -158.8,
+            "median"    : -278.2,
             "product"   : "l2",
             "station"   : "brown_tide_ME_RLB",
             "stream"    : "forward",
@@ -934,7 +974,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : -301.4,
+            "median"    : -277.5,
             "product"   : "l3",
             "station"   : "brown_tide_ME_RLB",
             "stream"    : "forward",
@@ -942,7 +982,7 @@
         },
         {
             "anchor"    : false,
-            "median"    : 2.2,
+            "median"    : 2.3,
             "product"   : "l2",
             "station"   : "brown_tide_ME_RPL",
             "stream"    : "forward",

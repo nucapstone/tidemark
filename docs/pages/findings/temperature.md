@@ -12,7 +12,7 @@ The **daily size** is the root-mean-square of the part of the difference the fit
 
 <!-- tidemark-temperature-direct -->
 
-The difference between the ultrasonic gauge at Machias and the radar beside it changes by −0.43 mm, with a 95% interval from −0.53 to −0.34 mm, for each degree Celsius. At the passes, the part of the difference the fit gives the hour and the air temperature within each day has a root-mean-square of 0.8 cm, and the monthly means of the part it gives the season and the air temperature span 1.2 cm. Beside the whole fit, the difference carries a share of −0.04, with a 95% interval from −0.06 to −0.01, of the correction recomputing the speed of sound from the air temperature, where 0 means the published readings already remove the whole effect, 1 means they remove none, and a share below 0 means they remove more than the whole effect.
+The difference between the ultrasonic gauge at Machias and the radar beside it changes by −0.43 mm, with a 95% interval from −0.53 to −0.33 mm, for each degree Celsius. At the passes, the part of the difference the fit gives the hour and the air temperature within each day has a root-mean-square of 0.8 cm, and the monthly means of the part it gives the season and the air temperature span 1.2 cm. Beside the whole fit, the difference carries a share of −0.04, with a 95% interval from −0.06 to −0.02, of the correction recomputing the speed of sound from the air temperature, where 0 means the published readings already remove the whole effect, 1 means they remove none, and a share below 0 means they remove more than the whole effect.
 
 <!-- /tidemark-temperature-direct -->
 
@@ -24,7 +24,7 @@ No radar stands beside any other low-cost gauge, so each gauge is set against th
 
 <!-- tidemark-temperature-control -->
 
-The difference between the radar at Machias, which reads the distance to the water without sound, and Cutler Farris Wharf, 20.2 km away, changes by 1.24 mm, with a 95% interval from 0.70 to 1.74 mm, for each degree Celsius. The monthly means of the part of that difference the fit gives the season and the air temperature span 5.7 cm at the passes, against 1.2 cm for the ultrasonic gauge against the radar. The radar's share against the station is 0.00, with a 95% interval from −0.07 to 0.06, and the share's interval lies wholly above 0 at Fore River, Portland and Jordan's Pier, Milbridge among the gauges against a NOAA station.
+The difference between the radar at Machias, which reads the distance to the water without sound, and Cutler Farris Wharf, 20.2 km away, changes by 1.29 mm, with a 95% interval from 0.78 to 1.79 mm, for each degree Celsius. The monthly means of the part of that difference the fit gives the season and the air temperature span 6.0 cm at the passes, against 1.2 cm for the ultrasonic gauge against the radar. The radar's share against the station is −0.01, with a 95% interval from −0.08 to 0.06, and the share's interval lies wholly above 0 at Fore River, Portland and Jordan's Pier, Milbridge among the gauges against a NOAA station.
 
 <!-- /tidemark-temperature-control -->
 
@@ -39,18 +39,18 @@ Each low-cost gauge against its nearest NOAA station, the distance in kilometers
 
 | **Gauge** | **Station** | **Distance** | **Air** | **Interval** | **Daily** | **Seasonal** | **Share** | **Interval** |
 |---|---|---|---|---|---|---|---|---|
-| Chebeague Island | Portland | 11.5 | 0.67 | 0.16 to 1.19 | 0.6 | 5.9 | 0.03 | 0.00 to 0.07 |
-| Damariscotta River, East Boothbay | Portland | 57.8 | −0.09 | −0.39 to 0.23 | 1.2 | 1.9 |  |  |
-| Department of Marine Resources, Boothbay Harbor | Portland | 52.7 | 0.27 | 0.08 to 0.45 | 1.3 | 1.4 |  |  |
-| Fore River, Portland | Portland | 5.3 | −0.05 | −0.42 to 0.33 | 0.9 | 2.9 | 0.32 | 0.19 to 0.45 |
-| Jordan's Pier, Milbridge | Bar Harbor | 30.8 | 0.04 | −0.12 to 0.21 | 1.0 | 0.7 | 0.03 | 0.00 to 0.06 |
-| Machias, radar | Cutler Farris Wharf | 20.2 | 1.24 | 0.70 to 1.74 | 0.4 | 5.7 | 0.00 | −0.07 to 0.06 |
-| Machias, ultrasonic | Cutler Farris Wharf | 20.2 | 0.63 | 0.18 to 1.09 | 0.9 | 5.6 | −0.02 | −0.08 to 0.04 |
-| Maine Maritime Museum, Bath | Portland | 43.3 | 1.24 | 0.53 to 1.91 | 0.8 | 7.4 |  |  |
-| Port Clyde, St. George | Portland | 84.5 | −0.67 | −1.20 to −0.08 | 0.6 | 4.4 |  |  |
-| Stonington Harbor | Bar Harbor | 45.1 | −0.43 | −0.68 to −0.19 | 0.7 | 2.1 | −0.04 | −0.07 to −0.01 |
-| Town Pier, Jonesport | Cutler Farris Wharf | 33.5 | 0.61 | 0.13 to 1.03 | 0.2 | 3.5 |  |  |
-| Verona Bridge, Bucksport | Bar Harbor | 50.4 | 1.15 | 0.69 to 1.60 |  |  | −0.01 | −0.04 to 0.03 |
+| Chebeague Island | Portland | 11.5 | 0.67 | 0.16 to 1.19 | 0.7 | 5.9 | 0.03 | 0.00 to 0.07 |
+| Damariscotta River, East Boothbay | Portland | 57.8 | −0.07 | −0.34 to 0.22 | 1.3 | 2.1 |  |  |
+| Department of Marine Resources, Boothbay Harbor | Portland | 52.7 | 0.27 | 0.09 to 0.45 | 1.2 | 1.5 |  |  |
+| Fore River, Portland | Portland | 5.3 | −0.01 | −0.38 to 0.35 | 0.8 | 2.9 | 0.31 | 0.19 to 0.45 |
+| Jordan's Pier, Milbridge | Bar Harbor | 30.8 | 0.06 | −0.09 to 0.21 | 1.0 | 0.7 | 0.03 | 0.01 to 0.06 |
+| Machias, radar | Cutler Farris Wharf | 20.2 | 1.29 | 0.78 to 1.79 | 0.3 | 6.0 | −0.01 | −0.08 to 0.06 |
+| Machias, ultrasonic | Cutler Farris Wharf | 20.2 | 0.69 | 0.24 to 1.17 | 0.9 | 5.4 | −0.03 | −0.09 to 0.03 |
+| Maine Maritime Museum, Bath | Portland | 43.3 | 1.33 | 0.62 to 2.04 | 0.8 | 7.4 |  |  |
+| Port Clyde, St. George | Portland | 84.5 | −0.84 | −1.48 to −0.25 | 0.6 | 4.7 |  |  |
+| Stonington Harbor | Bar Harbor | 45.1 | −0.31 | −0.57 to −0.02 | 0.7 | 2.3 | −0.02 | −0.05 to 0.01 |
+| Town Pier, Jonesport | Cutler Farris Wharf | 33.5 | 0.46 | 0.03 to 0.90 | 0.2 | 3.5 |  |  |
+| Verona Bridge, Bucksport | Bar Harbor | 50.4 | 1.33 | 0.83 to 1.87 |  |  | −0.01 | −0.05 to 0.03 |
 
 <!-- /tidemark-temperature-network -->
 

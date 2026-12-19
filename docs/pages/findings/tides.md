@@ -74,45 +74,45 @@ How far a fit over each gauge's record length departs from NOAA's amplitude, the
 
 | **Gauge** | **Days** | **Stretches** | **K1** | **M2** | **N2** | **O1** | **S2** |
 |---|---|---|---|---|---|---|---|
-| Lindsey Brook, Rockland | 79 | 23 | 26.4 | 19.6 | 49.4 | 6.6 | 43.8 |
-| Rockland Public Landing, Rockland | 79 | 23 | 26.4 | 19.6 | 49.4 | 6.6 | 43.8 |
-| Fort Popham, Phippsburg | 266 | 6 | 4.0 | 13.6 | 11.0 | 3.0 | 9.7 |
-| Apprenticeshop, Rockland | 301 | 6 | 3.2 | 10.2 | 11.0 | 2.6 | 7.6 |
-| Damariscotta River, East Boothbay | 404 | 4 | 2.6 | 8.8 | 11.0 | 1.9 | 2.7 |
-| Kennebunkport | 504 | 3 | 2.6 | 10.4 | 10.4 | 2.1 | 3.0 |
-| Jordan's Pier, Milbridge | 552 | 3 | 2.1 | 9.4 | 10.3 | 1.9 | 2.8 |
-| Stonington Harbor | 552 | 3 | 2.1 | 9.4 | 10.3 | 1.9 | 2.8 |
-| Town Pier, Jonesport | 602 | 3 | 2.0 | 8.2 | 10.7 | 1.7 | 2.3 |
-| Port Clyde, St. George | 1,122 | 1 | 1.0 | 3.2 | 7.6 | 1.1 | 1.7 |
-| Machias, radar | 1,131 | 1 | 0.9 | 3.1 | 7.5 | 1.0 | 1.5 |
-| Machias, ultrasonic | 1,131 | 1 | 0.9 | 3.1 | 7.5 | 1.0 | 1.5 |
-| Fore River, Portland | 1,146 | 1 | 0.8 | 3.4 | 7.2 | 1.1 | 1.5 |
-| Cape Neddick River at Shore Road, York | 1,159 | 1 | 0.8 | 3.3 | 7.2 | 1.0 | 1.4 |
-| Chebeague Island | 1,173 | 1 | 0.8 | 3.2 | 7.1 | 0.9 | 1.3 |
-| Department of Marine Resources, Boothbay Harbor | 1,219 | 1 | 1.0 | 3.0 | 6.4 | 0.8 | 1.5 |
+| Lindsey Brook, Rockland | 90 | 20 | 15.2 | 19.4 | 46.1 | 6.5 | 32.0 |
+| Rockland Public Landing, Rockland | 90 | 20 | 15.2 | 19.4 | 46.1 | 6.5 | 32.0 |
+| Fort Popham, Phippsburg | 279 | 6 | 3.6 | 12.5 | 11.1 | 2.6 | 8.4 |
+| Apprenticeshop, Rockland | 312 | 5 | 3.2 | 9.1 | 10.7 | 2.3 | 5.6 |
+| Damariscotta River, East Boothbay | 417 | 4 | 2.8 | 8.4 | 11.1 | 1.9 | 3.1 |
+| Kennebunkport | 525 | 3 | 2.8 | 9.6 | 10.6 | 2.2 | 2.6 |
+| Stonington Harbor | 560 | 3 | 2.2 | 9.0 | 10.5 | 2.0 | 2.8 |
+| Jordan's Pier, Milbridge | 562 | 3 | 2.2 | 9.0 | 10.5 | 2.0 | 2.7 |
+| Town Pier, Jonesport | 612 | 2 | 2.3 | 8.4 | 9.0 | 1.6 | 2.3 |
+| Port Clyde, St. George | 1,133 | 1 | 0.9 | 3.1 | 7.5 | 1.0 | 1.5 |
+| Machias, radar | 1,144 | 1 | 0.8 | 3.3 | 7.3 | 1.1 | 1.5 |
+| Machias, ultrasonic | 1,144 | 1 | 0.8 | 3.3 | 7.3 | 1.1 | 1.5 |
+| Fore River, Portland | 1,159 | 1 | 0.8 | 3.3 | 7.2 | 1.0 | 1.4 |
+| Cape Neddick River at Shore Road, York | 1,180 | 1 | 0.9 | 3.2 | 6.9 | 0.8 | 1.3 |
+| Chebeague Island | 1,183 | 1 | 0.9 | 3.1 | 6.8 | 0.8 | 1.3 |
 | Maine Maritime Museum, Bath | 1,219 | 1 | 1.0 | 3.0 | 6.4 | 0.8 | 1.5 |
+| Department of Marine Resources, Boothbay Harbor | 1,232 | 1 | 1.0 | 3.0 | 6.3 | 0.9 | 1.4 |
 
 The same departure in NOAA's phase lag, in degrees.
 
 | **Gauge** | **Days** | **Stretches** | **K1** | **M2** | **N2** | **O1** | **S2** |
 |---|---|---|---|---|---|---|---|
-| Lindsey Brook, Rockland | 79 | 23 | 11.6 | 0.9 | 7.7 | 3.0 | 8.9 |
-| Rockland Public Landing, Rockland | 79 | 23 | 11.6 | 0.9 | 7.7 | 3.0 | 8.9 |
-| Fort Popham, Phippsburg | 266 | 6 | 1.6 | 0.4 | 1.3 | 1.6 | 1.2 |
-| Apprenticeshop, Rockland | 301 | 6 | 1.3 | 0.3 | 1.2 | 1.5 | 0.9 |
-| Damariscotta River, East Boothbay | 404 | 4 | 1.2 | 0.2 | 1.1 | 0.9 | 0.5 |
-| Kennebunkport | 504 | 3 | 1.1 | 0.2 | 1.1 | 1.0 | 0.5 |
-| Jordan's Pier, Milbridge | 552 | 3 | 1.1 | 0.2 | 1.1 | 1.1 | 0.6 |
-| Stonington Harbor | 552 | 3 | 1.1 | 0.2 | 1.1 | 1.1 | 0.6 |
-| Town Pier, Jonesport | 602 | 3 | 1.0 | 0.1 | 1.1 | 1.1 | 0.6 |
-| Port Clyde, St. George | 1,122 | 1 | 0.7 | 0.1 | 0.8 | 0.9 | 0.4 |
-| Machias, radar | 1,131 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.3 |
-| Machias, ultrasonic | 1,131 | 1 | 0.7 | 0.1 | 0.8 | 0.8 | 0.3 |
-| Fore River, Portland | 1,146 | 1 | 0.6 | 0.1 | 0.8 | 0.9 | 0.4 |
-| Cape Neddick River at Shore Road, York | 1,159 | 1 | 0.6 | 0.1 | 0.8 | 0.8 | 0.3 |
-| Chebeague Island | 1,173 | 1 | 0.6 | 0.1 | 0.7 | 0.9 | 0.3 |
-| Department of Marine Resources, Boothbay Harbor | 1,219 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
+| Lindsey Brook, Rockland | 90 | 20 | 13.8 | 0.9 | 7.3 | 3.3 | 10.0 |
+| Rockland Public Landing, Rockland | 90 | 20 | 13.8 | 0.9 | 7.3 | 3.3 | 10.0 |
+| Fort Popham, Phippsburg | 279 | 6 | 1.3 | 0.3 | 1.3 | 1.5 | 1.2 |
+| Apprenticeshop, Rockland | 312 | 5 | 1.5 | 0.3 | 1.2 | 1.3 | 0.9 |
+| Damariscotta River, East Boothbay | 417 | 4 | 1.1 | 0.2 | 1.1 | 1.0 | 0.6 |
+| Kennebunkport | 525 | 3 | 1.2 | 0.2 | 1.1 | 1.0 | 0.5 |
+| Stonington Harbor | 560 | 3 | 1.0 | 0.1 | 1.0 | 1.1 | 0.6 |
+| Jordan's Pier, Milbridge | 562 | 3 | 1.0 | 0.1 | 1.1 | 1.1 | 0.6 |
+| Town Pier, Jonesport | 612 | 2 | 1.0 | 0.1 | 1.0 | 1.2 | 0.4 |
+| Port Clyde, St. George | 1,133 | 1 | 0.6 | 0.1 | 0.8 | 0.8 | 0.3 |
+| Machias, radar | 1,144 | 1 | 0.6 | 0.1 | 0.8 | 0.8 | 0.4 |
+| Machias, ultrasonic | 1,144 | 1 | 0.6 | 0.1 | 0.8 | 0.8 | 0.4 |
+| Fore River, Portland | 1,159 | 1 | 0.6 | 0.1 | 0.8 | 0.8 | 0.3 |
+| Cape Neddick River at Shore Road, York | 1,180 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
+| Chebeague Island | 1,183 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
 | Maine Maritime Museum, Bath | 1,219 | 1 | 0.6 | 0.1 | 0.7 | 0.8 | 0.3 |
+| Department of Marine Resources, Boothbay Harbor | 1,232 | 1 | 0.6 | 0.1 | 0.6 | 0.9 | 0.3 |
 
 <!-- /tidemark-tides-short -->
 
@@ -126,15 +126,15 @@ The comparison pairs a pass with the gauge's level interpolated along a straight
 |---|---|---|---|
 | 30 min | 2,995 | 1.2 | 1.7 |
 | 1 h | 2,996 | 1.4 | 4.0 |
-| 2 h | 2,998 | 1.8 | 13.1 |
-| 3 h | 2,999 | 2.2 | 27.2 |
-| 6 h | 2,997 | 3.5 | 89.3 |
-| 12 h | 2,995 | 6.4 | 183.7 |
-| 1 d | 3,000 | 7.3 | 179.5 |
-| 2 d | 2,998 | 9.6 | 175.8 |
-| 4 d | 3,000 | 11.0 | 164.1 |
-| 7 d | 3,000 | 12.4 | 147.0 |
-| 14 d | 3,000 | 13.0 | 176.3 |
+| 2 h | 2,998 | 1.8 | 13.2 |
+| 3 h | 2,999 | 2.2 | 26.7 |
+| 6 h | 2,997 | 3.5 | 89.8 |
+| 12 h | 2,995 | 6.5 | 183.7 |
+| 1 d | 3,000 | 7.4 | 176.4 |
+| 2 d | 2,998 | 9.5 | 175.9 |
+| 4 d | 3,000 | 12.1 | 165.4 |
+| 7 d | 3,000 | 12.9 | 146.1 |
+| 14 d | 3,000 | 13.0 | 177.3 |
 
 <!-- /tidemark-tides-missed -->
 
@@ -146,7 +146,7 @@ A pass whose readings on either side sit further apart than the window pairs wit
 
 <!-- tidemark-tides-unpaired -->
 
-The window between two readings leaves 96 passes unpaired, and the tide reads the gauge at 94 of them. Of those, 24 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 6.9 cm, whereas each of the rest spans a longer gap and takes no error.
+The window between two readings leaves 97 passes unpaired, and the tide reads the gauge at 95 of them. Of those, 25 span a gap no longer than about 14 days and take the error the anchors measure across a gap that long, with a median error of 7.0 cm, whereas each of the rest spans a longer gap and takes no error.
 
 <!-- /tidemark-tides-unpaired -->
 
@@ -158,29 +158,29 @@ The height a pass gives keeps the ocean tide, so setting it against the gauge ne
 
 | **Gauge** | **Passes** | **Mean** | **Standard Deviation** |
 |---|---|---|---|
-| Apprenticeshop, Rockland | 58 | 3.6 | 72.0 |
-| Bar Harbor | 170 | 4.5 | 60.3 |
-| Cape Neddick River at Shore Road, York | 146 | −0.6 | 60.8 |
-| Chebeague Island | 112 | 6.5 | 67.1 |
-| Cutler Farris Wharf | 139 | 3.9 | 109.4 |
-| Damariscotta River, East Boothbay | 39 | −4.1 | 77.2 |
-| Department of Marine Resources, Boothbay Harbor | 113 | 4.2 | 52.6 |
+| Apprenticeshop, Rockland | 60 | 3.9 | 72.7 |
+| Bar Harbor | 171 | 4.5 | 60.3 |
+| Cape Neddick River at Shore Road, York | 147 | −0.6 | 60.3 |
+| Chebeague Island | 112 | 6.6 | 67.0 |
+| Cutler Farris Wharf | 140 | 3.9 | 108.5 |
+| Damariscotta River, East Boothbay | 40 | −4.0 | 77.7 |
+| Department of Marine Resources, Boothbay Harbor | 114 | 4.3 | 52.2 |
 | Eastport | 117 | 7.3 | 116.6 |
-| Fore River, Portland | 148 | 10.6 | 209.5 |
-| Fort Popham, Phippsburg | 26 | 7.6 | 96.5 |
-| Jordan's Pier, Milbridge | 93 | 77.7 | 71.1 |
-| Kennebunkport | 73 | 4.9 | 55.8 |
-| Lindsey Brook, Rockland | 15 | 257.7 | 965.5 |
-| Machias, radar | 86 | 7.2 | 138.3 |
-| Machias, ultrasonic | 92 | 5.5 | 137.4 |
-| Maine Maritime Museum, Bath | 73 | 16.3 | 493.0 |
-| Port Clyde, St. George | 199 | 4.1 | 54.5 |
-| Portland | 168 | 2.0 | 57.2 |
-| Rockland Public Landing, Rockland | 16 | 5.1 | 72.2 |
-| Saco River at Camp Ellis near Saco | 169 | 1.4 | 61.5 |
-| Seavey Island | 114 | 3.3 | 133.3 |
-| Stonington Harbor | 51 | 84.9 | 68.4 |
-| Town Pier, Jonesport | 80 | 52.0 | 87.7 |
+| Fore River, Portland | 150 | 10.5 | 208.6 |
+| Fort Popham, Phippsburg | 27 | 8.1 | 104.4 |
+| Jordan's Pier, Milbridge | 94 | 77.7 | 70.5 |
+| Kennebunkport | 75 | 5.0 | 56.0 |
+| Lindsey Brook, Rockland | 17 | 265.2 | 928.7 |
+| Machias, radar | 87 | 7.1 | 137.2 |
+| Machias, ultrasonic | 93 | 5.5 | 136.4 |
+| Maine Maritime Museum, Bath | 72 | 17.2 | 491.1 |
+| Port Clyde, St. George | 201 | 4.0 | 54.5 |
+| Portland | 170 | 2.0 | 56.6 |
+| Rockland Public Landing, Rockland | 18 | 3.4 | 81.7 |
+| Saco River at Camp Ellis near Saco | 171 | 1.4 | 60.8 |
+| Seavey Island | 115 | 3.4 | 133.3 |
+| Stonington Harbor | 52 | 84.8 | 67.7 |
+| Town Pier, Jonesport | 81 | 52.0 | 86.8 |
 
 <!-- /tidemark-tides-modeled -->
 
