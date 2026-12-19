@@ -194,7 +194,7 @@ class ReferenceCheck(
                 stretch = (col("time") - first).dt.total_seconds()
                 // stretch.total_seconds()
             )
-            .filter(col("stretch") < (last - first) // stretch)
+            .filter(col("stretch") >= 0, col("stretch") < (last - first) // stretch)
             .partition_by("stretch", include_key=False, maintain_order=True)
         )
 

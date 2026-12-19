@@ -4,9 +4,10 @@ covering the vector average of yearly fits, the check over each year of a
 synthetic record, and the stretches as long as a low-cost gauge's record.
 """
 
-from common.tides import tidal
-from polars       import DataFrame
-from pytest       import MonkeyPatch, approx, fixture
+from common.tides   import tidal
+from polars         import DataFrame
+from polars.testing import assert_frame_equal
+from pytest         import MonkeyPatch, approx, fixture
 
 from tidemark.analysis.tides            import references
 from tidemark.analysis.tides.references import ReferenceCheck
@@ -40,7 +41,8 @@ def test_parallel_shortened_matches_inline(
 ):
     """
     Asserts that dispatching shortened stretches across the process pool
-    gives the exact same table as fitting them inline.
+    gives the same table as fitting them inline, within single-thread BLAS
+    rounding.
     """
     with monkeypatch.context() as patched:
         patched.setattr(references, "PARALLEL", 10_000)
@@ -50,7 +52,7 @@ def test_parallel_shortened_matches_inline(
         patched.setattr(references, "PARALLEL", 2)
         parallel = reference.shortened({"a": 15})
 
-    assert parallel.equals(serial)
+    assert_frame_equal(parallel, serial, abs_tol=1e-12, rel_tol=1e-12)
 
 
 def test_the_check_sets_each_year_against_noaa(reference: ReferenceCheck):

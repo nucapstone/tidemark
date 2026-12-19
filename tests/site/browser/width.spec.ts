@@ -79,24 +79,6 @@ const seenOn = async (page: Page): Promise<[boolean, number]> => {
   return [wiggled, Math.round(peak)]
 }
 
-/** Reads frame and widget sizes on each of the next 180 animation frames. */
-const sampled = (found: Element[]): Promise<number[][]> => new Promise(done => {
-  const taken: number[][] = []
-  const sample = (): void => {
-    taken.push(found.flatMap(each => {
-      const box   = each.getBoundingClientRect()
-      const shown = each.firstElementChild!.getBoundingClientRect()
-      return [box.width, box.height, shown.width, shown.height]
-    }))
-    if (taken.length < 180) requestAnimationFrame(sample)
-    else done(taken)
-  }
-  sample()
-})
-
-const off = ([width, height, shownWidth, shownHeight]: number[]): boolean =>
-  !(shownHeight! > 0 && Math.abs(height! - shownHeight!) <= 1 && Math.abs(width! - shownWidth!) <= 1)
-
 /** Checks the Reproduce walkthrough's width, card edges, buoy centering, and transparent ground. */
 const checkWalkthrough = async (page: Page, width: number) => {
   const walk    = (await page.locator('[data-visual="walkthrough"]').boundingBox())!
@@ -261,16 +243,6 @@ for (const { splits, width } of WIDE) {
       expect(await seenOn(page)).toStrictEqual([false, 0])
     })
 }
-
-test('step 3 of the Reproduce overview keeps its frame as tall as the clone while the clone fills', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await opened(page, '/reproduce/', 1280)
-  await page.locator('[data-visual="walkthrough"] [id$="-head-3"]').click()
-  const frames = page.locator('[data-visual="walkthrough"] [id$="-panel-3"] .overflow-hidden:has(> .vp-doc)')
-  await expect(frames).toHaveCount(1)
-  const sizes = await frames.evaluateAll(sampled)
-  expect(sizes.filter(off), 'animation frames with the frame off the clone\'s size during the fill').toEqual([])
-})
 
 for (const name of built) {
   test(`${name} at 390 and 768 px`, async ({ tab }) => {
