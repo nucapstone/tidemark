@@ -13,6 +13,7 @@ from numpy           import (
 )
 from polars          import DataFrame, Series, col, datetime_ranges, duration, lit
 from pydantic        import BaseModel, InstanceOf
+from threadpoolctl   import threadpool_limits
 from typing          import ClassVar, Self
 from utide           import reconstruct, solve, ut_constants
 from utide.utilities import Bunch
@@ -260,6 +261,10 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         interval from the FFT of the residuals interpolated across the empty
         hours.
 
+        The fit runs its BLAS calls, the `lstsq` and `pinv` of small
+        matrices, on one thread, since the steps that fit tides run each
+        gauge on a thread pool of their own.
+
         Args:
             latitude: The gauge's latitude in degrees north, which sets the
                       nodal corrections.
@@ -278,7 +283,7 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
         values = values.upsample("time", every="1h")
 
-        return cls(
+        with threadpool_limits(limits=1, user_api="blas"):
             coefficients = solve(
                 values["time"].to_numpy(),
                 values["navd88_meters"].to_numpy(),
@@ -287,9 +292,9 @@ class Tide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 lat      = latitude,
                 method   = "robust",
                 verbose  = False
-            ),
-            station = station
-        )
+            )
+
+        return cls(coefficients=coefficients, station=station)
 
     @classmethod
     def spans(cls, values: DataFrame) -> bool:

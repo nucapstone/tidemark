@@ -1,18 +1,21 @@
 """
 Pins the tide fit, covering the hourly values it reads, the shortest record
-it fits, the tide it predicts and the readings left once that tide is out,
-the minutes from the nearest predicted high water, and the years it cuts a
-series into.
+it fits, the BLAS threads it fits on, the tide it predicts and the readings
+left once that tide is out, the minutes from the nearest predicted high
+water, and the years it cuts a series into.
 """
 
-from common.series import utc
-from common.tides  import M2_HOURS, TIDED, astronomical, tidal
-from datetime      import timedelta
-from numpy         import arange, cos, datetime64, pi
-from numpy.random  import default_rng
-from polars        import DataFrame, Series, col, datetime_range
-from pytest        import MonkeyPatch, approx, fixture, mark, param
-from utide         import reconstruct, solve, ut_constants
+from common.series   import utc
+from common.tides    import M2_HOURS, TIDED, astronomical, tidal
+from contextlib      import nullcontext
+from datetime        import timedelta
+from numpy           import arange, cos, datetime64, pi
+from numpy.random    import default_rng
+from polars          import DataFrame, Series, col, datetime_range
+from pytest          import MonkeyPatch, approx, fixture, mark, param
+from threadpoolctl   import threadpool_info
+from utide           import reconstruct, solve, ut_constants
+from utide.utilities import Bunch
 
 from tidemark.analysis.pipeline.config import Span
 from tidemark.analysis.tides.fits      import Tide, hourly_means, spanned
@@ -20,19 +23,30 @@ from tidemark.sources.gauges.frames    import Instant
 
 
 @fixture
-def tide(data: object) -> tuple[Tide, DataFrame]:
+def readings(data: object) -> tuple[DataFrame, DataFrame]:
+    """
+    Saves a month of synthetic readings at Bath.
+
+    Returns:
+        The screened readings a fit reads, and the readings each instant
+        holds.
+    """
+    series, truth = tidal()
+
+    return series.frame(
+        Span(truth["time"].min().date(), truth["time"].max().date())
+    ).select("time", "navd88_meters"), truth
+
+
+@fixture
+def tide(readings: tuple[DataFrame, DataFrame]) -> tuple[Tide, DataFrame]:
     """
     Fits the tide of a month of synthetic readings at Bath.
 
     Returns:
         The fit, and the readings each instant holds.
     """
-    series, truth = tidal()
-    readings      = series.frame(
-        Span(truth["time"].min().date(), truth["time"].max().date())
-    ).select("time", "navd88_meters")
-
-    return Tide.solved(latitude=43.9, readings=readings, station=series.station), truth
+    return Tide.solved(latitude=43.9, readings=readings[0], station=TIDED), readings[1]
 
 
 class EveryMinute(Tide):
@@ -161,6 +175,29 @@ def test_the_fit_keeps_the_tide_it_was_built_from(tide: tuple[Tide, DataFrame]):
     assert fit.residual(truth)["residual"].std() < 0.02
 
 
+def test_the_fit_on_one_blas_thread_matches_the_fit_on_every_thread(
+    monkeypatch : MonkeyPatch,
+    readings    : tuple[DataFrame, DataFrame]
+):
+    """
+    Asserts that the fit on one BLAS thread keeps the constituents of the
+    fit BLAS runs on its own threads, each amplitude within 1e-12 m and each
+    phase within 1e-9 degrees.
+    """
+    screened = readings[0]
+    one      = Tide.solved(latitude=43.9, readings=screened, station=TIDED).constituents
+
+    monkeypatch.setattr(
+        "tidemark.analysis.tides.fits.threadpool_limits",
+        lambda **_: nullcontext()
+    )
+    every = Tide.solved(latitude=43.9, readings=screened, station=TIDED).constituents
+
+    assert one["constituent"].to_list() == every["constituent"].to_list()
+    assert one["amplitude"].to_list() == approx(every["amplitude"].to_list(), abs=1e-12)
+    assert one["phase"].to_list() == approx(every["phase"].to_list(), abs=1e-9)
+
+
 def test_the_fit_sets_each_constituent_beside_the_gauge(tide: tuple[Tide, DataFrame]):
     """
     Asserts that each constituent row names the gauge and carries a
@@ -172,6 +209,30 @@ def test_the_fit_sets_each_constituent_beside_the_gauge(tide: tuple[Tide, DataFr
     assert constituents.filter(
         ~constituents["phase"].is_between(0, 360)
     )["phase"].to_list() == []
+
+
+def test_the_fit_solves_on_one_blas_thread(
+    monkeypatch : MonkeyPatch,
+    readings    : tuple[DataFrame, DataFrame]
+):
+    """
+    Asserts that every BLAS library `threadpoolctl` finds runs one thread
+    while `utide.solve` fits the tide, and every other pool the threads it
+    runs outside the fit.
+    """
+    inside: list[dict[str, object]] = []
+
+    def counted(*args: object, **kwargs: object) -> Bunch:
+        inside.extend(threadpool_info())
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr("tidemark.analysis.tides.fits.solve", counted)
+    Tide.solved(latitude=43.9, readings=readings[0], station=TIDED)
+
+    assert inside == [
+        each | {"num_threads": 1} if each["user_api"] == "blas" else each
+        for each in threadpool_info()
+    ]
 
 
 @mark.parametrize(
