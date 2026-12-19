@@ -1,137 +1,155 @@
-import { markKey }    from '@tidemark/kit/chrome'
-import * as svg       from '@tidemark/kit/drawing'
-import { type VNode, defineComponent } from 'vue'
+import * as svg                                    from '@tidemark/kit/drawing'
+import { type VNode, defineComponent, ref, useId } from 'vue'
 
-import { figure }                    from '../../../lib/shared/common/lengths.ts'
-import * as tuning                   from '../../../lib/shared/tuning/transfers.ts'
-import { LOOK, sketched, useColumn } from '../../shared/drawn.tsx'
-
-/**
- * The classes each part of the panels takes.
- */
-const PARTS = {
-  band      : 'veil-celadon-shown/16',
-  bandEdge  : 'pen-celadon-shown',
-  grid      : 'pen-grid',
-  head      : 'fill-quiet text-13 font-500',
-  pick      : 'fill-none stroke-ink stroke-2',
-  pickLabel : 'fill-ink font-numerals text-11 tracking-0.1 uppercase'
-}
+import * as tuning         from '../../../lib/shared/tuning/transfers.ts'
+import { LOOK, useColumn } from '../../shared/drawn.tsx'
+import { type Frame, PARTS, callouts, cm, frameOf, holding, scaledRuler, scoreTicks, words } from './rulers.tsx'
 
 /**
- * The pixels the score labels take at the left of the panels, the gap between
- * two panels side by side, and the room each panel's name takes above it.
+ * The stroke and opacity each strand role takes at rest, highlighted when its
+ * radius root is held, or dimmed while another radius root is held.
  */
-const ROOM = { gap: 14, head: 22, left: 48 }
-
-/**
- * The margin's band across one panel, from the best score to the best plus
- * its standard error.
- */
-function margin(left: number, right: number, y: (cm: number) => number): VNode[] {
-  const [top, bottom] = [y(tuning.PICK.margin), y(tuning.PICK.best)]
-  return [
-    <rect class={PARTS.band} height={svg.fmt(bottom - top)} width={svg.fmt(right - left)} x={svg.fmt(left)} y={svg.fmt(top)} />,
-    <path class={PARTS.bandEdge} d={`${svg.level(top, left, right)} ${svg.level(bottom, left, right)}`} />
-  ]
-}
-
-/**
- * The key to the panels' marks.
- */
-const KEY = [
-  {
-    mark : sketched([<path class='pen-ink stroke-1.5' d={svg.plumb(10, 3, 17)} />, <circle class='fill-ink' cx={10} cy={10} r={4} />]),
-    name : 'Best setting at the radius, with its standard error'
+const ROLE_STROKE: Readonly<Record<tuning.StrandRole, { dim: string, lit: string, rest: string }>> = {
+  best : {
+    dim  : 'stroke-celadon-shown stroke-3.25 opacity-10',
+    lit  : 'stroke-celadon-shown stroke-3.25 opacity-100',
+    rest : 'stroke-celadon-shown stroke-3.25 opacity-100'
   },
-  { mark: sketched([<rect class={PARTS.band} height={10} width={16} x={2} y={5} />]), name: 'Margin, the best plus its standard error' },
-  { mark: sketched([<circle class={PARTS.pick} cx={10} cy={10} r={6} />]), name: 'The setting the sweep picks' }
-]
-
-/**
- * How the panels lay out across the column: whether they stack, the width
- * and the height of each, and the rows they take.
- */
-interface Layout {
-  readonly narrow : boolean
-  readonly rows   : number
-  readonly tall   : number
-  readonly wide   : number
+  kept : {
+    dim  : 'stroke-toronto-shown stroke-3.25 opacity-10',
+    lit  : 'stroke-toronto-shown stroke-3.25 opacity-100',
+    rest : 'stroke-toronto-shown stroke-3.25 opacity-100'
+  },
+  out  : {
+    dim  : 'stroke-quiet stroke-1.2 opacity-10',
+    lit  : 'stroke-quiet stroke-1.2 opacity-90',
+    rest : 'stroke-quiet stroke-1.2 opacity-28 dark:opacity-35'
+  },
+  past : {
+    dim  : 'stroke-october-shown stroke-1.3 opacity-10',
+    lit  : 'stroke-october-shown stroke-1.3 opacity-100',
+    rest : 'stroke-october-shown stroke-1.3 opacity-40'
+  },
+  tie  : {
+    dim  : 'stroke-ink stroke-1.4 opacity-10',
+    lit  : 'stroke-ink stroke-1.4 opacity-100',
+    rest : 'stroke-ink stroke-1.4 opacity-35 dark:opacity-45'
+  }
 }
 
 /**
- * The panel of one transfer, the `index`th, holding its best held-out score
- * at every radius with its standard error over the margin, scored up the
- * left of the first panel in a row and the radius read under the last row,
- * with the pick ringed where it reads this transfer.
+ * The plain-language headline reading the picked trade from the shipped data.
  */
-function panel(transfer: tuning.Transfer, index: number, { narrow, rows, tall, wide }: Layout): VNode {
-  const [row, col] = narrow ? [index, 0] : [0, index]
-  const top   = row * (tall + ROOM.head + 10) + ROOM.head
-  const left  = ROOM.left + col * (wide + ROOM.gap)
-  const { high, low } = tuning.SCORES
-  const y     = (cm: number): number => svg.lerp(top + tall, top + 6, (cm - low) / (high - low))
-  const x     = (km: number): number => svg.lerp(left + 6, left + wide - 6, km / (tuning.WIDEST + 2.5))
-  const at    = (one: { radius_m: number }): number => x(one.radius_m / 1000)
-  const bests = tuning.bestsOf(transfer)
-  const hue   = tuning.HUES[transfer]
-  const pick  = tuning.PICK
+const HEADLINE = `At ${tuning.PICK_KM} km with ${tuning.NAMES[tuning.PICK.transfer].toLowerCase()}, the pick ties the best without widening`
+
+/**
+ * The accessible summary for the SVG image.
+ */
+const SUMMARY = `Every shipped tuning setting as a strand from its reach around the gauge up to its held-out error: best ${cm(tuning.PICK.best)} cm at ${tuning.BEST_ROW.radius_m / 1000} km with no transfer, kept ${cm(tuning.PICK.rms)} cm at ${tuning.PICK_KM} km within the ${cm(tuning.PICK.margin)} cm one-standard-error margin`
+
+/**
+ * A setting's smooth cubic strand from its radius root on the lower ruler up
+ * to its held-out score on the upper ruler.
+ */
+function linkOf(f: Frame, strand: tuning.Strand): string {
+  const x0   = f.kmX(strand.km)
+  const y0   = f.bot - 3.5
+  const x1   = f.sx(strand.rms)
+  const bend = (y0 - f.top) * 0.5
+  return `M${svg.fmt(x0)} ${svg.fmt(y0)} C${svg.fmt(x0)} ${svg.fmt(y0 - bend)} ${svg.fmt(x1)} ${svg.fmt(f.top + bend)} ${svg.fmt(x1)} ${svg.fmt(f.top)}`
+}
+
+/**
+ * Staggers each strand's load draw-in by its reach, drawing the best and kept
+ * strands last on top.
+ */
+const delayOf = (strand: tuning.Strand): string =>
+  strand.role === 'best' || strand.role === 'kept'
+    ? 'var(--tm-time-arrive)'
+    : `calc(${tuning.RADII_KM.indexOf(strand.km)} * var(--tm-time-lag))`
+
+/**
+ * Renders every clipped strand connecting its lower reach root to its upper
+ * held-out score, dimming non-matching radii while one root is held.
+ */
+function strandsOf(f: Frame, clip: string, held: number | null): VNode {
   return (
-    <g data-transfer={transfer}>
-      <text class={PARTS.head} x={svg.fmt(left)} y={top - 8}>{tuning.NAMES[transfer]}</text>
-      {margin(left, left + wide, y)}
-      {svg.range(tuning.SCORES.low, tuning.SCORES.high, 1).flatMap(tick => {
-        const grid = <path class={PARTS.grid} d={svg.level(y(tick), left, left + wide)} />
-        return narrow || col === 0
-          ? [grid, <text class={LOOK.label()} text-anchor='end' x={svg.fmt(left - 6)} y={svg.fmt(y(tick) + 4)}>{`${tick} cm`}</text>]
-          : [grid]
+    <g clip-path={`url(#${clip})`}>
+      {tuning.STRANDS.map(strand => {
+        const state = held === null ? 'rest' : held === strand.km ? 'lit' : 'dim'
+        return (
+          <path
+            class={[PARTS.strand(), ROLE_STROKE[strand.role][state]]}
+            d={linkOf(f, strand)}
+            data-radius={strand.km}
+            data-role={strand.role}
+            data-strand={strand.key}
+            data-transfer={strand.transfer}
+            pathLength={1}
+            stroke-linecap='round'
+            style={{ animationDelay: delayOf(strand) }}
+          />
+        )
       })}
-      {!narrow || index === rows - 1
-        ? [20, tuning.WIDEST].map(km => <text class={LOOK.label()} text-anchor='middle' x={svg.fmt(x(km))} y={top + tall + 16}>{`${km} km`}</text>)
-        : []}
-      <path class={[hue.pen, 'fill-none stroke-2']} d={svg.trail(bests.map(one => [at(one), y(one.rms)]))} />
-      {bests.flatMap(one => [
-        <path class={[hue.pen, 'stroke-1.5']} d={svg.plumb(at(one), y(one.rms + one.error), y(one.rms - one.error))} />,
-        <circle class={[hue.fill, 'stroke-2 stroke-raised']} cx={svg.fmt(at(one))} cy={svg.fmt(y(one.rms))} r={4} />
-      ])}
-      {transfer === pick.transfer
-        ? [<circle class={PARTS.pick} cx={svg.fmt(at(pick))} cy={svg.fmt(y(pick.rms))} data-part='pick' r={8} />]
-        : []}
     </g>
   )
 }
 
 /**
- * One panel per transfer, each drawing the best held-out score under that
- * transfer at every radius the grid reads beside it, with its standard
- * error, on one score axis every panel shares, over the margin, with the
- * setting the sweep picks ringed on its transfer's panel. The panels stand
- * side by side on a wide column and one above another on a phone.
+ * Draws the best and kept rings on the upper score ruler.
+ */
+function ringsOf(f: Frame): VNode[] {
+  const bx = svg.fmt(f.sx(tuning.PICK.best))
+  const kx = svg.fmt(f.sx(tuning.PICK.rms))
+  return [
+    <circle class={[PARTS.bestRing(), PARTS.pop()]} cx={bx} cy={f.top} data-part='best' r={6} style={{ animationDelay: 'var(--tm-time-fill)' }} />,
+    <g class={PARTS.pop()} data-part='pick' style={{ animationDelay: 'var(--tm-time-fill)' }}>
+      <circle class={PARTS.keptRing()} cx={kx} cy={f.top} r={6} />
+      <circle class={PARTS.keptDot()} cx={kx} cy={f.top} r={3} />
+    </g>
+  ]
+}
+
+/**
+ * The tuning trade drawn on two horizontal rulers: the reach around the gauge
+ * below, scaled linearly across the plain-reduction limit with a break into
+ * the transfer-only radii, and the held-out network error above, with every
+ * shipped setting linked as a smooth strand from its reach to its score.
  */
 export const TransferPanels = defineComponent({
   setup() {
-    const column = useColumn()
-    return () => {
-      const narrow = column.narrow.value
-      const width  = column.across.value
-      const across = narrow ? 1 : tuning.TRANSFERS.length
-      const layout = {
-        narrow,
-        rows : narrow ? tuning.TRANSFERS.length : 1,
-        tall : narrow ? 150 : 230,
-        wide : (width - ROOM.left - ROOM.gap * across) / across
-      }
-      const height = layout.rows * (layout.tall + ROOM.head) + (layout.rows - 1) * 10 + 46
+    const column = useColumn(520)
+    const drawn  = ref<SVGSVGElement>()
+    const held   = ref<number | null>(null)
+    const clip   = useId()
+    return (): VNode => {
+      const f = frameOf(column.across.value)
+      const { bot, h, l, r, top, w, wide } = f
+      const bx = f.sx(tuning.PICK.best)
+      const mx = f.sx(tuning.PICK.margin)
       return (
         <div class={LOOK.base()}>
-          <div class='flex justify-end'>{markKey('static flex-row', KEY)}</div>
-          <div class={LOOK.chart()} ref={element => { column.box.value = element as HTMLElement | undefined }}>
-            <svg aria-label='Each transfer’s best held-out score at every radius' class={LOOK.drawing()} data-part='panels' viewBox={`0 0 ${width} ${height}`}>
-              {tuning.TRANSFERS.map((transfer, index) => panel(transfer, index, layout))}
-              <text class={PARTS.pickLabel} data-part='readout' x={4} y={height - 4}>
-                {`Pick ${figure(tuning.PICK.rms)} cm, margin ${figure(tuning.PICK.margin)} cm`}
-              </text>
-            </svg>
+          <div class={PARTS.plate()}>
+            <div class={PARTS.body()}>
+              <div class={PARTS.head()}>
+                <p class={PARTS.title()} data-part='headline'>{HEADLINE}</p>
+              </div>
+              <div class={PARTS.stage()} ref={element => { column.box.value = element as HTMLElement | undefined }}>
+                <svg aria-label={SUMMARY} class={PARTS.svg()} data-part='panels' onPointerdown={holding(f, drawn, held)} onPointerleave={() => { held.value = null }} onPointermove={holding(f, drawn, held)} ref={drawn} role='img' viewBox={`0 0 ${w} ${h}`}>
+                  <defs><clipPath id={clip}><rect height={h} width={svg.fmt(r - l + 8)} x={l - 4} y={0} /></clipPath></defs>
+                  <rect class={PARTS.band()} height={24} width={svg.fmt(mx - bx)} x={svg.fmt(bx)} y={top - 14} />
+                  <path class={PARTS.margin()} d={`M${svg.fmt(mx)} ${top - 14} V${top + 10}`} />
+                  <path class={PARTS.rule()} d={`M${l} ${top} H${svg.fmt(r)}`} />
+                  {strandsOf(f, clip, held.value)}
+                  {scaledRuler(f, held.value)}
+                  {ringsOf(f)}
+                  {scoreTicks(f)}
+                  {callouts(f)}
+                  {words(l, 16, wide ? 'Error at the gauge, cm · lower is better' : 'Error, cm · lower is better')}
+                  {words(l, bot + 67, wide ? `Reach around the gauge, km · to scale up to the ${tuning.PLAIN_LIMIT_KM} km plain limit` : `Reach, km · to scale to ${tuning.PLAIN_LIMIT_KM} km`)}
+                </svg>
+              </div>
+            </div>
           </div>
         </div>
       )

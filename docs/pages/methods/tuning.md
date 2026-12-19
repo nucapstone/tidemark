@@ -38,7 +38,7 @@ The `pick` table keeps the cheapest setting whose score across every anchor sits
 
 The `chosen` table chooses a setting for each anchor on the other anchors alone and scores it at the anchor held out, which tells how far a setting picked without an anchor carries to it. The `radii` table finds the smallest radius whose spread at Machias and at Bath sits within one standard error of the least spread there. The `grouped` table chooses one setting for the open-coast anchors and another for the tidal-river gauges, each with its sites held out in turn, and keeps each only where the score at the site held out improves on the single network setting.
 
-[`mise run data:tune`](../reproduce/tasks.md#data) writes the `pick` and `transfers` tables the package ships from the sweep. The figure below draws one panel per transfer, plotting its best held-out score at every radius with its standard error over the margin band, and rings the picked setting on its transfer's panel.
+[`mise run data:tune`](../reproduce/tasks.md#data) writes the `pick` and `transfers` tables the package ships from the sweep. The figure below links each shipped setting from its reach on the lower ruler, scaled across the 20 km plain-reduction limit with a break into the transfer-only radii, up to its held-out score on the upper ruler over the one-standard-error band, showing that the 5 km pick with no transfer already ties the best setting without widening or transferring.
 
 ## The Record a Gauge Needs
 
