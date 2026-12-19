@@ -119,7 +119,7 @@ const entry = (words: string, share: number, way: Way, paint: string, track: str
  */
 export const legend = (phone: boolean): VNode => {
   const line = phone
-    ? 'grid grid-cols-[max-content_max-content] justify-start gap-x-20 gap-y-8'
+    ? 'grid grid-cols-paired justify-start gap-x-20 gap-y-8'
     : 'flex flex-wrap gap-x-28 gap-y-8'
   return (
     <div aria-label='Key' class='grid gap-y-10 border-t border-rule pt-10' role='group'>

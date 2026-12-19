@@ -31,7 +31,7 @@ const LABELS: Readonly<Record<Side, string>> = { from: 'Reads', into: 'Read by' 
 const PARTS = tv({
   slots: {
     args     : 'font-300 text-quiet',
-    band     : 'tm-card-band flex items-center gap-9.6 px-12.8 pt-8.8 pb-8',
+    band     : 'flex items-center gap-9.6 px-12.8 pt-8.8 pb-8 tm-card-band',
     base     : 'tr w-step-card scrollbar-thin overflow-y-auto overscroll-contain text-12.48/1.55 text-ink',
     branch   : 'grid min-w-0 content-start gap-6',
     branches : 'grid auto-cols-fr grid-flow-col gap-6',
@@ -45,7 +45,7 @@ const PARTS = tv({
     joint    : 'mx-auto block h-12 w-8 pen-rule stroke-1.2',
     label    : 'min-w-62.4 caps',
     link     : 'flex items-baseline gap-7.2',
-    links    : 'tm-card-well grid gap-7.2 px-12.8 pt-8.8 pb-10.4',
+    links    : 'grid gap-7.2 px-12.8 pt-8.8 pb-10.4 tm-card-well',
     name     : 'font-800 -tracking-0.01',
     names    : 'inline-flex min-w-0 flex-1 flex-wrap items-baseline gap-4',
     over     : 'font-numerals text-11.52 text-quiet uppercase',

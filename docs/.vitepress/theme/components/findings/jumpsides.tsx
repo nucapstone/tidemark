@@ -171,7 +171,7 @@ const washOf = (f: Frame, w: Washes, side: Side, fill: string): VNode[] => {
     const foot  = n === w.spans.length - 1
     const start = foot && x0 === f.left ? w.from : x0
     const end   = foot && x1 === f.right ? w.to : x1
-    return <rect fill={fill} height={svg.fmt(y1 - y0)} rx={4} style={{ transition: 'fill var(--tm-time-hover) var(--tm-glide)' }} width={svg.fmt(end - start)} x={svg.fmt(start)} y={svg.fmt(y0)} />
+    return <rect class='motion-safe:transition-colors motion-safe:duration-hover' fill={fill} height={svg.fmt(y1 - y0)} rx={4} width={svg.fmt(end - start)} x={svg.fmt(start)} y={svg.fmt(y0)} />
   })
 }
 

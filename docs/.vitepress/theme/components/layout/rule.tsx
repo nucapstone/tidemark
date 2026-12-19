@@ -1,8 +1,32 @@
 import {
   onClickOutside, useDocumentVisibility, useElementVisibility, usePreferredReducedMotion, whenever
 } from '@vueuse/core'
-import { useSidebarControl }                  from 'vitepress/dist/client/theme-default/composables/sidebar.js'
-import { type VNode, defineComponent, nextTick, ref, watch } from 'vue'
+import { tv }                                                 from 'tailwind-variants/lite'
+import { useSidebarControl }                                  from 'vitepress/dist/client/theme-default/composables/sidebar.js'
+import { type VNode, defineComponent, nextTick, ref, watch }  from 'vue'
+
+/**
+ * The parts of the rule along a splash's left edge: hidden below the sidebar
+ * breakpoint, fixed from the nav bar to the foot of the window above it, with
+ * its chevron centered inside.
+ */
+const PARTS = tv({
+  slots: {
+    base: [
+      'tm-rule fixed top-vp-nav bottom-0 left-0 hidden w-26 cursor-pointer place-items-center',
+      'border-0 border-r-2 border-r-rule bg-vp-sidebar p-0 text-ink hover:border-r-link',
+      'hover:text-link focus-visible:outline-2 focus-visible:-outline-offset-2',
+      'focus-visible:outline-link aria-expanded:border-r-transparent 60:grid',
+      'motion-safe:transition motion-safe:duration-lead aria-expanded:motion-safe:duration-settle'
+    ],
+    icon: 'size-16'
+  }
+})()
+
+/**
+ * The stacking order the rule stands at, one step above VitePress's sidebar.
+ */
+const OVER_SIDEBAR = { zIndex: 'calc(var(--vp-z-index-sidebar) + var(--tm-stack-1))' }
 
 /**
  * The rule along the window's left edge under the bar, in the sidebar's own
@@ -40,12 +64,12 @@ export const SidebarRule = defineComponent({
       const name = isOpen.value ? 'Hide sidebar' : 'Show sidebar'
       return (
         <button
-          aria-controls='VPSidebarNav' aria-expanded={isOpen.value} aria-label={name} class='tm-rule'
+          aria-controls='VPSidebarNav' aria-expanded={isOpen.value} aria-label={name} class={PARTS.base()}
           data-settled={settled.value || undefined} data-wiggling={wiggling.value || undefined}
           onAnimationend={() => { wiggling.value = false }}
-          onClick={toggle} ref={element} title={name} type='button'
+          onClick={toggle} ref={element} style={OVER_SIDEBAR} title={name} type='button'
         >
-          <span aria-hidden='true' class={isOpen.value ? 'vpi-chevron-left' : 'vpi-chevron-right'} />
+          <span aria-hidden='true' class={[PARTS.icon(), isOpen.value ? 'vpi-chevron-left' : 'vpi-chevron-right']} />
         </button>
       )
     }
