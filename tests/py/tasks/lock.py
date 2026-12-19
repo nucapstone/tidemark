@@ -27,7 +27,7 @@ reads GitHub's advisory API, reaches the network.
 
 from collections.abc import Callable, Iterator, Sequence
 from common.audit    import Copy
-from common.hooks    import Command, MISE, ROOT
+from common.repo     import Command, MISE, ROOT
 from common.tasks    import Placer
 from datetime        import datetime, timedelta, timezone
 from fnmatch         import fnmatchcase

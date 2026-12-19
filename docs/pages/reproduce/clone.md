@@ -23,6 +23,24 @@ echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
 echo 'eval "$(mise activate bash)"' >> ~/.bashrc
 ```
 
+Each version in the table below is written from `[tools]` in `.mise/config.toml` beside a hand-written note, so a lift moving a pin updates this table through [`mise run docs:render`](tasks.md#docs).
+
+<!-- tidemark-pins -->
+
+| **Pin** | **Value** | **Note** |
+|---|---|---|
+| `aqua:jqlang/jq` | `1.8.2` | The JSON reader `lock:check` and its tests start |
+| `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site |
+| `aqua:suzuki-shunsuke/pinact` | `5.0.2` | The Action pinner `lock:lift` moves each pinned commit and its version comment |
+| `bun` | `1.4.4` | The site's package manager and script runner, whose installs run no package's install script |
+| `gh` | `2.104.0` | The GitHub CLI the `gha` tasks and `lock:lift` call, from a laptop and in the jobs running `gha:cut` and `gha:prune` |
+| `node` | `26.13.1` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
+| `python` | `3.15.3` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
+| `uv` | `0.13.13` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
+| `zizmor` | `1.32.0` | The workflow auditor `gha:lint` runs over `.github/` |
+
+<!-- /tidemark-pins -->
+
 ### The Setup Script
 
 The setup script the site serves at `https://tidemark.fyi/start` takes an empty machine on macOS or on Linux, WSL included, to a clone with its tools installed, through one line:
@@ -62,7 +80,7 @@ A clone's first fetch seeds from the newest release, whose data can span several
 1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
 2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
 3. Inside Ubuntu, run the line under [The Setup Script](#the-setup-script), `curl -fsSL https://tidemark.fyi/start | sh`, which installs `mise`, activates it in bash, and clones the repository, then open a new Ubuntu terminal
-4. Run `sudo apt install -y jq`, which installs the [`jq`](https://jqlang.org/) that reads each payload for the Claude Code hooks and, for `lock:check`, the site's manifests and the dry run of `mise lock`, since a fresh Ubuntu does not carry it
+4. Run `sudo apt install -y jq`, which installs the [`jq`](https://jqlang.org/) that reads the site's manifests, the advisories `mise audit` reports, and the dry run of `mise lock` for `lock:check`, since a fresh Ubuntu does not carry it
 
 Every command on this page then runs from Ubuntu, with the clone in the Linux home directory, rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.
 
@@ -80,14 +98,13 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | `coops` | *The host serving NOAA's CO-OPS Data API and metadata API answers, so a fetch can read each NOAA station's water levels and a catalog rebuild its metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:fetch:gauges` or `mise run data:catalog` |
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Run `mise run data:login:earthdata` to save a login to `~/.netrc` |
 | `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
-| `jq` | *`jq` is installed, which reads each hook payload's `cwd` for `.claude/hooks/hook.sh` and, for `lock:check`, the site's manifests, the advisories `mise audit` reports, and the dry run of `mise lock`* | On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager |
+| `jq` | *`jq` is installed, which reads the site's manifests, the advisories `mise audit` reports, and the dry run of `mise lock` for `lock:check`* | On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager |
 | `lockfile` | *`uv.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, `pyproject.toml` and `.mise/config.toml` hold new releases out for the same number of days, `.mise/mise.lock` passes `mise lock --check` and locks no tool or version `.mise/config.toml` has dropped and no tool mise fails to resolve, each dependency in `docs/package.json`, `docs/kit/package.json`, and `tests/site/package.json` pins an exact version, no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins or a tool version `.mise/config.toml` pins, beyond one `AUDIT_IGNORE` lists while no release patches it, `mise audit` leaves no pinned tool unchecked, and `docs/public/mise` is the installer `mise generate install-script` writes for the `min_version` `.mise/config.toml` sets* | Where the check names `mise lock`, run it, which adds each tool the lockfile lacks and prunes each tool or version no config declares, then delete by hand any section it keeps for a tool the config now names another way, and where it names the three windows, set `exclude-newer` in `pyproject.toml`, and `BUN_RELEASE_AGE` and `minimum_release_age` in `.mise/config.toml`, to the same number of days, and otherwise run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package or a tool a published advisory names to the version the advisory gives as fixed, deleting the advisory from `AUDIT_IGNORE` where the check names it. Where `gh` holds no login, run `gh auth login`, since the check reads each advisory `AUDIT_IGNORE` lists through `gh api`. Where `uv audit`, `bun audit`, or `mise audit` could not reach its advisory database, or mise failed to resolve a tool, rerun once the network is back, and where the check names a tool `mise audit` left unchecked, name it in `.mise/config.toml` through a backend `mise audit` covers, such as `aqua`. Where the check names a dependency that pins no exact version, pin it at the version `docs/bun.lock` records. Where the check names `docs/public/mise`, run the `mise generate install-script` command it prints |
 | `opendap` | *PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `podaac` | *PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `usgs` | *The USGS Water Data API answers, so a fetch can read each USGS gauge's water levels and a catalog rebuild its monitoring location* | Check https://api.waterdata.usgs.gov/ for an outage before rerunning `mise run data:fetch:gauges` or `mise run data:catalog`, and where a fetch names the hourly limit on requests, rerun once the seconds it names have passed, or save an API key with `mise run data:login:usgs`, which raises that limit |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv venv --clear` and then `mise x -- uv sync`, which rebuild `.venv` on the interpreter `mise` pins, since `uv sync` alone keeps a `.venv` whose interpreter still meets `requires-python` |
-| `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |
 
 <!-- /tidemark-checks -->
 

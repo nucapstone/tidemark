@@ -12,7 +12,6 @@ from pytest_subprocess import FakeProcess
 from pytest_subprocess.fake_popen import FakePopen
 from sysconfig import get_path
 
-from hooks.sweep import Sweep
 from tidemark.tooling.repo.clones import Clone
 
 CLONE   = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
@@ -169,12 +168,12 @@ def test_a_cache_the_clone_held_moves_to_the_checkout_or_is_removed(
 
 def test_the_scratch_is_junked_however_the_block_ends():
     """
-    Asserts that the scratch a block opens sits where the sweep reads and is
+    Asserts that the scratch a block opens sits under `Clone.scratch` and is
     renamed to end in `.junk` once the block ends, even where it raises.
     """
     try:
         with Clone.junked("tidemark-test.") as scratch:
-            assert scratch.parent == Sweep.scratch()
+            assert scratch.parent == Clone.scratch()
             raise RuntimeError
     except RuntimeError:
         pass

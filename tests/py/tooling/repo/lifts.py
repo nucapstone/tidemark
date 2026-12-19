@@ -23,7 +23,7 @@ from rich.console                 import Console
 from subprocess   import CalledProcessError
 from time_machine import TimeMachineFixture
 
-from hooks.sweep import Sweep
+from tidemark.tooling.repo.clones     import Clone
 from tidemark.tooling.repo.lifts      import (
     Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools, Trial, Waiting
 )
@@ -127,13 +127,13 @@ def vulnerability(
 @fixture
 def scratch() -> Path:
     """
-    Reads the directory the sweep clears, which the autouse `environment`
-    fixture points at an empty directory the test owns.
+    Reads the directory scratch clones sit under, which the autouse
+    `environment` fixture points at an empty directory the test owns.
 
     Returns:
         That directory.
     """
-    return Sweep.scratch()
+    return Clone.scratch()
 
 
 @fixture

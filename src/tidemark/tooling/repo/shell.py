@@ -1,64 +1,163 @@
 """
-Parses a Bash tool command with the bash grammar `ast-grep-py` ships into
-the simple commands it runs and the files it writes, for the rules in
-`hooks.bash` and for the `repo:audit` task, which reads a task's invocations
-the same way.
+Parses a shell command line with the bash grammar `ast-grep-py`
+ships into the simple commands it runs, for the repository
+audit in `tidemark.tooling.repo.tree` and the task listing in
+`tidemark.site.docs.repository`.
 
 A script handed to `bash -c`, `sh -c`, or `eval` is parsed in turn, as is
-a heredoc body or a here-string fed to a shell reading standard input, and
-Python handed to `python -c` or fed to it on standard input is read with
-`ast` for the paths it opens for writing. Each command is read past the
-wrappers `Wrapper` declares, such as `env`, `sudo`, and `timeout`, and past
-the launches `Launcher` declares, such as `mise exec` and `uv run`, the way
-each one reads its own options.
+a heredoc body or a here-string fed to a shell reading standard input. Each
+command is read past the wrappers `Wrapper` declares, such as `env`, `sudo`,
+and `timeout`, and past the launches `Launcher` declares, such as `mise
+exec` and `uv run`, the way each one reads its own options.
 """
 
 from ast_grep_py     import SgNode, SgRoot
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Iterator, Mapping, Sequence, Set
 from contextlib      import suppress
 from dataclasses     import dataclass
 from functools       import cache
-from itertools       import chain, dropwhile
+from itertools       import dropwhile
+from pathlib         import PurePosixPath
 from re              import sub
 from shlex           import split
 from typing          import Self
 
-from hooks.options import Usage, program
-from hooks.writes  import edits, python_writes
+
+@dataclass(frozen=True, kw_only=True)
+class Option:
+    """
+    One option at the front of an argument vector, as the option it names,
+    the value it takes or an empty string, and the words after both.
+    """
+
+    name  : str
+    rest  : Sequence[str]
+    value : str
+
+
+@dataclass(frozen=True, kw_only=True)
+class Usage:
+    """
+    The options a program reads ahead of its operands, through these fields:
+
+    - `valued`, the options taking a value
+    - `optional`, its short options taking a value only from the rest of
+      their own word, such as the replace string `xargs -i` takes
+    - `flags`, its long options taking no value, which a program declares
+      where it reads a unique prefix of a long option as that option, as
+      `getopt_long` does, and leaves empty where it reads long options only
+      by their exact names
+    - `clusters`, whether it reads a word such as `-0I` as a cluster of short
+      options as `getopt` does, whereas `arch` reads `-arm64e` whole as an
+      architecture
+    """
+
+    clusters : bool     = True
+    flags    : Set[str] = frozenset()
+    optional : Set[str] = frozenset()
+    valued   : Set[str] = frozenset()
+
+    @property
+    def longs(self) -> Set[str]:
+        """
+        Holds every long option a program declaring its flags takes, its
+        flags beside the long options in `valued`, so a unique prefix of one
+        reads as that option, and nothing for a program declaring none.
+        """
+        if not self.flags:
+            return frozenset()
+
+        return self.flags | {name for name in self.valued if name.startswith("--")}
+
+    def operands(self, args: Sequence[str]) -> Sequence[str]:
+        """
+        Reads past each leading option in `args` beside the value it takes,
+        read as `options` reads them, and past a `--` separator.
+
+        Returns:
+            The words of `args` from its first operand on.
+        """
+        return self.partition(args)[1]
+
+    def options(self, args: Sequence[str]) -> Iterator[Option]:
+        """
+        Yields each option `args` opens with, reading each word as `sets`
+        does, so a cluster yields every option it holds, and stops after a
+        `--` or before the first operand.
+        """
+        rest = args
+        while rest and rest[0].startswith("-"):
+            word, rest = rest[0], rest[1:]
+            if word == "--":
+                yield Option(name=word, rest=rest, value="")
+                return
+            *ahead, (name, value) = self.sets(word)
+            if value is None:
+                value, rest = rest[0] if rest else "", rest[1:]
+            for option, glued in [*ahead, (name, value)]:
+                yield Option(name=option, rest=rest, value=glued)
+
+    def partition(self, args: Sequence[str]) -> tuple[list[Option], Sequence[str]]:
+        """
+        Splits `args` into the options it opens with, read as `options`
+        reads them, and the words from its first operand on.
+        """
+        read = list(self.options(args))
+
+        return read, read[-1].rest if read else args
+
+    def sets(self, arg: str) -> list[tuple[str, str | None]]:
+        """
+        Reads the option `arg` as each option it sets, beside the value
+        glued to each.
+
+        Returns:
+            Each option's name beside its glued value, which is an empty
+            string for an option taking none and `None` for one taking the
+            next word, which only the last option can take.
+        """
+        if arg.startswith("--"):
+            name, glued, value = arg.partition("=")
+            known              = [full for full in self.longs if full.startswith(name)]
+            name               = known[0] if len(known) == 1 else name
+            return [(name, value if glued or name not in self.valued else None)]
+        if arg in self.valued:
+            return [(arg, None)]
+
+        cluster = arg[1:] if self.clusters else ""
+        for position, letter in enumerate(cluster):
+            ahead = [(f"-{flag}", "") for flag in cluster[:position]]
+            glued = cluster[position + 1 :]
+            if f"-{letter}" in self.optional:
+                return [*ahead, (f"-{letter}", glued)]
+            if f"-{letter}" in self.valued:
+                return [*ahead, (f"-{letter}", glued or None)]
+
+        if not cluster.isalnum():
+            return [(arg, "")]
+
+        return [(f"-{letter}", "") for letter in cluster]
 
 
 @dataclass(frozen=True)
 class Script:
     """
-    What one command line runs and writes, where `commands` holds each
-    simple command as its argument vector with wrappers such as `sudo` and
-    `uv run` removed, in source order within each script and the commands
-    of a nested script following every command of the line that runs it.
-    `joins` holds the operator `joined` reads for each command, `scopes`
-    holds where each scope `enclosing` lists around a command starts,
-    a nested script's commands sitting in a scope of their own inside
-    the scope of the command that hands it over, and `writes` holds the
-    destination of each redirection and each file-writing command as written
-    on the command line.
+    What one command line runs, where `commands` holds each simple command
+    as its argument vector with wrappers such as `sudo` and `uv run`
+    removed, in source order within each script and the commands of a nested
+    script following every command of the line that runs it.
     """
 
-    commands : tuple[tuple[str, ...], ...]
-    joins    : tuple[str, ...]
-    scopes   : tuple[tuple[int, ...], ...]
-    writes   : tuple[str, ...]
+    commands: tuple[tuple[str, ...], ...]
 
     @classmethod
     def parsed(cls, command: str, nesting: int = 0) -> Self:
         """
-        Reads the commands `command` runs and the files it writes, parsing
-        any script it hands to a shell, to `eval`, or to Python, down to
-        three levels of nesting.
+        Reads the commands `command` runs, parsing any script it hands to a
+        shell or to `eval`, down to three levels of nesting.
         """
         nodes    = captures(command)
         commands = []
-        joins    = []
-        scopes   = []
-        writes   = list(map(word, nodes["redirect"]))
         bodies   = list(map(word, nodes["body"]))
         scripts  = []
 
@@ -67,37 +166,16 @@ class Script:
                 continue
 
             commands.append(args)
-            joins.append(joined(node))
-            scopes.append(scope := enclosing(node))
-            writes += edits(args)
 
             match program(args[0]), Interpreter.from_head(args[0]):
-                case "eval", _: scripts.append((scope, " ".join(args[1:])))
+                case "eval", _: scripts.append(" ".join(args[1:]))
                 case _, Interpreter(shell=True) as shell:
-                    scripts += [(scope, script) for script in shell.handed(
-                        args,
-                        bodies
-                    )]
-                case _, Interpreter() as python:
-                    writes += chain.from_iterable(
-                        map(python_writes, python.handed(args, bodies))
-                    )
+                    scripts += list(shell.handed(args, bodies))
 
-        for scope, script in scripts if nesting < 3 else []:
-            inner = cls.parsed(script, nesting + 1)
-            # A negative count marks the nested script's shell apart from offsets.
-            around    = (*scope, -len(scopes))
-            commands += inner.commands
-            joins    += inner.joins
-            scopes   += [(*around, *nested) for nested in inner.scopes]
-            writes   += inner.writes
+        for script in scripts if nesting < 3 else []:
+            commands += cls.parsed(script, nesting + 1).commands
 
-        return cls(
-            commands = tuple(commands),
-            joins    = tuple(joins),
-            scopes   = tuple(scopes),
-            writes   = tuple(writes)
-        )
+        return cls(commands=tuple(commands))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -105,16 +183,7 @@ class Interpreter(Usage):
     """
     A shell or a Python interpreter, which runs the script its `-c` hands it
     or else the program it reads from standard input, reading its options as
-    `Usage` declares them beside these fields:
-
-    - `shell`, which holds for a shell, whose `-c` reads its script from the
-      first operand and whose `-s` reads standard input, and not for Python,
-      whose `-c` takes the script as its value
-    - `glued`, whether a letter in `valued` takes the rest of its cluster as
-      its value, as zsh reads `-o`, where bash and dash take the next word
-      and read on through the cluster
-    - `whole`, the long options a shell reads by their exact names with one
-      dash or two, ahead of its first cluster, as bash reads `-posix`
+    `Usage` declares them beside `shell`, `glued`, and `whole`.
     """
 
     glued : bool     = False
@@ -166,8 +235,7 @@ class Interpreter(Usage):
         """
         Declares each POSIX shell by the name it runs under and Python by
         its kind, beside the options each reads ahead of its program as its
-        source lists them, where bash reads `-O` as taking a shell option's
-        name and zsh reads it as a flag.
+        source lists them.
         """
         bash = Interpreter(
             shell  = True,
@@ -194,13 +262,6 @@ class Interpreter(Usage):
         """
         Rewrites the options at the front of a shell's `args` as one word
         per option, each followed by the value it takes.
-
-        The long options in `whole` are read first, spelled with one dash
-        or two. Each short option cluster after them, whether it opens on
-        `-` or on the `+` that turns an option off, is read one letter per
-        word, where a letter in `valued` takes the rest of its cluster as
-        its value when `glued` holds and anything is left, and the next word
-        after the cluster otherwise.
         """
         words, rest = [], list(args)
         while rest and {f"-{rest[0]}", rest[0]} & self.whole:
@@ -226,14 +287,8 @@ class Interpreter(Usage):
 class Wrapper(Usage):
     """
     A program that runs the command after its own arguments, reading its
-    options as `Usage` declares them beside these fields:
-
-    - `leading`, how many operands it reads before the command, such as the
-      duration `timeout` takes
-    - `separated`, whether the command follows its first `--`, as `mise
-      exec` reads the tools it loads from the operands ahead of that `--`
-    - `splits`, the options among `valued` whose string `env` splits into
-      further words standing where the option stood
+    options as `Usage` declares them beside `leading`, `separated`, and
+    `splits`.
     """
 
     leading   : int      = 0
@@ -346,11 +401,8 @@ class Wrapper(Usage):
     def runs(self, args: Sequence[str]) -> tuple[str, ...]:
         """
         Reads past the wrapper's options in `args` and the value each takes,
-        then past the variables it sets and the operands it reads before the
-        command. The string an option in `splits` names is read as the words
-        it splits into, standing where the option stood, unless its quote
-        never closes. A `separated` wrapper reads past every word up to its
-        first `--` instead.
+        then past the variables it sets and the operands it reads before
+        the command.
 
         Returns:
             The words the wrapper runs as a command.
@@ -376,9 +428,7 @@ class Launcher(Usage):
     """
     A tool that runs a command under one of its subcommands, as `mise exec`
     and `uv run` do, reading the options ahead of that subcommand as `Usage`
-    declares them beside `verbs`, which holds the wrapper or launcher
-    reading the words after each subcommand that runs a command, under the
-    word naming that subcommand.
+    declares them beside `verbs`.
     """
 
     verbs: Mapping[str, Launcher | Wrapper]
@@ -389,9 +439,7 @@ class Launcher(Usage):
         """
         Declares each launcher by the name it runs under, beside the options
         taking a value that `mise --help`, `uv --help`, `uv run --help`, and
-        `uv tool run --help` list, where uv reads its global options after a
-        subcommand as readily as before it and `uvx` reads its words as `uv
-        tool run` does.
+        `uv tool run --help` list.
         """
         uv = {
             "--allow-insecure-host", "--cache-dir", "--color",
@@ -464,10 +512,6 @@ class Launcher(Usage):
 def argv(node: SgNode) -> tuple[str, ...]:
     """
     Reads the argument vector of a `command` node, its name first.
-
-    The bash grammar reads every word after a redirection in the middle of a
-    command as a further destination of that redirection, so those words are
-    taken back into the vector after the command's own arguments.
     """
     parts = [node.field("name"), *node.field_children("argument")]
     if (parent := node.parent()) and parent.kind() == "redirected_statement":
@@ -478,10 +522,8 @@ def argv(node: SgNode) -> tuple[str, ...]:
 
 def captures(command: str) -> dict[str, list[SgNode]]:
     """
-    Collects from `command` every `command` node, the destination following
-    the operator of each redirection writing a file, and each heredoc body
-    and the word of each here-string, under `command`, `redirect`, and
-    `body`, each list in source order.
+    Collects from `command` every `command` node and each heredoc body and
+    here-string word, under `command` and `body`, each list in source order.
     """
     root   = SgRoot(command, "bash").root()
     bodies = [
@@ -489,57 +531,9 @@ def captures(command: str) -> dict[str, list[SgNode]]:
         *(named(node)[-1] for node in root.find_all(kind="herestring_redirect"))
     ]
     return {
-        "body"     : sorted(bodies, key=lambda node: node.range().start.index),
-        "command"  : root.find_all(kind="command"),
-        "redirect" : [
-            destination
-            for node in root.find_all(kind="file_redirect")
-            if (destination := node.field("destination"))
-            and (operator := destination.prev())
-            and operator.kind() in {"&>", "&>>", ">", ">>", ">|"}
-        ]
+        "body"    : sorted(bodies, key=lambda node: node.range().start.index),
+        "command" : root.find_all(kind="command")
     }
-
-
-def enclosing(node: SgNode) -> tuple[int, ...]:
-    """
-    Lists where each subshell, command substitution, and process
-    substitution around a command starts, outermost first, each running in
-    a shell of its own, so two commands share the directory scope a `cd`
-    belongs to only as far as the two lists agree.
-    """
-    return tuple(
-        around.range().start.index
-        for around in reversed(node.ancestors())
-        if around.kind() in {"command_substitution", "process_substitution", "subshell"}
-    )
-
-
-def joined(node: SgNode) -> str:
-    """
-    Names the operator joining the command `node` to the commands before it
-    in an `&&` or `||` list, which is the operator ahead of the side of that
-    list the command opens, or an empty string where anything else comes
-    before it, such as a `;`, a newline, or the start of a script. A command
-    anywhere in a pipeline takes the operator ahead of that pipeline, since
-    an `&&` or `||` list joins whole pipelines.
-
-    The bash grammar holds an operator that follows a heredoc's opening
-    line, and the commands after it, inside that heredoc's redirection, so
-    the operator is read there as well.
-    """
-    while (parent := node.parent()) is not None and (
-        not any(sibling.is_named() for sibling in node.prev_all())
-        or parent.kind() == "pipeline"
-    ):
-        node = parent
-
-    if parent is None or parent.kind() not in {"heredoc_redirect", "list"}:
-        return ""
-
-    operator = (parent.children()[1] if parent.kind() == "list" else node.prev()).kind()
-
-    return operator if operator in {"&&", "||"} else ""
 
 
 def named(node: SgNode) -> list[SgNode]:
@@ -550,12 +544,19 @@ def named(node: SgNode) -> list[SgNode]:
     return [child for child in node.children() if child.is_named()]
 
 
+def program(text: str) -> str:
+    """
+    Names the program `text` runs as a command by its last path component,
+    dropping the `.exe` suffix WSL requires on a Windows program.
+    """
+    return PurePosixPath(text).name.removesuffix(".exe")
+
+
 def stripped(args: Sequence[str]) -> tuple[str, ...]:
     """
     Removes each leading wrapper `Wrapper.known` declares from `args` as
-    `Wrapper.runs` reads it, and a `mise exec` as `Launcher.runs` reads
-    it, leaving uv's launches and their options in place. A wrapper counts
-    whether its word names it bare or by its path, such as `/usr/bin/env`.
+    `Wrapper.runs` reads it, and a `mise exec` as `Launcher.runs` reads it,
+    leaving uv's launches and their options in place.
 
     Returns:
         The words the innermost wrapper or `mise exec` runs, or `args`
@@ -587,8 +588,7 @@ def word(node: SgNode) -> str:
     """
     Reads the text an argument node stands for, removing the quotes around
     a string and each backslash outside quotes from before the character it
-    escapes, and joining the parts of a concatenation, the way bash removes
-    quotes before running a command.
+    escapes, and joining the parts of a concatenation.
 
     Returns:
         The word as bash hands it to the command.

@@ -2,7 +2,6 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Run the site suite with `vitest`, forwarding any further arguments"
 #MISE sources     = [
-#MISE   ".claude/**",
 #MISE   ".github/**",
 #MISE   ".mise/**",
 #MISE   "docs/**",

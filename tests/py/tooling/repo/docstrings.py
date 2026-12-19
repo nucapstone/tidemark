@@ -108,15 +108,14 @@ def test_the_check_warns_of_each_mismatch(
 
 def test_the_check_reads_each_folder_holding_source(tree: TreeWriter):
     """
-    Asserts that the check reads the hooks, the tasks, the package, and the
-    tests, and no Python file anywhere else.
+    Asserts that the check reads the tasks, the package, and the tests, and
+    no Python file anywhere else.
     """
     for folder in (
-        ".claude/hooks", ".mise/tasks/repo", "src/tidemark", "tests", "docs"
+        ".mise/tasks/repo", "src/tidemark", "tests", "docs"
     ):
         tree(f"{folder}/module.py", documented("", "a : One."))
 
     assert [str(finding.file) for finding in DocstringCheck().scan()] == [
-        ".claude/hooks/module.py", ".mise/tasks/repo/module.py",
-        "src/tidemark/module.py", "tests/module.py"
+        ".mise/tasks/repo/module.py", "src/tidemark/module.py", "tests/module.py"
     ]

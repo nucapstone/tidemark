@@ -8,7 +8,7 @@ finds.
 
 from ast                import ImportFrom, parse, walk
 from common.credentials import account, held, rejection, unavailable, upcoming
-from common.hooks       import ROOT
+from common.repo        import ROOT
 from common.services    import Answered
 from earthaccess        import Auth
 from earthaccess.auth   import netrc_path
