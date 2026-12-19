@@ -51,12 +51,12 @@ curl -fsSL https://tidemark.fyi/start | sh
 
 1. It downloads two files the site serves beside it into a temporary folder, meaning `https://tidemark.fyi/mise`, the installer [`mise generate install-script`](https://mise.jdx.dev/cli/generate/install-script.html) writes for the `min_version` `.mise/config.toml` sets, which holds the checksum of each build, and `https://tidemark.fyi/bootstrap.toml`, the configuration the rest of the run reads
 2. It runs the installer under `bash`, which installs that `mise` at `~/.local/bin/mise` where none is there or the one there is older, keeps one of that version or newer, since `min_version` is the oldest the configuration accepts, and prints the version it leaves there
-3. It hands every later step to [`mise bootstrap`](https://mise.jdx.dev/bootstrap.html) on that configuration, which reads and writes none of the reader's own `mise` configuration, as [What the Script Runs](#what-the-script-runs) below sets out
+3. It hands every later step to [`mise bootstrap`](https://mise.jdx.dev/bootstrap.html) on that configuration, which reads and writes none of the reader's own `mise` configuration, as [The Bootstrap Steps](#the-bootstrap-steps) below sets out
 4. It ends on a line naming `cd ~/tidemark && mise test`, run in a new terminal, a run that takes about 6m 23s on 10 workers on a fresh Mac
 
 A failing step stops the script, which exits nonzero after one line naming it, `tidemark: download failed`, `tidemark: mise failed`, or `tidemark: setup failed`, above the output of the command that failed, while a setup stopped with Ctrl-C exits 130 with no such line. No step builds C, installs a system package, or runs as root. A second run changes nothing it finds in place, beyond fast-forwarding the clone. With `sh -s -- --replay <tag>` after the `sh`, the setup goes on to run `tidemark replay <tag>` once the tools are installed, which serves the release's site at `http://127.0.0.1:4173/` beside its rebuild at `http://127.0.0.1:4174/` until stopped, and exits 75 where another process holds either port.
 
-### What the Script Runs
+### The Bootstrap Steps
 
 `mise bootstrap` runs four parts of the configuration in turn:
 
