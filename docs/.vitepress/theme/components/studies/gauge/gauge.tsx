@@ -1,4 +1,4 @@
-import { Grip }                 from '@tidemark/kit/controls'
+import { Slider }           from '@tidemark/kit/controls'
 import * as svg                 from '@tidemark/kit/drawing'
 import { type VNode, defineComponent, mergeProps, ref } from 'vue'
 
@@ -47,7 +47,7 @@ const railY = ({ foot }: Layout, celsius: number): number => svg.lerp(foot + 4, 
  * beside its sensor, the air's chip on its rail, and each reading on the line
  * it reads, the ultrasonic's at `line`.
  */
-const chipsOf = (layout: Layout, air: number, grip: Grip, narrow: boolean, line: number): VNode[] => {
+const chipsOf = (layout: Layout, air: number, slider: Slider, narrow: boolean, line: number): VNode[] => {
   const { across, down, head, radio, rail, sound, water } = layout
   const at = (x: number, y: number, hue: string): Record<string, string> => placed([x, y + head], across, down + head, hue)
   const cm = centimeters(INSIDE, air)
@@ -56,9 +56,9 @@ const chipsOf = (layout: Layout, air: number, grip: Grip, narrow: boolean, line:
     <span class={FACES.name} style={at(radio, 4, 'var(--tm-seacaller-shown)')}>Radar</span>,
     <span class={FACES.housing} style={at(narrow ? sound : sound - 90, FACE + 16, 'var(--tm-ube-shown)')}>{`Housing ${INSIDE} °C`}</span>,
     <span
-      {...mergeProps(grip.slider, grip.track)}
+      {...mergeProps(slider.thumb, slider.track)}
       class={[FACES.grip, 'cursor-grab touch-none outline-none duration-hover hover:raised-hue/28 focus-visible:focus-ring active:cursor-grabbing motion-safe:transition-colors']}
-      style={[grip.track.style, at(rail, railY(layout, air), airHue(svg.clamp((air - COLD) / (WARM - COLD))))]}
+      style={[slider.track.style, at(rail, railY(layout, air), airHue(svg.clamp((air - COLD) / (WARM - COLD))))]}
     >
       {UPDOWN}{`Air ${Math.round(air)} °C`}
     </span>,
@@ -82,16 +82,17 @@ export const SoundAir = defineComponent({
     const drawing = ref<SVGSVGElement>()
     const air     = ref(32)
     const layout  = useLayout(LAYOUT, narrow)
-    const grip    = new Grip(air, {
+    const slider  = new Slider(air, {
       fromPointer : event => {
         const y = inDrawing(drawing.value, event)[1] - layout.value.head
         return snapped(COLD + (y - railY(layout.value, COLD)) / (railY(layout.value, WARM) - railY(layout.value, COLD)) * (WARM - COLD), 0.8, INSIDE)
       },
-      label     : 'The temperature of the air along the path',
-      max       : WARM,
-      min       : COLD,
-      step      : 1,
-      valueText : value => `${Math.round(value)} degrees Celsius`
+      label       : 'The temperature of the air along the path',
+      max         : WARM,
+      min         : COLD,
+      orientation : 'vertical',
+      step        : 1,
+      valueText   : value => `${Math.round(value)} degrees Celsius`
     })
     const stage = (): Stage => layout.value
     const rings = useFronts(stage, () => air.value, () => INSIDE, box)
@@ -101,7 +102,7 @@ export const SoundAir = defineComponent({
       const warm = svg.clamp((air.value - COLD) / (WARM - COLD))
       const line = water + svg.clamp(centimeters(INSIDE, air.value) / REACH, -1, 1) * radius * 0.8
       return (
-        <figure class={FIGURE} ref={box}>
+        <figure {...slider.root} class={FIGURE} ref={box}>
           <div class={LOOK.plate()}>
             <svg aria-label='An ultrasonic and a radar sensor over one water, the same air beneath both' class={LOOK.drawing()} ref={drawing} role='group' viewBox={`0 0 ${across} ${down + head}`}>
               <g transform={`translate(0 ${head})`}>
@@ -111,7 +112,7 @@ export const SoundAir = defineComponent({
                 {loupe(radio, water, radius, water, 'stroke-seacaller-shown')}
               </g>
             </svg>
-            {chipsOf(layout.value, air.value, grip, narrow.value, line)}
+            {chipsOf(layout.value, air.value, slider, narrow.value, line)}
           </div>
           <p class={FACES.sketch}>{SKETCH[0]}<var style={MATH}>T</var>{SKETCH[1]}</p>
         </figure>

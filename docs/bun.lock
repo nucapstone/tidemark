@@ -100,13 +100,19 @@
       "name": "@tidemark/kit",
       "dependencies": {
         "@floating-ui/dom": "1.8.0",
+        "@zag-js/accordion": "2.0.0-next.3",
+        "@zag-js/collapsible": "2.0.0-next.3",
+        "@zag-js/combobox": "2.0.0-next.3",
         "@zag-js/core": "2.0.0-next.3",
         "@zag-js/dialog": "2.0.0-next.3",
         "@zag-js/meter": "2.0.0-next.3",
         "@zag-js/pagination": "2.0.0-next.3",
         "@zag-js/radio-group": "2.0.0-next.3",
         "@zag-js/select": "2.0.0-next.3",
+        "@zag-js/slider": "2.0.0-next.3",
         "@zag-js/switch": "2.0.0-next.3",
+        "@zag-js/tabs": "2.0.0-next.3",
+        "@zag-js/toggle-group": "2.0.0-next.3",
         "@zag-js/vue": "2.0.0-next.3",
         "d3-ease": "3.0.1",
         "tailwind-variants": "3.3.1",
@@ -756,11 +762,17 @@
 
     "@vueuse/shared": ["@vueuse/shared@15.0.0", "", { "peerDependencies": { "vue": "^3.5.0" } }, "sha512-vbNXhGrbV53xPOMSyOzMHQRvhMgZf7oNDw2RChUetVxwTIEkInQ1joZ9JbT0G3z2n2AJNjvmCWeM9ySYrnvogA=="],
 
+    "@zag-js/accordion": ["@zag-js/accordion@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-Os5aSVUiJVk+7MEADjnQCGcFGjHkC7E9aUSZn3KuqccCseLXl/cmuleFQsYqZCNF66AAmnCKnRQ3eswgOPp+XQ=="],
+
     "@zag-js/anatomy": ["@zag-js/anatomy@2.0.0-next.3", "", {}, "sha512-Gv3/V+SAbcfsgjUQDRfDVz1X7VQonyU+IQnYJTE0RsxLnRqQnf/epsG+K3bZw2xwuED4/etxsNZcET3r/v/4Dg=="],
 
     "@zag-js/aria-hidden": ["@zag-js/aria-hidden@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3" } }, "sha512-h0eYN4l1+iEZ/5GjwEYLg4NwHo8igSiHn8HHp3JLu3bgBMf+oU+PQG39BUXaKk26+qt36Pp2CO9MwCqbCstuFA=="],
 
+    "@zag-js/collapsible": ["@zag-js/collapsible@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-/CfdYb6b5/0KdiR4Tak7NRqe3E/Kk1dI+b0ayQNDTYBTstN1pdhJXxGVvHMs7zf2aOmFkFdL+GFhTxC+2Ey91A=="],
+
     "@zag-js/collection": ["@zag-js/collection@2.0.0-next.3", "", { "dependencies": { "@zag-js/utils": "2.0.0-next.3" } }, "sha512-DqkcRRw31CGKI85CkWC+T78VU50ouvvEBDL1ZqcgCqUYsnVJATmu0ZQ1kP6JDupZHaXRIw4614FBHZy5KxRORw=="],
+
+    "@zag-js/combobox": ["@zag-js/combobox@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/collection": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dismissable": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-visible": "2.0.0-next.3", "@zag-js/live-region": "2.0.0-next.3", "@zag-js/popper": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-njbiGvMQ74fL1Bofgbb6F1RgkoGmfwGyneZD1q/Abi47BkeWRaW3WHGKQv5qrAXlo8JiD0O15uqrQQ/bELWktQ=="],
 
     "@zag-js/core": ["@zag-js/core@2.0.0-next.3", "", { "dependencies": { "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-7Ps0Zc5HVNMBeUNBadYbqHWgOCZf4WfLCnRCAiqyIx/Cqe3C6GjpTxhqCCFM35B3k89G+czJ1zdVUkuOtVcQRg=="],
 
@@ -790,9 +802,15 @@
 
     "@zag-js/select": ["@zag-js/select@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/collection": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dismissable": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-visible": "2.0.0-next.3", "@zag-js/live-region": "2.0.0-next.3", "@zag-js/popper": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-kTLIkKnZrNIvsUJjtm+zW2wBEPVoNRtMabbGRIQ+XjfnsucWvka1t1IG5KPVk+tAv+mcU7oJvF+tkTl7x2A3KQ=="],
 
+    "@zag-js/slider": ["@zag-js/slider@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-4Rx4H208YmiKF04FQpx1+6JohoDrWs+wStEk4n9pL+Sv4kepCMDlVEDZ8XgOQShzDpbPBQNrJ/1LzHLFzkIiUQ=="],
+
     "@zag-js/store": ["@zag-js/store@2.0.0-next.3", "", { "dependencies": { "proxy-compare": "3.0.1" } }, "sha512-C1bDJZOUrIgw+/cKA3kY9Jw8NdlnlGZxbIndud3ZvCNmnV+tct4hLLFWrCBJMkGDfRKyWqTQyhTQE1iO9a15hQ=="],
 
     "@zag-js/switch": ["@zag-js/switch@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/focus-visible": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-09JRopLQGB0gTjcOOXjXGPLpMQ3Byc4x/HAOhfx8dN0c4PdvLMeYfx2tjUSjq1ItImOk/BvN2swuyK42/qfsnA=="],
+
+    "@zag-js/tabs": ["@zag-js/tabs@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-ioNuv7bI0KoOlFWtmCO/x9RjiBRVx7y4NbgaMm0ioQ967/Dy1jkpjXqqCZetSg6rr0G4hWozL6n8cT8LYwYfjA=="],
+
+    "@zag-js/toggle-group": ["@zag-js/toggle-group@2.0.0-next.3", "", { "dependencies": { "@zag-js/anatomy": "2.0.0-next.3", "@zag-js/core": "2.0.0-next.3", "@zag-js/dom-query": "2.0.0-next.3", "@zag-js/types": "2.0.0-next.3", "@zag-js/utils": "2.0.0-next.3" } }, "sha512-TmfMZrxVZ9uDMR/ZkT03YingZgJib/XdaLFEy6h+9iMENKg/BB0NV/84Q1SSpWvvgFvoev8INwboz8h5WcVdGw=="],
 
     "@zag-js/types": ["@zag-js/types@2.0.0-next.3", "", { "dependencies": { "csstype": "3.2.3" } }, "sha512-EsfhD5EnKC7r9qcUU4LP2J7OEB58kxQR7MxKIUb8VgENfA5hYvOilvw1sY6fQDc3umnjatm1Z1kolh9+wqS/zA=="],
 

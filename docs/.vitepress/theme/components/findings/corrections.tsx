@@ -2,7 +2,7 @@ import { everyValue, usePinned } from '@tidemark/kit/chrome'
 import { defineComponent, ref } from 'vue'
 
 import * as corrections from '../../../lib/shared/findings/corrections.ts'
-import { PARTS, barOf }          from './corrections-parts.tsx'
+import { PARTS, barButton, barSpans, barSquares } from './corrections-parts.tsx'
 import { section }               from './corrections-rows.tsx'
 import { useCorrections, useSeen } from './corrections-state.ts'
 
@@ -21,6 +21,7 @@ export const Corrections = defineComponent({
     const band    = ref<HTMLElement>()
     const pin     = usePinned(band)
     const counted = corrections.counts()
+    const spans   = barSpans(counted)
 
     useSeen(held, band)
 
@@ -33,14 +34,26 @@ export const Corrections = defineComponent({
             <p class={parts.hint()}>
               Press a verdict to show only its corrections, and press the verdict shown to bring back every verdict
             </p>
-            <div class={parts.chart()}>{corrections.VERDICTS.map(verdict => barOf(held, verdict, counted))}</div>
+            <div
+              class={parts.chart()}
+              style={{ '--tm-count': String(spans.total) }}
+            >
+              <div {...held.verdicts.root} aria-label='Filter by verdict' class='contents'>
+                {corrections.VERDICTS.map((verdict, at) => barButton(held, verdict, counted, at, spans.at[at]!))}
+              </div>
+              {corrections.VERDICTS.map((verdict, at) => barSquares(held, verdict, at, spans.at[at]!))}
+            </div>
             <p aria-live='polite' class={parts.caption()}>
               {resting
                 ? `${resting.name}, ${corrections.WORDS[resting.verdict]}`
                 : `${held.seen.value.size} corrections in view, outlined above. Press a square to go to it`}
             </p>
           </div>
-          {held.groups.value.map(group => section(held, group))}
+          <div {...held.sections.root} class='grid gap-16'>
+            <div {...held.rows.root} class='grid gap-16'>
+              {held.groups.value.map(group => section(held, group))}
+            </div>
+          </div>
           {everyValue(slots.default)}
         </div>
       )

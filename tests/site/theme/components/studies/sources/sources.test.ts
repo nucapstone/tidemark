@@ -46,24 +46,26 @@ function shown() {
 
 describe('the four faders', () => {
   test('name each source on its tab from the page’s table, the water held at first', async () => {
-    const widget = shown()
+    const widget  = shown()
     await nextTick()
-    const tabs   = widget.findAll('button')
-    expect([tabs.map(tab => tab.text()), tabs.map(tab => tab.attributes('aria-pressed'))])
+    const tablist = widget.get('[role="tablist"]')
+    const tabs    = tablist.findAll('[role="tab"]')
+    expect(tablist.find('[role="slider"]').exists()).toBe(false)
+    expect([tabs.map(tab => tab.text()), tabs.map(tab => tab.attributes('aria-selected'))])
       .toStrictEqual([NAMES, ['false', 'false', 'false', 'true']])
   })
 
   test('hold the source whose tab is pressed, setting its words on the card', async () => {
     const widget = shown()
     await widget.findAll('button')[2]!.trigger('click')
-    expect([widget.findAll('button')[2]!.attributes('aria-pressed'), widget.text()]).toStrictEqual(['true', expect.stringContaining('handles 2')])
+    expect([widget.findAll('button')[2]!.attributes('aria-selected'), widget.text()]).toStrictEqual(['true', expect.stringContaining('handles 2')])
   })
 
   test('raise a source as its knob moves, holding it and drawing its share on the chart', async () => {
     const widget = shown()
     const lines  = widget.findAll('svg.tr path').length
     await widget.findAll('[role=slider]')[1]!.trigger('keydown', { key: 'End' })
-    expect([widget.findAll('button')[1]!.attributes('aria-pressed'), widget.findAll('svg.tr path').length]).toStrictEqual(['true', lines + 1])
+    expect([widget.findAll('button')[1]!.attributes('aria-selected'), widget.findAll('svg.tr path').length]).toStrictEqual(['true', lines + 1])
   })
 
   test('raise a source to where a pointer presses its track', async () => {

@@ -1,10 +1,10 @@
-import { withBase }    from 'vitepress'
-import type { VNode }  from 'vue'
+import { withBase }               from 'vitepress'
+import { type VNode, mergeProps } from 'vue'
 
 import * as corrections from '../../../lib/shared/findings/corrections.ts'
-import { pageRoute }     from '../../../lib/shared/site/routes.ts'
-import { PARTS, roved, words } from './corrections-parts.tsx'
-import { type Held, toggled } from './corrections-state.ts'
+import { pageRoute }    from '../../../lib/shared/site/routes.ts'
+import { PARTS, words } from './corrections-parts.tsx'
+import type { Held }    from './corrections-state.ts'
 
 /**
  * The page listing each study as a note, which a widget drawn on another page,
@@ -32,14 +32,12 @@ const headingOf = (each: corrections.Correction, open: boolean, held: Held): VNo
   return (
     <h4 class={parts.heading()}>
       <button
-        aria-controls={`${each.key}-card`}
-        aria-expanded={open}
+        {...mergeProps(
+          { onClick: (event: MouseEvent) => { held.anchor(event.currentTarget as HTMLElement) } },
+          held.rows.trigger(each.key)
+        )}
         class={parts.summary()}
         data-heading=''
-        id={`${each.key}-heading`}
-        type='button'
-        onClick={(event: MouseEvent) => { void held.open(each.key, event.currentTarget as HTMLElement) }}
-        onKeydown={roved}
       >
         <span aria-hidden='true' class={parts.chev()} />
         <span class={parts.name()}>{each.name}</span>
@@ -113,19 +111,17 @@ const marginOf = (each: corrections.Correction): VNode | null => {
  * card open before it, the card held out of the tab order while folded.
  */
 const rowOf = (held: Held, each: corrections.Correction): VNode => {
-  const open  = held.opened.value === each.key
+  const open  = held.rows.opens(each.key)
   const parts = PARTS({ open, verdict: each.verdict })
   return (
-    <article class={parts.row()} data-verdict={each.verdict} id={each.key} key={each.key}>
+    <article {...held.rows.item(each.key)} class={parts.row()} data-verdict={each.verdict} id={each.key} key={each.key}>
       <span class={parts.rail()} />
       {headingOf(each, open, held)}
       <div class={parts.panel()}>
         <div
-          aria-labelledby={`${each.key}-heading`}
+          {...held.rows.content(each.key, true)}
           class={parts.card()}
-          id={`${each.key}-card`}
           inert={!open}
-          role='region'
         >
           {pageOf(each)}
           {marginOf(each)}
@@ -144,19 +140,15 @@ export const section = (held: Held, group: corrections.Group): VNode => {
   const parts  = PARTS()
   const number = corrections.GROUPS.findIndex(each => each.key === group.key)
   const whole  = corrections.GROUPS[number]!.corrections
-  const shown = new Set(group.corrections.map(each => each.key))
+  const shown  = new Set(group.corrections.map(each => each.key))
+  const open   = held.sections.opens(group.key)
   return (
-    <section class={parts.group()} data-group={group.key} key={group.key}>
+    <section {...held.sections.item(group.key)} class={parts.group()} data-group={group.key} key={group.key}>
       <div class={parts.head()}>
         <span class={parts.count()}>{String(number + 1).padStart(2, '0')}</span>
         <h3 class={[parts.heading(), 'flex-1']}>
-          <button
-            aria-expanded={!held.shut.value.has(group.key)}
-            class={parts.toggle()}
-            type='button'
-            onClick={() => { held.shut.value = toggled(held.shut.value, group.key) }}
-          >
-            {group.name}<span aria-hidden='true' class={PARTS({ open: !held.shut.value.has(group.key) }).chev()} />
+          <button {...held.sections.trigger(group.key)} class={parts.toggle()}>
+            {group.name}<span aria-hidden='true' class={PARTS({ open }).chev()} />
           </button>
         </h3>
         <span class={parts.squares()} aria-hidden='true'>
@@ -164,7 +156,7 @@ export const section = (held: Held, group: corrections.Group): VNode => {
         </span>
         <span class={parts.count()}>{group.corrections.length} of {whole.length} corrections</span>
       </div>
-      {!held.shut.value.has(group.key) && <div class={parts.list()}>{group.corrections.map(each => rowOf(held, each))}</div>}
+      {open && <div {...held.sections.content(group.key)} class={parts.list()}>{group.corrections.map(each => rowOf(held, each))}</div>}
     </section>
   )
 }

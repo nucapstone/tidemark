@@ -43,9 +43,9 @@ function typed(shown: VueWrapper): string {
 }
 
 describe('the tabs', () => {
-  test('opens on the first tab, pressed, and paints the panel in its hue', async () => {
+  test('opens on the first tab, selected, and paints the panel in its hue', async () => {
     const shown = await panel()
-    expect(shown.findAll('[aria-pressed="true"]').map(tab => tab.text())).toStrictEqual(['login earthdata'])
+    expect(shown.findAll('[role="tab"][aria-selected="true"]').map(tab => tab.text())).toStrictEqual(['login earthdata'])
     expect((shown.element as HTMLElement).style.getPropertyValue('--tm-hue'))
       .toBe(swatch('seacaller'))
   })
@@ -59,6 +59,8 @@ describe('the tabs', () => {
   test('lists the errands in a menu, previewing each one pointed at, and names the one picked '
      + 'on its tab', async () => {
     const shown = await panel()
+    expect(shown.get('[role="tablist"]').find('[data-option]').exists()).toBe(false)
+    expect(shown.findAll('[role="tab"]').every(tab => tab.attributes('aria-controls') === undefined)).toBe(true)
     await shown.find('nav [data-option]').trigger('click')
     expect(shown.findAll('[role="option"] > :nth-child(2)').map(name => name.text()))
       .toStrictEqual(ANYTIME.map(errand => errand.name))
@@ -69,7 +71,22 @@ describe('the tabs', () => {
     await nextTick()
     expect(shown.find('nav [data-option]').text()).toBe('cite')
     expect(document.activeElement).toBe(shown.find('nav [data-option]').element)
+    expect(shown.findAll('[role="tab"]').map(tab => tab.attributes('tabindex'))[0]).toBe('0')
     expect(typed(shown)).toBe('tidemark cite')
+  })
+})
+
+describe('keyboard switching across subcommand tabs', () => {
+  test('moves to the next subcommand on ArrowRight and clears errand preview on pointerleave', async () => {
+    const shown = await panel()
+    const tabs  = shown.findAll<HTMLButtonElement>('[role="tab"]')
+    tabs[0]!.element.focus()
+    await tabs[0]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true')
+    await shown.find('nav [data-option]').trigger('click')
+    await row(shown, 'tidemark cite').trigger('pointerenter')
+    await shown.find('[role="listbox"]').trigger('pointerleave')
+    expect(shown.find('[data-token="peek"]').exists()).toBe(false)
   })
 })
 

@@ -1,9 +1,9 @@
-import { ring }                          from '@tidemark/kit/chrome'
-import { Stack }                         from '@tidemark/kit/controls'
-import { useElementSize, useWindowSize } from '@vueuse/core'
-import { tv }                            from 'tailwind-variants/lite'
-import { useData, withBase }             from 'vitepress'
-import { type Ref, type VNode, defineComponent, h, ref, watchPostEffect } from 'vue'
+import { ring }                      from '@tidemark/kit/chrome'
+import { Collapsible, Stack }        from '@tidemark/kit/controls'
+import { useWindowSize }             from '@vueuse/core'
+import { tv }                        from 'tailwind-variants/lite'
+import { useData, withBase }         from 'vitepress'
+import { type Ref, type VNode, defineComponent, h, mergeProps, ref, watchPostEffect } from 'vue'
 
 import { DEFERS, KIT_KEY, type Readers }                 from '../../../../lib/shared/site/content-schemas.ts'
 import { PIECES, type Walked, lineOf, pathsOf, pieceOf } from './pieces.ts'
@@ -27,9 +27,9 @@ const PARTS = tv({
     example : 'grid gap-8 rounded-6 bg-raised p-12',
     fact    : 'grid grid-cols-3 gap-x-20 gap-y-4 py-10 pr-20 hover:bg-tint motion-safe:transition-colors motion-safe:duration-hover @max-460:grid-cols-1 @max-460:pr-16',
     files   : 'grid gap-8 *:m-0 *:rounded-6',
-    fold    : 'overflow-clip rounded-b-8 motion-safe:transition-all motion-safe:duration-settle',
+    fold    : 'grid overflow-clip rounded-b-8 motion-safe:transition-all motion-safe:duration-settle',
     head    : 'flex @max-460:flex-col',
-    inner   : 'motion-safe:transition-opacity motion-safe:duration-fade',
+    inner   : 'min-h-0 overflow-hidden motion-safe:transition-opacity motion-safe:duration-fade',
     label   : 'pt-4 pl-14 caps',
     line    : 'm-0 overflow-x-auto rounded-6 bg-sunken px-12 py-8 text-13/1.55',
     main    : 'grid min-w-0 flex-1 content-start gap-10 px-20 pt-16 pb-20 @max-460:px-16 @max-460:pt-14 @max-460:pb-16',
@@ -62,8 +62,8 @@ const PARTS = tv({
       motion   : { label: 'text-celadon-text', swatch: 'bg-celadon text-dark' }
     },
     open: {
-      false : { inner: 'opacity-0', more: 'rounded-b-8' },
-      true  : { inner: 'opacity-100' }
+      false : { fold: 'grid-rows-shut', inner: 'opacity-0', more: 'rounded-b-8' },
+      true  : { fold: 'grid-rows-struck', inner: 'opacity-100' }
     }
   }
 })
@@ -103,21 +103,21 @@ const examples = (piece: Walked): VNode[] => piece.examples.map(example => (
 ))
 
 /**
- * A control that opens and folds what `open` holds, a ring beside the two
+ * A control that opens and folds what `fold` holds, a ring beside the two
  * words it trades between, calling `reach` as a pointer comes to rest on it or
  * it takes the focus, as well as when it is pressed.
  */
-const toggle = (open: Ref<boolean>, kind: string, yes: string, no: string, reach: () => void): VNode => (
+const toggle = (fold: Collapsible, kind: string, yes: string, no: string, reach: () => void): VNode => (
   <button
-    aria-expanded={open.value}
-    class={kind}
-    onClick={() => { reach(); open.value = !open.value }}
-    onFocus={reach}
-    onPointerenter={reach}
-    type='button'
+    {...mergeProps(fold.trigger, {
+      class          : kind,
+      onClick        : reach,
+      onFocus        : reach,
+      onPointerenter : reach
+    })}
   >
     {ring()}
-    {either(open.value, yes, no)}
+    {either(fold.open, yes, no)}
   </button>
 )
 
@@ -192,31 +192,32 @@ export const PieceCard = defineComponent({
     const readers    = useData().frontmatter.value[KIT_KEY] as Readers
     const opened     = ref(false)
     const sourced    = ref(false)
-    const inner      = ref<HTMLElement>()
+    const details    = new Collapsible(opened)
+    const sources    = new Collapsible(sourced)
     const files      = ref<HTMLElement>()
     const viewport   = useWindowSize()
-    const { height } = useElementSize(inner, { height: 0, width: 0 }, { box: 'border-box' })
     const deferred   = useDeferred(files)
     useShownFiles(files, deferred.ready, () => props.shown)
     return () => {
       const piece = pieceOf(props.shown)
-      const parts = PARTS({ open: opened.value })
+      const parts = PARTS({ open: details.open })
       return (
-        <section aria-label={piece.name} class={SLOTS.base()}>
+        <section {...details.root} aria-label={piece.name} class={SLOTS.base()}>
           {face(piece, readers)}
-          {toggle(opened, parts.more(), 'Fold it away', 'Everything it carries', deferred.reach)}
-          <div class={SLOTS.fold()} style={{ height: `${opened.value ? height.value : 0}px` }}>
-            <div class={parts.inner()} inert={!opened.value} ref={inner}>
+          {toggle(details, parts.more(), 'Fold it away', 'Everything it carries', deferred.reach)}
+          <div {...details.content(true)} class={parts.fold()}>
+            <div class={parts.inner()} inert={!details.open}>
               <div class={SLOTS.well()}>
                 {fact(piece, 'In place of', [<p class={SLOTS.said()}>{piece.replaces}</p>])}
                 {fact(piece, 'How it behaves', examples(piece))}
                 {fact(piece, 'To take it up', [
                   <pre class={SLOTS.line()}><code class='bg-transparent p-0'>{lineOf(piece)}</code></pre>,
-                  toggle(sourced, SLOTS.toggle(), 'Hide the source', 'Show the source', deferred.reach),
+                  toggle(sources, SLOTS.toggle(), 'Hide the source', 'Show the source', deferred.reach),
                   <div
+                    {...sources.content()}
                     class={SLOTS.source()}
-                    hidden={!sourced.value || !deferred.ready.value}
-                    style={sourced.value ? { maxHeight: `${Math.round(viewport.height.value / 2)}px` } : undefined}
+                    hidden={!sources.open || !deferred.ready.value}
+                    style={sources.open ? { maxHeight: `${Math.round(viewport.height.value / 2)}px` } : undefined}
                   >
                     <div class={SLOTS.files()} ref={files}>{slots.default?.()}</div>
                   </div>

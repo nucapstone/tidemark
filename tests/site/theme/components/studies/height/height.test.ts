@@ -58,13 +58,14 @@ describe('the satellite beside the record', () => {
     expect([start() - top, passes()]).toStrictEqual([21.5, landed])
   })
 
-  test('goes and comes back with its press, the line beneath saying what the record alone shows', async () => {
+  test('goes and comes back with its switch, the line beneath saying what the record alone shows', async () => {
     const { widget } = shown()
-    const press      = widget.find('button')
-    await press.trigger('click')
-    const hidden = [press.attributes('aria-pressed'), press.text(), widget.find('text.opacity-100').text()]
-    await press.trigger('click')
-    expect([hidden, press.text()]).toStrictEqual([['false', 'Bring in the satellite', 'The record alone looks right'], 'Hide the satellite'])
+    const toggle     = widget.get('label')
+    const input      = widget.get<HTMLInputElement>('[role=switch]')
+    await input.trigger('click')
+    const hidden = [input.element.checked, toggle.text(), widget.find('text.opacity-100').text()]
+    await input.trigger('click')
+    expect([hidden, toggle.text()]).toStrictEqual([[false, 'Bring in the satellite', 'The record alone looks right'], 'Hide the satellite'])
   })
 
   test('sets its name beneath the gauge’s on a phone', async () => {

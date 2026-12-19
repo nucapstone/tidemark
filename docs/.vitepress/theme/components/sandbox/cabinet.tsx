@@ -1,14 +1,17 @@
+import { Accordion }                                                                    from '@tidemark/kit/controls'
 import { useEventListener }                                                               from '@vueuse/core'
 import { tv }                                                                             from 'tailwind-variants/lite'
 import { type DefaultTheme, useData, withBase }                                           from 'vitepress'
-import { defineComponent, onMounted, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, defineComponent, onMounted, shallowReactive, shallowRef, useTemplateRef, watch } from 'vue'
 
 import * as cabinet                  from '../../../lib/shared/sandbox/cabinet.ts'
 import { REPLAY, type Replayed }     from '../../../lib/shared/sandbox/replay.ts'
-import type { Provenance, Stamped }  from '../../../lib/shared/sandbox/schemas.ts'
 import { type Held, drawerOf, rise } from './drawer.tsx'
 import { glass }                     from './glass.tsx'
 import { type Reading, readingOf }   from './readout.tsx'
+
+type Provenance = Parameters<typeof readingOf>[0]['provenance']
+type Stamped    = cabinet.Drawer['visuals'][number]
 
 /**
  * The cabinet's parts, the grid every row of the glass and every drawer's front
@@ -46,7 +49,13 @@ export const Cabinet = defineComponent({
     const box               = useTemplateRef<HTMLElement>('box')
     const stage             = useTemplateRef<HTMLElement>('stage')
     const opened            = shallowReactive(new Set<string>())
+    const open              = shallowRef<string | null>(holding(first))
+    const accordion         = new Accordion(computed({
+      get : () => open.value === null ? [] : [open.value],
+      set : next => { open.value = next[0] ?? null }
+    }))
     const held: Held        = {
+      accordion,
       lift: (visual, from) => {
         if (from && stage.value && box.value) rise(from, stage.value, box.value)
         held.lifted.value = visual
@@ -54,7 +63,7 @@ export const Cabinet = defineComponent({
         history.replaceState(history.state, '', withBase(cabinet.liftedAt(visual)))
       },
       lifted  : shallowRef(first),
-      open    : shallowRef(holding(first)),
+      open    : open,
       opened  : opened,
       reading : reading
     }
@@ -71,7 +80,7 @@ export const Cabinet = defineComponent({
     return () => (
       <div class={PARTS.base()} ref='box'>
         {glass(held, () => stage.value)}
-        <div class={PARTS.drawers()}>{drawers.map(drawer => drawerOf(held, drawer))}</div>
+        <div {...accordion.root} class={PARTS.drawers()}>{drawers.map(drawer => drawerOf(held, drawer))}</div>
       </div>
     )
   }

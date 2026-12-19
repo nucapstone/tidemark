@@ -63,9 +63,9 @@ describe('the strip', () => {
   test('stands two abreast where the strip runs narrow, each seal widening, and fills the core of the seal pressed', () => {
     const widget = placed()
     expect([
-      widget.get('[role="group"]').classes('@max-520:grid-cols-2'),
+      widget.get('[role="tablist"]').classes('@max-520:grid-cols-2'),
       widget.get('button svg').classes('@max-520:size-132'),
-      widget.get('button svg circle:nth-of-type(3)').classes('group-aria-pressed/seal:fill-deep')
+      widget.get('button svg circle:nth-of-type(3)').classes('group-aria-selected/seal:fill-deep')
     ]).toStrictEqual([true, true, true])
   })
 
@@ -80,7 +80,7 @@ describe('the record', () => {
     const seal   = widget.get(`#${source.key}`)
     await seal.trigger('click')
     const shown = widget.get('[aria-live] .tm-stack-now').element
-    expect([seal.attributes('aria-pressed'), shown.querySelector('p')!.textContent, ...lined(shown)])
+    expect([seal.attributes('aria-selected'), shown.querySelector('p')!.textContent, ...lined(shown)])
       .toStrictEqual(['true', source.short, ...expected(source)])
     expect([shown.querySelectorAll('dt')[4]!.textContent, shown.querySelectorAll('dd')[4]!.innerHTML])
       .toStrictEqual(['Changed', source.changed])
@@ -93,7 +93,7 @@ describe('the record', () => {
     window.location.hash = `#${named!.key}`
     const widget = placed()
     await nextTick()
-    expect([widget.get(`#${named!.key}`).attributes('aria-pressed'), widget.get('.tm-stack-now p').text()])
+    expect([widget.get(`#${named!.key}`).attributes('aria-selected'), widget.get('.tm-stack-now p').text()])
       .toStrictEqual(['true', named!.short])
     window.location.hash = ''
   })
@@ -102,7 +102,7 @@ describe('the record', () => {
     const written = await renderToString(h(Seals, { sealed: credited.seals }))
     const holder  = document.createElement('div')
     holder.innerHTML = written
-    const names   = [...holder.querySelectorAll('.tm-stack-layer > div > p')].map(name => name.textContent)
+    const names   = [...holder.querySelectorAll('.tm-stack-layer [role="tabpanel"] > div > p')].map(name => name.textContent)
     expect([written.includes('inert'), names])
       .toStrictEqual([false, credited.seals.map(source => source.short)])
   })

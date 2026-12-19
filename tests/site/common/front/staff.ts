@@ -67,18 +67,25 @@ export function running(tick: (now: number) => void, from: number, frames: numbe
 export function staffed(
   { laid = true, touches = false }: { laid?: boolean, touches?: boolean } = {}
 ): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
-  let next: FrameRequestCallback | undefined
+  let id        = 0
+  const pending = new Map<number, FrameRequestCallback>()
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
-    next = run
-    return 1
+    id += 1
+    pending.set(id, run)
+    return id
   })
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(handle => { pending.delete(handle) })
   touching(touches)
   document.head.insertAdjacentHTML('beforeend', `<style>${sounding('asks')} { line-height: ${LINE}px }</style>`)
   if (laid) laying()
   const staff = mount(FirstSoundings, { attachTo: document.body })
   return {
     staff : staff,
-    tick  : now => { const run = next; next = undefined; run?.(now) },
+    tick  : now => {
+      const queued = [...pending.values()]
+      pending.clear()
+      for (const run of queued) run(now)
+    },
     top   : () => Number(staff.get<SVGSVGElement>(sounding('water')).element.style.top.replace('px', ''))
   }
 }
