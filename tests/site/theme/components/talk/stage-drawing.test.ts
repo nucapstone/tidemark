@@ -67,3 +67,18 @@ describe('the recorded figures', () => {
     expect(host.querySelectorAll('.tk-layer')).toHaveLength(1)
   })
 })
+
+describe('the recorded cues', () => {
+  test('draws the opening cue while playing slide 1 and clears it once past its duration', () => {
+    staging()
+    const host = framed()
+    const view = stage(host)
+    onTestFinished(() => { view.dispose() })
+    view.place({ beat: 0, slide: 0 }, 0, false, false)
+    const initial = host.querySelector('svg.tk-slide')!.childElementCount
+    view.place({ beat: 0, slide: 0 }, 1.2, false, true)
+    expect(host.querySelector('svg.tk-slide')!.childElementCount).toBe(initial + 1)
+    view.place({ beat: 0, slide: 0 }, 6, false, true)
+    expect(host.querySelector('svg.tk-slide')!.childElementCount).toBe(initial)
+  })
+})
