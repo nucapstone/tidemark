@@ -12,7 +12,7 @@ from itertools     import product
 from math          import pi, sqrt
 from numpy         import arange, array, exp, full, hypot, isnan, nan, nanmedian, nanstd, stack
 from numpy.random  import default_rng
-from polars        import DataFrame, Datetime, col, lit
+from polars        import DataFrame, Datetime, Float64, Int64, String, col, lit
 from pytest        import approx, mark
 from scipy.special import ndtri
 from scipy.stats   import bootstrap
@@ -195,6 +195,98 @@ def test_every_uncertainty_reads_a_quarter_of_the_samples_as_independent():
     assert row["uncertainty_analytic"] == approx(sqrt(pi / 2) * deviation / sqrt(2))
     assert row["uncertainty_swot"] == approx(sqrt(pi / 2) * 0.03 / sqrt(2))
     assert row["sample_uncertainty"] == approx(0.03)
+
+
+@mark.parametrize("reference", list(Reference))
+def test_grouped_reads_each_pass_as_partition_by_and_read_do(reference: Reference):
+    """
+    Asserts that `grouped` yields the same passes in the same order as
+    `partition_by` and `read`, with equal dtype, shape, and bytes for
+    every array, across interleaved rows, a single-row pass, nulls in read
+    columns, and null `product` or `stream` keys.
+    """
+    keys  = ["station", "cycle_number", "pass_number", "product", "stream"]
+    frame = DataFrame(
+        {
+            "cycle_number"       : [1, 1, 1, 2, 1, 3],
+            "distance"           : [100.0, 200.0, 300.0, 400.0, 500.0, 600.0],
+            "east"               : [10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
+            "frame_shift"        : [1.1, 1.1, 1.1, 1.2, 1.1, 1.3],
+            "geoid_height"       : [-28.0, -28.0, -28.0, -28.1, -28.0, -28.2],
+            "height_ellipsoid"   : [-56.0, -56.1, None, -55.9, -56.2, -55.8],
+            "height_navd88"      : [-27.0, -27.1, None, -26.9, -27.2, -26.8],
+            "north"              : [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "pass_number"        : [7, 7, 7, 9, 7, 11],
+            "product"            : [Level.L2, None, Level.L2, Level.L3, None, Level.L2],
+            "sample_uncertainty" : [0.02, None, 0.04, None, 0.05, None],
+            "station"            : ["A", "A", "A", "B", "A", "C"],
+            "stream"             : [
+                "forward", "forward", "forward", None, "forward", None
+            ],
+            "tide_fes"           : [0.4, None, 0.5, None, 0.6, 0.7],
+            "time"               : [1_000_000 + 100_000 * k for k in range(6)]
+        }
+    ).with_columns(col("time").cast(Datetime("us", "UTC")))
+
+    expected = [
+        (key, Gathered.read(part, reference))
+        for key, part in frame.partition_by(
+            *keys,
+            as_dict        = True,
+            maintain_order = True
+        ).items()
+    ]
+    actual = list(Gathered.grouped(frame, keys, reference))
+
+    assert [key for key, _ in actual] == [key for key, _ in expected]
+
+    for (_, got), (_, want) in zip(actual, expected, strict=True):
+        for field in fields(Gathered):
+            if field.name == "terms":
+                assert got.terms.keys() == want.terms.keys()
+                for name in want.terms:
+                    assert got.terms[name].dtype == want.terms[name].dtype
+                    assert got.terms[name].shape == want.terms[name].shape
+                    assert got.terms[name].tobytes() == want.terms[name].tobytes()
+            else:
+                got_array  = getattr(got, field.name)
+                want_array = getattr(want, field.name)
+                assert got_array.dtype == want_array.dtype
+                assert got_array.shape == want_array.shape
+                assert got_array.tobytes() == want_array.tobytes()
+
+
+def test_grouped_yields_nothing_from_an_empty_frame():
+    """
+    Asserts that `grouped` yields no pass from an empty table.
+    """
+    frame = DataFrame(
+        schema = {
+            "cycle_number"       : Int64,
+            "distance"           : Float64,
+            "east"               : Float64,
+            "frame_shift"        : Float64,
+            "geoid_height"       : Float64,
+            "height_ellipsoid"   : Float64,
+            "height_navd88"      : Float64,
+            "north"              : Float64,
+            "pass_number"        : Int64,
+            "product"            : String,
+            "sample_uncertainty" : Float64,
+            "station"            : String,
+            "stream"             : String,
+            "tide_fes"           : Float64,
+            "time"               : Datetime("us", "UTC")
+        }
+    )
+
+    assert list(
+        Gathered.grouped(
+            frame,
+            ["station", "cycle_number", "pass_number", "product", "stream"],
+            Reference.NAVD88
+        )
+    ) == []
 
 
 def test_inverse_distance_gives_a_sample_at_the_gauge_every_weight():
@@ -691,6 +783,29 @@ def test_a_padded_stack_reduces_each_pass_as_that_pass_alone(reduction: Reductio
     assert stack.center(config).tolist() == approx(
         [float(sample.center(config)) for sample in passes]
     )
+
+
+@mark.parametrize(("start", "stop"), [(0, 0), (2, 3), (1, 5)])
+def test_sliced_narrows_every_array_without_copying(start: int, stop: int):
+    """
+    Asserts that `sliced` narrows every field and term to `start:stop`,
+    keeping views into the parent arrays across empty, single-row, and
+    multi-row slices.
+    """
+    parent = gathered()
+    child  = parent.sliced(start, stop)
+
+    for field in fields(Gathered):
+        if field.name == "terms":
+            assert child.terms.keys() == parent.terms.keys()
+            for name, values in child.terms.items():
+                assert values.tobytes() == parent.terms[name][start:stop].tobytes()
+                assert values.base is parent.terms[name]
+        else:
+            values = getattr(child, field.name)
+            whole  = getattr(parent, field.name)
+            assert values.tobytes() == whole[start:stop].tobytes()
+            assert values.base is whole
 
 
 def test_the_same_seed_draws_the_same_bootstrap():

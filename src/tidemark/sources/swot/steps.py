@@ -717,15 +717,13 @@ def heights(
             KEY            : station
         }
         | reduced
-        for (station, cycle, number, product, stream), part in taken.partition_by(
-            *keys,
-            "product",
-            "stream",
-            as_dict        = True,
-            maintain_order = True
-        ).items()
+        for (station, cycle, number, product, stream), part in Gathered.grouped(
+            taken,
+            [*keys, "product", "stream"],
+            config.reference
+        )
         if (
-            reduced := Gathered.read(part, config.reference).reduced(
+            reduced := part.reduced(
                 config,
                 config.drawn(cycle, number, station=station)
             )
