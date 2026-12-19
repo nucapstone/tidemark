@@ -376,9 +376,9 @@
         "steps": [
             "catalog", "checks", "constituents", "crossings", "distances", "ec2015",
             "gaps", "geoid", "gnss", "gomofs", "ground_tracks", "harmonics",
-            "heads", "heights", "modeled", "neighbors", "outages", "pairings",
-            "pairs", "parts", "predictions", "ratings", "references", "samples",
-            "series", "shortened", "stations", "traces", "tracks"
+            "heads", "heights", "lengths", "modeled", "neighbors", "outages",
+            "pairings", "pairs", "parts", "predictions", "ratings", "references",
+            "samples", "series", "shortened", "stations", "traces", "tracks"
         ],
 
         "tables": [
