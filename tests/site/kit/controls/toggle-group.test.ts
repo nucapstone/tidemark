@@ -2,7 +2,7 @@
 import { ToggleGroup }      from '@tidemark/kit/controls'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
-import { h, ref }           from 'vue'
+import { h, nextTick, ref } from 'vue'
 
 import { test } from '../../common/harness/mounting.ts'
 
@@ -48,5 +48,28 @@ describe('the toggle-group control', () => {
     expect(value.value).toStrictEqual(['south'])
     await buttons[1]!.trigger('click')
     expect(value.value).toStrictEqual([])
+  })
+})
+
+describe('the toggle-group initial tab stop', () => {
+  test('recomputes tabindex="0" when items change or the first item is disabled', async () => {
+    const value    = ref<readonly string[]>([])
+    const items    = ref<readonly string[]>(['270', '313', '548'])
+    const disabled = ref<ReadonlySet<string>>(new Set())
+    const shown    = mount({
+      setup() {
+        const toggles = new ToggleGroup(value, { deselectable: true, multiple: false })
+        return () => h('div', toggles.root, items.value.map(chip =>
+          h('button', toggles.item(chip, disabled.value.has(chip)), chip)))
+      }
+    }, { attachTo: document.body })
+
+    expect(shown.findAll('button').map(each => each.attributes('tabindex'))).toStrictEqual(['0', '-1', '-1'])
+    items.value = ['101', '202', '303']
+    await nextTick()
+    expect(shown.findAll('button').map(each => each.attributes('tabindex'))).toStrictEqual(['0', '-1', '-1'])
+    disabled.value = new Set(['101'])
+    await nextTick()
+    expect(shown.findAll('button').map(each => each.attributes('tabindex'))).toStrictEqual(['-1', '0', '-1'])
   })
 })

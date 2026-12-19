@@ -1,5 +1,5 @@
-import * as toggleGroup             from '@zag-js/toggle-group'
-import { type ComputedRef, type Ref } from 'vue'
+import * as toggleGroup                                                     from '@zag-js/toggle-group'
+import { type ComputedRef, type Ref, getCurrentInstance, onBeforeUpdate } from 'vue'
 
 import { useConnected } from './machine.ts'
 
@@ -43,6 +43,7 @@ export class ToggleGroup {
     this.#orientation = options.orientation ?? 'horizontal'
     this.#rovingFocus = options.rovingFocus ?? true
     this.#value       = value
+    if (getCurrentInstance()) onBeforeUpdate(() => { this.#first = null })
     this.#api         = useConnected(toggleGroup.machine, toggleGroup.connect, () => ({
       deselectable  : options.deselectable ?? true,
       disabled      : options.disabled,
@@ -62,6 +63,7 @@ export class ToggleGroup {
    * turning the group wrapper into a tab stop.
    */
   get root() {
+    this.#first = null
     const { style: _, tabindex: __, ...rest } = this.#api.value.getRootProps() as Record<string, unknown>
     return rest
   }
