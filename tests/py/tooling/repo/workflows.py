@@ -15,6 +15,8 @@ from tidemark.tooling.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, RowCheck, TemplateCheck
 )
 
+pytestmark = mark.reads()
+
 
 @mark.parametrize(
     "altered",
