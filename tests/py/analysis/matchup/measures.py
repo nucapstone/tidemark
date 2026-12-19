@@ -19,7 +19,6 @@ from pathlib        import Path
 from polars         import DataFrame, Float32, lit
 from pytest         import MonkeyPatch, approx, mark, param
 from types          import SimpleNamespace
-from typing         import Any
 
 from tidemark.analysis.matchup.measures import Measure, corrections, summarized, surfaced
 from tidemark.analysis.pipeline.config  import Head, HeadSource, Height, Level, PipelineConfig
@@ -529,9 +528,13 @@ def test_the_block_holds_only_the_terms_a_gauge_reads(monkeypatch: MonkeyPatch):
     split = DataFrame.partition_by
     held  = []
 
-    def kept(frame: DataFrame, *args: Any, **kwargs: Any) -> Any:
+    def kept(
+        frame   : DataFrame,
+        *by     : str,
+        as_dict : bool
+    ) -> dict[tuple[object, ...], DataFrame]:
         held.append(set(frame.columns))
-        return split(frame, *args, **kwargs)
+        return split(frame, *by, as_dict=as_dict)
 
     monkeypatch.setattr(DataFrame, "partition_by", kept)
 
