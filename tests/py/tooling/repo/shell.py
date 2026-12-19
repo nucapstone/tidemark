@@ -97,8 +97,8 @@ def test_stripped_removes_wrappers_and_mise_exec_while_keeping_uv_run():
             id = "env-split-string"
         ),
         param(
-            "env -S 'uv\\_run\\cignored' ok",
-            [("uv run",)],
+            "env -S 'echo\\_hi\\cignored' ok",
+            [("echo", "hi", "ok")],
             id = "env-escaped-blank-and-stop"
         ),
         param(
@@ -115,9 +115,14 @@ def test_stripped_removes_wrappers_and_mise_exec_while_keeping_uv_run():
             id = "eval-nested"
         ),
         param(
-            "sh -c 'echo \"a\" $'\\n' \\x' > out.txt extra",
-            [("sh", "-c", 'echo "a" $\\n \\x', "extra"), ("echo", "a", "$", "n", "x")],
+            "sh -c 'echo \"a\" \\x' > out.txt extra",
+            [("sh", "-c", 'echo "a" \\x', "extra"), ("echo", "a", "x")],
             id = "redirect-and-quoting"
+        ),
+        param(
+            "echo $'\\n' a'b'",
+            [("echo", "\\n", "ab")],
+            id = "ansi-c-and-concatenation"
         ),
         param(
             "bash <<< 'tidemark catalog'",
@@ -130,8 +135,8 @@ def test_stripped_removes_wrappers_and_mise_exec_while_keeping_uv_run():
             id = "uv-tool-run"
         ),
         param(
-            "env -S 'unclosed",
-            [("env", "-S", "unclosed")],
+            'env -S "git \'x" ls',
+            [("ls",)],
             id = "unclosed-env-split"
         )
     ]
