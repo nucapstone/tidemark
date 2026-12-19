@@ -1,6 +1,7 @@
 import {
-  Accordion, Collapsible, Combobox, Dialog, Slider, Tabs, ToggleGroup, leftAt
+  Accordion, Collapsible, Combobox, Dialog, Grip, Slider, Tabs, ToggleGroup, leftAt
 } from '@tidemark/kit/controls'
+import * as svg    from '@tidemark/kit/drawing'
 import { useVModel } from '@vueuse/core'
 import { type Ref, computed, defineComponent, ref } from 'vue'
 
@@ -15,6 +16,45 @@ const STEPS  = [
 const PLACES = ['Portland', 'Bar Harbor', 'Eastport', 'Cutler'] as const
 const VIEWS  = ['Summary', 'Passes', 'Notes'] as const
 const BANDS  = ['North', 'South', 'Screened'] as const
+
+/**
+ * A radius a reader drags, presses, or steps between 5 and 60 kilometers,
+ * read out above its track.
+ */
+export const Radius = defineComponent({
+  emits : ['update:km'],
+  props : { km: { required: true, type: Number } },
+  setup(props, { emit }) {
+    const km    = useVModel(props, 'km', emit) as Ref<number>
+    const track = ref<HTMLElement>()
+    const grip  = new Grip(km, {
+      fromPointer: (event) => {
+        const { left, width } = track.value!.getBoundingClientRect()
+        return Math.round(svg.lerp(KM.min, KM.max, svg.clamp((event.clientX - left) / width)))
+      },
+      ...KM, label: 'Radius', pans: true, step: 1, valueText: value => `${value} km`
+    })
+    return () => (
+      <div class={PARTS.well()}>
+        <div class={PARTS.head()}>
+          <span class={PARTS.caps()}>Radius</span>
+          <code class='tabular-nums'>{`${km.value} km`}</code>
+        </div>
+        <div
+          {...grip.track}
+          class='relative h-8 cursor-pointer rounded-4 bg-raised ring-1 ring-rule'
+          ref={track}
+        >
+          <span
+            {...grip.slider}
+            class='absolute top-1/2 size-16 -translate-1/2 rounded-8 border-2 border-page bg-link shadow-lift'
+            style={{ left: leftAt((km.value - KM.min) / (KM.max - KM.min)) }}
+          />
+        </div>
+      </div>
+    )
+  }
+})
 
 /**
  * A linear radius slider backed by kit `Slider`.

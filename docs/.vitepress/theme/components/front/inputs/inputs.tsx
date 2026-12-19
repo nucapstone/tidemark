@@ -40,7 +40,7 @@ const PARTS = tv({
     says   : 'mx-0 mt-8 mb-16 grow text-14 leading-24 font-500 text-quiet',
     stamps : 'm-0 flex flex-wrap gap-6',
     title  : 'font-title text-16 leading-24 font-400 text-ink',
-    card   : 'tm-bubble m-0 flex min-w-0 flex-col max-60:col-auto max-60:last:col-span-full'
+    card   : 'm-0 tm-bubble flex min-w-0 flex-col max-60:col-auto max-60:last:col-span-full'
   },
 
   variants: {

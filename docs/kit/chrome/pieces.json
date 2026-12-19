@@ -55,7 +55,7 @@
                 "says" :
                     "A press picks a mark, and pointing at another shows it in place of the picked one until the pointer leaves."
             }],
-            "exports"  : ["Reach", "reaching", "touching"],
+            "exports"  : ["Reach", "onPressKey", "reaching", "touching"],
             "sources"  : ["reaching.ts"]
         },
         {

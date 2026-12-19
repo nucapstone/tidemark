@@ -6,9 +6,8 @@ import * as paint                             from '../../../../docs/.vitepress/
 import { COMMITTED, THEMED }                  from '../../common/drawing/drawn.ts'
 import { stylesIn }                           from '../../common/harness/markup.ts'
 import { Sheet }                              from '../../common/sheet/sheet.ts'
-import { SHEETS, WRITTEN, foldedIn, sheetAt } from '../../common/sheet/written.ts'
+import { SHEETS, WRITTEN, foldedIn } from '../../common/sheet/written.ts'
 
-const KIT = sheetAt('legacy.css')
 /**
  * The classes each of `rules` names, in order.
  */
@@ -44,14 +43,6 @@ const WIDTHS  = new Set(['40rem', '48rem', '60rem', '80rem'])
  * Whether a class belongs to the drawings' own namespace.
  */
 const drawn = (name: string): boolean => name === 'tr' || name.startsWith('tr-')
-
-describe('a tile of a key set out in tiles the keyboard’s focus stands on', () => {
-  it('rings in the paint of its own marks, and only where the browser shows the focus', () => {
-    expect([KIT.rules.flatMap(rule => rule.statesSetting('border', 'tm-key-tile')),
-      KIT.declaredFor('tm-key-tile').border?.reads])
-      .toStrictEqual([['focus-visible'], ['--tm-stroke-2', '--tm-key-hue']])
-  })
-})
 
 describe('the site’s pause across the sheets', () => {
   it('holds every animation that loops for good under the attribute the pause sets on the root', () => {

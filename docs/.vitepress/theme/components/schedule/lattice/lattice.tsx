@@ -1,4 +1,5 @@
-import { type VNode, computed, defineComponent } from 'vue'
+import { onPressKey }                           from '@tidemark/kit/chrome'
+import { type VNode, computed, defineComponent }  from 'vue'
 
 import type { Place } from '../../../../lib/shared/schedule/schedule.ts'
 import { useColumn } from '../../../shared/drawn.tsx'
@@ -62,7 +63,14 @@ const columnOf = (holding: Holding, { cell, height, names }: Lay, number: number
   const x     = names + (index + 0.5) * cell
   const tight = cell < 24
   return (
-    <g {...holding.reach.marks(number)} aria-label={net.passSaid(number)} class='cursor-pointer outline-none' role='button' tabindex={0}>
+    <g
+      {...holding.reach.marks(number)}
+      aria-label={net.passSaid(number)}
+      class='cursor-pointer outline-none'
+      onKeydown={onPressKey(() => { holding.reach.picked.value = number })}
+      role='button'
+      tabindex={0}
+    >
       <rect class={[EASED, mine ? 'veil-toronto-shown/18' : next ? 'veil-ube-shown/12' : 'fill-transparent']} height={height - 6} rx='3' width={cell - 2} x={names + index * cell + 1} y='6' />
       <text
         class={['font-numerals text-12', mine ? 'fill-ink font-700' : next ? 'fill-ube-text' : 'fill-quiet']}
@@ -91,7 +99,14 @@ const rowOf = (holding: Holding, { cell, names, room, rows }: Lay, place: Place)
   const on   = held || near || far || (holding.pass !== null && place.numbers.includes(holding.pass))
   const tone = held ? 'fill-apricot-text' : near || far ? 'fill-celadon-text' : on || place.kind === 'target' ? 'fill-ink' : 'fill-quiet'
   return (
-    <g {...holding.reach.marks(place.station)} aria-label={`${place.name}. ${net.said(net.reachedOf(place))}`} class='cursor-pointer outline-none' role='button' tabindex={0}>
+    <g
+      {...holding.reach.marks(place.station)}
+      aria-label={`${place.name}. ${net.said(net.reachedOf(place))}`}
+      class='cursor-pointer outline-none'
+      onKeydown={onPressKey(() => { holding.reach.picked.value = place.station })}
+      role='button'
+      tabindex={0}
+    >
       <rect class={[EASED, held ? 'veil-apricot-shown/18' : 'fill-transparent']} height={ROW - 1} rx='3' width={names + net.NUMBERS.length * cell - 6} x='6' y={y + 0.5} />
       <text class={['font-text text-12.5', tone, held || near ? 'font-600' : '']} x='28' y={y + 15.5}>{net.named(place, room)}</text>
       {place.numbers.length === 1 ? flagged(12, y + 11) : null}

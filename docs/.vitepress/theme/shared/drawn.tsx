@@ -1,3 +1,4 @@
+import { drawn }                  from '@tidemark/kit/chrome'
 import type { Grip }                from '@tidemark/kit/controls'
 import { type Point, TAU, cross, xy } from '@tidemark/kit/drawing'
 import { useDriven }                from '@tidemark/kit/motion'
@@ -130,8 +131,8 @@ export function useTurning(seconds: number, write: (phase: number) => void, plat
 /**
  * A mark of a figure drawn small for its key.
  */
-export const sketched = (drawing: VNode[]): VNode => (
-  <span class='tm-mark-key-mark'><svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg></span>
+export const sketched = (drawing: VNode[]): VNode => drawn(
+  <svg aria-hidden='true' viewBox='0 0 20 20'>{drawing}</svg>
 )
 
 /**

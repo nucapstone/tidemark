@@ -36,7 +36,7 @@ const PARTS = tv({
     lock    : 'size-12 flex-none fill-none stroke-current',
     marked  : 'flex min-h-34 flex-wrap items-center gap-6 px-12 py-5',
     marks   : 'border-y edge-cashmere-text/35 wash-cashmere-text/7',
-    minutes : 'tm-stamp flex-none px-6 pt-4 pb-3',
+    minutes : 'flex-none tm-stamp px-6 pt-4 pb-3',
     panel   : 'tm-bubble flex min-w-0 flex-col max-48:hidden',
     path    : 'min-w-0 flex-1 truncate',
     says    : 'col-start-1 min-w-0',

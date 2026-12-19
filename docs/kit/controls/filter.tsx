@@ -19,7 +19,7 @@ const PARTS = tv({
   slots: {
     backdrop : 'fixed inset-0 duration-settle ease-glide motion-safe:transition-opacity',
     body     : 'min-h-0 flex-1 overflow-y-auto overscroll-contain',
-    close    : 'tm-button tm-button-compact grid size-28 shrink-0 place-items-center p-0',
+    close    : 'grid size-28 shrink-0 tm-button place-items-center tm-button-compact p-0',
     foot     : 'flex items-center border-t border-rule',
     head     : 'flex min-w-0 items-center justify-between gap-12',
     named    : 'grid min-w-0 gap-2',
@@ -37,7 +37,7 @@ const PARTS = tv({
       'text-left outline-none focus-visible:focus-ring',
       'duration-settle ease-glide active:translate-y-1 motion-safe:transition-transform'
     ],
-    word: 'tm-button tm-button-compact ml-4 flex w-84 shrink-0 items-center justify-center gap-6 leading-16'
+    word: 'ml-4 flex w-84 shrink-0 tm-button items-center justify-center gap-6 tm-button-compact leading-16'
   },
   compoundVariants: [{ class: { head: 'translate-y-12 opacity-0' }, corner: true, open: true }],
   variants: {

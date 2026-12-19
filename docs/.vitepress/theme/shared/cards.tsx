@@ -1,4 +1,4 @@
-import { everyValue }      from '@tidemark/kit/chrome'
+import { everyValue, onPressKey } from '@tidemark/kit/chrome'
 import { noop }            from '@vueuse/core'
 import type { Ref, VNode } from 'vue'
 
@@ -44,7 +44,7 @@ export const pressing = (pressed: boolean, label: string, act: (event: Event) =>
   'aria-label'   : label,
   'aria-pressed' : pressed,
   'onClick'      : act,
-  'onKeydown'    : (event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); act(event) } },
+  'onKeydown'    : onPressKey(act),
   'role'         : 'button',
   'tabindex'     : 0
 })
