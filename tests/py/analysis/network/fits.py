@@ -804,6 +804,32 @@ def test_only_a_gauge_with_a_reference_is_held_out(network: Network):
     assert "D" not in rows
 
 
+def test_parallel_fit_and_held_out_match_inline(
+    monkeypatch : MonkeyPatch,
+    network     : Network
+):
+    """
+    Asserts that dispatching resamples across the process pool in `fit` and
+    `held_out` gives the exact same table as solving them inline.
+    """
+    references = DataFrame(
+        {"elevation": [ELEVATIONS["C"], ELEVATIONS["D"]], "station": ["C", "D"]}
+    )
+
+    with monkeypatch.context() as patched:
+        patched.setattr(fits, "PARALLEL", 10_000)
+        serial_fit  = network.fit(resamples=12, seed=3)
+        serial_held = network.held_out(references, resamples=12, seed=3)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(fits, "PARALLEL", 4)
+        parallel_fit  = network.fit(resamples=12, seed=3)
+        parallel_held = network.held_out(references, resamples=12, seed=3)
+
+    assert parallel_fit.equals(serial_fit)
+    assert parallel_held.equals(serial_held)
+
+
 def test_sensor_changes_split_a_gauge_into_per_era_elevations():
     """
     Asserts a physical sensor raise across `changes.toml` boundaries gives

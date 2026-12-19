@@ -8,11 +8,12 @@ gauges each change touches, and the median of a resample.
 from collections.abc import Callable
 from common.matchup  import STEPPED, SWITCHED
 from datetime        import UTC, date, datetime, timedelta
-from numpy           import array
+from numpy           import array, array_equal, searchsorted
+from numpy.random    import default_rng
 from polars          import DataFrame, Expr, col
 from pytest          import approx, mark, param
 
-from tidemark.analysis.matchup.changes import Change, Changes, Kind, resampled
+from tidemark.analysis.matchup.changes import Change, Changes, Kind, PASS, resampled
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Span
 from tidemark.sources.gauges.frames    import KEY
 from tidemark.sources.swot.frames      import Orbit
@@ -166,6 +167,50 @@ def test_a_window_shortens_to_the_repeats_the_shorter_side_spans(stepped: Steppe
     samples = stepped().filter(col("time") < SWITCHED + timedelta(days=50))
 
     assert set(DataFrame(SWITCH.jumps(PipelineConfig(), samples))["days"]) == {42}
+
+
+def test_resampled_matches_direct_cumulative_median():
+    """
+    Asserts that vectorized `resampled` matches pixel-level cumulative
+    weighting across tied differences, uneven pass sizes, even and odd
+    weighted totals, and passes drawn zero times.
+    """
+    rng  = default_rng(19)
+    side = DataFrame(
+        {
+            "cycle_number" : rng.integers(1, 5, size=120),
+            "difference"   : rng.choice(
+                [-0.2, -0.1, 0.0, 0.05, 0.1, 0.25, 0.4],
+                size = 120
+            ),
+            "pass_number"  : rng.integers(1, 4, size=120)
+        }
+    )
+    ordered = side.sort("difference")
+    values  = ordered["difference"].to_numpy()
+    codes   = (
+        ordered.select(PASS.rank("dense") - 1)
+               .to_series()
+               .to_numpy()
+    )
+    passes   = int(codes.max()) + 1
+    expected = array(
+        [
+            (
+                values[searchsorted(cumulative, half)]
+                + values[searchsorted(cumulative, half, side="right")]
+            ) / 2
+            for counts in default_rng(23).multinomial(
+                passes,
+                [1 / passes] * passes,
+                size = 80
+            )
+            for cumulative in [counts[codes].cumsum()]
+            for half in [cumulative[-1] / 2]
+        ]
+    )
+
+    assert array_equal(resampled(80, default_rng(23), side), expected)
 
 
 def test_shipped_sensor_changes_assign_eras_after_each_end_day():

@@ -4,12 +4,12 @@ curves, covering the weights a pass's spread and its reading's error set,
 the interval each states, and how the curves grow with the passes taken.
 """
 
-from numpy        import array
+from numpy        import array, array_equal
 from numpy.random import default_rng
 from polars       import DataFrame, col
 from pytest       import approx
 
-from tidemark.analysis.network.medians import Medians, weighted_median
+from tidemark.analysis.network.medians import Medians, indexed_median, ranked, weighted_median
 
 
 def passes(count: int = 30) -> Medians:
@@ -27,6 +27,23 @@ def passes(count: int = 30) -> Medians:
                 "tide_error" : [None, *[0.01] * (count - 1)]
             }
         )
+    )
+
+
+def test_indexed_median_matches_weighted_median():
+    """
+    Asserts that pre-sorting values once and accumulating drawn weights by
+    rank matches `weighted_median` across ties, skewed weights, and many
+    draws.
+    """
+    values  = array([0.3, 0.1, 0.2, 0.2, 0.5, 0.1, 0.4, 0.2])
+    weights = array([0.5, 4.0, 1.0, 2.0, 0.25, 1.5, 3.0, 1.0])
+    draws   = default_rng(13).integers(len(values), size=(200, len(values)))
+    sorted_vals, sorted_w, ranks = ranked(values, weights)
+
+    assert array_equal(
+        indexed_median(draws, ranks, sorted_vals, sorted_w),
+        weighted_median(values[draws], weights[draws])
     )
 
 

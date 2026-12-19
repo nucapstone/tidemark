@@ -96,9 +96,6 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 window_minutes = self.config.window_minutes
             )
             .leveled.drop("gauge_navd88")
-            .explode("corrected", "above")
-            .with_columns(difference=col("above") - col("level_navd88"))
-            .drop_nulls("difference")
             .filter(self.config.seaward(col("coast")))
         )
 
@@ -106,11 +103,22 @@ class Measure(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             return None
 
         # Rows tied on `time` come in any order, and `corr` and `cov` sum in row order.
-        return (
-            paired.sort("time", *paired.drop("time").columns)
-                  .with_columns(difference=CENTERED.cast(Float32))
-                  .drop("above")
+        ordered = (
+            paired.sort(
+                "time",
+                *paired.drop("time", "corrected", "above").columns,
+                col("above").list.first(),
+                col("above").list.last()
+            )
+            .explode("corrected", "above")
+            .with_columns(difference=col("above") - col("level_navd88"))
+            .drop_nulls("difference")
         )
+
+        if ordered.is_empty():
+            return None
+
+        return ordered.with_columns(difference=CENTERED.cast(Float32)).drop("above")
 
     @property
     def summaries(self) -> tuple[DataFrame, DataFrame] | None:

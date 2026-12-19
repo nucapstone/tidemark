@@ -1,7 +1,7 @@
 """
 Pins the route into loguru, covering the warnings Python's `logging` and
 `warnings` write in this process and in each worker of the pool it opens,
-and the one BLAS thread each worker starts on.
+and the one BLAS and one Polars thread each worker starts on.
 """
 
 import multiprocessing
@@ -159,3 +159,28 @@ def test_a_warning_record_or_line_a_worker_writes_reaches_this_process(
 
     assert line.record["message"] == said
     assert line.record["process"].id != getpid()
+
+
+@mark.parametrize("method", ["forkserver", "spawn"])
+def test_each_worker_of_a_pool_starts_on_one_polars_thread(
+    method      : str,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a worker of a pool started by `method` reads `1` from each
+    thread limit Polars and Rayon read at their load, whatever limit this
+    process held before opening the pool.
+    """
+    limits = ("POLARS_MAX_THREADS", "RAYON_NUM_THREADS")
+
+    for limit in limits:
+        monkeypatch.setenv(limit, "8")
+
+    monkeypatch.setattr(
+        multiprocessing,
+        "get_context",
+        partial(multiprocessing.get_context, method)
+    )
+
+    with pool() as cores:
+        assert set(cores.map(getenv, limits)) == {"1"}

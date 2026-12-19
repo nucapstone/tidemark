@@ -7,22 +7,23 @@ holding the zero point, and the fit of the network with each gauge held out
 in turn.
 """
 
-from collections.abc      import Collection, Mapping
-from functools            import cached_property
-from numpy                import arange, array, bincount, column_stack, concatenate, einsum, empty, flatnonzero, full
-from numpy                import isfinite, isin, log1p, nan, ndarray, ones, quantile, repeat, trace, unique, where
-from numpy                import zeros
-from numpy.linalg         import LinAlgError, solve as linear_solve
-from numpy.random         import Generator, default_rng
-from polars               import DataFrame, Int64, col, concat, lit, when
-from pydantic             import BaseModel, Field, InstanceOf
-from scipy.linalg         import cho_factor, cho_solve
-from scipy.sparse         import coo_array, csr_array, diags_array, vstack
+from collections.abc import Collection, Mapping
+from functools       import cached_property, partial
+from numpy           import arange, array, bincount, column_stack, concatenate, einsum, empty, flatnonzero, full
+from numpy           import isfinite, isin, log1p, nan, ndarray, ones, quantile, repeat, trace, where, zeros
+from numpy.linalg    import LinAlgError, solve as linear_solve
+from numpy.random    import Generator, default_rng
+from os              import cpu_count
+from polars          import DataFrame, Int64, col, concat, lit, when
+from pydantic        import BaseModel, Field, InstanceOf
+from scipy.linalg    import cho_factor, cho_solve
+from scipy.sparse    import coo_array, csr_array, diags_array, vstack
 from scipy.sparse.csgraph import connected_components
 from typing               import NamedTuple
 
 from tidemark.analysis.matchup.changes import Changes
 from tidemark.analysis.network.medians import TAILS, weighted_median
+from tidemark.site.identity.logs       import pool
 from tidemark.sources.gauges.frames    import KEY
 
 ANDERSON_DEPTH = 5
@@ -40,6 +41,12 @@ follow, which sets how far a bad pass's weight falls.
 ITERATIONS = 1_000
 """
 The most reweightings the fit takes before stopping.
+"""
+
+PARALLEL = 64
+"""
+The fewest resamples at which `Network.fit` and `Network.held_out` dispatch
+chunks across a process pool rather than solving inline.
 """
 
 RIDGE_DELTA = 0.20
@@ -93,6 +100,29 @@ reweighting.
 """
 
 
+class Prepared(NamedTuple):
+    """
+    The observation and prior arrays of one solve with a fixed set of
+    skipped gauges, ready to solve across many pass resamples.
+    """
+
+    anchor         : ndarray
+    count          : int
+    global_prior   : ndarray
+    globals        : ndarray
+    known          : ndarray
+    level          : ndarray
+    multiplier     : ndarray
+    owner          : ndarray
+    pass_basis     : ndarray
+    pass_prior     : ndarray
+    passes         : ndarray
+    pinned         : ndarray
+    prior_response : ndarray
+    sigma          : ndarray
+    size           : int
+
+
 class Solved(NamedTuple):
     """
     The parameter vector of one network solve beside its convergence flag,
@@ -128,6 +158,19 @@ class System(NamedTuple):
     response     : ndarray
     sigma        : ndarray
     stations     : list[str]
+
+
+class Held(NamedTuple):
+    """
+    One held-out gauge's prepared solve beside its own observation arrays.
+    """
+
+    globals    : ndarray
+    inv_var    : ndarray
+    pass_basis : ndarray
+    passes     : ndarray
+    prepared   : Prepared
+    response   : ndarray
 
 
 class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -418,22 +461,36 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         latest      = self.latest
         prior_sigma = system.sigma[system.kind == 1]
         rng         = default_rng(seed)
-        draws       = array(
-            [
-                self.solve(
-                    resample(count=system.count, rng=rng),
-                    prior_shift = (
-                        rng.normal(0.0, prior_sigma)
-                        if self.calibrate_priors
-                        else None
-                    )
-                )[latest]
-                for _ in range(resamples)
-            ]
-        )
-        low, high = quantile(draws, TAILS, axis=0)
+        batches     = [
+            (
+                resample(count=system.count, rng=rng),
+                rng.normal(0.0, prior_sigma) if self.calibrate_priors else None
+            )
+            for _ in range(resamples)
+        ]
+        prepared = self.prepared()
 
-        return self.shown(elevation=self.solve()[latest], high=high, low=low)
+        if resamples >= PARALLEL and (workers := cpu_count() or 1) > 1:
+            with pool() as cores:
+                draws = concatenate(
+                    list(
+                        cores.map(
+                            partial(fit_draws, prepared=prepared),
+                            chunked(batches, workers)
+                        )
+                    ),
+                    axis = 0
+                )
+        else:
+            draws = fit_draws(batches, prepared)
+
+        low, high = quantile(draws[:, latest], TAILS, axis=0)
+
+        return self.shown(
+            elevation = solved(prepared).parameters[latest],
+            high      = high,
+            low       = low
+        )
 
     def held(
         self,
@@ -502,8 +559,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         system      = self.system
         prior_sigma = system.sigma[system.kind == 1]
-        rows        = []
         known       = dict(references.select(KEY, "elevation").iter_rows())
+        jobs        = []
 
         for station in system.stations:
             if station not in known:
@@ -514,28 +571,62 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if not used.any():
                 continue
 
-            skip  = self.away(places=places, station=station)
-            rng   = default_rng([seed, *station.encode()])
-            draws = array(
-                [
-                    self.held(
-                        counts      = resample(count=system.count, rng=rng),
-                        prior_shift = (
-                            rng.normal(0.0, prior_sigma)
-                            if self.calibrate_priors
-                            else None
-                        ),
-                        skip = skip,
-                        used = used
-                    )
-                    for _ in range(resamples)
-                ]
+            obs  = flatnonzero(used)
+            held = Held(
+                globals    = system.globals[obs],
+                inv_var    = 1 / system.sigma[obs] ** 2,
+                pass_basis = system.pass_basis[obs],
+                passes     = system.passes[obs],
+                prepared   = self.prepared(self.away(places=places, station=station)),
+                response   = system.response[obs]
             )
+            rng     = default_rng([seed, *station.encode()])
+            batches = [
+                (
+                    resample(count=system.count, rng=rng),
+                    rng.normal(0.0, prior_sigma) if self.calibrate_priors else None
+                )
+                for _ in range(resamples)
+            ]
+            jobs.append((station, used, held, batches))
+
+        if not jobs:
+            return DataFrame([])
+
+        total = sum(len(batches) for *_, batches in jobs)
+
+        if total >= PARALLEL and (workers := cpu_count() or 1) > 1:
+            slices  = max(1, (workers * 2 + len(jobs) - 1) // len(jobs))
+            grouped = [chunked(batches, slices) for *_, batches in jobs]
+            tasks   = [
+                (held, part)
+                for (_, _, held, _), parts in zip(jobs, grouped, strict=True)
+                for part in parts
+            ]
+
+            with pool() as cores:
+                solved_parts = list(cores.map(held_draws, tasks))
+
+            offset    = 0
+            all_draws = []
+
+            for parts in grouped:
+                all_draws.append(
+                    concatenate(solved_parts[offset : offset + len(parts)])
+                )
+                offset += len(parts)
+        else:
+            all_draws = [held_draws((held, batches)) for _, _, held, batches in jobs]
+
+        rows = []
+
+        for (station, used, held, _), draws in zip(jobs, all_draws, strict=True):
             low, high = quantile(draws[isfinite(draws)], TAILS)
+            elevation = held_elevation(held, solved(held.prepared).parameters)
             rows.append(
                 {
                     "covered"   : bool(low <= known[station] <= high),
-                    "elevation" : self.held(counts=None, skip=skip, used=used),
+                    "elevation" : elevation,
                     "high"      : float(high),
                     "low"       : float(low),
                     "passes"    : int(used.sum()),
@@ -618,6 +709,44 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return concat([original, added], how="vertical").sort(
             *keys,
             "product"
+        )
+
+    def prepared(self, skip: Collection[str] = ()) -> Prepared:
+        """
+        Extracts the observation and prior arrays for a fixed set of skipped
+        gauges once so repeated resamples reuse them.
+        """
+        system        = self.system
+        size          = len(system.eras)
+        k             = system.globals.shape[1]
+        data          = system.kind == 0
+        prior         = system.kind == 1
+        gone          = isin(arange(size), self.indices(skip))
+        owner         = system.owner[data]
+        known         = system.owner[prior]
+        anchor        = where(gone[known], 0.0, 1.0 / system.sigma[prior] ** 2)
+        pinned        = zeros(size + k, dtype=float)
+        pinned[:size] = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
+
+        if k > 0:
+            pinned[size:] = system.global_prior
+
+        return Prepared(
+            anchor         = anchor,
+            count          = system.count,
+            global_prior   = system.global_prior,
+            globals        = system.globals,
+            known          = known,
+            level          = system.response[data],
+            multiplier     = where(gone[owner], 0.0, system.multiplier),
+            owner          = owner,
+            pass_basis     = system.pass_basis,
+            pass_prior     = system.pass_prior,
+            passes         = system.passes[data],
+            pinned         = pinned,
+            prior_response = system.response[prior],
+            sigma          = system.sigma[data],
+            size           = size
         )
 
     def reached(self, skip: Collection[int] = ()) -> ndarray:
@@ -707,254 +836,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             The converged parameters beside their convergence status,
             iteration count, and final full-vector step size.
         """
-        system    = self.system
-        size      = len(system.eras)
-        degree    = system.pass_basis.shape[1]
-        k         = system.globals.shape[1]
-        dim       = size + k
-        data      = system.kind == 0
-        prior     = system.kind == 1
-        gone      = isin(arange(size), self.indices(skip))
-        pass_mult = (
-            ones(int(data.sum()), dtype=float)
-            if counts is None
-            else counts[system.passes[data]].astype(float)
-        )
-        row_mult = where(gone[system.owner[data]], 0.0, pass_mult * system.multiplier)
-        base_all = row_mult / system.sigma[data] ** 2
-        live     = base_all > 0
-        kept     = flatnonzero(data)[live]
-        owner    = system.owner[kept]
-        sigma    = system.sigma[kept]
-        basis    = system.pass_basis[live]
-        glob     = system.globals[live]
-        level    = system.response[kept]
-        mult     = row_mult[live]
-        base     = base_all[live]
-        seen, passes = unique(system.passes[kept], return_inverse=True)
-        count        = len(seen)
-        cell         = owner * count + passes
-        known        = system.owner[prior]
-        target       = (
-            system.response[prior]
-            if prior_shift is None
-            else system.response[prior] + prior_shift
-        )
-        anchor        = where(gone[known], 0.0, 1.0 / system.sigma[prior] ** 2)
-        pinned        = zeros(dim, dtype=float)
-        pinned[:size] = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
-
-        if k > 0:
-            pinned[size:] = system.global_prior
-
-        pulled        = zeros(dim, dtype=float)
-        pulled[:size] = bincount(known, anchor * target, minlength=size)
-        station_idx   = arange(size)
-
-        def fit(robust: ndarray) -> tuple[ndarray, ndarray]:
-            """
-            Solves the normal equations with each row's weight scaled by
-            `robust`, eliminating each active pass's basis in closed form
-            before solving the reduced Schur complement.
-            """
-            weight = base * robust
-            matrix = zeros((dim, dim), dtype=float)
-            matrix[station_idx, station_idx] = (
-                bincount(owner, weight, minlength=size) + pinned[:size]
-            )
-            rhs        = zeros(dim, dtype=float)
-            rhs[:size] = bincount(owner, weight * level, minlength=size) + pulled[:size]
-
-            for index in range(k):
-                weighted = weight * glob[:, index]
-                matrix[station_idx, size + index] = bincount(
-                    owner,
-                    weighted,
-                    minlength = size
-                )
-                matrix[size + index, station_idx] = matrix[station_idx, size + index]
-                rhs[size + index]                 = float((weighted * level).sum())
-
-                for other in range(index, k):
-                    entry = float((weighted * glob[:, other]).sum())
-                    if index == other:
-                        entry += pinned[size + index]
-                    matrix[size + index, size + other] = entry
-                    matrix[size + other, size + index] = entry
-
-            if count == 0:
-                return cho_solve(cho_factor(matrix), rhs), empty((0, degree))
-
-            gram = zeros((count, degree, degree), dtype=float)
-
-            for first in range(degree):
-                gram[:, first, first] = (
-                    bincount(
-                        passes,
-                        weight * basis[:, first] * basis[:, first],
-                        minlength = count
-                    )
-                    + system.pass_prior[first]
-                )
-                for second in range(first + 1, degree):
-                    cross = bincount(
-                        passes,
-                        weight * basis[:, first] * basis[:, second],
-                        minlength = count
-                    )
-                    gram[:, first, second] = cross
-                    gram[:, second, first] = cross
-
-            coupling = zeros((count, degree, dim), dtype=float)
-            pass_rhs = zeros((count, degree), dtype=float)
-
-            for first in range(degree):
-                weighted           = weight * basis[:, first]
-                pass_rhs[:, first] = bincount(passes, weighted * level, minlength=count)
-                coupling[:, first, :size] = (
-                    bincount(cell, weighted, minlength=size * count)
-                    .reshape(size, count)
-                    .T
-                )
-                for index in range(k):
-                    coupling[:, first, size + index] = bincount(
-                        passes,
-                        weighted * glob[:, index],
-                        minlength = count
-                    )
-
-            reduced = linear_solve(
-                gram,
-                concatenate([coupling, pass_rhs[:, :, None]], axis=2)
-            )
-            factor = reduced[:, :, :dim]
-            solved = reduced[:, :, dim]
-            schur  = matrix - einsum("pdm,pdn->mn", coupling, factor)
-            schur  = 0.5 * (schur + schur.T)
-            moved  = cho_solve(
-                cho_factor(schur),
-                rhs - einsum("pdm,pd->m", coupling, solved)
-            )
-
-            return moved, solved - einsum("pdm,m->pd", factor, moved)
-
-        def scaled_sq(eta: ndarray, theta: ndarray) -> ndarray:
-            """
-            Computes the squared standardized residuals under `theta` and
-            `eta`.
-            """
-            fitted = theta[owner] + einsum("ij,ij->i", basis, eta[passes])
-
-            if k > 0:
-                fitted = fitted + glob @ theta[size:]
-
-            return ((level - fitted) / sigma) ** 2
-
-        def objective(eta: ndarray, sq: ndarray, theta: ndarray) -> float:
-            """
-            Evaluates the exact Student's t negative log-posterior.
-            """
-            data_term = 0.5 * (FREEDOM + 1.0) * float(
-                (mult * log1p(sq / FREEDOM)).sum()
-            )
-            elev_term = 0.5 * RIDGE_ELEVATION ** -2 * float((theta[:size] ** 2).sum())
-            glob_term = (
-                0.5 * float((system.global_prior * theta[size:] ** 2).sum())
-                if k > 0
-                else 0.0
-            )
-            anchor_term = 0.5 * float((anchor * (theta[known] - target) ** 2).sum())
-            pass_term   = 0.5 * float((eta ** 2 * system.pass_prior[None, :]).sum())
-
-            return data_term + elev_term + glob_term + anchor_term + pass_term
-
-        robust     = ones(len(base), dtype=float)
-        theta      = zeros(dim, dtype=float)
-        eta        = zeros((count, degree), dtype=float)
-        hist_x     = []
-        hist_f     = []
-        iterations = 0
-        max_delta  = float("inf")
-        converged  = False
-
-        for iteration in range(1, ITERATIONS + 1):
-            iterations         = iteration
-            new_theta, new_eta = fit(robust)
-            max_delta          = max(
-                float(abs(new_theta - theta).max(initial=0.0)),
-                float(abs(new_eta - eta).max(initial=0.0))
-            )
-
-            if max_delta < TOLERANCE:
-                theta, eta = new_theta, new_eta
-                converged  = True
-                break
-
-            accepted = False
-
-            if iteration >= 2:
-                x_cur  = concatenate([theta, eta.ravel()])
-                x_irls = concatenate([new_theta, new_eta.ravel()])
-                f_cur  = x_irls - x_cur
-                hist_x.append(x_cur)
-                hist_f.append(f_cur)
-
-                if len(hist_x) > ANDERSON_DEPTH + 1:
-                    hist_x.pop(0)
-                    hist_f.pop(0)
-
-                if len(hist_x) >= 2:
-                    width  = len(hist_x) - 1
-                    diff_f = column_stack(
-                        [hist_f[index + 1] - hist_f[index] for index in range(width)]
-                    )
-                    diff_x = column_stack(
-                        [hist_x[index + 1] - hist_x[index] for index in range(width)]
-                    )
-                    gram = diff_f.T @ diff_f
-                    reg  = 1e-10 * (float(trace(gram)) / width + 1e-12)
-                    gram[arange(width), arange(width)] += reg
-
-                    try:
-                        gamma    = linear_solve(gram, diff_f.T @ f_cur)
-                        x_aa     = x_irls - (diff_x + diff_f) @ gamma
-                        aa_theta = x_aa[:dim]
-                        aa_eta   = x_aa[dim:].reshape(count, degree)
-                        sq_irls  = scaled_sq(new_eta, new_theta)
-                        sq_aa    = scaled_sq(aa_eta, aa_theta)
-                        obj_irls = objective(new_eta, sq_irls, new_theta)
-                        obj_aa   = objective(aa_eta, sq_aa, aa_theta)
-
-                        if isfinite(obj_aa) and obj_aa <= obj_irls + 1e-12:
-                            theta, eta = aa_theta, aa_eta
-                            robust     = (FREEDOM + 1.0) / (FREEDOM + sq_aa)
-                            accepted   = True
-                    except LinAlgError:
-                        accepted = False
-
-            if not accepted:
-                theta, eta = new_theta, new_eta
-                robust     = (FREEDOM + 1.0) / (FREEDOM + scaled_sq(eta, theta))
-
-                if len(hist_x) >= 2:
-                    hist_x.clear()
-                    hist_f.clear()
-
-        out        = zeros(size + degree * system.count + k, dtype=float)
-        out[:size] = theta[:size]
-
-        for first in range(degree):
-            out[size + first * system.count + seen] = eta[:, first]
-
-        if k > 0:
-            out[size + degree * system.count :] = theta[size:]
-
-        return Solved(
-            converged  = converged,
-            iterations = iterations,
-            max_delta  = max_delta,
-            parameters = out
-        )
+        return solved(self.prepared(skip), counts, prior_shift=prior_shift)
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
@@ -989,8 +871,351 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
 
+def chunked[T](items: list[T], parts: int) -> list[list[T]]:
+    """
+    Splits `items` into at most `parts` non-empty contiguous slices.
+    """
+    count        = max(1, min(parts, len(items)))
+    width, extra = divmod(len(items), count)
+    chunks       = []
+    start        = 0
+
+    for index in range(count):
+        stop = start + width + (index < extra)
+        chunks.append(items[start:stop])
+        start = stop
+
+    return chunks
+
+
 def resample(*, count: int, rng: Generator) -> ndarray:
     """
     Draws `count` passes with replacement, as how many times each is drawn.
     """
     return bincount(rng.integers(count, size=count), minlength=count)
+
+
+def fit_draws(
+    batches  : list[tuple[ndarray, ndarray | None]],
+    prepared : Prepared
+) -> ndarray:
+    """
+    Solves `prepared` for each pass-count and prior-shift draw in `batches`
+    and returns the fitted elevations, one row per draw.
+    """
+    return array(
+        [
+            solved(prepared, counts, prior_shift=prior_shift).parameters[:prepared.size]
+            for counts, prior_shift in batches
+        ]
+    )
+
+
+def solved(
+    prepared    : Prepared,
+    counts      : ndarray | None = None,
+    *,
+    prior_shift : ndarray | None = None
+) -> Solved:
+    """
+    Fits `prepared` by safeguarded Type-II Anderson-accelerated Student's
+    t reweighted least squares, safeguarding exact negative log-posterior
+    decrease and checking full-vector convergence across per-era elevations,
+    global offsets, and active pass parameters.
+    """
+    size     = prepared.size
+    degree   = prepared.pass_basis.shape[1]
+    k        = prepared.globals.shape[1]
+    dim      = size + k
+    row_mult = (
+        prepared.multiplier
+        if counts is None
+        else prepared.multiplier * counts[prepared.passes]
+    )
+    base_all = row_mult / prepared.sigma ** 2
+    live     = base_all > 0
+    owner    = prepared.owner[live]
+    sigma    = prepared.sigma[live]
+    basis    = prepared.pass_basis[live]
+    glob     = prepared.globals[live]
+    level    = prepared.level[live]
+    mult     = row_mult[live]
+    base     = base_all[live]
+    p_kept   = prepared.passes[live]
+    active   = zeros(prepared.count, dtype=bool)
+
+    active[p_kept] = True
+
+    seen        = flatnonzero(active)
+    count       = len(seen)
+    remap       = empty(prepared.count, dtype=int)
+    remap[seen] = arange(count)
+    passes      = remap[p_kept]
+    cell        = owner * count + passes
+    known       = prepared.known
+    anchor      = prepared.anchor
+    pinned      = prepared.pinned
+    target      = (
+        prepared.prior_response
+        if prior_shift is None
+        else prepared.prior_response + prior_shift
+    )
+    pulled        = zeros(dim, dtype=float)
+    pulled[:size] = bincount(known, anchor * target, minlength=size)
+    station_idx   = arange(size)
+
+    def fit(robust: ndarray) -> tuple[ndarray, ndarray]:
+        """
+        Solves the normal equations with each row's weight scaled by
+        `robust`, eliminating each active pass's basis in closed form before
+        solving the reduced Schur complement.
+        """
+        weight = base * robust
+        matrix = zeros((dim, dim), dtype=float)
+        matrix[station_idx, station_idx] = (
+            bincount(owner, weight, minlength=size) + pinned[:size]
+        )
+        rhs        = zeros(dim, dtype=float)
+        rhs[:size] = bincount(owner, weight * level, minlength=size) + pulled[:size]
+
+        for index in range(k):
+            weighted = weight * glob[:, index]
+            matrix[station_idx, size + index] = bincount(
+                owner,
+                weighted,
+                minlength = size
+            )
+            matrix[size + index, station_idx] = matrix[station_idx, size + index]
+            rhs[size + index]                 = float((weighted * level).sum())
+
+            for other in range(index, k):
+                entry = float((weighted * glob[:, other]).sum())
+                if index == other:
+                    entry += pinned[size + index]
+                matrix[size + index, size + other] = entry
+                matrix[size + other, size + index] = entry
+
+        if count == 0:
+            return cho_solve(cho_factor(matrix), rhs), empty((0, degree))
+
+        gram = zeros((count, degree, degree), dtype=float)
+
+        for first in range(degree):
+            gram[:, first, first] = (
+                bincount(
+                    passes,
+                    weight * basis[:, first] * basis[:, first],
+                    minlength = count
+                )
+                + prepared.pass_prior[first]
+            )
+            for second in range(first + 1, degree):
+                cross = bincount(
+                    passes,
+                    weight * basis[:, first] * basis[:, second],
+                    minlength = count
+                )
+                gram[:, first, second] = cross
+                gram[:, second, first] = cross
+
+        coupling = zeros((count, degree, dim), dtype=float)
+        pass_rhs = zeros((count, degree), dtype=float)
+
+        for first in range(degree):
+            weighted           = weight * basis[:, first]
+            pass_rhs[:, first] = bincount(passes, weighted * level, minlength=count)
+            coupling[:, first, :size] = (
+                bincount(cell, weighted, minlength=size * count)
+                .reshape(size, count)
+                .T
+            )
+            for index in range(k):
+                coupling[:, first, size + index] = bincount(
+                    passes,
+                    weighted * glob[:, index],
+                    minlength = count
+                )
+
+        reduced = linear_solve(
+            gram,
+            concatenate([coupling, pass_rhs[:, :, None]], axis=2)
+        )
+        factor     = reduced[:, :, :dim]
+        pass_solve = reduced[:, :, dim]
+        schur      = matrix - einsum("pdm,pdn->mn", coupling, factor)
+        schur      = 0.5 * (schur + schur.T)
+        moved      = cho_solve(
+            cho_factor(schur),
+            rhs - einsum("pdm,pd->m", coupling, pass_solve)
+        )
+
+        return moved, pass_solve - einsum("pdm,m->pd", factor, moved)
+
+    def scaled_sq(eta: ndarray, theta: ndarray) -> ndarray:
+        """
+        Computes the squared standardized residuals under `theta` and `eta`.
+        """
+        fitted = theta[owner] + einsum("ij,ij->i", basis, eta[passes])
+
+        if k > 0:
+            fitted = fitted + glob @ theta[size:]
+
+        return ((level - fitted) / sigma) ** 2
+
+    def objective(eta: ndarray, sq: ndarray, theta: ndarray) -> float:
+        """
+        Evaluates the exact Student's t negative log-posterior.
+        """
+        data_term = 0.5 * (FREEDOM + 1.0) * float(
+            (mult * log1p(sq / FREEDOM)).sum()
+        )
+        elev_term = 0.5 * RIDGE_ELEVATION ** -2 * float((theta[:size] ** 2).sum())
+        glob_term = (
+            0.5 * float((prepared.global_prior * theta[size:] ** 2).sum())
+            if k > 0
+            else 0.0
+        )
+        anchor_term = 0.5 * float((anchor * (theta[known] - target) ** 2).sum())
+        pass_term   = 0.5 * float((eta ** 2 * prepared.pass_prior[None, :]).sum())
+
+        return data_term + elev_term + glob_term + anchor_term + pass_term
+
+    robust     = ones(len(base), dtype=float)
+    theta      = zeros(dim, dtype=float)
+    eta        = zeros((count, degree), dtype=float)
+    hist_x     = []
+    hist_f     = []
+    iterations = 0
+    max_delta  = float("inf")
+    converged  = False
+
+    for iteration in range(1, ITERATIONS + 1):
+        iterations         = iteration
+        new_theta, new_eta = fit(robust)
+        max_delta          = max(
+            float(abs(new_theta - theta).max(initial=0.0)),
+            float(abs(new_eta - eta).max(initial=0.0))
+        )
+
+        if max_delta < TOLERANCE:
+            theta, eta = new_theta, new_eta
+            converged  = True
+            break
+
+        accepted = False
+
+        if iteration >= 2:
+            x_cur  = concatenate([theta, eta.ravel()])
+            x_irls = concatenate([new_theta, new_eta.ravel()])
+            f_cur  = x_irls - x_cur
+            hist_x.append(x_cur)
+            hist_f.append(f_cur)
+
+            if len(hist_x) > ANDERSON_DEPTH + 1:
+                hist_x.pop(0)
+                hist_f.pop(0)
+
+            if len(hist_x) >= 2:
+                width  = len(hist_x) - 1
+                diff_f = column_stack(
+                    [hist_f[index + 1] - hist_f[index] for index in range(width)]
+                )
+                diff_x = column_stack(
+                    [hist_x[index + 1] - hist_x[index] for index in range(width)]
+                )
+                gram = diff_f.T @ diff_f
+                reg  = 1e-10 * (float(trace(gram)) / width + 1e-12)
+                gram[arange(width), arange(width)] += reg
+
+                try:
+                    gamma    = linear_solve(gram, diff_f.T @ f_cur)
+                    x_aa     = x_irls - (diff_x + diff_f) @ gamma
+                    aa_theta = x_aa[:dim]
+                    aa_eta   = x_aa[dim:].reshape(count, degree)
+                    sq_irls  = scaled_sq(new_eta, new_theta)
+                    sq_aa    = scaled_sq(aa_eta, aa_theta)
+                    obj_irls = objective(new_eta, sq_irls, new_theta)
+                    obj_aa   = objective(aa_eta, sq_aa, aa_theta)
+
+                    if isfinite(obj_aa) and obj_aa <= obj_irls + 1e-12:
+                        theta, eta = aa_theta, aa_eta
+                        robust     = (FREEDOM + 1.0) / (FREEDOM + sq_aa)
+                        accepted   = True
+                except LinAlgError:
+                    accepted = False
+
+        if not accepted:
+            theta, eta = new_theta, new_eta
+            robust     = (FREEDOM + 1.0) / (FREEDOM + scaled_sq(eta, theta))
+
+            if len(hist_x) >= 2:
+                hist_x.clear()
+                hist_f.clear()
+
+    out        = zeros(size + degree * prepared.count + k, dtype=float)
+    out[:size] = theta[:size]
+
+    for first in range(degree):
+        out[size + first * prepared.count + seen] = eta[:, first]
+
+    if k > 0:
+        out[size + degree * prepared.count :] = theta[size:]
+
+    return Solved(
+        converged  = converged,
+        iterations = iterations,
+        max_delta  = max_delta,
+        parameters = out
+    )
+
+
+def held_draws(task: tuple[Held, list[tuple[ndarray, ndarray | None]]]) -> ndarray:
+    """
+    Reads one held-out gauge's elevation across each draw in `task`.
+    """
+    held, batches = task
+    prepared      = held.prepared
+    out           = empty(len(batches))
+
+    for index, (counts, prior_shift) in enumerate(batches):
+        if not (held.inv_var * counts[held.passes]).any():
+            out[index] = nan
+            continue
+
+        theta      = solved(prepared, counts, prior_shift=prior_shift).parameters
+        out[index] = held_elevation(held, theta, counts)
+
+    return out
+
+
+def held_elevation(
+    held   : Held,
+    theta  : ndarray,
+    counts : ndarray | None = None
+) -> float:
+    """
+    Reads one held-out gauge's elevation from `theta` over the passes
+    `counts` draws, empty where no drawn pass is left.
+    """
+    weight = (
+        held.inv_var
+        if counts is None
+        else held.inv_var * counts[held.passes]
+    )
+
+    if not weight.any():
+        return nan
+
+    prepared = held.prepared
+    size     = prepared.size
+    count    = prepared.count
+    degree   = held.pass_basis.shape[1]
+    terms    = sum(
+        theta[size + d * count + held.passes] * held.pass_basis[:, d]
+        for d in range(degree)
+    )
+
+    if held.globals.shape[1] > 0:
+        terms = terms + held.globals @ theta[size + degree * count :]
+
+    return float(weighted_median(held.response - terms, weight))
