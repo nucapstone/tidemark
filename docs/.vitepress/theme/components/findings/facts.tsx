@@ -55,16 +55,16 @@ const anchored = (from: Stated['from']): Fact =>
 const CARD = tv({
   slots: {
     axis     : 'm-0 grid grid-cols-axis items-baseline gap-y-2.4 px-12.8 py-9.6 text-11.52',
-    band     : 'tm-card-band block px-12.8 pt-8 pb-6.4',
-    card     : 'tm-card pointer-events-none fixed bottom-16 swell-card',
+    band     : 'block px-12.8 pt-8 pb-6.4 tm-card-band',
+    card     : 'pointer-events-none fixed bottom-16 swell-card tm-card',
     chip     : 'inline-block rounded-3 bg-elevated px-6.4 py-1.92 font-numerals text-10.24 tracking-0.06 '
              + 'text-quiet uppercase',
-    closing  : 'tm-card-well m-0 px-12.8 py-8.8 text-12.16 text-quiet',
+    closing  : 'm-0 px-12.8 py-8.8 text-12.16 text-quiet tm-card-well',
     distance : 'font-600 text-ink tabular-nums',
     figure   : 'm-0 text-end font-numerals tabular-nums',
     rule     : 'col-span-4 my-3.2 border-t border-rule',
     spread   : 'm-0 text-end font-numerals whitespace-nowrap text-quiet tabular-nums',
-    tagged   : 'tm-card-band block px-12.8 pb-8.8',
+    tagged   : 'block px-12.8 pb-8.8 tm-card-band',
     term     : 'pr-16 caps whitespace-nowrap',
     unit     : 'm-0 pr-8 pl-4 font-numerals'
   }

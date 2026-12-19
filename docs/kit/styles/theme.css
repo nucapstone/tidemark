@@ -127,6 +127,7 @@
   --spacing-under-bar: var(--tm-under-bar);
   --spacing-window: var(--tm-window);
   --spacing-wordmark: var(--tm-wordmark);
+  --spacing-key-mark: var(--tm-key-mark);
   --text-ask: var(--tm-ask);
   --text-sum: var(--tm-sum);
   --text-formula: var(--tm-formula);
@@ -344,6 +345,7 @@
   --outline-offset-56: var(--tm-space-56);
   --outline-offset-57: var(--tm-space-57);
   --outline-offset-58: var(--tm-space-58);
+  --outline-offset-60: var(--tm-space-60);
   --outline-offset-62\.4: var(--tm-space-62\.4);
   --outline-offset-64: var(--tm-space-64);
   --outline-offset-66: var(--tm-space-66);
@@ -377,6 +379,7 @@
   --outline-offset-240: var(--tm-space-240);
   --outline-offset-264: var(--tm-space-264);
   --outline-offset-304: var(--tm-space-304);
+  --outline-offset-320: var(--tm-space-320);
   --outline-offset-340: var(--tm-space-340);
   --outline-offset-368: var(--tm-space-368);
   --outline-offset-480: var(--tm-space-480);
@@ -518,6 +521,7 @@
   --ring-offset-width-56: var(--tm-space-56);
   --ring-offset-width-57: var(--tm-space-57);
   --ring-offset-width-58: var(--tm-space-58);
+  --ring-offset-width-60: var(--tm-space-60);
   --ring-offset-width-62\.4: var(--tm-space-62\.4);
   --ring-offset-width-64: var(--tm-space-64);
   --ring-offset-width-66: var(--tm-space-66);
@@ -551,6 +555,7 @@
   --ring-offset-width-240: var(--tm-space-240);
   --ring-offset-width-264: var(--tm-space-264);
   --ring-offset-width-304: var(--tm-space-304);
+  --ring-offset-width-320: var(--tm-space-320);
   --ring-offset-width-340: var(--tm-space-340);
   --ring-offset-width-368: var(--tm-space-368);
   --ring-offset-width-480: var(--tm-space-480);
@@ -731,6 +736,7 @@
   --spacing-56: var(--tm-space-56);
   --spacing-57: var(--tm-space-57);
   --spacing-58: var(--tm-space-58);
+  --spacing-60: var(--tm-space-60);
   --spacing-62\.4: var(--tm-space-62\.4);
   --spacing-64: var(--tm-space-64);
   --spacing-66: var(--tm-space-66);
@@ -764,6 +770,7 @@
   --spacing-240: var(--tm-space-240);
   --spacing-264: var(--tm-space-264);
   --spacing-304: var(--tm-space-304);
+  --spacing-320: var(--tm-space-320);
   --spacing-340: var(--tm-space-340);
   --spacing-368: var(--tm-space-368);
   --spacing-480: var(--tm-space-480);
@@ -1021,6 +1028,7 @@
   --text-underline-offset-56: var(--tm-space-56);
   --text-underline-offset-57: var(--tm-space-57);
   --text-underline-offset-58: var(--tm-space-58);
+  --text-underline-offset-60: var(--tm-space-60);
   --text-underline-offset-62\.4: var(--tm-space-62\.4);
   --text-underline-offset-64: var(--tm-space-64);
   --text-underline-offset-66: var(--tm-space-66);
@@ -1054,6 +1062,7 @@
   --text-underline-offset-240: var(--tm-space-240);
   --text-underline-offset-264: var(--tm-space-264);
   --text-underline-offset-304: var(--tm-space-304);
+  --text-underline-offset-320: var(--tm-space-320);
   --text-underline-offset-340: var(--tm-space-340);
   --text-underline-offset-368: var(--tm-space-368);
   --text-underline-offset-480: var(--tm-space-480);
@@ -1071,6 +1080,7 @@
   --tracking-0\.08: var(--tm-tracking-0\.08);
   --tracking-0\.1: var(--tm-tracking-0\.1);
   --tracking-0\.12: var(--tm-tracking-0\.12);
+  --tracking-0\.14: var(--tm-tracking-0\.14);
   --z-index-0: var(--tm-stack-0);
   --z-index-1: var(--tm-stack-1);
   --z-index-2: var(--tm-stack-2);
@@ -1078,6 +1088,8 @@
   --z-index-4: var(--tm-stack-4);
   --z-index-5: var(--tm-stack-5);
   --z-index-10: var(--tm-stack-10);
+  --z-index-20: var(--tm-stack-20);
+  --z-index-100: var(--tm-stack-100);
   --font-numerals: var(--vp-font-family-mono);
   --font-text: var(--vp-font-family-base);
   --font-title: var(--tm-font-display);
@@ -1086,8 +1098,10 @@
   --color-vp-danger: var(--vp-c-danger-1);
   --color-vp-inline: var(--vp-code-bg);
   --color-vp-inverse: var(--vp-c-neutral-inverse);
+  --color-vp-sidebar: var(--vp-sidebar-bg-color);
   --color-vp-switch: var(--vp-input-switch-bg-color);
   --shadow-vp-1: var(--vp-shadow-1);
+  --spacing-vp-nav: var(--vp-nav-height);
   --aspect-drawn: var(--tm-aspect);
   --aspect-narrow: var(--tm-narrow-aspect);
   --aspect-wide: var(--tm-wide-aspect);
@@ -1104,6 +1118,7 @@
   --color-hue-ink: var(--tm-hue-ink);
   --color-hue-pocket: var(--tm-hue-pocket);
   --color-hue-text: var(--tm-hue-text);
+  --color-key-hue: var(--tm-key-hue);
   --grid-column-spanned: var(--tm-span);
   --grid-row-placed: var(--tm-row);
   --height-narrow: var(--tm-narrow-down);
@@ -1154,6 +1169,8 @@
   --grid-template-rows-cabinet: max-content minmax(0, 1fr) max-content;
   --grid-template-columns-cards: repeat(auto-fit, minmax(var(--tm-space-176), 1fr));
   --grid-template-rows-cards: repeat(auto-fit, minmax(var(--tm-space-176), 1fr));
+  --grid-template-columns-climb: 58fr 42fr;
+  --grid-template-rows-climb: 58fr 42fr;
   --grid-template-columns-compact: minmax(0, 1.45fr) minmax(0, 1fr);
   --grid-template-rows-compact: minmax(0, 1.45fr) minmax(0, 1fr);
   --grid-template-columns-counted: repeat(var(--tm-count), minmax(0, 1fr));
@@ -1174,10 +1191,14 @@
   --grid-template-rows-index: minmax(0, 1.25fr) minmax(0, 1fr) repeat(var(--tm-count), var(--tm-space-54));
   --grid-template-columns-indexed: minmax(0, 1fr) repeat(var(--tm-count), var(--tm-space-44));
   --grid-template-rows-indexed: minmax(0, 1fr) repeat(var(--tm-count), var(--tm-space-44));
+  --grid-template-columns-keyed: var(--tm-space-88) minmax(0, 1fr);
+  --grid-template-rows-keyed: var(--tm-space-88) minmax(0, 1fr);
   --grid-template-columns-ledger: var(--tm-space-152) minmax(0, 1fr);
   --grid-template-rows-ledger: var(--tm-space-152) minmax(0, 1fr);
   --grid-template-columns-mark: auto minmax(0, 1fr);
   --grid-template-rows-mark: auto minmax(0, 1fr);
+  --grid-template-columns-menu: var(--tm-space-18) minmax(0, 1fr) auto;
+  --grid-template-rows-menu: var(--tm-space-18) minmax(0, 1fr) auto;
   --grid-template-columns-numeral: var(--tm-space-92\.8) minmax(0, 1fr);
   --grid-template-rows-numeral: var(--tm-space-92\.8) minmax(0, 1fr);
   --grid-template-columns-paired: repeat(2, max-content);

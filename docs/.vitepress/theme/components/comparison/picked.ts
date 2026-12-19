@@ -1,4 +1,4 @@
-import { Reach }         from '@tidemark/kit/chrome'
+import { Reach, onPressKey } from '@tidemark/kit/chrome'
 import { PAUSES }        from '@tidemark/kit/drawing'
 import { useTimeoutFn }  from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, onMounted, ref, watch } from 'vue'
@@ -39,11 +39,7 @@ export class Picked extends Reach<string> {
     return {
       'aria-pressed' : String(this.picked.value === station),
       'onClick'      : choose,
-      'onKeydown'    : (event: KeyboardEvent) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
-        event.preventDefault()
-        choose()
-      },
+      'onKeydown'    : onPressKey(choose),
       'role'         : 'button',
       'tabindex'     : 0
     }

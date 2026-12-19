@@ -6,19 +6,65 @@
    a citation flies its number on, laid in the legacy layer beneath every utility. */
 @import './values.css' layer(theme);
 @import './theme.css';
-@import './surfaces.css' layer(legacy);
-@import './legacy.css' layer(legacy);
+@import './surfaces.css';
 @import './pennant.css' layer(legacy);
 
 @source '../controls/*.tsx';
 @source '../chrome/*.tsx';
 
+/* The face the faces' sheet declares, the hue a key's tile and a chart's key hand their marks, and
+   the hue a widget hands the parts it tints beside the step of it their words take, each registered
+   so a rule reads it as a declared property. */
+@property --tm-font-display {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-key-hue {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-hue {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-hue-text {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-mark-ink {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-mark-word {
+  syntax   : '*';
+  inherits : true;
+}
+
 /* A part a machine marks checked, such as a switch turned on or a radio picked. */
 @custom-variant on (&[data-state='checked']);
 
-/* A part inside a menu's chip while the chip is hovered or open, matching the selector the legacy sheet
-   tints the chip by, with no media guard. */
-@custom-variant lit (&:where(.tm-menu-chip:is(:hover, [data-state='open']) *));
+/* A part a machine marks open, such as a menu's chip or panel. */
+@custom-variant opened (&[data-state='open']);
+
+/* A part hovered by any pointer or open, without the hover-capable media gate, so a touch tap
+   leaving hover sticky matches alongside an open state. */
+@custom-variant hot (&:is(:hover, [data-state='open']));
+
+/* A part hovered by a pointer or holding the keyboard's focus, such as a mark key's row. */
+@custom-variant reached (&:is(:hover, :focus-visible));
+
+/* A kit part's own default utility, set at zero specificity so a widget's dressing overrides it
+   regardless of stylesheet order. */
+@custom-variant base (:where(&));
+
+/* A kit part's own default child utility, set at zero specificity so a child's own class overrides
+   it regardless of stylesheet order. */
+@custom-variant child (:where(& > *));
 
 /* Glyphs set at their unrounded advances, unhinted, which Chromium on Linux at a device scale of 1
    otherwise rounds to whole pixels, so words set this way measure the same on every system. */
@@ -39,6 +85,25 @@
   text-transform : uppercase;
 }
 
+/* Hides the disclosure triangle WebKit renders beside a native details summary. */
+@utility marker-none {
+  &::-webkit-details-marker { display: none; }
+}
+
+/* A menu panel's clip path while shut and while open, with its clip and opacity reveal. */
+@utility menu-clip-shut { clip-path: inset(0 0 100% 0 round var(--tm-radius-6)); }
+
+@utility menu-clip-open { clip-path: inset(0 round var(--tm-radius-6)); }
+
+@utility menu-reveal {
+  transition: clip-path var(--tm-time-enter) var(--tm-glide), opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+/* A chart key's focus outline and label color, falling back from the row's ink to its hue. */
+@utility outline-mark-ink { outline-color: var(--tm-mark-ink, var(--tm-hue)); }
+
+@utility text-mark-word { color: var(--tm-mark-word, var(--tm-mark-ink, var(--tm-hue-text))); }
+
 /* A switch's thumb, and its track as a wash of the same hue over the sunken ground, take the hue the
    widget hands the switch, or the link's where the widget names none. */
 @utility switch-hue { background-color: var(--tm-switch-hue, var(--tm-link)); }
@@ -56,4 +121,20 @@
 @utility stack-enter {
   transition: opacity var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag),
               visibility var(--tm-time-enter) var(--tm-glide) var(--tm-time-lag);
+}
+
+/* Beside the fold a table shuts in, a stamp stands at the end of the fold's own line. Where its open
+   fields would reach that line's words, the words make way at once and come back once the fields
+   have gone. */
+@utility tm-values-stamped {
+  position: relative;
+
+  > .tm-values > summary {
+    transition: color var(--tm-time-arrive) var(--tm-sine) calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
+  }
+
+  &:has(> [data-trades][data-on]) > .tm-values > summary {
+    color            : transparent;
+    transition-delay : calc(0 * var(--tm-time-lead));
+  }
 }

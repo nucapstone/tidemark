@@ -1,7 +1,7 @@
-import { reaching }      from '@tidemark/kit/chrome'
-import { tv }            from 'tailwind-variants/lite'
-import type { PropType } from 'vue'
-import { computed, defineComponent, onMounted, ref, watch, withKeys, withModifiers } from 'vue'
+import { onPressKey, reaching } from '@tidemark/kit/chrome'
+import { tv }                   from 'tailwind-variants/lite'
+import type { PropType }        from 'vue'
+import { computed, defineComponent, onMounted, ref, watch } from 'vue'
 
 import { placeOf, siteOf, valuesOf } from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG, type Town }        from '../../../lib/shared/catalog/schemas.ts'
@@ -188,7 +188,7 @@ export const ColumnChart = defineComponent({
         onClick={hold}
         onFocusin={point}
         onFocusout={() => { emit('point', null) }}
-        onKeydown={withKeys(withModifiers(hold, ['prevent']), ['enter', 'space'])}
+        onKeydown={onPressKey(hold)}
         onPointerleave={() => { emit('point', null) }}
         onPointermove={point}
       >

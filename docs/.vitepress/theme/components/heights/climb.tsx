@@ -49,7 +49,7 @@ function rowOf(each: Beat, i: number, b: number, opened: Ref<boolean>, beat: Ref
     <button
       aria-pressed={i === b ? 'true' : 'false'}
       class={[
-        'grid min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-12 rounded-6 py-8 pe-10 ps-12 text-start',
+        'grid min-w-0 cursor-pointer grid-cols-tile items-center gap-x-12 rounded-6 py-8 pe-10 ps-12 text-start',
         'hover:wash-ink/6 focus-visible:focus-ring motion-safe:transition-colors',
         i === b ? 'wash-ink/6' : i > b ? 'opacity-60' : '',
         opened.value ? '' : SURFACES
@@ -99,14 +99,14 @@ export const PassClimb = defineComponent({
       const art    = sceneOf(g, b, !opened.value, tier === 'narrow', said)
       const ledger = (
         <div class='grid min-w-0 gap-6'>
-          <div class='grid grid-cols-[minmax(0,1fr)_auto] gap-12 ps-14 pe-10 caps text-quiet'><span>Each step</span><span>The sea reads</span></div>
+          <div class='grid grid-cols-tile gap-12 ps-14 pe-10 caps text-quiet'><span>Each step</span><span>The sea reads</span></div>
           <div aria-label='Steps to NAVD 88' class={['grid min-w-0 gap-6', by(tier, '', 'grid-cols-2', '')]} role='group'>
             {beats.map((each, i) => rowOf(each, i, b, opened, beat, tier === 'narrow'))}
           </div>
         </div>
       )
       const body = tier === 'wide'
-        ? <div class='grid grid-cols-[58fr_42fr] items-center gap-24'>{art}{ledger}</div>
+        ? <div class='grid grid-cols-climb items-center gap-24'>{art}{ledger}</div>
         : <div class='grid gap-14'>{art}{ledger}</div>
       return figureOf(held, 'pass-climb', [<div class={[LOOK.chart(), 'p-14']}>{body}</div>], table)
     }

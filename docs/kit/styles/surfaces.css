@@ -14,26 +14,35 @@
 }
 
 /* One card, a face on the elevated ground under a hairline ring and a lift, a band washed in the
-   card's own hue, and a well its foot sinks into. */
-.tm-card {
-  border-radius : var(--tm-radius-6);
-  overflow      : hidden;
-  background    : var(--tm-elevated);
-  outline       : var(--tm-stroke-1) solid var(--tm-rule);
-  box-shadow    : var(--tm-lift);
+   card's own hue, and a well its foot sinks into. Each surface sets its defaults at zero
+   specificity so a Tailwind utility laid beside it always overrides it. */
+@utility tm-card {
+  :where(&) {
+    border-radius : var(--tm-radius-6);
+    overflow      : hidden;
+    background    : var(--tm-elevated);
+    outline       : var(--tm-stroke-1) solid var(--tm-rule);
+    box-shadow    : var(--tm-lift);
+  }
 }
 
-.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) var(--tm-tint-card), var(--tm-elevated)); }
+@utility tm-card-band {
+  :where(&) { background: color-mix(in srgb, var(--tm-card-hue) var(--tm-tint-card), var(--tm-elevated)); }
+}
 
-.tm-card-well {
-  background : var(--tm-page);
-  box-shadow : var(--tm-well);
+@utility tm-card-well {
+  :where(&) {
+    background : var(--tm-page);
+    box-shadow : var(--tm-well);
+  }
 }
 
 /* A card seated beside its mark stands in the window over everything else the page lays. */
-.tm-card-seated {
-  position : fixed;
-  z-index  : 100;
+@utility tm-card-seated {
+  :where(&) {
+    position : fixed;
+    z-index  : var(--tm-stack-100);
+  }
 }
 
 /* A card eases in beside its mark and out again rather than appearing whole, rising from the
@@ -54,23 +63,27 @@
 /* The bubble every widget over the front page's water stands on, which the cards under The Data, the
    strip's key, First Soundings, and the team lay alike, meaning the sheer surface under a rounded
    corner with its content set in from the edge. */
-.tm-bubble {
-  box-sizing    : border-box;
-  padding       : var(--tm-space-24);
-  border-radius : var(--tm-radius-12);
-  background    : var(--tm-sheer, var(--tm-raised));
+@utility tm-bubble {
+  :where(&) {
+    box-sizing    : border-box;
+    padding       : var(--tm-space-24);
+    border-radius : var(--tm-radius-12);
+    background    : var(--tm-sheer, var(--tm-raised));
+  }
 }
 
 /* A stamp, a word in small capitals framed in its own ink. */
-.tm-stamp {
-  font           : 500 var(--tm-text-11) var(--vp-font-family-mono);
-  line-height    : var(--tm-leading-1);
-  letter-spacing : calc(0.14 * var(--tm-text-11));
-  text-transform : uppercase;
-  color          : var(--tm-cashmere-text);
-  border         : var(--tm-stroke-1\.5) solid currentColor;
-  border-radius  : var(--tm-radius-3);
-  padding        : var(--tm-space-5) var(--tm-space-7) var(--tm-space-4);
+@utility tm-stamp {
+  :where(&) {
+    font           : var(--tm-weight-500) var(--tm-text-11) var(--vp-font-family-mono);
+    line-height    : var(--tm-leading-1);
+    letter-spacing : var(--tm-tracking-0\.14);
+    text-transform : uppercase;
+    color          : var(--tm-cashmere-text);
+    border         : var(--tm-stroke-1\.5) solid currentColor;
+    border-radius  : var(--tm-radius-3);
+    padding        : var(--tm-space-5) var(--tm-space-7) var(--tm-space-4);
+  }
 }
 
 /* A button a widget steps or replays through, set in capitals on a raised pill ringed by a
@@ -79,51 +92,55 @@
    the keyboard's focus, the link's color rises through it as water, a row of crests rolling a
    wave along its surface and the link's tint wetting the pill just ahead of it, and the words
    turn to the page's ground as it passes them, so the button reads as a key held down. */
-.tm-button {
-  border              : var(--tm-hairline);
-  border-radius       : var(--tm-radius-12);
-  padding             : var(--tm-space-7) var(--tm-space-12) var(--tm-space-5);
-  background-color    : var(--tm-raised);
-  background-image    : radial-gradient(circle var(--tm-space-4) at 50% 0, transparent var(--tm-space-3), var(--tm-link) var(--tm-space-4)),
-                        linear-gradient(var(--tm-link), var(--tm-link)), linear-gradient(var(--tm-tint), var(--tm-tint));
-  background-position : calc(var(--tm-water) * var(--tm-space-10)) 100%, 0 100%, 0 100%;
-  background-repeat   : repeat-x, no-repeat, no-repeat;
-  background-size     : var(--tm-space-10) calc(var(--tm-water) * (100% + var(--tm-space-4))), 100% calc(var(--tm-water) * 100%),
-                        100% calc(var(--tm-water) * (100% + var(--tm-space-8)));
-  color               : var(--tm-link);
-  font                : var(--tm-text-11) var(--vp-font-family-mono);
-  line-height         : var(--tm-leading-1\.4);
-  letter-spacing      : calc(0.1 * var(--tm-text-11));
-  text-transform      : uppercase;
-  cursor              : pointer;
-  transition          : --tm-water var(--tm-time-rise) var(--tm-glide), border-color var(--tm-time-rise) var(--tm-glide),
-                        color var(--tm-time-move) var(--tm-glide);
+@utility tm-button {
+  :where(&) {
+    border              : var(--tm-hairline);
+    border-radius       : var(--tm-radius-12);
+    padding             : var(--tm-space-7) var(--tm-space-12) var(--tm-space-5);
+    background-color    : var(--tm-raised);
+    background-image    : radial-gradient(circle var(--tm-space-4) at 50% 0, transparent var(--tm-space-3), var(--tm-link) var(--tm-space-4)),
+                          linear-gradient(var(--tm-link), var(--tm-link)), linear-gradient(var(--tm-tint), var(--tm-tint));
+    background-position : calc(var(--tm-water) * var(--tm-space-10)) 100%, 0 100%, 0 100%;
+    background-repeat   : repeat-x, no-repeat, no-repeat;
+    background-size     : var(--tm-space-10) calc(var(--tm-water) * (100% + var(--tm-space-4))), 100% calc(var(--tm-water) * 100%),
+                          100% calc(var(--tm-water) * (100% + var(--tm-space-8)));
+    color               : var(--tm-link);
+    font                : var(--tm-text-11) var(--vp-font-family-mono);
+    line-height         : var(--tm-leading-1\.4);
+    letter-spacing      : var(--tm-tracking-0\.1);
+    text-transform      : uppercase;
+    cursor              : pointer;
+    transition          : --tm-water var(--tm-time-rise) var(--tm-glide), border-color var(--tm-time-rise) var(--tm-glide),
+                          color var(--tm-time-move) var(--tm-glide);
 
-  @media (hover: hover) {
-    &:hover {
+    @media (hover: hover) {
+      &:hover {
+        --tm-water : 1;
+
+        border-color : var(--tm-link);
+        color        : var(--tm-page);
+        transition   : --tm-water var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
+                       border-color var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
+                       color var(--tm-time-move) var(--tm-glide) calc(var(--tm-pause-link) + var(--tm-time-lag));
+      }
+    }
+
+    &:active { translate: 0 var(--tm-space-1); }
+
+    &:focus-visible {
       --tm-water : 1;
 
-      border-color : var(--tm-link);
-      color        : var(--tm-page);
-      transition   : --tm-water var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
-                     border-color var(--tm-time-rise) var(--tm-glide) var(--tm-pause-link),
-                     color var(--tm-time-move) var(--tm-glide) calc(var(--tm-pause-link) + var(--tm-time-lag));
+      border-color   : var(--tm-link);
+      color          : var(--tm-page);
+      outline        : var(--tm-stroke-2) solid var(--tm-link);
+      outline-offset : var(--tm-space-2);
     }
   }
+}
 
-  &:active { translate: 0 var(--tm-space-1); }
-
-  &:focus-visible {
-    --tm-water : 1;
-
-    border-color   : var(--tm-link);
-    color          : var(--tm-page);
-    outline        : var(--tm-stroke-2) solid var(--tm-link);
-    outline-offset : var(--tm-space-2);
-  }
-
-  /* A compact button stands in a row of words, such as a card's facts, at the height of its words. */
-  &.tm-button-compact {
+/* A compact button stands in a row of words, such as a card's facts, at the height of its words. */
+@utility tm-button-compact {
+  :where(&) {
     padding     : var(--tm-space-4) var(--tm-space-7) var(--tm-space-2);
     line-height : var(--tm-leading-1\.25);
   }
