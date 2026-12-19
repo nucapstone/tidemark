@@ -7,10 +7,11 @@ description every column of every table the package declares carries.
 
 from collections.abc  import Callable
 from common.services  import erddap_readings
+from datetime         import UTC, datetime
 from inspect          import getmembers, isclass
 from pandera.errors   import SchemaError
 from pandera.polars   import Column
-from polars           import DataFrame, Datetime, String, lit
+from polars           import DataFrame, Datetime, Float64, String, lit
 from polars.selectors import contains
 from pydantic         import ValidationError
 from pytest           import mark, param, raises
@@ -208,6 +209,115 @@ def test_each_elevation_column_names_the_datum_it_sits_on():
         Datum.NAVD : "navd88_meters",
         Datum.STND : "stnd_meters"
     }
+
+
+def test_no_distance_keeps_a_multi_day_top_plateau_over_a_lower_mode():
+    """
+    Asserts that `no_distance` keeps the highest level shared across more
+    than one day even when a lower water level occurs more often, leaving
+    gauges whose top plateau already appears across days unchanged.
+    """
+    frame = DataFrame(
+        {
+            "navd88_meters" : [1.0, 1.0, 1.0, 5.157, 1.0, 1.0, 1.0, 5.157],
+            "time"          : [
+                datetime(2026, 1, day, hour, tzinfo=UTC)
+                for day in (1, 2)
+                for hour in range(4)
+            ]
+        }
+    )
+
+    assert (
+        frame.select(SeriesSchema.no_distance())
+             .to_series()
+             .to_list()
+    ) == [
+        False, False, False, True, False, False, False, True
+    ]
+
+
+@mark.parametrize(
+    ("levels", "days"),
+    [
+        param(
+            [0.5, 1.2, 1.8, 0.7, 1.4, 2.1, 3.2],
+            [1, 1, 1, 2, 2, 2, 3],
+            id = "single-day-peak"
+        ),
+        param(
+            [0.1, 1.01, 0.1, 1.02, 0.1, 1.03, 0.1, 1.04, 1.5],
+            [1, 1, 2, 2, 3, 3, 4, 4, 5],
+            id = "dry-bed-floor"
+        ),
+        param(
+            [0.5, 2.0, 2.0, 2.5, 0.5, 2.0, 2.0, 2.5, 3.5],
+            [1, 1, 1, 1, 2, 2, 2, 2, 3],
+            id = "higher-multi-day-level"
+        ),
+        param(
+            [None, None, None],
+            [1, 2, 3],
+            id = "all-null"
+        )
+    ]
+)
+def test_no_distance_leaves_non_plateau_series_unmatched(
+    days   : list[int],
+    levels : list[float | None]
+):
+    """
+    Asserts that `no_distance` matches nothing on a single-day peak over
+    repeating tides, a dry-bed floor sitting below the water levels, a mode
+    below another multi-day level, or an all-null series.
+    """
+    frame = DataFrame(
+        {
+            "navd88_meters" : levels,
+            "time"          : [
+                datetime(2026, 1, day, index, tzinfo=UTC)
+                for index, day in enumerate(days)
+            ]
+        },
+        schema_overrides = {"navd88_meters": Float64}
+    )
+
+    assert not (
+        frame.select(SeriesSchema.no_distance())
+             .to_series()
+             .any()
+    )
+
+
+def test_no_distance_recovers_a_plateau_beneath_a_one_day_outlier():
+    """
+    Asserts that `no_distance` recovers a multi-day sensor plateau at 3.658
+    m when a single day holds higher outlier readings at 3.856 m, matching
+    the plateau readings and leaving both the water levels and the outliers
+    unmatched.
+    """
+    frame = DataFrame(
+        {
+            "navd88_meters" : [
+                0.8, 1.4, 3.658, 3.658, 0.9, 1.6,
+                3.658, 3.658, 1.0, 3.658, 3.856, 3.856
+            ],
+            "time"          : [
+                datetime(2026, 10, day, hour, tzinfo=UTC)
+                for day in (26, 27, 28)
+                for hour in range(4)
+            ]
+        }
+    )
+
+    assert (
+        frame.select(SeriesSchema.no_distance())
+             .to_series()
+             .to_list()
+    ) == [
+        False, False, True, True, False, False,
+        True, True, False, True, False, False
+    ]
 
 
 @mark.parametrize(

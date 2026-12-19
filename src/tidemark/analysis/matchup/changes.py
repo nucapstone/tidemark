@@ -15,7 +15,7 @@ from numpy               import (
     argsort, array, diff, flatnonzero, full, int64, ndarray, percentile, searchsorted, split, unique, where, zeros
 )
 from numpy.random import Generator, default_rng
-from polars       import DataFrame, col, struct
+from polars       import DataFrame, Expr, Int64, col, lit, struct
 from pydantic     import BaseModel
 from tomllib      import loads
 from typing       import Self
@@ -262,6 +262,24 @@ class Changes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
     One entry per change.
     """
+
+    @property
+    def era(self) -> Expr:
+        """
+        Counts the sensor changes touching each row's gauge that the row's
+        day falls after, so the days between two changes share one era.
+        """
+        return sum(
+            (
+                (
+                    col(KEY).is_in(change.stations)
+                    & (col("time").dt.date() > change.days.end)
+                ).cast(Int64)
+                for change in self.changes
+                if change.kind == Kind.SENSOR
+            ),
+            lit(0, Int64)
+        )
 
     def jumps(
         self,

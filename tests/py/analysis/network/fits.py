@@ -5,6 +5,7 @@ anchor reaches it, the bad pass it will not follow, and the elevation it
 reads at each gauge held out.
 """
 
+from datetime     import UTC, date, datetime, timedelta
 from numpy        import isin, isnan, ones, zeros
 from numpy.linalg import solve
 from numpy.random import default_rng
@@ -12,8 +13,10 @@ from polars       import DataFrame, col, concat
 from pytest       import MonkeyPatch, approx, fixture, mark
 from scipy.sparse import diags_array
 
-from tidemark.analysis.network      import fits
-from tidemark.analysis.network.fits import FREEDOM, ITERATIONS, Network, TOLERANCE
+from tidemark.analysis.matchup.changes import Change, Changes, Kind
+from tidemark.analysis.network         import fits
+from tidemark.analysis.network.fits    import FREEDOM, ITERATIONS, Network, TOLERANCE
+from tidemark.analysis.pipeline.config import Span
 
 ANCHORS    = ("A", "B")
 ELEVATIONS = {
@@ -305,6 +308,164 @@ def test_a_reference_outside_the_interval_is_not_covered(network: Network):
     assert held.filter(col("station") == "E")["covered"][0] is False
 
 
+def test_an_unconnected_latest_era_is_not_placed_through_an_earlier_era():
+    """
+    Asserts a gauge whose earlier era shares passes with anchors stays
+    unplaced and unread when its post-change era crosses passes no anchor
+    reaches.
+    """
+    change = Change(
+        days     = Span(date(2024, 9, 27), date(2024, 10, 2)),
+        kind     = Kind.SENSOR,
+        name     = "Sensor raised",
+        stations = ("C",)
+    )
+    rows = []
+
+    for index in range(10):
+        for station, cross in (("A", -30.0), ("B", 30.0), ("C", 10.0)):
+            rows.append(
+                {
+                    "cross_track"  : cross,
+                    "cycle_number" : index,
+                    "level"        : ELEVATIONS[station] + 0.05,
+                    "pass_number"  : 1,
+                    "scale"        : 0.01,
+                    "station"      : station,
+                    "time"         : datetime(2024, 9, 10 + index, 12, tzinfo=UTC)
+                }
+            )
+
+    for index in range(5):
+        rows.append(
+            {
+                "cross_track"  : 10.0,
+                "cycle_number" : 20 + index,
+                "level"        : 5.0,
+                "pass_number"  : 2,
+                "scale"        : 0.01,
+                "station"      : "C",
+                "time"         : datetime(2024, 10, 10 + index, 12, tzinfo=UTC)
+            }
+        )
+
+    net = Network(
+        changes = Changes(changes=[change]),
+        priors  = PRIORS,
+        rows    = DataFrame(rows)
+    )
+    fitted = (
+        net.fit(resamples=5, seed=1)
+           .filter(col("station") == "C")
+           .row(0, named=True)
+    )
+
+    assert not fitted["placed"]
+    assert isnan(fitted["elevation"])
+    assert net.held_out(referenced("C"), resamples=5, seed=1).is_empty()
+
+
+def test_holding_out_a_multi_era_gauge_excludes_every_era_and_place_mate():
+    """
+    Asserts holding out a multi-era gauge removes every era of that gauge
+    and every era of its co-located place mate from the fit, so corrupted
+    earlier eras and a shifted place-mate prior leave the held-out latest
+    era elevation unmoved.
+    """
+    changes = Changes(
+        changes = [
+            Change(
+                days     = Span(date(2024, 9, 27), date(2024, 10, 2)),
+                kind     = Kind.SENSOR,
+                name     = "Both sensors raised",
+                stations = ("R", "U")
+            ),
+            Change(
+                days     = Span(date(2025, 10, 20), date(2025, 10, 20)),
+                kind     = Kind.SENSOR,
+                name     = "Radar replaced",
+                stations = ("R",)
+            )
+        ]
+    )
+    rng    = default_rng(19)
+    across = {
+        "A" : -40.0,
+        "B" : 40.0,
+        "R" : 15.0,
+        "U" : 15.0
+    }
+    spans = [
+        (datetime(2024, 8, 1, 12, tzinfo=UTC), 10, {"R": 4.2 + 5.0, "U": 4.1 + 5.0}),
+        (datetime(2025, 1, 1, 12, tzinfo=UTC), 10, {"R": 5.3, "U": 5.1 + 5.0}),
+        (datetime(2025, 11, 1, 12, tzinfo=UTC), 12, {"R": 5.09, "U": 5.1 + 5.0})
+    ]
+    rows  = []
+    cycle = 0
+
+    for start, count, truth in spans:
+        for step in range(count):
+            offset  = float(rng.normal(0, 0.05))
+            instant = start + timedelta(days=step)
+
+            for station in ("A", "B", "R", "U"):
+                level = ELEVATIONS[station] if station in ELEVATIONS else truth[station]
+                rows.append(
+                    {
+                        "cross_track"  : across[station],
+                        "cycle_number" : cycle,
+                        "level"        : level + offset + float(rng.normal(0, 0.005)),
+                        "pass_number"  : 1,
+                        "scale"        : 0.01,
+                        "station"      : station,
+                        "time"         : instant
+                    }
+                )
+
+            cycle += 1
+
+    priors = concat(
+        [
+            PRIORS,
+            DataFrame(
+                {
+                    "anchor"    : [True],
+                    "elevation" : [8.1],
+                    "sigma"     : [0.01],
+                    "station"   : ["U"]
+                }
+            ).select(PRIORS.columns)
+        ]
+    )
+    places = {
+        "A" : "Eastport",
+        "B" : "Cutler",
+        "R" : "Machias",
+        "U" : "Machias"
+    }
+    net  = Network(changes=changes, priors=priors, rows=DataFrame(rows))
+    away = net.away(places=places, station="R")
+    held = net.held_out(
+        DataFrame({"elevation": [5.09], "station": ["R"]}),
+        places    = places,
+        resamples = 5,
+        seed      = 1
+    ).row(0, named=True)
+    used = net.used("R", places)
+
+    assert away == ["R", "U"]
+    assert sorted(net.system.eras[index] for index in net.indices(away)) == [
+        ("R", 0),
+        ("R", 1),
+        ("R", 2),
+        ("U", 0),
+        ("U", 1)
+    ]
+    assert held["passes"] == 12
+    assert held["elevation"] == approx(5.09, abs=0.02)
+    assert set(net.system.owner[used].tolist()) == {net.system.eras.index(("R", 2))}
+
+
 def test_only_a_gauge_with_a_reference_is_held_out(network: Network):
     """
     Asserts a gauge missing from the references reads no held-out row, while
@@ -348,6 +509,99 @@ def test_parallel_fit_and_held_out_match_inline(
     assert parallel_held.equals(serial_held)
 
 
+def test_sensor_changes_split_a_gauge_into_per_era_elevations():
+    """
+    Asserts a physical sensor raise across `changes.toml` boundaries gives
+    each `(station, era)` its own elevation column, recovers both pre-raise
+    and post-raise elevations directly from the shared passes, reports the
+    latest era in `fit`, and leaves held-out anchors uncontaminated by the
+    raise step.
+    """
+    radar = "Hohonu_tide_Machias_radar"
+    ultra = "Hohonu_tide_Machias_ultrasonic"
+    rng   = default_rng(23)
+    spans = [
+        (
+            datetime(2024, 9, 20, 12, tzinfo=UTC),
+            13,
+            {radar: 4.254, ultra: 4.181}
+        ),
+        (
+            datetime(2025, 1, 1, 12, tzinfo=UTC),
+            12,
+            {radar: 5.307, ultra: 5.181}
+        ),
+        (
+            datetime(2025, 11, 1, 12, tzinfo=UTC),
+            12,
+            {radar: 5.094, ultra: 5.181}
+        )
+    ]
+    across = {
+        "A"   : -40.0,
+        "B"   : 40.0,
+        radar : 15.0,
+        ultra : 20.0
+    }
+    rows  = []
+    cycle = 0
+
+    for start, count, truth in spans:
+        for step in range(count):
+            offset  = float(rng.normal(0, 0.05))
+            instant = start + timedelta(days=step)
+
+            for station in ("A", "B", radar, ultra):
+                level = ELEVATIONS[station] if station in ELEVATIONS else truth[station]
+                rows.append(
+                    {
+                        "cross_track"  : across[station],
+                        "cycle_number" : cycle,
+                        "level"        : level + offset + float(rng.normal(0, 0.004)),
+                        "pass_number"  : 1,
+                        "scale"        : 0.01,
+                        "station"      : station,
+                        "time"         : instant
+                    }
+                )
+
+            cycle += 1
+
+    net       = Network(priors=PRIORS, rows=DataFrame(rows))
+    solved    = net.solve()[:len(net.system.eras)]
+    recovered = dict(zip(net.system.eras, solved, strict=True))
+    fitted    = {
+        row["station"]: row
+        for row in net.fit(resamples=5, seed=1).iter_rows(named=True)
+    }
+    held = net.held_out(
+        PRIORS.select("elevation", "station"),
+        resamples = 5,
+        seed      = 1
+    )
+
+    assert net.system.eras == [
+        ("A", 0),
+        ("B", 0),
+        (radar, 0),
+        (radar, 1),
+        (radar, 2),
+        (ultra, 0),
+        (ultra, 1)
+    ]
+    assert recovered[(ultra, 1)] - recovered[(ultra, 0)] == approx(1.000, abs=0.015)
+    assert recovered[(radar, 1)] - recovered[(radar, 0)] == approx(1.053, abs=0.015)
+    assert recovered[(radar, 2)] - recovered[(radar, 1)] == approx(-0.213, abs=0.015)
+    assert fitted[radar]["elevation"] == approx(5.094, abs=0.015)
+    assert fitted[radar]["passes"] == 12
+    assert fitted[ultra]["elevation"] == approx(5.181, abs=0.015)
+    assert fitted[ultra]["passes"] == 24
+    assert held["elevation"].to_list() == approx(
+        [ELEVATIONS[one] for one in held["station"]],
+        abs = 0.015
+    )
+
+
 def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
     network: Network
 ):
@@ -366,6 +620,68 @@ def test_the_elevations_are_recovered_and_the_unreached_gauge_is_marked(
 
     assert not unreached["placed"]
     assert isnan(unreached["elevation"])
+
+
+@mark.parametrize(
+    ("seed", "skip", "tilted"),
+    [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
+    ids = [
+        "every pass", "passes drawn and a gauge left out",
+        "noisy tilted passes", "noisy tilted passes drawn and an anchor left out"
+    ]
+)
+def test_the_solve_matches_the_reweighted_normal_equations(
+    network : Network,
+    seed    : int | None,
+    skip    : tuple[str, ...],
+    tilted  : bool
+):
+    """
+    Asserts the elevations equal those of the Student's t reweighting over
+    the whole design's normal equations, to 0.02 centimeter, the reference
+    running past the fit's stop.
+    """
+    net    = network if tilted else Network(priors=PRIORS, rows=branched())
+    system = net.system
+    size   = len(system.stations)
+    data   = system.kind == 0
+    counts = None if seed is None else default_rng(seed).integers(
+        0,
+        3,
+        size = system.count
+    )
+    weight = 1 / system.sigma ** 2
+
+    if counts is not None:
+        weight[data] *= counts[system.passes[data]]
+
+    weight[
+        isin(system.owner, [system.stations.index(one) for one in skip])
+        & (system.kind < 2)
+    ] = 0
+
+    robust = ones(data.sum())
+    theta  = zeros(system.design.shape[1])
+
+    for _ in range(100 * ITERATIONS):
+        used        = weight.copy()
+        used[data] *= robust
+        moved       = solve(
+            (system.design.T @ diags_array(used) @ system.design).toarray(),
+            system.design.T @ (used * system.response)
+        )
+        before, theta = theta, moved
+
+        if abs(moved[:size] - before[:size]).max() < TOLERANCE / 100:
+            break
+
+        robust = (FREEDOM + 1) / (
+            FREEDOM + (
+                (system.response - system.design @ theta)[data] / system.sigma[data]
+            ) ** 2
+        )
+
+    assert net.solve(counts, skip=skip)[:size] == approx(theta[:size], abs=2e-4)
 
 
 def test_the_gauges_at_one_place_are_held_out_together(network: Network):
@@ -438,68 +754,6 @@ def test_the_held_out_elevation_is_read_from_the_rest(network: Network):
     )
     assert held.filter(col("low") > col("elevation")).is_empty()
     assert held.filter(col("high") < col("elevation")).is_empty()
-
-
-@mark.parametrize(
-    ("seed", "skip", "tilted"),
-    [(None, (), False), (3, ("C",), False), (None, (), True), (5, ("A",), True)],
-    ids = [
-        "every pass", "passes drawn and a gauge left out",
-        "noisy tilted passes", "noisy tilted passes drawn and an anchor left out"
-    ]
-)
-def test_the_solve_matches_the_reweighted_normal_equations(
-    network : Network,
-    seed    : int | None,
-    skip    : tuple[str, ...],
-    tilted  : bool
-):
-    """
-    Asserts the elevations equal those of the Student's t reweighting over
-    the whole design's normal equations, to 0.02 centimeter, the reference
-    running past the fit's stop.
-    """
-    net    = network if tilted else Network(priors=PRIORS, rows=branched())
-    system = net.system
-    size   = len(system.stations)
-    data   = system.kind == 0
-    counts = None if seed is None else default_rng(seed).integers(
-        0,
-        3,
-        size = system.count
-    )
-    weight = 1 / system.sigma ** 2
-
-    if counts is not None:
-        weight[data] *= counts[system.passes[data]]
-
-    weight[
-        isin(system.owner, [system.stations.index(one) for one in skip])
-        & (system.kind < 2)
-    ] = 0
-
-    robust = ones(data.sum())
-    theta  = zeros(system.design.shape[1])
-
-    for _ in range(100 * ITERATIONS):
-        used        = weight.copy()
-        used[data] *= robust
-        moved       = solve(
-            (system.design.T @ diags_array(used) @ system.design).toarray(),
-            system.design.T @ (used * system.response)
-        )
-        before, theta = theta, moved
-
-        if abs(moved[:size] - before[:size]).max() < TOLERANCE / 100:
-            break
-
-        robust = (FREEDOM + 1) / (
-            FREEDOM + (
-                (system.response - system.design @ theta)[data] / system.sigma[data]
-            ) ** 2
-        )
-
-    assert net.solve(counts, skip=skip)[:size] == approx(theta[:size], abs=2e-4)
 
 
 def test_the_intervals_have_width(network: Network):

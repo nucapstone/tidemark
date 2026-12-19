@@ -60,7 +60,13 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return Network(
             priors = self.priors,
-            rows   = self.passes.select(*READ, "level", "cross_track", "scale")
+            rows   = self.passes.select(
+                *READ,
+                "time",
+                "level",
+                "cross_track",
+                "scale"
+            )
         )
 
     @classmethod

@@ -12,13 +12,14 @@ from numpy           import ndarray, ones, quantile, repeat, split, where, zeros
 from numpy.linalg    import norm
 from numpy.random    import Generator, default_rng
 from os              import cpu_count
-from polars          import DataFrame, col
-from pydantic        import BaseModel, InstanceOf
+from polars          import DataFrame, Int64, col, lit
+from pydantic        import BaseModel, Field, InstanceOf
 from scipy.linalg    import cho_factor, cho_solve
 from scipy.sparse    import coo_array, csr_array, diags_array, vstack
 from scipy.sparse.csgraph import connected_components
 from typing               import NamedTuple
 
+from tidemark.analysis.matchup.changes import Changes
 from tidemark.analysis.network.medians import TAILS, weighted_median
 from tidemark.site.identity.logs       import pool
 from tidemark.sources.gauges.frames    import KEY
@@ -87,13 +88,14 @@ class Prepared(NamedTuple):
 class System(NamedTuple):
     """
     The design of the fit, one row per observation, per prior, and per weak
-    prior, over a column for each gauge's elevation, each pass's offset, and
-    each pass's tilt.
+    prior, over a column for each gauge era's elevation, each pass's offset,
+    and each pass's tilt.
     """
 
     count    : int
     cross    : ndarray
     design   : csr_array
+    eras     : list[tuple[str, int]]
     kind     : ndarray
     owner    : ndarray
     passes   : ndarray
@@ -132,37 +134,69 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     One row per pass at each gauge, holding `station`, `cycle_number`,
     `pass_number`, `level` in meters, `cross_track` in kilometers, positive
     to the right of the flight direction, and `scale`, the standard
-    deviation in meters of the row's error.
+    deviation in meters of the row's error, beside `time` where sensor
+    changes split a gauge into eras.
     """
+
+    changes: Changes = Field(default_factory=Changes.shipped)
+    """
+    The sensor changes whose end days split a gauge's observations into
+    separate elevation eras.
+    """
+
+    @cached_property
+    def latest(self) -> ndarray:
+        """
+        Gives the column index in `system.eras` of each gauge's latest era,
+        in the order `system.stations` names them.
+        """
+        by_station = {
+            station: index for index, (station, _) in enumerate(self.system.eras)
+        }
+
+        return array([by_station[one] for one in self.system.stations], dtype=int)
 
     @cached_property
     def placed(self) -> ndarray:
         """
-        Marks each gauge, in the order `system` names them, whose passes
-        reach an anchor through passes shared with other gauges, since only
-        those elevations the anchors fix.
+        Marks each gauge, in the order `system` names them, whose latest
+        era's passes reach an anchor through passes shared with other
+        gauges, since only those elevations the anchors fix.
         """
-        return self.reached()[:len(self.system.stations)]
+        return self.reached()[self.latest]
 
     @cached_property
     def system(self) -> System:
         """
         Lays the observations, the priors, and the weak priors out as one
-        sparse design over `[elevations, offsets, tilts]`.
+        sparse design over `[elevations, offsets, tilts]`, giving each
+        `(station, era)` pair a sensor change separates its own elevation
+        column.
         """
         stations = sorted(self.rows[KEY].unique())
         rows     = self.rows.with_columns(
+            era = self.changes.era if "time" in self.rows.columns else lit(0, Int64),
             pass_index = col("cycle_number") * 10_000 + col("pass_number")
         ).with_columns(pass_index=col("pass_index").rank("dense") - 1)
+        eras = sorted(
+            (
+                rows.select(KEY, "era")
+                    .unique()
+                    .iter_rows()
+            )
+        )
         priors = self.priors.filter(col(KEY).is_in(stations))
         count  = rows["pass_index"].max() + 1
-        size   = len(stations)
-        places = {one: index for index, one in enumerate(stations)}
-        s      = array([places[one] for one in rows[KEY]], dtype=int)
-        p      = rows["pass_index"].to_numpy().astype(int)
-        x      = rows["cross_track"].to_numpy()
-        n      = len(rows)
-        data   = coo_array(
+        size   = len(eras)
+        groups = {one: index for index, one in enumerate(eras)}
+        s      = array(
+            [groups[one] for one in rows.select(KEY, "era").iter_rows()],
+            dtype = int
+        )
+        p    = rows["pass_index"].to_numpy().astype(int)
+        x    = rows["cross_track"].to_numpy()
+        n    = len(rows)
+        data = coo_array(
             (
                 concatenate([ones(n), ones(n), x]),
                 (
@@ -172,7 +206,21 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ),
             shape = (n, size + 2 * count)
         )
-        owned = array([places[one] for one in priors[KEY]], dtype=int)
+        by_station: dict[str, list[int]] = {one: [] for one in stations}
+
+        for index, (station, _) in enumerate(eras):
+            by_station[station].append(index)
+
+        owned_rows = [
+            (index, elevation, sigma)
+            for station, elevation, sigma in priors.select(
+                KEY,
+                "elevation",
+                "sigma"
+            ).iter_rows()
+            for index in by_station[station]
+        ]
+        owned = array([index for index, _, _ in owned_rows], dtype=int)
         known = coo_array(
             (ones(len(owned)), (arange(len(owned)), owned)),
             shape = (len(owned), size + 2 * count)
@@ -181,7 +229,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         sigma = concatenate(
             [
                 rows["scale"].to_numpy(),
-                priors["sigma"].to_numpy(),
+                array([sigma for _, _, sigma in owned_rows], dtype=float),
                 repeat(
                     [RIDGE_ELEVATION, RIDGE_OFFSET, RIDGE_TILT],
                     [size, count, count]
@@ -190,27 +238,28 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
         return System(
-            design   = vstack([data, known, weak], format="csr"),
-            owner    = concatenate([s, owned, full(size + 2 * count, -1)]),
-            passes   = concatenate([p, full(len(owned) + size + 2 * count, -1)]),
-            response = concatenate(
-                [
-                    rows["level"].to_numpy(),
-                    priors["elevation"].to_numpy(),
-                    zeros(size + 2 * count)
-                ]
-            ),
-            count = count,
-            sigma = sigma,
-            kind  = concatenate(
+            count  = count,
+            cross  = concatenate([x, zeros(len(owned) + size + 2 * count)]),
+            design = vstack([data, known, weak], format="csr"),
+            eras   = eras,
+            kind   = concatenate(
                 [
                     zeros(n, dtype=int),
                     ones(len(owned), dtype=int),
                     full(size + 2 * count, 2)
                 ]
             ),
-            stations = stations,
-            cross    = concatenate([x, zeros(len(owned) + size + 2 * count)])
+            owner    = concatenate([s, owned, full(size + 2 * count, -1)]),
+            passes   = concatenate([p, full(len(owned) + size + 2 * count, -1)]),
+            response = concatenate(
+                [
+                    rows["level"].to_numpy(),
+                    array([elevation for _, elevation, _ in owned_rows], dtype=float),
+                    zeros(size + 2 * count)
+                ]
+            ),
+            sigma    = sigma,
+            stations = stations
         )
 
     def away(self, *, places: Mapping[str, str] | None, station: str) -> list[str]:
@@ -234,11 +283,12 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         Returns:
             One row per gauge holding `elevation`, empty where no anchor
-            reaches the gauge through shared passes, its `low` and `high`
-            ends, its `passes`, whether it is an `anchor`, and whether it is
-            `placed`.
+            reaches the gauge's latest era through shared passes, its `low`
+            and `high` ends, its `passes`, whether it is an `anchor`, and
+            whether it is `placed`.
         """
         system   = self.system
+        latest   = self.latest
         rng      = default_rng(seed)
         batches  = [resample(count=system.count, rng=rng) for _ in range(resamples)]
         prepared = self.prepared()
@@ -257,10 +307,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         else:
             draws = fit_draws(batches, prepared)
 
-        low, high = quantile(draws, TAILS, axis=0)
+        low, high = quantile(draws[:, latest], TAILS, axis=0)
 
         return self.shown(
-            elevation = solved(prepared)[:prepared.size],
+            elevation = solved(prepared)[latest],
             high      = high,
             low       = low
         )
@@ -279,7 +329,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         gives, empty where no drawn pass is left.
         """
         system = self.system
-        size   = len(system.stations)
+        size   = len(system.eras)
         theta  = self.solve(counts, skip=skip)
         passed = system.passes[used]
         weight = self.weight(counts, used)
@@ -407,16 +457,29 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return DataFrame(rows)
 
+    def indices(self, stations: Collection[str]) -> list[int]:
+        """
+        Lists every column index in `system.eras` belonging to any gauge in
+        `stations`, so every era of a skipped gauge leaves the fit together.
+        """
+        names = set(stations)
+
+        return [
+            index
+            for index, (station, _) in enumerate(self.system.eras)
+            if station in names
+        ]
+
     def prepared(self, skip: Collection[str] = ()) -> Prepared:
         """
         Extracts the observation and prior arrays for a fixed set of skipped
         gauges once so repeated resamples reuse them.
         """
         system = self.system
-        size   = len(system.stations)
+        size   = len(system.eras)
         data   = system.kind == 0
         prior  = system.kind == 1
-        gone   = isin(arange(size), [system.stations.index(one) for one in skip])
+        gone   = isin(arange(size), self.indices(skip))
         owner  = system.owner[data]
         sigma  = system.sigma[data]
         known  = system.owner[prior]
@@ -437,12 +500,13 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     def reached(self, skip: Collection[int] = ()) -> ndarray:
         """
-        Marks each gauge, then each pass, in the order `system` names them,
-        that reaches an anchor through passes shared with other gauges, the
-        gauges at the indices `skip` names and their observations left out.
+        Marks each gauge era, then each pass, in the order `system` names
+        them, that reaches an anchor through passes shared with other
+        gauges, the eras at the indices `skip` names and their observations
+        left out.
         """
         system = self.system
-        size   = len(system.stations)
+        size   = len(system.eras)
         kept   = (system.kind == 0) & ~isin(system.owner, list(skip))
         graph  = coo_array(
             (
@@ -452,18 +516,19 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             shape = (size + system.count,) * 2
         )
         _, labels = connected_components(graph, directed=False)
+        anchors   = set(self.priors.filter(col("anchor"))[KEY])
         tied      = {
-            labels[system.stations.index(one)]
-            for one in self.priors.filter(col("anchor"))[KEY]
-            if one in system.stations and system.stations.index(one) not in skip
+            labels[index]
+            for index, (station, _) in enumerate(system.eras)
+            if station in anchors and index not in skip
         }
 
         return array([one in tied for one in labels])
 
     def shown(self, *, elevation: ndarray, high: ndarray, low: ndarray) -> DataFrame:
         """
-        Sets out each gauge's elevation and interval beside its passes and
-        whether it is an anchor and placed.
+        Sets out each gauge's latest-era elevation and interval beside its
+        passes and whether it is an anchor and placed.
         """
         system  = self.system
         anchors = set(self.priors.filter(col("anchor"))[KEY])
@@ -477,8 +542,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "low"       : where(self.placed, low, nan),
                 "passes"    : bincount(
                     system.owner[system.kind == 0],
-                    minlength = len(system.stations)
-                ),
+                    minlength = len(system.eras)
+                )[self.latest],
                 KEY         : system.stations
             }
         )
@@ -489,35 +554,32 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         skip   : Collection[str] = ()
     ) -> ndarray:
         """
-        Fits the network by Student's t reweighted least squares, each
-        pass counting `counts` times and the observations and priors of the
-        gauges `skip` names left out.
+        Fits the network by Student's t reweighted least squares, each pass
+        counting `counts` times and the observations and priors of every era
+        of the gauges `skip` names left out.
 
         Returns:
-            The elevations, offsets, and tilts in the order `system` sets.
+            The per-era elevations, offsets, and tilts in the order `system`
+            sets.
         """
         return solved(self.prepared(skip), counts)
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
-        Marks each row of `system` that reads `station` held out, being
-        its own observations on a pass some gauge not held out with it also
-        observes, that still reach an anchor once the gauges held out with
-        it are left out.
+        Marks each row of `system` that reads `station` held out, being its
+        latest era's observations on a pass some gauge not held out with
+        it also observes, that still reach an anchor once every era of the
+        gauges held out with it is left out.
         """
         system = self.system
-        size   = len(system.stations)
-        away   = [system.stations.index(one) for one in self.away(
-            places  = places,
-            station = station
-        )]
+        away   = self.indices(self.away(places=places, station=station))
         data   = system.kind == 0
-        own    = data & (system.owner == system.stations.index(station))
+        own    = data & (system.owner == self.latest[system.stations.index(station)])
         others = data & ~isin(system.owner, away)
         shared = bincount(system.passes[others], minlength=system.count) > 0
         passes = where(system.passes < 0, 0, system.passes)
 
-        return own & shared[passes] & self.reached(skip=away)[size + passes]
+        return own & shared[passes] & self.reached(skip=away)[len(system.eras) + passes]
 
     def weight(self, counts: ndarray | None, rows: ndarray) -> ndarray:
         """
