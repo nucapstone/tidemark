@@ -2,33 +2,33 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import * as tuning            from '../../../../../docs/.vitepress/lib/shared/tuning/transfers.ts'
-import { TransferPanels }     from '../../../../../docs/.vitepress/theme/components/tuning/transfers.tsx'
-import { resizing, test }     from '../../../common/harness/mounting.ts'
+import * as tuning        from '../../../../../docs/.vitepress/lib/shared/tuning/transfers.ts'
+import { TransferPanels } from '../../../../../docs/.vitepress/theme/components/tuning/transfers.tsx'
+import { resizing, test } from '../../../common/harness/mounting.ts'
 
 describe('the tuning figure', () => {
-  test('draws one panel per transfer, named as the page names it, with a point at each radius it reads', () => {
+  test('draws every shipped setting as a strand between its reach root and its score', () => {
     const widget = mount(TransferPanels)
-    for (const transfer of tuning.TRANSFERS) {
-      const panel = widget.find(`[data-transfer=${transfer}]`)
-      expect(panel.find('text').text()).toBe(tuning.NAMES[transfer])
-      expect(panel.findAll('circle:not([data-part])')).toHaveLength(tuning.bestsOf(transfer).length)
-    }
+    expect(widget.findAll('[data-strand]')).toHaveLength(tuning.STRANDS.length)
+    expect(widget.findAll('[data-root]')).toHaveLength(tuning.RADII_KM.length)
+    expect(widget.findAll('[data-cell]')).toHaveLength(tuning.CELLS)
   })
 
-  test('rings the picked setting on its own transfer’s panel alone, and reads its score out', () => {
+  test('marks both the best and picked settings and leads with the plain-language headline', () => {
     const widget = mount(TransferPanels)
+    expect(widget.findAll('[data-part=best]')).toHaveLength(1)
     expect(widget.findAll('[data-part=pick]')).toHaveLength(1)
-    expect(widget.find(`[data-transfer=${tuning.PICK.transfer}] [data-part=pick]`).exists()).toBe(true)
-    expect(widget.find('[data-part=readout]').text()).toBe(`Pick ${tuning.PICK.rms.toFixed(1)} cm, margin ${tuning.PICK.margin.toFixed(1)} cm`)
+    expect(widget.find('[data-role=kept]').attributes('data-radius')).toBe(String(tuning.PICK_KM))
+    expect(widget.find('[data-part=headline]').text()).toContain(`${tuning.PICK_KM} km`)
   })
 
-  test('stacks the panels on a phone at the column’s width', async () => {
+  test('adapts its viewBox and mobile labels to a narrow phone column', async () => {
     const resize = resizing()
     const narrow = mount(TransferPanels, { attachTo: document.body })
     await resize(342)
     const [, , width, height] = narrow.find('[data-part=panels]').attributes('viewBox')!.split(' ').map(Number)
     expect(width).toBe(342)
-    expect(height).toBeGreaterThan(3 * 150)
+    expect(height).toBeGreaterThan(300)
+    expect(narrow.text()).toContain(`1/${tuning.CELLS} reach`)
   })
 })
