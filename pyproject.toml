@@ -36,6 +36,7 @@ dependencies    = [
     "rich",
     "scipy",
     "tenacity",
+    "threadpoolctl",
     "turbohtml",
     "urllib3",
     "utide",
