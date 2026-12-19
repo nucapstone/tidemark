@@ -21,9 +21,7 @@ vi.mock('@vueuse/core', async importOriginal => ({
 }))
 vi.mock('../../../../../docs/.vitepress/theme/components/talk/stage.ts', () => ({ useStage: staged }))
 
-/**
- * Mounts the talk with the recording standing at `seconds`, playing or paused.
- */
+/** Mounts the talk with the recording standing at `seconds`, playing or paused. */
 function mounted(seconds = 0, playing = false) {
   media.currentTime = shallowRef(seconds)
   media.playing     = shallowRef(playing)
@@ -140,6 +138,17 @@ describe('listening from the keyboard', () => {
     media.playing.value = false
     await nextTick()
     expect(talk.get('div[aria-live]').attributes('aria-live')).toBe('polite')
+  })
+
+  test('pans a narrow slide viewport with ArrowRight and ArrowLeft', async () => {
+    const region = mounted().get<HTMLDivElement>('div[role="region"]')
+    Object.defineProperties(region.element, { clientWidth: { configurable: true, value: 360 }, scrollWidth: { configurable: true, value: 736 } })
+    await region.trigger('keydown', { key: 'ArrowRight' })
+    const right = region.element.scrollLeft
+    await Promise.all(['ArrowLeft', 'Enter'].map(key => region.trigger('keydown', { key })))
+    Object.defineProperty(region.element, 'scrollWidth', { configurable: true, value: 360 })
+    await region.trigger('keydown', { key: 'ArrowRight' })
+    expect([right, region.element.scrollLeft]).toStrictEqual([48, 0])
   })
 })
 

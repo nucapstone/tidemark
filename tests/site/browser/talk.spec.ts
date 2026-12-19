@@ -7,6 +7,7 @@ import { type Page, expect } from '@playwright/test'
 
 import { docsDir }        from '../../../docs/.vitepress/lib/shared/site/paths.ts'
 import { RECORDING }      from '../../../docs/.vitepress/lib/shared/talk/recorded.ts'
+import { heldIn }         from '../../../docs/.vitepress/lib/shared/talk/recording.ts'
 import { FOLDER, TRACKS } from '../../../docs/.vitepress/lib/shared/talk/tracks.ts'
 import { opened, test }   from '../common/browser/fixtures.ts'
 
@@ -55,6 +56,12 @@ async function chosen(page: Page, slide: number): Promise<void> {
   await page.getByRole('button', { name: new RegExp(`^${slide}\\. `, 'u') }).click()
   await audio.evaluate(player => { (player as HTMLAudioElement).pause() })
 }
+
+/**
+ * On macOS WebKit, Option+Tab moves focus to buttons unless Full Keyboard Access is enabled.
+ */
+const nextFocus = (browser: string): string =>
+  browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
 
 /**
  * Starts the recording without sounding it and reads its length in seconds.
@@ -140,7 +147,7 @@ for (const width of WIDTHS) {
       await loaded(page)
       await chosen(page, 3)
       await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(MEASURE, 0)
-      await expect.poll(() => new URL(page.url()).hash).toBe(`#t=${MEASURE}`)
+      await expect.poll(() => heldIn(new URL(page.url()).hash)).toBeCloseTo(MEASURE, 0)
       await expect(page.getByRole('button', { name: /^3\. /u })).toHaveAttribute('aria-current', 'true')
       const figure = page.locator(FIGURE)
       await expect(figure).toHaveAttribute('aria-label', 'One number, read two ways')
@@ -153,7 +160,7 @@ for (const width of WIDTHS) {
       await opened(page, PAGE, width)
       await loaded(page)
       await chosen(page, 3)
-      await expect.poll(() => new URL(page.url()).hash).toBe(`#t=${MEASURE}`)
+      await expect.poll(() => heldIn(new URL(page.url()).hash)).toBeCloseTo(MEASURE, 0)
       const status = page.locator('figcaption [aria-live]')
       await page.getByRole('button', { name: 'Next beat' }).click()
       await expect(status).toHaveText('One number, read two ways, beat 2')
@@ -212,11 +219,11 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('button', { name: 'Next beat' })).toBeEnabled()
     })
 
-    test('reaches every control from the keyboard', async ({ page }) => {
+    test('reaches every control from the keyboard', async ({ browserName, page }) => {
       await opened(page, PAGE, width)
       await loaded(page)
       await page.getByRole('button', { name: /^1\. /u }).focus()
-      await page.keyboard.press('Tab')
+      await page.keyboard.press(nextFocus(browserName))
       await expect(page.getByRole('button', { name: /^2\. /u })).toBeFocused()
       await page.keyboard.press('Enter')
       await expect.poll(async () => (await playhead(page)).time).toBeCloseTo(READERS, 0)

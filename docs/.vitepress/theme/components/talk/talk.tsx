@@ -46,6 +46,16 @@ const player = (audio: ReturnType<typeof ref<HTMLAudioElement>>): VNode => (
   </audio>
 )
 
+/** Pan the slide viewport horizontally on ArrowLeft and ArrowRight in every engine. */
+function pan(event: KeyboardEvent): void {
+  const by = event.key === 'ArrowRight' ? 48 : event.key === 'ArrowLeft' ? -48 : 0
+  if (!by) return
+  const box = event.currentTarget as HTMLElement
+  if (box.scrollWidth <= box.clientWidth) return
+  event.preventDefault()
+  box.scrollLeft += by
+}
+
 /**
  * The figure's frame and the controls that step it a beat back or forward,
  * which stand still while the recording plays, over the slide and beat shown.
@@ -58,6 +68,7 @@ const figure = (frame: ReturnType<typeof ref<HTMLElement>>, { playing, shown, st
       <div
         aria-label='Slide'
         class='min-w-0 overflow-x-auto overscroll-x-contain focus-visible:focus-ring'
+        onKeydown={pan}
         role='region'
         tabindex={0}
       >
