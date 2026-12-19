@@ -1,17 +1,20 @@
 """
 Holds `Network`, the fit of every gauge and every pass together, which sets
-each gauge's fitted elevation, each pass's offset, and each pass's tilt from
-the SWOT heights beside the gauges' levels, with the anchors holding the
-zero point, and the fit of the network with each gauge held out in turn.
+each gauge's fitted elevation, each pass's offset, tilt, and optional KaRIn
+half-swath error terms, and optional stream-specific Level 3 minus Level 2
+offsets from the SWOT heights beside the gauges' levels, with the anchors
+holding the zero point, and the fit of the network with each gauge held out
+in turn.
 """
 
 from collections.abc      import Collection, Mapping
 from functools            import cached_property
-from numpy                import arange, array, bincount, concatenate, diag, flatnonzero, full, isfinite, isin, nan
-from numpy                import ndarray, ones, quantile, repeat, split, unique, where, zeros
-from numpy.linalg         import norm
+from numpy                import arange, array, bincount, column_stack, concatenate, einsum, empty, flatnonzero, full
+from numpy                import isfinite, isin, log1p, nan, ndarray, ones, quantile, repeat, trace, unique, where
+from numpy                import zeros
+from numpy.linalg         import LinAlgError, solve as linear_solve
 from numpy.random         import Generator, default_rng
-from polars               import DataFrame, Int64, col, lit
+from polars               import DataFrame, Int64, col, concat, lit, when
 from pydantic             import BaseModel, Field, InstanceOf
 from scipy.linalg         import cho_factor, cho_solve
 from scipy.sparse         import coo_array, csr_array, diags_array, vstack
@@ -22,16 +25,52 @@ from tidemark.analysis.matchup.changes import Changes
 from tidemark.analysis.network.medians import TAILS, weighted_median
 from tidemark.sources.gauges.frames    import KEY
 
+ANDERSON_DEPTH = 5
+"""
+The history window of Type-II Anderson acceleration on Student's t
+reweighting steps.
+"""
+
 FREEDOM = 4
 """
 The degrees of freedom of the Student's t distribution the fit's errors
 follow, which sets how far a bad pass's weight falls.
 """
 
+ITERATIONS = 1_000
+"""
+The most reweightings the fit takes before stopping.
+"""
+
+RIDGE_DELTA = 0.20
+"""
+The standard deviation in meters of the weak Gaussian prior on each
+stream-specific Level 3 minus Level 2 product offset.
+"""
+
+RIDGE_ELEVATION = 1_000.0
+"""
+The standard deviation in meters of the weak prior on each gauge's
+elevation, which leaves a gauge held out no empty column.
+"""
+
+RIDGE_HALF = 0.10
+"""
+The standard deviation in meters of the prior on each pass's KaRIn
+left-versus-right half-swath offset jump.
+"""
+
 RIDGE_OFFSET = 10.0
 """
 The standard deviation in meters of the weak prior holding each pass's
-offset near zero, which leaves a pass crossing one gauge a solution.
+offset unshrunk near zero, which leaves a pass crossing one gauge a
+solution without pulling pass mean offsets toward zero.
+"""
+
+RIDGE_QUADRATIC = 1e-5
+"""
+The standard deviation in meters per square kilometer of the prior on each
+pass's symmetric quadratic baseline dilation term.
 """
 
 RIDGE_TILT = 0.0004
@@ -41,41 +80,54 @@ pass's tilt near zero, 2 cm across 50 km, which keeps a pass crossing one
 fixed gauge from taking its tilt from gauges no anchor reaches.
 """
 
-RIDGE_ELEVATION = 1_000.0
+STREAMS = ("reproc", "forward")
 """
-The standard deviation in meters of the weak prior on each gauge's
-elevation, which leaves a gauge held out no empty column.
+The Level 3 processing streams carrying inter-product offsets relative to
+Level 2.
 """
 
 TOLERANCE = 1e-6
 """
-The change in meters of every elevation under which the fit stops
+The change in meters of every fitted parameter under which the fit stops
 reweighting.
 """
 
-ITERATIONS = 50
-"""
-The most reweightings the fit takes.
-"""
+
+class Solved(NamedTuple):
+    """
+    The parameter vector of one network solve beside its convergence flag,
+    iteration count, and final full-vector parameter step.
+    """
+
+    converged  : bool
+    iterations : int
+    max_delta  : float
+    parameters : ndarray
 
 
 class System(NamedTuple):
     """
     The design of the fit, one row per observation, per prior, and per weak
-    prior, over a column for each gauge era's elevation, each pass's offset,
-    and each pass's tilt.
+    prior, over columns for each gauge era's elevation, each pass's basis
+    terms, and each global inter-product stream offset.
     """
 
-    count    : int
-    cross    : ndarray
-    design   : csr_array
-    eras     : list[tuple[str, int]]
-    kind     : ndarray
-    owner    : ndarray
-    passes   : ndarray
-    response : ndarray
-    sigma    : ndarray
-    stations : list[str]
+    count        : int
+    cross        : ndarray
+    design       : csr_array
+    eras         : list[tuple[str, int]]
+    global_prior : ndarray
+    globals      : ndarray
+    kind         : ndarray
+    multiplier   : ndarray
+    original     : ndarray
+    owner        : ndarray
+    pass_basis   : ndarray
+    pass_prior   : ndarray
+    passes       : ndarray
+    response     : ndarray
+    sigma        : ndarray
+    stations     : list[str]
 
 
 class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -97,13 +149,41 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     `pass_number`, `level` in meters, `cross_track` in kilometers, positive
     to the right of the flight direction, and `scale`, the standard
     deviation in meters of the row's error, beside `time` where sensor
-    changes split a gauge into eras.
+    changes split a gauge into eras. Optional `product`, `stream`,
+    `weight`, and `augmented` columns enable inter-product offsets and
+    half-weighted paired anchor observations.
+    """
+
+    calibrate_priors: bool = False
+    """
+    Whether each bootstrap draw perturbs active anchor prior targets by
+    their survey uncertainties beside resampling whole passes.
     """
 
     changes: Changes = Field(default_factory=Changes.shipped)
     """
     The sensor changes whose end days split a gauge's observations into
     separate elevation eras.
+    """
+
+    sigma_delta: float | None = None
+    """
+    The prior standard deviation in meters on the stream-specific Level 3
+    minus Level 2 offsets, activated only when dual-level paired anchor
+    passes exist in `rows`, or none to leave inter-product offsets out.
+    """
+
+    sigma_half: float | None = None
+    """
+    The prior standard deviation in meters on each pass's KaRIn
+    left-versus-right half-swath offset jump, or none to leave it out.
+    """
+
+    sigma_quad: float | None = None
+    """
+    The prior standard deviation in meters per square kilometer on each
+    pass's opt-in symmetric quadratic baseline dilation term, or none to
+    leave it out.
     """
 
     @cached_property
@@ -131,9 +211,9 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def system(self) -> System:
         """
         Lays the observations, the priors, and the weak priors out as one
-        sparse design over `[elevations, offsets, tilts]`, giving each
-        `(station, era)` pair a sensor change separates its own elevation
-        column.
+        sparse design over `[elevations, pass_basis..., globals]`, giving
+        each `(station, era)` pair a sensor change separates its own
+        elevation column.
         """
         stations = sorted(self.rows[KEY].unique())
         rows     = self.rows.with_columns(
@@ -147,26 +227,77 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     .iter_rows()
             )
         )
-        priors = self.priors.filter(col(KEY).is_in(stations))
-        count  = rows["pass_index"].max() + 1
-        size   = len(eras)
-        groups = {one: index for index, one in enumerate(eras)}
-        s      = array(
+        priors  = self.priors.filter(col(KEY).is_in(stations))
+        anchors = set(priors.filter(col("anchor"))[KEY].to_list())
+        count   = int(rows["pass_index"].max()) + 1
+        size    = len(eras)
+        groups  = {one: index for index, one in enumerate(eras)}
+        s       = array(
             [groups[one] for one in rows.select(KEY, "era").iter_rows()],
             dtype = int
         )
-        p    = rows["pass_index"].to_numpy().astype(int)
-        x    = rows["cross_track"].to_numpy()
-        n    = len(rows)
+        p = rows["pass_index"].to_numpy().astype(int)
+        x = rows["cross_track"].to_numpy().astype(float)
+        n = len(rows)
+
+        basis_cols = [ones(n, dtype=float), x]
+        pass_sigma = [RIDGE_OFFSET, RIDGE_TILT]
+
+        if self.sigma_half is not None:
+            basis_cols.append((x > 0.0).astype(float))
+            pass_sigma.append(self.sigma_half)
+
+        if self.sigma_quad is not None:
+            basis_cols.append(x ** 2)
+            pass_sigma.append(self.sigma_quad)
+
+        pass_basis = column_stack(basis_cols)
+        degree     = pass_basis.shape[1]
+
+        has_paired_anchors = (
+            self.sigma_delta is not None
+            and "product"        in rows.columns
+            and "stream"         in rows.columns
+            and not (
+                rows.filter(col(KEY).is_in(anchors), col("product").is_in(["l2", "l3"]))
+                    .group_by(KEY, "cycle_number", "pass_number")
+                    .agg(products=col("product").n_unique())
+                    .filter(col("products") >= 2)
+                    .is_empty()
+            )
+        )
+
+        if has_paired_anchors:
+            products    = array(rows["product"].to_list())
+            streams     = array(rows["stream"].to_list())
+            globals_mat = column_stack(
+                [
+                    ((products == "l3") & (streams == stream)).astype(float)
+                    for stream in STREAMS
+                ]
+            )
+            global_sigma = [self.sigma_delta] * len(STREAMS)
+            global_prior = full(len(STREAMS), self.sigma_delta ** -2, dtype=float)
+        else:
+            globals_mat  = zeros((n, 0), dtype=float)
+            global_sigma = []
+            global_prior = zeros(0, dtype=float)
+
+        global_count = globals_mat.shape[1]
+        columns      = size + degree * count + global_count
+
+        values  = [ones(n, dtype=float), *(pass_basis[:, d] for d in range(degree))]
+        row_idx = [arange(n)] * (1 + degree)
+        col_idx = [s, *(size + d * count + p for d in range(degree))]
+
+        for k in range(global_count):
+            values.append(globals_mat[:, k])
+            row_idx.append(arange(n))
+            col_idx.append(full(n, size + degree * count + k, dtype=int))
+
         data = coo_array(
-            (
-                concatenate([ones(n), ones(n), x]),
-                (
-                    concatenate([arange(n)] * 3),
-                    concatenate([s, size + p, size + count + p])
-                )
-            ),
-            shape = (n, size + 2 * count)
+            (concatenate(values), (concatenate(row_idx), concatenate(col_idx))),
+            shape = (n, columns)
         )
         by_station: dict[str, list[int]] = {one: [] for one in stations}
 
@@ -185,39 +316,51 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         owned = array([index for index, _, _ in owned_rows], dtype=int)
         known = coo_array(
             (ones(len(owned)), (arange(len(owned)), owned)),
-            shape = (len(owned), size + 2 * count)
+            shape = (len(owned), columns)
         )
-        weak  = diags_array(ones(size + 2 * count), format="coo")
+        weak  = diags_array(ones(columns), format="coo")
         sigma = concatenate(
             [
-                rows["scale"].to_numpy(),
+                rows["scale"].to_numpy().astype(float),
                 array([sigma for _, _, sigma in owned_rows], dtype=float),
                 repeat(
-                    [RIDGE_ELEVATION, RIDGE_OFFSET, RIDGE_TILT],
-                    [size, count, count]
+                    [RIDGE_ELEVATION, *pass_sigma, *global_sigma],
+                    [size, *[count] * degree, *[1] * global_count]
                 )
             ]
         )
+        multiplier = (
+            rows["weight"].to_numpy().astype(float)
+            if "weight" in rows.columns
+            else ones(n, dtype=float)
+        )
+        original = (
+            ~rows["augmented"].to_numpy().astype(bool)
+            if "augmented" in rows.columns
+            else ones(n, dtype=bool)
+        )
 
         return System(
-            count  = count,
-            cross  = concatenate([x, zeros(len(owned) + size + 2 * count)]),
-            design = vstack([data, known, weak], format="csr"),
-            eras   = eras,
-            kind   = concatenate(
-                [
-                    zeros(n, dtype=int),
-                    ones(len(owned), dtype=int),
-                    full(size + 2 * count, 2)
-                ]
+            count        = count,
+            cross        = concatenate([x, zeros(len(owned) + columns)]),
+            design       = vstack([data, known, weak], format="csr"),
+            eras         = eras,
+            global_prior = global_prior,
+            globals      = globals_mat,
+            kind         = concatenate(
+                [zeros(n, dtype=int), ones(len(owned), dtype=int), full(columns, 2)]
             ),
-            owner    = concatenate([s, owned, full(size + 2 * count, -1)]),
-            passes   = concatenate([p, full(len(owned) + size + 2 * count, -1)]),
-            response = concatenate(
+            multiplier = multiplier,
+            original   = original,
+            owner      = concatenate([s, owned, full(columns, -1)]),
+            pass_basis = pass_basis,
+            pass_prior = array([one ** -2 for one in pass_sigma], dtype=float),
+            passes     = concatenate([p, full(len(owned) + columns, -1)]),
+            response   = concatenate(
                 [
-                    rows["level"].to_numpy(),
+                    rows["level"].to_numpy().astype(float),
                     array([elevation for _, elevation, _ in owned_rows], dtype=float),
-                    zeros(size + 2 * count)
+                    zeros(columns)
                 ]
             ),
             sigma    = sigma,
@@ -238,10 +381,32 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if one == station or place is not None and places.get(one) == place
         ]
 
+    def deltas(self, parameters: ndarray | None = None) -> frozendict[str, float]:
+        """
+        Reads the fitted Level 3 minus Level 2 stream offsets in meters from
+        `parameters`, or from a fresh point solve where none is given.
+        """
+        system = self.system
+        count  = system.globals.shape[1]
+
+        if not count:
+            return frozendict()
+
+        solved = self.solve() if parameters is None else parameters
+        start  = len(system.eras) + system.pass_basis.shape[1] * system.count
+
+        return frozendict(
+            {
+                stream: float(solved[start + index])
+                for index, stream in enumerate(STREAMS[:count])
+            }
+        )
+
     def fit(self, resamples: int, seed: int) -> DataFrame:
         """
-        Fits the network, with an interval on each elevation from fitting it
-        again over `resamples` draws of the passes with replacement.
+        Fits the network, with an interval on each elevation from fitting
+        it again over `resamples` draws of the passes with replacement, and
+        parametric anchor prior draws where `calibrate_priors` is set.
 
         Returns:
             One row per gauge holding `elevation`, empty where no anchor
@@ -249,12 +414,20 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             and `high` ends, its `passes`, whether it is an `anchor`, and
             whether it is `placed`.
         """
-        system = self.system
-        latest = self.latest
-        rng    = default_rng(seed)
-        draws  = array(
+        system      = self.system
+        latest      = self.latest
+        prior_sigma = system.sigma[system.kind == 1]
+        rng         = default_rng(seed)
+        draws       = array(
             [
-                self.solve(resample(count=system.count, rng=rng))[latest]
+                self.solve(
+                    resample(count=system.count, rng=rng),
+                    prior_shift = (
+                        rng.normal(0.0, prior_sigma)
+                        if self.calibrate_priors
+                        else None
+                    )
+                )[latest]
                 for _ in range(resamples)
             ]
         )
@@ -265,33 +438,37 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def held(
         self,
         *,
-        counts : ndarray | None,
-        skip   : Collection[str],
-        used   : ndarray
+        counts      : ndarray | None,
+        skip        : Collection[str],
+        used        : ndarray,
+        prior_shift : ndarray | None = None
     ) -> float:
         """
         Reads one held-out gauge's elevation under the passes `counts`
         draws, the weighted median over the passes `used` marks of the level
-        less the offset and tilt the fit without the gauges `skip` names
-        gives, empty where no drawn pass is left.
+        less the pass error terms and product offset the fit without the
+        gauges `skip` names gives, empty where no drawn pass is left.
         """
         system = self.system
         size   = len(system.eras)
-        theta  = self.solve(counts, skip=skip)
-        passed = system.passes[used]
+        degree = system.pass_basis.shape[1]
+        theta  = self.solve(counts, prior_shift=prior_shift, skip=skip)
         weight = self.weight(counts, used)
 
         if not weight.any():
             return nan
 
-        return float(
-            weighted_median(
-                system.response[used]
-                - theta[size + passed]
-                - theta[size + system.count + passed] * system.cross[used],
-                weight
-            )
+        obs    = flatnonzero(used)
+        passed = system.passes[obs]
+        terms  = sum(
+            theta[size + d * system.count + passed] * system.pass_basis[obs, d]
+            for d in range(degree)
         )
+
+        if system.globals.shape[1] > 0:
+            terms = terms + system.globals[obs] @ theta[size + degree * system.count :]
+
+        return float(weighted_median(system.response[obs] - terms, weight))
 
     def held_out(
         self,
@@ -303,10 +480,9 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Fits the network with each gauge held out in turn, along with
         every gauge `places` puts at its place, and reads the held gauge's
-        elevation from its own passes beside the offsets and tilts the
-        rest give those passes, as the weighted median of their level less
-        that offset and tilt, with an interval from drawing the passes
-        `resamples` times.
+        elevation from its own passes beside the pass terms and product
+        offsets the rest give those passes, with an interval from drawing
+        the passes `resamples` times.
 
         Args:
             references: One row per gauge holding `station` and the
@@ -324,9 +500,10 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             `elevation`, `low`, `high`, `reference`, `passes`, and `covered`,
             whether the reference falls inside the interval.
         """
-        system = self.system
-        rows   = []
-        known  = dict(references.select(KEY, "elevation").iter_rows())
+        system      = self.system
+        prior_sigma = system.sigma[system.kind == 1]
+        rows        = []
+        known       = dict(references.select(KEY, "elevation").iter_rows())
 
         for station in system.stations:
             if station not in known:
@@ -342,9 +519,14 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             draws = array(
                 [
                     self.held(
-                        skip   = skip,
-                        used   = used,
-                        counts = resample(count=system.count, rng=rng)
+                        counts      = resample(count=system.count, rng=rng),
+                        prior_shift = (
+                            rng.normal(0.0, prior_sigma)
+                            if self.calibrate_priors
+                            else None
+                        ),
+                        skip = skip,
+                        used = used
                     )
                     for _ in range(resamples)
                 ]
@@ -352,13 +534,13 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             low, high = quantile(draws[isfinite(draws)], TAILS)
             rows.append(
                 {
-                    "reference" : known[station],
                     "covered"   : bool(low <= known[station] <= high),
                     "elevation" : self.held(counts=None, skip=skip, used=used),
                     "high"      : float(high),
                     "low"       : float(low),
-                    KEY         : station,
-                    "passes"    : int(used.sum())
+                    "passes"    : int(used.sum()),
+                    "reference" : known[station],
+                    KEY         : station
                 }
             )
 
@@ -377,6 +559,67 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if station in names
         ]
 
+    @classmethod
+    def paired(
+        cls,
+        *,
+        anchors   : Collection[str],
+        primary   : DataFrame,
+        secondary : DataFrame
+    ) -> DataFrame:
+        """
+        Pairs each anchor's Level 3 pass in `primary` with its matching
+        Level 2 pass in `secondary`, weighting each row of a paired pass
+        by half so total anchor weight stays unchanged while marking added
+        Level 2 rows as `augmented` and leaving all target rows untouched.
+        """
+        keys  = [KEY, "cycle_number", "pass_number"]
+        carry = (
+            [*keys, "time"]
+            if "time" in primary.columns and "time" not in secondary.columns
+            else keys
+        )
+        matched = (
+            primary.filter(col(KEY).is_in(set(anchors)), col("product") == "l3")
+                   .select(*carry)
+                   .join(
+                       secondary.filter(col("product") == "l2"),
+                       on = keys
+                   )
+        )
+
+        if matched.is_empty():
+            return primary.with_columns(
+                augmented = lit(False),
+                weight    = lit(1.0)
+            )
+
+        original = (
+            primary.join(
+                matched.select(*keys, _paired=lit(True)),
+                how = "left",
+                on  = keys
+            )
+                   .with_columns(
+                       augmented = lit(False),
+                       weight    = (
+                           when(col("_paired").fill_null(False))
+                           .then(lit(0.5))
+                           .otherwise(lit(1.0))
+                       )
+                   )
+                   .drop("_paired")
+        )
+        added = (
+            matched.select(primary.columns)
+                   .with_columns(augmented=lit(True), weight=lit(0.5))
+        )
+
+        return concat([original, added], how="vertical").sort(
+            *keys,
+            "product"
+        )
+
     def reached(self, skip: Collection[int] = ()) -> ndarray:
         """
         Marks each gauge era, then each pass, in the order `system` names
@@ -388,10 +631,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         size   = len(system.eras)
         kept   = (system.kind == 0) & ~isin(system.owner, list(skip))
         graph  = coo_array(
-            (
-                ones(kept.sum()),
-                (system.owner[kept], size + system.passes[kept])
-            ),
+            (ones(kept.sum()), (system.owner[kept], size + system.passes[kept])),
             shape = (size + system.count,) * 2
         )
         _, labels = connected_components(graph, directed=False)
@@ -414,152 +654,323 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         return DataFrame(
             {
-                "placed"    : self.placed,
                 "anchor"    : [one in anchors for one in system.stations],
                 "elevation" : where(self.placed, elevation, nan),
                 "high"      : where(self.placed, high, nan),
                 "low"       : where(self.placed, low, nan),
                 "passes"    : bincount(
-                    system.owner[system.kind == 0],
+                    system.owner[system.kind == 0][system.original],
                     minlength = len(system.eras)
                 )[self.latest],
+                "placed"    : self.placed,
                 KEY         : system.stations
             }
         )
 
     def solve(
         self,
-        counts : ndarray | None  = None,
-        skip   : Collection[str] = ()
+        counts      : ndarray | None  = None,
+        skip        : Collection[str] = (),
+        *,
+        prior_shift : ndarray | None  = None
     ) -> ndarray:
         """
-        Fits the network by Student's t reweighted least squares, each pass
-        counting `counts` times and the observations and priors of every era
-        of the gauges `skip` names left out.
+        Fits the network by safeguarded Type-II Anderson-accelerated
+        Student's t reweighted least squares, each pass counting `counts`
+        times and the observations and priors of every era of the gauges
+        `skip` names left out.
 
         Returns:
-            The per-era elevations, offsets, and tilts in the order `system`
-            sets.
+            The per-era elevations, pass basis parameters, and optional
+            global offsets in the order `system` sets.
         """
-        system       = self.system
-        size         = len(system.eras)
-        data         = system.kind == 0
-        prior        = system.kind == 1
-        gone         = isin(arange(size), self.indices(skip))
-        base         = where(gone[system.owner[data]], 0, self.weight(counts, data))
-        live         = base > 0
-        kept         = flatnonzero(data)[live]
-        owner        = system.owner[kept]
-        sigma        = system.sigma[kept]
-        cross        = system.cross[kept]
-        level        = system.response[kept]
-        base         = base[live]
+        return self.solved(
+            counts,
+            prior_shift = prior_shift,
+            skip        = skip
+        ).parameters
+
+    def solved(
+        self,
+        counts      : ndarray | None  = None,
+        skip        : Collection[str] = (),
+        *,
+        prior_shift : ndarray | None  = None
+    ) -> Solved:
+        """
+        Fits the network by safeguarded Type-II Anderson-accelerated
+        Student's t reweighted least squares, safeguarding exact negative
+        log-posterior decrease and checking full-vector convergence across
+        per-era elevations, global offsets, and active pass parameters.
+
+        Returns:
+            The converged parameters beside their convergence status,
+            iteration count, and final full-vector step size.
+        """
+        system    = self.system
+        size      = len(system.eras)
+        degree    = system.pass_basis.shape[1]
+        k         = system.globals.shape[1]
+        dim       = size + k
+        data      = system.kind == 0
+        prior     = system.kind == 1
+        gone      = isin(arange(size), self.indices(skip))
+        pass_mult = (
+            ones(int(data.sum()), dtype=float)
+            if counts is None
+            else counts[system.passes[data]].astype(float)
+        )
+        row_mult = where(gone[system.owner[data]], 0.0, pass_mult * system.multiplier)
+        base_all = row_mult / system.sigma[data] ** 2
+        live     = base_all > 0
+        kept     = flatnonzero(data)[live]
+        owner    = system.owner[kept]
+        sigma    = system.sigma[kept]
+        basis    = system.pass_basis[live]
+        glob     = system.globals[live]
+        level    = system.response[kept]
+        mult     = row_mult[live]
+        base     = base_all[live]
         seen, passes = unique(system.passes[kept], return_inverse=True)
         count        = len(seen)
         cell         = owner * count + passes
         known        = system.owner[prior]
-        anchor       = where(gone[known], 0, 1 / system.sigma[prior] ** 2)
-        pinned       = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
-        pulled       = bincount(known, anchor * system.response[prior], minlength=size)
+        target       = (
+            system.response[prior]
+            if prior_shift is None
+            else system.response[prior] + prior_shift
+        )
+        anchor        = where(gone[known], 0.0, 1.0 / system.sigma[prior] ** 2)
+        pinned        = zeros(dim, dtype=float)
+        pinned[:size] = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
 
-        def fit(robust: ndarray) -> ndarray:
+        if k > 0:
+            pinned[size:] = system.global_prior
+
+        pulled        = zeros(dim, dtype=float)
+        pulled[:size] = bincount(known, anchor * target, minlength=size)
+        station_idx   = arange(size)
+
+        def fit(robust: ndarray) -> tuple[ndarray, ndarray]:
             """
             Solves the normal equations with each row's weight scaled by
-            `robust`, eliminating each pass's offset and tilt in closed form
-            before solving for the elevations.
+            `robust`, eliminating each active pass's basis in closed form
+            before solving the reduced Schur complement.
             """
             weight = base * robust
-            lean   = weight * cross
-            a      = bincount(passes, weight, minlength=count) + RIDGE_OFFSET ** -2
-            b      = bincount(passes, lean, minlength=count)
-            c      = bincount(passes, lean * cross, minlength=count) + RIDGE_TILT ** -2
-            det    = a * c - b * b
-            e0     = bincount(cell, weight, minlength=size * count).reshape(size, count)
-            e1     = bincount(cell, lean, minlength=size * count).reshape(size, count)
-            r0     = bincount(passes, weight * level, minlength=count)
-            r1     = bincount(passes, lean * level, minlength=count)
-            f0     = (c * e0 - b * e1) / det
-            f1     = (a * e1 - b * e0) / det
-            moved  = cho_solve(
-                cho_factor(
-                    diag(bincount(owner, weight, minlength=size) + pinned)
-                    - f0 @ e0.T
-                    - f1 @ e1.T
-                ),
-                bincount(
+            matrix = zeros((dim, dim), dtype=float)
+            matrix[station_idx, station_idx] = (
+                bincount(owner, weight, minlength=size) + pinned[:size]
+            )
+            rhs        = zeros(dim, dtype=float)
+            rhs[:size] = bincount(owner, weight * level, minlength=size) + pulled[:size]
+
+            for index in range(k):
+                weighted = weight * glob[:, index]
+                matrix[station_idx, size + index] = bincount(
                     owner,
-                    weight * level,
+                    weighted,
                     minlength = size
-                ) + pulled - f0 @ r0 - f1 @ r1
-            )
-            g0 = r0 - e0.T @ moved
-            g1 = r1 - e1.T @ moved
-
-            return concatenate(
-                [moved, (c * g0 - b * g1) / det, (a * g1 - b * g0) / det]
-            )
-
-        def step(theta: ndarray) -> ndarray:
-            """
-            Reweighs each row by the Student's t weight of its residual
-            under `theta` and fits again.
-            """
-            moved, offset, tilt = split(theta, [size, size + count])
-
-            return fit(
-                (FREEDOM + 1) / (
-                    FREEDOM + (
-                        (level - moved[owner] - offset[passes] - tilt[passes] * cross)
-                        / sigma
-                    ) ** 2
                 )
+                matrix[size + index, station_idx] = matrix[station_idx, size + index]
+                rhs[size + index]                 = float((weighted * level).sum())
+
+                for other in range(index, k):
+                    entry = float((weighted * glob[:, other]).sum())
+                    if index == other:
+                        entry += pinned[size + index]
+                    matrix[size + index, size + other] = entry
+                    matrix[size + other, size + index] = entry
+
+            if count == 0:
+                return cho_solve(cho_factor(matrix), rhs), empty((0, degree))
+
+            gram = zeros((count, degree, degree), dtype=float)
+
+            for first in range(degree):
+                gram[:, first, first] = (
+                    bincount(
+                        passes,
+                        weight * basis[:, first] * basis[:, first],
+                        minlength = count
+                    )
+                    + system.pass_prior[first]
+                )
+                for second in range(first + 1, degree):
+                    cross = bincount(
+                        passes,
+                        weight * basis[:, first] * basis[:, second],
+                        minlength = count
+                    )
+                    gram[:, first, second] = cross
+                    gram[:, second, first] = cross
+
+            coupling = zeros((count, degree, dim), dtype=float)
+            pass_rhs = zeros((count, degree), dtype=float)
+
+            for first in range(degree):
+                weighted           = weight * basis[:, first]
+                pass_rhs[:, first] = bincount(passes, weighted * level, minlength=count)
+                coupling[:, first, :size] = (
+                    bincount(cell, weighted, minlength=size * count)
+                    .reshape(size, count)
+                    .T
+                )
+                for index in range(k):
+                    coupling[:, first, size + index] = bincount(
+                        passes,
+                        weighted * glob[:, index],
+                        minlength = count
+                    )
+
+            reduced = linear_solve(
+                gram,
+                concatenate([coupling, pass_rhs[:, :, None]], axis=2)
+            )
+            factor = reduced[:, :, :dim]
+            solved = reduced[:, :, dim]
+            schur  = matrix - einsum("pdm,pdn->mn", coupling, factor)
+            schur  = 0.5 * (schur + schur.T)
+            moved  = cho_solve(
+                cho_factor(schur),
+                rhs - einsum("pdm,pd->m", coupling, solved)
             )
 
-        def settled(new: ndarray, old: ndarray) -> bool:
+            return moved, solved - einsum("pdm,m->pd", factor, moved)
+
+        def scaled_sq(eta: ndarray, theta: ndarray) -> ndarray:
             """
-            Tells whether every elevation moved less than `TOLERANCE`
-            between `old` and `new`.
+            Computes the squared standardized residuals under `theta` and
+            `eta`.
             """
-            return abs(new[:size] - old[:size]).max(initial=0) < TOLERANCE
+            fitted = theta[owner] + einsum("ij,ij->i", basis, eta[passes])
 
-        theta = fit(ones(len(base)))
+            if k > 0:
+                fitted = fitted + glob @ theta[size:]
 
-        for _ in range(ITERATIONS // 3):
-            first = step(theta)
+            return ((level - fitted) / sigma) ** 2
 
-            if settled(first, theta):
-                theta = first
+        def objective(eta: ndarray, sq: ndarray, theta: ndarray) -> float:
+            """
+            Evaluates the exact Student's t negative log-posterior.
+            """
+            data_term = 0.5 * (FREEDOM + 1.0) * float(
+                (mult * log1p(sq / FREEDOM)).sum()
+            )
+            elev_term = 0.5 * RIDGE_ELEVATION ** -2 * float((theta[:size] ** 2).sum())
+            glob_term = (
+                0.5 * float((system.global_prior * theta[size:] ** 2).sum())
+                if k > 0
+                else 0.0
+            )
+            anchor_term = 0.5 * float((anchor * (theta[known] - target) ** 2).sum())
+            pass_term   = 0.5 * float((eta ** 2 * system.pass_prior[None, :]).sum())
+
+            return data_term + elev_term + glob_term + anchor_term + pass_term
+
+        robust     = ones(len(base), dtype=float)
+        theta      = zeros(dim, dtype=float)
+        eta        = zeros((count, degree), dtype=float)
+        hist_x     = []
+        hist_f     = []
+        iterations = 0
+        max_delta  = float("inf")
+        converged  = False
+
+        for iteration in range(1, ITERATIONS + 1):
+            iterations         = iteration
+            new_theta, new_eta = fit(robust)
+            max_delta          = max(
+                float(abs(new_theta - theta).max(initial=0.0)),
+                float(abs(new_eta - eta).max(initial=0.0))
+            )
+
+            if max_delta < TOLERANCE:
+                theta, eta = new_theta, new_eta
+                converged  = True
                 break
 
-            second = step(first)
+            accepted = False
 
-            if settled(second, first):
-                theta = second
-                break
+            if iteration >= 2:
+                x_cur  = concatenate([theta, eta.ravel()])
+                x_irls = concatenate([new_theta, new_eta.ravel()])
+                f_cur  = x_irls - x_cur
+                hist_x.append(x_cur)
+                hist_f.append(f_cur)
 
-            move  = first - theta
-            bend  = second - 2 * first + theta
-            alpha = max(1, norm(move) / norm(bend)) if bend.any() else 1
-            theta = step(theta + 2 * alpha * move + alpha ** 2 * bend)
+                if len(hist_x) > ANDERSON_DEPTH + 1:
+                    hist_x.pop(0)
+                    hist_f.pop(0)
 
-        out = zeros(size + 2 * system.count)
-        out[concatenate(
-            [arange(size), size + seen, size + system.count + seen]
-        )] = theta
+                if len(hist_x) >= 2:
+                    width  = len(hist_x) - 1
+                    diff_f = column_stack(
+                        [hist_f[index + 1] - hist_f[index] for index in range(width)]
+                    )
+                    diff_x = column_stack(
+                        [hist_x[index + 1] - hist_x[index] for index in range(width)]
+                    )
+                    gram = diff_f.T @ diff_f
+                    reg  = 1e-10 * (float(trace(gram)) / width + 1e-12)
+                    gram[arange(width), arange(width)] += reg
 
-        return out
+                    try:
+                        gamma    = linear_solve(gram, diff_f.T @ f_cur)
+                        x_aa     = x_irls - (diff_x + diff_f) @ gamma
+                        aa_theta = x_aa[:dim]
+                        aa_eta   = x_aa[dim:].reshape(count, degree)
+                        sq_irls  = scaled_sq(new_eta, new_theta)
+                        sq_aa    = scaled_sq(aa_eta, aa_theta)
+                        obj_irls = objective(new_eta, sq_irls, new_theta)
+                        obj_aa   = objective(aa_eta, sq_aa, aa_theta)
+
+                        if isfinite(obj_aa) and obj_aa <= obj_irls + 1e-12:
+                            theta, eta = aa_theta, aa_eta
+                            robust     = (FREEDOM + 1.0) / (FREEDOM + sq_aa)
+                            accepted   = True
+                    except LinAlgError:
+                        accepted = False
+
+            if not accepted:
+                theta, eta = new_theta, new_eta
+                robust     = (FREEDOM + 1.0) / (FREEDOM + scaled_sq(eta, theta))
+
+                if len(hist_x) >= 2:
+                    hist_x.clear()
+                    hist_f.clear()
+
+        out        = zeros(size + degree * system.count + k, dtype=float)
+        out[:size] = theta[:size]
+
+        for first in range(degree):
+            out[size + first * system.count + seen] = eta[:, first]
+
+        if k > 0:
+            out[size + degree * system.count :] = theta[size:]
+
+        return Solved(
+            converged  = converged,
+            iterations = iterations,
+            max_delta  = max_delta,
+            parameters = out
+        )
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
-        Marks each row of `system` that reads `station` held out, being its
-        latest era's observations on a pass some gauge not held out with
-        it also observes, that still reach an anchor once every era of the
-        gauges held out with it is left out.
+        Marks each primary row of `system` that reads `station` held out,
+        being its latest era's non-augmented observations on a pass some
+        gauge not held out with it also observes, that still reach an anchor
+        once every era of the gauges held out with it is left out.
         """
-        system = self.system
-        away   = self.indices(self.away(places=places, station=station))
-        data   = system.kind == 0
-        own    = data & (system.owner == self.latest[system.stations.index(station)])
+        system        = self.system
+        away          = self.indices(self.away(places=places, station=station))
+        data          = system.kind == 0
+        primary       = zeros(len(system.kind), dtype=bool)
+        primary[data] = system.original
+        own           = primary & (
+            system.owner == self.latest[system.stations.index(station)]
+        )
         others = data & ~isin(system.owner, away)
         shared = bincount(system.passes[others], minlength=system.count) > 0
         passes = where(system.passes < 0, 0, system.passes)
@@ -583,4 +994,3 @@ def resample(*, count: int, rng: Generator) -> ndarray:
     Draws `count` passes with replacement, as how many times each is drawn.
     """
     return bincount(rng.integers(count, size=count), minlength=count)
-

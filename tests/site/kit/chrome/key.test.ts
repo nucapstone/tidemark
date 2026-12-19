@@ -40,7 +40,7 @@ describe('the key in a chart’s corner', () => {
   it('stands in the corner its chart names, as a list a screen reader announces', () => {
     const key = keyed()
     expect([key.classes(), key.attributes('role'), key.attributes('aria-label')])
-      .toStrictEqual([['tm-mark-key', 'tm-chart-corner'], 'list', 'What each mark stands for'])
+      .toStrictEqual([expect.arrayContaining(['tm-mark-key', 'tm-chart-corner']), 'list', 'What each mark stands for'])
   })
 
   it('names each mark it stacks, in the order the chart gives them', () => {
@@ -63,12 +63,20 @@ describe('the key in a chart’s corner', () => {
     expect(worded!.attributes('style')).toBe('--tm-mark-ink: var(--tr-sand); --tm-mark-word: var(--tm-cashmere-text);')
   })
 
-  it('sets a mark drawn from markup at the size a key sets it', () => {
+  it('sets a mark drawn from markup or a node at the size a key sets it', () => {
     expect(keyed().get('.tm-mark-key-mark').html()).toContain('viewBox="0 0 18 18"')
+    const rendered = mount(defineComponent({ setup: () => () => drawn(h('svg', { viewBox: '0 0 18 18' })) }))
+    expect(rendered.classes('tm-mark-key-mark')).toBe(true)
+    expect(rendered.html()).toContain('viewBox="0 0 18 18"')
   })
 })
 
 describe('a key set out in tiles', () => {
+  it('rings a focused tile in the paint of its own marks only on keyboard focus', () => {
+    expect(tiled().get('.tm-key-tile').classes()).toEqual(expect.arrayContaining([
+      'focus-visible:before:border-2', 'focus-visible:before:border-key-hue', 'focus-visible:before:opacity-100'
+    ]))
+  })
   it('sets every entry out as a tile in the order given, each a stop for the keyboard naming its entry', () => {
     expect(tiled().findAll('.tm-key-tile').map(tile => [tile.attributes('data-entry'), tile.attributes('tabindex')]))
       .toStrictEqual([['station', '0'], ['pass_number', '0']])

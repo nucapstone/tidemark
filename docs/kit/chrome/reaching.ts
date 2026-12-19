@@ -56,6 +56,20 @@ export class Reach<T> {
 }
 
 /**
+ * Runs `act` on Enter or Space, preventing the page from scrolling on Space,
+ * for an interactive SVG mark carrying `role='button'` that receives no native
+ * button activation.
+ *
+ * Args:
+ *   act: What a press of Enter or Space does.
+ */
+export const onPressKey = (act: (event: KeyboardEvent) => void) => (event: KeyboardEvent): void => {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  act(event)
+}
+
+/**
  * The mark a pointer or a focus fell inside, which carries what the drawing
  * wrote on it. An event target is typed as an `EventTarget`, which carries no
  * `closest` until it is known to be an element.

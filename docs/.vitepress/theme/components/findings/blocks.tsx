@@ -1,4 +1,4 @@
-import type { Reach } from '@tidemark/kit/chrome'
+import { type Reach, onPressKey } from '@tidemark/kit/chrome'
 import type { VNode } from 'vue'
 
 import { FATE_TOTALS, SQUARES, type Fate } from '../../../lib/shared/findings/coverage.ts'
@@ -86,7 +86,7 @@ function hitOf(reach: Reach<Fate>, fate: Fate, [x, y, w, h]: readonly [number, n
       {...reach.marks(fate)}
       aria-label={`${counted(FATE_TOTALS[fate])} looks ${FATED_AS[fate].says}`}
       class='cursor-pointer outline-none focus-visible:[&>rect]:stroke-link' data-fate={fate} role='button' tabindex={0}
-      onKeydown={(event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); reach.picked.value = fate } }}
+      onKeydown={onPressKey(() => { reach.picked.value = fate })}
     >
       <rect class='fill-transparent stroke-transparent stroke-2' height={tall} rx={3} width={wide} x={x - (wide - w) / 2} y={y - (tall - h) / 2} />
     </g>

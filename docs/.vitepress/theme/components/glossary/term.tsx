@@ -2,7 +2,7 @@ import { Card }     from '@tidemark/kit/chrome'
 import { PAUSES }   from '@tidemark/kit/drawing'
 import { tv }       from 'tailwind-variants/lite'
 import { withBase } from 'vitepress'
-import { type VNode, computed, defineComponent, ref, withKeys } from 'vue'
+import { type VNode, computed, defineComponent, ref } from 'vue'
 
 import { GLOSSARY, GLOSSARY_TERM } from '../../../lib/glossary/entries.ts'
 import type { Entry }              from '../../../lib/shared/site/content-schemas.ts'
@@ -97,7 +97,6 @@ export const GlossaryTerm = defineComponent({
           class={PARTS.term()}
           onBlur={card.release}
           onFocus={show}
-          onKeydown={withKeys(card.release, ['esc'])}
           onPointerenter={show}
           onPointerleave={card.release}
           ref={word}

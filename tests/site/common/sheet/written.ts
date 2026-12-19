@@ -17,15 +17,21 @@ export const WRITTEN: readonly { css: string, name: string }[] = [STYLES, KIT]
     .map(name => ({ css: fs.readFileSync(new URL(name, root), 'utf8'), name })))
 
 /**
+ * Expands static Tailwind `@utility <name>` blocks into plain class rules so
+ * lightningcss reads their declarations alongside regular rules.
+ */
+const utilitiesOf = (css: string): string => css.replaceAll(/@utility\s+([a-z0-9-]+)\s*\{/gu, '.$1 {')
+
+/**
  * Every sheet `WRITTEN` holds, read as one.
  */
-export const SHEETS = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
+export const SHEETS = Sheet.read(WRITTEN.map(sheet => utilitiesOf(sheet.css)).join('\n'))
 
 /**
  * Every sheet the site serves, the drawings' own rules among them, flattened
  * as one text a page's style element holds.
  */
-export const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => sheet.css)].join('\n'))
+export const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => utilitiesOf(sheet.css))].join('\n'))
 
 /**
  * The selector of each rule in a sheet's own text that declares both
@@ -54,4 +60,4 @@ export function foldedIn(css: string): string[] {
  * The sheet under `theme/styles/` or `docs/kit/styles/` at `name`, its path
  * there, as `Sheet` reads it.
  */
-export const sheetAt = (name: string): Sheet => Sheet.read(WRITTEN.find(sheet => sheet.name === name)!.css)
+export const sheetAt = (name: string): Sheet => Sheet.read(utilitiesOf(WRITTEN.find(sheet => sheet.name === name)!.css))

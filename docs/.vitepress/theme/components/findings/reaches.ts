@@ -1,4 +1,4 @@
-import { Reach, reaching, touching } from '@tidemark/kit/chrome'
+import { Reach, onPressKey, reaching, touching, usePinned } from '@tidemark/kit/chrome'
 import * as svg                      from '@tidemark/kit/drawing'
 import { useMotion }                 from '@tidemark/kit/motion'
 import { usePreferredReducedMotion } from '@vueuse/core'
@@ -58,11 +58,7 @@ const marksOf = (box: Box, reach: Reach<Ridge | null>, ringed: ShallowRef<Ridge 
       reach.hold(gauge)
       clearOfBar(box, row)
     },
-    'onKeydown'      : (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return
-      event.preventDefault()
-      toggle()
-    },
+    'onKeydown'      : onPressKey(toggle),
     'onPointerenter' : (event: PointerEvent) => { if (!touching(event)) reach.hold(gauge) },
     'onPointerleave' : (event: PointerEvent) => { if (!touching(event)) reach.release() },
     'role'           : 'button',
@@ -75,10 +71,10 @@ const marksOf = (box: Box, reach: Reach<Ridge | null>, ringed: ShallowRef<Ridge 
  * and the bar clearing the pick.
  */
 function useReached(box: Box): Reached {
-  const reach  = new Reach<Ridge | null>(shallowRef(null))
-  const ringed = shallowRef<Ridge | null>(null)
-  const navTop = ref(0)
-  const opened = ref(false)
+  const reach           = new Reach<Ridge | null>(shallowRef(null))
+  const ringed          = shallowRef<Ridge | null>(null)
+  const { top: navTop } = usePinned(box)
+  const opened          = ref(false)
 
   const clear   = (): void => {
     reach.pointing.value = null
@@ -90,7 +86,6 @@ function useReached(box: Box): Reached {
   }
 
   onMounted(() => {
-    navTop.value = document.querySelector('.VPNav')?.clientHeight ?? 0
     document.addEventListener('keydown', keyed)
     document.addEventListener('pointerdown', outside)
   })
