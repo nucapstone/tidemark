@@ -43,7 +43,6 @@ def test_a_line_names_each_banned_mark_and_word(
     [
         param("At ~/Documents/x", ["~/Documents/"], id="documents"),
         param("At ~/Projects/x", ["~/Projects/"], id="projects"),
-        param("At ~/.claude/x", ["~/.claude/"], id="configuration"),
         param("At /Users/me/x", ["/Users/"], id="home"),
         param("At docs/boards/x", ["docs/boards/"], id="boards"),
         param("At docs/class/x", ["docs/class/"], id="class"),

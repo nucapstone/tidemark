@@ -4,7 +4,6 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Scour the site for unused files, exports, and dependencies and for import cycles"
 #MISE sources     = [
-#MISE   ".claude/**",
 #MISE   ".github/**",
 #MISE   ".mise/**",
 #MISE   "docs/**",

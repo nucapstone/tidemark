@@ -3,12 +3,12 @@ Pins the alias of the `repo:audit` task, and that mise carries no command
 under the alias of any task.
 """
 
-from common.hooks import ROOT
-from contextlib   import chdir
-from itertools    import chain
-from pytest       import fixture, mark
-from re           import MULTILINE, findall
-from subprocess   import check_output
+from common.repo import ROOT
+from contextlib  import chdir
+from itertools   import chain
+from pytest      import fixture, mark
+from re          import MULTILINE, findall
+from subprocess  import check_output
 
 from tidemark.tooling.repo.schemas import Task
 

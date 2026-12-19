@@ -1,7 +1,7 @@
 """
 Pins `Kit`, covering which entries of the design kit it reads a declaration
-for, the table `docs:render` writes from them into `docs-site.md`, and the
-sources it writes into the catalog page.
+for, the table it renders from them, and the sources `docs:render` writes
+into the catalog page.
 """
 
 from json    import dumps, loads

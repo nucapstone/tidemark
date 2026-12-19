@@ -38,7 +38,7 @@ class GateCheck(Check):
     `workflow_dispatch` run carries no pull request, whose missing property
     reads as an empty string, so every job runs there. `ready_for_review` is
     not among the trigger's default types, so the workflow lists it beside
-    them, and `.claude/docs/ci.md` cites GitHub for each.
+    them.
 
     A run joining a concurrency group cancels the group's pending run, and
     its in-progress run too under `cancel-in-progress`, so a run a draft's

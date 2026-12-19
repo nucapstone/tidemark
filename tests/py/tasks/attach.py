@@ -12,8 +12,8 @@ what the task sends GitHub reads as a diff.
 """
 
 from collections.abc   import Callable, Mapping, Sequence
-from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
+from common.repo       import ROOT
 from common.tasks      import Drafter, HEAD, Header, Pinner, Siter, TaskLoader, transcribed
 from hashlib           import sha256
 from io                import StringIO

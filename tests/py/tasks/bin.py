@@ -7,7 +7,7 @@ of `.mise/bin/tidemark`, and that `py:test` run through it prints only the
 progress, the seed, and the summary of `pytest`.
 """
 
-from common.hooks import ROOT
+from common.repo  import ROOT
 from common.tasks import Placer
 from os           import environ, pathsep
 from pathlib      import Path

@@ -6,10 +6,6 @@ rendering the Markdown the task writes into a region of a page:
 - `Labels`, the label registry
 - `Pins`, the tools mise pins
 - `Tasks`, the `mise` tasks
-
-`Tasks` reads the command line each task runs through `hooks.shell`, which
-sits under `.claude/` rather than in the package, so this module imports
-only inside a checkout.
 """
 
 from collections.abc import Mapping
@@ -22,10 +18,10 @@ from pydantic        import BaseModel
 from tomllib         import loads
 from typing          import ClassVar, Self
 
-from hooks.shell                 import Script
-from tidemark.site.docs.commands import Invocation
-from tidemark.site.docs.outputs  import Region, Table
+from tidemark.site.docs.commands   import Invocation
+from tidemark.site.docs.outputs    import Region, Table
 from tidemark.tooling.repo.schemas import Registry, Task
+from tidemark.tooling.repo.shell   import Script
 from tidemark.tooling.repo.tree    import Tree
 
 
@@ -88,9 +84,9 @@ class Labels(Registry):
 
 class Pins(BaseModel, extra="forbid", frozen=True):
     """
-    The tools `.mise/config.toml` pins, read for the table the Tooling
-    section of `.claude/CLAUDE.md` carries, where the note beside each
-    version is written by hand.
+    The tools `.mise/config.toml` pins, read for the table on
+    `docs/pages/reproduce/clone.md`, where the note beside each version is
+    written by hand.
     """
 
     tools: frozendict[str, str]

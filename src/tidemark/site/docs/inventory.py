@@ -399,11 +399,6 @@ class Outputs(RootModel[list[Output]]):
             ),
             *identity.regions(),
             Region(
-                name     = "kit",
-                page     = Path(".claude/docs/docs-site.md"),
-                rendered = lambda: kit.table
-            ),
-            Region(
                 name     = "kit-sources",
                 page     = Path("docs/pages/identity/kit.md"),
                 rendered = lambda: kit.sources
@@ -415,7 +410,7 @@ class Outputs(RootModel[list[Output]]):
             ),
             Noted(
                 name     = "pins",
-                page     = Path(".claude/CLAUDE.md"),
+                page     = Path("docs/pages/reproduce/clone.md"),
                 rendered = Pins.read(tree).table
             ),
             Region(

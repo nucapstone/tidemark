@@ -40,17 +40,11 @@ class Bullet(BaseModel, extra="forbid", frozen=True):
     @property
     def instructs(self) -> bool:
         """
-        Tells whether every path the bullet names is a test or an
-        instruction file, meaning a Markdown file or anything under
-        `.claude/docs/`, `.claude/rules/`, or `.claude/skills/`, rather than
-        code a change ships.
+        Tells whether every path the bullet names is a test or a Markdown
+        page, rather than code a change ships.
         """
         return all(
-            path.startswith(
-                ("tests/", ".claude/docs/", ".claude/rules/", ".claude/skills/")
-            )
-            or path.endswith(".md")
-            for path in self.paths
+            path.startswith("tests/") or path.endswith(".md") for path in self.paths
         )
 
     @property

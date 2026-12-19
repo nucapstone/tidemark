@@ -1192,9 +1192,9 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         Writes every lift into the checkout at `root` in the managers'
         order, then installs the tools the lift pins, re-resolves every
         lockfile through `lock:sync`, and renders each file `docs:render`
-        writes or lays out, `package.json` among them. That render keeps
-        the pin table in `.claude/CLAUDE.md` current, writing the version of
-        each tool the lift moved.
+        writes or lays out, `package.json` among them. That render keeps the
+        pin table in `docs/pages/reproduce/clone.md` current, writing the
+        version of each tool the lift moved.
         """
         for manager in self.found:
             manager.write(root)

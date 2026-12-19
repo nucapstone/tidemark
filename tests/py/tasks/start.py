@@ -8,7 +8,7 @@ command the script runs answered by a stand-in or a system tool linked
 beside them, so no test reaches the network or installs anything.
 """
 
-from common.hooks import MISE, ROOT
+from common.repo  import MISE, ROOT
 from common.tasks import Placer
 from itertools    import takewhile
 from json         import loads as parsed
