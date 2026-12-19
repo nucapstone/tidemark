@@ -5,7 +5,7 @@ table, and the tasks page beside the command line each task runs.
 """
 
 from collections.abc   import Callable
-from common.hooks      import MISE, ROOT
+from common.repo       import MISE, ROOT
 from common.tables     import tabulated
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, Subtests, fixture, mark, param, raises
@@ -189,7 +189,7 @@ def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
     pins, in the order declared, alphabetical or not, each beside the
     version pinned there and the note the page holds for it, and no row for
     a note whose tool is no longer pinned, so a lift moving a pin reaches
-    `.claude/CLAUDE.md` on the next render.
+    `docs/pages/reproduce/clone.md` on the next render.
     """
     notes = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
     table = Pins.read().table(notes | {"`retired`": "Note on retired"})

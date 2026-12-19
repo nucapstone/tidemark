@@ -11,7 +11,7 @@ prints each argument it receives on a line of its own, so no case builds the
 site or reaches the network.
 """
 
-from common.hooks import ROOT
+from common.repo  import ROOT
 from common.tasks import Placer
 from pytest       import mark, param
 from subprocess   import run

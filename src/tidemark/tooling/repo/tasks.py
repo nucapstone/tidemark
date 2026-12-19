@@ -56,10 +56,6 @@ class SyncCheck(Check):
     run` call keeps a package its lockfile no longer declares. Every `bun
     install` carries `--frozen-lockfile` or `--lockfile-only`, and no task
     or script runs `bunx`, so the site's tools come from `bun.lock` alone.
-
-    The `hooks:hook` task is the one exemption, opening its `uv run` on
-    `--no-sync` so a lockfile lagging its manifest never fails the hook, per
-    `.claude/docs/ci.md`.
     """
 
     def filed(self) -> Iterator[Finding]:
@@ -75,11 +71,10 @@ class SyncCheck(Check):
     def inlined(self) -> Iterator[Finding]:
         """
         Names each command `unsynced` reports under the name of a task
-        `.mise/config.toml` declares inline, whose `run` is read, leaving
-        out the `hooks:hook` task, which runs `uv run --no-sync`.
+        `.mise/config.toml` declares inline, whose `run` is read.
         """
         for name, task in self.tree.tasks.items():
-            if not task.file and name != "hooks:hook":
+            if not task.file:
                 lines = "\n".join(task.run).splitlines()
                 for message in unique(filter_map(self.unsynced, lines)):
                     yield Finding(

@@ -9,8 +9,8 @@ reads as a diff.
 """
 
 from collections.abc   import Callable, Collection, Iterable, Mapping, Sequence
-from common.hooks      import ROOT
 from common.releases   import PIECED, uploaded
+from common.repo       import ROOT
 from common.tasks      import Drafter, HEAD, Header, Lister, Pinner, Siter, TaskLoader, transcribed
 from contextlib        import nullcontext
 from datetime          import UTC, datetime, timedelta
