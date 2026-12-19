@@ -5,20 +5,22 @@ the SWOT heights beside the gauges' levels, with the anchors holding the
 zero point, and the fit of the network with each gauge held out in turn.
 """
 
-from collections.abc      import Collection, Mapping
-from functools            import cached_property
-from numpy                import arange, array, bincount, concatenate, diag, flatnonzero, full, isfinite, isin, nan
-from numpy                import ndarray, ones, quantile, repeat, split, unique, where, zeros
-from numpy.linalg         import norm
-from numpy.random         import Generator, default_rng
-from polars               import DataFrame, col
-from pydantic             import BaseModel, InstanceOf
-from scipy.linalg         import cho_factor, cho_solve
-from scipy.sparse         import coo_array, csr_array, diags_array, vstack
+from collections.abc import Collection, Mapping
+from functools       import cached_property, partial
+from numpy           import arange, array, bincount, concatenate, diag, empty, flatnonzero, full, isfinite, isin, nan
+from numpy           import ndarray, ones, quantile, repeat, split, where, zeros
+from numpy.linalg    import norm
+from numpy.random    import Generator, default_rng
+from os              import cpu_count
+from polars          import DataFrame, col
+from pydantic        import BaseModel, InstanceOf
+from scipy.linalg    import cho_factor, cho_solve
+from scipy.sparse    import coo_array, csr_array, diags_array, vstack
 from scipy.sparse.csgraph import connected_components
 from typing               import NamedTuple
 
 from tidemark.analysis.network.medians import TAILS, weighted_median
+from tidemark.site.identity.logs       import pool
 from tidemark.sources.gauges.frames    import KEY
 
 FREEDOM = 4
@@ -57,6 +59,30 @@ ITERATIONS = 50
 The most reweightings the fit takes.
 """
 
+PARALLEL = 64
+"""
+The fewest resamples at which `Network.fit` and `Network.held_out` dispatch
+chunks across a process pool rather than solving inline.
+"""
+
+
+class Prepared(NamedTuple):
+    """
+    The observation and prior arrays of one solve with a fixed set of
+    skipped gauges, ready to solve across many pass resamples.
+    """
+
+    count   : int
+    cross   : ndarray
+    inv_var : ndarray
+    level   : ndarray
+    owner   : ndarray
+    passes  : ndarray
+    pinned  : ndarray
+    pulled  : ndarray
+    sigma   : ndarray
+    size    : int
+
 
 class System(NamedTuple):
     """
@@ -74,6 +100,18 @@ class System(NamedTuple):
     response : ndarray
     sigma    : ndarray
     stations : list[str]
+
+
+class Held(NamedTuple):
+    """
+    One held-out gauge's prepared solve beside its own observation arrays.
+    """
+
+    cross    : ndarray
+    inv_var  : ndarray
+    passes   : ndarray
+    prepared : Prepared
+    response : ndarray
 
 
 class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -200,17 +238,32 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             ends, its `passes`, whether it is an `anchor`, and whether it is
             `placed`.
         """
-        system = self.system
-        size   = len(system.stations)
-        rng    = default_rng(seed)
-        draws  = array(
-            [self.solve(resample(count=system.count, rng=rng))[:size] for _ in range(
-                resamples
-            )]
-        )
+        system   = self.system
+        rng      = default_rng(seed)
+        batches  = [resample(count=system.count, rng=rng) for _ in range(resamples)]
+        prepared = self.prepared()
+
+        if resamples >= PARALLEL and (workers := cpu_count() or 1) > 1:
+            with pool() as cores:
+                draws = concatenate(
+                    list(
+                        cores.map(
+                            partial(fit_draws, prepared=prepared),
+                            chunked(batches, workers)
+                        )
+                    ),
+                    axis = 0
+                )
+        else:
+            draws = fit_draws(batches, prepared)
+
         low, high = quantile(draws, TAILS, axis=0)
 
-        return self.shown(elevation=self.solve()[:size], high=high, low=low)
+        return self.shown(
+            elevation = solved(prepared)[:prepared.size],
+            high      = high,
+            low       = low
+        )
 
     def held(
         self,
@@ -275,8 +328,8 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             whether the reference falls inside the interval.
         """
         system = self.system
-        rows   = []
         known  = dict(references.select(KEY, "elevation").iter_rows())
+        jobs   = []
 
         for station in system.stations:
             if station not in known:
@@ -287,24 +340,64 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if not used.any():
                 continue
 
-            skip  = self.away(places=places, station=station)
-            rng   = default_rng([seed, *station.encode()])
-            draws = array(
-                [
-                    self.held(
-                        skip   = skip,
-                        used   = used,
-                        counts = resample(count=system.count, rng=rng)
-                    )
-                    for _ in range(resamples)
-                ]
+            held = Held(
+                cross    = system.cross[used],
+                inv_var  = 1 / system.sigma[used] ** 2,
+                passes   = system.passes[used],
+                prepared = self.prepared(self.away(places=places, station=station)),
+                response = system.response[used]
             )
+            rng     = default_rng([seed, *station.encode()])
+            batches = [resample(count=system.count, rng=rng) for _ in range(resamples)]
+            jobs.append((station, used, held, batches))
+
+        if not jobs:
+            return DataFrame([])
+
+        total = sum(len(batches) for *_, batches in jobs)
+
+        if total >= PARALLEL and (workers := cpu_count() or 1) > 1:
+            slices  = max(1, (workers * 2 + len(jobs) - 1) // len(jobs))
+            grouped = [chunked(batches, slices) for *_, batches in jobs]
+            tasks   = [
+                (held, part)
+                for (_, _, held, _), parts in zip(jobs, grouped, strict=True)
+                for part in parts
+            ]
+
+            with pool() as cores:
+                solved_parts = list(cores.map(held_draws, tasks))
+
+            offset    = 0
+            all_draws = []
+
+            for parts in grouped:
+                all_draws.append(
+                    concatenate(solved_parts[offset : offset + len(parts)])
+                )
+                offset += len(parts)
+        else:
+            all_draws = [held_draws((held, batches)) for _, _, held, batches in jobs]
+
+        rows = []
+
+        for (station, used, held, _), draws in zip(jobs, all_draws, strict=True):
             low, high = quantile(draws[isfinite(draws)], TAILS)
+            theta     = solved(held.prepared)
+            size      = held.prepared.size
+            elevation = float(
+                weighted_median(
+                    held.response
+                    - theta[size + held.passes]
+                    - theta[size + held.prepared.count + held.passes] * held.cross,
+                    held.inv_var
+                )
+            )
             rows.append(
                 {
-                    "reference" : known[station],
+                    "elevation" : elevation,
                     "covered"   : bool(low <= known[station] <= high),
-                    "elevation" : self.held(counts=None, skip=skip, used=used),
+                    "reference" : known[station],
                     "high"      : float(high),
                     "low"       : float(low),
                     KEY         : station,
@@ -313,6 +406,34 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
 
         return DataFrame(rows)
+
+    def prepared(self, skip: Collection[str] = ()) -> Prepared:
+        """
+        Extracts the observation and prior arrays for a fixed set of skipped
+        gauges once so repeated resamples reuse them.
+        """
+        system = self.system
+        size   = len(system.stations)
+        data   = system.kind == 0
+        prior  = system.kind == 1
+        gone   = isin(arange(size), [system.stations.index(one) for one in skip])
+        owner  = system.owner[data]
+        sigma  = system.sigma[data]
+        known  = system.owner[prior]
+        anchor = where(gone[known], 0.0, 1 / system.sigma[prior] ** 2)
+
+        return Prepared(
+            count   = system.count,
+            cross   = system.cross[data],
+            inv_var = where(gone[owner], 0.0, 1 / sigma ** 2),
+            level   = system.response[data],
+            owner   = owner,
+            passes  = system.passes[data],
+            pinned  = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2,
+            pulled  = bincount(known, anchor * system.response[prior], minlength=size),
+            sigma   = sigma,
+            size    = size
+        )
 
     def reached(self, skip: Collection[int] = ()) -> ndarray:
         """
@@ -375,113 +496,7 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Returns:
             The elevations, offsets, and tilts in the order `system` sets.
         """
-        system       = self.system
-        size         = len(system.stations)
-        data         = system.kind == 0
-        prior        = system.kind == 1
-        gone         = isin(arange(size), [system.stations.index(one) for one in skip])
-        base         = where(gone[system.owner[data]], 0, self.weight(counts, data))
-        live         = base > 0
-        kept         = flatnonzero(data)[live]
-        owner        = system.owner[kept]
-        sigma        = system.sigma[kept]
-        cross        = system.cross[kept]
-        level        = system.response[kept]
-        base         = base[live]
-        seen, passes = unique(system.passes[kept], return_inverse=True)
-        count        = len(seen)
-        cell         = owner * count + passes
-        known        = system.owner[prior]
-        anchor       = where(gone[known], 0, 1 / system.sigma[prior] ** 2)
-        pinned       = bincount(known, anchor, minlength=size) + RIDGE_ELEVATION ** -2
-        pulled       = bincount(known, anchor * system.response[prior], minlength=size)
-
-        def fit(robust: ndarray) -> ndarray:
-            """
-            Solves the normal equations with each row's weight scaled by
-            `robust`, eliminating each pass's offset and tilt in closed form
-            before solving for the elevations.
-            """
-            weight = base * robust
-            lean   = weight * cross
-            a      = bincount(passes, weight, minlength=count) + RIDGE_OFFSET ** -2
-            b      = bincount(passes, lean, minlength=count)
-            c      = bincount(passes, lean * cross, minlength=count) + RIDGE_TILT ** -2
-            det    = a * c - b * b
-            e0     = bincount(cell, weight, minlength=size * count).reshape(size, count)
-            e1     = bincount(cell, lean, minlength=size * count).reshape(size, count)
-            r0     = bincount(passes, weight * level, minlength=count)
-            r1     = bincount(passes, lean * level, minlength=count)
-            f0     = (c * e0 - b * e1) / det
-            f1     = (a * e1 - b * e0) / det
-            moved  = cho_solve(
-                cho_factor(
-                    diag(bincount(owner, weight, minlength=size) + pinned)
-                    - f0 @ e0.T
-                    - f1 @ e1.T
-                ),
-                bincount(
-                    owner,
-                    weight * level,
-                    minlength = size
-                ) + pulled - f0 @ r0 - f1 @ r1
-            )
-            g0 = r0 - e0.T @ moved
-            g1 = r1 - e1.T @ moved
-
-            return concatenate(
-                [moved, (c * g0 - b * g1) / det, (a * g1 - b * g0) / det]
-            )
-
-        def step(theta: ndarray) -> ndarray:
-            """
-            Reweighs each row by the Student's t weight of its residual
-            under `theta` and fits again.
-            """
-            moved, offset, tilt = split(theta, [size, size + count])
-
-            return fit(
-                (FREEDOM + 1) / (
-                    FREEDOM + (
-                        (level - moved[owner] - offset[passes] - tilt[passes] * cross)
-                        / sigma
-                    ) ** 2
-                )
-            )
-
-        def settled(new: ndarray, old: ndarray) -> bool:
-            """
-            Tells whether every elevation moved less than `TOLERANCE`
-            between `old` and `new`.
-            """
-            return abs(new[:size] - old[:size]).max(initial=0) < TOLERANCE
-
-        theta = fit(ones(len(base)))
-
-        for _ in range(ITERATIONS // 3):
-            first = step(theta)
-
-            if settled(first, theta):
-                theta = first
-                break
-
-            second = step(first)
-
-            if settled(second, first):
-                theta = second
-                break
-
-            move  = first - theta
-            bend  = second - 2 * first + theta
-            alpha = max(1, norm(move) / norm(bend)) if bend.any() else 1
-            theta = step(theta + 2 * alpha * move + alpha ** 2 * bend)
-
-        out = zeros(size + 2 * system.count)
-        out[concatenate(
-            [arange(size), size + seen, size + system.count + seen]
-        )] = theta
-
-        return out
+        return solved(self.prepared(skip), counts)
 
     def used(self, station: str, places: Mapping[str, str] | None = None) -> ndarray:
         """
@@ -516,9 +531,184 @@ class Network(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         )
 
 
+def chunked[T](items: list[T], parts: int) -> list[list[T]]:
+    """
+    Splits `items` into at most `parts` non-empty contiguous slices.
+    """
+    count        = max(1, min(parts, len(items)))
+    width, extra = divmod(len(items), count)
+    chunks       = []
+    start        = 0
+
+    for index in range(count):
+        stop = start + width + (index < extra)
+        chunks.append(items[start:stop])
+        start = stop
+
+    return chunks
+
+
 def resample(*, count: int, rng: Generator) -> ndarray:
     """
     Draws `count` passes with replacement, as how many times each is drawn.
     """
     return bincount(rng.integers(count, size=count), minlength=count)
+
+
+def fit_draws(batches: list[ndarray], prepared: Prepared) -> ndarray:
+    """
+    Solves `prepared` for each pass-count draw in `batches` and returns the
+    fitted elevations, one row per draw.
+    """
+    return array([solved(prepared, counts)[:prepared.size] for counts in batches])
+
+
+def solved(prepared: Prepared, counts: ndarray | None = None) -> ndarray:
+    """
+    Fits `prepared` by Student's t reweighted least squares, each pass
+    counting `counts` times.
+    """
+    size = prepared.size
+    base = (
+        prepared.inv_var
+        if counts is None
+        else prepared.inv_var * counts[prepared.passes]
+    )
+    live   = base > 0
+    owner  = prepared.owner[live]
+    sigma  = prepared.sigma[live]
+    cross  = prepared.cross[live]
+    level  = prepared.level[live]
+    base   = base[live]
+    p_kept = prepared.passes[live]
+    active = zeros(prepared.count, dtype=bool)
+
+    active[p_kept] = True
+
+    seen        = flatnonzero(active)
+    count       = len(seen)
+    remap       = empty(prepared.count, dtype=int)
+    remap[seen] = arange(count)
+    passes      = remap[p_kept]
+    cell        = owner * count + passes
+    pinned      = prepared.pinned
+    pulled      = prepared.pulled
+
+    def fit(robust: ndarray) -> ndarray:
+        """
+        Solves the normal equations with each row's weight scaled by
+        `robust`, eliminating each pass's offset and tilt in closed form
+        before solving for the elevations.
+        """
+        weight = base * robust
+        lean   = weight * cross
+        a      = bincount(passes, weight, minlength=count) + RIDGE_OFFSET ** -2
+        b      = bincount(passes, lean, minlength=count)
+        c      = bincount(passes, lean * cross, minlength=count) + RIDGE_TILT ** -2
+        det    = a * c - b * b
+        e0     = bincount(cell, weight, minlength=size * count).reshape(size, count)
+        e1     = bincount(cell, lean, minlength=size * count).reshape(size, count)
+        r0     = bincount(passes, weight * level, minlength=count)
+        r1     = bincount(passes, lean * level, minlength=count)
+        f0     = (c * e0 - b * e1) / det
+        f1     = (a * e1 - b * e0) / det
+        moved  = cho_solve(
+            cho_factor(
+                diag(bincount(owner, weight, minlength=size) + pinned)
+                - f0 @ e0.T
+                - f1 @ e1.T
+            ),
+            bincount(
+                owner,
+                weight * level,
+                minlength = size
+            ) + pulled - f0 @ r0 - f1 @ r1
+        )
+        g0 = r0 - e0.T @ moved
+        g1 = r1 - e1.T @ moved
+
+        return concatenate(
+            [moved, (c * g0 - b * g1) / det, (a * g1 - b * g0) / det]
+        )
+
+    def step(theta: ndarray) -> ndarray:
+        """
+        Reweighs each row by the Student's t weight of its residual under
+        `theta` and fits again.
+        """
+        moved, offset, tilt = split(theta, [size, size + count])
+
+        return fit(
+            (FREEDOM + 1) / (
+                FREEDOM + (
+                    (level - moved[owner] - offset[passes] - tilt[passes] * cross)
+                    / sigma
+                ) ** 2
+            )
+        )
+
+    def settled(new: ndarray, old: ndarray) -> bool:
+        """
+        Tells whether every elevation moved less than `TOLERANCE` between
+        `old` and `new`.
+        """
+        return abs(new[:size] - old[:size]).max(initial=0) < TOLERANCE
+
+    theta = fit(ones(len(base)))
+
+    for _ in range(ITERATIONS // 3):
+        first = step(theta)
+
+        if settled(first, theta):
+            theta = first
+            break
+
+        second = step(first)
+
+        if settled(second, first):
+            theta = second
+            break
+
+        move  = first - theta
+        bend  = second - 2 * first + theta
+        alpha = max(1, norm(move) / norm(bend)) if bend.any() else 1
+        theta = step(theta + 2 * alpha * move + alpha ** 2 * bend)
+
+    out = zeros(size + 2 * prepared.count)
+    out[concatenate(
+        [arange(size), size + seen, size + prepared.count + seen]
+    )] = theta
+
+    return out
+
+
+def held_draws(task: tuple[Held, list[ndarray]]) -> ndarray:
+    """
+    Reads one held-out gauge's elevation across each pass-count draw in
+    `task`.
+    """
+    held, batches = task
+    prepared      = held.prepared
+    size          = prepared.size
+    count         = prepared.count
+    out           = empty(len(batches))
+
+    for index, counts in enumerate(batches):
+        weight = held.inv_var * counts[held.passes]
+
+        if not weight.any():
+            out[index] = nan
+            continue
+
+        theta      = solved(prepared, counts)
+        out[index] = float(
+            weighted_median(
+                held.response
+                - theta[size + held.passes]
+                - theta[size + count + held.passes] * held.cross,
+                weight
+            )
+        )
+
+    return out
 

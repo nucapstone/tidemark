@@ -6,8 +6,9 @@ synthetic record, and the stretches as long as a low-cost gauge's record.
 
 from common.tides import tidal
 from polars       import DataFrame
-from pytest       import approx, fixture
+from pytest       import MonkeyPatch, approx, fixture
 
+from tidemark.analysis.tides            import references
 from tidemark.analysis.tides.references import ReferenceCheck
 
 
@@ -31,6 +32,25 @@ def reference(data: object) -> ReferenceCheck:
         series   = series,
         years    = [2025]
     )
+
+
+def test_parallel_shortened_matches_inline(
+    monkeypatch : MonkeyPatch,
+    reference   : ReferenceCheck
+):
+    """
+    Asserts that dispatching shortened stretches across the process pool
+    gives the exact same table as fitting them inline.
+    """
+    with monkeypatch.context() as patched:
+        patched.setattr(references, "PARALLEL", 10_000)
+        serial = reference.shortened({"a": 15})
+
+    with monkeypatch.context() as patched:
+        patched.setattr(references, "PARALLEL", 2)
+        parallel = reference.shortened({"a": 15})
+
+    assert parallel.equals(serial)
 
 
 def test_the_check_sets_each_year_against_noaa(reference: ReferenceCheck):

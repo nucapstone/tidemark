@@ -4,36 +4,26 @@ import { CLOSING }             from '../../../docs/.vitepress/lib/shared/reprodu
 import { STARTING }            from '../../../docs/.vitepress/lib/shared/site/constants.ts'
 import { built, opened, test } from '../common/browser/fixtures.ts'
 
-/**
- * The furthest right the sidebar's edge reached, and whether the rule ever
- * marked the sidebar wiggling, as a page records them each frame.
- */
 type Seen = { peak: number, wiggled: boolean }
 
 const WIDTHS = [390, 768] as const
-/**
- * The widths the Reproduce overview's walkthrough is checked at, one beneath
- * the layout's widest measure and one past it.
- */
-const WIDE   = [1280, 1920] as const
-/**
- * How an open step of the Reproduce overview splits its width at the 80rem
- * breakpoint, one pixel past it, and past the layout's widest measure: the
- * track checked, words or preview, and its size from the step's inner width.
- */
 const SPLITS = [
   { size: () => 340, track: 0, what: 'words 340 px wide', width: 1280 },
-  ...[1281, 1920].map(width => ({ size: (inner: number) => 0.33 * inner, track: 1, what: 'preview at 33%', width }))
+  { size: (inner: number) => 0.33 * inner, track: 1, what: 'preview at 33%', width: 1281 },
+  { size: (inner: number) => 0.33 * inner, track: 1, what: 'preview at 33%', width: 1920 }
+] as const
+const WIDE = [
+  { splits: [SPLITS[0], SPLITS[1]], width: 1280 },
+  { splits: [SPLITS[2]], width: 1920 }
 ] as const
 
-/**
- * Each page the install terminal stands on, the window width below which its
- * type holds at 14 px, a viewport setting its window narrower than that, and
- * how a reader shows it, focusing First Soundings' link where the page hides
- * it.
- */
 const TERMINALS = [
   {
+    extra: async (page: Page) => {
+      await expect(page.locator('.VPDoc .aside')).toBeVisible()
+      await page.setViewportSize({ height: 900, width: 1920 })
+      await expect(page.locator('.VPDoc .aside')).toBeVisible()
+    },
     floor  : 600,
     narrow : 390,
     path   : '/reproduce/clone',
@@ -41,6 +31,7 @@ const TERMINALS = [
     where  : 'on From a Fresh Clone'
   },
   {
+    extra  : async () => {},
     floor  : 460,
     narrow : 1024,
     path   : '/',
@@ -49,13 +40,7 @@ const TERMINALS = [
   }
 ] as const
 
-/**
- * Whether a line of the Reproduce overview's title card words crosses the
- * compass rose in the card's corner.
- *
- * Args:
- *   header: The title card.
- */
+/** Whether a line of the Reproduce title card words crosses the compass rose. */
 const crossesRose = (header: Element): boolean => {
   const rose  = header.querySelector(':scope > svg')!.getBoundingClientRect()
   const lines = document.createTreeWalker(header.querySelector(':scope > div')!, NodeFilter.SHOW_TEXT)
@@ -69,21 +54,14 @@ const crossesRose = (header: Element): boolean => {
     && box.top < rose.bottom && box.bottom > rose.top)
 }
 
-/**
- * The colors the bar, the rule along the window's edge, and the sidebar
- * compute, the bar's as the gradient its left section takes.
- */
+/** Computed colors of the nav bar gradient, edge rule, and sidebar. */
 const painted = () => {
   const [bar, rule, sidebar] = ['.VPNavBar', '.tm-rule', '.VPSidebar']
     .map(selector => getComputedStyle(document.querySelector(selector)!))
   return { bar: bar!.backgroundImage, rule: rule!.backgroundColor, sidebar: sidebar!.backgroundColor }
 }
 
-/**
- * Records on the page's root, each frame from before the page loads, the
- * furthest right the sidebar's edge has reached and whether the rule has
- * marked the sidebar wiggling.
- */
+/** Records on `html[data-seen]` the sidebar's rightmost edge and wiggle flag each frame. */
 const recording = () => {
   const seen = { peak: -Infinity, wiggled: false }
   const look = () => {
@@ -96,175 +74,172 @@ const recording = () => {
   requestAnimationFrame(look)
 }
 
-/**
- * What `recording` has seen on the page, the sidebar's peak rounded to a
- * pixel.
- */
 const seenOn = async (page: Page): Promise<[boolean, number]> => {
   const { peak, wiggled } = JSON.parse((await page.locator('html').getAttribute('data-seen'))!) as Seen
   return [wiggled, Math.round(peak)]
 }
 
-for (const { floor, narrow, path, shown, where } of TERMINALS) {
-  test(`the install terminal ${where} holds each row inside its screen at 1280 px`, async ({ page }) => {
-    await opened(page, path, 1280)
-    await page.evaluate(async () => { await document.fonts.ready })
-    await shown(page)
-    const screen = page.getByLabel('Terminal, showing a fresh install')
-    await expect(screen).toContainText(CLOSING)
-    const [inner, wide] = await screen.evaluate(element => [element.clientWidth, element.scrollWidth])
-    expect(wide, 'the install terminal’s rows run no wider than its screen').toBeLessThanOrEqual(inner)
-  })
+/** Reads frame and widget sizes on each of the next 180 animation frames. */
+const sampled = (found: Element[]): Promise<number[][]> => new Promise(done => {
+  const taken: number[][] = []
+  const sample = (): void => {
+    taken.push(found.flatMap(each => {
+      const box   = each.getBoundingClientRect()
+      const shown = each.firstElementChild!.getBoundingClientRect()
+      return [box.width, box.height, shown.width, shown.height]
+    }))
+    if (taken.length < 180) requestAnimationFrame(sample)
+    else done(taken)
+  }
+  sample()
+})
 
-  test(`the install terminal ${where} holds its type at 14 px in a window narrower than ${floor} px`, async ({ page }) => {
-    await opened(page, path, narrow)
-    await shown(page)
-    await expect(page.getByLabel('Terminal, showing a fresh install')).toHaveCSS('font-size', '14px')
-  })
+const off = ([width, height, shownWidth, shownHeight]: number[]): boolean =>
+  !(shownHeight! > 0 && Math.abs(height! - shownHeight!) <= 1 && Math.abs(width! - shownWidth!) <= 1)
+
+/** Checks the Reproduce walkthrough's width, card edges, buoy centering, and transparent ground. */
+const checkWalkthrough = async (page: Page, width: number) => {
+  const walk    = (await page.locator('[data-visual="walkthrough"]').boundingBox())!
+  const crossed = await page.locator('[data-visual="walkthrough"] > div > header').evaluate(crossesRose)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(STARTING)
+  await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
+  expect(crossed, 'the title words stand clear of the rose').toBe(false)
+  expect([walk.x, walk.x + walk.width]).toStrictEqual([0, width])
+
+  const cards = page.locator(
+    '[data-visual="walkthrough"] > div > header, [data-visual="walkthrough"] > div > ol > li > div'
+  )
+  const edges = await cards.evaluateAll(boxes => boxes.map(box => {
+    const { left, right } = box.getBoundingClientRect()
+    return `${left} ${right}`
+  }))
+  expect(edges.length, 'the title card and the step cards').toBe(7)
+  expect(new Set(edges).size, 'every card stands between the same two edges').toBe(1)
+
+  const folds           = page.locator('[data-visual="walkthrough"] > :not([hidden]) > ol')
+  const { buoys, line } = await folds.evaluate(list => ({
+    buoys : [...list.querySelectorAll(':scope > li > span > svg')].map(buoy => {
+      const { left, width: wide } = buoy.getBoundingClientRect()
+      return left + wide / 2
+    }),
+    line  : list.getBoundingClientRect().left
+          + CSSNumericValue.parse(getComputedStyle(list, '::before').left).to('px').value
+  }))
+  expect(buoys.every(center => Math.abs(center - line) < 1), `each buoy centers on the line at ${line}`).toBe(true)
+
+  const parts = page.locator('[data-visual="walkthrough"]')
+    .locator(':scope, :scope > div, :scope > div > *, :scope > div > ol > *, :scope > div > ol > * > div')
+  const ground = async (dark: boolean) => {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    return new Set(await parts.evaluateAll(all => all.map(one => getComputedStyle(one).backgroundColor)))
+  }
+  const light = await ground(false)
+  expect([light, await ground(true)], 'the walkthrough and its cards lay no ground of their own')
+    .toStrictEqual([new Set(['rgba(0, 0, 0, 0)']), new Set(['rgba(0, 0, 0, 0)'])])
+  await page.evaluate(() => document.documentElement.classList.toggle('dark', false))
+  await expect(page.locator('main > .vp-doc > div > [data-visual] ~ *')).toHaveCount(0)
 }
 
-for (const { size, track, what, width } of SPLITS) {
-  test(`an open step of the Reproduce overview sets its ${what} at ${width} px`, async ({ page }) => {
-    await opened(page, '/reproduce/', width)
-    const panel  = page.locator('[data-visual="walkthrough"] [role="region"] > div').first()
-    const tracks = await panel.evaluate(grid => {
-      const style = getComputedStyle(grid)
-      return [...style.gridTemplateColumns.split(' '), style.columnGap].map(Number.parseFloat)
-    })
-    expect(tracks).toHaveLength(3)
-    expect(tracks[track]).toBeCloseTo(size(tracks.reduce((sum, length) => sum + length)), 1)
-    await expect(panel.locator('> div').first()).toHaveCSS('grid-template-columns', /^\d+(\.\d+)?px$/u)
+/** Checks the open step track split of the Reproduce overview at `split.width`. */
+const checkSplit = async (page: Page, { size, track, what, width }: (typeof SPLITS)[number]) => {
+  await page.setViewportSize({ height: 900, width })
+  const panel  = page.locator('[data-visual="walkthrough"] [role="region"] > div').first()
+  const tracks = await panel.evaluate(grid => {
+    const style = getComputedStyle(grid)
+    return [...style.gridTemplateColumns.split(' '), style.columnGap].map(Number.parseFloat)
   })
+  expect(tracks).toHaveLength(3)
+  expect(tracks[track], `${what} at ${width} px`).toBeCloseTo(size(tracks.reduce((sum, length) => sum + length)), 1)
+  await expect(panel.locator('> div').first()).toHaveCSS('grid-template-columns', /^\d+(\.\d+)?px$/u)
 }
 
-for (const width of WIDE) {
-  test(`the Reproduce overview sets its footer in a 688 px column at ${width} px`, async ({ page }) => {
-    await opened(page, '/reproduce/', width)
-    expect((await page.locator('.VPDocFooter').boundingBox())!.width).toBe(688)
-  })
-
-  test(`every other page of the section keeps its On This Page column at ${width} px`, async ({ page }) => {
-    await opened(page, '/reproduce/clone', width)
-    await expect(page.locator('.VPDoc .aside')).toBeVisible()
-  })
+/** Checks that the edge rule opens and closes the Reproduce sidebar by keyboard and pointer. */
+const checkWideChrome = async (page: Page, width: number) => {
+  const sidebar = page.locator('.VPSidebar')
+  const shows   = page.getByRole('button', { name: 'Show sidebar' })
+  const hides   = page.getByRole('button', { name: 'Hide sidebar' })
+  const nav     = page.locator('#VPSidebarNav')
+  await expect(sidebar).toBeHidden()
+  await page.keyboard.press('Tab')
+  await expect(shows).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(sidebar).toBeInViewport({ ratio: 1 })
+  await expect(nav).toBeFocused()
+  await expect(sidebar.getByRole('link', { name: 'From a Fresh Clone' })).toBeVisible()
+  await expect(sidebar.locator('.is-active')).toHaveText('Overview')
+  await hides.click()
+  await expect(sidebar).toBeHidden()
+  await expect(shows).toBeFocused()
+  await page.keyboard.press('Space')
+  await nav.press('Escape')
+  await expect(sidebar).toBeHidden()
+  await expect(shows).toBeFocused()
+  await shows.click()
+  await page.mouse.click(width / 2, (await page.locator('[data-visual="walkthrough"]').boundingBox())!.y + 8)
+  await expect(sidebar).toBeHidden()
 }
 
-for (const width of [...WIDTHS, ...WIDE]) {
-  test(`the Reproduce overview opens on its walkthrough across the whole window at ${width} px`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', width)
-      const walk    = (await page.locator('[data-visual="walkthrough"]').boundingBox())!
-      const crossed = await page.locator('[data-visual="walkthrough"] > div > header').evaluate(crossesRose)
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(STARTING)
-      await expect(page.locator('.VPDoc .aside')).toHaveCount(0)
-      expect(crossed, 'the title words stand clear of the rose').toBe(false)
-      expect([walk.x, walk.x + walk.width]).toStrictEqual([0, width])
-    })
+const checkScheme = async (page: Page, dark: boolean) => {
+  await page.locator('.VPNavBarAppearance').getByRole('switch').setChecked(dark)
+  await expect(page.locator('html.dark')).toHaveCount(Number(dark))
+  const { bar, rule, sidebar } = await page.evaluate(painted)
+  expect(rule).toBe(sidebar)
+  expect(bar).toContain(`linear-gradient(to right, ${sidebar} `)
+}
 
-  test(`the Reproduce overview’s title card and every step card share two edges at ${width} px`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', width)
-      const cards = page.locator(
-        '[data-visual="walkthrough"] > div > header, [data-visual="walkthrough"] > div > ol > li > div'
-      )
-      const edges = await cards.evaluateAll(boxes => boxes.map(box => {
-        const { left, right } = box.getBoundingClientRect()
-        return `${left} ${right}`
-      }))
-      expect(edges.length, 'the title card and the step cards').toBe(7)
-      expect(new Set(edges).size, 'every card stands between the same two edges').toBe(1)
-    })
-
-  test(`the Reproduce overview ends on its walkthrough, laid with its cards on the page’s own ground, at ${width} px`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', width)
-      const parts = page.locator('[data-visual="walkthrough"]')
-        .locator(':scope, :scope > div, :scope > div > *, :scope > div > ol > *, :scope > div > ol > * > div')
-      const ground = async (dark: boolean) => {
-        await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
-        return new Set(await parts.evaluateAll(all => all.map(one => getComputedStyle(one).backgroundColor)))
-      }
-      const light = await ground(false)
-      expect([light, await ground(true)],'the walkthrough and its cards lay no ground of their own')
-        .toStrictEqual([new Set(['rgba(0, 0, 0, 0)']), new Set(['rgba(0, 0, 0, 0)'])])
-      await expect(page.locator('main > .vp-doc > div > [data-visual] ~ *')).toHaveCount(0)
-    })
-
-  test(`the Reproduce overview’s line of soundings runs through every buoy’s center at ${width} px`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', width)
-      const folds           = page.locator('[data-visual="walkthrough"] > :not([hidden]) > ol')
-      const { buoys, line } = await folds.evaluate(list => ({
-        buoys : [...list.querySelectorAll(':scope > li > span > svg')].map(buoy => {
-          const { left, width: wide } = buoy.getBoundingClientRect()
-          return left + wide / 2
-        }),
-        line  : list.getBoundingClientRect().left
-              + CSSNumericValue.parse(getComputedStyle(list, '::before').left).to('px').value
-      }))
-      expect(buoys.every(center => Math.abs(center - line) < 1), `each buoy centers on the line at ${line}`)
-        .toBe(true)
+for (const { extra, floor, narrow, path, shown, where } of TERMINALS) {
+  test(`the install terminal ${where} holds its rows at 1280 px and its 14 px type below ${floor} px`,
+    async ({ tab }) => {
+      await opened(tab, path, 1280)
+      await tab.evaluate(async () => { await document.fonts.ready })
+      await shown(tab)
+      const screen = tab.getByLabel('Terminal, showing a fresh install')
+      await expect(screen).toContainText(CLOSING)
+      const [inner, wide] = await screen.evaluate(element => [element.clientWidth, element.scrollWidth])
+      expect(wide, 'the install terminal’s rows run no wider than its screen').toBeLessThanOrEqual(inner)
+      await extra(tab)
+      await tab.setViewportSize({ height: 900, width: narrow })
+      await shown(tab)
+      await expect(screen).toHaveCSS('font-size', '14px')
     })
 }
+
+test('the table promises’ rule of ticks keeps both turns inside its column at 390 and 768 px', async ({ tab }) => {
+  await opened(tab, '/methods/graph', 390)
+  const rule = tab.getByRole('group', { name: 'The step the card shows' })
+  expect(await rule.evaluate(row => row.scrollWidth - row.clientWidth), 'the rule runs past its column at 390 px').toBe(0)
+  await tab.setViewportSize({ height: 900, width: 768 })
+  expect(await rule.evaluate(row => row.scrollWidth - row.clientWidth), 'the rule runs past its column at 768 px').toBe(0)
+})
 
 for (const width of WIDTHS) {
-  test(`the Reproduce overview keeps the theme’s Menu for its sidebar and no On This Page at ${width} px`,
-    async ({ page }) => {
-      await opened(page, '/reproduce/', width)
-      const sidebar = page.locator('.VPSidebar')
-      await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeHidden()
-      await expect(page.getByRole('button', { name: 'On This Page' })).toHaveCount(0)
-      await expect(sidebar).not.toBeInViewport()
-      await page.locator('.VPLocalNav').getByRole('button', { name: 'Menu' }).click()
-      await expect(sidebar).toBeInViewport({ ratio: 1 })
-    })
-
-  test(`the table promises’ rule of ticks keeps both turns inside its column at ${width} px`, async ({ page }) => {
-    await opened(page, '/methods/graph', width)
-    const rule = page.getByRole('group', { name: 'The step the card shows' })
-    expect(await rule.evaluate(row => row.scrollWidth - row.clientWidth), 'the rule runs past its column').toBe(0)
+  test(`the Reproduce overview lays out its walkthrough and Menu sidebar at ${width} px`, async ({ page }) => {
+    await opened(page, '/reproduce/', width)
+    await checkWalkthrough(page, width)
+    const sidebar = page.locator('.VPSidebar')
+    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'On This Page' })).toHaveCount(0)
+    await expect(sidebar).not.toBeInViewport()
+    await page.locator('.VPLocalNav').getByRole('button', { name: 'Menu' }).click()
+    await expect(sidebar).toBeInViewport({ ratio: 1 })
   })
 }
 
-for (const width of WIDE) {
-  test(`the rule along the Reproduce overview’s edge brings its sidebar over and takes it away at ${width} px`,
+for (const { splits, width } of WIDE) {
+  test(`the Reproduce overview lays out its walkthrough, splits, footer, and edge rule at ${width} px`,
     async ({ page }) => {
       await opened(page, '/reproduce/', width)
-      const sidebar = page.locator('.VPSidebar')
-      const shows   = page.getByRole('button', { name: 'Show sidebar' })
-      const hides   = page.getByRole('button', { name: 'Hide sidebar' })
-      const nav     = page.locator('#VPSidebarNav')
-      await expect(sidebar).toBeHidden()
-      await page.keyboard.press('Tab')
-      await expect(shows).toBeFocused()
-      await page.keyboard.press('Enter')
-      await expect(sidebar).toBeInViewport({ ratio: 1 })
-      await expect(nav).toBeFocused()
-      await expect(sidebar.getByRole('link', { name: 'From a Fresh Clone' })).toBeVisible()
-      await expect(sidebar.locator('.is-active')).toHaveText('Overview')
-      await hides.click()
-      await expect(sidebar).toBeHidden()
-      await expect(shows).toBeFocused()
-      await page.keyboard.press('Space')
-      await nav.press('Escape')
-      await expect(sidebar).toBeHidden()
-      await expect(shows).toBeFocused()
-      await shows.click()
-      await page.mouse.click(width / 2, (await page.locator('[data-visual="walkthrough"]').boundingBox())!.y + 8)
-      await expect(sidebar).toBeHidden()
+      await checkWalkthrough(page, width)
+      expect((await page.locator('.VPDocFooter').boundingBox())!.width).toBe(688)
+      await splits.reduce<Promise<void>>(async (done, split) => {
+        await done
+        await checkSplit(page, split)
+      }, Promise.resolve())
+      await page.setViewportSize({ height: 900, width })
+      await checkWideChrome(page, width)
+      await checkScheme(page, false)
+      await checkScheme(page, true)
     })
-
-  for (const [scheme, dark] of [['light', false], ['dark', true]] as const) {
-    test(`the rule and the bar’s left section take the sidebar’s color in the ${scheme} scheme at ${width} px`,
-      async ({ page }) => {
-        await opened(page, '/reproduce/', width)
-        await page.locator('.VPNavBarAppearance').getByRole('switch').setChecked(dark)
-        await expect(page.locator('html.dark')).toHaveCount(Number(dark))
-        const { bar, rule, sidebar } = await page.evaluate(painted)
-        expect(rule).toBe(sidebar)
-        expect(bar).toContain(`linear-gradient(to right, ${sidebar} `)
-      })
-  }
 
   test(`the Reproduce overview’s sidebar peeks out 32 px once on arrival at ${width} px`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -287,13 +262,24 @@ for (const width of WIDE) {
     })
 }
 
+test('step 3 of the Reproduce overview keeps its frame as tall as the clone while the clone fills', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await opened(page, '/reproduce/', 1280)
+  await page.locator('[data-visual="walkthrough"] [id$="-head-3"]').click()
+  const frames = page.locator('[data-visual="walkthrough"] [id$="-panel-3"] .overflow-hidden:has(> .vp-doc)')
+  await expect(frames).toHaveCount(1)
+  const sizes = await frames.evaluateAll(sampled)
+  expect(sizes.filter(off), 'animation frames with the frame off the clone\'s size during the fill').toEqual([])
+})
+
 for (const name of built) {
-  for (const width of WIDTHS) {
-    test(`${name} at ${width} px`, async ({ page }) => {
-      await opened(page, `/${name}`, width)
-      await page.evaluate(async () => { await document.fonts.ready })
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth)
-      expect(wide, 'the page runs no wider than the viewport').toBeLessThanOrEqual(width)
-    })
-  }
+  test(`${name} at 390 and 768 px`, async ({ tab }) => {
+    await opened(tab, `/${name}`, 390)
+    await tab.evaluate(async () => { await document.fonts.ready })
+    expect(await tab.evaluate(() => document.documentElement.scrollWidth), 'the page runs no wider than 390 px')
+      .toBeLessThanOrEqual(390)
+    await tab.setViewportSize({ height: 900, width: 768 })
+    expect(await tab.evaluate(() => document.documentElement.scrollWidth), 'the page runs no wider than 768 px')
+      .toBeLessThanOrEqual(768)
+  })
 }

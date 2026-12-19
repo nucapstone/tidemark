@@ -4,7 +4,7 @@ carries, with the single-gauge baseline the network fit is measured against
 and the convergence curves that read off how many passes a gauge needs.
 """
 
-from numpy        import arange, argsort, cumsum, quantile, sum, take_along_axis
+from numpy        import arange, argsort, bincount, cumsum, empty, quantile, sum, take_along_axis, zeros
 from numpy.random import default_rng
 from numpy.typing import NDArray
 from polars       import DataFrame
@@ -89,19 +89,30 @@ class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         for (station,), group in self.each():
             values, weights = self.arrays(group)
-            draws           = default_rng([seed, *station.encode()]).integers(
+            sorted_values, sorted_weights, ranks = ranked(values, weights)
+            draws = default_rng(
+                [seed, *station.encode()]
+            ).integers(
                 len(values),
                 size = (resamples, len(values))
             )
             low, high = quantile(
-                weighted_median(values[draws], weights[draws]),
+                indexed_median(
+                    draws          = draws,
+                    ranks          = ranks,
+                    sorted_values  = sorted_values,
+                    sorted_weights = sorted_weights
+                ),
                 TAILS
             )
+            cumulative = cumsum(sorted_weights)
             rows.append(
                 {
                     KEY      : station,
                     "passes" : len(values),
-                    "median" : float(weighted_median(values, weights)),
+                    "median" : float(
+                        sorted_values[sum(cumulative < cumulative[-1] / 2)]
+                    ),
                     "low"    : float(low),
                     "high"   : float(high)
                 }
@@ -125,25 +136,51 @@ class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         for (station,), group in self.each():
             values, weights = self.arrays(group)
+            total           = len(values)
             rng             = default_rng([seed, *station.encode()])
-            shuffled        = argsort(rng.random((orderings, len(values))), axis=-1)
+            shuffled        = argsort(
+                rng.random((orderings, total)),
+                axis = -1
+            )
+            sorted_values, sorted_weights, ranks = ranked(values, weights)
+            row_ids  = arange(orderings)
+            included = zeros((orderings, total))
 
-            for count in arange(1, len(values) + 1):
-                draws = rng.integers(count, size=(resamples, count))
+            for count in arange(1, total + 1):
+                draws = rng.integers(
+                    count,
+                    size = (resamples, count)
+                )
+                sub_values, sub_weights, sub_ranks = ranked(
+                    values  = values[:count],
+                    weights = weights[:count]
+                )
+                sub_cumulative = cumsum(sub_weights)
                 rows.append(
                     self.row(
-                        count    = count,
-                        draws    = weighted_median(values[draws], weights[draws]),
-                        estimate = weighted_median(values[:count], weights[:count]),
-                        order    = Order.TIME,
-                        station  = station
+                        count = count,
+                        draws = indexed_median(
+                            draws          = draws,
+                            ranks          = sub_ranks,
+                            sorted_values  = sub_values,
+                            sorted_weights = sub_weights
+                        ),
+                        estimate = float(
+                            sub_values[sum(sub_cumulative < sub_cumulative[-1] / 2)]
+                        ),
+                        order   = Order.TIME,
+                        station = station
                     )
                 )
-                first = shuffled[:, :count]
+                added = ranks[shuffled[:, count - 1]]
+                included[row_ids, added] = sorted_weights[added]
+                cumulative               = cumsum(included, axis=-1)
                 rows.append(
                     self.row(
-                        count    = count,
-                        draws    = weighted_median(values[first], weights[first]),
+                        count = count,
+                        draws = sorted_values[
+                            sum(cumulative < cumulative[:, -1:] / 2, axis=-1)
+                        ],
                         estimate = None,
                         order    = Order.RANDOM,
                         station  = station
@@ -181,6 +218,40 @@ class Medians(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             "n"        : int(count),
             KEY        : station
         }
+
+
+def indexed_median(
+    draws          : NDArray,
+    ranks          : NDArray,
+    sorted_values  : NDArray,
+    sorted_weights : NDArray
+) -> NDArray:
+    """
+    Takes the weighted median of each row of `draws`, where `ranks`
+    maps each drawn index into the sorted arrays `sorted_values` and
+    `sorted_weights`.
+    """
+    rows   = len(draws)
+    width  = len(sorted_values)
+    counts = bincount(
+        ((arange(rows) * width)[:, None] + ranks[draws]).ravel(),
+        minlength = rows * width
+    ).reshape(rows, width)
+    cumulative = cumsum(counts * sorted_weights, axis=-1)
+
+    return sorted_values[sum(cumulative < cumulative[:, -1:] / 2, axis=-1)]
+
+
+def ranked(values: NDArray, weights: NDArray) -> tuple[NDArray, NDArray, NDArray]:
+    """
+    Sorts `values` and `weights` once and returns them beside each original
+    position's sorted rank.
+    """
+    order        = argsort(values)
+    ranks        = empty(len(values), dtype=int)
+    ranks[order] = arange(len(values))
+
+    return values[order], weights[order], ranks
 
 
 def weighted_median(values: NDArray, weights: NDArray) -> NDArray:

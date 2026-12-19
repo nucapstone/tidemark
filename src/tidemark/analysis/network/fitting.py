@@ -6,13 +6,13 @@ each gauge, with the gauges at its place, out of that fit.
 """
 
 from functools import cached_property
-from polars    import DataFrame, Series, col, concat, lit
+from polars    import DataFrame, Series, col, lit
 from pydantic  import BaseModel, InstanceOf
 
 from tidemark.analysis.geodesy.geoid   import GeoidGrid
 from tidemark.analysis.network.fits    import Network
 from tidemark.analysis.network.frames  import BaselineSchema, CurveSchema, FitSchema, FoldSchema, Role
-from tidemark.analysis.network.medians import Medians
+from tidemark.analysis.network.medians import Medians, weighted_median
 from tidemark.sources.gauges.frames    import KEY
 
 READ = [KEY, "cycle_number", "pass_number"]
@@ -127,17 +127,26 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         rows     = self.network.rows
         passes   = self.medians("level")
-        baseline = concat(
-            Medians(
-                residuals = passes.residuals.join(
-                    rows.filter(
-                        Series(self.network.used(station, self.places)[:len(rows)])
-                    ).select(READ),
-                    how = "semi",
-                    on  = READ
-                )
-            ).baseline(resamples, seed).select(KEY, "median")
-            for station in held[KEY]
+        baseline = DataFrame(
+            [
+                {
+                    KEY      : station,
+                    "median" : float(
+                        weighted_median(
+                            *Medians.arrays(
+                                passes.residuals.filter(
+                                    Series(
+                                        self.network.used(station, self.places)[
+                                            :len(rows)
+                                        ]
+                                    )
+                                ).sort("time")
+                            )
+                        )
+                    )
+                }
+                for station in held[KEY]
+            ]
         )
 
         return (

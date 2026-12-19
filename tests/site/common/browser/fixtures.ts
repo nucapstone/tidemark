@@ -34,9 +34,10 @@ export const opened = async (page: Page, address: string, width: number) => {
 /**
  * Extends Playwright's test with one browser context per worker, whose cache
  * each of the worker's pages shares, and which stores the project's scheme
- * where VitePress keeps the reader's choice.
+ * where VitePress keeps the reader's choice, beside a worker-scoped `tab`
+ * reused across stateless checks.
  */
-export const test = base.extend<object, { shared: BrowserContext }>({
+export const test = base.extend<object, { shared: BrowserContext, tab: Page }>({
   page: async ({ shared }, use) => {
     const page = await shared.newPage()
     await use(page)
@@ -52,6 +53,15 @@ export const test = base.extend<object, { shared: BrowserContext }>({
       )
       await use(context)
       await context.close()
+    },
+    { scope: 'worker' }
+  ],
+
+  tab: [
+    async ({ shared }, use) => {
+      const page = await shared.newPage()
+      await use(page)
+      await page.close()
     },
     { scope: 'worker' }
   ]

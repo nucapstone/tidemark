@@ -9,17 +9,32 @@ readings as long as each low-cost gauge's record, for the `checks` step in
 from collections.abc import Mapping
 from datetime        import date, timedelta
 from functools       import cached_property
+from os              import cpu_count
 from polars          import DataFrame, Expr, Int64, arctan2, col, concat, lit
 from pydantic        import BaseModel, InstanceOf
+from threading       import Lock
 from typing          import ClassVar
 
 from tidemark.analysis.geodesy.sphere   import wrapped
 from tidemark.analysis.matchup.measures import rms
 from tidemark.analysis.pipeline.config  import Span
-from tidemark.analysis.tides.fits       import Tide, spanned
+from tidemark.analysis.tides.fits       import Tide, hourly_means, spanned
 from tidemark.analysis.tides.frames     import CHECKED, ReferenceSchema, ShortenedSchema
+from tidemark.site.identity.logs        import pool
 from tidemark.sources.gauges.frames     import SeriesSchema
 from tidemark.sources.gauges.series     import GaugeSeries
+
+PARALLEL = 4
+"""
+The fewest tide fits at which `fit_all` dispatches cuts across a process
+pool rather than solving inline.
+"""
+
+POOL_LOCK = Lock()
+"""
+Serializes process-pool creation across concurrent station threads so only
+one pool of worker processes runs at a time.
+"""
 
 
 class ReferenceCheck(
@@ -65,6 +80,15 @@ class ReferenceCheck(
     """
 
     @cached_property
+    def hourly(self) -> DataFrame:
+        """
+        Reads the hourly six-minute means of `readings` once, so each year
+        and each shortened stretch slices them instead of re-averaging the
+        six-minute series.
+        """
+        return hourly_means(self.readings)
+
+    @cached_property
     def noaa(self) -> DataFrame:
         """
         Reads NOAA's constants under `constituent`, `noaa_amplitude`, and
@@ -105,16 +129,17 @@ class ReferenceCheck(
             difference of each, and how many years were fit, and none where
             no year holds enough readings to fit.
         """
-        fits = [fit for year in spanned(
-            self.readings,
-            self.years
-        ) if (fit := self.fitted(year))]
+        fits = fit_all(
+            cuts     = spanned(self.hourly, self.years),
+            latitude = self.latitude,
+            station  = self.series.station
+        )
 
         if not fits:
             return ReferenceSchema.empty()
 
         return (
-            self.averaged(concat([fit.constituents for fit in fits]))
+            self.averaged(concat(fits))
             .join(self.noaa, on="constituent")
             .with_columns(
                 **self.differences,
@@ -152,6 +177,27 @@ class ReferenceCheck(
             .sort("constituent")
         )
 
+    def cuts(self, days: int) -> list[DataFrame]:
+        """
+        Partitions `hourly` into consecutive whole stretches of `days`
+        starting at the first reading of `readings`, leaving out any
+        trailing partial stretch.
+        """
+        if self.readings.is_empty() or self.hourly.is_empty():
+            return []
+
+        first, last = self.readings["time"].min(), self.readings["time"].max()
+        stretch     = timedelta(days=days)
+
+        return (
+            self.hourly.with_columns(
+                stretch = (col("time") - first).dt.total_seconds()
+                // stretch.total_seconds()
+            )
+            .filter(col("stretch") < (last - first) // stretch)
+            .partition_by("stretch", include_key=False, maintain_order=True)
+        )
+
     def fitted(self, readings: DataFrame) -> Tide | None:
         """
         Fits the station's tide from `readings`, or none where their hourly
@@ -178,10 +224,33 @@ class ReferenceCheck(
             `ShortenedSchema` lays them out, and none for a gauge whose
             record no stretch of the readings fits.
         """
+        unique_days = sorted(set(lengths.values()))
+        grouped     = [(days, self.cuts(days)) for days in unique_days]
+        fitted      = fit_all(
+            cuts      = [cut for _, cuts in grouped for cut in cuts],
+            keep_none = True,
+            latitude  = self.latitude,
+            station   = self.series.station
+        )
+        by_days = {}
+        offset  = 0
+
+        for days, cuts in grouped:
+            span       = len(cuts)
+            group_fits = [
+                fit
+                for fit in fitted[offset : offset + span]
+                if fit is not None
+            ]
+            offset += span
+
+            if (checked := self.summarized(days, group_fits)) is not None:
+                by_days[days] = checked
+
         return ShortenedSchema.stacked(
-            checked.with_columns(gauge=lit(gauge))
-            for days in sorted(set(lengths.values()))
-            if (checked := self.stretched(days)) is not None
+            by_days[days].with_columns(gauge=lit(gauge))
+            for days in unique_days
+            if days in by_days
             for gauge, spans in lengths.items()
             if spans == days
         )
@@ -200,26 +269,21 @@ class ReferenceCheck(
             constituent, or `None` where no stretch holds enough readings
             to fit.
         """
-        first, last = self.readings["time"].min(), self.readings["time"].max()
-        stretch     = timedelta(days=days)
-        fits        = [
-            fit
-            for cut in (
-                self.readings.with_columns(
-                    stretch = (col("time") - first).dt.total_seconds()
-                    // stretch.total_seconds()
-                )
-                .filter(col("stretch") < (last - first) // stretch)
-                .partition_by("stretch", include_key=False, maintain_order=True)
-            )
-            if (fit := self.fitted(cut))
-        ]
+        return self.summarized(
+            days,
+            fit_all(self.cuts(days), self.latitude, self.series.station)
+        )
 
+    def summarized(self, days: int, fits: list[DataFrame]) -> DataFrame | None:
+        """
+        Summarizes the constituent tables `fits` of consecutive stretches of
+        `days` against NOAA's constants, or `None` where `fits` is empty.
+        """
         if not fits:
             return None
 
         kept = (
-            concat([fit.constituents for fit in fits])
+            concat(fits)
             .filter(col("constituent").is_in(CHECKED))
             .join(self.noaa, on="constituent")
             .with_columns(**self.differences)
@@ -241,3 +305,42 @@ class ReferenceCheck(
                 stretches = lit(len(fits), Int64)
             )
         )
+
+
+def fit_all(
+    cuts      : list[DataFrame],
+    latitude  : float,
+    station   : str,
+    *,
+    keep_none : bool = False
+) -> list[DataFrame | None]:
+    """
+    Fits the tide on each hourly slice in `cuts`, dispatching across a
+    process pool once `cuts` reaches `PARALLEL`.
+    """
+    tasks = [(latitude, cut, station) for cut in cuts]
+
+    if len(tasks) >= PARALLEL and (cpu_count() or 1) > 1:
+        with POOL_LOCK, pool() as cores:
+            results = list(cores.map(fit_cut, tasks))
+    else:
+        results = [fit_cut(task) for task in tasks]
+
+    if keep_none:
+        return results
+
+    return [fit for fit in results if fit is not None]
+
+
+def fit_cut(task: tuple[float, DataFrame, str]) -> DataFrame | None:
+    """
+    Fits one hourly slice and returns its constituent table, or `None` where
+    the slice spans less than `Tide.shortest`.
+    """
+    fit = Tide.solved(
+        latitude = task[0],
+        readings = task[1],
+        station  = task[2]
+    )
+
+    return None if fit is None else fit.constituents
