@@ -1,9 +1,9 @@
-import { tv }                                                                  from 'tailwind-variants/lite'
-import { withBase }                                                            from 'vitepress'
-import { type VNode, computed, defineComponent, onMounted, ref, useId, watch } from 'vue'
+import { Collapsible }                                                            from '@tidemark/kit/controls'
+import { tv }                                                                     from 'tailwind-variants/lite'
+import { withBase }                                                               from 'vitepress'
+import { type VNode, computed, defineComponent, mergeProps, onMounted, ref, watch } from 'vue'
 
 import { linked }                     from '../../../lib/shared/site/sheets.ts'
-import { RECORDING }                  from '../../../lib/shared/talk/recorded.ts'
 import { FOLDER, TALK_SHEET, TRACKS } from '../../../lib/shared/talk/tracks.ts'
 import { type Playback, usePlayback } from './playback.ts'
 import { ShareMoment }                from './share.tsx'
@@ -20,7 +20,7 @@ const PARTS = tv({
     base     : 'tr @container my-24',
     caption  : 'grid min-h-160 content-center gap-8 rounded-12 border border-rule bg-raised p-16 @min-660:p-20',
     chapter  : 'flex w-full cursor-pointer flex-wrap items-baseline justify-between gap-x-8 rounded-8 '
-             + 'border-0 px-8 py-6 text-left font-text text-16/1.35 hover:bg-tint focus-visible:focus-ring',
+             + 'border-0 border-l-3 px-8 py-6 text-left font-text text-16/1.35 hover:bg-tint focus-visible:focus-ring',
     chapters : 'm-0 list-none p-0',
     deck     : 'grid min-w-0 content-start gap-12 @min-660:col-span-3 @min-1000:col-span-2',
     figure   : 'relative m-0 grid min-w-0 gap-8',
@@ -29,7 +29,7 @@ const PARTS = tv({
     line     : 'w-full cursor-pointer border-0 border-l-3 bg-transparent px-10 py-4 '
              + 'text-left text-16/1.6 hover:text-ink focus-visible:focus-ring',
     lines    : 'relative col-span-full m-0 max-h-304 list-none overflow-y-auto p-4',
-    meta     : 'text-12 whitespace-nowrap text-quiet not-italic tabular-nums',
+    meta     : 'caps whitespace-nowrap text-quiet not-italic tabular-nums',
     quote    : 'm-0 font-text text-18/1.25 text-balance text-ink italic @min-660:text-24/1.25',
     side     : 'grid min-w-0 gap-8 @min-660:col-span-2 @min-1000:col-span-1',
     steps    : 'flex flex-wrap items-center gap-8',
@@ -40,7 +40,7 @@ const PARTS = tv({
 /** Site audio with native controls and both WebVTT tracks. */
 const player = (audio: ReturnType<typeof ref<HTMLAudioElement>>): VNode => (
   <audio aria-label='The 2.0 talk' class={PARTS.audio()} controls preload='metadata' ref={audio}>
-    <source src={withBase(`/${FOLDER}/${RECORDING.file}`)} type='audio/webm' />
+    <source src={withBase(`/${FOLDER}/${stops.FILE}`)} type='audio/webm' />
     <track default kind='captions' label='English' src={withBase(`/${TRACKS.captions}`)} srclang='en' />
     <track kind='chapters' label='Slides' src={withBase(`/${TRACKS.chapters}`)} srclang='en' />
   </audio>
@@ -95,8 +95,8 @@ const slidePlayer = ({ playSlide, single }: Playback): VNode => (
  */
 function caption(slide: number, spoken: number, playing: boolean): VNode {
   const chapter = stops.CHAPTERS[slide]!
-  const line    = RECORDING.lines[spoken]
-  const next    = line && RECORDING.lines[spoken + 1]
+  const line    = stops.LINES[spoken]
+  const next    = line && stops.LINES[spoken + 1]
   return (
     <div class={PARTS.caption()}>
       <span class='caps text-quiet'>{`${chapter.by} · ${clock(line?.at ?? chapter.at)}`}</span>
@@ -117,7 +117,7 @@ const rail = ({ playSlide, shown }: Playback): VNode => (
           <li key={at}>
             <button
               aria-current={here ? 'true' : undefined}
-              class={[PARTS.chapter(), here ? 'bg-tint text-link italic' : 'bg-transparent text-ink']}
+              class={[PARTS.chapter(), here ? 'border-link bg-tint text-link italic' : 'border-transparent bg-transparent text-ink']}
               onClick={() => { playSlide(slide) }}
               type='button'
             >
@@ -156,14 +156,12 @@ const transcript = (spoken: number, seek: Playback['seek']): VNode[] =>
  */
 function drawer(playback: Playback) {
   const open   = ref(false)
+  const fold   = new Collapsible(open)
   const lines  = ref<HTMLOListElement>()
   const slide  = computed(() => playback.shown.value.slide)
   const spoken = computed(() => playback.stepped.value ? -1 : playback.spoken.value)
   let keyboard = false
-  const toggle = (event: MouseEvent): void => {
-    keyboard   = event.detail === 0
-    open.value = !open.value
-  }
+  const note   = (event: MouseEvent): void => { keyboard = event.detail === 0 }
   watch([open, slide, spoken], ([visible, chapter, index], [wasOpen, before]) => {
     const list = lines.value
     if (!visible || !list || list.contains(document.activeElement)) return
@@ -173,7 +171,7 @@ function drawer(playback: Playback) {
     list.scrollTop = current ? current.offsetTop - list.clientHeight / 2 : top.offsetTop
     if (!wasOpen && keyboard) (current ?? top.querySelector('button'))?.focus()
   }, { flush: 'post' })
-  return { lines, open, slide, spoken, toggle }
+  return { fold, lines, note, open, slide, spoken }
 }
 
 /** The stage follows the recording until a reader steps through it while paused. */
@@ -183,15 +181,14 @@ export const RecordedTalk = defineComponent({
   setup() {
     const audio    = ref<HTMLAudioElement>()
     const frame    = ref<HTMLElement>()
-    const panel    = useId()
     const playback = usePlayback(audio)
-    const { lines, open, slide, spoken, toggle } = drawer(playback)
+    const { fold, lines, note, open, slide, spoken } = drawer(playback)
     onMounted(() => { void linked(`/${TALK_SHEET}`) })
     useStage(frame, () => playback.shown.value, playback, audio)
 
     return (): VNode => (
       <section aria-label='The recorded talk' class={PARTS.base()}>
-        <div class={PARTS.grid()}>
+        <div {...fold.root} class={PARTS.grid()}>
           <div class={PARTS.deck()}>
             {figure(frame, playback)}
             {player(audio)}
@@ -201,18 +198,12 @@ export const RecordedTalk = defineComponent({
           <div class={PARTS.side()}>
             <span class='caps text-quiet'>Chapters</span>
             {rail(playback)}
-            <button
-              aria-controls={panel}
-              aria-expanded={open.value}
-              class='tm-button justify-self-start'
-              onClick={toggle}
-              type='button'
-            >
+            <button {...mergeProps(fold.trigger, { class: 'tm-button justify-self-start', onClick: note })}>
               {open.value ? 'Close the transcript' : 'Open the transcript'}
             </button>
             <ShareMoment audio={audio} />
           </div>
-          <ol aria-label='Transcript' class={PARTS.lines()} hidden={!open.value} id={panel} ref={lines}>
+          <ol {...fold.content()} aria-label='Transcript' class={PARTS.lines()} hidden={!open.value} ref={lines}>
             {open.value && transcript(spoken.value, playback.seek)}
           </ol>
         </div>

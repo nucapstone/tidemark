@@ -9,9 +9,14 @@ import { type Stop, chapters } from '../../../lib/shared/talk/recording.ts'
 export const NAMES: readonly string[] = SLIDES.map(({ slide }) => slide.name)
 
 /**
+ * The master audio filename served under `FOLDER`.
+ */
+export const FILE = RECORDING.file
+
+/**
  * Transcript lines grouped by slide, keeping their place in the recording.
  */
-const LINES = RECORDING.lines.map((line, index) => ({ ...line, index }))
+export const LINES = RECORDING.lines.map((line, index) => ({ ...line, index }))
 
 /**
  * Each chapter's title, speaker, opening second, and spoken lines.

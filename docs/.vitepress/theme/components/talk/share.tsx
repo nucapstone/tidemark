@@ -50,12 +50,12 @@ export const ShareMoment = defineComponent({
               <span role='status'>Copy this link manually</span>
               <input
                 aria-label='Link to this moment'
-                class='w-full min-w-0 rounded-8 border border-rule bg-page px-8 py-4 text-14 text-ink'
+                class='w-full min-w-0 rounded-8 border border-rule bg-page px-8 py-4 font-numerals text-14 text-ink'
                 readonly
                 value={manual.value}
               />
             </div>
-          : <span class='text-12 wrap-anywhere text-quiet'>{link.value}</span>}
+          : <span class='font-numerals text-12 wrap-anywhere text-quiet'>{link.value}</span>}
       </div>
     )
   }
