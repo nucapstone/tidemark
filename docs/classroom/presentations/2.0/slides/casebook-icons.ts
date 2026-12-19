@@ -29,8 +29,8 @@ export interface Words {
   size?   : number
 }
 
-export const LABEL = 26
-const ADVANCE      = 0.7
+const LABEL   = 26
+const ADVANCE = 0.7
 
 /**
  * How wide `count` characters of a label stand at the label size.
@@ -49,7 +49,7 @@ export function label(sc: Scene, x: number, y: number, words: string, set: Words
 /**
  * A number to one decimal as a path holds it.
  */
-export const dec = (value: number): string => value.toFixed(1)
+const dec = (value: number): string => value.toFixed(1)
 
 /**
  * A line along a sine from `x0` to `x1`, `amp` high, a point each `step`.

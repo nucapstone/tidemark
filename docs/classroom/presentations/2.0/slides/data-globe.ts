@@ -40,7 +40,7 @@ const stage: Projector = (() => {
 /**
  * Where Maine stands on the globe.
  */
-export const MAINE_AT = stage(MAINE[0], MAINE[1]).slice(0, 2) as [number, number]
+const MAINE_AT = stage(MAINE[0], MAINE[1]).slice(0, 2) as [number, number]
 
 /**
  * The paths each day of the cycle adds to the mesh: that day's revolutions,

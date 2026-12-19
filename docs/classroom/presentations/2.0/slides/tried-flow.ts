@@ -17,7 +17,7 @@ const FLOW = 16
 /**
  * A mark carried in from the left over 0.7 s at `at`, springing into place.
  */
-export function earned(part: SVGElement, now: number, at: number): void {
+function earned(part: SVGElement, now: number, at: number): void {
   const p = run(now, at, 0.7, EASE.spring)
   alpha(part, p * 2)
   place(part, -30 * (1 - p), 0)

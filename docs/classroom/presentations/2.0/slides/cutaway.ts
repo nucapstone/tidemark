@@ -72,13 +72,13 @@ const ticks = (x: number, y0: number, y1: number): string =>
  * The water's surface at `x`, its level moved by the tide and its crests by
  * the phase `phase`.
  */
-export const surface = (x: number, level: number, phase: number): number =>
+const surface = (x: number, level: number, phase: number): number =>
   level + 4 * Math.sin(x / 170 * 2 * Math.PI + phase) + 1.4 * Math.sin(x / 170 * 15.1 - phase * 1.7)
 
 /**
  * The crest from `from` to `to`.
  */
-export function crest(from: number, to: number, level: number, phase: number): string {
+function crest(from: number, to: number, level: number, phase: number): string {
   let d = ''
   for (let x = from; x <= to + 12; x += 12) d += `${d ? 'L' : 'M'}${Math.min(x, to)} ${surface(Math.min(x, to), level, phase).toFixed(1)}`
   return d

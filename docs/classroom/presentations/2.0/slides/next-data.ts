@@ -8,7 +8,7 @@ import { seeded } from '../../stage/random.ts'
 import { SAID } from './next-said.ts'
 
 export const COVERED = gauges.ACTIVE.filter(g => g.passes > 0).toSorted((a, b) => a.longitude - b.longitude)
-export const WAITING = gauges.ACTIVE.filter(g => g.passes === 0)
+const WAITING = gauges.ACTIVE.filter(g => g.passes === 0)
 
 const meanLon = (n: number): number => {
   const list = COVERED.filter(g => g.numbers.includes(n))

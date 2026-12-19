@@ -30,7 +30,7 @@ const SPEED = MARKS.map((_, k) => {
 /**
  * The monotone cubic through the ten marks eases only at its two ends.
  */
-export function built(ms: number): number {
+function built(ms: number): number {
   if (ms <= MARKS[0]) return 0
   const k = MARKS.findIndex(at => at > ms)
   if (k < 0) return 1

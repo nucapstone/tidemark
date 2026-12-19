@@ -14,7 +14,7 @@ import { EASE }      from './timeline.ts'
  * The hues the anchors take from west to east, each as the pair of custom
  * properties a drawn part reads its fill and its text from.
  */
-export const HUES = [
+const HUES = [
   '--ys:var(--tm-toronto);--ys-text:var(--tm-deep)',
   '--ys:var(--tm-celadon);--ys-text:var(--tm-celadon-text)',
   '--ys:var(--tm-apricot);--ys-text:var(--tm-apricot-text)',

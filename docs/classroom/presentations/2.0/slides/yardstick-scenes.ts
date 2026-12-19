@@ -11,11 +11,11 @@ import { fx, keyed, rise, scaled, show }                   from './motion.ts'
 import { EASE, run }                                           from './timeline.ts'
 import { SAID }                                                from './yardstick-said.ts'
 
-export const WATER = 470
-export const GAP   = 28
-const STAFF = 1150
-const SAT   = 1390
-const WIDTH = 192
+const WATER  = 470
+const GAP    = 28
+const STAFF  = 1150
+const SAT    = 1390
+const WIDTH  = 192
 const PERIOD = 24
 
 /**

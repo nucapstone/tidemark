@@ -27,7 +27,7 @@ function shape(sc: Scene, kind: Kind, r: number, cls: string, parent: Element, a
 /**
  * The region's contour just inside the ring, in its hue, at a mark `r` across.
  */
-export function touch(sc: Scene, kind: Kind, r: number, parent: Element, hue: string): SVGElement {
+function touch(sc: Scene, kind: Kind, r: number, parent: Element, hue: string): SVGElement {
   const big = r >= 9
   return shape(sc, kind, r - (big ? 3.2 : 2.4), 'tk-tg-touch', parent, { style: `--hue:var(${hue})`, 'stroke-width': big ? 1.8 : 1.3 })
 }

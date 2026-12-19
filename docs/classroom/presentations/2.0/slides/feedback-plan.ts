@@ -30,7 +30,7 @@ interface Box {
 /**
  * A plan line's baseline.
  */
-export const baseline = (index: number): number => PLAN.top + index * PLAN.pitch
+const baseline = (index: number): number => PLAN.top + index * PLAN.pitch
 
 const draw = (part: SVGElement, p: number): void => {
   part.style.strokeDasharray = `${p.toFixed(4)} 2`
