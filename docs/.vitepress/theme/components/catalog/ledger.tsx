@@ -1,7 +1,7 @@
-import { Choice, landing } from '@tidemark/kit/controls'
-import { flag }            from '@tidemark/kit/drawing'
-import { tv }              from 'tailwind-variants/lite'
-import { type PropType, type VNode, computed, defineComponent } from 'vue'
+import { Choice, ToggleGroup }                           from '@tidemark/kit/controls'
+import { flag }                                            from '@tidemark/kit/drawing'
+import { tv }                                              from 'tailwind-variants/lite'
+import { type PropType, type VNode, computed, defineComponent, mergeProps } from 'vue'
 
 import * as catalog        from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }         from '../../../lib/shared/catalog/schemas.ts'
@@ -113,23 +113,28 @@ function bracket(inspection: Inspection): VNode {
  * open one where either service fills the column. A chip in a compound chip
  * shows its edge only while it is reached, shown, or picked.
  */
-function chip(name: string, label: string, inspection: Inspection, compound: boolean): VNode {
+function chip(name: string, label: string, inspection: Inspection, columns: ToggleGroup, compound: boolean): VNode {
   const gauge  = inspection.gauge.value
   const value  = gauge ? catalog.heldAt(gauge, name) : null
   const places = catalog.COLUMNS.find(column => column.name === name)!.places.map(place => place.filled)
   const parts  = PARTS({ compound, empty: catalog.emptied(name), held: value !== null })
   return (
     <button
-      {...inspection.marks(name)}
-      aria-label={gauge
-        ? `${name}, ${value ?? 'empty'} at ${catalog.placeOf(gauge)}`
-        : `${name}, held by ${catalog.heldBy(name)} of ${catalog.GAUGES} gauges`}
-      class={parts.chip()}
-      data-column={name}
-      data-empty={flag(catalog.emptied(name))}
-      data-shown={flag(inspection.shown.value === name)}
-      onClick={() => { inspection.open(places.includes(inspection.opened.value) ? inspection.opened.value : places[0]!) }}
-      style={{ '--tm-portion': `${catalog.heldBy(name) / catalog.GAUGES * 100}%` }}
+      {...mergeProps(columns.item(name), {
+        'aria-label': gauge
+          ? `${name}, ${value ?? 'empty'} at ${catalog.placeOf(gauge)}`
+          : `${name}, held by ${catalog.heldBy(name)} of ${catalog.GAUGES} gauges`,
+        class          : parts.chip(),
+        'data-column'  : name,
+        'data-empty'   : flag(catalog.emptied(name)),
+        'data-shown'   : flag(inspection.shown.value === name),
+        onBlur         : inspection.release,
+        onClick        : () => { inspection.open(places.includes(inspection.opened.value) ? inspection.opened.value : places[0]!) },
+        onFocus        : () => { inspection.hold(name) },
+        onPointerenter : () => { inspection.hold(name) },
+        onPointerleave : inspection.release,
+        style          : { '--tm-portion': `${catalog.heldBy(name) / catalog.GAUGES * 100}%` }
+      })}
     >
       <code class={parts.label()}>{label}</code>
       {gauge ? <span class={parts.line()}>{value ?? 'empty'}</span> : <span aria-hidden='true' class={parts.meter()} />}
@@ -144,15 +149,15 @@ function chip(name: string, label: string, inspection: Inspection, compound: boo
  * beside it, so a place's whole run stands on one line and a reader still
  * picks each column on its own.
  */
-function compounded(names: readonly string[], inspection: Inspection): VNode[] {
+function compounded(names: readonly string[], inspection: Inspection, columns: ToggleGroup): VNode[] {
   return [...Map.groupBy(names, name => stemOf(name) || name).values()].flatMap(run => run.length > 1
     ? [(
       <span class={PARTS().compound()} data-compound=''>
         <code class={PARTS().stem()}>{stemOf(run[0]!)}</code>
-        {run.map(name => chip(name, name.slice(stemOf(name).length), inspection, true))}
+        {run.map(name => chip(name, name.slice(stemOf(name).length), inspection, columns, true))}
       </span>
     )]
-    : run.map(name => chip(name, name, inspection, false)))
+    : run.map(name => chip(name, name, inspection, columns, false)))
 }
 
 /**
@@ -170,7 +175,7 @@ function head(group: catalog.Group, at: number, inspection: Inspection, places: 
       data-place={place.filled}
       onPointerenter={() => { inspection.peeking.value = place.filled }}
       onPointerleave={() => { inspection.peeking.value = null }}
-      style={{ '--tm-row': at }}
+      style={{ '--tm-row': at, order: 2 * at - 1 }}
     >
       {places.radio(place.filled)}
       {iconed(place.icon, { icon: PARTS().glyph(), lights: PARTS().lights() })}
@@ -204,32 +209,34 @@ function reading(inspection: Inspection): VNode {
 }
 
 /**
- * Moves the focus along the ledger's chips with the arrow keys, Home, and End,
- * so a reader tabs into the run of chips once and walks it.
+ * The head of the place filling `group`, or the word Either for the shared row.
  */
-function roving(event: KeyboardEvent): void {
-  const all = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-column]')]
-  const at  = all.indexOf(event.target as HTMLElement)
-  const to  = at < 0 ? undefined : landing(event.key, at, all.length)
-  if (to === undefined) return
-  event.preventDefault()
-  event.stopPropagation()
-  all[to]!.focus()
+function placeOf(group: catalog.Group, at: number, inspection: Inspection, places: Choice<string>): VNode {
+  if (group.places.length > 1) {
+    return (
+      <span
+        class={PARTS().either()}
+        data-either=''
+        data-lit={flag(lit(group, inspection))}
+        style={{ '--tm-row': at, order: 2 * at - 1 }}
+      >Either</span>
+    )
+  }
+  return head(group, at, inspection, places)
 }
 
 /**
- * One row of the ledger, the head of the place filling `group` beside its
- * columns, or the word Either beside the columns either service fills.
+ * One row's column chips in the second column of the ledger.
  */
-function row(group: catalog.Group, at: number, inspection: Inspection, places: Choice<string>): VNode[] {
+function cellOf(group: catalog.Group, at: number, inspection: Inspection, columns: ToggleGroup): VNode {
   const shared = group.places.length > 1
-  const on     = flag(lit(group, inspection))
-  return [
-    shared
-      ? <span class={PARTS().either()} data-either='' data-lit={on} style={{ '--tm-row': at }}>Either</span>
-      : head(group, at, inspection, places),
-    <div class={PARTS({ shared }).cell()} data-lit={on} style={{ '--tm-row': at }}>{compounded(group.columns.map(column => column.name), inspection)}</div>
-  ]
+  return (
+    <div
+      class={PARTS({ shared }).cell()}
+      data-lit={flag(lit(group, inspection))}
+      style={{ '--tm-row': at, order: 2 * at }}
+    >{compounded(group.columns.map(column => column.name), inspection, columns)}</div>
+  )
 }
 
 /**
@@ -253,18 +260,30 @@ export const Ledger = defineComponent({
 
   setup({ inspection }) {
     // Every place the keys or a press open goes through `open`, which picks a column the place fills.
-    const opened = computed({ get: () => inspection.opened.value, set: inspection.open })
-    const places = new Choice(opened, CATALOG.places.map(place => place.filled))
+    const opened  = computed({ get: () => inspection.opened.value, set: inspection.open })
+    const places  = new Choice(opened, CATALOG.places.map(place => place.filled))
+    const columns = new ToggleGroup(computed({
+      get : () => [inspection.picked.value],
+      set : next => { if (next[0]) inspection.picked.value = next[0] }
+    }), { bothAxes: true, deselectable: false, multiple: false })
     return () => (
       <div class={PARTS().ledgered()}>
-        <div
-          {...places.group}
-          aria-label='Every column, in the row of the place that fills it'
-          class={PARTS().ledger()}
-          onKeydown={roving}
-        >
+        <div class={PARTS().ledger()}>
           {bracket(inspection)}
-          {catalog.GROUPS.flatMap((group, at) => row(group, at + 1, inspection, places))}
+          <div
+            {...places.group}
+            aria-label='Every place that fills the catalog'
+            class='contents'
+          >
+            {catalog.GROUPS.map((group, at) => placeOf(group, at + 1, inspection, places))}
+          </div>
+          <div
+            {...columns.root}
+            aria-label='Every column, in the row of the place that fills it'
+            class='contents'
+          >
+            {catalog.GROUPS.map((group, at) => cellOf(group, at + 1, inspection, columns))}
+          </div>
         </div>
         {reading(inspection)}
       </div>

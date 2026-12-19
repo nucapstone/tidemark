@@ -1,10 +1,11 @@
-import { flag }            from '@tidemark/kit/drawing'
-import { tv }              from 'tailwind-variants/lite'
-import { withBase }        from 'vitepress'
-import type { Ref, VNode } from 'vue'
+import { Tabs }                            from '@tidemark/kit/controls'
+import { flag }                            from '@tidemark/kit/drawing'
+import { tv }                              from 'tailwind-variants/lite'
+import { withBase }                        from 'vitepress'
+import { type Ref, type VNode, computed }  from 'vue'
 
-import type { Sounded } from '../../../../lib/shared/front/plate/schemas.ts'
-import type { Listed }  from '../../../../lib/shared/site/routes.ts'
+import { SOUNDINGS, type Sounded } from '../../../../lib/shared/front/plate/schemas.ts'
+import type { Listed }             from '../../../../lib/shared/site/routes.ts'
 
 /**
  * What the staff draws with, meaning the element its rungs and datum stand in,
@@ -95,11 +96,38 @@ export const rungOf = (section: Sounded, opener: Listed, reaching: Record<string
   )
 
 /**
+ * Builds the vertical reversed tablist backing the tide staff's rungs.
+ */
+export function useStaffTabs(at: Ref<number>, reach: (index: number) => void, panel?: string): Tabs {
+  return new Tabs(computed({
+    get : () => SOUNDINGS[at.value]!.slug,
+    set : slug => {
+      const index = SOUNDINGS.findIndex(one => one.slug === slug)
+      if (index >= 0) reach(index)
+    }
+  }), {
+    ids         : panel ? { content: () => panel } : undefined,
+    label       : 'First soundings',
+    loopFocus   : false,
+    orientation : 'vertical',
+    panels      : panel !== undefined,
+    reversed    : true
+  })
+}
+
+export type StaffTabs = Tabs
+
+/**
  * The staff, read upward from its datum, meaning its water, its ruling with a
  * graduation along each section's top edge, and one row per section holding
  * the section's number beside its rung, where the section at `at` is lit.
  */
-export function staffOf({ graduations, ladder, staff, water }: Staffed, at: number, rungs: readonly VNode[]): VNode {
+export function staffOf(
+  { graduations, ladder, staff, water }: Staffed,
+  at: number,
+  rungs: readonly VNode[],
+  list: Record<string, unknown> = {}
+): VNode {
   return (
     <div class={PARTS.staff()} data-sounding='staff' ref={staff}>
       <svg aria-hidden='true' class={PARTS.water()} data-sounding='water' ref={water}>
@@ -109,10 +137,10 @@ export function staffOf({ graduations, ladder, staff, water }: Staffed, at: numb
         <g innerHTML={ladder} />
         {...graduations.map((d, index) => <path class={PARTS.graduation()} d={d} data-on={flag(index === at)} />)}
       </svg>
-      <ol class={PARTS.rows()}>
+      <ol {...list} class={PARTS.rows()}>
         {rungs.map((rung, index) =>
           (
-            <li class={PARTS.row()} data-on={flag(index === at)} data-sounding='row'>
+            <li class={PARTS.row()} data-on={flag(index === at)} data-sounding='row' role='presentation'>
               <span aria-hidden='true' class={PARTS.number()} data-sounding='number'>{numbered(index)}</span>
               {rung}
             </li>

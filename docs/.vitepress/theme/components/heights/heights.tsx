@@ -1,6 +1,5 @@
-import { Choice, Grip, Menu, Switch, leftAt }                                            from '@tidemark/kit/controls'
-import { lerp }                                                                         from '@tidemark/kit/drawing'
-import { type PropType, type Ref, type VNode, computed, defineComponent, ref, toRef } from 'vue'
+import { Choice, Menu, Slider as KitSlider, Switch, leftAt }                           from '@tidemark/kit/controls'
+import { type PropType, type Ref, type VNode, computed, defineComponent, toRef }         from 'vue'
 
 import * as pass                    from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }                  from '../../../lib/shared/heights/schemas.ts'
@@ -46,33 +45,28 @@ const Slider = defineComponent({
   },
 
   setup(props, { emit }) {
-    const track = ref<HTMLElement>()
-    const held  = computed({
+    const held   = computed({
       get : () => props.value,
       set : value => { emit('update:value', Math.round(value / props.dragged.step) * props.dragged.step) }
     })
-    const grip = new Grip(held, {
-      fromPointer : event => {
-        const box = track.value!.getBoundingClientRect()
-        return lerp(props.dragged.min, props.dragged.max, (event.clientX - box.left) / (box.width || 1))
-      },
+    const slider = new KitSlider(held, {
       label     : props.dragged.label,
-      max       : props.dragged.max,
-      min       : props.dragged.min,
+      max       : () => props.dragged.max,
+      min       : () => props.dragged.min,
       pans      : true,
-      step      : props.dragged.step,
+      step      : () => props.dragged.step,
       valueText : props.dragged.shown
     })
     return () => {
       const share = (props.value - props.dragged.min) / (props.dragged.max - props.dragged.min)
-      const sweep = grip.sweeping.value ? '' : undefined
+      const sweep = slider.sweeping.value ? '' : undefined
       return (
-        <div class={[PARTS.setting(), PARTS.span()]}>
+        <div {...slider.root} class={[PARTS.setting(), PARTS.span()]}>
           <span aria-hidden='true' class={PARTS.name()}>{props.dragged.label}</span>
           <span aria-hidden='true' class={PARTS.value()}>{props.dragged.shown(props.value)}</span>
-          <div {...grip.track} class={PARTS.track()} ref={track}>
+          <div {...slider.track} class={PARTS.track()}>
             <span class={PARTS.slid()} data-sweep={sweep} style={{ width: leftAt(share) }} />
-            <span {...grip.slider} class={PARTS.knob()} data-sweep={sweep} style={{ left: leftAt(share) }} />
+            <span {...slider.thumb} class={PARTS.knob()} data-sweep={sweep} style={{ left: leftAt(share) }} />
           </div>
         </div>
       )

@@ -26,7 +26,11 @@ describe('the ledger’s rows', () => {
   })
 
   test('sets a chip for every column, counted out of the gauges holding it', () => {
-    const labels = placed().findAll('[data-column]').map(chip => chip.attributes('aria-label'))
+    const figure = placed()
+    const group  = figure.get('[data-toggle-group-root]')
+    expect([group.attributes('aria-label'), group.attributes('tabindex'), group.find('[data-radio-group-root]').exists()])
+      .toStrictEqual(['Every column, in the row of the place that fills it', undefined, false])
+    const labels = figure.findAll('[data-column]').map(chip => chip.attributes('aria-label'))
     expect(labels.toSorted()).toStrictEqual(catalog.COLUMNS.map(column => `${column.name}, held by ${catalog.heldBy(column.name)} of ${catalog.GAUGES} gauges`).toSorted())
   })
 

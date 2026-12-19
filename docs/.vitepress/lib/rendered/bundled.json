@@ -67,6 +67,10 @@
             "Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>"
         ]
     },
+    "@zag-js/accordion"        : {
+        "license"    : "MIT",
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+    },
     "@zag-js/anatomy"          : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
@@ -75,7 +79,15 @@
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
+    "@zag-js/collapsible"      : {
+        "license"    : "MIT",
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+    },
     "@zag-js/collection"       : {
+        "license"    : "MIT",
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+    },
+    "@zag-js/combobox"         : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
@@ -135,7 +147,19 @@
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },
+    "@zag-js/slider"           : {
+        "license"    : "MIT",
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+    },
     "@zag-js/switch"           : {
+        "license"    : "MIT",
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+    },
+    "@zag-js/tabs"             : {
+        "license"    : "MIT",
+        "copyrights" : ["Copyright (c) 2021 Chakra UI"]
+    },
+    "@zag-js/toggle-group"     : {
         "license"    : "MIT",
         "copyrights" : ["Copyright (c) 2021 Chakra UI"]
     },

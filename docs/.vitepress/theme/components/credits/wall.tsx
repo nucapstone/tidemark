@@ -1,8 +1,8 @@
 import * as svg                                    from '@tidemark/kit/drawing'
 import { Reach, touching }                         from '@tidemark/kit/chrome'
-import { Stack, landing }                          from '@tidemark/kit/controls'
+import { Stack, Tabs }                             from '@tidemark/kit/controls'
 import { tv }                                      from 'tailwind-variants/lite'
-import { type PropType, type Ref, type VNode, defineComponent, shallowRef, useId } from 'vue'
+import { type PropType, type Ref, type VNode, computed, defineComponent, mergeProps, shallowRef, useId } from 'vue'
 
 import { HUES, type Kind }                         from '../../../lib/shared/data/credits.ts'
 import type { Credit }                             from '../../../lib/shared/site/content-schemas.ts'
@@ -186,16 +186,15 @@ const line = ({ citation, key }: Credit): VNode => {
 }
 
 /**
- * Moves the focus along the badges, the arrow keys left and right, Home, and
- * End through the wall and the arrow keys up and down between its rows, so the
- * badges take one stop of the Tab key and Tab goes on into the strip.
+ * Moves the focus up or down one row between the wall's two rows of badges;
+ * horizontal arrows, Home, and End are handled by `Tabs`.
  */
-function moving(event: KeyboardEvent): void {
+function rowJump(event: KeyboardEvent): void {
+  const row = ROWS[event.key]
+  if (row === undefined) return
   const from   = event.currentTarget as HTMLElement
-  const badges = [...from.parentElement!.querySelectorAll<HTMLElement>(':scope > button')]
-  const at     = badges.indexOf(from)
-  const row    = ROWS[event.key]
-  const to     = badges[row === undefined ? landing(event.key, at, badges.length, false) ?? -1 : at + row]
+  const badges = [...from.parentElement!.querySelectorAll<HTMLElement>('[role="tab"]')]
+  const to     = badges[badges.indexOf(from) + row]
   if (!to) return
   event.preventDefault()
   to.focus()
@@ -230,28 +229,37 @@ export const Wall = defineComponent({
     const playing = new Playing()
     const panel   = useId()
     const reached = shallowRef<string | null>(null)
-    const kept    = (): void => { reach.hold(reach.shown.value) }
-    const marked  = (kind: Kind): Record<string, unknown> => ({
-      ...reach.marks(kind),
-      'aria-controls' : panel,
-      'onFocus'       : () => { reach.picked.value = kind },
-      'onKeydown'     : moving,
-      'tabindex'      : reach.picked.value === kind ? 0 : -1
+    const tabs    = new Tabs(computed({
+      get : () => reach.picked.value,
+      set : value => { if (value) reach.picked.value = value as Kind }
+    }), { ids: { content: () => panel }, label: 'Data kinds', loopFocus: false })
+    const kept   = (): void => { reach.hold(reach.shown.value) }
+    const marked = (kind: Kind): Record<string, unknown> => mergeProps(tabs.trigger(kind), {
+      'aria-controls'  : panel,
+      'onBlur'         : reach.release,
+      'onFocus'        : () => { reach.picked.value = kind },
+      'onKeydown'      : rowJump,
+      'onPointerenter' : () => { reach.hold(kind) },
+      'onPointerleave' : reach.release
     })
     return () => {
       const shown = reach.shown.value
       return (
-        <div class={PARTS().wall()}>
-          {props.kinds.map((kind, at) => badge(
-            drawn[kind]!, kind, listed(kind).length, marked(kind), playing, at >= ABREAST, kind === shown
-          ))}
+        <div {...tabs.root} class={PARTS().wall()}>
+          <div {...tabs.list} class='contents'>
+            {props.kinds.map((kind, at) => badge(
+              drawn[kind]!, kind, listed(kind).length, marked(kind), playing, at >= ABREAST, kind === shown
+            ))}
+          </div>
           <div
             class={PARTS().strip()}
+            data-strip=''
             id={panel}
             onFocusin={kept}
             onFocusout={reach.release}
             onPointerenter={kept}
             onPointerleave={reach.release}
+            role='tabpanel'
           >
             <Stack shown={shown}>
               {{ default: () => props.kinds.map(kind => layer(kind, playing, reached, listed(kind))) }}

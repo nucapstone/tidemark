@@ -1,7 +1,7 @@
-import { leftAt } from '@tidemark/kit/controls'
-import { useElementSize } from '@vueuse/core'
-import { tv }             from 'tailwind-variants/lite'
-import { type PropType, type VNode, defineComponent, ref } from 'vue'
+import { ToggleGroup, leftAt } from '@tidemark/kit/controls'
+import { useElementSize }        from '@vueuse/core'
+import { tv }                    from 'tailwind-variants/lite'
+import { type PropType, type VNode, computed, defineComponent, mergeProps, ref } from 'vue'
 
 import * as calendar from '../../../../lib/shared/schedule/calendar.ts'
 import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
@@ -13,9 +13,8 @@ import { arrowOf }    from '../common/arrow.tsx'
  */
 interface Holding {
   light   : (pass?: number) => void
-  press   : (pass: number) => void
   lit?    : number
-  pinned? : number
+  toggles : ToggleGroup
 }
 
 /**
@@ -86,15 +85,14 @@ function chip(spot: calendar.Spot, held: Holding): VNode {
   return (
     <div class={parts.spot()} style={{ left: leftAt(spot.at) }}>
       <button
-        aria-label={`Pass ${pass.number}, ${schedule.northbound(pass) ? 'northbound' : 'southbound'}`}
-        aria-pressed={held.pinned === pass.number}
-        class={parts.chip()}
-        onBlur={() => { held.light() }}
-        onClick={() => { held.press(pass.number) }}
-        onFocus={() => { held.light(pass.number) }}
-        onPointerenter={() => { held.light(pass.number) }}
-        onPointerleave={() => { held.light() }}
-        type='button'
+        {...mergeProps(held.toggles.item(String(pass.number)), {
+          'aria-label'   : `Pass ${pass.number}, ${schedule.northbound(pass) ? 'northbound' : 'southbound'}`,
+          class          : parts.chip(),
+          onBlur         : () => { held.light() },
+          onFocus        : () => { held.light(pass.number) },
+          onPointerenter : () => { held.light(pass.number) },
+          onPointerleave : () => { held.light() }
+        })}
       >
         {String(pass.number)}
         {arrowOf(pass, parts.arrow())}
@@ -125,17 +123,23 @@ export const SwathSpots = defineComponent({
     const { width } = useElementSize(stage)
     const half      = leftAt((1 - schedule.SWATH.inner / schedule.SWATH.outer) / 2)
     const parts     = PARTS()
+    const toggles   = new ToggleGroup(computed({
+      get : () => props.pinned === undefined ? [] : [String(props.pinned)],
+      set : next => {
+        const picked = next[0] === undefined ? props.pinned : Number(next[0])
+        if (picked !== undefined) emit('press', picked)
+      }
+    }), { deselectable: true, multiple: false })
     return () => {
       const held: Holding = {
-        light  : (pass?: number) => { emit('light', pass) },
-        lit    : props.lit,
-        pinned : props.pinned,
-        press  : (pass: number) => { emit('press', pass) }
+        light   : (pass?: number) => { emit('light', pass) },
+        lit     : props.lit,
+        toggles : toggles
       }
       return (
         <div class={parts.spots()}>
           <span class={parts.heading()}>Across the swath</span>
-          <div class={parts.stage()} ref={stage}>
+          <div {...toggles.root} aria-label='Passes across the swath' class={parts.stage()} ref={stage}>
             <i class={parts.axis()} style={{ '--tm-portion': half }} />
             {calendar.spotted(props.sides, width.value).map(spot => chip(spot, held))}
           </div>

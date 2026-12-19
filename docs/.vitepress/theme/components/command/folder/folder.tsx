@@ -46,7 +46,8 @@ export function folder(panel: Panel): VNode | null {
     label    : option.name,
     onPick   : (picked: string) => panel.pick(option, picked),
     onPoint  : (pointed: string | null) => panel.point(option, pointed),
-    picked   : kind === 'words' ? blanks.namedIn(value) : [value]
+    picked   : kind === 'words' ? blanks.namedIn(value) : [value],
+    register : (focus: (() => void) | null) => { panel.focusOption = focus }
   }
   switch (kind) {
     case 'words'  : return (

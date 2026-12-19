@@ -55,10 +55,9 @@ const headOf = (tier: sum.Tier, off: Ref<boolean>, playing: Ref<boolean>): VNode
       <Switch on={off.value} onUpdate:on={(now: boolean) => { off.value = now }}>
         <span class={PARTS.words()}>Take the gap off</span>
       </Switch>
-      <button aria-pressed={!playing.value} class={LOOK.press()} onClick={() => { playing.value = !playing.value }}
-        type='button'>
-        {playing.value ? 'Pause' : 'Play'}
-      </button>
+      <Switch on={playing.value} onUpdate:on={(now: boolean) => { playing.value = now }}>
+        <span class={PARTS.words()}>{playing.value ? 'Pause' : 'Play'}</span>
+      </Switch>
     </div>
     <ul aria-label='What each mark stands for' class={PARTS.key()}>
       {keyOf().map(one => <li class={PARTS.item()}>{sketched([one.mark])}<span>{one.name}</span></li>)}

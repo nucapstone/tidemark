@@ -50,9 +50,12 @@ packages   = ["@vueuse/core", "@vueuse/integrations", "@vueuse/shared"]
 [[licenses.MIT.holders]]
 copyrights = ["Copyright (c) 2021 Chakra UI"]
 packages   = [
+    "@zag-js/accordion",
     "@zag-js/anatomy",
     "@zag-js/aria-hidden",
+    "@zag-js/collapsible",
     "@zag-js/collection",
+    "@zag-js/combobox",
     "@zag-js/core",
     "@zag-js/dialog",
     "@zag-js/dismissable",
@@ -67,7 +70,10 @@ packages   = [
     "@zag-js/radio-group",
     "@zag-js/remove-scroll",
     "@zag-js/select",
+    "@zag-js/slider",
     "@zag-js/switch",
+    "@zag-js/tabs",
+    "@zag-js/toggle-group",
     "@zag-js/types",
     "@zag-js/utils",
     "@zag-js/vue"

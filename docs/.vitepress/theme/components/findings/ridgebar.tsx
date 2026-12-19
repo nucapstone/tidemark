@@ -1,5 +1,5 @@
-import { Stack }  from '@tidemark/kit/controls'
-import type { VNode } from 'vue'
+import { Collapsible, Stack }                                from '@tidemark/kit/controls'
+import { type PropType, type VNode, computed, defineComponent } from 'vue'
 
 import * as ridges                    from '../../../lib/shared/findings/ridges.ts'
 import { LOOK }                       from '../../shared/drawn.tsx'
@@ -59,9 +59,9 @@ const cellOf = (frame: Frame, sized: Ridge): VNode => (
 /**
  * The press that opens and closes the key.
  */
-const pressOf = (frame: Frame): VNode => (
-  <button aria-expanded={frame.opened} class={[LOOK.press(), 'shrink-0 self-start whitespace-nowrap']} onClick={frame.toggleKey} type='button'>
-    {frame.opened ? 'Hide key' : 'Key'}
+const pressOf = (key: Collapsible): VNode => (
+  <button {...key.trigger} class={[LOOK.press(), 'shrink-0 self-start whitespace-nowrap']}>
+    {key.open ? 'Hide key' : 'Key'}
   </button>
 )
 
@@ -69,25 +69,44 @@ const pressOf = (frame: Frame): VNode => (
  * The one bar that stays at the top: the small map, the figures of the gauge
  * reached, the press for the key, and the key where it is open.
  */
-export const barOf = (frame: Frame): VNode => {
-  const { is, laid, on, told } = frame
-  const hue   = on ? INK : 'var(--tm-link)'
-  const cell  = cellOf(frame, told ?? ridges.RIDGES[0]!)
-  const press = pressOf(frame)
-  return (
-    <div
-      class={[PARTS.bar(), is ? 'p-8' : 'px-10 py-8', frame.still ? '' : 'motion-safe:transition-colors']}
-      data-header=''
-      style={{ background: on ? WASH.reached : WASH.bar, borderColor: hue, top: `${frame.top + 8}px` }}
-    >
-      <div aria-hidden='true' class='pointer-events-none absolute bg-raised' style={{ bottom: '100%', height: '9px', left: '-17px', right: '-14px' }} />
-      <div class={['flex items-start', is ? 'gap-10' : 'gap-14']}>
-        <Locator among={ridges.RIDGES} dot={gauge => plainOf(gauge).line} height={laid.map[1]} hue={told ? INK : hue} shown={on} still={frame.still} width={laid.map[0]} />
-        {is
-          ? <div class='grid min-w-0 flex-1 content-start gap-8'>{cell}{press}</div>
-          : [<div class='grid min-w-0 flex-1'>{cell}</div>, press]}
-      </div>
-      {frame.opened ? legend(is) : null}
-    </div>
-  )
-}
+const RidgeBar = defineComponent({
+  name  : 'RidgeBar',
+  props : { frame: { required: true, type: Object as PropType<Frame> } },
+
+  setup(props) {
+    const key = new Collapsible(computed({
+      get : () => props.frame.opened,
+      set : next => { if (next !== props.frame.opened) props.frame.toggleKey() }
+    }))
+    return (): VNode => {
+      const { frame }              = props
+      const { is, laid, on, told } = frame
+      const hue   = on ? INK : 'var(--tm-link)'
+      const cell  = cellOf(frame, told ?? ridges.RIDGES[0]!)
+      const press = pressOf(key)
+      return (
+        <div
+          {...key.root}
+          class={[PARTS.bar(), is ? 'p-8' : 'px-10 py-8', frame.still ? '' : 'motion-safe:transition-colors']}
+          data-header=''
+          style={{ background: on ? WASH.reached : WASH.bar, borderColor: hue, top: `${frame.top + 8}px` }}
+        >
+          <div aria-hidden='true' class='pointer-events-none absolute bg-raised' style={{ bottom: '100%', height: '9px', left: '-17px', right: '-14px' }} />
+          <div class={['flex items-start', is ? 'gap-10' : 'gap-14']}>
+            <Locator among={ridges.RIDGES} dot={gauge => plainOf(gauge).line} height={laid.map[1]} hue={told ? INK : hue} shown={on} still={frame.still} width={laid.map[0]} />
+            {is
+              ? <div class='grid min-w-0 flex-1 content-start gap-8'>{cell}{press}</div>
+              : [<div class='grid min-w-0 flex-1'>{cell}</div>, press]}
+          </div>
+          {key.open ? <div {...key.content()}>{legend(is)}</div> : null}
+        </div>
+      )
+    }
+  }
+})
+
+/**
+ * The one bar that stays at the top: the small map, the figures of the gauge
+ * reached, the press for the key, and the key where it is open.
+ */
+export const barOf = (frame: Frame): VNode => <RidgeBar frame={frame} />

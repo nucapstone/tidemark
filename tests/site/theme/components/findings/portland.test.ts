@@ -24,7 +24,7 @@ const day = (trace: found.Trace): string => DAY.format(Date.parse(trace.time))
 /**
  * The group the arrow keys step the passes through.
  */
-const groupOf = (widget: VueWrapper) => widget.get('[data-visual=portland-passes] [role=group][tabindex]')
+const groupOf = (widget: VueWrapper) => widget.get('[data-visual=portland-passes] [role=slider][tabindex]')
 
 /**
  * The words the figure reads the pass reached out in.

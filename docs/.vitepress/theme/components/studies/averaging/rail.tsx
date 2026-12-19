@@ -1,9 +1,8 @@
-import { Grip, leftAt }            from '@tidemark/kit/controls'
+import { Slider, leftAt }        from '@tidemark/kit/controls'
 import { clamp }                   from '@tidemark/kit/drawing'
 import { useElementSize, useVModel } from '@vueuse/core'
 import { type CSSProperties, type Ref, type VNode, computed, defineComponent, ref, watch } from 'vue'
 
-import { shareAcross } from '../../../shared/drawn.tsx'
 import { MARKED, MOST } from './model.ts'
 
 const DOUBLINGS = Math.log2(MOST)
@@ -46,15 +45,15 @@ const ticksOf = (count: number): VNode[] => MARKED.map(one => {
  * while held, where a drag sets it straight from the pointer so only the lift
  * eases.
  */
-const thumbOf = (grip: Grip, share: number): VNode => (
+const thumbOf = (slider: Slider, share: number): VNode => (
   <span
-    {...grip.slider}
+    {...slider.thumb}
     class={[
       'group/thumb absolute top-36 grid h-28 w-20 -translate-x-1/2 cursor-grab grid-flow-col place-content-center gap-3 rounded-6 bg-raised shadow-knob outline-none',
       'hover:shadow-knobbed focus-visible:focus-ring active:cursor-grabbing motion-safe:transition-[left,box-shadow,scale]',
-      GLIDE, grip.dragging.value ? 'scale-110 shadow-knobbed' : ''
+      GLIDE, slider.dragging.value ? 'scale-110 shadow-knobbed' : ''
     ]}
-    style={{ left: leftAt(share), ...(grip.dragging.value ? { transitionProperty: 'box-shadow, scale' } : {}) }}
+    style={{ left: leftAt(share), ...(slider.dragging.value ? { transitionProperty: 'box-shadow, scale' } : {}) }}
   >
     {[0, 1, 2].map(() => <span class='h-12 w-1 rounded-1 bg-rule group-hover/thumb:bg-quiet' />)}
   </span>
@@ -98,32 +97,31 @@ export const Rail = defineComponent({
         count.value = countAt(value)
       }
     })
-    const grip = new Grip(held, {
-      fromPointer : event => clamp(shareAcross(track.value!, event)) * DOUBLINGS,
-      label       : 'Passes averaged',
-      max         : DOUBLINGS,
-      min         : 0,
-      pans        : true,
-      step        : 0.25,
-      valueText   : () => `${count.value} ${count.value === 1 ? 'pass' : 'passes'}`
+    const slider = new Slider(held, {
+      label     : 'Passes averaged',
+      max       : DOUBLINGS,
+      min       : 0,
+      pans      : true,
+      step      : 0.25,
+      valueText : () => `${count.value} ${count.value === 1 ? 'pass' : 'passes'}`
     })
     // Once the pointer lifts, the thumb settles onto its count's own place.
-    watch(grip.dragging, now => { if (!now) place.value = Math.log2(count.value) })
-    watch(grip.sweeping, now => { if (now && !grip.dragging.value) place.value = Math.log2(count.value) })
+    watch(slider.dragging, now => { if (!now) place.value = Math.log2(count.value) })
+    watch(slider.sweeping, now => { if (now && !slider.dragging.value) place.value = Math.log2(count.value) })
 
     return (): VNode => {
       const share  = place.value / DOUBLINGS
-      const still  = grip.dragging.value ? { transitionProperty: 'none' } : {}
+      const still  = slider.dragging.value ? { transitionProperty: 'none' } : {}
       const chip   = clamp(share * width.value, CHIP.half, Math.max(CHIP.half, width.value - CHIP.half))
       return (
-        <div class='grid gap-2 pt-4'>
+        <div {...slider.root} class='grid gap-2 pt-4'>
           <span class='caps flex min-h-26 items-center text-quiet'>Passes averaged</span>
-          <div {...grip.track} class='relative mx-14 h-92 cursor-ew-resize' ref={track}>
+          <div {...slider.track} class='relative mx-14 h-92 cursor-ew-resize' ref={track}>
             {chipOf(count.value, chip, still)}
             <span class='absolute inset-x-0 top-46 h-8 rounded-pill bg-sunken shadow-groove' />
             <span class={['absolute top-46 left-0 h-8 rounded-pill bg-toronto-shown', GLIDE, 'motion-safe:transition-[width]']} style={{ width: leftAt(share), ...still }} />
             {ticksOf(count.value)}
-            {thumbOf(grip, share)}
+            {thumbOf(slider, share)}
           </div>
         </div>
       )

@@ -1,5 +1,6 @@
-import * as svg                      from '@tidemark/kit/drawing'
-import type { CSSProperties, VNode } from 'vue'
+import { Tabs }                                  from '@tidemark/kit/controls'
+import * as svg                                  from '@tidemark/kit/drawing'
+import { type CSSProperties, type Ref, type VNode, computed } from 'vue'
 
 import * as marks                                                                    from '../../../lib/shared/drawing/marks.ts'
 import { tone }                                                                      from '../../../lib/shared/drawing/paint.ts'
@@ -11,6 +12,27 @@ import { LOOK, MATH }                                                           
  * The classes of a part that surfaces as the play-through reaches it.
  */
 export const SURFACES = 'motion-safe:animate-prose-surfaces'
+
+/**
+ * Builds the vertical tablist stepping the climb drawing across its four beats.
+ */
+export function useClimbTabs(beat: Ref<number>, opened: Ref<boolean>, scene?: string): Tabs {
+  return new Tabs(computed({
+    get : () => String(beat.value),
+    set : value => {
+      if (value === null) return
+      opened.value = true
+      beat.value   = Number(value)
+    }
+  }), {
+    ids         : scene ? { content: () => scene } : undefined,
+    label       : 'Steps to NAVD 88',
+    orientation : 'vertical',
+    panels      : scene !== undefined
+  })
+}
+
+export type ClimbTabs = Tabs
 
 /**
  * The delay of a part of the play-through, in beats of the declared travel time.
@@ -162,10 +184,10 @@ const gaugeNamed = (x: number, deck: number, room: number): VNode[] =>
  * gauge, the fold, and the zero mark standing at the level the beat reads
  * from, its lengths surfacing in turn while `opening`.
  */
-export function sceneOf(g: Geo, b: number, opening: boolean, narrow: boolean, said: string): VNode {
+export function sceneOf(g: Geo, b: number, opening: boolean, narrow: boolean, said: string, id?: string): VNode {
   const { c } = g
   return (
-    <svg aria-label={said} class={['tr', LOOK.drawing()]} role='img' viewBox={`0 0 ${svg.fmt(g.SW)} ${svg.fmt(g.H)}`}>
+    <svg aria-label={said} class={['tr', LOOK.drawing()]} id={id} role='img' viewBox={`0 0 ${svg.fmt(g.SW)} ${svg.fmt(g.H)}`}>
       {seaDrawn(g)}
       <g innerHTML={marks.swath([g.xc, 30], waveAt(c.yW), { nadir: 26, reach: 70 }).join('')} />
       {lengthsOf(g, b, opening)}

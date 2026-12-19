@@ -5,7 +5,7 @@ import { type FunctionalComponent, type VNode, defineComponent } from 'vue'
 import { FOCUSES } from '../../../../lib/shared/drawing/paint.ts'
 import { LOOK, useColumn } from '../../../shared/drawn.tsx'
 import { PLATE, SKETCHED } from '../common/plate.tsx'
-import { chartOf, faderOf } from './faders.tsx'
+import { chartOf, faderOf, tabOf } from './faders.tsx'
 import { Mixer } from './mixer.ts'
 import { type Columns, type Row, type Table, tableOf } from './table.ts'
 import { Equation, MOVES } from './terms.tsx'
@@ -67,14 +67,17 @@ export const FourSources = defineComponent({
         <div>
           {before}
           <figure class={PLATE.base()} ref={box}>
-            <div class={PLATE.frame()}>
+            <div {...mixer.tabs.root} class={PLATE.frame()}>
               {chartOf(mixer, across.value)}
-              <div class='grid gap-16 border-t border-t-rule px-20 pt-16 pb-20'>
-                {FOCUSES.map((focus, at) => faderOf(mixer, focus, rows[at]?.name ?? '', across.value))}
+              <div class='grid gap-y-6 border-t border-t-rule px-20 pt-16 pb-20 @min-520:grid-cols-3 @min-520:items-center @min-520:gap-x-20 @min-520:gap-y-16'>
+                <div {...mixer.tabs.list} class='contents'>
+                  {FOCUSES.map((focus, at) => tabOf(mixer, focus, rows[at]?.name ?? '', at))}
+                </div>
+                {FOCUSES.map((focus, at) => faderOf(mixer, focus, across.value, at))}
               </div>
               <div class='border-t border-t-rule px-20 pt-20 pb-24'>
                 <Stack aria-live='polite' shown={mixer.held.value}>
-                  {{ default: () => rows.map(row => <Card columns={columns} key={row.focus} row={row} />) }}
+                  {{ default: () => rows.map(row => <div {...mixer.tabs.panel(row.focus, true)} key={row.focus}><Card columns={columns} row={row} /></div>) }}
                 </Stack>
               </div>
             </div>

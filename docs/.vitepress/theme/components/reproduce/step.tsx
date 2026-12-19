@@ -1,7 +1,7 @@
+import type { Accordion }                from '@tidemark/kit/controls'
 import { tv }                              from 'tailwind-variants/lite'
 import type { FunctionalComponent, VNode } from 'vue'
 
-import type { Fold }                                    from '../../../lib/shared/reproduce/fold.ts'
 import { CHANGED, Chip, Costs, type Picked, Platforms } from './parts.tsx'
 import { Onward, Window, type Widgets }                 from './previews.tsx'
 import type { Leg }                                     from './steps.tsx'
@@ -166,19 +166,10 @@ const Chevron: FunctionalComponent = () => (
  * Step `leg`'s header: its title, the chip naming the one platform it runs
  * on, and its chevron, over the line it keeps while folded.
  */
-const Head: FunctionalComponent<{ fold: Fold, id: string, leg: Leg }> = ({ fold, id, leg }) => {
+const Head: FunctionalComponent<{ fold: Accordion, leg: Leg }> = ({ fold, leg }) => {
   const slots = STEP()
   return (
-    <button
-      aria-controls={`${id}-panel-${leg.n}`}
-      aria-expanded={fold.opens(leg.n)}
-      class={slots.head()}
-      id={`${id}-head-${leg.n}`}
-      onClick={() => { fold.go(leg.n) }}
-      onKeydown={(event: KeyboardEvent) => { fold.keyed(event, leg.n) }}
-      ref={(element: unknown) => { if (element) fold.heads[leg.n] = element as HTMLElement }}
-      type='button'
-    >
+    <button {...fold.trigger(String(leg.n))} class={slots.head()}>
       <span class={slots.title()}>{leg.title}</span>
       {leg.only
         ? <span class={slots.only()}><Chip glyph='disk' tone='warm'>{`${leg.only} only`}</Chip></span>
@@ -192,11 +183,19 @@ const Head: FunctionalComponent<{ fold: Fold, id: string, leg: Leg }> = ({ fold,
  * The quiet press at an open step's foot that opens the step after `at`, or
  * none after the last.
  */
-const Next: FunctionalComponent<{ at: number, fold: Fold, legs: readonly Leg[] }> = ({ at, fold, legs }) => {
+const Next: FunctionalComponent<{ at: number, fold: Accordion, legs: readonly Leg[] }> = ({ at, fold, legs }) => {
   const next = legs[at + 1]
   if (!next) return null
   return (
-    <button class={STEP().next()} onClick={() => { fold.go(next.n, true) }} type='button'>
+    <button
+      class={STEP().next()}
+      onClick={() => {
+        const key = String(next.n)
+        fold.toggle(key)
+        fold.focus(key)
+      }}
+      type='button'
+    >
       <span class='caps'>Next</span>
       <span class='font-title text-15'>{next.title}</span>
       <Onward />
@@ -261,27 +260,26 @@ function marked(line: string, tag: string): (string | VNode)[] {
  * once the step is first opened and kept so it folds away in motion.
  */
 export const Step: FunctionalComponent<{
-  fold    : Fold
+  fold    : Accordion
   id      : string
   leg     : Leg
   legs    : readonly Leg[]
   picked  : Picked
+  seen    : ReadonlySet<string>
   widgets : Widgets
 }> =
-  ({ fold, id, leg, legs, picked, widgets }) => {
+  ({ fold, id, leg, legs, picked, seen, widgets }) => {
     const slots = STEP()
-    const open  = fold.opens(leg.n) ? '' : undefined
+    const key   = String(leg.n)
+    const open  = fold.opens(key) ? '' : undefined
     return (
-      <li class={slots.step()} data-open={open}>
-        <span class={BUOY().n()} onClick={() => { fold.go(leg.n) }}><Numeral id={id} n={leg.n} /></span>
+      <li {...fold.item(key)} class={slots.step()} data-open={open}>
+        <span class={BUOY().n()} onClick={() => { fold.toggle(key) }}><Numeral id={id} n={leg.n} /></span>
         <div class={slots.card()}>
-          <Head fold={fold} id={id} leg={leg} />
+          <Head fold={fold} leg={leg} />
           <div class='fold-shell' data-open={open} inert={open === undefined}>
-            <div
-              aria-labelledby={`${id}-head-${leg.n}`} class={slots.inner()} id={`${id}-panel-${leg.n}`}
-              role='region'
-            >
-              {fold.state.seen.has(leg.n)
+            <div {...fold.content(key, true)} class={slots.inner()}>
+              {seen.has(key)
                 ? (
                   <div class={slots.panel()}>
                     <Prose leg={leg} picked={picked} />
