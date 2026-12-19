@@ -45,22 +45,24 @@ const off = ([width, height, shownWidth, shownHeight]: number[]): boolean =>
   !(shownHeight! > 0 && Math.abs(height! - shownHeight!) <= 1 && Math.abs(width! - shownWidth!) <= 1)
 
 for (const width of WIDTHS) {
-  for (const { count, step } of FRAMED) {
-    test(`step ${step} of the Reproduce overview draws each preview whole to its foot at ${width} px`,
-      async ({ page }) => {
-        await opened(page, '/reproduce/', width)
-        await page.locator(`[data-visual="walkthrough"] [id$="-head-${step}"]`).click()
-        const frames = page.locator(`[data-visual="walkthrough"] [id$="-panel-${step}"] .overflow-hidden:has(> .vp-doc)`)
-        await expect(frames).toHaveCount(count)
-        await expect.poll(() => frames.evaluateAll(whole), {
-          message: `every preview frame of step ${step} stands as tall and as wide as its widget`
-        }).toBe(true)
-        await page.setViewportSize({ height: 900, width: WIDTHS[(WIDTHS.indexOf(width) + 1) % WIDTHS.length]! })
-        await expect.poll(() => frames.evaluateAll(whole), {
-          message: `every preview frame of step ${step} follows the window to its new width`
-        }).toBe(true)
-      })
-  }
+  test(`the Reproduce overview draws every framed preview whole to its foot at ${width} px`, async ({ tab }) => {
+    const nextWidth = WIDTHS[(WIDTHS.indexOf(width) + 1) % WIDTHS.length]!
+    await opened(tab, '/reproduce/', width)
+    await FRAMED.reduce(async (done, { count, step }) => {
+      await done
+      await tab.setViewportSize({ height: 900, width })
+      await tab.locator(`[data-visual="walkthrough"] [id$="-head-${step}"]`).click()
+      const frames = tab.locator(`[data-visual="walkthrough"] [id$="-panel-${step}"] .overflow-hidden:has(> .vp-doc)`)
+      await expect(frames).toHaveCount(count)
+      await expect.poll(() => frames.evaluateAll(whole), {
+        message: `every preview frame of step ${step} stands as tall and as wide as its widget`
+      }).toBe(true)
+      await tab.setViewportSize({ height: 900, width: nextWidth })
+      await expect.poll(() => frames.evaluateAll(whole), {
+        message: `every preview frame of step ${step} follows the window to its new width`
+      }).toBe(true)
+    }, Promise.resolve())
+  })
 }
 
 test('step 3 of the Reproduce overview keeps its frame as tall as the clone while the clone fills', async ({ page }) => {

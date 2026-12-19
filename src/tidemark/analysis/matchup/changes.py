@@ -11,12 +11,14 @@ from collections.abc     import Iterator
 from enum                import StrEnum, auto
 from importlib.resources import files
 from itertools           import pairwise
-from numpy               import array, ndarray, percentile, searchsorted
-from numpy.random        import Generator, default_rng
-from polars              import DataFrame, Expr, Int64, col, lit, struct
-from pydantic            import BaseModel
-from tomllib             import loads
-from typing              import Self
+from numpy               import (
+    argsort, array, diff, flatnonzero, full, int64, ndarray, percentile, searchsorted, split, unique, where, zeros
+)
+from numpy.random import Generator, default_rng
+from polars       import DataFrame, Expr, Int64, col, lit, struct
+from pydantic     import BaseModel
+from tomllib      import loads
+from typing       import Self
 
 from tidemark.analysis.pipeline.config import Days, Level, PipelineConfig, Span
 from tidemark.sources.gauges.frames    import KEY
@@ -320,6 +322,34 @@ class Changes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         ]
 
 
+def lower_bound(
+    counts      : ndarray,
+    high        : ndarray,
+    low         : ndarray,
+    pass_values : list[ndarray],
+    target      : ndarray,
+    unique_vals : ndarray
+) -> ndarray:
+    """
+    Finds, for each resample row in `counts`, the smallest index in
+    `unique_vals` whose cumulative sample weight across all passes reaches
+    `target`.
+    """
+    while (low < high).any():
+        mid    = (low + high) // 2
+        probe  = unique_vals[mid]
+        weight = zeros(len(probe), dtype=int64)
+
+        for index, values in enumerate(pass_values):
+            weight += counts[:, index] * searchsorted(values, probe, side="right")
+
+        reached = weight >= target
+        high    = where(reached, mid, high)
+        low     = where(reached, low, mid + 1)
+
+    return low
+
+
 def resampled(draws: int, random: Generator, side: DataFrame) -> ndarray:
     """
     Draws `draws` resamples of the passes of `side`, each pass drawn whole
@@ -340,24 +370,41 @@ def resampled(draws: int, random: Generator, side: DataFrame) -> ndarray:
                .to_series()
                .to_numpy()
     )
-    passes = codes.max() + 1
-
-    def median(counts: ndarray) -> float:
-        """
-        Takes the median difference of the resample drawing each pass the
-        times `counts` gives it.
-        """
-        cumulative = counts[codes].cumsum()
-        half       = cumulative[-1] / 2
-
-        return (
-            values[searchsorted(cumulative, half)]
-            + values[searchsorted(cumulative, half, side="right")]
-        ) / 2
-
-    return array(
-        [
-            median(counts)
-            for counts in random.multinomial(passes, [1 / passes] * passes, size=draws)
-        ]
+    passes = int(codes.max()) + 1
+    order  = argsort(codes, kind="stable")
+    groups = split(values[order], flatnonzero(diff(codes[order])) + 1)
+    levels = unique(values)
+    counts = random.multinomial(passes, [1 / passes] * passes, size=draws)
+    totals = counts @ array([len(group) for group in groups], dtype=int64)
+    last   = len(levels) - 1
+    low    = lower_bound(
+        counts      = counts,
+        high        = full(draws, last, dtype=int64),
+        low         = zeros(draws, dtype=int64),
+        pass_values = groups,
+        target      = (totals + 1) // 2,
+        unique_vals = levels
     )
+    upper = low.copy()
+    even  = flatnonzero(totals % 2 == 0)
+
+    if len(even):
+        probe  = levels[low[even]]
+        weight = zeros(len(even), dtype=int64)
+
+        for index, group in enumerate(groups):
+            weight += counts[even, index] * searchsorted(group, probe, side="right")
+
+        split_rows = even[weight == totals[even] // 2]
+
+        if len(split_rows):
+            upper[split_rows] = lower_bound(
+                counts      = counts[split_rows],
+                high        = full(len(split_rows), last, dtype=int64),
+                low         = low[split_rows] + 1,
+                pass_values = groups,
+                target      = totals[split_rows] // 2 + 1,
+                unique_vals = levels
+            )
+
+    return (levels[low].astype(float) + levels[upper].astype(float)) / 2

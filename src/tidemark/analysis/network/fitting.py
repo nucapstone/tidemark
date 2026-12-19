@@ -14,7 +14,7 @@ from typing          import Self
 from tidemark.analysis.geodesy.geoid    import GeoidGrid
 from tidemark.analysis.network.fits     import Network, RIDGE_DELTA, RIDGE_HALF
 from tidemark.analysis.network.frames   import BaselineSchema, CurveSchema, FitSchema, FoldSchema, Role
-from tidemark.analysis.network.medians  import Medians
+from tidemark.analysis.network.medians  import Medians, weighted_median
 from tidemark.analysis.network.variance import Setting, Variance, VarianceMode
 from tidemark.sources.gauges.frames     import KEY
 
@@ -245,17 +245,30 @@ class Fitting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         rows     = network.rows
         passes   = self.medians("level")
-        baseline = concat(
-            Medians(
-                residuals = passes.residuals.join(
-                    rows.filter(
-                        Series(network.used(station, self.places)[:len(rows)])
-                    ).select(READ),
-                    how = "semi",
-                    on  = READ
-                )
-            ).baseline(resamples, seed).select(KEY, "median")
-            for station in held[KEY]
+        baseline = DataFrame(
+            [
+                {
+                    KEY      : station,
+                    "median" : float(
+                        weighted_median(
+                            *Medians.arrays(
+                                passes.residuals.join(
+                                    rows.filter(
+                                        Series(
+                                            network.used(station, self.places)[
+                                                :len(rows)
+                                            ]
+                                        )
+                                    ).select(READ),
+                                    how = "semi",
+                                    on  = READ
+                                ).sort("time")
+                            )
+                        )
+                    )
+                }
+                for station in held[KEY]
+            ]
         )
 
         return (

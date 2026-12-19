@@ -119,11 +119,11 @@ def measurements(
     """
     Pairs every sample within `radius_m` of each gauge the lab keeps with
     the gauge's level at the sample's instant, plus the head of the sample's
-    pass where `heads` names one for the gauge, one gauge at a time, leaving
-    out each pass the screen sets aside at that gauge, and measures how far
-    each product's height above the mean sea surface departs from that level
-    once the gauge's median comes out, at each gauge and across the gauges
-    under each condition.
+    pass where `heads` names one for the gauge, several gauges at a time,
+    leaving out each pass the screen sets aside at that gauge, and measures
+    how far each product's height above the mean sea surface departs from
+    that level once the gauge's median comes out, at each gauge and across
+    the gauges under each condition.
 
     The departures sit beside the spread of the gauge's residuals on the
     same level that the screen keeps, one height per pass, whether the gauge
@@ -157,7 +157,7 @@ def measurements(
         series   = series,
         stations = stations
     ) as measures:
-        gauges = list(filter(None, map(attrgetter("summaries"), measures)))
+        gauges = list(filter(None, gathered(measures, attrgetter("summaries"))))
 
     pooled = concat(
         [spread for _, spread in gauges] or [DataFrame()],
