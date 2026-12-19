@@ -115,6 +115,7 @@ describe('reaching for a pass on the axis', () => {
   test('tells of a pass whose gap the gauge sits in that it gives no look', async () => {
     const { chip, widget, well } = shown()
     await widget.findComponent({ name: 'Menu' }).vm.$emit('update:picked', STONINGTON.station)
+    expect(widget.findAll('[data-toggle-group-item]').map(each => each.attributes('tabindex'))).toContain('0')
     const gap = STONINGTON.sides.find(side => !schedule.covering(side))!
     await chip(gap.pass_number).trigger('focus')
     expect(well()).toMatch(/inside the gap, so it gives the gauge no look\.$/u)

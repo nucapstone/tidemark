@@ -1,5 +1,5 @@
-import { Reach } from '@tidemark/kit/chrome'
-import { Grip } from '@tidemark/kit/controls'
+import { Reach }  from '@tidemark/kit/chrome'
+import { Slider } from '@tidemark/kit/controls'
 import { fmt, formatted, percent } from '@tidemark/kit/drawing'
 import { type VNode, computed, defineComponent, ref, shallowRef, useId } from 'vue'
 
@@ -40,17 +40,17 @@ const bytes = (found: boolean): VNode => (
  * The grip's track `width` across, each read's stretch in its hue while under
  * way, gray once passed, and the grip at `swept`.
  */
-const trackOf = (grip: Grip, width: number, swept: number, now: number): VNode => {
+const trackOf = (slider: Slider, width: number, swept: number, now: number): VNode => {
   const run = width - 2 * MARGIN
   return (
-    <svg {...grip.track} aria-label='The whole search on one grip' class={[PARTS.plate(), PARTS.sweep()]} height={46} width={width}>
+    <svg {...slider.track} aria-label='The whole search on one grip' class={[PARTS.plate(), PARTS.sweep()]} height={46} width={width}>
       {READS.map((read, at) => (
         <rect
           {...formatted({ height: 4, width: run * (read.to - read.from) - 3, x: MARGIN + run * read.from + (at ? 1.5 : 0), y: 21 })}
           class={at < now ? 'fill-quiet' : at === now ? read.track : 'fill-rule'}
         />
       ))}
-      <g {...grip.slider} class={PARTS.sweep()}>
+      <g {...slider.thumb} class={PARTS.sweep()}>
         <circle class={PARTS.grip()} cx={fmt(MARGIN + run * swept)} cy={23} r={10} />
       </g>
     </svg>
@@ -106,7 +106,7 @@ export const WindowSearch = defineComponent({
     const swept     = ref(0.62)
     const pointed   = new Reach<number | null>(shallowRef(null))
     const mapped    = computed(() => mapOf(across.value, Math.round(across.value * (narrow.value ? 0.95 : 0.72))))
-    const grip      = new Grip(swept, {
+    const slider    = new Slider(swept, {
       fromPointer : event => {
         const left = box.value?.getBoundingClientRect().left ?? 0
         return (event.clientX - left - MARGIN) / (across.value - 2 * MARGIN)
@@ -122,9 +122,9 @@ export const WindowSearch = defineComponent({
     return (): VNode => {
       const phases = phasesOf(swept.value)
       return (
-        <figure class={PARTS.frame()} ref={box}>
+        <figure {...slider.root} class={PARTS.frame()} ref={box}>
           {mapDrawingOf(mapped.value, phases, reach)}
-          {trackOf(grip, across.value, swept.value, phases.now)}
+          {trackOf(slider, across.value, swept.value, phases.now)}
           {keyOf(pointed, phases.now)}
           {bytes(phases.third >= 1)}
           <p class={PARTS.note()}>{`Pass ${SEARCH.moved.pass} on the real coast and gauges, every length to one scale.`}</p>

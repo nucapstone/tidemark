@@ -1,4 +1,4 @@
-import { Grip, leftAt } from '@tidemark/kit/controls'
+import { Slider, leftAt } from '@tidemark/kit/controls'
 import { fixed }        from '@tidemark/kit/drawing'
 import { tv }           from 'tailwind-variants/lite'
 import { type PropType, type VNode, computed, defineComponent, ref } from 'vue'
@@ -137,13 +137,13 @@ export const SpanStrip = defineComponent({
     const track = ref<HTMLElement>()
     const days  = computed({
       get : () => (props.from - schedule.BOUNDS[0]) / dates.DAY,
-      set : day => { emit('update:from', schedule.BOUNDS[0] + day * dates.DAY, grip.sweeping.value) }
+      set : day => { emit('update:from', schedule.BOUNDS[0] + day * dates.DAY, slider.sweeping.value) }
     })
     const pointed = (event: PointerEvent): number => {
       const box = track.value!.getBoundingClientRect()
       return (event.clientX - box.left) / (box.width || 1) * TOTAL - SHOWN / 2
     }
-    const grip = new Grip(days, {
+    const slider = new Slider(days, {
       fromPointer : pointed,
       label       : 'The weeks the calendar shows, along the whole span',
       max         : TOTAL - SHOWN + 7,
@@ -152,8 +152,8 @@ export const SpanStrip = defineComponent({
       valueText   : spanned
     })
     return () => (
-      <div class={PARTS.span()}>
-        <div {...grip.track} class={PARTS.track()} data-track='' ref={track}>
+      <div {...slider.root} class={PARTS.span()}>
+        <div {...slider.track} class={PARTS.track()} data-track='' ref={track}>
           {ticks(props.looks)}
           {YEARS.map(year => (
             <span class={PARTS.year()} style={{ left: leftAt(year.at) }}>
@@ -161,8 +161,8 @@ export const SpanStrip = defineComponent({
             </span>
           ))}
           <div
-            {...grip.slider}
-            class={PARTS.window({ sweeps: grip.sweeping.value })}
+            {...slider.thumb}
+            class={PARTS.window({ sweeps: slider.sweeping.value })}
             style={{ left: leftAt(days.value / TOTAL), width: leftAt(SHOWN / TOTAL) }}
           />
           {calendar.ringed(props.looks).map(ringed => ring(ringed, look => { emit('reach', look) }))}

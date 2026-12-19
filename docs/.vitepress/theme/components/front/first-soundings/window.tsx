@@ -204,11 +204,12 @@ export function panelOf(
   opened : Omit<Opened, 'hint'>,
   id     : string,
   hold   : (slug: plateSchemas.Sounded['slug'], held: Held) => void,
-  touch  : boolean
+  touch  : boolean,
+  panel? : string
 ): VNode {
   const section = plateSchemas.SOUNDINGS[opened.at]!
   return (
-    <div aria-describedby={id} aria-label={section.label} class={PARTS.panel()} role='region'>
+    <div aria-describedby={id} aria-label={section.label} class={PARTS.panel()} id={panel} role='region'>
       <p class='visually-hidden' id={id}>{section.today}</p>
       {sectionWindow({ ...opened, hint: LIVE[section.slug].hint[touch ? 'touch' : 'point'] },
         <Stack shown={opened.at}>

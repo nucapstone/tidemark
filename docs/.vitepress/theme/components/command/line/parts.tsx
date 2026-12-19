@@ -6,7 +6,7 @@ import * as blanks                    from '../../../../lib/shared/command/blank
 import * as commands                  from '../../../../lib/shared/command/commands.ts'
 import { swatch }                     from '../../../../lib/shared/identity/palette.ts'
 import * as sentences                 from '../../../../lib/shared/command/sentences.ts'
-import { ERRANDS, NAMED, type Panel } from './panel.ts'
+import { ERRANDS, type Panel }    from './panel.ts'
 
 type Labels    = Readonly<Record<string, string>>
 type TokenKind = 'ghost' | 'on' | 'peek'
@@ -41,7 +41,8 @@ const PARTS = tv({
 
     tab: [
       'inline-flex items-baseline border-b-2 border-b-transparent py-2.4 font-numerals text-13/1.6 text-quiet',
-      'hover:text-ink focus-visible:focus-ring aria-pressed:border-b-hue aria-pressed:text-ink motion-safe:transition-colors'
+      'hover:text-ink focus-visible:focus-ring aria-pressed:border-b-hue aria-pressed:text-ink',
+      'aria-selected:border-b-hue aria-selected:text-ink motion-safe:transition-colors'
     ]
   },
   variants: {
@@ -100,7 +101,7 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
       onKeydown={(event: KeyboardEvent) => {
         if (event.key !== 'ArrowDown') return
         event.preventDefault()
-        panel.root.value?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.focus()
+        panel.focusOption?.()
       }}
       type='text'
       value={typed ? String(value) : blanks.labelOf(option, value)}
@@ -218,18 +219,18 @@ export function tabs(panel: Panel): VNode {
   const errand  = !sentences.TABS.some(tab => tab.subcommand === current)
   return (
     <nav aria-label='Subcommands' class={SLOTS.tabs()}>
-      {sentences.TABS.map(tab => (
-        <button
-          aria-pressed={tab.subcommand === current}
-          class={SLOTS.tab()}
-          onClick={() => panel.switched(NAMED.get(tab.subcommand)!)}
-          style={{ '--tm-hue': swatch(tab.hue) }}
-          type='button'
-        >
-          {pip(false)}
-          {tab.subcommand.replace(/^tidemark /u, '')}
-        </button>
-      ))}
+      <div {...panel.tabs.list} class='contents'>
+        {sentences.TABS.map((tab, index) => (
+          <button
+            {...panel.tabs.trigger(tab.subcommand, { fallback: index === 0 })}
+            class={SLOTS.tab()}
+            style={{ '--tm-hue': swatch(tab.hue) }}
+          >
+            {pip(false)}
+            {tab.subcommand.replace(/^tidemark /u, '')}
+          </button>
+        ))}
+      </div>
       <button
         aria-controls={`${panel.id}-folder`}
         aria-expanded={panel.opened.value === ERRANDS}

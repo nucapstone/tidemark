@@ -1,8 +1,9 @@
-import { reaching }                   from '@tidemark/kit/chrome'
-import { DURATIONS, EASED }           from '@tidemark/kit/drawing'
-import { useMotion }                  from '@tidemark/kit/motion'
-import { noop, onKeyStroke, useEventListener, useScrollLock } from '@vueuse/core'
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { reaching }         from '@tidemark/kit/chrome'
+import { Dialog }           from '@tidemark/kit/controls'
+import { DURATIONS, EASED } from '@tidemark/kit/drawing'
+import { useMotion }        from '@tidemark/kit/motion'
+import { useEventListener, useScrollLock } from '@vueuse/core'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
@@ -21,24 +22,6 @@ interface Drag {
 }
 
 const OPENING = new Set(['Enter', ' '])
-
-/**
- * Sets `inert` on every element of the page standing beside the path from the
- * document down to `overlay`, so Tab and a screen reader reach nothing but
- * the overlay, as the HTML standard's `inert` attribute removes an element
- * and everything inside it from the focus order and the accessibility tree.
- *
- * Returns:
- *   The call setting each of those elements back.
- */
-function inerted(overlay: HTMLElement): () => void {
-  const beside: HTMLElement[] = []
-  for (let at: HTMLElement = overlay; at.parentElement; at = at.parentElement) {
-    beside.push(...[...at.parentElement.children].filter((one): one is HTMLElement => one !== at && one instanceof HTMLElement && !one.inert))
-  }
-  beside.forEach(one => { one.inert = true })
-  return () => beside.forEach(one => { one.inert = false })
-}
 
 /**
  * Glides each box from where the plate drew it last to where it stands now,
@@ -101,8 +84,6 @@ export class Arranged {
   #dragged           = false
 
   constructor() {
-    const locked = useScrollLock(typeof document === 'undefined' ? null : document.documentElement)
-    let release  = noop
     useEventListener('pointerup', () => {
       this.#dragged = this.#drag?.moved ?? false
       this.#drag    = null
@@ -111,16 +92,17 @@ export class Arranged {
       this.#dragged = false
       this.#drag    = null
     })
-    onKeyStroke('Escape', () => { this.#show(false) })
+    useEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.expanded.value) this.#show(false)
+    })
+    // VitePress search locks `body.style.overflow`; locking `documentElement` avoids colliding with it.
+    const locked = useScrollLock(() => typeof document === 'undefined' ? null : document.documentElement)
     watch(this.expanded, held => {
       locked.value = held
-      release()
-      release      = held && this.overlay.value ? inerted(this.overlay.value) : noop
+      if (!held && this.opened.value.size > 0) this.opened.value = new Set()
       const scroll = this.frame.value?.parentElement
       if (held && scroll) scroll.scrollTo({ left: 0, top: this.#first(scroll.clientWidth) })
-      if (!held) this.overlay.value?.querySelector<HTMLElement>('[data-expand]')?.focus()
     }, { flush: 'post' })
-    onScopeDispose(() => { release() })
   }
 
   /**
@@ -184,10 +166,6 @@ export class Arranged {
     this.#pin(drag.name, drag.by + (event.clientY - drag.from) * drag.scale)
   }
 
-  readonly expand = (): void => {
-    this.#show(!this.expanded.value)
-  }
-
   readonly reset = (): void => {
     this.pins.value = new Map()
   }
@@ -196,6 +174,20 @@ export class Arranged {
     const now = new Set(this.opened.value)
     if (!now.delete(name)) now.add(name)
     this.opened.value = now
+  }
+
+  /**
+   * Connects the expanded overlay to Zag.js's `dialog` machine for focus
+   * trapping, scroll locking, and focus restoration.
+   */
+  useDialog(): Dialog {
+    return new Dialog(this.expanded, {
+      ariaLabel              : 'Analysis graph',
+      closeOnInteractOutside : false,
+      finalFocusEl           : () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null,
+      initialFocusEl         : () => this.overlay.value?.querySelector<HTMLElement>('[data-expand]') ?? null,
+      preventScroll          : false
+    })
   }
 
   /**

@@ -1,4 +1,4 @@
-import { Grip }                     from '@tidemark/kit/controls'
+import { Grip, Switch }           from '@tidemark/kit/controls'
 import * as svg                     from '@tidemark/kit/drawing'
 import { useSettled }               from '@tidemark/kit/motion'
 import { type ComputedRef, type Ref, type VNode, computed, ref } from 'vue'
@@ -130,10 +130,10 @@ export const legend = (left: number, y: number, on: boolean, gap: number): VNode
 }
 
 /**
- * The press that takes the satellite away and brings it back.
+ * The switch that takes the satellite away and brings it back.
  */
 export const satellitePress = (on: Ref<boolean>): VNode => (
-  <button aria-pressed={on.value} class={[LOOK.press(), 'shrink-0 whitespace-nowrap']} onClick={() => { on.value = !on.value }} type='button'>
-    {on.value ? 'Hide the satellite' : 'Bring in the satellite'}
-  </button>
+  <Switch class='shrink-0 whitespace-nowrap caps text-ink' on={on.value} onUpdate:on={(now: boolean) => { on.value = now }}>
+    {{ default: () => on.value ? 'Hide the satellite' : 'Bring in the satellite' }}
+  </Switch>
 )

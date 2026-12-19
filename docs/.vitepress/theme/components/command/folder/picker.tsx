@@ -1,10 +1,10 @@
-import { vFit } from '@tidemark/kit/chrome'
-import { flag } from '@tidemark/kit/drawing'
-import { tv }   from 'tailwind-variants/lite'
-import { type PropType, type VNode, defineComponent, onMounted, withDirectives } from 'vue'
+import { vFit }     from '@tidemark/kit/chrome'
+import { Combobox } from '@tidemark/kit/controls'
+import { flag }     from '@tidemark/kit/drawing'
+import { tv }       from 'tailwind-variants/lite'
+import { type PropType, type VNode, computed, defineComponent, mergeProps, onMounted, onUnmounted, ref, useId, withDirectives } from 'vue'
 
-import type { Reading } from '../../../../lib/shared/command/readings.ts'
-import { Rows }         from './rows.ts'
+import { type Reading, matches } from '../../../../lib/shared/command/readings.ts'
 
 /**
  * The parts of the rows a folder holds, each tint mixed from the hue the
@@ -69,108 +69,114 @@ function share(value: string, readings: readonly Reading[]): number {
     : Number(value) / most
 }
 
+interface PickerProps {
+  bars     : boolean
+  fallback : string | null
+  focus    : boolean
+  help     : string
+  label    : string
+  noun     : string | null
+  picked   : readonly string[]
+  readings : readonly Reading[]
+}
+
 /**
- * The search row above a list of words, which keeps the caret while the arrows
- * move the pointer.
+ * The search row above a list of words, keeping the caret while arrows move
+ * the active descendant.
  */
-const finder = (rows: Rows): VNode => (
+const finder = (box: Combobox<Reading>, props: PickerProps, query: string, foundCount: number): VNode => (
   <label class={SLOTS.find()}>
     <span class={SLOTS.caps()}>find</span>
-    <input
-      aria-activedescendant={rows.pointed.value ? `${rows.id}-${rows.pointed.value}` : undefined}
-      aria-autocomplete='list'
-      aria-controls={`${rows.id}-rows`}
-      aria-expanded='true'
-      aria-label={`Find a ${rows.given.noun}`}
-      autocomplete='off'
-      class={SLOTS.query()}
-      onInput={(event: Event) => {
-        rows.query.value = (event.target as HTMLInputElement).value
-        rows.point(rows.found.value[0]?.value ?? null)
-      }}
-      placeholder={`find a ${rows.given.noun}`}
-      ref={rows.search}
-      role='combobox'
-      spellcheck='false'
-      type='text'
-      value={rows.query.value}
-    />
+    <input {...box.input} aria-label={`Find a ${props.noun}`} class={SLOTS.query()} />
     <span class={SLOTS.count()}>
-      {rows.query.value ? `${rows.found.value.length} found` : `${rows.given.picked.length} named`}
+      {query ? `${foundCount} found` : `${props.picked.length} named`}
     </span>
   </label>
 )
 
 /**
- * One row, a pointer or a check, the value's name fitted whole to the row, a
- * drawn bar for a number, and a mark on the value the option rests at.
+ * One option row inside the picker listbox.
  */
-function row(rows: Rows, reading: Reading): VNode {
-  const picked  = rows.given.picked.includes(reading.value)
-  const pointed = rows.pointed.value === reading.value
-  const parts   = PARTS({ bars: rows.given.bars, mark: picked ? 'check' : pointed ? 'aim' : undefined, picked })
+function optionRow(box: Combobox<Reading>, props: PickerProps, reading: Reading, marks: readonly string[]): VNode {
+  const state = box.state(reading)
+  const parts = PARTS({
+    bars   : props.bars,
+    mark   : state.selected ? 'check' : state.highlighted ? 'aim' : undefined,
+    picked : state.selected
+  })
   return (
     <button
-      aria-selected={picked}
-      class={SLOTS.row()}
-      data-pointed={flag(pointed)}
-      data-value={reading.value}
-      id={`${rows.id}-${reading.value}`}
-      onClick={() => rows.told.pick(reading.value)}
-      onFocus={() => rows.point(reading.value)}
-      onMousedown={(event: MouseEvent) => {
-        if (rows.given.noun) event.preventDefault()
-      }}
-      onPointerenter={() => rows.point(reading.value)}
-      role='option'
-      tabindex={-1}
-      type='button'
+      {...mergeProps(box.item(reading), {
+        class          : SLOTS.row(),
+        'data-pointed' : flag(state.highlighted),
+        onFocus        : () => { box.highlight(reading.value) },
+        onMousedown    : (event: MouseEvent) => { if (props.noun) event.preventDefault() },
+        type           : 'button'
+      })}
     >
       <span aria-hidden='true' class={parts.mark()} />
-      {withDirectives(<span class={parts.name()} />, [[vFit, { last: true, marks: rows.marks.value, readings: reading.names }]])}
-      {rows.given.bars
+      {withDirectives(<span class={parts.name()} />, [[vFit, { last: true, marks, readings: reading.names }]])}
+      {props.bars
         ? (
           <span aria-hidden='true' class={SLOTS.bar()}>
-            <i class={SLOTS.reach()} style={{ width: `${(share(reading.value, rows.given.readings) * 100).toFixed(1)}%` }} />
+            <i class={SLOTS.reach()} style={{ width: `${(share(reading.value, props.readings) * 100).toFixed(1)}%` }} />
           </span>
         )
         : null}
-      {reading.value === rows.given.fallback ? <span class={SLOTS.fallback()}>default</span> : null}
+      {reading.value === props.fallback ? <span class={SLOTS.fallback()}>default</span> : null}
     </button>
   )
 }
 
 /**
- * The rows, beneath the search row where there is one, above the foot that
- * reads the pointed row in full, or the picked one, or the option's own help.
+ * Wires the combobox, query state, keyboard shortcuts, and pointer-leave
+ * fallback for `CommandPicker`.
  */
-function picker(rows: Rows): VNode {
-  const { given } = rows
-  const read      = given.readings.find(reading =>
-    reading.value === (rows.pointed.value ?? (given.noun ? null : given.picked[0])))
-  return (
-    <div class={SLOTS.base()} onKeydown={(event: KeyboardEvent) => rows.keyed(event)}>
-      {given.noun ? finder(rows) : null}
-      <div
-        aria-label={given.label}
-        aria-multiselectable={given.noun ? 'true' : undefined}
-        class={PARTS({ searched: given.noun !== null }).rows()}
-        id={`${rows.id}-rows`}
-        onPointerleave={() => rows.point(
-          given.noun ? null : (document.activeElement as HTMLElement | null)?.dataset.value ?? null
-        )}
-        ref={rows.list}
-        role='listbox'
-      >
-        {rows.found.value.length > 0
-          ? rows.found.value.map(reading => row(rows, reading))
-          : [<p class={SLOTS.none()}>{`No ${given.noun ?? 'value'} matches “${rows.query.value}”.`}</p>]}
-      </div>
-      {withDirectives(<p aria-hidden='true' class={SLOTS.foot()} />, [
-        [vFit, { readings: read ? [...read.readings, ''] : [given.help] }]
-      ])}
-    </div>
-  )
+function usePicker(
+  props : PickerProps & { register?: (focus: (() => void) | null) => void },
+  pick  : (value: string) => void,
+  point : (value: string | null) => void
+) {
+  const id    = useId()
+  const query = ref('')
+  const found = computed(() => props.readings.filter(reading => matches(reading, query.value)))
+  const marks = computed(() => query.value.split(/\s+/u).filter(Boolean))
+  const box   = new Combobox(found, {
+    escape      : false,
+    homeEnd     : props.noun === null,
+    ids         : { item: value => `${id}-${value}` },
+    inputValue  : query,
+    itemLabel   : reading => reading.names[0] ?? reading.value,
+    itemValue   : reading => reading.value,
+    multiple    : props.noun !== null,
+    onHighlight : point,
+    onInput     : () => {
+      const first = found.value[0]?.value ?? null
+      box.highlight(first)
+      if (first === null) point(null)
+    },
+    onSelect    : pick,
+    open        : true,
+    placeholder : props.noun ? `find a ${props.noun}` : undefined,
+    value       : () => props.picked
+  })
+  const keyed = (event: KeyboardEvent): void => {
+    if (!props.noun) { if (box.move(event.key) !== null) event.preventDefault(); return }
+    const dropped = event.key === 'Backspace' && !query.value && !event.repeat ? props.picked.at(-1) : undefined
+    if (dropped) { event.preventDefault(); pick(dropped) }
+  }
+  const left = (): void => {
+    const fallback = props.noun ? null : (document.activeElement as HTMLElement | null)?.dataset.value ?? null
+    box.highlight(fallback)
+    if (fallback === null) point(null)
+  }
+  onMounted(() => {
+    props.register?.(() => { box.focusOption() })
+    if (props.focus && props.noun) box.focusInput()
+    else if (props.focus) box.focusOption()
+  })
+  onUnmounted(() => { props.register?.(null) })
+  return { box, found, keyed, left, marks, query }
 }
 
 /**
@@ -190,7 +196,8 @@ export const CommandPicker = defineComponent({
     label    : { required: true, type: String },
     noun     : { default: null, type: String as PropType<string | null> },
     picked   : { required: true, type: Array as PropType<readonly string[]> },
-    readings : { required: true, type: Array as PropType<readonly Reading[]> }
+    readings : { required: true, type: Array as PropType<readonly Reading[]> },
+    register : { default: undefined, type: Function as PropType<((focus: (() => void) | null) => void) | undefined> }
   },
 
   emits: {
@@ -199,14 +206,27 @@ export const CommandPicker = defineComponent({
   },
 
   setup(props, { emit }) {
-    const rows = new Rows(props, { pick: value => emit('pick', value), point: value => emit('point', value) })
-    onMounted(() => {
-      const first = rows.row(props.picked[0] ?? '')
-        ?? rows.list.value?.querySelector<HTMLElement>('[role="option"]')
-      if (!props.focus) return
-      if (props.noun) rows.search.value?.focus()
-      else first?.focus()
-    })
-    return (): VNode => picker(rows)
+    const { box, found, keyed, left, marks, query } = usePicker(
+      props,
+      value => emit('pick', value),
+      value => emit('point', value)
+    )
+    return (): VNode => {
+      const read = props.readings.find(reading =>
+        reading.value === (box.highlighted ?? (props.noun ? null : props.picked[0])))
+      return (
+        <div {...box.root} class={SLOTS.base()} onKeydown={keyed}>
+          {props.noun ? finder(box, props, query.value, found.value.length) : null}
+          <div {...box.list} aria-label={props.label} class={PARTS({ searched: props.noun !== null }).rows()} onPointerleave={left}>
+            {found.value.length > 0
+              ? found.value.map(reading => optionRow(box, props, reading, marks.value))
+              : [<p class={SLOTS.none()}>{`No ${props.noun ?? 'value'} matches “${query.value}”.`}</p>]}
+          </div>
+          {withDirectives(<p aria-hidden='true' class={SLOTS.foot()} />, [
+            [vFit, { readings: read ? [...read.readings, ''] : [props.help] }]
+          ])}
+        </div>
+      )
+    }
   }
 })
