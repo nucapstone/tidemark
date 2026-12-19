@@ -81,7 +81,7 @@ Both products are then measured against each other, pixel by pixel. Within a pas
 | **Processing** | **Gauge-Passes** | **$S$ (cm)** | **$D$ by Cycle (cm)** | **Anchor Passes, Level 3** | **Anchor Median Residual, Level 3 (cm)** | **Anchor Passes, Level 2** | **Anchor Median Residual, Level 2 (cm)** |
 |---|---|---|---|---|---|---|---|
 | Reprocessed | 2,107 | 3.81 | 0.3 to 6.6 | 433 | 4.68 | 425 | 0.63 |
-| Forward | 1,975 | 6.53 | 3.6 to 11.7 | 405 | 7.98 | 392 | 1.60 |
+| Forward | 1,975 | 6.53 | 3.5 to 11.7 | 405 | 7.98 | 392 | 1.60 |
 
 </details>
 
