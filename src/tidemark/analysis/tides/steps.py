@@ -9,11 +9,12 @@ tide's reading of the gauge. The `modeled` step sets each gauge's fitted
 tide against the FES2022 ocean tide at its passes, and the `checks` step
 reads each NOAA station's series once to set the fit against the constants
 NOAA publishes and against them again over records as long as each low-cost
-gauge's, the days the `lengths` step takes. The `heads` step reads the head of each pass at each gauge
-`PipelineConfig.heads` names, from NOAA's predicted tides the `predictions`
-step snapshots, from the EC2015 tidal database the `ec2015` step snapshots,
-or from GoMOFS's water level the `gomofs` step snapshots, for the `pairings`
-and `measurements` steps to add to the gauge's level.
+gauge's, the days the `lengths` step takes. The `heads` step reads the
+head of each pass at each gauge `PipelineConfig.heads` names, from NOAA's
+predicted tides the `predictions` step snapshots, from the EC2015 tidal
+database the `ec2015` step snapshots, or from GoMOFS's water level the
+`gomofs` step snapshots, for the `pairings` and `measurements` steps to add
+to the gauge's level.
 """
 
 from hamilton.function_modifiers import cache
@@ -258,7 +259,6 @@ def checks(
         series: The snapshot of each gauge's series.
         stations: Every gauge the catalog holds and its latitude.
     """
-    held    = fetched(series)
     placed  = Placement.placed(stations)
     checked = gathered(
         read   = lambda reference: (reference.references, reference.shortened(lengths)),
@@ -269,7 +269,7 @@ def checks(
                 series    = record,
                 years     = years
             )
-            for station, record in held.items()
+            for station, record in fetched(series).items()
             if isinstance(record, CoopsSeries) and (years := harmonics.years(station))
         ]
     )

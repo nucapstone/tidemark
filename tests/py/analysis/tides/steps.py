@@ -1,11 +1,11 @@
 """
-Pins the `lengths` step of the tide fit, covering the record length it sets
-for each low-cost gauge whose fit the `checks` step measures against NOAA's
-constants, the `checks` step, covering the lengths it fits and when a
-rebuild reads it back, the `modeled` step, covering the fitted tide less
-the FES tide at each gauge, the `heads` step, covering the gauges whose
-pixels it reads and what it hands `Heads`, and the `gomofs` step, covering
-the gauges it snapshots.
+Pins the `lengths` step of the tide fit, covering the record length it
+sets for each low-cost gauge whose fit the `checks` step measures against
+NOAA's constants, the `checks` step, covering the lengths it fits and when a
+rebuild reads it back, the `modeled` step, covering the fitted tide less the
+FES tide at each gauge, the `heads` step, covering the gauges whose pixels
+it reads and what it hands `Heads`, and the `gomofs` step, covering the
+gauges it snapshots.
 """
 
 from datetime import UTC, datetime
@@ -77,8 +77,8 @@ def spanned() -> DataFrame:
 @fixture(scope="module")
 def snapshotted() -> list[SimpleNamespace]:
     """
-    Builds the snapshot of each gauge's series, the days each holds beside
-    a gauge with no pass, leaving out a gauge the fetch did not keep.
+    Builds the snapshot of each gauge's series, the days each holds beside a
+    gauge with no pass, leaving out a gauge the fetch did not keep.
     """
     held = {
         BATH   : (datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)),
@@ -108,8 +108,8 @@ def test_each_gauge_is_as_long_as_the_days_its_series_holds_among_its_passes(
     """
     Asserts that `lengths` sets each low-cost gauge's record as the days its
     series holds between its first pass and its last, both ends included,
-    leaving out an anchor, a gauge the lab drops, a gauge with no pass, a
-    gauge whose series holds no day among its passes, and a gauge whose
+    leaving out an anchor, a gauge the lab drops, a gauge with no pass,
+    a gauge whose series holds no day among its passes, and a gauge whose
     series the fetch did not keep.
     """
     assert steps.lengths(
@@ -135,10 +135,12 @@ def test_a_rebuild_that_moves_no_length_computes_no_checks(
     monkeypatch.setattr(
         steps,
         "gathered",
-        lambda gauges, read: [read(SimpleNamespace(
-            references = DataFrame(),
-            shortened  = lambda lengths: DataFrame()
-        ))]
+        lambda gauges, read: [read(
+            SimpleNamespace(
+                references = DataFrame(),
+                shortened  = lambda lengths: DataFrame()
+            )
+        )]
     )
 
     def executed(*added: datetime) -> list[str]:
@@ -152,7 +154,10 @@ def test_a_rebuild_that_moves_no_length_computes_no_checks(
             "checks",
             overrides = {
                 "heights"  : concat(
-                    [spanned, DataFrame({"station": [FORE] * len(added), "time": added})],
+                    [
+                        spanned,
+                        DataFrame({"station": [FORE] * len(added), "time": added})
+                    ],
                     how = "vertical_relaxed"
                 ),
                 "ratings"  : SimpleNamespace(dropped=[GMRI]),
@@ -169,6 +174,28 @@ def test_a_rebuild_that_moves_no_length_computes_no_checks(
         "lengths"
     }
     assert {"checks", "lengths"} <= {*executed(datetime(2025, 1, 20, tzinfo=UTC))}
+
+
+def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
+    """
+    Asserts that `modeled` gives each gauge the mean and the standard
+    deviation over its passes of the fitted tide less the FES tide, leaving
+    out each pass no tide was fit at and each gauge left with one pass.
+    """
+    traces = DataFrame(
+        {
+            "cycle_number" : 1,
+            "pass_number"  : range(6),
+            "product"      : "l3",
+            "station"      : [FORE, FORE, FORE, GMRI, GMRI, NOAA],
+            "tide_fes"     : [0.5, -0.5, 0.2, 0.1, 0.3, 0.0],
+            "tide_navd88"  : [0.7, -0.4, None, 0.4, None, 0.1]
+        }
+    )
+
+    assert steps.modeled(traces).rows() == [
+        (FORE, approx(sqrt(0.005)), approx(0.15), 2)
+    ]
 
 
 def test_the_checks_step_fits_each_record_the_lengths_step_takes(
@@ -194,28 +221,6 @@ def test_the_checks_step_fits_each_record_the_lengths_step_takes(
     )
 
     assert asked == [{FORE: 8, GMRI: 17}]
-
-
-def test_each_gauge_sets_its_fitted_tide_against_the_fes_tide_at_its_passes():
-    """
-    Asserts that `modeled` gives each gauge the mean and the standard
-    deviation over its passes of the fitted tide less the FES tide, leaving
-    out each pass no tide was fit at and each gauge left with one pass.
-    """
-    traces = DataFrame(
-        {
-            "cycle_number" : 1,
-            "pass_number"  : range(6),
-            "product"      : "l3",
-            "station"      : [FORE, FORE, FORE, GMRI, GMRI, NOAA],
-            "tide_fes"     : [0.5, -0.5, 0.2, 0.1, 0.3, 0.0],
-            "tide_navd88"  : [0.7, -0.4, None, 0.4, None, 0.1]
-        }
-    )
-
-    assert steps.modeled(traces).rows() == [
-        (FORE, approx(sqrt(0.005)), approx(0.15), 2)
-    ]
 
 
 def test_the_gomofs_step_snapshots_each_gauge_read_from_gomofs(data: object):
