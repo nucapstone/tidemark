@@ -47,6 +47,15 @@ describe('the levels', () => {
   })
 })
 
+describe('the maps', () => {
+  it.each([
+    ['widest', products.WIDEST, rendered.view],
+    ['narrowest', products.NARROWEST, rendered.narrowest]
+  ])('sizes the %s map from the meters the record spans', (_, map, [wide, tall]) => {
+    expect(map).toStrictEqual({ km: wide! / 1000, ratio: tall! / wide! })
+  })
+})
+
 describe('a distance', () => {
   it.each([
     [250, '250 m'],
