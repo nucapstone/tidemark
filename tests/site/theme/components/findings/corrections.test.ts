@@ -65,6 +65,9 @@ describe('the corrections widget', () => {
     const bars    = keys(widget)
     expect([group.attributes('tabindex'), group.find('a[href^="#"]').exists(), bars.map(key => key.attributes('tabindex'))])
       .toStrictEqual([undefined, false, ['0', '-1', '-1', '-1']])
+    expect(bars.map(key => key.text())).toStrictEqual(
+      corrections.VERDICTS.map(verdict => `${corrections.WORDS[verdict]} ${counted[verdict]}`)
+    )
     expect(bars.map(key => key.attributes('aria-label'))).toStrictEqual(
       corrections.VERDICTS.map(verdict => `${corrections.WORDS[verdict]}, ${counted[verdict]} corrections`)
     )

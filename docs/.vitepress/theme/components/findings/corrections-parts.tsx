@@ -161,7 +161,7 @@ export const barButton = (
       title={meaning}
     >
       <span class={[parts.pick(), dimmed ? 'text-quiet' : '']}>
-        <span>{corrections.WORDS[verdict]}</span><b class='font-700'>{counted[verdict]}</b>
+        <span>{corrections.WORDS[verdict]}</span>{' '}<b class='font-700'>{counted[verdict]}</b>
       </span>
     </button>
   )
