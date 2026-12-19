@@ -6,7 +6,7 @@ out.
 
 from collections.abc import Mapping
 from common.classes  import descendants
-from common.hooks    import ROOT
+from common.repo     import ROOT
 from importlib       import import_module
 from pydantic        import BaseModel
 from typing          import get_origin

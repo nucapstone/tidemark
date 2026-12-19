@@ -7,7 +7,7 @@ a stand-in for `bun` that records each call in the checkout and makes
 """
 
 from collections.abc import Callable
-from common.hooks    import ROOT
+from common.repo     import ROOT
 from common.tasks    import Placer
 from os              import environ, utime
 from pathlib         import Path

@@ -13,10 +13,8 @@ from pydantic        import BaseModel
 from shutil          import copy2, rmtree
 from subprocess      import check_output, run
 from sysconfig       import get_path
-from tempfile        import mkdtemp
+from tempfile        import gettempdir, mkdtemp
 from typing          import ClassVar, Self
-
-from hooks.sweep import Sweep
 
 
 class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -141,12 +139,11 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @contextmanager
     def junked(prefix: str) -> Iterator[Path]:
         """
-        Makes a scratch directory opening on `prefix` in the directory the
-        sweep in `.claude/hooks/sweep.py` reads, and renames it to end in
-        `.junk` once the block ends, whether or not the block raises, so the
-        sweep clears it.
+        Makes a scratch directory opening on `prefix` under `scratch`, and
+        renames it to end in `.junk` once the block ends, whether or not the
+        block raises.
         """
-        scratch = Path(mkdtemp(dir=Sweep.scratch(), prefix=prefix))
+        scratch = Path(mkdtemp(dir=Clone.scratch(), prefix=prefix))
 
         try:
             yield scratch
@@ -175,6 +172,15 @@ class Clone(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 ).returncode == 0
                 for step in steps
             )
+
+    @staticmethod
+    def scratch() -> Path:
+        """
+        Resolves the directory scratch clones sit under, reading
+        `TIDEMARK_SCRATCH_DIR` where it is set and the system temporary
+        directory otherwise.
+        """
+        return Path(environ.get("TIDEMARK_SCRATCH_DIR", gettempdir())).resolve()
 
     def shared(self, caches: Mapping[str, Path]):
         """

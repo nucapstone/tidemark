@@ -11,7 +11,7 @@ which names the commit checked out, and for `vitepress`, which prints each
 argument it receives.
 """
 
-from common.hooks import ROOT
+from common.repo  import ROOT
 from common.tasks import HEAD, Placer
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark, param

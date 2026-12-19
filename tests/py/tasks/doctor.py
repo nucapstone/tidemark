@@ -9,9 +9,9 @@ Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
 """
 
-from common.hooks import Command, MISE, ROOT
-from pathlib      import Path
-from pytest       import mark, param
+from common.repo import Command, MISE, ROOT
+from pathlib     import Path
+from pytest      import mark, param
 
 from tidemark.tooling.repo.tree import Tree
 
