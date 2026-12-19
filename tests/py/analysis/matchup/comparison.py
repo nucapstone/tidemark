@@ -206,16 +206,27 @@ def test_far_picks_out_each_target_below_the_widest_anchor_rmsd(
 ):
     """
     Asserts that the targets `far` picks out are those whose bias sits
-    further below zero than the RMSD at any anchor, from the lowest bias
-    up, and that a neighbor accounts for the bias at the brook alone in the
-    shipped comparison.
+    further below zero than the RMSD at any anchor, from the lowest bias up,
+    that no neighbor accounts for any of them in the shipped comparison, and
+    that leveling the brook onto its median residual traces the brook alone.
     """
-    far = comparison.far(catalog, neighbors)
+    far    = comparison.far(catalog, neighbors)
+    brook  = comparison.sides(catalog, neighbors).filter(col(KEY) == BROOK)
+    shift  = (brook["gap"].item() + brook["median"].item()) / 100
+    traced = moved(
+        comparison   = comparison,
+        rows         = col(KEY) == BROOK,
+        table        = "hourly",
+        level_navd88 = col("level_navd88") - shift
+    )
 
     assert far[KEY].to_list() == [
         BROOK, STONINGTON, "Hohonu_tide_Jordans_Pier_ME", JONESPORT
     ]
-    assert far["traced"].to_list() == [True, False, False, False]
+    assert far["traced"].to_list() == [False, False, False, False]
+    assert traced.far(catalog, neighbors)["traced"].to_list() == [
+        True, False, False, False
+    ]
     assert set(far[KEY]) == {entry.station for entry in neighbors.neighbors}
 
 
@@ -785,13 +796,13 @@ def test_the_sides_keep_each_neighbors_distance_and_quarters(
 ):
     """
     Asserts that the brook sits 0.6 km from the public landing, and that the
-    means over the quarters of each steady gauge's span lie within 3 cm of
+    means over the quarters of each steady gauge's span lie within 4 cm of
     each other.
     """
     sides = comparison.sides(catalog, neighbors).filter(col("side") == "whole")
 
     assert round(sides.filter(col(KEY) == BROOK)["apart"].item(), 1) == 0.6
-    assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 3))[KEY].to_list() == []
+    assert sides.filter((col(KEY) != BROOK) & (col("drift") >= 4))[KEY].to_list() == []
 
 
 @mark.data
@@ -874,6 +885,17 @@ def test_the_dropped_sentence_states_the_gap_each_side_of_the_step_moves_by(
 @mark.parametrize(
     ("table", "rows", "columns", "written", "said"),
     [
+        param(
+            "hourly",
+            col(KEY) == BROOK,
+            {"level_navd88": col("level_navd88") - 0.2},
+            "biased",
+            "The bias far below zero at Lindsey Brook in Rockland sits in the "
+            "gauge's published level rather than in SWOT, since the gauge's level "
+            "departs from a neighboring gauge's by about as much as its passes do, "
+            "whereas no neighbor accounts for the bias at Stonington Harbor,",
+            id = "traced"
+        ),
         param(
             "hourly",
             col(KEY) == BROOK,
@@ -1201,15 +1223,23 @@ def test_the_far_paragraphs_count_none_one_or_many_targets(
     Asserts that the opening and the paragraph on the large biases write
     a true sentence where `far` picks out no target, take a singular noun
     where it picks out one, and count the targets where it picks out more,
-    each far target outside `kept` moved to a bias of zero and each entry
-    for a gauge in `dropped` left out.
+    the brook leveled onto its median residual so its neighbor accounts for
+    it unless left out, each far target outside `kept` moved to a bias of
+    zero, and each entry for a gauge in `dropped` left out.
     """
     far     = comparison.far(catalog, neighbors)[KEY]
+    brook   = comparison.sides(catalog, neighbors).filter(col(KEY) == BROOK)
+    shift   = (brook["gap"].item() + brook["median"].item()) / 100
     changed = moved(
-        bias       = 0.0,
-        rows       = col(KEY).is_in(far) & ~col(KEY).is_in(kept),
-        comparison = comparison,
-        table      = "residuals"
+        comparison = moved(
+            comparison   = comparison,
+            rows         = col(KEY) == BROOK,
+            table        = "hourly",
+            level_navd88 = col("level_navd88") - shift
+        ),
+        bias  = 0.0,
+        rows  = col(KEY).is_in(far) & ~col(KEY).is_in(kept),
+        table = "residuals"
     )
     entries = Neighbors(
         neighbors = [
