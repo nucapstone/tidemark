@@ -3,9 +3,10 @@ import { PAUSES }                 from '@tidemark/kit/drawing'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import { CYCLES, LANES, SCHEDULED } from '../../../../../docs/.vitepress/lib/shared/findings/coverage.ts'
-import { CycleSlots }               from '../../../../../docs/.vitepress/theme/components/findings/cycles.tsx'
-import { after, resizing, test }    from '../../../common/harness/mounting.ts'
+import { CYCLES, LANES }         from '../../../../../docs/.vitepress/lib/shared/findings/coverage.ts'
+import { CycleSlots }            from '../../../../../docs/.vitepress/theme/components/findings/cycles.tsx'
+import { pastSchedule }          from '../../../common/findings/schedule.ts'
+import { after, resizing, test } from '../../../common/harness/mounting.ts'
 
 /**
  * Reads the cycle the card in the slot names.
@@ -75,7 +76,11 @@ describe('the card in the cycles’ slot', () => {
   })
 
   test('sets a cycle past the schedule apart, its looks uncounted', async () => {
-    const widget = mount(CycleSlots)
+    const [{ CycleSlots: cut }, { SCHEDULED }] = await pastSchedule(() => Promise.all([
+      import('../../../../../docs/.vitepress/theme/components/findings/cycles.tsx'),
+      import('../../../../../docs/.vitepress/lib/shared/findings/coverage.ts')
+    ]))
+    const widget = mount(cut)
     await cellOf(widget, SCHEDULED + 1).trigger('click')
     expect(widget.findAll('[data-slot] .grid-cols-3 > div').at(-1)!.text()).toBe('—Past the schedule')
   })

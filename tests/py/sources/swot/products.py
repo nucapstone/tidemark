@@ -13,7 +13,6 @@ from tidemark.analysis.geodesy.sphere  import Position
 from tidemark.analysis.pipeline.config import Level, Variant
 from tidemark.sources.gauges.catalog   import Catalog
 from tidemark.sources.gauges.frames    import KEY
-from tidemark.sources.swot.example     import Example
 from tidemark.sources.swot.products    import Painted, Product, Products, Spots
 from tidemark.sources.swot.samples     import Samples
 
@@ -26,11 +25,21 @@ The size in bytes of the part written for each fetch of `Samples`.
 
 
 @fixture
-def stored(catalog: Catalog, data: object) -> Samples:
+def later() -> float | None:
+    """
+    Places the one Level 3 sample of a second pass this many meters north of
+    the gauge, or writes no second pass where a case sets nothing.
+    """
+    return None
+
+
+@fixture
+def stored(catalog: Catalog, data: object, later: float | None) -> Samples:
     """
     Writes one pass over the gauge in each product's own file, beside one
     part of each, where each file also holds a sample its own flags leave
-    out.
+    out. A second pass, where `later` places one, gives the same height from
+    one more usable sample, so it ranks first.
     """
     gauge = Position(
         *(
@@ -64,6 +73,16 @@ def stored(catalog: Catalog, data: object) -> Samples:
         ]
     ]
 
+    if later is not None:
+        again = partial(posed, cycle_number=30)
+        files[0].append(
+            again(-23.9, Level.L2, quality="bad") | {"file": Variant.EXPERT}
+        )
+        files[1].extend(
+            again(-24.0, Level.L2, azimuth=60.0 * k, seconds=float(k)) for k in range(6)
+        )
+        files[2].append(again(-24.0, Level.L3, meters=later) | {"ssha_unfiltered": 0.1})
+
     for samples in files:
         written(
             DataFrame(samples).with_columns(
@@ -85,7 +104,7 @@ def drawn(catalog: Catalog) -> Products | None:
     """
     Draws the products out of the store as it stands.
     """
-    return Products.drawn(Example.drawn(catalog), catalog)
+    return Products.drawn(catalog)
 
 
 @mark.parametrize(
@@ -125,6 +144,56 @@ def test_the_products_name_the_pass_and_its_middle(catalog: Catalog):
 
     assert (products.cycle, products.number, products.middle) == (29, 214, -24.0)
     assert (samples.east[1], samples.north[1]) == (1000, 0)
+
+
+@mark.parametrize(
+    ("later", "cycle"),
+    [param(1_000.0, 30, id="on the map"), param(8_000.0, 29, id="past the map")]
+)
+@mark.usefixtures("stored")
+def test_the_nearest_pass_with_every_product_on_the_map_is_drawn(
+    catalog : Catalog,
+    cycle   : int
+):
+    """
+    Asserts that the pass ranking first is drawn where each product holds a
+    sample on the narrowest map, and passed over for the next where its one
+    Level 3 sample lies past that map's edge, though within the example's
+    radius.
+    """
+    assert drawn(catalog).cycle == cycle
+
+
+def test_a_map_reaches_a_sample_on_its_edge_and_none_past_it():
+    """
+    Asserts that the narrowest map keeps a sample on its edge, whether east
+    or north, and leaves out one a tenth of a meter past either edge.
+    """
+    edge   = [Products.NARROWEST[0] / 2, Products.NARROWEST[1] / 2]
+    places = DataFrame(
+        {
+            "east"  : [edge[0], edge[0] + 0.1, 0.0, 0.0],
+            "north" : [0.0, 0.0, -edge[1], -edge[1] - 0.1]
+        }
+    )
+
+    assert places.filter(Products.reaching(Products.NARROWEST)).rows() == [
+        (edge[0], 0.0),
+        (0.0, -edge[1])
+    ]
+
+
+@mark.usefixtures("stored")
+def test_a_catalog_without_the_gauge_draws_none(catalog: Catalog):
+    """
+    Asserts that a catalog no longer holding the gauge `STATION` names draws
+    nothing, though the store holds a pass over it.
+    """
+    assert drawn(
+        catalog = Catalog(
+            stations = catalog.stations.filter(col(KEY) != Products.STATION)
+        )
+    ) is None
 
 
 @mark.usefixtures("stored")
@@ -207,13 +276,16 @@ def test_the_table_sets_each_product_beneath_its_caption(catalog: Catalog):
 def test_the_document_writes_no_value_of_a_sample(catalog: Catalog):
     """
     Asserts that the document gives each sample's place and its step alone,
-    beside the span, the steps, and the view its colors and its map take.
+    beside the span, the steps, and the views its colors and its maps take.
     """
     document = drawn(catalog).document
 
-    assert (document["span"], document["steps"], document["view"]) == (
-        Products.SPAN, Products.STEPS, Products.VIEW
-    )
+    assert (
+        document["narrowest"],
+        document["span"],
+        document["steps"],
+        document["view"]
+    ) == (Products.NARROWEST, Products.SPAN, Products.STEPS, Products.VIEW)
     assert set(Spots.model_fields) == set(document["lone"]) == {"east", "north"}
 
     for product in document["products"]:

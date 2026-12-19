@@ -13,8 +13,7 @@ from typing       import ClassVar, Self
 
 from tidemark.analysis.pipeline.config import Level, PipelineConfig, Surface
 from tidemark.sources.gauges.catalog   import Catalog
-from tidemark.sources.gauges.frames    import KEY
-from tidemark.sources.gauges.ratings   import Ratings
+from tidemark.sources.gauges.frames    import KEY, StationFrame
 from tidemark.sources.swot.frames      import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.sources.swot.samples     import Samples
 
@@ -36,8 +35,9 @@ class Example(BaseModel, extra="forbid"):
     Constructing one validates the table against `ExampleSchema`.
     """
 
-    RADIUS  : ClassVar[int] = 10_000
-    STATION : ClassVar[str] = "NWLON_8413320"
+    KEYS    : ClassVar[list[str]] = [KEY, "cycle_number", "pass_number"]
+    RADIUS  : ClassVar[int]       = 10_000
+    STATION : ClassVar[str]       = "NWLON_8413320"
     """
     The Bar Harbor gauge, whose pass the methods page opens on.
     """
@@ -154,49 +154,42 @@ class Example(BaseModel, extra="forbid"):
     @classmethod
     def drawn(cls, catalog: Catalog | None = None) -> Self:
         """
-        Draws each gauge's pass and the pass `TALK` names out of the Level
-        2 Unsmoothed samples of the samples table the store holds, kept
-        around the gauges `catalog` holds, or the catalog the package ships,
-        reading each height and its quality band as the default settings
-        read them.
+        Draws each gauge's pass and the pass `TALK` names out of the Level 2
+        Unsmoothed samples of the samples table the store holds, kept around
+        the gauges `catalog` holds, or the catalog the package ships, less
+        those the shipped ratings drop, reading each height and its quality
+        band as the default settings read them.
 
         Returns:
             The example, holding no row where the store holds no pass giving
             a height at any gauge, as in a clone that has fetched none.
         """
         catalog  = catalog or Catalog.shipped()
+        stations = catalog.rated
+        nearest  = (
+            cls.ranked(catalog, stations)
+               .unique(KEY, keep="first", maintain_order=True)
+        )
+
+        return cls.held(
+            catalog,
+            concat([nearest, LazyFrame([cls.TALK])], how="diagonal_relaxed"),
+            stations
+        )
+
+    @classmethod
+    def held(cls, catalog: Catalog, passes: LazyFrame, stations: StationFrame) -> Self:
+        """
+        Draws the passes `passes` keys out of the Level 2 Unsmoothed samples
+        of the samples table the store holds around `stations`, as `drawn`
+        reads them.
+        """
         config   = PipelineConfig()
         table    = Samples.over(catalog, config)
-        stations = catalog.stations.filter(~col(KEY).is_in(Ratings.shipped().dropped))
-        keys     = [KEY, "cycle_number", "pass_number"]
         selected = {
             expression.meta.output_name(): expression
             for expression in SampleSchema.selected(config, Level.L2)
         }
-        heights = (
-            table.nearby(config, stations, table.tables, usable=True)
-                 .filter("usable", col("product") == Level.L2)
-                 .group_by(keys)
-                 .agg(height=col("height_ellipsoid").median(), usable=count())
-                 .filter(col("usable") >= config.min_samples)
-        )
-        nearest = (
-            heights.with_columns(
-                off = (col("height") - col("height").median().over(KEY)).abs().round(3)
-            ).sort(
-                "off",
-                "usable",
-                "cycle_number",
-                "pass_number",
-                descending = [False, True, False, False]
-            ).unique(
-                KEY,
-                keep           = "first",
-                maintain_order = True
-            ).select(
-                keys
-            )
-        )
 
         return cls(
             samples = table.near(
@@ -206,9 +199,9 @@ class Example(BaseModel, extra="forbid"):
             ).filter(
                 table.unsmoothed.rows
             ).join(
-                concat([nearest, LazyFrame([cls.TALK])], how="diagonal_relaxed"),
+                passes,
                 how = "semi",
-                on  = keys
+                on  = cls.KEYS
             ).with_columns(
                 selected["height_ellipsoid"],
                 selected["sample_uncertainty"],
@@ -225,4 +218,41 @@ class Example(BaseModel, extra="forbid"):
             ).collect(
                 engine = "streaming"
             )
+        )
+
+    @classmethod
+    def ranked(cls, catalog: Catalog, stations: StationFrame) -> LazyFrame:
+        """
+        Ranks the Level 2 passes giving a height at each gauge of `stations`
+        by how near it stands to the median of the gauge's heights, to a
+        millimeter, the pass keeping more usable samples first among equals.
+
+        Returns:
+            The gauge's key, the cycle, and the number of each pass, each
+            gauge's nearest pass first.
+        """
+        config = PipelineConfig()
+        table  = Samples.over(catalog, config)
+
+        return (
+            table.nearby(config, stations, table.tables, usable=True)
+                 .filter("usable", col("product") == Level.L2)
+                 .group_by(cls.KEYS)
+                 .agg(height=col("height_ellipsoid").median(), usable=count())
+                 .filter(col("usable") >= config.min_samples)
+                 .with_columns(
+                     off = (
+                         (col("height") - col("height").median().over(KEY))
+                         .abs()
+                         .round(3)
+                     )
+                 )
+                 .sort(
+                     "off",
+                     "usable",
+                     "cycle_number",
+                     "pass_number",
+                     descending = [False, True, False, False]
+                 )
+                 .select(cls.KEYS)
         )
