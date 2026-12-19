@@ -27,7 +27,7 @@ const PARTS = tv({
       'font-numerals text-13 font-500 text-link no-underline underline-offset-3',
       'hover:underline focus-visible:underline'
     ],
-    name : 'col-start-2 -col-end-1 m-0 border-0 p-0 text-24 leading-1.25 max-40:col-span-full',
+    name : 'col-start-2 -col-end-1 m-0 border-0 p-0 text-24/1.25 max-40:col-span-full',
     page : [
       'text-link no-underline underline-offset-3 hover:underline focus-visible:underline',
       'max-40:col-start-2 max-40:-col-end-1 max-40:row-start-1 max-40:justify-self-end'
