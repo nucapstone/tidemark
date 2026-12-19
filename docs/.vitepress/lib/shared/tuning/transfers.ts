@@ -152,26 +152,21 @@ function roleOf(setting: number, rms: number): StrandRole {
  * every radius beside the picked setting where it differs from the best,
  * ordered so the best and kept strands draw last on top.
  */
-export const STRANDS: readonly Strand[] = [
-  ...BESTS.map(one => ({
-    key      : `${one.transfer}-${one.radius_m / 1000}-${one.setting}`,
-    km       : one.radius_m / 1000,
-    rms      : one.rms,
-    role     : roleOf(one.setting, one.rms),
-    setting  : one.setting,
-    transfer : one.transfer
-  })),
-  ...(BESTS.some(one => one.setting === PICK.setting)
-    ? []
-    : [{
-        key      : `pick-${PICK_KM}-${PICK.setting}`,
-        km       : PICK_KM,
-        rms      : PICK.rms,
-        role     : 'kept' as const,
-        setting  : PICK.setting,
-        transfer : PICK.transfer
-      }])
-].toSorted((one, two) => ORDER[one.role] - ORDER[two.role] || one.km - two.km || one.rms - two.rms)
+const ENTRIES = [
+  ...new Map<number, Pick<Best, 'radius_m' | 'rms' | 'setting' | 'transfer'>>([
+    ...BESTS.map(one => [one.setting, one] as const),
+    [PICK.setting, PICK] as const
+  ]).values()
+]
+
+export const STRANDS: readonly Strand[] = ENTRIES.map(one => ({
+  key      : `${one.transfer}-${one.radius_m / 1000}-${one.setting}`,
+  km       : one.radius_m / 1000,
+  rms      : one.rms,
+  role     : roleOf(one.setting, one.rms),
+  setting  : one.setting,
+  transfer : one.transfer
+})).toSorted((one, two) => ORDER[one.role] - ORDER[two.role] || one.km - two.km || one.rms - two.rms)
 
 /**
  * How many shipped settings score past the upper ruler's ceiling.

@@ -18,7 +18,7 @@ export const PARTS = tv({
     bracket   : 'pen-cashmere-shown stroke-1.2',
     breakMark : 'pen-quiet stroke-1.2',
     cell      : 'veil-cashmere-shown/60',
-    fade      : 'motion-safe:animate-rises',
+    fade      : 'motion-safe:not-paused:animate-rises',
     fifth     : 'fill-toronto-shown',
     head      : 'grid max-w-688',
     keptDot   : 'fill-toronto-shown stroke-raised stroke-1.5',
@@ -27,13 +27,13 @@ export const PARTS = tv({
     leader    : 'pen-quiet stroke-1 opacity-60',
     margin    : 'pen-cashmere-shown stroke-1.5 dash-guide',
     plate     : '@container rounded-8 border border-rule bg-raised',
-    pop       : 'origin-center transform-fill motion-safe:animate-ring-pops',
+    pop       : 'origin-center transform-fill motion-safe:not-paused:animate-ring-pops',
     root      : 'fill-ink',
     rootHalo  : 'fill-none stroked-ink/24 stroke-5.5',
     rootKept  : 'fill-toronto-shown',
     rule      : 'pen-rule stroke-1',
     stage     : 'relative min-w-0',
-    strand    : 'fill-none dash-whole motion-safe:animate-ring-draws motion-safe:transition-opacity motion-safe:duration-hover',
+    strand    : 'fill-none dash-whole motion-safe:transition-opacity motion-safe:duration-hover motion-safe:not-paused:animate-ring-draws',
     svg       : 'block h-auto w-full cursor-crosshair touch-pan-y',
     title     : 'm-0 border-b border-rule pb-4 font-title text-20/1.3 tracking-0.01 text-ink tabular-nums'
   }
@@ -87,7 +87,7 @@ export function frameOf(w: number) {
   const lin       = (km: number): number => x0 + km / tuning.PLAIN_LIMIT_KM * (x1 - x0)
   const fold      = l + span * (wide ? 0.75 : 0.79)
   const tailStart = fold + span * 0.04
-  const step      = tuning.TAIL_KM.length > 1 ? (r - tailStart) / (tuning.TAIL_KM.length - 1) : 0
+  const step      = (r - tailStart) / Math.max(1, tuning.TAIL_KM.length - 1)
   const tail      = new Map(tuning.TAIL_KM.map((km, index) => [km, tailStart + index * step]))
   const kmX       = (km: number): number => tail.get(km) ?? lin(km)
   const sx        = (score: number): number =>
@@ -147,25 +147,19 @@ export function scoreTicks(f: Frame): VNode[] {
   const pastUpper = `${tuning.PAST} past`
   const pastLower = tuning.RULER.ceiling.toFixed(1)
   const taken     = [bandSpan, spanOf(f.r, f.wide ? pastWide : pastUpper, 'end')]
-  let lowDrawn    = false
   const drawn     = ticks.flatMap(value => {
     const rounded = Number(value.toFixed(1))
     const text    = f.wide && Math.abs(rounded - lastTick) < 0.05 ? `${rounded.toFixed(1)} cm` : rounded.toFixed(1)
     const anchor  = rounded === tuning.RULER.low ? 'start' : 'middle'
     const span    = spanOf(f.sx(rounded), text, anchor)
-    if (!taken.every(each => clear(span, each, 12))) return []
-    if (rounded === tuning.RULER.low) lowDrawn = true
-    return [words(f.sx(rounded), y, text, anchor)]
+    return taken.every(each => clear(span, each, 12)) ? [words(f.sx(rounded), y, text, anchor)] : []
   })
-  if (f.wide) {
-    return [...drawn, ...(tuning.PAST > 0 ? [words(f.r, y, pastWide, 'end')] : [])]
-  }
+  if (f.wide) return [...drawn, words(f.r, y, pastWide, 'end')]
   return [
     ...drawn,
-    ...(lowDrawn ? [] : [words(f.l, f.top + 20, tuning.RULER.low.toFixed(1), 'start')]),
-    ...(tuning.PAST > 0
-      ? [words(f.r, y - 15, pastUpper, 'end'), words(f.r, y, pastLower, 'end')]
-      : [])
+    words(f.l, f.top + 20, tuning.RULER.low.toFixed(1), 'start'),
+    words(f.r, y - 15, pastUpper, 'end'),
+    words(f.r, y, pastLower, 'end')
   ]
 }
 
@@ -178,11 +172,18 @@ export function callouts(f: Frame): VNode {
   const bx         = f.sx(tuning.PICK.best)
   const kx         = f.sx(tuning.PICK.rms)
   const mx         = f.sx(tuning.PICK.margin)
-  const bandText   = (f.wide ? ['Within 1 SE of best', 'Within 1 SE'] : ['Within 1 SE of best'])
-    .find(each => across(each) <= mx - bx + 24) ?? 'Within 1 SE'
+  const bandText   = across('Within 1 SE of best') <= mx - bx + 24 ? 'Within 1 SE of best' : 'Within 1 SE'
   const bestOffers = [`Best · ${tuning.NAMES[tuning.BEST_ROW.transfer]} ${cm(tuning.PICK.best)}`, `Best · ${cm(tuning.PICK.best)}`]
   const keptOffers = [`Kept · ${tuning.PICK_KM} km pick ${cm(tuning.PICK.rms)}`, `Kept · ${cm(tuning.PICK.rms)}`]
-  if (!f.wide) {
+  const chosen     = f.wide
+    ? bestOffers.map((bestText, index) => {
+        const keptText = keptOffers[index]!
+        const bestAt   = inside(f, bx, bestText)
+        const keptAt   = inside(f, kx, keptText)
+        return { bestAt, bestText, clear: clear(spanOf(bestAt, bestText, 'middle'), spanOf(keptAt, keptText, 'middle'), 14), keptAt, keptText }
+      }).find(each => each.clear)
+    : undefined
+  if (!chosen) {
     return (
       <g class={PARTS.fade()} style={{ animationDelay: 'var(--tm-time-fill)' }}>
         <path class={PARTS.bracket()} d={`M${svg.fmt(bx)} 45 V40 H${svg.fmt(mx)} V45`} />
@@ -193,17 +194,6 @@ export function callouts(f: Frame): VNode {
         {words(inside(f, kx + 18, `Kept ${cm(tuning.PICK.rms)}`), 74, `Kept ${cm(tuning.PICK.rms)}`, 'middle', 'fill-toronto-shown')}
       </g>
     )
-  }
-  const chosen = bestOffers.map((bestText, index) => {
-    const keptText = keptOffers[Math.min(index, keptOffers.length - 1)]!
-    const bestAt   = inside(f, bx, bestText)
-    const keptAt   = inside(f, kx, keptText)
-    return { bestAt, bestText, clear: clear(spanOf(bestAt, bestText, 'middle'), spanOf(keptAt, keptText, 'middle'), 14), keptAt, keptText }
-  }).find(each => each.clear) ?? {
-    bestAt   : inside(f, bx, bestOffers.at(-1)!),
-    bestText : bestOffers.at(-1)!,
-    keptAt   : inside(f, kx, keptOffers.at(-1)!),
-    keptText : keptOffers.at(-1)!
   }
   return (
     <g>
@@ -234,23 +224,16 @@ function rulerLabels(f: Frame): VNode[] {
     const tone  = kept ? 'fill-toronto-shown' : 'fill-quiet'
     return shown ? [{ anchor: end ? 'end' as const : 'middle' as const, text, tone, x: end ? r : f.kmX(km) }] : []
   })
-  const last     = reaches.find(each => each.anchor === 'end')
-  const lastSpan = last ? spanOf(last.x, last.text, 'end') : undefined
-  const labeled  = reaches.filter(each => each === last || !lastSpan || clear(spanOf(each.x, each.text, each.anchor), lastSpan, 6))
-  const cues = [
+  const last     = reaches.at(-1)!
+  const lastSpan = spanOf(last.x, last.text, 'end')
+  const labeled  = reaches.filter(each => each === last || clear(spanOf(each.x, each.text, each.anchor), lastSpan, 6))
+  const cues     = [
     { anchor: 'middle' as const, text: wide ? `1/${tuning.CELLS} of ${tuning.PLAIN_LIMIT_KM} km plain limit` : `1/${tuning.CELLS} reach`, tone: 'fill-toronto-shown', x: (f.kmX(tuning.PICK_KM) + f.kmX(tuning.PLAIN_LIMIT_KM)) / 2 },
-    ...(wide && tuning.TAIL_KM.length > 0 ? [{ anchor: 'end' as const, text: 'FES transfer', tone: 'fill-quiet', x: r }] : [])
+    ...(wide ? [{ anchor: 'end' as const, text: 'FES transfer', tone: 'fill-quiet', x: r }] : [])
   ]
-  const placed: Span[] = []
-  const fits = cues.filter(each => {
-    const span = spanOf(each.x, each.text, each.anchor)
-    if (!placed.every(other => clear(span, other, 10))) return false
-    placed.push(span)
-    return true
-  })
   return [
     ...labeled.map(each => words(each.x, bot + 29, each.text, each.anchor, each.tone)),
-    ...fits.map(each => words(each.x, bot + 45, each.text, each.anchor, each.tone))
+    ...cues.map(each => words(each.x, bot + 45, each.text, each.anchor, each.tone))
   ]
 }
 

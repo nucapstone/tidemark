@@ -17,7 +17,7 @@ export const transfers: Drawing = ([x, y, w, h], { letters: { caps }, pen }) => 
   const kmX  = (km: number): number => {
     if (km <= tuning.PLAIN_LIMIT_KM) return svg.lerp(x, x + w * 0.68, km / tuning.PLAIN_LIMIT_KM)
     const index = tuning.TAIL_KM.indexOf(km)
-    const share = tuning.TAIL_KM.length > 1 ? index / (tuning.TAIL_KM.length - 1) : 1
+    const share = index / Math.max(1, tuning.TAIL_KM.length - 1)
     return svg.lerp(fold + 14, x + w, share)
   }
   const bend = (bot - top) * 0.5
