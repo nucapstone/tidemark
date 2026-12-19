@@ -73,89 +73,91 @@ Six gauges of the 19 hold a Level 2 Expert pass with a height, 175 passes in all
 
 A Level 3 height sits above the Level 2 height at the same pixels, and nothing in either product says by how much. The sum rebuilt above takes its level from the anomaly, which AVISO refers to the mean sea surface over a fixed reference period and sets so that the mean anomaly over 1993 is zero[^pujol2016], a mean the DUACS FAQ takes over the global ocean beside the [reference periods](https://duacs.cls.fr/faq/what-are-the-product-specification/altimeter-reference-period-and-absolute-reference/) the nadir altimeters are brought to. Pujol and colleagues estimate at nearly 0.6 cm the bias that convention brought to the delayed-time anomalies between DT2010 and DT2014[^pujol2016], which is the size of that change and no estimate of this difference. The 5 cm the handbook gives sits in §4.4.1.1 as a property of the mean dynamic topography and not of `ssha`, so it does not account for the step either. No document we read gives the constant, and none states that Level 3's sum and Level 2's height share a level, so the heights table takes none from the gauges, since the gauges are what each height is checked against.
 
-Both products are then measured against each other, pixel by pixel. Within a pass at a gauge, and within 20 km of it, each Level 3 sample takes the nearest Level 2 Unsmoothed sample of the same pass within 1 km, both read under the default settings, and $D$ is the median over those pairs of the Level 3 height less the Level 2 height. A processing's level $S$ is the median of $D$ over its gauge-passes. Across cycles 001 to 058 the store holds 28,385,423 such pairs, in 2,438 gauge-passes of the reprocessed files and 2,232 of the forward ones, of which 2,074 and 1,911 hold pairs beyond 5 km of the coast, the distance each Level 3 sample's `coastline_distance` gives.
+Both products are then measured against each other, pixel by pixel. Within a pass at a gauge, and within 10 km of it, the `unsmoothed-reach-m` the fetch keeps, each Level 3 sample takes the nearest Level 2 Unsmoothed sample of the same pass within 1 km, both read under the default settings, and $D$ is the median over those pairs of the Level 3 height less the Level 2 height. A processing's level $S$ is the median of $D$ over its gauge-passes. Across cycles 001 to 058 the store holds 6,107,353 such pairs, in 2,107 gauge-passes of the reprocessed files and 1,975 of the forward ones, of which 642 and 599 hold pairs beyond 5 km of the coast, the distance each Level 3 sample's `coastline_distance` gives.
 
 <details>
 <summary>Each processing's level and its anchor residuals as a table</summary>
 
 | **Processing** | **Gauge-Passes** | **$S$ (cm)** | **$D$ by Cycle (cm)** | **Anchor Passes, Level 3** | **Anchor Median Residual, Level 3 (cm)** | **Anchor Passes, Level 2** | **Anchor Median Residual, Level 2 (cm)** |
 |---|---|---|---|---|---|---|---|
-| Reprocessed | 2,438 | 3.74 | 0.4 to 6.3 | 433 | 4.68 | 6 | 2.48 |
-| Forward | 2,232 | 4.78 | 1.7 to 8.4 | 400 | 7.99 | 17 | 1.04 |
+| Reprocessed | 2,107 | 3.81 | 0.3 to 6.6 | 433 | 4.68 | 425 | 0.63 |
+| Forward | 1,975 | 6.53 | 3.6 to 11.7 | 405 | 7.98 | 392 | 1.60 |
 
 </details>
 
-The level depends on the processing by 1.0 cm with every pair counted, near the coast and away from it, and it varies from cycle to cycle within each by more than the 0.6 cm the 1993 convention moved it between versions, with a spread across cycles of 6.0 cm for the reprocessed files and 6.7 cm for the forward ones. Beyond 5 km of the coast the two processings agree, at 3.56 and 3.55 cm, whereas within 5 km of the coast the reprocessed files read 3.80 cm and the forward files 5.42 cm, so the difference between processings sits at the coast and the forward files carry it. Beyond 5 km of the coast the spread across cycles is 6.1 cm for the reprocessed files and 6.4 cm for the forward ones, so the variation from cycle to cycle does not come from the coast. The anchors' residuals are each height less its gauge, rather than the Level 3 height less the Level 2 height, so they measure a different quantity from $S$. The anchors' medians are the median over the anchors of each one's median residual, six in every row but the reprocessed Level 2 row, which has four, and the Level 2 rows rest on the few passes the Level 2 fetch kept at an anchor, so they show the Level 3 step without settling a level for Level 2.
+The level depends on the processing by 2.7 cm with every pair counted, near the coast and away from it, and it varies from cycle to cycle within each by more than the 0.6 cm the 1993 convention moved it between versions, with a spread across cycles of 6.3 cm for the reprocessed files and 8.2 cm for the forward ones. Beyond 5 km of the coast the two processings sit within 0.4 cm of each other, at 3.66 and 3.29 cm, whereas within 5 km of the coast the reprocessed files read 3.83 cm and the forward files 6.73 cm, so the difference between processings sits at the coast and the forward files carry it. Beyond 5 km of the coast the spread across cycles is 7.3 cm for the reprocessed files and 9.9 cm for the forward ones, so the variation from cycle to cycle does not come from the coast. The anchors' residuals are each height less its gauge, rather than the Level 3 height less the Level 2 height, so they measure a different quantity from $S$. Each anchor median in the table is the median over all six anchors of each anchor's median residual in the `residuals` table, where every row rests on 392 to 433 anchor passes across all six anchors, showing the same upward step from Level 2 to Level 3 in both processings and the wider step in the forward files.
 
 <details>
 <summary>The level of each cycle as a table</summary>
 
 | **Cycle** | **Processing** | **Gauge-Passes** | **$D$ (cm)** | **$D$ within 5 km of the coast (cm)** | **$D$ beyond 5 km of the coast (cm)** |
 |---|---|---|---|---|---|
-| 001 | Reprocessed | 65 | 5.29 | 5.25 | 4.96 |
-| 002 | Reprocessed | 78 | 2.42 | 2.44 | 2.23 |
-| 003 | Reprocessed | 89 | 2.74 | 2.80 | 2.57 |
-| 004 | Reprocessed | 72 | 4.62 | 4.63 | 4.54 |
-| 005 | Reprocessed | 89 | 3.64 | 3.73 | 3.59 |
-| 006 | Reprocessed | 82 | 4.73 | 4.70 | 4.65 |
-| 007 | Reprocessed | 81 | 4.08 | 4.16 | 3.97 |
-| 008 | Reprocessed | 51 | 4.13 | 4.15 | 3.93 |
-| 009 | Reprocessed | 89 | 4.37 | 4.28 | 4.27 |
-| 010 | Reprocessed | 89 | 4.29 | 4.29 | 4.16 |
-| 011 | Reprocessed | 82 | 3.49 | 3.71 | 3.21 |
-| 012 | Reprocessed | 64 | 5.39 | 5.39 | 5.95 |
-| 013 | Reprocessed | 64 | 2.28 | 2.22 | 2.26 |
-| 014 | Reprocessed | 90 | 2.20 | 2.26 | 2.35 |
-| 015 | Reprocessed | 89 | 3.06 | 3.07 | 2.92 |
-| 016 | Reprocessed | 79 | 4.53 | 4.76 | 4.16 |
-| 017 | Reprocessed | 84 | 5.80 | 5.70 | 5.99 |
-| 018 | Reprocessed | 73 | 0.36 | 0.38 | 0.06 |
-| 019 | Reprocessed | 88 | 2.51 | 2.56 | 2.46 |
-| 020 | Reprocessed | 71 | 2.94 | 2.92 | 2.41 |
-| 021 | Reprocessed | 60 | 3.48 | 3.54 | 3.47 |
-| 022 | Reprocessed | 81 | 3.94 | 3.91 | 4.00 |
-| 023 | Reprocessed | 82 | 4.38 | 4.36 | 4.49 |
-| 024 | Reprocessed | 89 | 1.51 | 1.51 | 1.36 |
-| 025 | Reprocessed | 89 | 6.32 | 6.59 | 6.20 |
-| 026 | Reprocessed | 66 | 3.67 | 3.69 | 3.40 |
-| 027 | Reprocessed | 89 | 4.70 | 4.71 | 4.58 |
-| 028 | Reprocessed | 88 | 5.14 | 5.17 | 5.01 |
-| 029 | Reprocessed | 70 | 3.95 | 3.99 | 3.39 |
-| 030 | Reprocessed | 84 | 2.95 | 2.98 | 2.50 |
-| 031 | Reprocessed | 71 | 4.10 | 4.14 | 4.02 |
-| 032 | Forward | 50 | 6.13 | 7.15 | 6.04 |
-| 033 | Forward | 72 | 5.34 | 5.94 | 4.82 |
-| 034 | Forward | 89 | 4.27 | 4.88 | 3.68 |
-| 035 | Forward | 90 | 3.50 | 3.95 | 2.21 |
-| 036 | Forward | 88 | 4.17 | 4.17 | 2.70 |
-| 037 | Forward | 78 | 5.23 | 5.68 | 4.97 |
-| 038 | Forward | 90 | 5.45 | 5.60 | 4.24 |
-| 039 | Forward | 66 | 6.02 | 6.61 | 2.55 |
-| 040 | Forward | 89 | 4.23 | 5.10 | 1.80 |
-| 041 | Forward | 74 | 5.48 | 6.73 | 4.44 |
-| 042 | Forward | 88 | 5.57 | 6.65 | 4.60 |
-| 043 | Forward | 81 | 5.10 | 6.17 | 2.25 |
-| 044 | Forward | 89 | 5.12 | 6.58 | 4.24 |
-| 045 | Forward | 89 | 7.66 | 8.68 | 6.78 |
-| 046 | Forward | 73 | 8.39 | 9.78 | 7.39 |
-| 047 | Forward | 88 | 6.06 | 6.92 | 3.81 |
-| 048 | Forward | 88 | 5.86 | 6.19 | 5.00 |
-| 049 | Forward | 87 | 2.14 | 3.36 | 1.14 |
-| 050 | Forward | 88 | 3.69 | 4.01 | 2.04 |
-| 051 | Forward | 79 | 3.51 | 4.31 | 3.17 |
-| 052 | Forward | 89 | 2.56 | 2.93 | 1.61 |
-| 053 | Forward | 89 | 2.64 | 3.18 | 0.97 |
-| 054 | Forward | 81 | 4.37 | 4.87 | 3.94 |
-| 055 | Forward | 72 | 4.84 | 5.23 | 4.59 |
-| 056 | Forward | 88 | 1.70 | 1.84 | 1.33 |
-| 057 | Forward | 88 | 3.89 | 4.78 | 3.06 |
-| 058 | Forward | 89 | 6.90 | 7.31 | 5.92 |
+| 001 | Reprocessed | 44 | 4.18 | 4.19 | 4.59 |
+| 002 | Reprocessed | 66 | 2.44 | 2.44 | 2.08 |
+| 003 | Reprocessed | 80 | 2.64 | 2.64 | 2.32 |
+| 004 | Reprocessed | 65 | 4.49 | 4.53 | 4.52 |
+| 005 | Reprocessed | 80 | 3.17 | 3.17 | 3.54 |
+| 006 | Reprocessed | 74 | 4.81 | 4.81 | 4.78 |
+| 007 | Reprocessed | 73 | 4.21 | 4.21 | 4.67 |
+| 008 | Reprocessed | 38 | 4.33 | 4.32 | 4.56 |
+| 009 | Reprocessed | 80 | 4.72 | 4.72 | 5.16 |
+| 010 | Reprocessed | 80 | 4.87 | 4.87 | 3.25 |
+| 011 | Reprocessed | 71 | 4.26 | 4.26 | 5.00 |
+| 012 | Reprocessed | 56 | 5.79 | 5.79 | 5.63 |
+| 013 | Reprocessed | 56 | 2.41 | 2.40 | 2.44 |
+| 014 | Reprocessed | 79 | 2.81 | 2.81 | 0.39 |
+| 015 | Reprocessed | 79 | 3.13 | 3.16 | 2.82 |
+| 016 | Reprocessed | 55 | 4.54 | 4.55 | 4.41 |
+| 017 | Reprocessed | 74 | 5.63 | 5.63 | 5.99 |
+| 018 | Reprocessed | 67 | 0.33 | 0.33 | −0.25 |
+| 019 | Reprocessed | 76 | 2.47 | 2.52 | 2.29 |
+| 020 | Reprocessed | 62 | 1.73 | 1.75 | 1.81 |
+| 021 | Reprocessed | 48 | 3.57 | 3.57 | 3.00 |
+| 022 | Reprocessed | 69 | 4.42 | 4.42 | 4.57 |
+| 023 | Reprocessed | 67 | 4.38 | 4.38 | 4.19 |
+| 024 | Reprocessed | 80 | 1.62 | 1.64 | 0.80 |
+| 025 | Reprocessed | 80 | 6.64 | 6.70 | 7.01 |
+| 026 | Reprocessed | 57 | 3.96 | 3.96 | 6.09 |
+| 027 | Reprocessed | 71 | 4.61 | 4.62 | 4.38 |
+| 028 | Reprocessed | 79 | 5.52 | 5.52 | 5.58 |
+| 029 | Reprocessed | 62 | 4.07 | 4.07 | 3.08 |
+| 030 | Reprocessed | 76 | 3.08 | 3.08 | 2.37 |
+| 031 | Reprocessed | 63 | 4.20 | 4.22 | 4.04 |
+| 032 | Forward | 46 | 7.81 | 7.96 | 5.75 |
+| 033 | Forward | 65 | 6.37 | 6.37 | 4.42 |
+| 034 | Forward | 62 | 5.85 | 6.56 | 4.21 |
+| 035 | Forward | 79 | 4.50 | 4.70 | 2.14 |
+| 036 | Forward | 79 | 4.73 | 4.73 | 1.76 |
+| 037 | Forward | 71 | 6.77 | 6.86 | 5.02 |
+| 038 | Forward | 79 | 6.53 | 6.53 | 2.78 |
+| 039 | Forward | 60 | 7.09 | 7.16 | 2.50 |
+| 040 | Forward | 80 | 6.43 | 6.94 | 0.63 |
+| 041 | Forward | 59 | 6.86 | 7.04 | 2.29 |
+| 042 | Forward | 80 | 7.89 | 7.92 | 4.30 |
+| 043 | Forward | 71 | 8.06 | 8.06 | 2.07 |
+| 044 | Forward | 80 | 8.45 | 8.52 | 4.25 |
+| 045 | Forward | 80 | 9.85 | 10.65 | 7.15 |
+| 046 | Forward | 67 | 11.74 | 11.92 | 9.53 |
+| 047 | Forward | 79 | 9.62 | 10.44 | 2.95 |
+| 048 | Forward | 76 | 7.19 | 7.33 | 3.79 |
+| 049 | Forward | 79 | 4.69 | 4.69 | −0.40 |
+| 050 | Forward | 78 | 5.58 | 5.72 | 2.12 |
+| 051 | Forward | 70 | 4.87 | 4.92 | 3.04 |
+| 052 | Forward | 80 | 4.24 | 4.43 | 2.06 |
+| 053 | Forward | 80 | 3.55 | 3.55 | 0.42 |
+| 054 | Forward | 72 | 6.21 | 6.21 | 3.34 |
+| 055 | Forward | 64 | 5.25 | 5.48 | 4.91 |
+| 056 | Forward | 79 | 3.58 | 3.58 | 1.13 |
+| 057 | Forward | 80 | 5.25 | 5.90 | 3.95 |
+| 058 | Forward | 80 | 8.28 | 8.28 | 5.74 |
 
 </details>
 
-The Level 2 sea state bias, `sea_state_bias_cor_2`, which the product sets to zero over land (§4.3.7 of JPL D-56407), is zero at 46.1 percent of the forward pairs and 45.2 percent of the reprocessed pairs within 5 km of the coast and at none beyond it, among the 28,084,592 of the 28,385,423 pairs that join to the Expert file. The step varies with the wave height a model gives, `swh_model`, which the Expert file holds, in the forward files more than in the reprocessed ones. Split at the pooled thirds of that wave height, at most 0.61 m, up to 0.99 m, and above it, the median over the forward pairs of the Level 3 height less the Level 2 height reads 5.0, 4.5, and 6.0 cm, and its correlation with wave height is 0.21 within 5 km of the coast and 0.15 beyond, whereas that median over the reprocessed pairs reads 4.1, 3.3, and 3.7 cm, with correlations of 0.02 and 0.05. The step does not rise steadily with wave height in either processing, and the wave height accounts for little of it, so the zero sea state bias at the coast and the wave height leave the step unexplained.
+The Level 2 sea state bias, `sea_state_bias_cor_2`, which the product sets to zero over land (§4.3.7 of JPL D-56407), and the model wave height, `swh_model`, sit outside the variables the stored Expert parts keep, so they were checked against PO.DAAC's Expert files over the wider 20 km reach kept before `unsmoothed-reach-m` narrowed to 10 km. Among the 28,084,592 of those 28,385,423 pairs that joined to an Expert file, `sea_state_bias_cor_2` is zero at 46.1 percent of the forward pairs and 45.2 percent of the reprocessed pairs within 5 km of the coast and at none beyond it. The step varies with `swh_model` in the forward files more than in the reprocessed ones. Split at the pooled thirds of that wave height, at most 0.61 m, up to 0.99 m, and above it, the median over the forward pairs of the Level 3 height less the Level 2 height reads 5.0, 4.5, and 6.0 cm, and its correlation with wave height is 0.21 within 5 km of the coast and 0.15 beyond, whereas that median over the reprocessed pairs reads 4.1, 3.3, and 3.7 cm, with correlations of 0.02 and 0.05. The step does not rise steadily with wave height in either processing, and the wave height accounts for little of it, so the zero sea state bias at the coast and the wave height leave the step unexplained.
 
-The Level 3 height is therefore stated as conventional, keeping the level AVISO's anomaly gives it with no constant tied to Level 2, since a constant per processing would be fitted to a quantity that changes with the cycle and, in the forward files, with the distance from the coast. The Level 2 level is itself uncertain, since Hay and colleagues read it as -1.0 cm, with a standard deviation of 3.3 cm, against buoys in Bass Strait[^hay2025], and no independent height has settled it on this coast, so a tie to Level 2 would move the Level 3 height onto a level no better known.
+The Level 3 height is therefore stated as conventional, keeping the level AVISO's anomaly gives it with no constant tied to Level 2, since a constant per processing would be fitted to a quantity that changes with the cycle and, in the forward files, with the distance from the coast. The Level 2 level is itself uncertain, since Hay and colleagues read it as −1.0 cm, with a standard deviation of 3.3 cm, against buoys in Bass Strait[^hay2025], and no independent height has settled it on this coast, so a tie to Level 2 would move the Level 3 height onto a level no better known.
+
+That decision is checked on the passes of cycles 060 to 064, held back from the measurement above since earlier cycles and the Level 2 passes at Fore River, Machias, and Bath have already been scored. Before any Level 3 pass of cycles 060 to 064 is read, the check computes the same matched pairs within 10 km of each gauge across those five forward cycles and reads three statistics: the pooled forward level $S$, the spread of the per-cycle median $D$ across the five cycles, and the difference between the median $D$ within 5 km of the coast and beyond 5 km of the coast. A single forward constant would hold well enough to revisit tying Level 3 to Level 2 only if $S$ stays within 1.0 cm of the 6.53 cm measured over cycles 032 to 058, the spread of $D$ across cycles 060 to 064 stays within 2.0 cm, and the difference between the coastal and offshore medians stays within 1.0 cm, whereas exceeding any of those three bounds confirms leaving Level 3 conventional. AVISO has published Level 3 Unsmoothed passes through cycle 058 alone, whereas PO.DAAC's Level 2 files reach cycle 060, so zero Level 3 passes from cycles 060 to 064 exist in the fetched store and the check waits on their publication, beside the other cycle-60 holdouts in [Retrying With More Data](../findings/corrections.md#retrying-with-more-data).
 
 ## Selecting the Samples
 
